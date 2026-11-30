@@ -46,6 +46,7 @@ import {
   type ProfessionalDetail,
   type ProfessionalInsights,
   type ProfessionalLead,
+  type ProfessionalLeadHistoryPage,
   ownClientRequest,
   leadAudience,
   type ProfessionalSearchResult,
@@ -1957,18 +1958,66 @@ export class ProfessionalsService {
     return result;
   }
 
-  async getMyLeads(userId: string): Promise<ProfessionalLead[]> {
+  /**
+   * Richieste e lavori del professionista. `recent` toglie lo storico (lavori
+   * finiti e fermi da più di 3 mesi, `leadHistoryWhere`), che Richieste e
+   * lavori carica a pezzi con `getMyLeadHistory`
+   * (docs/changelog/2026-11-30-storico-a-pezzi.md). Senza, tutto come prima.
+   */
+  async getMyLeads(userId: string, opts: { recent?: boolean } = {}): Promise<ProfessionalLead[]> {
     const professionalProfileId = await this.requireMyProfileId(userId);
+    const where: Prisma.LeadWhereInput = opts.recent
+      ? { AND: [this.myLeadsWhere(professionalProfileId), { NOT: leadHistoryWhere(professionalProfileId, historyCutoff()) }] }
+      : this.myLeadsWhere(professionalProfileId);
+    return this.loadMyLeads(userId, professionalProfileId, where, {});
+  }
 
-    const leads = await this.prisma.lead.findMany({
+  /**
+   * Lo storico a pezzi, dal più recente: `before` è il cursore restituito dalla
+   * pagina prima, `take` 0 dà solo il numero. `guidedRequestId` cerca una sola
+   * richiesta (link dalle email e dalle notifiche verso un lavoro vecchio).
+   */
+  async getMyLeadHistory(
+    userId: string,
+    opts: { before?: string | null; take?: number; guidedRequestId?: string | null },
+  ): Promise<ProfessionalLeadHistoryPage> {
+    const professionalProfileId = await this.requireMyProfileId(userId);
+    const history = leadHistoryWhere(professionalProfileId, historyCutoff());
+    const base: Prisma.LeadWhereInput = { AND: [this.myLeadsWhere(professionalProfileId), history] };
+    const take = Math.min(Math.max(opts.take ?? LEAD_HISTORY_PAGE, 0), LEAD_HISTORY_MAX_TAKE);
+    const total = await this.prisma.lead.count({ where: base });
+    if (take === 0) return { items: [], total, nextCursor: null };
+    const filters: Prisma.LeadWhereInput[] = [base];
+    if (opts.guidedRequestId) filters.push({ guidedRequestId: opts.guidedRequestId });
+    const cursor = decodeHistoryCursor(opts.before);
+    // Ordine stabile anche a parità di data: prima la data, poi l'id.
+    if (cursor) filters.push({ OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] });
+    const items = await this.loadMyLeads(userId, professionalProfileId, { AND: filters }, { take: take + 1, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+    const page = items.slice(0, take);
+    const last = page[page.length - 1];
+    return { items: page, total, nextCursor: items.length > take && last ? encodeHistoryCursor(last.createdAt, last.id) : null };
+  }
+
+  private myLeadsWhere(professionalProfileId: string): Prisma.LeadWhereInput {
+    return {
+      professionalProfileId,
       // Le richieste "eliminate" dal professionista restano nel database,
       // solo nascoste a lui (deleteLead, docs/CHANGELOG.md §143).
-      where: {
-        professionalProfileId,
-        hiddenByProfessionalAt: null,
-        // Richiesta rimossa da un admin su segnalazione (docs/CHANGELOG.md §144).
-        guidedRequest: { hiddenAt: null },
-      },
+      hiddenByProfessionalAt: null,
+      // Richiesta rimossa da un admin su segnalazione (docs/CHANGELOG.md §144).
+      guidedRequest: { hiddenAt: null },
+    };
+  }
+
+  private async loadMyLeads(
+    userId: string,
+    professionalProfileId: string,
+    where: Prisma.LeadWhereInput,
+    page: { take?: number; orderBy?: Prisma.LeadOrderByWithRelationInput[] },
+  ): Promise<ProfessionalLead[]> {
+    const leads = await this.prisma.lead.findMany({
+      where,
+      take: page.take,
       include: {
         guidedRequest: {
           include: {
@@ -1980,7 +2029,7 @@ export class ProfessionalsService {
           },
         },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: page.orderBy ?? { createdAt: "desc" },
     });
 
     // Quanti professionisti hanno già risposto alla stessa richiesta, su
@@ -2976,4 +3025,67 @@ function parseIsoDateUtc(dateStr: string): Date {
 /** Fascia già occupata da almeno un impegno (prenotazione o lavoro esterno, docs/CHANGELOG.md §310). */
 function isSlotBooked(bookings: Commitment[], dateStr: string, startTime: string, endTime: string): boolean {
   return countBookingsInSlot(bookings, dateStr, startTime, endTime) > 0;
+}
+
+/** Pezzo dello storico di Richieste e lavori (docs/changelog/2026-11-30-storico-a-pezzi.md). */
+export const LEAD_HISTORY_PAGE = 50;
+const LEAD_HISTORY_MAX_TAKE = 200;
+/** Mesi senza movimenti dopo cui un lavoro finito passa nello storico. */
+export const LEAD_HISTORY_MONTHS = 3;
+
+function historyCutoff(now = new Date()): Date {
+  const cutoff = new Date(now);
+  cutoff.setMonth(cutoff.getMonth() - LEAD_HISTORY_MONTHS);
+  return cutoff;
+}
+
+/**
+ * Storico = lavori finiti e fermi da più di 3 mesi: richiesta rifiutata o
+ * scaduta senza preventivo, preventivo rifiutato o ritirato, lavoro terminato
+ * o annullato. Mai un lavoro con una fattura o ricevuta chiesta e non ancora
+ * fatta. Nel dubbio una richiesta resta tra le recenti: lo storico è solo più
+ * lento da aprire, non nascosto.
+ */
+export function leadHistoryWhere(professionalProfileId: string, cutoff: Date): Prisma.LeadWhereInput {
+  const stale = { lt: cutoff };
+  return {
+    updatedAt: stale,
+    guidedRequest: { updatedAt: stale },
+    OR: [
+      { status: { in: ["DECLINED", "EXPIRED"] }, guidedRequest: { quotes: { none: { professionalProfileId } } } },
+      {
+        guidedRequest: {
+          quotes: {
+            some: {
+              professionalProfileId,
+              updatedAt: stale,
+              OR: [
+                { status: { in: ["REJECTED", "WITHDRAWN"] }, booking: null },
+                {
+                  booking: { status: { in: ["COMPLETED", "CANCELED", "NO_SHOW"] }, updatedAt: stale },
+                  OR: [{ invoiceRequest: null }, { invoiceRequest: { professionalSeenAt: { not: null } } }],
+                },
+              ],
+            },
+          },
+        },
+      },
+    ],
+  };
+}
+
+function encodeHistoryCursor(createdAt: string, id: string): string {
+  return Buffer.from(JSON.stringify([createdAt, id])).toString("base64url");
+}
+
+function decodeHistoryCursor(value: string | null | undefined): { createdAt: Date; id: string } | null {
+  if (!value) return null;
+  try {
+    const [createdAt, id] = JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as unknown[];
+    if (typeof createdAt !== "string" || typeof id !== "string") return null;
+    const date = new Date(createdAt);
+    return Number.isNaN(date.getTime()) ? null : { createdAt: date, id };
+  } catch {
+    return null;
+  }
 }

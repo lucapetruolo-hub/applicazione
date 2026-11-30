@@ -399,10 +399,28 @@ export class ProfessionalsController {
     return this.personalLink.resolveInvite(code);
   }
 
+  /** `?recenti=1`: senza lo storico, che si carica a pezzi qui sotto (docs/changelog/2026-11-30-storico-a-pezzi.md). */
   @UseGuards(JwtAuthGuard)
   @Get("me/leads")
-  getMyLeads(@Req() req: AuthenticatedRequest) {
-    return this.professionalsService.getMyLeads(req.user.userId);
+  getMyLeads(@Req() req: AuthenticatedRequest, @Query("recenti") recent?: string) {
+    return this.professionalsService.getMyLeads(req.user.userId, { recent: recent === "1" });
+  }
+
+  /** Storico di Richieste e lavori, a pezzi dal più recente; `quanti=0` dà solo il numero. */
+  @UseGuards(JwtAuthGuard)
+  @Get("me/leads/storico")
+  getMyLeadHistory(
+    @Req() req: AuthenticatedRequest,
+    @Query("prima") before?: string,
+    @Query("quanti") take?: string,
+    @Query("richiesta") guidedRequestId?: string,
+  ) {
+    const parsed = take === undefined ? undefined : Number.parseInt(take, 10);
+    return this.professionalsService.getMyLeadHistory(req.user.userId, {
+      before: before ?? null,
+      take: parsed === undefined || Number.isNaN(parsed) ? undefined : parsed,
+      guidedRequestId: guidedRequestId && /^[0-9a-f-]{36}$/i.test(guidedRequestId) ? guidedRequestId : null,
+    });
   }
 
   /** Il professionista rifiuta una richiesta ricevuta, con una nota facoltativa per il cliente. */

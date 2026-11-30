@@ -95,6 +95,18 @@ export type GuidedRequestMyState = {
   rebookRemindAt: string | null;
 };
 
+/**
+ * Un pezzo dello storico di Richieste e lavori: lavori finiti e fermi da più
+ * di 3 mesi, caricati solo a richiesta (docs/changelog/2026-11-30-storico-a-pezzi.md).
+ */
+export type ProfessionalLeadHistoryPage = {
+  items: ProfessionalLead[];
+  /** Quanti lavori ci sono in tutto nello storico. */
+  total: number;
+  /** Da passare come `before` per il pezzo dopo; null = finito. */
+  nextCursor: string | null;
+};
+
 export type ProfessionalLead = {
   id: string;
   status: "PENDING" | "PAID" | "CONVERTED" | "DECLINED" | "EXPIRED";
