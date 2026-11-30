@@ -7,6 +7,7 @@ import {
   completionDeclaration,
   completionDeviation,
   completionDeviationText,
+  formatAppointmentDate,
   formatEurCents,
   formatServicePriceRange,
   ONLINE_APP_FEE_PERCENT,
@@ -52,8 +53,14 @@ type QuotedRow = { name: string; hint: string; price: string };
 type ExtraRow = { name: string; price: string };
 
 function formatRangeHint(priceMinEurCents: number | null, priceMaxEurCents: number | null): string {
-  if (priceMinEurCents == null && priceMaxEurCents == null) return "Preventivato: su richiesta";
-  return `Preventivato: ${formatServicePriceRange(priceMinEurCents, priceMaxEurCents)}`;
+  if (priceMinEurCents == null && priceMaxEurCents == null) return "Nel preventivo: su richiesta";
+  return `Nel preventivo: ${formatServicePriceRange(priceMinEurCents, priceMaxEurCents)}`;
+}
+
+/** Prezzo unico nel preventivo: già scritto nella casella, il professionista lo cambia solo se serve. */
+function fixedPrice(priceMinEurCents: number | null, priceMaxEurCents: number | null): string {
+  if (priceMinEurCents == null || priceMinEurCents !== priceMaxEurCents) return "";
+  return (priceMinEurCents / 100).toFixed(2).replace(".", ",").replace(",00", "");
 }
 
 function parseEuroToCents(value: string): number | null {
@@ -62,6 +69,12 @@ function parseEuroToCents(value: string): number | null {
   const euros = Number(normalized);
   if (Number.isNaN(euros) || euros < 0) return null;
   return Math.round(euros * 100);
+}
+
+/** Riga "Cliente · Mestiere · giorno" in cima alla finestra, uguale da Agenda e da Richieste. */
+export function completeJobSummary(clientName: string | null | undefined, jobName: string | null | undefined, scheduledAt: string): string {
+  const day = formatAppointmentDate(scheduledAt, { weekday: "long", day: "numeric", month: "long" });
+  return [clientName || "Cliente", jobName, day].filter(Boolean).join(" · ");
 }
 
 /**
@@ -75,6 +88,7 @@ function parseEuroToCents(value: string): number | null {
 export function CompleteJobModal({
   quotedItems,
   jobName,
+  jobSummary,
   paidOnline = false,
   onClose,
   onComplete,
@@ -83,6 +97,8 @@ export function CompleteJobModal({
   quotedItems: { name: string; priceMinEurCents: number | null; priceMaxEurCents: number | null }[];
   /** Nome del lavoro (es. "Idraulico"): già scritto nella voce quando il preventivo non ha voci (U2, §310). */
   jobName?: string | null;
+  /** Di quale lavoro si tratta, es. "Ornella Bianchi · Idraulico · domenica 29 novembre" (docs/changelog/2026-11-30-lavoro-terminato-chiaro.md). */
+  jobSummary?: string | null;
   /** Lavoro pagato tutto online: si dice quanto arriva tolta la trattenuta (collaudo F-06). */
   paidOnline?: boolean;
   onClose: () => void;
@@ -93,7 +109,11 @@ export function CompleteJobModal({
   const { token } = useAuth();
   const [quotedRows, setQuotedRows] = useState<QuotedRow[]>(
     quotedItems.length > 0
-      ? quotedItems.map((item) => ({ name: item.name, hint: formatRangeHint(item.priceMinEurCents, item.priceMaxEurCents), price: "" }))
+      ? quotedItems.map((item) => ({
+          name: item.name,
+          hint: formatRangeHint(item.priceMinEurCents, item.priceMaxEurCents),
+          price: fixedPrice(item.priceMinEurCents, item.priceMaxEurCents),
+        }))
       : [],
   );
   const [extraRows, setExtraRows] = useState<ExtraRow[]>(quotedItems.length === 0 ? [{ name: jobName ?? "", price: "" }] : []);
@@ -200,6 +220,8 @@ export function CompleteJobModal({
   const parsedExtra = extraRows
     .filter((row) => row.name.trim() || row.price.trim())
     .map((row) => ({ name: row.name.trim(), cents: parseEuroToCents(row.price) }));
+  // Riepilogo: le voci del preventivo e quelle aggiunte con un nome.
+  const summaryRows = [...parsedQuoted, ...parsedExtra.filter((row) => row.name)];
   const totalEurCents = [...parsedQuoted, ...parsedExtra].reduce((sum, row) => sum + (row.cents ?? 0), 0);
   // Voci aggiunte o totale fuori dal preventivo: motivo obbligatorio
   // (docs/CHANGELOG.md §163). Calcolato solo quando tutti gli importi del
@@ -300,12 +322,20 @@ export function CompleteJobModal({
         gap="4"
         marginVertical="6"
       >
+        {/* Di quale lavoro si tratta e cosa succede dopo: prima la finestra
+            diceva solo "Scrivi l'importo finale di ogni voce"
+            (docs/changelog/2026-11-30-lavoro-terminato-chiaro.md). */}
         <YStack gap="1">
           <Text fontFamily="heading" fontWeight="800" fontSize="6" color={brand.grafite}>
             Lavoro terminato
           </Text>
+          {jobSummary ? (
+            <Text fontSize={16} fontWeight="600" color={brand.grafite}>
+              {jobSummary}
+            </Text>
+          ) : null}
           <Text fontSize={16} color={brand.grafite70}>
-            Scrivi l&apos;importo finale di ogni voce.
+            Scrivi quanto ti paga il cliente per ogni voce. Dopo gli chiediamo una recensione.
           </Text>
         </YStack>
 
@@ -321,9 +351,9 @@ export function CompleteJobModal({
                 </Text>
                 <XStack alignItems="center" gap="1">
                   <Text fontSize={13} color={brand.grafite70}>
-                    Importo finale (€) *
+                    Ti paga (€) *
                   </Text>
-                  <input aria-label="Importo finale in euro"
+                  <input aria-label={`Importo di ${row.name} in euro`}
                     id={`complete-q-${index}`}
                     aria-invalid={invalidField === `complete-q-${index}` || undefined}
                     value={row.price}
@@ -393,7 +423,29 @@ export function CompleteJobModal({
           </Button>
         </YStack>
 
-        <XStack justifyContent="space-between" alignItems="center" paddingTop="2" borderTopWidth={1} borderTopColor={brand.filetto}>
+        {/* Voce per voce sopra il totale (richiesta di Luca del 30/11): con una
+            voce sola sarebbe la stessa cifra due volte, quindi solo da due voci. */}
+        {summaryRows.length > 1 ? (
+          <YStack gap="1" paddingTop="2" borderTopWidth={1} borderTopColor={brand.filetto}>
+            {summaryRows.map((row, index) => (
+              <XStack key={index} justifyContent="space-between" gap="3">
+                <Text fontSize={16} color={brand.grafite70} flexShrink={1}>
+                  {row.name}
+                </Text>
+                <Text fontSize={16} color={row.cents === null ? brand.grafite70 : brand.grafite}>
+                  {row.cents === null ? "da scrivere" : formatEurCents(row.cents)}
+                </Text>
+              </XStack>
+            ))}
+          </YStack>
+        ) : null}
+        <XStack
+          justifyContent="space-between"
+          alignItems="center"
+          paddingTop="2"
+          borderTopWidth={summaryRows.length > 1 ? 0 : 1}
+          borderTopColor={brand.filetto}
+        >
           <Text fontWeight="700" color={brand.grafite}>
             Totale
           </Text>
@@ -552,7 +604,7 @@ export function CompleteJobModal({
             onPress={handleSubmit}
             disabled={isSaving || isUploadingPhoto || !declaration}
           >
-            Conferma
+            {totalEurCents > 0 ? `Conferma ${formatEurCents(totalEurCents)}` : "Conferma"}
             {isSaving ? <ButtonWaitBar label="Salvataggio…" /> : null}
           </Button>
           <Button variant="ghost" size="3" height={44} onPress={onClose} disabled={isSaving}>

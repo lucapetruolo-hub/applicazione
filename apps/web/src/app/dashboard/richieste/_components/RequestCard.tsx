@@ -71,7 +71,7 @@ import { ClientProfileModal } from "@/components/ClientProfileModal";
 import { TimelineModal } from "@/components/TimelineModal";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { MediaPreview } from "@/components/MediaPreview";
-import { CompleteJobModal } from "@/components/CompleteJobModal";
+import { CompleteJobModal, completeJobSummary } from "@/components/CompleteJobModal";
 import { personalLinkNudgeAfterJob } from "@/components/PersonalLinkNudge";
 import { JobIssuePanel } from "@/components/JobIssuePanel";
 import { JobPaymentStatus } from "@/components/JobPaymentStatus";
@@ -2473,6 +2473,7 @@ export function RequestCard({
         <CompleteJobModal
           quotedItems={booking.items}
           jobName={gr.categoryLabel}
+          jobSummary={completeJobSummary(clientName, gr.categoryLabel, booking.scheduledAt)}
           paidOnline={booking.payment?.method === "ONLINE" && !booking.payment.balanceDirect}
           onClose={() => setShowCompleteModal(false)}
           onComplete={handleComplete}
