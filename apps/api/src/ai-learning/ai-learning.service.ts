@@ -19,6 +19,7 @@ import { opsAlert } from "../common/ops-alert";
 import { aiBudgetOpen, recordAiUsage } from "../common/ai-usage";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { CaseAdviceService, adviceInstructionsHash, CASE_ADVICE_RULES, type AdviceCase } from "../admin/case-advice.service";
+import { RULES_MODEL } from "../admin/case-rules";
 import { ProblemMatchService } from "../problem-match/problem-match.service";
 import { COUNTED_USER, countingFrom } from "../site-counts/counted";
 import {
@@ -126,7 +127,7 @@ export class AiLearningService {
         select: { id: true, text: true, categories: true, chosenCategory: true, withPhoto: true, outOfService: true },
       }),
       this.prisma.adminCaseAdvice.findMany({
-        where: { agrees: false, adminDecidedAt: { gte: since }, caseText: { not: null } },
+        where: { agrees: false, adminDecidedAt: { gte: since }, caseText: { not: null }, model: { not: RULES_MODEL } },
         select: { id: true, kind: true, decision: true, adminDecision: true, agrees: true, caseText: true, allowed: true },
       }),
     ]);

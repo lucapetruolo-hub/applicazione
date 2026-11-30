@@ -8,7 +8,8 @@ import type { AiFeature } from "@professionisti/shared";
  * `aiBudgetOpen()` prima, `recordAiUsage()` dopo, con i token che Anthropic
  * restituisce. Il conto sta nel database (`ai_usage_days`), uguale per tutte
  * le copie dell'API. A tetto raggiunto ogni funzione fa come senza chiave:
- * la ricerca usa il dizionario, i casi dell'Admin si decidono a mano.
+ * la ricerca usa il dizionario, nei casi dell'Admin propongono solo le regole
+ * (`admin/case-rules.ts`) e gli altri si decidono a mano.
  */
 
 /** Prezzi in dollari per milione di token (listino Anthropic al 3/11/2026). */

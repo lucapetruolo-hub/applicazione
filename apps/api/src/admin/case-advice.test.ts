@@ -186,17 +186,33 @@ describe("giro delle proposte", () => {
     expect(attempts.deleteMany).toHaveBeenCalledWith({ where: { kind: "CONTACT_MESSAGE", caseId: "b" } });
   });
 
-  it("tetto della spesa pieno: nessun giro", async () => {
+  it("tetto della spesa pieno: propongono solo le regole, senza chiamare l'IA", async () => {
     process.env.ANTHROPIC_API_KEY = "prova";
     process.env.AI_MONTHLY_BUDGET_EUR = "0";
     try {
-      const { s } = service({});
-      const cases = vi.spyOn(s, "casesWithoutAdvice").mockResolvedValue([caseA]);
-      expect(await s.runAdvice("prova")).toBe(0);
-      expect(cases).not.toHaveBeenCalled();
+      const { s, upsert } = service({});
+      const ask = vi.fn();
+      (s as unknown as { ask: unknown }).ask = ask;
+      const ruled: AdviceCase = { kind: "HELD_REVIEW", caseId: "r", text: "", allowed: ["PUBLISH", "HIDE"], rule: { decision: "HIDE", reason: "stesso telefono", ground: "legge-recensione-falsa", note: "nota" } };
+      vi.spyOn(s, "casesWithoutAdvice").mockResolvedValue([caseA, ruled]);
+      expect(await s.runAdvice("prova")).toBe(1);
+      expect(ask).not.toHaveBeenCalled();
+      expect(upsert).toHaveBeenCalledTimes(1);
+      expect(upsert.mock.calls[0]?.[0].create).toMatchObject({ caseId: "r", model: "regole", decision: "HIDE", ground: "legge-recensione-falsa" });
     } finally {
       delete process.env.AI_MONTHLY_BUDGET_EUR;
     }
+  });
+
+  it("con l'IA accesa la regola vince lo stesso: nessuna chiamata per quel caso", async () => {
+    process.env.ANTHROPIC_API_KEY = "prova";
+    const { s, upsert } = service({ a: { ok: true, answer: { decision: "DISMISS", reason: "ok", ground: null, note: null, draft: null } } });
+    const ruled: AdviceCase = { kind: "BANK_DISPUTE", caseId: "j", text: "", allowed: ["CONTEST", "DONT_CONTEST"], rule: { decision: "DONT_CONTEST", reason: "annullato", ground: null, note: "non mandare" } };
+    vi.spyOn(s, "casesWithoutAdvice").mockResolvedValue([caseA, ruled]);
+    expect(await s.runAdvice("prova")).toBe(2);
+    const models = upsert.mock.calls.map((c) => [c[0].create.caseId, c[0].create.model]);
+    expect(models).toContainEqual(["j", "regole"]);
+    expect(models.find((m) => m[0] === "a")?.[1]).not.toBe("regole");
   });
 
   it("un caso che non va non ferma gli altri e il giro dice com'è andata", async () => {

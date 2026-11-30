@@ -36,7 +36,7 @@ export default function AdminProposteIaPage() {
     <YStack gap="5">
       <AdminPageHeader
         title="Proposte dell'IA"
-        description="In ogni caso l'IA propone una decisione. Tu la approvi o la cambi. Qui vedi quante volte hai deciso come lei, sulle ultime 100 decisioni di ogni tipo."
+        description="In ogni caso il sito propone una decisione: nei casi chiari la scrivono le regole del sito, negli altri l'IA. Tu la approvi o la cambi. Qui vedi quante volte hai deciso come la proposta, sulle ultime 100 decisioni di ogni tipo."
       />
       {error ? <Text color={brand.urgenza}>{error}</Text> : null}
       {data?.active ? <LastRun lastRun={data.lastRun} /> : null}
@@ -44,7 +44,7 @@ export default function AdminProposteIaPage() {
       <AiCostPanel />
       {data && !data.active ? (
         <Text fontWeight="700" color={brand.urgenza}>
-          L&apos;IA è spenta: manca la sua chiave sul server. I casi si decidono a mano come sempre.
+          L&apos;IA è spenta: manca la sua chiave sul server. Nei casi chiari propongono le regole del sito, gli altri si decidono a mano.
         </Text>
       ) : null}
 

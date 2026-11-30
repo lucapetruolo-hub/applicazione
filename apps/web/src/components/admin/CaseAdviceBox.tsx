@@ -60,6 +60,7 @@ export function CaseAdviceBox({
   const [copied, setCopied] = useState(false);
   const ground = moderationGround(advice.ground);
   const isMessage = advice.kind === "CONTACT_MESSAGE";
+  const fromRules = advice.source === "RULES";
 
   const isMoney = advice.kind === "JOB_ISSUE" || advice.kind === "JOB_ISSUE_APPEAL" || advice.kind === "REFUND" || advice.kind === "DISPUTE" || advice.kind === "BANK_DISPUTE" || advice.kind === "UNPAID_BALANCE";
   const noteLabel = advice.decision === "ASK_INFO" ? "Domanda al professionista" : isMoney ? "Motivazione" : "Cosa legge l'autore";
@@ -92,9 +93,9 @@ export function CaseAdviceBox({
   }
 
   return (
-    <YStack gap="2" padding="3" borderRadius={20} borderWidth={1} borderColor={brand.filetto} backgroundColor={brand.calce} role="note" aria-label="Proposta dell'IA">
+    <YStack gap="2" padding="3" borderRadius={20} borderWidth={1} borderColor={brand.filetto} backgroundColor={brand.calce} role="note" aria-label={fromRules ? "Proposta delle regole del sito" : "Proposta dell'IA"}>
       <Text fontSize={13} fontWeight="700" color={brand.cianografia}>
-        {isMessage ? "Risposta proposta dall'IA" : "L'IA propone"}
+        {fromRules ? "Le regole del sito propongono" : isMessage ? "Risposta proposta dall'IA" : "L'IA propone"}
       </Text>
       {isMessage ? (
         advice.draft ? (

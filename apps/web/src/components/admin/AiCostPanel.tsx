@@ -61,7 +61,7 @@ export function AiCostPanel() {
       <Text fontSize="3" color={data.closed ? brand.urgenza : brand.grafite70} role={data.closed ? "alert" : undefined}>
         {data.closed
           ? data.budgetEur > 0
-            ? "Tetto raggiunto: fino al mese prossimo l'IA è ferma. La ricerca usa il dizionario e i casi si decidono senza proposta."
+            ? "Tetto raggiunto: fino al mese prossimo l'IA è ferma. La ricerca usa il dizionario. Nei casi chiari propongono le regole del sito, gli altri si decidono senza proposta."
             : "L'IA è spenta: il tetto è a zero."
           : warn
             ? "Oltre l'80% del tetto: se si riempie, l'IA si ferma fino al mese prossimo."
