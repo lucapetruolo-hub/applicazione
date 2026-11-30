@@ -82,6 +82,17 @@ facciamo?"):
   server finché i numeri veri non lo chiedono (le richieste arrivano già tutte
   insieme per le schede).
 
+**Colonne in più** (Luca: sì a 1, 2, 3; no a telefono, recensione, ultimo
+messaggio, domicilio/online), spente di serie in "Colonne":
+
+- **Ricevuta il**: giorno e ora della richiesta, ordinabile.
+- **Mestiere**, ordinabile (con la colonna accesa il mestiere non si ripete
+  sotto il lavoro).
+- **Fattura o ricevuta**: "Fattura chiesta"/"Ricevuta chiesta" (in evidenza
+  a lavoro terminato, quando tocca farla), "… fatta", "Ricevuta preparata";
+  stesse informazioni del riquadro della scheda.
+- Nel pannello le caselle seguono l'ordine delle colonne nella tabella.
+
 **Non toccato**: la finestra "Lavoro terminato" e l'etichetta "Nuovo" della
 scheda (thread "Rendere chiaro Lavoro terminato" e PR #508).
 

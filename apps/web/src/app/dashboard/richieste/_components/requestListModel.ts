@@ -55,6 +55,11 @@ export type ListRow = {
   paymentOnline: boolean;
   /** Nota personale del professionista (colonna facoltativa da computer). */
   note: string | null;
+  /** Colonna "Ricevuta il": quando è arrivata la richiesta. */
+  received: { date: string; time: string };
+  receivedSort: string;
+  /** Colonna "Fattura o ricevuta": se il cliente l'ha chiesta e se è già fatta. */
+  document: { label: string; toDo: boolean } | null;
 };
 
 const URGENT_TAG: RowTag = { label: "Urgente", fg: "#B42318", bg: "#FDE8E6" };
@@ -139,10 +144,29 @@ export function listRow(lead: ProfessionalLead, stage: RequestStage, booking: Pr
     payment,
     paymentOnline: payment !== null && booking?.payment?.method === "ONLINE",
     note: lead.professionalNote?.trim() || null,
+    received: {
+      date: shortDate(lead.createdAt),
+      time: new Date(lead.createdAt).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" }),
+    },
+    receivedSort: lead.createdAt,
+    document: documentStatus(booking),
   };
 }
 
-export type SortColumn = "cliente" | "dove" | "quando" | "stato" | "prezzo";
+/** Fattura o ricevuta chiesta dal cliente, con le stesse parole della scheda; da fare in evidenza. */
+function documentStatus(booking: ProfessionalBooking | null | undefined): ListRow["document"] {
+  if (!booking || booking.status === "CANCELED") return null;
+  const receipt = booking.clientDocumentKind === "RECEIPT";
+  const name = receipt ? "Ricevuta" : "Fattura";
+  if (booking.invoiceRequest) {
+    if (booking.invoiceRequest.doneAt) return { label: `${name} fatta`, toDo: false };
+    return { label: `${name} chiesta`, toDo: booking.status === "COMPLETED" };
+  }
+  if (receipt && booking.courtesyDocument) return { label: "Ricevuta preparata", toDo: false };
+  return null;
+}
+
+export type SortColumn = "cliente" | "dove" | "quando" | "stato" | "prezzo" | "ricevuta" | "mestiere";
 export type ColumnSort = { column: SortColumn; descending: boolean } | null;
 
 /**
@@ -172,6 +196,10 @@ export function sortRows(rows: ListRow[], group: ListGroupKey, sort: ColumnSort)
         return dir * a.tag.label.localeCompare(b.tag.label, "it");
       case "prezzo":
         return dir * (a.priceSort - b.priceSort);
+      case "ricevuta":
+        return dir * a.receivedSort.localeCompare(b.receivedSort);
+      case "mestiere":
+        return dir * text(a.category).localeCompare(text(b.category), "it");
     }
   });
   return list;

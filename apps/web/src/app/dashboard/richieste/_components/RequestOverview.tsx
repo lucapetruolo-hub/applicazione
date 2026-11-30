@@ -183,21 +183,35 @@ export function ViewSwitch({ value, onChange }: { value: RequestsView; onChange:
 // ——— Elenco ———
 
 /** Colonne della tabella da computer. Cliente e Stato sempre; le altre si scelgono con "Colonne". */
-type ColumnKey = "cliente" | "lavoro" | "dove" | "quando" | "stato" | "prezzo" | "pagamento" | "note";
+type ColumnKey = "cliente" | "lavoro" | "mestiere" | "dove" | "ricevuta" | "quando" | "stato" | "prezzo" | "pagamento" | "documento" | "note";
 type OptionalColumn = Exclude<ColumnKey, "cliente" | "stato">;
 
 const COLUMNS: { key: ColumnKey; label: string; weight: number; sort: SortColumn | null; right?: boolean }[] = [
   { key: "cliente", label: "Cliente", weight: 19, sort: "cliente" },
   { key: "lavoro", label: "Lavoro", weight: 23, sort: null },
+  { key: "mestiere", label: "Mestiere", weight: 13, sort: "mestiere" },
   { key: "dove", label: "Dove", weight: 14, sort: "dove" },
+  { key: "ricevuta", label: "Ricevuta il", weight: 14, sort: "ricevuta" },
   { key: "quando", label: "Quando", weight: 20, sort: "quando" },
   { key: "stato", label: "Stato", weight: 16, sort: "stato" },
   { key: "pagamento", label: "Pagamento", weight: 15, sort: null },
+  { key: "documento", label: "Fattura o ricevuta", weight: 15, sort: null },
   { key: "note", label: "Note", weight: 18, sort: null },
   { key: "prezzo", label: "Prezzo", weight: 11, sort: "prezzo", right: true },
 ];
-const OPTIONAL_COLUMNS: OptionalColumn[] = ["lavoro", "dove", "quando", "prezzo", "pagamento", "note"];
-const DEFAULT_COLUMNS: Record<OptionalColumn, boolean> = { lavoro: true, dove: true, quando: true, prezzo: true, pagamento: false, note: false };
+// Nel pannello nello stesso ordine della tabella.
+const OPTIONAL_COLUMNS: OptionalColumn[] = ["lavoro", "mestiere", "dove", "ricevuta", "quando", "pagamento", "documento", "note", "prezzo"];
+const DEFAULT_COLUMNS: Record<OptionalColumn, boolean> = {
+  lavoro: true,
+  dove: true,
+  quando: true,
+  prezzo: true,
+  pagamento: false,
+  note: false,
+  ricevuta: false,
+  mestiere: false,
+  documento: false,
+};
 const COLUMNS_STORAGE_KEY = "richieste-colonne";
 
 function readColumns(): Record<OptionalColumn, boolean> {
@@ -442,7 +456,22 @@ function RowsList({
   );
 }
 
-function Cell({ column, row, unread, isOpen, onToggle }: { column: ColumnKey; row: ListRow; unread: number; isOpen: boolean; onToggle: () => void }) {
+function Cell({
+  column,
+  row,
+  unread,
+  isOpen,
+  onToggle,
+  categoryColumn,
+}: {
+  column: ColumnKey;
+  row: ListRow;
+  unread: number;
+  isOpen: boolean;
+  onToggle: () => void;
+  /** Con la colonna Mestiere accesa il mestiere non si ripete sotto il lavoro. */
+  categoryColumn: boolean;
+}) {
   switch (column) {
     case "cliente":
       return (
@@ -468,7 +497,7 @@ function Cell({ column, row, unread, isOpen, onToggle }: { column: ColumnKey; ro
           <span className={styles.cellWork} title={row.work}>
             {row.work}
           </span>
-          <span className={styles.cellSub}>{row.category}</span>
+          {categoryColumn ? null : <span className={styles.cellSub}>{row.category}</span>}
         </td>
       );
     case "dove":
@@ -496,6 +525,27 @@ function Cell({ column, row, unread, isOpen, onToggle }: { column: ColumnKey; ro
         <td>
           <span className={styles.tag} style={{ color: row.tag.fg, background: row.tag.bg }} title={row.tag.label}>
             {row.tag.label}
+          </span>
+        </td>
+      );
+    case "mestiere":
+      return (
+        <td>
+          <span className={styles.cellWork}>{row.category || "—"}</span>
+        </td>
+      );
+    case "ricevuta":
+      return (
+        <td>
+          <span className={styles.cellWork}>{row.received.date}</span>
+          <span className={styles.cellSub}>{row.received.time}</span>
+        </td>
+      );
+    case "documento":
+      return (
+        <td>
+          <span className={styles.cellWork} style={row.document?.toDo ? { color: DEADLINE_COLOR.normal, fontWeight: 700 } : undefined}>
+            {row.document?.label ?? "—"}
           </span>
         </td>
       );
@@ -572,7 +622,7 @@ function RowsTable({
           return [
             <tr key={row.lead.id} id={`request-${row.lead.id}`} className={`${styles.tableRow}${isOpen ? ` ${styles.tableRowOpen}` : ""}`} onClick={() => onToggle(row.lead)}>
               {columns.map((column) => (
-                <Cell key={column.key} column={column.key} row={row} unread={unreadOf(row.lead)} isOpen={isOpen} onToggle={() => onToggle(row.lead)} />
+                <Cell key={column.key} column={column.key} row={row} unread={unreadOf(row.lead)} isOpen={isOpen} onToggle={() => onToggle(row.lead)} categoryColumn={columns.some((c) => c.key === "mestiere")} />
               ))}
             </tr>,
             isOpen ? (

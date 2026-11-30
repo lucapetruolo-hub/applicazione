@@ -46,6 +46,7 @@ async function setup() {
 
   // Fissato tra qualche giorno, uno già passato (da chiudere) e uno terminato.
   const fixed: Record<string, string> = {};
+  const quoteOf: Record<string, string> = {};
   for (const [name, description, city, start] of [
     ["Sara", "Perdita sotto il lavandino", "Roma", wallDay(3, "09:00")],
     ["Anna", "Sostituzione rubinetto bagno", "Napoli", wallDay(-2, "09:00")],
@@ -57,8 +58,14 @@ async function setup() {
     const response = await acceptQuote(client.id, quotes[0]!.id);
     expect(response.ok).toBe(true);
     fixed[name] = request.id;
+    quoteOf[name] = quotes[0]!.id;
   }
   await prisma.booking.updateMany({ where: { guidedRequestId: fixed.Giorgio }, data: { status: "COMPLETED", finalAmountEurCents: 11000 } });
+  // Giorgio ha chiesto il documento: la colonna "Fattura o ricevuta" lo dice senza aprire la scheda.
+  const giorgio = await prisma.guidedRequest.findUniqueOrThrow({ where: { id: fixed.Giorgio! } });
+  await prisma.clientInvoiceRequest.create({
+    data: { quoteId: quoteOf.Giorgio!, clientId: giorgio.clientId, kind: "PERSON", name: "Giorgio Bianchi", taxCode: "BNCGRG80A01D969X", street: "Via Roma", houseNumber: "1", postalCode: "16121", city: "Genova", province: "GE" },
+  });
   await prisma.lead.updateMany({ where: { guidedRequestId: fixed.Sara, professionalProfileId: pro.id }, data: { professionalNote: "Portare il sifone nuovo" } });
   const lead = (requestId: string) => prisma.lead.findFirstOrThrow({ where: { guidedRequestId: requestId, professionalProfileId: pro.id } });
   return { proUserId: owner.userId, toCloseLeadId: (await lead(fixed.Anna!)).id, nextLeadId: (await lead(fixed.Sara!)).id };
@@ -138,12 +145,22 @@ for (const [device, size] of [
       await picker.getByRole("checkbox", { name: "Pagamento" }).check();
       await picker.getByRole("checkbox", { name: "Note" }).check();
       await picker.getByRole("checkbox", { name: "Dove" }).uncheck();
+      // Colonne in più scelte da Luca (terzo giro): spente di serie.
+      await picker.getByRole("checkbox", { name: "Ricevuta il" }).check();
+      await picker.getByRole("checkbox", { name: "Mestiere" }).check();
+      await picker.getByRole("checkbox", { name: "Fattura o ricevuta" }).check();
       await page.screenshot({ path: `test-results/vista-elenco-${device}-colonne.png` });
       await page.keyboard.press("Escape");
       await expect(picker).toHaveCount(0);
       await expect(fixedTable.getByRole("columnheader", { name: "Dove" })).toHaveCount(0);
       await expect(fixedTable).toContainText("Portare il sifone nuovo");
       await expect(fixedTable).toContainText("Diretto");
+      await expect(fixedTable.getByRole("columnheader", { name: /Mestiere/ })).toBeVisible();
+      await expect(fixedTable).toContainText("Idraulico");
+      await expect(group(page, "Terminati")).toContainText(/(Fattura|Ricevuta) chiesta/);
+      const receivedHeader = fixedTable.getByRole("columnheader", { name: /Ricevuta il/ });
+      await receivedHeader.getByRole("button").click();
+      await expect(receivedHeader).toHaveAttribute("aria-sort", "ascending");
     }
 
     // La riga apre sotto la scheda di sempre, con le sue azioni.
