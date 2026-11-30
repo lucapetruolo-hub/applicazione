@@ -77,6 +77,7 @@ import { JobIssuePanel } from "@/components/JobIssuePanel";
 import { JobPaymentStatus } from "@/components/JobPaymentStatus";
 import { BankDisputeNotePanel } from "@/components/BankDisputeNotePanel";
 import { CancelBookingModal } from "@/components/CancelBookingModal";
+import { requestNewsLabel } from "@/lib/requestNewsLabel";
 import { closedStageLabel, describeClosedReason, type RequestStage } from "@/lib/requestStage";
 import { UnreadDot } from "@/components/UnreadDot";
 import { useDismissableUnreadCount } from "@/lib/useDismissableUnreadCount";
@@ -132,6 +133,7 @@ export function RequestCard({
   onToggle,
   onChanged,
   unreadCount,
+  unreadTypes,
   autoOpenChat,
   onChatAutoOpenHandled,
   autoOpenDocuments,
@@ -173,6 +175,8 @@ export function RequestCard({
   onChanged: () => void;
   /** Numero di aggiornamenti non letti per questa richiesta — pallino rosso accanto a "Contatta/Cronologia", stesso significato già in uso su /dashboard e /le-mie-richieste. */
   unreadCount?: number;
+  /** Tipi delle notifiche non lette di questa richiesta, dal più recente: l'etichetta dice cosa è successo. */
+  unreadTypes?: string[];
   /** True se questa card arriva da una notifica di nuovo messaggio in chat (richiesta esplicita dell'utente: "quando c'è un nuovo messaggio, porta direttamente nella chat aperta") — apre subito il TimelineModal invece di aspettare un click. */
   autoOpenChat?: boolean;
   /** Richiamata subito dopo aver aperto la chat per `autoOpenChat` — il genitore azzera il proprio stato "in sospeso" così un eventuale rimontaggio successivo (es. la card esce/rientra da un filtro) non la riapre da sola (bug reale corretto). */
@@ -407,11 +411,6 @@ export function RequestCard({
     stage !== "scaduta" &&
     stage !== "chiusa" &&
     (Boolean(lead.myState.markedUnreadAt) || (unreadCount ?? 0) > 0);
-  // "Nuovo" solo su una richiesta ancora da preventivare; dopo (preventivo
-  // inviato, lavoro fissato) la scheda non è nuova, è successo qualcosa:
-  // "Novità", come già nella scheda del cliente
-  // (docs/changelog/2026-11-30-nuovo-sui-lavori-fissati.md).
-  const newLabel = stage === "da_quotare" ? "Nuovo" : "Novità";
   const [showTimeline, setShowTimeline] = useState(false);
   const [openPhotoIndex, setOpenPhotoIndex] = useState<number | null>(null);
   // Il pallino "Contatta/Cronologia" deve sparire non appena si apre la
@@ -420,6 +419,20 @@ export function RequestCard({
   // Un solo stato per l'intera card: qualunque bottone apra la cronologia
   // (Chat/Contatta/Cronologia, in stadi diversi) azzera lo stesso pallino.
   const [effectiveUnreadCount, dismissUnread] = useDismissableUnreadCount(unreadCount);
+  // "Nuovo" solo su una richiesta da preventivare; dopo l'etichetta dice cosa
+  // è successo ("Nuovo messaggio", "Data proposta"...) e sparisce a scheda
+  // aperta se è solo un messaggio, già contato su "Messaggi"
+  // (docs/changelog/2026-11-30-nuovo-sui-lavori-fissati.md,
+  // docs/changelog/2026-11-30-etichetta-cosa-e-successo.md).
+  const newLabel = isNew
+    ? requestNewsLabel({
+        stage,
+        types: unreadTypes ?? Array.from({ length: unreadCount ?? 0 }, () => ""),
+        markedUnread: Boolean(lead.myState.markedUnreadAt),
+        isOpen,
+        chatSeen: (unreadCount ?? 0) > 0 && effectiveUnreadCount === 0,
+      })
+    : null;
   // Apre subito la chat quando arriva da un deep link di notifica
   // (richiesta esplicita dell'utente: "quando c'è un nuovo messaggio, porta
   // direttamente nella chat aperta") — mirror lato professionista dello
@@ -1114,11 +1127,10 @@ export function RequestCard({
           </XStack>
           {/* Da telefono data e prezzo scendono sotto il nome (riga più in
               basso): qui andavano a capo prima del nome (docs/CHANGELOG.md §349). */}
-          <YStack alignItems="flex-end" display="xs:none">
+          <YStack alignItems="flex-end" gap="1" display="xs:none">
             <Text fontSize={16} color={brand.grafite70}>
               Ricevuta {formatDateTime(lead.createdAt)}
             </Text>
-            {isNew ? <Badge variant="nuovo">{newLabel}</Badge> : null}
             {/* Per una richiesta completata, l'importo finale (esatto, da
                 "Lavoro terminato") sostituisce il range preventivato: è
                 l'informazione rilevante a lavoro terminato — richiesta
@@ -1132,6 +1144,9 @@ export function RequestCard({
                 {formatEurRange(priceRange.totalMinEurCents, priceRange.totalMaxEurCents)}
               </Text>
             ) : null}
+            {/* Sotto l'importo, come da telefono: data e importo si leggono insieme
+                (docs/changelog/2026-11-30-etichetta-cosa-e-successo.md). */}
+            {newLabel ? <Badge variant="nuovo">{newLabel}</Badge> : null}
           </YStack>
         </XStack>
 
@@ -1160,7 +1175,7 @@ export function RequestCard({
               {headerAmount}
             </Text>
           ) : null}
-          {isNew ? <Badge variant="nuovo">{newLabel}</Badge> : null}
+          {newLabel ? <Badge variant="nuovo">{newLabel}</Badge> : null}
         </XStack>
         {gr.clientEmailVerified && !gr.clientAccountDeleted ? (
           <XStack alignItems="center" gap={4}>

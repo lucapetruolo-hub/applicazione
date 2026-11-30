@@ -1,11 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
 import { acceptQuote, COMPUTER, createClient, createProfessional, createRequestWithQuotes, pageAsClient, PHONE, wallDay } from "../fixtures/preventivi";
 
 /**
- * "Nuovo" solo su una richiesta ancora da preventivare; su un lavoro già
- * fissato con qualcosa da leggere la scheda dice "Novità"
- * (docs/changelog/2026-11-30-nuovo-sui-lavori-fissati.md).
+ * Etichetta della scheda in "Richieste e lavori": "Nuovo" solo su una
+ * richiesta da preventivare; su un lavoro fissato dice cosa è successo e,
+ * se è solo un messaggio, sparisce a scheda aperta (il numero è già su
+ * "Messaggi"). docs/changelog/2026-11-30-nuovo-sui-lavori-fissati.md e
+ * docs/changelog/2026-11-30-etichetta-cosa-e-successo.md.
  */
 const prisma = new PrismaClient();
 
@@ -17,41 +19,72 @@ test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
+/** Finestra alta quanto serve: niente barra fissa sopra le schede nella foto. */
+async function photo(page: Page, target: Locator, file: string) {
+  const width = page.viewportSize()!.width;
+  await page.setViewportSize({ width, height: 3200 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  await target.screenshot({ path: `${process.env.FOTO_DIR}/${file}` });
+}
+
+const label = (card: Locator, text: string) => card.getByText(text, { exact: true }).filter({ visible: true });
+
 for (const [name, device] of [
   ["telefono", PHONE],
   ["computer", COMPUTER],
 ] as const) {
-  test(`lavoro fissato da leggere: "Novità", richiesta da preventivare: "Nuovo" (${name})`, async ({ browser }) => {
+  test(`etichetta che dice cosa è successo (${name})`, async ({ browser }) => {
     const pro = await createProfessional(prisma, "Marco Idraulica");
-    const fixedClient = await createClient(prisma, "Ornella");
-    const { request: fixed, quotes } = await createRequestWithQuotes(prisma, fixedClient.id, [pro.id], { start: wallDay(3, "09:00"), end: wallDay(3, "12:00") });
-    expect((await acceptQuote(fixedClient.id, quotes[0].id)).status).toBe(201);
 
+    // Lavoro appena accettato: la notifica "preventivo accettato" la crea l'API.
+    const acceptedClient = await createClient(prisma, "Ornella");
+    const { quotes: acceptedQuotes } = await createRequestWithQuotes(prisma, acceptedClient.id, [pro.id], { start: wallDay(3, "09:00"), end: wallDay(3, "12:00") });
+    expect((await acceptQuote(acceptedClient.id, acceptedQuotes[0].id)).status).toBe(201);
+
+    // Lavoro fissato già letto, poi un messaggio del cliente.
+    const chatClient = await createClient(prisma, "Paola");
+    const { request: chatRequest, quotes: chatQuotes } = await createRequestWithQuotes(prisma, chatClient.id, [pro.id], { start: wallDay(5, "14:00"), end: wallDay(5, "16:00") });
+    expect((await acceptQuote(chatClient.id, chatQuotes[0].id)).status).toBe(201);
+    const chatNotifications = await prisma.notification.findMany({ where: { userId: pro.userId, readAt: null } });
+    await prisma.notification.updateMany({
+      where: { id: { in: chatNotifications.filter((n) => (n.payload as { guidedRequestId?: string }).guidedRequestId === chatRequest.id).map((n) => n.id) } },
+      data: { readAt: new Date() },
+    });
+    await prisma.notification.create({
+      data: { userId: pro.userId, channel: "PUSH", type: "TIMELINE_MESSAGE_FROM_CLIENT", payload: { guidedRequestId: chatRequest.id, professionalProfileId: pro.id }, sentAt: new Date() },
+    });
+
+    // Richiesta ancora da preventivare, segnata "da leggere".
     const newClient = await createClient(prisma, "Teresa");
     const { request: fresh, quotes: freshQuotes } = await createRequestWithQuotes(prisma, newClient.id, [pro.id], { start: wallDay(4, "09:00") });
     await prisma.quoteItem.deleteMany({ where: { quoteId: freshQuotes[0].id } });
     await prisma.quote.delete({ where: { id: freshQuotes[0].id } });
-
-    // "Segna come da leggere" su tutte e due: accende l'etichetta senza dipendere dalle notifiche.
-    for (const guidedRequestId of [fixed.id, fresh.id]) {
-      await prisma.guidedRequestUserState.create({ data: { userId: pro.userId, guidedRequestId, markedUnreadAt: new Date() } });
-    }
+    await prisma.guidedRequestUserState.create({ data: { userId: pro.userId, guidedRequestId: fresh.id, markedUnreadAt: new Date() } });
 
     const page = await pageAsClient(browser, pro.userId, device);
     await page.goto("/dashboard/richieste");
 
-    const fixedCard = page.locator('[id^="request-"]').filter({ has: page.getByText("Ornella Bianchi", { exact: true }) });
-    const freshCard = page.locator('[id^="request-"]').filter({ has: page.getByText("Teresa", { exact: true }) });
+    const card = (client: string) => page.locator('[id^="request-"]').filter({ has: page.getByText(client, { exact: true }) });
+    const acceptedCard = card("Ornella Bianchi");
+    const chatCard = card("Paola Bianchi");
+    const freshCard = card("Teresa");
 
-    await expect(fixedCard).toBeVisible();
-    await expect(freshCard).toBeVisible();
+    await expect(label(acceptedCard, "Preventivo accettato")).toBeVisible();
+    await expect(label(chatCard, "Nuovo messaggio")).toBeVisible();
+    await expect(label(freshCard, "Nuovo")).toBeVisible();
+    for (const fixed of [acceptedCard, chatCard]) {
+      await expect(fixed.getByText("Nuovo", { exact: true })).toHaveCount(0);
+      await expect(fixed.getByText("Novità", { exact: true })).toHaveCount(0);
+    }
     // Foto per la PR, solo se richieste (FOTO_DIR).
-    if (process.env.FOTO_DIR) await fixedCard.locator("..").screenshot({ path: `${process.env.FOTO_DIR}/${name}.png` });
+    if (process.env.FOTO_DIR) await photo(page, acceptedCard.locator(".."), `${name}.png`);
 
-    await expect(fixedCard.getByText("Novità", { exact: true }).filter({ visible: true })).toBeVisible();
-    await expect(fixedCard.getByText("Nuovo", { exact: true })).toHaveCount(0);
-    await expect(freshCard.getByText("Novità", { exact: true })).toHaveCount(0);
-    await expect(freshCard.getByText("Nuovo", { exact: true }).filter({ visible: true })).toBeVisible();
+    // A scheda aperta il messaggio si vede già sul pulsante "Messaggi": niente etichetta.
+    await chatCard.getByRole("button", { name: "Apri la richiesta" }).click();
+    await expect(chatCard.getByRole("button", { name: /Messaggi/ })).toBeVisible();
+    await expect(chatCard.getByText("Nuovo messaggio", { exact: true })).toHaveCount(0);
+    if (process.env.FOTO_DIR) await photo(page, chatCard, `${name}-aperta.png`);
 
     await page.context().close();
   });

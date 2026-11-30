@@ -362,6 +362,29 @@ export function mergeCounts(base: Map<string, number>, extra: Map<string, number
   return merged;
 }
 
+/**
+ * Tipi delle notifiche non lette per richiesta guidata, dal più recente
+ * (`listUnread` le dà già in quest'ordine): servono all'etichetta della
+ * scheda del professionista per dire cosa è successo invece di "Novità"
+ * (docs/changelog/2026-11-30-etichetta-cosa-e-successo.md).
+ */
+export function unreadGuidedRequestTypes(notifications: UnreadNotification[]): Map<string, string[]> {
+  const types = new Map<string, string[]>();
+  for (const n of notifications) {
+    const id = payloadString(n, "guidedRequestId");
+    if (id) types.set(id, [...(types.get(id) ?? []), n.type]);
+  }
+  return types;
+}
+
+/** Come `mergeCounts`: i tipi arrivati dopo vanno davanti, sono i più recenti. */
+export function mergeTypes(base: Map<string, string[]>, extra: Map<string, string[]>): Map<string, string[]> {
+  if (extra.size === 0) return base;
+  const merged = new Map(base);
+  for (const [key, value] of extra) merged.set(key, [...value, ...(merged.get(key) ?? [])]);
+  return merged;
+}
+
 export function mergeIds(base: Set<string>, extra: Set<string>): Set<string> {
   if (extra.size === 0) return base;
   return new Set([...base, ...extra]);
