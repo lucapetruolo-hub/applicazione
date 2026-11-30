@@ -140,6 +140,7 @@ import type {
   SiteHealth,
   CaseAdviceOverview,
   AiLearningOverview,
+  AiCostOverview,
   AiBankArea,
   CaseAdvice,
   CaseAdviceKind,
@@ -2802,6 +2803,8 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
     adminCaseAdvice: (token: string) =>
       request<CaseAdviceOverview>("/admin/case-advice", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
     /** Il sito impara: banco di prova, regole approvate, misura mese per mese (docs/changelog/2026-11-27-il-sito-impara.md). */
+    /** Quanto costa l'IA questo mese e tetto, solo super admin (docs/changelog/2026-11-30-costi-ia-admin.md). */
+    adminAiCost: (token: string) => request<AiCostOverview>("/admin/ai-cost", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
     adminAiLearning: (token: string) =>
       request<AiLearningOverview>("/admin/ai-learning", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
     adminRemoveAiBankCase: (token: string, id: string) =>
@@ -2812,8 +2815,8 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       request<{ area: AiBankArea; total: number; correct: number }[]>("/admin/ai-learning/run", { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
     adminApproveCaseAdvice: (token: string, kind: CaseAdviceKind, caseId: string) =>
       request<unknown>(`/admin/case-advice/${kind}/${encodeURIComponent(caseId)}/approve`, { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
-    adminAskCaseAdvice: (token: string, kind: CaseAdviceKind, caseId: string) =>
-      request<{ ok: true; advice: CaseAdvice } | { ok: false; error: string }>(`/admin/case-advice/${kind}/${encodeURIComponent(caseId)}/ask`, { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
+    adminAskCaseAdvice: (token: string, kind: CaseAdviceKind, caseId: string, opts: { ai?: boolean } = {}) =>
+      request<{ ok: true; advice: CaseAdvice } | { ok: false; error: string }>(`/admin/case-advice/${kind}/${encodeURIComponent(caseId)}/ask${opts.ai ? "?ia=1" : ""}`, { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
     adminSiteHealth: (token: string) =>
       request<SiteHealth>("/admin/site-health", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
     adminAddSiteDeadline: (token: string, input: SiteDeadlineInput) =>

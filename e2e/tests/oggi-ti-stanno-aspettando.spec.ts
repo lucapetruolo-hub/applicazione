@@ -91,13 +91,14 @@ test("Ti stanno aspettando: problema, chat e fattura in cima, lavori da chiudere
   await expect(page.getByText("Aspetta da 3 ore")).toBeVisible();
   await expect(page.getByText("Fattura chiesta")).toBeVisible();
   await expect(page.getByText("Messaggi non letti")).toHaveCount(0);
-  // Lavoro di ieri: "Lavoro terminato" apre subito la finestra in agenda.
+  // Lavoro di ieri: "Lavoro terminato" apre la scheda dell'appuntamento in agenda
+  // (docs/changelog/2026-11-30-lavoro-terminato-chiaro.md).
   await expect(page.getByText("Lavori da chiudere")).toBeVisible();
   const closeLink = page.getByRole("link", { name: /Ornella/ });
-  await expect(closeLink).toHaveAttribute("href", `/dashboard/agenda?booking=${toCloseJob.id}&termina=1`);
+  await expect(closeLink).toHaveAttribute("href", `/dashboard/agenda?booking=${toCloseJob.id}`);
   // Lavoro di oggi già finito: in "Oggi e domani" con "Lavoro terminato" al posto di Naviga, non in "Lavori da chiudere".
   if (todayJob) {
-    await expect(page.locator(`a[href="/dashboard/agenda?booking=${todayJob.id}&termina=1"]`)).toHaveText(/Lavoro terminato/);
+    await expect(page.locator(`a.today-nav[href="/dashboard/agenda?booking=${todayJob.id}"]`)).toHaveText(/Lavoro terminato/);
     await expect(page.getByRole("link", { name: /Naviga verso/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: /Silvia/ })).toHaveCount(1);
   }
@@ -125,10 +126,28 @@ test("Ti stanno aspettando: problema, chat e fattura in cima, lavori da chiudere
   expect(sent.ok).toBe(true);
   await expect(page.getByText("«Mi fa sapere?»")).toBeVisible();
 
-  // "Lavoro terminato" da Oggi apre la finestra di chiusura in agenda.
+  // "Lavoro terminato" da Oggi apre la scheda dell'appuntamento; da lì la finestra,
+  // che dice di quale lavoro si tratta.
   await closeLink.click();
-  await expect(page).toHaveURL(/termina=1/);
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`booking=${toCloseJob.id}`));
+  await page.getByRole("button", { name: "Lavoro terminato" }).click();
+  const modal = page.getByRole("dialog", { name: "Segnala lavoro terminato" });
+  await expect(modal.getByText(/^Ornella .* · Idraulico · /)).toBeVisible();
+  await expect(modal.getByText("Scrivi quanto ti paga il cliente per ogni voce. Dopo gli chiediamo una recensione.")).toBeVisible();
+  // Una voce con forbice: casella vuota; l'importo scritto compare sul pulsante.
+  await modal.getByRole("textbox", { name: "Importo di Sostituzione sifone in euro" }).fill("100");
+  await expect(modal.getByRole("button", { name: "Conferma 100,00 €" })).toBeVisible();
+  // Una seconda voce: riepilogo voce per voce sopra il totale.
+  await modal.getByRole("button", { name: "+ Aggiungi voce" }).click();
+  await modal.getByRole("textbox", { name: "Descrizione della voce" }).fill("Raccordo nuovo");
+  await modal.getByRole("textbox", { name: "Importo in euro" }).fill("15");
+  await expect(modal.getByText("Raccordo nuovo", { exact: true })).toBeVisible();
+  await expect(modal.getByRole("button", { name: "Conferma 115,00 €" })).toBeVisible();
+  // Note e foto dietro "Aggiungi note o foto".
+  await expect(modal.getByRole("textbox", { name: "Note sul lavoro svolto" })).toHaveCount(0);
+  await modal.getByRole("button", { name: "+ Aggiungi note o foto" }).click();
+  await expect(modal.getByRole("textbox", { name: "Note sul lavoro svolto" })).toBeVisible();
+  await expect(modal.getByRole("button", { name: "Aggiungi foto" })).toBeVisible();
   await page.context().close();
 });
 

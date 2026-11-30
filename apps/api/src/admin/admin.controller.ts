@@ -39,6 +39,7 @@ import { SiteStatsService } from "./site-stats.service";
 import { AdminQueueService } from "./admin-queue.service";
 import { SiteHealthService } from "./site-health.service";
 import { CaseAdviceService } from "./case-advice.service";
+import { AiCostService } from "./ai-cost.service";
 import { SuspiciousAccountsService } from "./suspicious-accounts.service";
 import { JobIssueOutcomeService } from "../job-issues/job-issue-outcome.service";
 import { InvitePartnersService } from "./invite-partners.service";
@@ -59,6 +60,7 @@ export class AdminController {
     private readonly auditLogService: AuditLogService,
     private readonly siteHealthService: SiteHealthService,
     private readonly caseAdviceService: CaseAdviceService,
+    private readonly aiCostService: AiCostService,
   ) {}
 
   /** Scadenze del sito e controllo della notte (docs/changelog/2026-11-13-admin-scadenze-controlli.md). */
@@ -395,14 +397,22 @@ export class AdminController {
     return this.caseAdviceService.overview(await this.caseAdviceService.kindsFor(req.user.userId), { kick: true });
   }
 
+  /** Quanto costa l'IA questo mese e tetto (docs/changelog/2026-11-30-costi-ia-admin.md). */
+  @RequireAdminScope("SUPER")
+  @Get("ai-cost")
+  aiCost() {
+    return this.aiCostService.overview();
+  }
+
   /** "Chiedi la proposta all'IA" su un caso solo (docs/changelog/2026-11-24-proposte-ia-sempre.md). */
   @RequireAdminScope("ANY")
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post("case-advice/:kind/:caseId/ask")
   @HttpCode(200)
-  async askCaseAdvice(@Req() req: AuthenticatedRequest, @Param("kind") kind: string, @Param("caseId") caseId: string) {
+  async askCaseAdvice(@Req() req: AuthenticatedRequest, @Param("kind") kind: string, @Param("caseId") caseId: string, @Query("ia") ia?: string) {
     if (!(await this.caseAdviceService.kindsFor(req.user.userId)).includes(kind as never)) throw new ForbiddenException("Questa sezione non rientra nel tuo ruolo di amministratore.");
-    return this.caseAdviceService.adviseNow(kind as CaseAdviceKind, caseId);
+    // ?ia=1: "Chiedi all'IA" su un caso già proposto dalle regole (docs/changelog/2026-11-30-regole-prima-dell-ia.md).
+    return this.caseAdviceService.adviseNow(kind as CaseAdviceKind, caseId, { ai: ia === "1" });
   }
 
   /** "Approva": decide come propone l'IA, con gli stessi servizi dei pulsanti a mano. */

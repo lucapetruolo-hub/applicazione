@@ -2008,6 +2008,25 @@ const BUILDERS: Record<string, Builder> = {
       cta: { label: "Apri i tuoi casi", url: `${frontendUrl()}/admin?chi=mie` },
     };
   },
+  // Spesa dell'IA del mese vicina al tetto o al tetto (docs/changelog/2026-11-30-costi-ia-admin.md).
+  ADMIN_AI_BUDGET: (payload) => {
+    const closed = payload.level === "CLOSED";
+    const spent = typeof payload.spentEur === "number" ? payload.spentEur.toLocaleString("it-IT", { style: "currency", currency: "EUR" }) : "";
+    const budget = typeof payload.budgetEur === "number" ? payload.budgetEur.toLocaleString("it-IT", { style: "currency", currency: "EUR" }) : "";
+    return {
+      kind: "notification",
+      tone: closed ? "urgent" : "default",
+      subject: closed ? "L'IA si è fermata: tetto del mese raggiunto" : "Spesa per l'IA vicina al tetto del mese",
+      title: closed ? "Tetto dell'IA raggiunto" : "Spesa per l'IA all'80%",
+      paragraphs: [
+        `Questo mese l'IA è costata circa ${spent}, su un tetto di ${budget}.`,
+        closed
+          ? "Fino al mese prossimo l'IA è ferma: la ricerca usa solo il dizionario e i casi dell'Admin si decidono senza proposta. Se va bene così non serve fare niente; per alzare il tetto si cambia AI_MONTHLY_BUDGET_EUR su Render."
+          : "Il sito continua a funzionare. Se il tetto si riempie, l'IA si ferma fino al mese prossimo: guarda quale funzione spende di più.",
+      ],
+      cta: { label: "Vedi la spesa", url: `${frontendUrl()}/admin/proposte-ia` },
+    };
+  },
   // Account sospetti nuovi con il consiglio già scritto (docs/changelog/2026-10-30-admin-persone.md).
   ADMIN_SUSPICIOUS_ACCOUNTS: (payload) => {
     const levelLabel: Record<string, string> = { ALTA: "Da fare subito", MEDIA: "Da guardare" };

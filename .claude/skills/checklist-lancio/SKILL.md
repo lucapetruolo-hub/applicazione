@@ -846,6 +846,16 @@ Città, pagine vuote fuori da Google.
     COM del mese o rimborso fuori campo IVA, art. 15), poi si aggiunge il
     documento nel codice (`apps/api/src/job-payments/online-money.service.ts`,
     `releaseDisputeFeeEurCents`, e `apps/api/src/accounting/invoices.service.ts`).
+50. **IA della società e tetto della spesa** (aggiunto il 30/11/2026,
+    docs/changelog/2026-11-30-costi-ia-admin.md, scelte di Luca): chiave
+    `ANTHROPIC_API_KEY` della società sulle Commercial Terms (con l'accordo
+    sui dati, DPA) e tetto di spesa anche nella Console di Anthropic;
+    controllare `AI_MONTHLY_BUDGET_EUR` su Render (senza valore 20 €).
+    Per il lavoro di sviluppo della società, piano **Team** di Claude al
+    posto del Pro personale (Commercial Terms, comprende Claude Code).
+    Mai usare l'abbonamento personale per far lavorare l'IA del sito
+    (Consumer Terms: niente uso automatico, analisi in
+    analisi/admin-costi-ia-versione-profonda.md della cartella del progetto).
 
 ## Da fare dopo il lancio
 

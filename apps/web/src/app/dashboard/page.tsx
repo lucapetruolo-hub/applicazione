@@ -421,7 +421,7 @@ export default function DashboardTodayPage() {
                           {at.slice(0, 10) === startToday.toISOString().slice(0, 10) && (navigateTo || onTheWay || phone || closeBookingId) ? (
                             <div className="today-appt-actions">
                               {closeBookingId ? (
-                                <Link className="today-nav" href={`/dashboard/agenda?booking=${closeBookingId}&termina=1`}>
+                                <Link className="today-nav" href={`/dashboard/agenda?booking=${closeBookingId}`}>
                                   <Check size={16} aria-hidden /> Lavoro terminato
                                 </Link>
                               ) : null}
@@ -684,7 +684,7 @@ export default function DashboardTodayPage() {
                     {toClose.slice(0, WAITING_SHOWN_COMPUTER).map((booking, index) => (
                       <Link
                         key={booking.id}
-                        href={`/dashboard/agenda?booking=${booking.id}&termina=1`}
+                        href={`/dashboard/agenda?booking=${booking.id}`}
                         className={index >= PHONE_TO_ANSWER ? "today-row is-phone-hidden" : "today-row"}
                       >
                         <span className="today-row-main">

@@ -3970,10 +3970,46 @@ model AdminCaseAdvice {
   /// (docs/changelog/2026-11-27-il-sito-impara.md).
   caseText       String?
   allowed        String[]  @default([])
+  /// Quando l'admin chiede all'IA un caso già proposto dalle regole: cosa
+  /// proponevano le regole, per confrontarlo (docs/changelog/2026-11-30-regole-prima-dell-ia.md).
+  ruleDecision   String?
 
   @@unique([kind, caseId])
   @@index([kind, adminDecidedAt])
   @@map("admin_case_advice")
+}
+
+// Tentativi non riusciti di una proposta dell'IA (docs/changelog/2026-11-30-costi-ia-admin.md):
+// se l'IA risponde ma la risposta non si può usare, lo stesso caso non si
+// richiede più ogni 10 minuti ma dopo un'ora e poi una volta al giorno.
+model AdminCaseAdviceAttempt {
+  kind      String
+  caseId    String
+  failures  Int      @default(0)
+  lastError String?
+  nextTryAt DateTime
+  updatedAt DateTime @updatedAt
+
+  @@id([kind, caseId])
+  @@map("admin_case_advice_attempts")
+}
+
+// Quanto si spende di IA (docs/changelog/2026-11-30-costi-ia-admin.md): una riga
+// per giorno, funzione e modello, con i token contati da Anthropic e il costo
+// in milionesimi di dollaro. Serve al tetto del mese, uguale per tutte le copie.
+model AiUsageDay {
+  day              DateTime @db.Date
+  feature          String
+  model            String
+  calls            Int      @default(0)
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  costMicroUsd     Int      @default(0)
+
+  @@id([day, feature, model])
+  @@map("ai_usage_days")
 }
 
 // Tetti giornalieri delle chiamate a pagamento (Google, IA), uguali per tutte

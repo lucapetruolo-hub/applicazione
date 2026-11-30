@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { AdminPageHeader, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
 import { AiLearningPanel } from "@/components/admin/AiLearningPanel";
+import { AiCostPanel } from "@/components/admin/AiCostPanel";
 
 const decisionLabel = (d: string) => CASE_ADVICE_DECISION_LABEL[d as CaseAdviceDecision] ?? d;
 
@@ -35,13 +36,15 @@ export default function AdminProposteIaPage() {
     <YStack gap="5">
       <AdminPageHeader
         title="Proposte dell'IA"
-        description="In ogni caso l'IA propone una decisione. Tu la approvi o la cambi. Qui vedi quante volte hai deciso come lei, sulle ultime 100 decisioni di ogni tipo."
+        description="In ogni caso il sito propone una decisione: nei casi chiari la scrivono le regole del sito, negli altri l'IA. Tu la approvi o la cambi. Qui vedi quante volte hai deciso come la proposta, sulle ultime 100 decisioni di ogni tipo."
       />
       {error ? <Text color={brand.urgenza}>{error}</Text> : null}
       {data?.active ? <LastRun lastRun={data.lastRun} /> : null}
+      {/* Spesa del mese e tetto, solo super admin (docs/changelog/2026-11-30-costi-ia-admin.md). */}
+      <AiCostPanel />
       {data && !data.active ? (
         <Text fontWeight="700" color={brand.urgenza}>
-          L&apos;IA è spenta: manca la sua chiave sul server. I casi si decidono a mano come sempre.
+          L&apos;IA è spenta: manca la sua chiave sul server. Nei casi chiari propongono le regole del sito, gli altri si decidono a mano.
         </Text>
       ) : null}
 

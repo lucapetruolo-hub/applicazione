@@ -167,6 +167,10 @@ services:
       # banco di prova con le foto non supera la soglia.
       - key: PHOTO_SEARCH_ENABLED
         sync: false
+      # Tetto della spesa per l'IA al mese, in euro (docs/changelog/2026-11-30-costi-ia-admin.md):
+      # senza valore 20; 0 spegne l'IA. Avviso ai super admin all'80% e al tetto.
+      - key: AI_MONTHLY_BUDGET_EUR
+        sync: false
       # Solo fino al lancio (docs/CHANGELOG.md §394): senza ANTHROPIC_API_KEY
       # lo stesso modello attraverso OpenRouter. Da togliere al lancio.
       - key: OPENROUTER_API_KEY
