@@ -21,7 +21,7 @@ import { mergeCounts, mergeTypes, unreadGuidedRequestCounts, unreadGuidedRequest
 import { highlightDeepLinkTarget } from "@/lib/deepLinkHighlight";
 import { ArchivedCountRow, ArchivedNotice, RestoreAllArchivedBar, RestoredNotice, scrollToListTop } from "@/components/RequestCardPersonalActions";
 import { RequestCard } from "./_components/RequestCard";
-import { RequestListView, ShowingRow, StatusTiles, TILE_KEYS, ViewSwitch, tileDetails, type RequestsView } from "./_components/RequestOverview";
+import { HistoryRow, RequestListView, ShowingRow, StatusTiles, TILE_KEYS, ViewSwitch, tileDetails, type RequestsView } from "./_components/RequestOverview";
 import { filterInputStyle, filterLabelStyle, leadSearchText } from "./_components/requestHelpers";
 import { PageLoading } from "@/components/PageLoading";
 import { useLeaveEmptyArchive } from "@/lib/useLeaveEmptyArchive";
@@ -101,7 +101,13 @@ export default function RichiestePage() {
 function RichiesteContent() {
   const { token, isLoading, markNotificationsRead } = useAuth();
   const searchParams = useSearchParams();
-  const [leads, setLeads] = useState<ProfessionalLead[] | null>(null);
+  const [recentLeads, setLeads] = useState<ProfessionalLead[] | null>(null);
+  // Storico (lavori finiti e fermi da più di 3 mesi) caricato a pezzi solo a
+  // richiesta (docs/changelog/2026-11-30-storico-a-pezzi.md): resta a parte
+  // perché il ricaricamento dopo ogni azione riguarda le recenti.
+  const [historyLeads, setHistoryLeads] = useState<ProfessionalLead[]>([]);
+  const [history, setHistory] = useState<{ total: number; nextCursor: string | null; loading: boolean }>({ total: 0, nextCursor: null, loading: false });
+  const leads = useMemo(() => (recentLeads === null ? null : mergeHistory(recentLeads, historyLeads)), [recentLeads, historyLeads]);
   const [bookings, setBookings] = useState<ProfessionalBooking[] | null>(null);
   const [availableSlots, setAvailableSlots] = useState<ProfessionalAvailableSlot[]>([]);
   const [myProfileId, setMyProfileId] = useState<string | null>(null);
@@ -202,7 +208,17 @@ function RichiesteContent() {
     if (!targetGuidedRequestId) return;
     if (consumedRequestOpenRef.current === targetGuidedRequestId) return;
     const match = leads.find((l) => l.guidedRequest.id === targetGuidedRequestId);
-    if (!match) return;
+    if (!match) {
+      // Un link verso un lavoro vecchio: lo si prende dallo storico, una volta sola.
+      if (token && history.total > 0 && historyLookupRef.current !== targetGuidedRequestId) {
+        historyLookupRef.current = targetGuidedRequestId;
+        apiClient
+          .myLeadHistory(token, { guidedRequestId: targetGuidedRequestId, take: 1 })
+          .then((page) => startTransition(() => setHistoryLeads((current) => mergeHistory(current, page.items))))
+          .catch(() => {});
+      }
+      return;
+    }
     consumedRequestOpenRef.current = targetGuidedRequestId;
     // Il link si segue una volta sola (ref sopra) e serve anche lo scroll
     // alla card, che solo un effetto può fare.
@@ -223,7 +239,8 @@ function RichiesteContent() {
       // sola dopo qualche secondo).
       highlightDeepLinkTarget(elementId);
     }, 100);
-  }, [leads, searchParams]);
+  }, [leads, searchParams, token, history.total]);
+  const historyLookupRef = useRef<string | null>(null);
 
   // Bug reale corretto: ricaricava solo i Lead, mai le Booking — dopo
   // "Lavoro terminato" (che porta booking.status a COMPLETED) la card
@@ -234,15 +251,48 @@ function RichiesteContent() {
   // sopra), quindi vanno ricaricate insieme ad ogni azione.
   // useCallback: cambia solo col token, così il poll qui sotto può
   // dichiararla tra le dipendenze senza ripartire a ogni render.
+  const historyLeadsRef = useRef<ProfessionalLead[]>([]);
+  useEffect(() => {
+    historyLeadsRef.current = historyLeads;
+  }, [historyLeads]);
   const reloadLeads = useCallback(() => {
     if (!token) return;
-    Promise.all([apiClient.myLeads(token), apiClient.myProfessionalBookings(token)]).then(([l, b]) =>
+    // Lo storico già aperto si rilegge insieme (un lavoro eliminato o riaperto non resta com'era).
+    const loaded = Math.min(historyLeadsRef.current.length, HISTORY_MAX_RELOAD);
+    Promise.all([apiClient.myLeads(token, { recent: true }), apiClient.myProfessionalBookings(token), apiClient.myLeadHistory(token, { take: loaded })]).then(([l, b, h]) =>
       startTransition(() => {
         setLeads(l);
         setBookings(b);
+        if (loaded > 0) setHistoryLeads(h.items);
+        setHistory((current) => ({ ...current, total: h.total, nextCursor: loaded > 0 ? h.nextCursor : current.nextCursor }));
       }),
     );
   }, [token]);
+
+  /** Il pezzo dopo dello storico; `all` per una ricerca che deve guardare anche lì. */
+  const loadHistory = useCallback(
+    async (all = false) => {
+      if (!token) return;
+      setHistory((current) => ({ ...current, loading: true }));
+      try {
+        let cursor = history.nextCursor;
+        const added: ProfessionalLead[] = [];
+        do {
+          const page = await apiClient.myLeadHistory(token, { before: cursor });
+          added.push(...page.items);
+          cursor = page.nextCursor;
+          startTransition(() => setHistory((current) => ({ ...current, total: page.total })));
+        } while (all && cursor);
+        startTransition(() => {
+          setHistoryLeads((current) => mergeHistory(current, added));
+          setHistory((current) => ({ ...current, nextCursor: cursor, loading: false }));
+        });
+      } catch {
+        startTransition(() => setHistory((current) => ({ ...current, loading: false })));
+      }
+    },
+    [token, history.nextCursor],
+  );
 
   // Abbonamento a parte: se non arriva le richieste si vedono lo stesso, e il
   // server ferma comunque un preventivo oltre il limite (docs/CHANGELOG.md §362).
@@ -263,9 +313,17 @@ function RichiesteContent() {
   // pagina. Gli stati che vanno insieme restano nella stessa transizione.
   useEffect(() => {
     if (!token) return;
-    Promise.all([apiClient.myLeads(token), apiClient.myProfessionalBookings(token), apiClient.myAvailableSlots(token), loadMyProfessionalProfile(token)])
-      .then(([l, b, slots, profile]) => startTransition(() => {
+    Promise.all([
+      apiClient.myLeads(token, { recent: true }),
+      apiClient.myProfessionalBookings(token),
+      apiClient.myAvailableSlots(token),
+      loadMyProfessionalProfile(token),
+      // Solo il numero: lo storico si apre dalla riga in fondo.
+      apiClient.myLeadHistory(token, { take: 0 }).catch(() => null),
+    ])
+      .then(([l, b, slots, profile, h]) => startTransition(() => {
         setLeads(l);
+        if (h) setHistory((current) => ({ ...current, total: h.total }));
         setBookings(b);
         setAvailableSlots(slots);
         setMyProfileId(profile?.id ?? null);
@@ -794,6 +852,15 @@ function RichiesteContent() {
           </SearchHighlightProvider>
         )}
 
+        {leads ? (
+          <HistoryRow
+            remaining={Math.max(0, history.total - historyLeads.length)}
+            pageSize={HISTORY_PAGE}
+            searching={Boolean(searchQuery(search))}
+            loading={history.loading}
+            onLoad={(all) => void loadHistory(all)}
+          />
+        ) : null}
         {leads && activeTab !== "archiviate" ? <ArchivedCountRow count={tabCounts.archiviate ?? 0} onShow={showArchived} /> : null}
       </YStack>
     </YStack>
@@ -812,4 +879,15 @@ function RequestsHeading() {
       </Text>
     </YStack>
   );
+}
+
+/** Pezzo dello storico (uguale a LEAD_HISTORY_PAGE dell'API) e quanti se ne rileggono dopo un'azione. */
+const HISTORY_PAGE = 50;
+const HISTORY_MAX_RELOAD = 200;
+
+/** Unisce senza doppioni: vince la copia già presente (le recenti sono più fresche). */
+function mergeHistory(first: ProfessionalLead[], second: ProfessionalLead[]): ProfessionalLead[] {
+  if (second.length === 0) return first;
+  const ids = new Set(first.map((lead) => lead.id));
+  return [...first, ...second.filter((lead) => !ids.has(lead.id))];
 }

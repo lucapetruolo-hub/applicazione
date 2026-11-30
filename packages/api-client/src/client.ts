@@ -82,6 +82,7 @@ import type {
   AdminModerateInput,
   NotificationPreferences,
   ProfessionalLead,
+  ProfessionalLeadHistoryPage,
   ProfessionalProfileSelfInput,
   ProfessionalSearchResult,
   ProfessionalNewestResult,
@@ -2123,8 +2124,22 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
     uploadMyPortfolioPhoto: (token: string, file: Blob) =>
       uploadFile<{ imageUrl: string }>("/professionals/me/portfolio-photos", token, file, "image"),
 
-    myLeads: (token: string) =>
-      request<ProfessionalLead[]>("/professionals/me/leads", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
+    /** `recent`: senza lo storico (lavori finiti e fermi da più di 3 mesi), che si carica con `myLeadHistory`. */
+    myLeads: (token: string, opts: { recent?: boolean } = {}) =>
+      request<ProfessionalLead[]>(`/professionals/me/leads${opts.recent ? "?recenti=1" : ""}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
+
+    /** Storico di Richieste e lavori a pezzi (docs/changelog/2026-11-30-storico-a-pezzi.md); `take` 0 = solo il numero. */
+    myLeadHistory: (token: string, opts: { before?: string | null; take?: number; guidedRequestId?: string } = {}) => {
+      const params = new URLSearchParams();
+      if (opts.before) params.set("prima", opts.before);
+      if (opts.take !== undefined) params.set("quanti", String(opts.take));
+      if (opts.guidedRequestId) params.set("richiesta", opts.guidedRequestId);
+      const query = params.toString();
+      return request<ProfessionalLeadHistoryPage>(`/professionals/me/leads/storico${query ? `?${query}` : ""}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+    },
 
     myProfessionalBookings: (token: string) =>
       request<ProfessionalBooking[]>("/professionals/me/bookings", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),

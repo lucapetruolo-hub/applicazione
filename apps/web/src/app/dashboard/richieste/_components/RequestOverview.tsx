@@ -639,3 +639,34 @@ function RowsTable({
     </table>
   );
 }
+
+/**
+ * Riga in fondo con lo storico: lavori finiti e fermi da più di 3 mesi, che
+ * la pagina non scarica finché non servono (docs/changelog/2026-11-30-storico-a-pezzi.md).
+ * Con una ricerca in corso propone di cercare anche lì.
+ */
+export function HistoryRow({
+  remaining,
+  pageSize,
+  searching,
+  loading,
+  onLoad,
+}: {
+  remaining: number;
+  pageSize: number;
+  searching: boolean;
+  loading: boolean;
+  onLoad: (all: boolean) => void;
+}) {
+  if (remaining < 1) return null;
+  return (
+    <div className={styles.history} aria-live="polite">
+      <span>
+        {remaining === 1 ? "1 lavoro finito da più di 3 mesi" : `${remaining} lavori finiti da più di 3 mesi`}
+      </span>
+      <button type="button" className={styles.historyButton} disabled={loading} onClick={() => onLoad(searching)}>
+        {loading ? "Carico…" : searching ? "Cerca anche lì" : `Mostra ${Math.min(pageSize, remaining)}`}
+      </button>
+    </div>
+  );
+}

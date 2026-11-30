@@ -523,3 +523,34 @@
   font-weight: 400;
   color: var(--c-grafite70, #5e5a54);
 }
+
+/* Storico: lavori finiti da più di 3 mesi, caricati a richiesta. */
+.history {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 0;
+  font-size: 16px;
+  color: var(--c-grafite70, #5e5a54);
+}
+.historyButton {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--c-cianografiaScuro, #154f52);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.historyButton:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.historyButton:focus-visible {
+  outline: 2px solid var(--c-cianografiaPieno, #1e6b6e);
+  outline-offset: 2px;
+}

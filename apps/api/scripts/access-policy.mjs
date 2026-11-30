@@ -262,6 +262,7 @@ const selfProfessional = [
   "PUT /professionals/me/cover",
   "GET /professionals/me/insights",
   "GET /professionals/me/leads",
+  "GET /professionals/me/leads/storico",
   "GET /professionals/me/personal-link",
   "GET /professionals/me/online-payments/summary",
   "GET /professionals/me/payout-iban",
