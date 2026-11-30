@@ -36,7 +36,7 @@ import { CalendarShell, MonthGrid, type CalendarView } from "@/components/calend
 import { SkeletonBlock } from "@/components/Skeleton";
 import { TimelineModal } from "@/components/TimelineModal";
 import { ExternalJobModal } from "@/components/ExternalJobModal";
-import { CompleteJobModal } from "@/components/CompleteJobModal";
+import { CompleteJobModal, completeJobSummary } from "@/components/CompleteJobModal";
 import { CancelBookingModal } from "@/components/CancelBookingModal";
 import { AgendaStyles } from "@/components/agenda/AgendaStyles";
 import { AgendaTimeGrid, WeatherIcon, minutesToLabel, type AgendaDayNote, type AgendaFreeBand, type AgendaGridEvent } from "@/components/agenda/AgendaTimeGrid";
@@ -444,9 +444,9 @@ function DashboardAgendaContent() {
       setBookingCurrentDate(startOfDayUtc(new Date(target.scheduledAt)));
       if (match) setSelectedBooking(match);
       else if (externalMatch) setSelectedExternalJob(externalMatch);
-      // `&termina=1` da "Lavori da chiudere" in Oggi: si apre subito "Lavoro terminato"
-      // (docs/changelog/2026-11-18-oggi-ti-stanno-aspettando.md).
-      if (match && match.status === "CONFIRMED" && searchParams.get("termina") === "1") setCompletingBooking(match);
+      // Da "Lavori da chiudere" in Oggi si apre la scheda dell'appuntamento, non più
+      // subito la finestra: prima si vede di quale lavoro si tratta
+      // (docs/changelog/2026-11-30-lavoro-terminato-chiaro.md). I vecchi link con `&termina=1` aprono la scheda.
       autoWeekChecked.current = true;
       return true;
     }
@@ -2538,6 +2538,12 @@ function DashboardAgendaContent() {
         <CompleteJobModal
           quotedItems={completingBooking.items}
           jobName={completingBooking.categoryLabel}
+          jobSummary={completeJobSummary(
+            completingBooking.clientName || [completingBooking.recipientName, completingBooking.recipientSurname].filter(Boolean).join(" "),
+            completingBooking.categoryLabel,
+            completingBooking.scheduledAt,
+          )}
+          paidOnline={completingBooking.payment?.method === "ONLINE" && !completingBooking.payment.balanceDirect}
           onClose={() => setCompletingBooking(null)}
           onComplete={handleComplete}
           uploadPhoto={(file) => apiClient.uploadBookingCompletionPhoto(token, file).then((r) => r.imageUrl)}
