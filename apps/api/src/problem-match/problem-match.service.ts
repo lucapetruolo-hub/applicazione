@@ -26,6 +26,7 @@ import {
 } from "@professionisti/shared";
 import { DailyBudget, type DailyBudgetStore, sharedBudgetStore } from "../common/daily-budget";
 import { opsAlert } from "../common/ops-alert";
+import { aiBudgetOpen, recordAiUsage } from "../common/ai-usage";
 import { PRISMA } from "../prisma/prisma.module";
 import { ServiceCatalogService } from "./service-catalog.service";
 import { createHash, randomUUID } from "node:crypto";
@@ -347,7 +348,8 @@ export class PromptCacheWatch {
   }
 }
 
-type ParseFn = (text: string, catalog: readonly ServiceCatalogEntry[]) => Promise<AiAnswer | null>;
+/** `feature`: a chi va il conto della spesa (la ricerca, o "Il sito impara" col banco). */
+type ParseFn = (text: string, catalog: readonly ServiceCatalogEntry[], feature?: "PROBLEM_MATCH" | "AI_LEARNING") => Promise<AiAnswer | null>;
 /** Tempo ed esito della domanda all'IA, salvati per Admin › Mestieri richiesti. */
 type AiCall = { ms: number | null; outcome: AiOutcome };
 
@@ -393,7 +395,7 @@ export class ProblemMatchService {
   ) {}
 
   /** Sostituibile nei test. */
-  askAi: ParseFn = (text, catalog) => (aiProvider() === "openrouter" ? this.callOpenRouter(text, catalog) : this.callClaude(text, catalog));
+  askAi: ParseFn = (text, catalog, feature = "PROBLEM_MATCH") => (aiProvider() === "openrouter" ? this.callOpenRouter(text, catalog, feature) : this.callClaude(text, catalog, feature));
 
   /** Sostituibile nei test. */
   askAiWithPhoto: (text: string, image: Buffer, mediaType: PhotoMediaType, catalog: readonly ServiceCatalogEntry[]) => Promise<PhotoAnswer | null> = (
@@ -461,7 +463,8 @@ export class ProblemMatchService {
    */
   async analyzePhoto(image: Buffer, mediaType: PhotoMediaType, description: string | undefined): Promise<ProblemPhotoResult> {
     const off: ProblemPhotoResult = { photoId: null, description: null, check: "spenta" };
-    if (!photoSearchEnabled() || !(await this.photoBudget.take())) return off;
+    // Tetto della spesa del mese prima del tetto del giorno (docs/changelog/2026-11-30-costi-ia-admin.md).
+    if (!photoSearchEnabled() || !(await aiBudgetOpen()) || !(await this.photoBudget.take())) return off;
     const typed = description?.trim() ?? "";
     const text = anonymizeProblemText(typed);
     const catalog = await this.serviceCatalog.catalog();
@@ -551,7 +554,7 @@ export class ProblemMatchService {
     const key = text.toLowerCase().replace(/\s+/g, " ");
     const cached = this.cache.get(key);
     if (cached) return { classified: cached, ai: null };
-    if (!(await this.budget.take())) return { classified: fromDictionary, ai: { ms: null, outcome: "tetto" } };
+    if (!(await aiBudgetOpen()) || !(await this.budget.take())) return { classified: fromDictionary, ai: { ms: null, outcome: "tetto" } };
 
     const catalog = await this.serviceCatalog.catalog();
     const started = Date.now();
@@ -583,9 +586,9 @@ export class ProblemMatchService {
       const d = this.fromDictionary(dictionary);
       return { categories: d.categories, source: d.source };
     }
-    if (!(await this.budget.take())) return null;
+    if (!(await aiBudgetOpen()) || !(await this.budget.take())) return null;
     const catalog = await this.serviceCatalog.catalog();
-    const answer = await this.askAi(anonymizeProblemText(description), catalog);
+    const answer = await this.askAi(anonymizeProblemText(description), catalog, "AI_LEARNING");
     if (!answer) return null;
     const result = this.combine(dictionary, answer, catalog);
     return { categories: result.categories, source: result.source };
@@ -694,7 +697,7 @@ export class ProblemMatchService {
     this.cache.set(key, result);
   }
 
-  private async callClaude(text: string, catalog: readonly ServiceCatalogEntry[]): Promise<AiAnswer | null> {
+  private async callClaude(text: string, catalog: readonly ServiceCatalogEntry[], feature: "PROBLEM_MATCH" | "AI_LEARNING" = "PROBLEM_MATCH"): Promise<AiAnswer | null> {
     this.client ??= new Anthropic({ maxRetries: 0 });
     try {
       const response = await this.client.messages.parse(
@@ -710,6 +713,7 @@ export class ProblemMatchService {
         },
         { timeout: TIMEOUT_MS },
       );
+      void recordAiUsage(feature, MODEL, response.usage);
       if (this.promptCache.record(response.usage?.cache_read_input_tokens)) {
         this.logger.warn(
           `Le istruzioni dell'IA non vengono prese dalla cache da 20 richieste (scritti in cache ${response.usage?.cache_creation_input_tokens ?? 0} token): controllare che il catalogo non cambi a ogni domanda.`,
@@ -756,6 +760,7 @@ export class ProblemMatchService {
           { timeout: Math.max(1000, deadline - Date.now()) },
         );
         const usage = response.usage;
+        void recordAiUsage("PROBLEM_PHOTO", MODEL, usage);
         // Costo vero di ogni foto nei log, per confrontarlo con la stima (analisi/ricerca-foto/stima-costi.md).
         this.logger.log(
           `Ricerca con foto: ${usage?.input_tokens ?? 0} token in ingresso, ${usage?.cache_read_input_tokens ?? 0} dalla cache, ${usage?.output_tokens ?? 0} in uscita.`,
@@ -779,7 +784,7 @@ export class ProblemMatchService {
 
 
   /** Stesso modello e stesse istruzioni attraverso OpenRouter (§394); qualunque errore lascia il dizionario. */
-  async callOpenRouter(text: string, catalog: readonly ServiceCatalogEntry[]): Promise<AiAnswer | null> {
+  async callOpenRouter(text: string, catalog: readonly ServiceCatalogEntry[], feature: "PROBLEM_MATCH" | "AI_LEARNING" = "PROBLEM_MATCH"): Promise<AiAnswer | null> {
     try {
       const response = await fetch(OPENROUTER_URL, {
         method: "POST",
@@ -795,7 +800,10 @@ export class ProblemMatchService {
         }
         return null;
       }
-      const body = (await response.json()) as { choices?: { message?: { content?: string | null } }[] };
+      const body = (await response.json()) as { model?: string; choices?: { message?: { content?: string | null } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+      // Con un modello gratuito il conto è zero anche se OpenRouter risponde con un altro dei gratuiti.
+      const requested = process.env.OPENROUTER_MODEL?.trim() || OPENROUTER_DEFAULT_MODEL;
+      void recordAiUsage(feature, requested.endsWith(":free") ? requested : (body.model ?? requested), body.usage ? { input_tokens: body.usage.prompt_tokens, output_tokens: body.usage.completion_tokens } : null);
       const content = body.choices?.[0]?.message?.content;
       if (!content) return null;
       // I modelli gratuiti a volte chiudono il JSON tra ```json e ```.

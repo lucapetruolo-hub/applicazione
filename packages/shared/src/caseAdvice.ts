@@ -116,6 +116,10 @@ export type CaseAdvice = {
   note: string | null;
   /** Solo per i messaggi: la bozza della risposta. */
   draft: string | null;
+  /** Chi ha scritto la proposta: le regole del sito (casi chiari, senza IA) o l'IA. */
+  source: "RULES" | "AI";
+  /** Proposta dell'IA chiesta su un caso delle regole: cosa proponevano le regole. */
+  ruleDecision: CaseAdviceDecision | null;
   createdAt: string;
 };
 

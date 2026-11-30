@@ -29,8 +29,10 @@ import {
 } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { ScheduledJob, prismaCronRunStore, runScheduled } from "../common/scheduled-job";
+import { aiBudgetOpen, recordAiUsage } from "../common/ai-usage";
 import { anonymizeProblemText } from "../problem-match/problem-match.service";
 import { contentOwnerUserId, ownerHistory } from "./content-owner";
+import { RULES_MODEL, bankDisputeRule, heldReviewRule, refundRule, type RuleAdvice } from "./case-rules";
 
 const MODEL = "claude-haiku-5-5";
 /** Casi al massimo per giro: i casi veri sono pochi, il tetto ferma una coda impazzita. */
@@ -38,13 +40,31 @@ const PER_RUN = 20;
 const TIMEOUT_MS = 30_000;
 /** Dopo quanto tempo senza giri l'apertura di una pagina di Admin ne fa partire uno. */
 const KICK_AFTER_MS = 5 * 60_000;
+/** Il motivo che vede l'admin quando il tetto della spesa per l'IA è pieno. */
+const BUDGET_CLOSED = "il tetto della spesa per l'IA di questo mese è raggiunto (Impostazioni → Proposte dell'IA)";
+/** Dopo quanti giorni si dimentica un tentativo non riuscito. */
+const ATTEMPT_KEEP_DAYS = 30;
+
+/**
+ * Quando riprovare un caso su cui l'IA ha risposto male
+ * (docs/changelog/2026-11-30-costi-ia-admin.md): prima si richiedeva ogni 10
+ * minuti, fino a 144 volte al giorno, e ogni risposta si paga. Ora al giro
+ * dopo, poi dopo un'ora, poi una volta al giorno. Il pulsante "Chiedi la
+ * proposta" prova sempre.
+ */
+export function nextAdviceTry(failures: number, now: Date): Date {
+  const minutes = failures <= 1 ? 10 : failures === 2 ? 60 : 24 * 60;
+  return new Date(now.getTime() + minutes * 60_000);
+}
 /** Nome del giro in `cron_runs`, lo stesso che gli dà `@ScheduledJob`. */
 export const ADVICE_RUN_NAME = "CaseAdviceService.adviseOpenCases";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 200);
 
-function toCaseAdvice(a: { kind: string; caseId: string; decision: string; reason: string; ground: string | null; note: string | null; draft: string | null; createdAt: Date }): CaseAdvice {
+function toCaseAdvice(a: { kind: string; caseId: string; decision: string; reason: string; ground: string | null; note: string | null; draft: string | null; model: string; ruleDecision?: string | null; createdAt: Date }): CaseAdvice {
   return {
+    source: a.model === RULES_MODEL ? "RULES" : "AI",
+    ruleDecision: (a.ruleDecision ?? null) as CaseAdviceDecision | null,
     kind: a.kind as CaseAdviceKind,
     caseId: adviceCaseId(a.caseId),
     decision: a.decision as CaseAdviceDecision,
@@ -163,7 +183,8 @@ export type MoneyAdviceKind = (typeof MONEY_ADVICE_KINDS)[number];
 type Answer = { decision: CaseAdviceDecision; reason: string; ground?: string | null; note?: string | null; draft?: string | null };
 
 /** Un caso pronto da mandare all'IA. */
-export type AdviceCase = { kind: CaseAdviceKind; caseId: string; text: string; allowed: readonly string[] };
+/** `rule`: la proposta già scritta dalle regole del sito, senza IA (docs/changelog/2026-11-30-regole-prima-dell-ia.md). */
+export type AdviceCase = { kind: CaseAdviceKind; caseId: string; text: string; allowed: readonly string[]; rule?: RuleAdvice | null };
 
 const GROUNDS_TEXT = MODERATION_GROUNDS.map((g) => `${g.code}: ${g.label}`).join("; ");
 
@@ -388,8 +409,12 @@ export class CaseAdviceService {
     this.running = (async () => {
       this.lastRunAt = Date.now();
       await this.reconcileMoney().catch((error) => this.logger.warn(`Proposte dell'IA: casi di soldi non riletti (${errorText(error)}).`));
-      if (!CaseAdviceService.active()) return 0;
-      const cases = await this.casesWithoutAdvice();
+      // Senza IA (chiave mancante o tetto del mese pieno) le regole propongono lo stesso nei casi chiari.
+      const aiOn = CaseAdviceService.active() && (await aiBudgetOpen());
+      await this.prisma.adminCaseAdviceAttempt
+        .deleteMany({ where: { updatedAt: { lt: new Date(Date.now() - ATTEMPT_KEEP_DAYS * 24 * 60 * 60_000) } } })
+        .catch(() => undefined);
+      const cases = (await this.casesWithoutAdvice()).filter((c) => aiOn || c.rule);
       let saved = 0;
       const failed: string[] = [];
       for (const c of cases) {
@@ -414,7 +439,7 @@ export class CaseAdviceService {
    * e l'ora dell'ultimo giro si legge da lì.
    */
   kickIfIdle(lastRunStartedAt: Date | null): void {
-    if (!CaseAdviceService.active() || this.running) return;
+    if (this.running) return;
     const last = Math.max(this.lastRunAt, lastRunStartedAt?.getTime() ?? 0);
     if (Date.now() - last < KICK_AFTER_MS) return;
     this.lastRunAt = Date.now();
@@ -427,14 +452,25 @@ export class CaseAdviceService {
    * "Chiedi la proposta all'IA" su un caso solo: la proposta subito, oppure
    * il motivo per cui non c'è (caso già deciso, IA spenta o che non risponde).
    */
-  async adviseNow(kind: CaseAdviceKind, caseId: string): Promise<{ ok: true; advice: CaseAdvice } | { ok: false; error: string }> {
-    if (!CaseAdviceService.active()) return { ok: false, error: "l'IA è spenta: manca la chiave ANTHROPIC_API_KEY sul server" };
+  async adviseNow(kind: CaseAdviceKind, caseId: string, opts: { ai?: boolean } = {}): Promise<{ ok: true; advice: CaseAdvice } | { ok: false; error: string }> {
     const existing = await this.openAdvice(kind, caseId);
-    if (existing) return { ok: true, advice: existing };
+    // "Chiedi all'IA" su una proposta delle regole (scelta di Luca del 30/11/2026): l'IA risponde al posto delle regole, che restano scritte per il confronto.
+    const askAi = opts.ai === true && existing?.source === "RULES";
+    if (existing && !askAi) return { ok: true, advice: existing };
+    if (askAi) {
+      if (!CaseAdviceService.active()) return { ok: false, error: "l'IA è spenta: manca la chiave ANTHROPIC_API_KEY sul server" };
+      if (!(await aiBudgetOpen())) return { ok: false, error: "il tetto della spesa per l'IA di questo mese è pieno" };
+      await this.prisma.adminCaseAdvice.deleteMany({ where: { kind, caseId, model: RULES_MODEL, adminDecidedAt: null } });
+    }
     const c = (await this.casesWithoutAdvice({ kind, caseId }))[0];
     if (!c) return { ok: false, error: "il caso non è più da decidere, oppure il contenuto non c'è più" };
-    const result = await this.adviseCase(c);
-    if (!result.ok) return result;
+    if (!c.rule && !CaseAdviceService.active()) return { ok: false, error: "l'IA è spenta: manca la chiave ANTHROPIC_API_KEY sul server" };
+    const result = askAi ? await this.adviseCase({ ...c, rule: null }, existing.decision) : await this.adviseCase(c);
+    if (!result.ok) {
+      // Se l'IA non risponde torna la proposta delle regole.
+      if (askAi && c.rule) await this.adviseCase(c);
+      return result;
+    }
     const advice = await this.openAdvice(kind, caseId);
     return advice ? { ok: true, advice } : { ok: false, error: "il caso è stato deciso nel frattempo" };
   }
@@ -448,16 +484,21 @@ export class CaseAdviceService {
   }
 
   /** Chiede all'IA e salva la proposta; mai un'eccezione, sempre il motivo. */
-  private async adviseCase(c: AdviceCase): Promise<{ ok: true } | { ok: false; error: string }> {
+  private async adviseCase(c: AdviceCase, ruleDecision: string | null = null): Promise<{ ok: true } | { ok: false; error: string }> {
     try {
-      const answer = await this.ask(c);
-      if (!answer.ok) return answer;
+      // Le regole prima dell'IA: se decidono loro, nessuna chiamata (docs/changelog/2026-11-30-regole-prima-dell-ia.md).
+      const fromRules = c.rule ? cleanAnswer(c, { decision: c.rule.decision, reason: c.rule.reason, ground: c.rule.ground, note: c.rule.note, draft: null } as Answer) : null;
+      const answer: Awaited<ReturnType<CaseAdviceService["ask"]>> = fromRules ? { ok: true, answer: fromRules } : await this.ask(c);
+      if (!answer.ok) {
+        if (answer.answered) await this.noteFailure(c, answer.error);
+        return { ok: false, error: answer.error };
+      }
       await this.prisma.adminCaseAdvice.upsert({
         where: { kind_caseId: { kind: c.kind, caseId: c.caseId } },
         create: {
           kind: c.kind,
           caseId: c.caseId,
-          model: MODEL,
+          model: fromRules ? RULES_MODEL : MODEL,
           decision: answer.answer.decision,
           reason: answer.answer.reason,
           ground: answer.answer.ground ?? null,
@@ -466,13 +507,23 @@ export class CaseAdviceService {
           // Per il banco di prova, se l'admin decide diversamente (docs/changelog/2026-11-27-il-sito-impara.md).
           caseText: c.text.slice(0, 4000),
           allowed: [...c.allowed],
+          ruleDecision,
         },
         update: {},
       });
+      await this.prisma.adminCaseAdviceAttempt.deleteMany({ where: { kind: c.kind, caseId: c.caseId } });
       return { ok: true };
     } catch (error) {
       return { ok: false, error: `salvataggio non riuscito (${errorText(error)})` };
     }
+  }
+
+  /** L'IA ha risposto ma la risposta non va: il caso aspetta un po' prima di riprovare. */
+  private async noteFailure(c: AdviceCase, error: string, now: Date = new Date()): Promise<void> {
+    const key = { kind_caseId: { kind: c.kind, caseId: c.caseId } };
+    const failures = ((await this.prisma.adminCaseAdviceAttempt.findUnique({ where: key, select: { failures: true } }))?.failures ?? 0) + 1;
+    const data = { failures, lastError: error.slice(0, 300), nextTryAt: nextAdviceTry(failures, now) };
+    await this.prisma.adminCaseAdviceAttempt.upsert({ where: key, create: { kind: c.kind, caseId: c.caseId, ...data }, update: data }).catch((e) => this.logger.warn(`Tentativo non salvato: ${errorText(e)}`));
   }
 
   /**
@@ -483,6 +534,11 @@ export class CaseAdviceService {
   async casesWithoutAdvice(only?: { kind: CaseAdviceKind; caseId: string }): Promise<AdviceCase[]> {
     const existing = await this.prisma.adminCaseAdvice.findMany({ where: { adminDecidedAt: null }, select: { kind: true, caseId: true } });
     const has = new Set(existing.map((e) => `${e.kind}:${e.caseId}`));
+    // I casi su cui l'IA ha appena risposto male aspettano il loro turno (tranne col pulsante).
+    if (!only) {
+      const waiting = await this.prisma.adminCaseAdviceAttempt.findMany({ where: { nextTryAt: { gt: new Date() } }, select: { kind: true, caseId: true } });
+      for (const w of waiting) has.add(`${w.kind}:${w.caseId}`);
+    }
     const out: AdviceCase[] = [];
     const push = (c: AdviceCase | null) => {
       if (!c || has.has(`${c.kind}:${c.caseId}`) || out.length >= PER_RUN) return;
@@ -518,6 +574,8 @@ export class CaseAdviceService {
         caseId: r.id,
         allowed: CASE_ADVICE_DECISIONS.HELD_REVIEW,
         text: `Perché il sito l'ha fermata: ${reasons}\nStelle: ${r.rating}\nFoto del lavoro: ${r.photoUrls.length}\nTesto: ${short(r.comment) || "(nessun testo)"}`,
+
+        rule: heldReviewRule({ reasons: r.heldReasons as ReviewHoldReason[], comment: r.comment, photoCount: r.photoUrls.length }),
       });
     }
     const messages = await this.prisma.contactMessage.findMany({ where: { resolved: false }, orderBy: { createdAt: "asc" }, take: PER_RUN });
@@ -579,6 +637,13 @@ export class CaseAdviceService {
         caseId: r.id,
         allowed: CASE_ADVICE_DECISIONS.REFUND,
         text: `${await this.jobText(booking)}\nChi chiede il rimborso: ${r.requestedById === booking.clientId ? "il cliente" : "il professionista"}\nImporto chiesto: ${euro(r.amountEurCents)}\nMotivo: ${short(r.reason, 800) || "(nessuno)"}`,
+
+        rule: refundRule({
+          byProfessional: r.requestedById !== booking.clientId,
+          amountEurCents: r.amountEurCents,
+          paidEurCents: booking.jobPayment?.paidEurCents ?? 0,
+          refundedEurCents: booking.jobPayment?.refundedEurCents ?? 0,
+        }),
       });
     }
 
@@ -615,6 +680,17 @@ export class CaseAdviceService {
         caseId: job.id,
         allowed: CASE_ADVICE_DECISIONS.BANK_DISPUTE,
         text: `${await this.jobText(b)}\nLavoro segnato come terminato dal professionista: ${b.professionalCompletedAt ? "sì" : "no"}; confermato dal cliente: ${b.clientConfirmedCompletedAt ? "sì" : b.completionAutoClosedAt ? "chiuso senza segnalazioni del cliente" : "no"}\nFoto del lavoro finito: ${b.professionalCompletionPhotoUrls.length + b.clientCompletionPhotoUrls.length}\nProblema segnalato sul sito: ${b.issue ? `${JOB_ISSUE_LABEL[b.issue.type]} (stato ${b.issue.status}): ${short(b.issue.description, 400)}` : "nessuno"}\nMotivo dato dalla banca: ${job.stripeDisputeReason ?? "non indicato"}\nSpiegazione del professionista: ${short(job.disputeProNote, 1000) || "(non ancora scritta)"}`,
+
+        rule: bankDisputeRule({
+          bookingStatus: b.status,
+          professionalCompleted: !!b.professionalCompletedAt,
+          clientConfirmed: !!b.clientConfirmedCompletedAt,
+          autoClosed: !!b.completionAutoClosedAt,
+          photoCount: b.professionalCompletionPhotoUrls.length + b.clientCompletionPhotoUrls.length,
+          issue: b.issue ? { status: b.issue.status } : null,
+          paidEurCents: job.paidEurCents,
+          refundedEurCents: job.refundedEurCents,
+        }),
       });
     }
 
@@ -719,11 +795,12 @@ export class CaseAdviceService {
    * quelle approvate: niente si salva. Null se l'IA non risponde.
    */
   async tryCase(c: AdviceCase, rules: readonly string[]): Promise<string | null> {
-    const answer = await this.ask(c, rules);
+    const answer = await this.ask(c, rules, "AI_LEARNING");
     return answer.ok ? answer.answer.decision : null;
   }
 
-  private async ask(c: AdviceCase, rules?: readonly string[]): Promise<{ ok: true; answer: Answer } | { ok: false; error: string }> {
+  private async ask(c: AdviceCase, rules?: readonly string[], feature: "ADMIN_ADVICE" | "AI_LEARNING" = "ADMIN_ADVICE"): Promise<{ ok: true; answer: Answer } | { ok: false; error: string; answered?: boolean }> {
+    if (!(await aiBudgetOpen())) return { ok: false, error: BUDGET_CLOSED };
     this.client ??= new Anthropic({ maxRetries: 1 });
     try {
       const system = adviceSystemPrompt(rules ?? (await this.approvedRules()));
@@ -737,11 +814,13 @@ export class CaseAdviceService {
         },
         { timeout: TIMEOUT_MS },
       );
+      void recordAiUsage(feature, MODEL, response.usage);
       const parsed = response.parsed_output as Answer | null;
       // Prima queste due strade finivano senza una riga nei log: il caso restava senza proposta e nessuno sapeva perché.
-      if (!parsed) return { ok: false, error: `l'IA non ha dato una risposta leggibile (${response.stop_reason ?? "senza motivo"})` };
+      // `answered`: l'IA ha risposto (e si paga), ma la risposta non si può usare.
+      if (!parsed) return { ok: false, answered: true, error: `l'IA non ha dato una risposta leggibile (${response.stop_reason ?? "senza motivo"})` };
       const answer = cleanAnswer(c, parsed);
-      if (!answer) return { ok: false, error: `l'IA ha proposto "${parsed.decision}", che per questo caso non si può scegliere` };
+      if (!answer) return { ok: false, answered: true, error: `l'IA ha proposto "${parsed.decision}", che per questo caso non si può scegliere` };
       return { ok: true, answer };
     } catch (error) {
       this.logger.warn(`Proposta dell'IA non riuscita (${c.kind}): ${errorText(error)}`);

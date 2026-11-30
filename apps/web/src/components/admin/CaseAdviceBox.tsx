@@ -60,6 +60,7 @@ export function CaseAdviceBox({
   const [copied, setCopied] = useState(false);
   const ground = moderationGround(advice.ground);
   const isMessage = advice.kind === "CONTACT_MESSAGE";
+  const fromRules = advice.source === "RULES";
 
   const isMoney = advice.kind === "JOB_ISSUE" || advice.kind === "JOB_ISSUE_APPEAL" || advice.kind === "REFUND" || advice.kind === "DISPUTE" || advice.kind === "BANK_DISPUTE" || advice.kind === "UNPAID_BALANCE";
   const noteLabel = advice.decision === "ASK_INFO" ? "Domanda al professionista" : isMoney ? "Motivazione" : "Cosa legge l'autore";
@@ -81,6 +82,21 @@ export function CaseAdviceBox({
     }
   }
 
+  /** "Chiedi all'IA" su una proposta delle regole: l'IA risponde al suo posto (scelta di Luca del 30/11/2026). */
+  async function askAi() {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await apiClient.adminAskCaseAdvice(token, advice.kind, advice.caseId, { ai: true });
+      if (result.ok) onApproved();
+      else setError(`L'IA non ha risposto: ${result.error}.`);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function copy() {
     if (!advice.draft) return;
     try {
@@ -92,9 +108,9 @@ export function CaseAdviceBox({
   }
 
   return (
-    <YStack gap="2" padding="3" borderRadius={20} borderWidth={1} borderColor={brand.filetto} backgroundColor={brand.calce} role="note" aria-label="Proposta dell'IA">
+    <YStack gap="2" padding="3" borderRadius={20} borderWidth={1} borderColor={brand.filetto} backgroundColor={brand.calce} role="note" aria-label={fromRules ? "Proposta delle regole del sito" : "Proposta dell'IA"}>
       <Text fontSize={13} fontWeight="700" color={brand.cianografia}>
-        {isMessage ? "Risposta proposta dall'IA" : "L'IA propone"}
+        {fromRules ? "Le regole del sito propongono" : isMessage ? "Risposta proposta dall'IA" : "L'IA propone"}
       </Text>
       {isMessage ? (
         advice.draft ? (
@@ -122,6 +138,11 @@ export function CaseAdviceBox({
       {advice.note ? (
         <Text fontSize="3" color={brand.grafite70}>
           {noteLabel}: “{advice.note}”
+        </Text>
+      ) : null}
+      {advice.ruleDecision ? (
+        <Text fontSize="3" color={brand.grafite70}>
+          {advice.ruleDecision === advice.decision ? "Anche le regole del sito proponevano questo." : `Le regole del sito proponevano: ${CASE_ADVICE_DECISION_LABEL[advice.ruleDecision]}.`}
         </Text>
       ) : null}
       {error ? (
@@ -161,6 +182,11 @@ export function CaseAdviceBox({
             ) : null}
           </>
         )}
+        {fromRules && !isMessage ? (
+          <Button variant="secondary" size="3" disabled={busy} onPress={() => void askAi()}>
+            {busy ? "Un momento…" : "Chiedi all'IA"}
+          </Button>
+        ) : null}
       </XStack>
     </YStack>
   );

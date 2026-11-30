@@ -5,6 +5,7 @@ import { SiteStatsService } from "./site-stats.service";
 import { AdminQueueService } from "./admin-queue.service";
 import { AccountClosuresService } from "./account-closures.service";
 import { SuspiciousAccountsService } from "./suspicious-accounts.service";
+import { AiCostService } from "./ai-cost.service";
 import { DatabaseVersionService } from "./database-version.service";
 import { SiteHealthService } from "./site-health.service";
 import { CaseAdviceService } from "./case-advice.service";
@@ -32,7 +33,7 @@ import { MonthlyAccountsService } from "./monthly-accounts.service";
   // GuidedRequestsModule/BookingsModule verso lo stesso servizio).
   imports: [AuthModule, EmailModule, NotificationsModule, ProfessionalMetricsModule, AuditLogModule, JobIssuesModule],
   controllers: [AdminController, AdminBootstrapController, AdminTwoFactorController, MonthlyAccountsController],
-  providers: [InvitePartnersService, AdminService, AdminGuard, AdminTwoFactorService, AdminSecurityAlertsService, SiteStatsService, AdminQueueService, SuspiciousAccountsService, DatabaseVersionService, AccountClosuresService, SiteHealthService, CaseAdviceService, MonthlyAccountsService],
+  providers: [InvitePartnersService, AdminService, AdminGuard, AdminTwoFactorService, AdminSecurityAlertsService, SiteStatsService, AdminQueueService, SuspiciousAccountsService, DatabaseVersionService, AccountClosuresService, SiteHealthService, CaseAdviceService, MonthlyAccountsService, AiCostService],
   // AdminGuard esportata: i nuovi controller finanza/fiscale/DAC7 (CLAUDE.md
   // §88) vivono nei propri moduli ma restano protetti dallo stesso gate
   // amministratori — stessa istanza/dipendenze (PRISMA, globale) di quella
