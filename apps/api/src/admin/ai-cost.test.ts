@@ -18,6 +18,7 @@ describe("avviso della spesa dell'IA", () => {
   function service(spentMicroUsd: number, sent: unknown[] = []) {
     const notify = vi.fn().mockResolvedValue(undefined);
     const prisma = {
+      adminCaseAdvice: { count: vi.fn().mockImplementation(({ where }: { where: { model: unknown; ruleDecision?: unknown } }) => Promise.resolve(where.ruleDecision ? 1 : where.model === "regole" ? 7 : 3)) },
       aiUsageDay: { groupBy: vi.fn().mockResolvedValue([{ feature: "ADMIN_ADVICE", _sum: { calls: 10, costMicroUsd: spentMicroUsd } }]) },
       notification: { findMany: vi.fn().mockResolvedValue(sent.map((payload) => ({ payload }))) },
       user: {
@@ -40,6 +41,12 @@ describe("avviso della spesa dell'IA", () => {
     const again = service(18_000_000, [{ month: "2026-11", level: "WARN" }]);
     expect(await again.s.checkBudget(new Date("2026-11-30T11:00:00Z"))).toBeNull();
     expect(again.notify).not.toHaveBeenCalled();
+  });
+
+  it("conta le proposte del mese: regole, IA e chieste all'IA dopo le regole", async () => {
+    const { s } = service(1_000_000);
+    const o = await s.overview(new Date("2026-11-30T10:00:00Z"));
+    expect(o.proposals).toEqual({ rules: 7, ai: 3, askedAi: 1 });
   });
 
   it("dopo l'avviso dell'80% arriva comunque quello del tetto", async () => {

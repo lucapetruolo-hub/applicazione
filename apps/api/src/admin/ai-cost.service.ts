@@ -4,6 +4,8 @@ import { AI_BUDGET_WARN_SHARE, AI_FEATURES, adminCan, type AdminRoleValue, type 
 import { PRISMA } from "../prisma/prisma.module";
 import { ScheduledJob } from "../common/scheduled-job";
 import { NotificationsService } from "../notifications/notifications.service";
+import { romeMonthRange } from "../accounting/accounting-dates";
+import { RULES_MODEL } from "./case-rules";
 import { aiMonthlyBudgetEur, microUsdToEur, monthCostMicroUsd, romeDay } from "../common/ai-usage";
 
 /** Livello dell'avviso: 80% del tetto, oppure tetto pieno (IA ferma). */
@@ -44,9 +46,10 @@ export class AiCostService {
     const day = romeDay(now);
     const month = day.slice(0, 7);
     const first = new Date(`${month}-01T00:00:00Z`);
-    const [rows, lastMonthMicro] = await Promise.all([
+    const [rows, lastMonthMicro, proposals] = await Promise.all([
       this.prisma.aiUsageDay.groupBy({ by: ["feature"], where: { day: { gte: first } }, _sum: { calls: true, costMicroUsd: true } }),
       monthCostMicroUsd(previousMonthDay(month)),
+      this.proposalCounts(romeMonthRange(month).start),
     ]);
     const features = rows
       .filter((r) => (AI_FEATURES as readonly string[]).includes(r.feature))
@@ -62,7 +65,19 @@ export class AiCostService {
       closed: budgetEur <= 0 || spentEur >= budgetEur,
       features,
       lastMonthEur: round2(microUsdToEur(lastMonthMicro)),
+      proposals,
     };
+  }
+
+  /** Proposte dell'Admin create da `since`: dalle regole, dall'IA, chieste all'IA dopo le regole. */
+  private async proposalCounts(since: Date): Promise<AiCostOverview["proposals"]> {
+    const where = { createdAt: { gte: since } };
+    const [rules, ai, askedAi] = await Promise.all([
+      this.prisma.adminCaseAdvice.count({ where: { ...where, model: RULES_MODEL } }),
+      this.prisma.adminCaseAdvice.count({ where: { ...where, model: { not: RULES_MODEL } } }),
+      this.prisma.adminCaseAdvice.count({ where: { ...where, model: { not: RULES_MODEL }, ruleDecision: { not: null } } }),
+    ]);
+    return { rules, ai, askedAi };
   }
 
   /** Ogni ora: all'80% del tetto e a tetto pieno, un avviso ai super admin (una volta al mese per livello). */

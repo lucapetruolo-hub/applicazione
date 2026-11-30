@@ -32,4 +32,10 @@ export type AiCostOverview = {
   features: { feature: AiFeature; calls: number; spentEur: number }[];
   /** Spesa del mese scorso, per confronto. */
   lastMonthEur: number;
+  /**
+   * Proposte dell'Admin del mese: quante dalle regole fisse del sito (gratis),
+   * quante dall'IA, e di queste quante chieste con "Chiedi all'IA" su una
+   * proposta delle regole (docs/changelog/2026-11-30-sfogo-e-contatore.md).
+   */
+  proposals: { rules: number; ai: number; askedAi: number };
 };
