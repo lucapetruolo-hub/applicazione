@@ -61,6 +61,7 @@ import { Disclosure } from "./Disclosure";
 import { QuoteCompareModal } from "./QuoteCompareModal";
 import { useOnlinePayments } from "@/lib/onlinePayments";
 import { highlightDeepLinkTarget } from "@/lib/deepLinkHighlight";
+import { clientNews } from "@/lib/requestNewsLabel";
 import { DeleteRequestModal } from "./DeleteRequestModal";
 import { announceRequestDeleted } from "./RequestDeletedNotice";
 import { ClientMiniTimeline, ClientStagePill, MAX_REQUEST_PHOTOS, STAGE_STYLE, ServiceBadge, formatDateTime, requestJobAddress, textareaStyle } from "./clientRequestHelpers";
@@ -92,6 +93,7 @@ export function GuidedRequestCard({
   isOpen,
   onToggle,
   isNew,
+  newTypes,
   newQuoteIds,
   threadUnreadCounts,
   quoteUnreadCounts,
@@ -121,6 +123,8 @@ export function GuidedRequestCard({
   onToggle: () => void;
   /** True se questa richiesta (o la sua prenotazione) ha un aggiornamento non letto. */
   isNew?: boolean;
+  /** Tipi delle notifiche non lette di questa richiesta, dal più recente: l'etichetta dice cosa è successo. */
+  newTypes?: string[];
   /** ID dei preventivi con un aggiornamento non letto — disambigua QUALE preventivo tra più ricevuti per questa richiesta. */
   newQuoteIds?: Set<string>;
   /** Conteggio aggiornamenti non letti per thread (chiave `guidedRequestId:professionalProfileId`) — pallino su "Contatta/Cronologia" nella sezione "Inviata a", prima che esista un preventivo. */
@@ -155,6 +159,7 @@ export function GuidedRequestCard({
   // a", prima che esista un preventivo).
   const [openTimelineProfessionalId, setOpenTimelineProfessionalId] = useState<string | null>(null);
   const [dismissedThreadCounts, setDismissedThreadCounts] = useState<Map<string, number>>(new Map());
+  const news = isNew ? clientNews({ types: newTypes ?? [], markedUnread: Boolean(request.myState.markedUnreadAt) }) : null;
   function effectiveThreadUnread(key: string): number | undefined {
     const count = threadUnreadCounts?.get(key);
     if (count === undefined) return undefined;
@@ -1153,9 +1158,10 @@ export function GuidedRequestCard({
                 {formatEur(booking.finalAmountEurCents)}
               </Text>
             ) : null}
-            {/* "Novità" e non "Nuovo" (sembrava una richiesta nuova), e a scheda aperta solo
-                "Da leggere" sul preventivo arrivato (collaudo dell'8/11, E6-15). */}
-            {isNew && !(isOpen && newQuoteIds && newQuoteIds.size > 0) ? <Badge variant="nuovo">Novità</Badge> : null}
+            {/* Mai "Nuovo" (sembrava una richiesta nuova): dice cosa è successo
+                (docs/changelog/2026-11-30-etichetta-cosa-e-successo.md), e a scheda
+                aperta solo "Da leggere" sul preventivo arrivato (collaudo dell'8/11, E6-15). */}
+            {news && !(isOpen && newQuoteIds && newQuoteIds.size > 0) ? <Badge variant={news.needsAction ? "dafare" : "nuovo"}>{news.text}</Badge> : null}
           </YStack>
         </XStack>
 

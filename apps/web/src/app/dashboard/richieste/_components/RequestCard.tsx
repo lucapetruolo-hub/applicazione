@@ -77,7 +77,7 @@ import { JobIssuePanel } from "@/components/JobIssuePanel";
 import { JobPaymentStatus } from "@/components/JobPaymentStatus";
 import { BankDisputeNotePanel } from "@/components/BankDisputeNotePanel";
 import { CancelBookingModal } from "@/components/CancelBookingModal";
-import { requestNewsLabel } from "@/lib/requestNewsLabel";
+import { professionalNews } from "@/lib/requestNewsLabel";
 import { closedStageLabel, describeClosedReason, type RequestStage } from "@/lib/requestStage";
 import { UnreadDot } from "@/components/UnreadDot";
 import { useDismissableUnreadCount } from "@/lib/useDismissableUnreadCount";
@@ -424,8 +424,8 @@ export function RequestCard({
   // aperta se è solo un messaggio, già contato su "Messaggi"
   // (docs/changelog/2026-11-30-nuovo-sui-lavori-fissati.md,
   // docs/changelog/2026-11-30-etichetta-cosa-e-successo.md).
-  const newLabel = isNew
-    ? requestNewsLabel({
+  const news = isNew
+    ? professionalNews({
         stage,
         types: unreadTypes ?? Array.from({ length: unreadCount ?? 0 }, () => ""),
         markedUnread: Boolean(lead.myState.markedUnreadAt),
@@ -1146,7 +1146,7 @@ export function RequestCard({
             ) : null}
             {/* Sotto l'importo, come da telefono: data e importo si leggono insieme
                 (docs/changelog/2026-11-30-etichetta-cosa-e-successo.md). */}
-            {newLabel ? <Badge variant="nuovo">{newLabel}</Badge> : null}
+            {news ? <Badge variant={news.needsAction ? "dafare" : "nuovo"}>{news.text}</Badge> : null}
           </YStack>
         </XStack>
 
@@ -1175,7 +1175,7 @@ export function RequestCard({
               {headerAmount}
             </Text>
           ) : null}
-          {newLabel ? <Badge variant="nuovo">{newLabel}</Badge> : null}
+          {news ? <Badge variant={news.needsAction ? "dafare" : "nuovo"}>{news.text}</Badge> : null}
         </XStack>
         {gr.clientEmailVerified && !gr.clientAccountDeleted ? (
           <XStack alignItems="center" gap={4}>

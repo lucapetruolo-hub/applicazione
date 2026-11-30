@@ -16,7 +16,7 @@ import { EmptyRequestsIllustration } from "@/components/icons/EmptyStateIllustra
 import { CategoryCarousel } from "@/components/CategoryCarousel";
 import { RequestSearchField } from "@/components/RequestSearchField";
 import { SearchHighlightProvider, matchesSearch, searchQuery } from "@/lib/requestSearch";
-import { mergeCounts, mergeIds, unreadBookingCounts, unreadBookingIds, unreadGuidedRequestIds, unreadQuoteCounts, unreadQuoteIds, unreadThreadCounts } from "@/lib/notificationSections";
+import { mergeCounts, mergeIds, mergeTypes, unreadBookingCounts, unreadBookingIds, unreadGuidedRequestIds, unreadGuidedRequestTypes, unreadQuoteCounts, unreadQuoteIds, unreadThreadCounts } from "@/lib/notificationSections";
 import { ArchivedCountRow, ArchivedNotice, RestoreAllArchivedBar, RestoredNotice, scrollToListTop } from "@/components/RequestCardPersonalActions";
 import { highlightDeepLinkTarget } from "@/lib/deepLinkHighlight";
 import { classifyClientRequestStage, type RequestStage } from "@/lib/requestStage";
@@ -128,6 +128,8 @@ function LeMieRichiesteContent() {
   // sia sulla ClientGuidedRequest sia sulla ClientBooking nata da lei,
   // entrambi riportati sulla stessa card unificata.
   const [newRequestIds, setNewRequestIds] = useState<Set<string>>(new Set());
+  // Cosa è arrivato, per l'etichetta della scheda (docs/changelog/2026-11-30-etichetta-cosa-e-successo.md).
+  const [newRequestTypes, setNewRequestTypes] = useState<Map<string, string[]>>(new Map());
   const [newClientBookingIds, setNewClientBookingIds] = useState<Set<string>>(new Set());
   const [newQuoteIds, setNewQuoteIds] = useState<Set<string>>(new Set());
   const [threadUnreadCounts, setThreadUnreadCounts] = useState<Map<string, number>>(new Map());
@@ -376,6 +378,7 @@ function LeMieRichiesteContent() {
           const freshRequestIds = unreadGuidedRequestIds(notifications);
           startTransition(() => {
             setNewRequestIds((prev) => mergeIds(prev, freshRequestIds));
+            setNewRequestTypes((prev) => mergeTypes(prev, unreadGuidedRequestTypes(notifications)));
             // Un aggiornamento arrivato dopo "Segna come letta" riaccende il "Nuovo".
             setDismissedNewIds((prev) => (prev.size === 0 ? prev : new Set([...prev].filter((id) => !freshRequestIds.has(id)))));
             setNewClientBookingIds((prev) => mergeIds(prev, unreadBookingIds(notifications)));
@@ -860,7 +863,15 @@ function LeMieRichiesteContent() {
                     Boolean(request.myState.markedUnreadAt) ||
                     (!dismissedNewIds.has(request.id) && (newRequestIds.has(request.id) || newRequestIdsFromBookings.has(request.id)))
                   }
-                  onMarkedRead={() => setDismissedNewIds((prev) => new Set(prev).add(request.id))}
+                  onMarkedRead={() => {
+                    setDismissedNewIds((prev) => new Set(prev).add(request.id));
+                    setNewRequestTypes((prev) => {
+                      const next = new Map(prev);
+                      next.delete(request.id);
+                      return next;
+                    });
+                  }}
+                  newTypes={newRequestTypes.get(request.id)}
                   newQuoteIds={newQuoteIds}
                   threadUnreadCounts={threadUnreadCounts}
                   quoteUnreadCounts={quoteUnreadCounts}

@@ -39,6 +39,10 @@
   background-color: var(--c-cianografiaVelo);
 }
 
+.dafare {
+  background-color: #fff3d6;
+}
+
 .verificato .text {
   color: #325f54;
 }
@@ -57,4 +61,8 @@
 
 .nuovo .text {
   color: var(--c-cianografiaScuro);
+}
+
+.dafare .text {
+  color: #8a5a00;
 }

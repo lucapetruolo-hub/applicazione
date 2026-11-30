@@ -15,10 +15,14 @@ const VARIANT_STYLE: Record<BadgeVariant, { bg: string; fg: string }> = {
   pro: { bg: "#F5EEE0", fg: brand.ottoneScuro },
   urgente: { bg: "#FDE8E6", fg: brand.urgenza },
   nuovo: { bg: brand.cianografiaVelo, fg: brand.cianografiaScuro },
+  // Novità che chiede di fare qualcosa (una data da accettare, un problema):
+  // stessi colori delle scadenze, l'"attenzione" dei testi
+  // (docs/changelog/2026-11-30-etichetta-cosa-e-successo.md).
+  dafare: { bg: "#FFF3D6", fg: brand.ottoneScuro },
 };
 
 /**
- * Etichetta di stato — cinque varianti fisse, nessun colore libero. Pillola
+ * Etichetta di stato — sei varianti fisse, nessun colore libero. Pillola
  * piena (non più mono maiuscolo hairline, brief "Vicinato" CLAUDE.md §19):
  * il mono resta solo per cifre tabulari altrove, qui basta il colore
  * semantico a dare peso. Il sito usa Badge.web.tsx (HTML semplice): se cambia
