@@ -407,6 +407,11 @@ export function RequestCard({
     stage !== "scaduta" &&
     stage !== "chiusa" &&
     (Boolean(lead.myState.markedUnreadAt) || (unreadCount ?? 0) > 0);
+  // "Nuovo" solo su una richiesta ancora da preventivare; dopo (preventivo
+  // inviato, lavoro fissato) la scheda non è nuova, è successo qualcosa:
+  // "Novità", come già nella scheda del cliente
+  // (docs/changelog/2026-11-30-nuovo-sui-lavori-fissati.md).
+  const newLabel = stage === "da_quotare" ? "Nuovo" : "Novità";
   const [showTimeline, setShowTimeline] = useState(false);
   const [openPhotoIndex, setOpenPhotoIndex] = useState<number | null>(null);
   // Il pallino "Contatta/Cronologia" deve sparire non appena si apre la
@@ -1113,7 +1118,7 @@ export function RequestCard({
             <Text fontSize={16} color={brand.grafite70}>
               Ricevuta {formatDateTime(lead.createdAt)}
             </Text>
-            {isNew ? <Badge variant="nuovo">Nuovo</Badge> : null}
+            {isNew ? <Badge variant="nuovo">{newLabel}</Badge> : null}
             {/* Per una richiesta completata, l'importo finale (esatto, da
                 "Lavoro terminato") sostituisce il range preventivato: è
                 l'informazione rilevante a lavoro terminato — richiesta
@@ -1155,7 +1160,7 @@ export function RequestCard({
               {headerAmount}
             </Text>
           ) : null}
-          {isNew ? <Badge variant="nuovo">Nuovo</Badge> : null}
+          {isNew ? <Badge variant="nuovo">{newLabel}</Badge> : null}
         </XStack>
         {gr.clientEmailVerified && !gr.clientAccountDeleted ? (
           <XStack alignItems="center" gap={4}>
