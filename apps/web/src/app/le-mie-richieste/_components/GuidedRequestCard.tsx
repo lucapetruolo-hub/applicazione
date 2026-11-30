@@ -159,7 +159,7 @@ export function GuidedRequestCard({
   // a", prima che esista un preventivo).
   const [openTimelineProfessionalId, setOpenTimelineProfessionalId] = useState<string | null>(null);
   const [dismissedThreadCounts, setDismissedThreadCounts] = useState<Map<string, number>>(new Map());
-  const news = isNew ? clientNews({ types: newTypes ?? [], markedUnread: Boolean(request.myState.markedUnreadAt) }) : null;
+  const news = isNew ? clientNews({ stage, types: newTypes ?? [], markedUnread: Boolean(request.myState.markedUnreadAt) }) : null;
   function effectiveThreadUnread(key: string): number | undefined {
     const count = threadUnreadCounts?.get(key);
     if (count === undefined) return undefined;

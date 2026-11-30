@@ -92,24 +92,33 @@ for (const [name, device] of [
   });
 }
 
-test("cliente: l'etichetta dice cosa è successo, col colore delle scadenze se c'è da fare qualcosa", async ({ browser }) => {
+test("cliente: l'etichetta dice cosa è successo, col colore delle scadenze se c'è da fare qualcosa, e non ripete la fase", async ({ browser }) => {
   const pro = await createProfessional(prisma, "Sara Impianti");
   const client = await createClient(prisma, "Lucia");
-  const { request, quotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallDay(6, "10:00"), description: "Scarico del bagno lento." });
-  // Una seconda richiesta: con una sola la scheda si apre da sola, e aperta mostra "Da leggere" sul preventivo.
-  await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallDay(7, "10:00"), description: "Rubinetto che gocciola." });
-  await prisma.notification.create({
-    data: { userId: client.id, channel: "PUSH", type: "NEW_QUOTE", payload: { guidedRequestId: request.id, quoteId: quotes[0].id }, sentAt: new Date() },
-  });
+  const { request: first, quotes: firstQuotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallDay(6, "10:00"), description: "Scarico del bagno lento." });
+  const { request: second, quotes: secondQuotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallDay(7, "10:00"), description: "Rubinetto che gocciola." });
+  for (const [request, quote, type] of [
+    [first, firstQuotes[0], "NEW_QUOTE"],
+    [second, secondQuotes[0], "QUOTE_UPDATED"],
+  ] as const) {
+    await prisma.notification.create({ data: { userId: client.id, channel: "PUSH", type, payload: { guidedRequestId: request.id, quoteId: quote.id }, sentAt: new Date() } });
+  }
 
   const page = await pageAsClient(browser, client.id, PHONE);
   await page.goto("/le-mie-richieste");
-  const card = page.locator(`#request-${request.id}`);
-  const badge = label(card, "Nuovo preventivo");
-  await expect(badge).toBeVisible();
-  await expect(card.getByText("Novità", { exact: true })).toHaveCount(0);
+  // Due richieste: con una sola la scheda si apre da sola, e aperta mostra "Da leggere" sul preventivo.
+  const firstCard = page.locator(`#request-${first.id}`);
+  const secondCard = page.locator(`#request-${second.id}`);
+
+  // "Nuovo preventivo" ripeterebbe la pillola "Preventivo ricevuto": niente etichetta.
+  await expect(label(firstCard, "Preventivo ricevuto")).toBeVisible();
+  await expect(firstCard.getByText("Nuovo preventivo", { exact: true })).toHaveCount(0);
+  await expect(firstCard.getByText("Novità", { exact: true })).toHaveCount(0);
+
   // Chiede di fare qualcosa: fondo ocra delle scadenze, non quello delle notizie.
+  const badge = label(secondCard, "Preventivo aggiornato");
+  await expect(badge).toBeVisible();
   await expect(badge.locator("..")).toHaveCSS("background-color", "rgb(255, 243, 214)");
-  if (process.env.FOTO_DIR) await photo(page, card, "cliente-telefono.png");
+  if (process.env.FOTO_DIR) await photo(page, secondCard.locator(".."), "cliente-telefono.png");
   await page.context().close();
 });

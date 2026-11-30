@@ -33,6 +33,12 @@ fissati", dopo `2026-11-30-nuovo-sui-lavori-fissati.md`): sì alle migliorie
    leggere e basta restano col fondo verde acqua di prima. Niente rosso
    (solo errori e urgenze).
 
+6. **Niente etichetta quando ripete la fase** (Luca, terzo giro): lato
+   cliente "Nuovo preventivo" con la pillola "Preventivo ricevuto", "Lavoro
+   terminato" con "Terminato", "Annullato dal professionista" con
+   "Annullata", "Richiesta scaduta" con "Scaduta" non si mostrano: la
+   pillola basta. Se è arrivato anche altro, l'etichetta resta.
+
 Le parole stanno in un solo file per i due lati
 (`apps/web/src/lib/requestNewsLabel.ts`).
 

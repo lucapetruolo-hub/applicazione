@@ -108,9 +108,23 @@ export function professionalNews({
   return describe(types, PROFESSIONAL_NEWS);
 }
 
+/**
+ * Novità che ripetono la fase già scritta nella pillola della scheda del
+ * cliente ("Preventivo ricevuto" e "Nuovo preventivo"): l'etichetta non si
+ * mostra, la pillola basta.
+ */
+const CLIENT_SAME_AS_STAGE: Partial<Record<RequestStage, readonly string[]>> = {
+  in_attesa: ["NEW_QUOTE"],
+  completata: ["JOB_COMPLETED"],
+  annullata: ["BOOKING_CANCELED_BY_PROFESSIONAL"],
+  scaduta: ["GUIDED_REQUEST_EXPIRED"],
+};
+
 /** Scheda del cliente. Senza tipi (aggiornamento arrivato sul lavoro) resta "Novità". */
-export function clientNews({ types, markedUnread }: { types: readonly string[]; markedUnread: boolean }): RequestNews {
+export function clientNews({ stage, types, markedUnread }: { stage: RequestStage; types: readonly string[]; markedUnread: boolean }): RequestNews | null {
   if (markedUnread && types.length === 0) return { text: "Da leggere", needsAction: false };
   if (types.length === 0) return { text: "Novità", needsAction: false };
+  const sameAsStage = CLIENT_SAME_AS_STAGE[stage];
+  if (sameAsStage && types.every((type) => sameAsStage.includes(type))) return markedUnread ? { text: "Da leggere", needsAction: false } : null;
   return describe(types, CLIENT_NEWS);
 }
