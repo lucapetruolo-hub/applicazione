@@ -61,3 +61,8 @@ typecheck di API e sito, matrice degli accessi.
 **Prova a mano** (30/11/2026, sì di Luca): il recesso approvato dal vivo nella
 sandbox di Stripe (chiusura, rimborso, nota di credito) è nella checklist di
 lancio, punto 46.
+
+**Avviso del recesso** (30/11/2026, Luca): niente riga apposta sopra il
+pulsante né nell'email per ora; basta poter aprire i Termini. Sotto i livelli
+della pagina Abbonamento c'è la riga "Si applicano i Termini di servizio", con il link che apre il punto 4
+(`/termini#abbonamento`) in una scheda nuova.
