@@ -32,6 +32,7 @@ export type RowTag = { label: string; fg: string; bg: string };
 
 export type ListRow = {
   lead: ProfessionalLead;
+  stage: RequestStage;
   group: ListGroupKey;
   clientName: string;
   work: string;
@@ -122,6 +123,7 @@ export function listRow(lead: ProfessionalLead, stage: RequestStage, booking: Pr
 
   return {
     lead,
+    stage,
     group,
     clientName: gr.clientAccountDeleted ? "Account eliminato" : (gr.clientName ?? "Cliente"),
     work: gr.description,

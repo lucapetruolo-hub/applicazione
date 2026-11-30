@@ -331,9 +331,17 @@ function ColumnsPicker({ shown, onToggle }: { shown: Record<OptionalColumn, bool
   );
 }
 
-function UnreadMark({ count }: { count: number }) {
-  if (!count) return null;
-  return <span className={styles.unread} role="img" aria-label={count === 1 ? "1 aggiornamento non letto" : `${count} aggiornamenti non letti`} />;
+/**
+ * "Nuovo"/"Novità" accanto al nome, con la stessa regola della scheda
+ * (docs/changelog/2026-11-30-nuovo-sui-lavori-fissati.md): aggiornamenti non
+ * letti o scheda segnata "da leggere"; "Nuovo" solo da rispondere, "Novità"
+ * dopo; mai su lavori annullati, terminati, scaduti o chiusi.
+ */
+function NewMark({ row, unread }: { row: ListRow; unread: number }) {
+  const lead = row.lead;
+  const finished = lead.guidedRequest.withdrawnByClient || row.stage === "annullata" || row.stage === "completata" || row.stage === "scaduta" || row.stage === "chiusa";
+  if (finished || !(lead.myState.markedUnreadAt || unread > 0)) return null;
+  return <span className={styles.newMark}>{row.stage === "da_quotare" ? "Nuovo" : "Novità"}</span>;
 }
 
 const DEADLINE_COLOR = { urgent: "#B42318", normal: REQUEST_STAGE_STYLE.in_attesa.fg };
@@ -372,7 +380,7 @@ function RowsList({
                 <span className={styles.rowTop}>
                   <span className={styles.rowName}>
                     <span className={styles.rowNameText}>{row.clientName}</span>
-                    <UnreadMark count={unreadOf(row.lead)} />
+                    <NewMark row={row} unread={unreadOf(row.lead)} />
                   </span>
                   {row.price ? <span className={styles.rowPrice}>{row.price}</span> : null}
                 </span>
@@ -416,7 +424,7 @@ function Cell({ column, row, unread, isOpen, onToggle }: { column: ColumnKey; ro
             }}
           >
             <span className={styles.cellWork}>{row.clientName}</span>
-            <UnreadMark count={unread} />
+            <NewMark row={row} unread={unread} />
           </button>
         </td>
       );

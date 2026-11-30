@@ -210,14 +210,18 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.unread {
+/* "Nuovo"/"Novità": stessi colori del bollino della scheda (Badge "nuovo"). */
+.newMark {
   display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--c-urgenza, #b42318);
-  margin-left: 6px;
-  vertical-align: middle;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--c-cianografiaVelo, #dff0f0);
+  color: var(--c-cianografiaScuro, #186163);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 .openCard {

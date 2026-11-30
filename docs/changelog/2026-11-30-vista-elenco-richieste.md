@@ -61,6 +61,9 @@ pillole", "vista scelta ricordata" e "colonne ordinabili da computer".
   serie); Cliente e Stato sempre. Scelta ricordata (`richieste-colonne`), Esc
   o un tocco fuori chiudono il pannello; una colonna nascosta smette di
   ordinare l'elenco. Niente trascinamento per l'ordine delle colonne.
+- **"Nuovo"/"Novità" nella riga** al posto del pallino rosso, con la stessa
+  regola della scheda dopo la PR #508
+  (`docs/changelog/2026-11-30-nuovo-sui-lavori-fissati.md`).
 - Prova a mano con VoiceOver/TalkBack su un telefono vero aggiunta al punto 46
   della checklist di lancio.
 
