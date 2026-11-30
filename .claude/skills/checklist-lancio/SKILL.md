@@ -784,6 +784,14 @@ Città, pagine vuote fuori da Google.
       volta sola, lavoro "Fissato", saldo a lavoro finito. Carta 4000 0000
       0000 0002: rifiutata, lavoro non fissato. Da rifare solo con la carta
       vera in Live (ultima riga di questo punto).
+    - **Recesso dall'abbonamento nella sandbox di Stripe** (aggiunto il
+      30/11/2026, docs/changelog/2026-11-26-recesso-abbonamento.md): con un
+      account professionista "Lavoro occasionale" scegliere un livello con la
+      carta 4242, poi "Chiedi il recesso" nella pagina Abbonamento. In Admin →
+      Pagamenti approvare il recesso: l'abbonamento deve risultare chiuso su
+      Stripe e nel sito, il rimborso (pagato meno la parte usata) deve
+      comparire su Stripe e la nota di credito in "Fatture e documenti" (con i
+      dati della SRL). Provare anche un rifiuto con il motivo e le tre email.
     - **iPhone vero**: scelta della data nella richiesta e nel preventivo
       (#410), campi dell'ora e agenda, fotocamera e "Massimo 1 minuto" del
       video (il video in 4G è già provato il 18/11).

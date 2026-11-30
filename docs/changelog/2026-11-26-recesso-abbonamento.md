@@ -57,3 +57,7 @@ scalare la ritenuta nella dichiarazione dei redditi.
 passaggio di livello, una richiesta per pagamento, approvazione senza doppio
 rimborso, rifiuto) e test del promemoria CU in `documents-pdf-sdi.test.ts`;
 typecheck di API e sito, matrice degli accessi.
+
+**Prova a mano** (30/11/2026, sì di Luca): il recesso approvato dal vivo nella
+sandbox di Stripe (chiusura, rimborso, nota di credito) è nella checklist di
+lancio, punto 46.
