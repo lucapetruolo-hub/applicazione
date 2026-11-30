@@ -65,7 +65,7 @@ pillole", "vista scelta ricordata" e "colonne ordinabili da computer".
   della checklist di lancio.
 
 **Non toccato**: la finestra "Lavoro terminato" e l'etichetta "Nuovo" della
-scheda (thread "Rendere chiaro Lavoro terminato").
+scheda (thread "Rendere chiaro Lavoro terminato" e PR #508).
 
 **Verifica**: `e2e/tests/vista-elenco-richieste.spec.ts` (telefono e computer:
 numeri dei riquadri, filtro e ritorno a tutte, gruppi aperti e chiusi, da
