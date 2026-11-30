@@ -250,3 +250,36 @@ export function cleanRule(text: string): string | null {
 export function ruleImproves(result: { before: number; after: number; brokenAgreed: number }): boolean {
   return result.after > result.before && result.brokenAgreed === 0;
 }
+
+/**
+ * Titolo della proposta per una ricerca senza risultato, con il mestiere che
+ * i clienti hanno scelto da soli dopo (scelta di Luca del 30/11/2026): si vede
+ * subito se l'IA e i clienti dicono la stessa cosa.
+ */
+export function noResultTitle(word: string, label: string, chosen: { label: string; count: number } | null): string {
+  const base = `Con «${word}» suggerisci ${label}`;
+  if (!chosen) return base;
+  const who = chosen.count === 1 ? "un cliente ha" : `${chosen.count} clienti hanno`;
+  if (chosen.label === label) return `${base}: ${who} scelto lo stesso`;
+  return `${base} (${who} scelto ${chosen.label})`;
+}
+
+/** Lunghezza massima del titolo di una regola: oltre si accorcia, la regola intera resta sotto. */
+export const RULE_TITLE_MAX = 90;
+
+/**
+ * Titolo corto per una regola lunga (scelta di Luca del 30/11/2026): si taglia
+ * alla fine di una frase o a una virgola se c'è entro il limite (o poco dopo), se no
+ * all'ultima parola intera, con "…". Il testo intero va nella proposta.
+ */
+export function ruleTitle(text: string): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= RULE_TITLE_MAX) return t;
+  // Una pausa poco dopo il limite va bene: meglio un pezzo di frase intero.
+  const near = t.slice(0, RULE_TITLE_MAX + 10);
+  const stop = Math.max(near.lastIndexOf(". "), near.lastIndexOf(": "), near.lastIndexOf("; "), near.lastIndexOf(", "));
+  if (stop >= 40) return `${near.slice(0, stop)}…`;
+  const head = t.slice(0, RULE_TITLE_MAX);
+  const space = head.lastIndexOf(" ");
+  return `${head.slice(0, space > 40 ? space : RULE_TITLE_MAX).replace(/[,;:.]$/, "")}…`;
+}

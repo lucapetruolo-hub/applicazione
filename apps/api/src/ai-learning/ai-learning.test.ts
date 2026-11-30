@@ -7,10 +7,12 @@ import {
   bankWorse,
   changedRequestCases,
   cleanRule,
+  noResultTitle,
   noResultWords,
   previousMonth,
   ruleImproves,
   ruleKey,
+  ruleTitle,
   sameSearches,
   searchChoiceCases,
 } from "./ai-learning";
@@ -88,6 +90,12 @@ describe("misura mese per mese", () => {
 });
 
 describe("ricerche senza risultato", () => {
+  it("il titolo dice cosa hanno scelto i clienti", () => {
+    expect(noResultTitle("serranda", "Fabbro", null)).toBe("Con «serranda» suggerisci Fabbro");
+    expect(noResultTitle("serranda", "Fabbro", { label: "Fabbro", count: 2 })).toBe("Con «serranda» suggerisci Fabbro: 2 clienti hanno scelto lo stesso");
+    expect(noResultTitle("serranda", "Fabbro", { label: "Elettricista", count: 1 })).toBe("Con «serranda» suggerisci Fabbro (un cliente ha scelto Elettricista)");
+  });
+
   it("propone le parole scritte in almeno 3 ricerche, non quelle generiche o già insegnate", () => {
     const rows = [
       { text: "Serranda del garage bloccata" },
@@ -127,6 +135,17 @@ describe("regole nuove per l'IA", () => {
     expect(ruleImproves({ before: 10, after: 12, brokenAgreed: 0 })).toBe(true);
     expect(ruleImproves({ before: 10, after: 12, brokenAgreed: 1 })).toBe(false);
     expect(ruleImproves({ before: 10, after: 10, brokenAgreed: 0 })).toBe(false);
+  });
+
+  it("il titolo di una regola lunga si accorcia, quello di una corta resta intero", () => {
+    expect(ruleTitle("Una minaccia in chat si nasconde con un avviso.")).toBe("Una minaccia in chat si nasconde con un avviso.");
+    const long = "Chi offre sconti, regali o soldi in chat in cambio di una recensione positiva è un caso grave: sospendi l'account, anche se è la prima volta.";
+    expect(ruleTitle(long)).toBe("Chi offre sconti, regali o soldi in chat in cambio di una recensione positiva è un caso grave…");
+    const noStop = "Quando il cliente scrive che il professionista non si è presentato e non ci sono foto del lavoro finito né conferme in chat allora";
+    const cut = ruleTitle(noStop);
+    expect(cut.length).toBeLessThanOrEqual(101);
+    expect(cut.endsWith("…")).toBe(true);
+    expect(cut).not.toMatch(/ …$/);
   });
 });
 
