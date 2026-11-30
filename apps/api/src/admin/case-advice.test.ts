@@ -11,6 +11,7 @@ import {
   moneyAdminDecision,
   moneyAgrees,
   unpaidAdviceId,
+  nextAdviceTry,
   type AdviceCase,
 } from "./case-advice.service";
 
@@ -141,12 +142,62 @@ describe("giro delle proposte", () => {
 
   function service(answers: Record<string, unknown>) {
     const upsert = vi.fn().mockResolvedValue({});
-    const prisma = { adminCaseAdvice: { upsert, findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null) } };
+    const attempts = {
+      findUnique: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+      upsert: vi.fn().mockResolvedValue({}),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    };
+    const prisma = { adminCaseAdvice: { upsert, findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null) }, adminCaseAdviceAttempt: attempts };
     const s = new CaseAdviceService(prisma as never);
     vi.spyOn(s, "reconcileMoney").mockResolvedValue();
     (s as unknown as { ask: (c: AdviceCase) => Promise<unknown> }).ask = async (c) => answers[c.caseId];
-    return { s, upsert, prisma };
+    return { s, upsert, prisma, attempts };
   }
+
+  // Prima un caso su cui l'IA rispondeva male si richiedeva ogni 10 minuti (docs/changelog/2026-11-30-costi-ia-admin.md).
+  it("l'IA risponde male: il caso aspetta prima di riprovare", async () => {
+    process.env.ANTHROPIC_API_KEY = "prova";
+    const { s, attempts } = service({ a: { ok: false, answered: true, error: "risposta non leggibile" } });
+    vi.spyOn(s, "casesWithoutAdvice").mockResolvedValue([caseA]);
+    vi.spyOn((s as unknown as { logger: { log: (m: string) => void } }).logger, "log").mockImplementation(() => undefined);
+    await s.runAdvice("prova");
+    expect(attempts.upsert).toHaveBeenCalledTimes(1);
+    const data = attempts.upsert.mock.calls[0]?.[0] as { create: { failures: number; nextTryAt: Date } };
+    expect(data.create.failures).toBe(1);
+    expect(data.create.nextTryAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("l'IA non risponde (rete, credito): niente attesa, la chiamata non si paga", async () => {
+    process.env.ANTHROPIC_API_KEY = "prova";
+    const { s, attempts } = service({ a: { ok: false, error: "l'IA non risponde" } });
+    vi.spyOn(s, "casesWithoutAdvice").mockResolvedValue([caseA]);
+    vi.spyOn((s as unknown as { logger: { log: (m: string) => void } }).logger, "log").mockImplementation(() => undefined);
+    await s.runAdvice("prova");
+    expect(attempts.upsert).not.toHaveBeenCalled();
+  });
+
+  it("proposta pronta: il tentativo vecchio si dimentica", async () => {
+    process.env.ANTHROPIC_API_KEY = "prova";
+    const { s, attempts } = service({ b: { ok: true, answer: { decision: "NO_REPLY", reason: "pubblicità", draft: null } } });
+    vi.spyOn(s, "casesWithoutAdvice").mockResolvedValue([caseB]);
+    vi.spyOn((s as unknown as { logger: { log: (m: string) => void } }).logger, "log").mockImplementation(() => undefined);
+    await s.runAdvice("prova");
+    expect(attempts.deleteMany).toHaveBeenCalledWith({ where: { kind: "CONTACT_MESSAGE", caseId: "b" } });
+  });
+
+  it("tetto della spesa pieno: nessun giro", async () => {
+    process.env.ANTHROPIC_API_KEY = "prova";
+    process.env.AI_MONTHLY_BUDGET_EUR = "0";
+    try {
+      const { s } = service({});
+      const cases = vi.spyOn(s, "casesWithoutAdvice").mockResolvedValue([caseA]);
+      expect(await s.runAdvice("prova")).toBe(0);
+      expect(cases).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.AI_MONTHLY_BUDGET_EUR;
+    }
+  });
 
   it("un caso che non va non ferma gli altri e il giro dice com'è andata", async () => {
     process.env.ANTHROPIC_API_KEY = "prova";
@@ -188,5 +239,13 @@ describe("giro all'apertura di Admin", () => {
     const run = vi.spyOn(s, "runAdvice").mockResolvedValue(0);
     s.kickIfIdle(new Date(Date.now() - 60_000));
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("quando riprovare un caso", () => {
+  it("al giro dopo, poi dopo un'ora, poi una volta al giorno", () => {
+    const now = new Date("2026-11-30T10:00:00Z");
+    const minutes = (n: number) => (nextAdviceTry(n, now).getTime() - now.getTime()) / 60_000;
+    expect([minutes(1), minutes(2), minutes(3), minutes(7)]).toEqual([10, 60, 1440, 1440]);
   });
 });

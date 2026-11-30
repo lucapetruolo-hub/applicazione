@@ -33,6 +33,7 @@ import {
 } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { DailyBudget } from "../common/daily-budget";
+import { aiBudgetOpen, recordAiUsage } from "../common/ai-usage";
 import { opsAlert } from "../common/ops-alert";
 import { ScheduledJob } from "../common/scheduled-job";
 import { COUNTED_USER, countingFrom, sinceLaunch } from "../site-counts/counted";
@@ -201,6 +202,8 @@ export class RequestBoardService {
 
   /** Titolo e riassunto senza dati personali, o null se l'IA non risponde o il testo non è pulito. */
   private async rewrite(description: string): Promise<{ title: string; summary: string } | null> {
+    // Tetto della spesa del mese pieno: la richiesta aspetta il giro dopo (docs/changelog/2026-11-30-costi-ia-admin.md).
+    if (!(await aiBudgetOpen())) return null;
     this.client ??= new Anthropic({ maxRetries: 1 });
     try {
       const response = await this.client.messages.parse(
@@ -213,6 +216,7 @@ export class RequestBoardService {
         },
         { timeout: TIMEOUT_MS },
       );
+      void recordAiUsage("REQUEST_BOARD", MODEL, response.usage);
       const answer = response.parsed_output;
       if (!answer?.publishable) return null;
       const title = answer.title.replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 80);

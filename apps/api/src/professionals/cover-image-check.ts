@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
 import type { PhotoMediaType } from "../problem-match/problem-match.service";
+import { aiBudgetOpen, recordAiUsage } from "../common/ai-usage";
 
 /**
  * Controllo della copertina prima di pubblicarla
@@ -46,7 +47,8 @@ export class CoverImageCheckService {
   ask: (image: Buffer, mediaType: PhotoMediaType) => Promise<CoverCheckVerdict> = (image, mediaType) => this.callClaude(image, mediaType);
 
   async check(image: Buffer, mediaType: PhotoMediaType): Promise<CoverCheckVerdict> {
-    if (!process.env.ANTHROPIC_API_KEY?.trim()) {
+    // Senza chiave o con il tetto della spesa del mese pieno (docs/changelog/2026-11-30-costi-ia-admin.md).
+    if (!process.env.ANTHROPIC_API_KEY?.trim() || !(await aiBudgetOpen())) {
       // In produzione senza chiave nessuna copertina passa senza controllo;
       // in locale e nelle prove si carica lo stesso.
       return process.env.NODE_ENV === "production" ? "non-controllata" : "ok";
@@ -74,6 +76,7 @@ export class CoverImageCheckService {
         },
         { timeout: TIMEOUT_MS },
       );
+      void recordAiUsage("COVER_CHECK", MODEL, response.usage);
       if (response.stop_reason === "refusal") return "non-adatta";
       return response.parsed_output?.verdict ?? "non-controllata";
     } catch (error) {

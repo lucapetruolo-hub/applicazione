@@ -39,6 +39,7 @@ import { SiteStatsService } from "./site-stats.service";
 import { AdminQueueService } from "./admin-queue.service";
 import { SiteHealthService } from "./site-health.service";
 import { CaseAdviceService } from "./case-advice.service";
+import { AiCostService } from "./ai-cost.service";
 import { SuspiciousAccountsService } from "./suspicious-accounts.service";
 import { JobIssueOutcomeService } from "../job-issues/job-issue-outcome.service";
 import { InvitePartnersService } from "./invite-partners.service";
@@ -59,6 +60,7 @@ export class AdminController {
     private readonly auditLogService: AuditLogService,
     private readonly siteHealthService: SiteHealthService,
     private readonly caseAdviceService: CaseAdviceService,
+    private readonly aiCostService: AiCostService,
   ) {}
 
   /** Scadenze del sito e controllo della notte (docs/changelog/2026-11-13-admin-scadenze-controlli.md). */
@@ -393,6 +395,13 @@ export class AdminController {
   async caseAdviceOverview(@Req() req: AuthenticatedRequest) {
     // API appena svegliata (piano gratuito di Render): il giro parte anche da qui, senza far aspettare la pagina.
     return this.caseAdviceService.overview(await this.caseAdviceService.kindsFor(req.user.userId), { kick: true });
+  }
+
+  /** Quanto costa l'IA questo mese e tetto (docs/changelog/2026-11-30-costi-ia-admin.md). */
+  @RequireAdminScope("SUPER")
+  @Get("ai-cost")
+  aiCost() {
+    return this.aiCostService.overview();
   }
 
   /** "Chiedi la proposta all'IA" su un caso solo (docs/changelog/2026-11-24-proposte-ia-sempre.md). */

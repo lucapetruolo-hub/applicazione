@@ -16,6 +16,7 @@ import {
 import { PRISMA } from "../prisma/prisma.module";
 import { ScheduledJob } from "../common/scheduled-job";
 import { opsAlert } from "../common/ops-alert";
+import { aiBudgetOpen, recordAiUsage } from "../common/ai-usage";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { CaseAdviceService, adviceInstructionsHash, CASE_ADVICE_RULES, type AdviceCase } from "../admin/case-advice.service";
 import { ProblemMatchService } from "../problem-match/problem-match.service";
@@ -370,6 +371,7 @@ export class AiLearningService {
 
   /** Chiede all'IA regole generali dai casi decisi diversamente. Mai un'eccezione: vuoto se non risponde. */
   private async askRules(errors: { kind: string | null; input: string; aiAnswer: string; expected: string }[], rules: readonly string[]): Promise<{ text: string; why: string }[]> {
+    if (!(await aiBudgetOpen())) return [];
     this.client ??= new Anthropic({ maxRetries: 1 });
     const cases = errors
       .map((e, i) => `<caso n="${i + 1}">\nTipo: ${CASE_ADVICE_KIND_LABEL[e.kind as CaseAdviceKind] ?? e.kind}\n${e.input.slice(0, 1500)}\nL'IA aveva proposto: ${decisionLabel(e.aiAnswer)}\nL'amministratore ha deciso: ${decisionLabel(e.expected)}\n</caso>`)
@@ -390,6 +392,7 @@ export class AiLearningService {
         },
         { timeout: 60_000 },
       );
+      void recordAiUsage("AI_LEARNING", MODEL, response.usage);
       const parsed = response.parsed_output as z.infer<typeof rulesAnswer> | null;
       return (parsed?.rules ?? []).flatMap((r) => {
         const text = cleanRule(r.text);

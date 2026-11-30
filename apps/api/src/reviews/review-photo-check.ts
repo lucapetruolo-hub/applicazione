@@ -5,6 +5,7 @@ import { z } from "zod/v4";
 import type { PrismaClient } from "@professionisti/database";
 import { PRISMA } from "../prisma/prisma.module";
 import { fetchCloudinaryPhoto } from "../common/cloudinary-photo";
+import { aiBudgetOpen, recordAiUsage } from "../common/ai-usage";
 
 /**
  * Foto del cliente sotto la recensione in home
@@ -104,7 +105,8 @@ export class ReviewPhotoCheckService {
   }
 
   private async verdictFor(url: string): Promise<ReviewPhotoVerdict> {
-    if (!process.env.ANTHROPIC_API_KEY?.trim()) {
+    // Senza chiave o con il tetto della spesa del mese pieno (docs/changelog/2026-11-30-costi-ia-admin.md).
+    if (!process.env.ANTHROPIC_API_KEY?.trim() || !(await aiBudgetOpen())) {
       // In produzione senza chiave nessuna foto va in home senza controllo;
       // in locale e nelle prove sì, come per la copertina.
       return process.env.NODE_ENV === "production" ? "non-controllata" : "ok";
@@ -134,6 +136,7 @@ export class ReviewPhotoCheckService {
         },
         { timeout: TIMEOUT_MS },
       );
+      void recordAiUsage("REVIEW_PHOTO_CHECK", MODEL, response.usage);
       if (response.stop_reason === "refusal") return "non-adatta";
       return response.parsed_output?.verdict ?? "non-controllata";
     } catch (error) {
