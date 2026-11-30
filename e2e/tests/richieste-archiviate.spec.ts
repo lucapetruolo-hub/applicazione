@@ -52,11 +52,23 @@ async function archiveFromMenu(page: Page, text: string) {
   await page.getByText("Archivia", { exact: true }).click();
 }
 
-async function checkArchivedFlow(page: Page, path: string, shot: string) {
+// Professionista: al posto delle pillole ci sono i riquadri con i numeri, e
+// Archiviate si vede come "Stai vedendo: Archiviate (N)" con la x per
+// tornare a tutte (docs/changelog/2026-11-30-vista-elenco-richieste.md).
+const showingChip = (page: Page) => page.getByRole("button", { name: /^Archiviate \(\d+\), torna a tutte le richieste$/ });
+
+async function expectArchivedShown(page: Page, pro: boolean) {
+  if (pro) await expect(showingChip(page)).toBeVisible();
+  else await expect(tab(page, "Archiviate")).toHaveAttribute("aria-pressed", "true");
+}
+
+async function checkArchivedFlow(page: Page, path: string, shot: string, pro = false) {
   await page.goto(path);
   await expect(card(page, "lavello")).toHaveCount(1);
-  // "Archiviate" è tra le schede in vista, senza aprire i Filtri.
-  await expect(tab(page, "Archiviate")).toBeVisible();
+  // "Archiviate" è tra le schede in vista, senza aprire i Filtri (il cliente);
+  // il professionista ha i quattro riquadri per stato.
+  if (pro) await expect(page.getByRole("group", { name: "Lavori per stato" })).toBeVisible();
+  else await expect(tab(page, "Archiviate")).toBeVisible();
   // Senza archiviate, nessuna riga in fondo.
   await expect(page.getByText(/richiest[ae] archiviat[ae]$/)).toHaveCount(0);
 
@@ -74,26 +86,28 @@ async function checkArchivedFlow(page: Page, path: string, shot: string) {
   // Di nuovo, e questa volta "Vedi archiviate" apre la scheda.
   await archiveFromMenu(page, "lavello");
   await page.getByRole("button", { name: "Vedi archiviate" }).click();
-  await expect(tab(page, "Archiviate")).toHaveAttribute("aria-pressed", "true");
+  await expectArchivedShown(page, pro);
   await expect(card(page, "lavello")).toHaveCount(1);
   await expect(card(page, "Scaldabagno")).toHaveCount(0);
   await page.screenshot({ path: `test-results/archiviate-${shot}-scheda.png` });
 
   // Tornati a "Tutte", la riga in fondo dice quante sono e ci riporta.
-  await page.getByRole("button", { name: /^Tutte \d+$/ }).click();
+  if (pro) await showingChip(page).click();
+  else await page.getByRole("button", { name: /^Tutte \d+$/ }).click();
   const row = page.getByText("Hai 1 richiesta archiviata");
   await row.scrollIntoViewIfNeeded();
   await expect(row).toBeVisible();
   await page.screenshot({ path: `test-results/archiviate-${shot}-riga.png` });
   await page.getByRole("button", { name: "Vedi", exact: true }).click();
-  await expect(tab(page, "Archiviate")).toHaveAttribute("aria-pressed", "true");
+  await expectArchivedShown(page, pro);
   await expect(card(page, "lavello")).toHaveCount(1);
 
   // Nei Filtri la tendina ha un'etichetta in vista e non ripete "Archiviate".
   await page.getByRole("button", { name: /^Filtri/ }).click();
   const show = page.getByRole("dialog", { name: "Filtri" }).getByRole("combobox", { name: "Mostra" });
   await expect(show).toBeVisible();
-  await expect(show.locator("option")).toHaveText([/In corso e terminate/, /Annullate/, /Chiuse/]);
+  // Per il professionista Archiviate sta qui, perché in alto ci sono i riquadri.
+  await expect(show.locator("option")).toHaveText(pro ? [/In corso e terminate/, /Archiviate/, /Annullate/, /Chiuse/] : [/In corso e terminate/, /Annullate/, /Chiuse/]);
   await page.screenshot({ path: `test-results/archiviate-${shot}-filtri.png` });
   await page.keyboard.press("Escape");
 
@@ -105,14 +119,19 @@ async function checkArchivedFlow(page: Page, path: string, shot: string) {
   const restore = card(page, "lavello").getByRole("button", { name: "Ripristina", exact: true });
   await restore.scrollIntoViewIfNeeded();
   await restore.click();
-  await expect(tab(page, "Tutte")).toHaveAttribute("aria-pressed", "true");
+  if (pro) await expect(showingChip(page)).toHaveCount(0);
+  else await expect(tab(page, "Tutte")).toHaveAttribute("aria-pressed", "true");
   await expect(card(page, "lavello")).toHaveCount(1);
   await expect(card(page, "Scaldabagno")).toHaveCount(1);
   await expect(page.getByText(/richiest[ae] archiviat[ae]$/)).toHaveCount(0);
 
   // "Archiviate" vuota dice cosa ci finisce e quando ne esce
   // (docs/changelog/2026-11-10-archiviate-tornano-con-novita.md).
-  await tab(page, "Archiviate").click();
+  if (pro) {
+    await page.getByRole("button", { name: /^Filtri/ }).click();
+    await page.getByRole("dialog", { name: "Filtri" }).getByRole("combobox", { name: "Mostra" }).selectOption("archiviate");
+    await page.keyboard.press("Escape");
+  } else await tab(page, "Archiviate").click();
   await expect(page.getByText("Nessuna richiesta archiviata")).toBeVisible();
   await expect(page.getByText("Cambia filtro", { exact: false })).toHaveCount(0);
 }
@@ -131,7 +150,7 @@ for (const [device, size] of [
   test(`professionista: archiviate in vista, messaggio e riga in fondo (${device})`, async ({ browser }) => {
     const { proUserId } = await setup();
     const page = await pageAsClient(browser, proUserId, size);
-    await checkArchivedFlow(page, "/dashboard/richieste", `professionista-${device}`);
+    await checkArchivedFlow(page, "/dashboard/richieste", `professionista-${device}`, true);
     await page.context().close();
   });
 }

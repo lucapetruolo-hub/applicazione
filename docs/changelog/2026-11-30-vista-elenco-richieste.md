@@ -1,0 +1,58 @@
+# Richieste e lavori: riquadri con i numeri e vista "Elenco"
+
+**Richiesta** (Luca, 30/11/2026, thread "Aggiungere una vista sintetica dei
+lavori"): tenere la vista di oggi di "Richieste e lavori", ma far scegliere al
+professionista una vista più ordinata e sintetica, con la situazione di tutti
+i lavori a colpo d'occhio. Delle tre alternative (versione profonda in
+`analisi/vista-sintetica-lavori-versione-profonda.md` della cartella del
+progetto) ha scelto la **B**, con le migliorie "riquadri al posto delle
+pillole", "vista scelta ricordata" e "colonne ordinabili da computer".
+
+**Decisione**:
+
+- **Riquadri al posto delle pillole**: in cima quattro riquadri con il numero
+  per stato, Da rispondere (numero rosso se ce n'è, come il pallino di prima),
+  In attesa del cliente, Fissati, Terminati. Toccarne uno filtra come la
+  pillola di prima, ritoccarlo torna a tutte. Da computer sotto il nome una
+  riga di cosa conta adesso ("1 urgente · 1 modifica", "il più vecchio del
+  27 nov", "1 da chiudere · prossimo mar 2 dic", "3 in questo mese"), **mai
+  soldi** (stessa scelta di Oggi: gli incassi stanno in Statistiche). Da
+  telefono restano numero e nome corto, tutti e quattro in vista (le pillole
+  scorrevano fuori schermo). Archiviate passa in "Filtri" → "Mostra" insieme
+  ad Annullate e Chiuse, più la riga "Hai N richieste archiviate" in fondo che
+  c'era già; quando si guarda una di queste schede compare "Stai vedendo:
+  Archiviate (N)" con la x per tornare a tutte.
+- **Interruttore Schede / Elenco** accanto a "Filtri" (da telefono solo le
+  icone), stesso disegno di "A domicilio / Online". Di serie "Schede", la vista
+  di prima. La scelta si ricorda nel browser (`richieste-vista`) e si può
+  aprire con `?vista=elenco`.
+- **Elenco** raggruppato per stato, nell'ordine di quello che tocca fare: Da
+  rispondere (con le modifiche chieste), Fissati (per data, quelli già passati
+  e da chiudere in cima con l'etichetta "Da chiudere", stessa regola di Oggi),
+  In attesa del cliente, Terminati e "Annullate e chiuse" (questi due chiusi
+  di serie; si aprono da soli con un filtro, una ricerca o un riquadro
+  scelto). Ogni gruppo ha il numero e si apre/chiude toccando l'intestazione.
+  Da telefono una riga di due linee (cliente e prezzo; quando e città, con
+  l'etichetta solo se diversa dal gruppo: Urgente, Modifica richiesta, Da
+  chiudere, motivo della chiusura), pallino rosso dei messaggi non letti
+  accanto al nome. Da 801 px una tabella: Cliente, Lavoro, Dove, Quando, Stato,
+  Prezzo; Cliente, Dove, Quando, Stato e Prezzo si ordinano toccando il titolo
+  (crescente, decrescente, di serie).
+- **La riga apre sotto la scheda di sempre** (`RequestCard`, nessuna modifica):
+  nessuna pagina nuova, tutte le azioni dove erano. I link dalle email e dalle
+  notifiche (`?open=`) aprono la scheda anche in Elenco, aprendo il gruppo.
+- Nessun dato nuovo: stati da `classifyLeadStage`, colori da
+  `REQUEST_STAGE_STYLE`, conteggi dagli stessi `tabCounts` delle pillole.
+  Quattro icone nuove nel registro (`list`, `rows-2`, `arrow-up`,
+  `arrow-down`), sia per il sito sia per l'app.
+
+**Non toccato**: la finestra "Lavoro terminato" e l'etichetta "Nuovo" della
+scheda (thread "Rendere chiaro Lavoro terminato").
+
+**Verifica**: `e2e/tests/vista-elenco-richieste.spec.ts` (telefono e computer:
+numeri dei riquadri, filtro e ritorno a tutte, gruppi aperti e chiusi, da
+chiudere in cima ai Fissati, Urgente, ordinamento delle colonne, riga che apre
+la scheda, scelta ricordata dopo il ricaricamento, axe senza errori gravi);
+`e2e/tests/richieste-archiviate.spec.ts` aggiornata per il professionista
+(Archiviate dalla riga "Stai vedendo" e da "Filtri" → "Mostra"). Foto in
+`anteprime/vista-sintetica-lavori/` della cartella del progetto.

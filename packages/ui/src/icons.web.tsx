@@ -84,6 +84,10 @@ import {
   Sun,
   Smartphone,
   TriangleAlert,
+  List,
+  Rows2,
+  ArrowUp,
+  ArrowDown,
   ArrowRight,
 } from "lucide-react";
 
@@ -170,6 +174,12 @@ export const ICONS = {
   sun: Sun,
   smartphone: Smartphone,
   "triangle-alert": TriangleAlert,
+  // Vista Schede/Elenco e colonne ordinabili di Richieste e lavori
+  // (docs/changelog/2026-11-30-vista-elenco-richieste.md).
+  list: List,
+  "rows-2": Rows2,
+  "arrow-up": ArrowUp,
+  "arrow-down": ArrowDown,
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -1,0 +1,144 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { PrismaClient } from "@professionisti/database";
+import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, wallDay } from "../fixtures/preventivi";
+
+/**
+ * Richieste e lavori del professionista (scelta B di Luca, 30/11/2026,
+ * docs/changelog/2026-11-30-vista-elenco-richieste.md): quattro riquadri con
+ * i numeri al posto delle pillole e l'interruttore Schede/Elenco. L'Elenco
+ * raggruppa per stato (Terminati chiuso di serie), da computer è una tabella
+ * con le colonne ordinabili, la riga apre sotto la scheda di sempre e la
+ * vista scelta resta ricordata.
+ */
+const prisma = new PrismaClient();
+
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name !== "telefono-italia", "Basta un progetto: telefono e computer si provano qui dentro.");
+});
+
+test.afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+async function setup() {
+  const pro = await createProfessional(prisma, "Elenco Idraulica");
+  const category = await prisma.category.findFirstOrThrow({ where: { slug: "idraulico" } });
+  const owner = await prisma.professionalProfile.findUniqueOrThrow({ where: { id: pro.id } });
+
+  // Due da rispondere, una urgente.
+  for (const [name, description, city, urgent] of [
+    ["Marco", "Scaldabagno che perde acqua", "Milano", true],
+    ["Giulia", "Rubinetto della cucina che gocciola", "Torino", false],
+  ] as const) {
+    const client = await createClient(prisma, name);
+    const request = await prisma.guidedRequest.create({
+      data: { clientId: client.id, categoryId: category.id, description, city, serviceMode: "HOME", isUrgent: urgent, professionalProfileId: pro.id },
+    });
+    await prisma.lead.create({ data: { guidedRequestId: request.id, professionalProfileId: pro.id, priceEurCents: 0 } });
+  }
+
+  // In attesa del cliente.
+  const waiting = await createClient(prisma, "Davide");
+  const sent = await createRequestWithQuotes(prisma, waiting.id, [pro.id], { start: wallDay(6, "10:00"), description: "Sifone del lavello rotto" });
+  await prisma.guidedRequest.update({ where: { id: sent.request.id }, data: { city: "Bari" } });
+
+  // Fissato tra qualche giorno, uno già passato (da chiudere) e uno terminato.
+  const fixed: Record<string, string> = {};
+  for (const [name, description, city, start] of [
+    ["Sara", "Perdita sotto il lavandino", "Roma", wallDay(3, "09:00")],
+    ["Anna", "Sostituzione rubinetto bagno", "Napoli", wallDay(-2, "09:00")],
+    ["Giorgio", "Spurgo tubo cucina", "Genova", wallDay(-5, "15:00")],
+  ] as const) {
+    const client = await createClient(prisma, name);
+    const { request, quotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start, description });
+    await prisma.guidedRequest.update({ where: { id: request.id }, data: { city } });
+    const response = await acceptQuote(client.id, quotes[0]!.id);
+    expect(response.ok).toBe(true);
+    fixed[name] = request.id;
+  }
+  await prisma.booking.updateMany({ where: { guidedRequestId: fixed.Giorgio }, data: { status: "COMPLETED", finalAmountEurCents: 11000 } });
+  const lead = (requestId: string) => prisma.lead.findFirstOrThrow({ where: { guidedRequestId: requestId, professionalProfileId: pro.id } });
+  return { proUserId: owner.userId, toCloseLeadId: (await lead(fixed.Anna!)).id, nextLeadId: (await lead(fixed.Sara!)).id };
+}
+
+const tiles = (page: Page) => page.getByRole("group", { name: "Lavori per stato" });
+const tile = (page: Page, label: RegExp) => tiles(page).getByRole("button", { name: label });
+const group = (page: Page, title: string) => page.getByRole("region", { name: title, exact: true });
+
+for (const [device, size] of [
+  ["telefono", PHONE],
+  ["computer", COMPUTER],
+] as const) {
+  test(`professionista: riquadri, Elenco per stato e scelta ricordata (${device})`, async ({ browser }) => {
+    const { proUserId, toCloseLeadId, nextLeadId } = await setup();
+    const page = await pageAsClient(browser, proUserId, size);
+    await page.goto("/dashboard/richieste");
+
+    // I quattro riquadri con i numeri; le schede restano la vista di serie.
+    await expect(tile(page, /^2 Da rispondere/)).toBeVisible();
+    await expect(tile(page, /^1 In attesa/)).toBeVisible();
+    await expect(tile(page, /^2 Fissati/)).toBeVisible();
+    await expect(tile(page, /^1 Terminati/)).toBeVisible();
+    const cardsView = page.getByRole("button", { name: "Schede", exact: true });
+    const listView = page.getByRole("button", { name: "Elenco", exact: true });
+    await expect(cardsView).toHaveAttribute("aria-pressed", "true");
+    await page.screenshot({ path: `test-results/vista-elenco-${device}-schede.png` });
+
+    // Un riquadro filtra come la pillola di prima; ritoccato torna a tutte.
+    await tile(page, /Fissati/).click();
+    await expect(tile(page, /Fissati/)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[id^="request-"]')).toHaveCount(2);
+    await tile(page, /Fissati/).click();
+    await expect(page.locator('[id^="request-"]')).toHaveCount(6);
+
+    // Elenco: gruppi per stato, Terminati chiuso di serie.
+    await listView.click();
+    await expect(listView).toHaveAttribute("aria-pressed", "true");
+    for (const title of ["Da rispondere", "Fissati", "In attesa del cliente"]) {
+      await expect(group(page, title).getByRole("button", { name: new RegExp(`^${title}`) }).first()).toHaveAttribute("aria-expanded", "true");
+    }
+    const finishedHead = group(page, "Terminati").getByRole("button", { name: /^Terminati/ }).first();
+    await expect(finishedHead).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator('[id^="request-"]')).toHaveCount(5);
+
+    // Nei Fissati quello da chiudere (già passato) è il primo, con la sua etichetta.
+    const fixedRows = group(page, "Fissati").locator('[id^="request-"]');
+    await expect(fixedRows.first()).toHaveAttribute("id", `request-${toCloseLeadId}`);
+    await expect(fixedRows.first()).toContainText("Da chiudere");
+    await expect(group(page, "Da rispondere")).toContainText("Urgente");
+    await page.screenshot({ path: `test-results/vista-elenco-${device}-elenco.png`, fullPage: true });
+
+    // Terminati si apre toccando l'intestazione.
+    await finishedHead.click();
+    await expect(finishedHead).toHaveAttribute("aria-expanded", "true");
+    await expect(group(page, "Terminati")).toContainText(/110/);
+
+    if (device === "computer") {
+      // Colonne ordinabili: primo tocco crescente, secondo decrescente, terzo di serie.
+      const priceHeader = group(page, "Fissati").getByRole("columnheader", { name: /Prezzo/ });
+      await priceHeader.getByRole("button").click();
+      await expect(priceHeader).toHaveAttribute("aria-sort", "ascending");
+      await priceHeader.getByRole("button").click();
+      await expect(priceHeader).toHaveAttribute("aria-sort", "descending");
+      await priceHeader.getByRole("button").click();
+      await expect(priceHeader).not.toHaveAttribute("aria-sort", /.+/);
+    }
+
+    // La riga apre sotto la scheda di sempre, con le sue azioni.
+    const row = page.locator(`#request-${nextLeadId}`);
+    await row.getByRole("button", { name: /Sara/ }).first().click();
+    await expect(page.getByLabel("Azioni sulla richiesta", { exact: true })).toHaveCount(1);
+    await expect(page.getByText("Perdita sotto il lavandino").first()).toBeVisible();
+    await page.screenshot({ path: `test-results/vista-elenco-${device}-aperta.png` });
+
+    const axe = await new AxeBuilder({ page }).analyze();
+    expect(axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual([]);
+
+    // La scelta resta ricordata su questo dispositivo.
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Elenco", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(group(page, "Fissati")).toBeVisible();
+    await page.context().close();
+  });
+}
