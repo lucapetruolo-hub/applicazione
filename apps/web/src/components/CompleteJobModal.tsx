@@ -146,6 +146,9 @@ export function CompleteJobModal({
     invalidField === field ? { ...base, borderColor: brand.urgenza, boxShadow: `0 0 0 1px ${brand.urgenza}` } : base;
   const [isSaving, setIsSaving] = useState(false);
   const [note, setNote] = useState("");
+  // Note e foto chiuse all'inizio: si vedono subito solo le cifre (Luca, 30/11,
+  // docs/changelog/2026-11-30-lavoro-terminato-chiaro.md).
+  const [showExtras, setShowExtras] = useState(false);
   const [changeReason, setChangeReason] = useState("");
   // Dichiarazione sull'importo (DAC7, docs/CHANGELOG.md §246-§247): si
   // accetta premendo "Conferma", il testo completo è dietro "Scopri di più".
@@ -472,100 +475,108 @@ export function CompleteJobModal({
           </YStack>
         ) : null}
 
-        <YStack gap="1">
-          <Text fontSize={13} color={brand.grafite70}>
-            Note sul lavoro svolto (opzionale)
-          </Text>
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value.slice(0, MAX_NOTE_LENGTH))}
-            placeholder="Es. consigliato un controllo tra 6 mesi"
-            aria-label="Note sul lavoro svolto"
-            style={textareaStyle}
-          />
-        </YStack>
-
-        {/* Foto/video del lavoro terminato (richiesta esplicita
-            dell'utente), distinte dalle foto della recensione. */}
-        <YStack gap="1">
-          <Text fontSize={13} color={brand.grafite70}>
-            Foto o video del lavoro svolto (opzionale, fino a {MAX_COMPLETION_PHOTOS})
-          </Text>
-          <div ref={photoReorderRef} className="portfolio-thumbs">
-            {photoUrls.map((url, index) => (
-              <div
-                key={url}
-                className={photoUrls.length > 1 ? "portfolio-thumb portfolio-thumb-mini reorder-item" : "portfolio-thumb portfolio-thumb-mini"}
-                {...(photoUrls.length > 1 ? photoReorderItemProps(index) : {})}
-              >
-                <MediaPreview url={url} />
-                <YStack
-                  position="absolute"
-                  top={2}
-                  right={2}
-                  width={18}
-                  height={18}
-                  borderRadius={9}
-                  backgroundColor="rgba(20,24,30,0.7)"
-                  alignItems="center"
-                  justifyContent="center"
-                  cursor="pointer"
-                  onPress={() => removePhoto(url)}
-                  role="button"
-                  aria-label="Rimuovi foto"
-                >
-                  <X size={11} strokeWidth={2} color="white" />
-                </YStack>
-              </div>
-            ))}
-            {photoUrls.length < MAX_COMPLETION_PHOTOS ? (
-              <YStack
-                width={64}
-                height={64}
-                borderRadius="3"
-                borderWidth={1}
-                borderColor={brand.filetto}
-                borderStyle="dashed"
-                alignItems="center"
-                justifyContent="center"
-                cursor="pointer"
-                opacity={isUploadingPhoto ? 0.6 : 1}
-                onPress={() => !isUploadingPhoto && photoInputRef.current?.click()}
-                role="button"
-                aria-label="Aggiungi foto"
-              >
-                {isUploadingPhoto ? (
-                  <UploadingDots dotSize={6} />
-                ) : (
-                  <Text fontSize="6" color={brand.grafite70}>
-                    +
-                  </Text>
-                )}
-              </YStack>
-            ) : null}
-          </div>
-          {photoUrls.length > 1 ? (
-            <Text fontSize={13} color={brand.grafite70}>
-              Per cambiare l&apos;ordine, tieni premuta una foto e spostala.
-            </Text>
-          ) : null}
-          <span className="sr-only" aria-live="polite">
-            {photoReorderAnnouncement}
-          </span>
-          {photoNotice ? (
-            <Text fontSize={13} color={brand.grafite70} role="status">
-              {photoNotice}
-            </Text>
-          ) : null}
-          <input ref={photoInputRef} type="file" accept="image/*,video/*" multiple onChange={handlePhotoChange} disabled={isUploadingPhoto} style={{ display: "none" }} />
-          {photoError ? (
-            <div role="alert">
-              <Text color={brand.urgenza} fontSize={13}>
-                {photoError}
+        {showExtras ? (
+          <>
+            <YStack gap="1">
+              <Text fontSize={13} color={brand.grafite70}>
+                Note sul lavoro svolto (opzionale)
               </Text>
-            </div>
-          ) : null}
-        </YStack>
+              <textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value.slice(0, MAX_NOTE_LENGTH))}
+                placeholder="Es. consigliato un controllo tra 6 mesi"
+                aria-label="Note sul lavoro svolto"
+                style={textareaStyle}
+              />
+            </YStack>
+
+            {/* Foto/video del lavoro terminato (richiesta esplicita
+                dell'utente), distinte dalle foto della recensione. */}
+            <YStack gap="1">
+              <Text fontSize={13} color={brand.grafite70}>
+                Foto o video del lavoro svolto (opzionale, fino a {MAX_COMPLETION_PHOTOS})
+              </Text>
+              <div ref={photoReorderRef} className="portfolio-thumbs">
+                {photoUrls.map((url, index) => (
+                  <div
+                    key={url}
+                    className={photoUrls.length > 1 ? "portfolio-thumb portfolio-thumb-mini reorder-item" : "portfolio-thumb portfolio-thumb-mini"}
+                    {...(photoUrls.length > 1 ? photoReorderItemProps(index) : {})}
+                  >
+                    <MediaPreview url={url} />
+                    <YStack
+                      position="absolute"
+                      top={2}
+                      right={2}
+                      width={18}
+                      height={18}
+                      borderRadius={9}
+                      backgroundColor="rgba(20,24,30,0.7)"
+                      alignItems="center"
+                      justifyContent="center"
+                      cursor="pointer"
+                      onPress={() => removePhoto(url)}
+                      role="button"
+                      aria-label="Rimuovi foto"
+                    >
+                      <X size={11} strokeWidth={2} color="white" />
+                    </YStack>
+                  </div>
+                ))}
+                {photoUrls.length < MAX_COMPLETION_PHOTOS ? (
+                  <YStack
+                    width={64}
+                    height={64}
+                    borderRadius="3"
+                    borderWidth={1}
+                    borderColor={brand.filetto}
+                    borderStyle="dashed"
+                    alignItems="center"
+                    justifyContent="center"
+                    cursor="pointer"
+                    opacity={isUploadingPhoto ? 0.6 : 1}
+                    onPress={() => !isUploadingPhoto && photoInputRef.current?.click()}
+                    role="button"
+                    aria-label="Aggiungi foto"
+                  >
+                    {isUploadingPhoto ? (
+                      <UploadingDots dotSize={6} />
+                    ) : (
+                      <Text fontSize="6" color={brand.grafite70}>
+                        +
+                      </Text>
+                    )}
+                  </YStack>
+                ) : null}
+              </div>
+              {photoUrls.length > 1 ? (
+                <Text fontSize={13} color={brand.grafite70}>
+                  Per cambiare l&apos;ordine, tieni premuta una foto e spostala.
+                </Text>
+              ) : null}
+              <span className="sr-only" aria-live="polite">
+                {photoReorderAnnouncement}
+              </span>
+              {photoNotice ? (
+                <Text fontSize={13} color={brand.grafite70} role="status">
+                  {photoNotice}
+                </Text>
+              ) : null}
+              <input ref={photoInputRef} type="file" accept="image/*,video/*" multiple onChange={handlePhotoChange} disabled={isUploadingPhoto} style={{ display: "none" }} />
+              {photoError ? (
+                <div role="alert">
+                  <Text color={brand.urgenza} fontSize={13}>
+                    {photoError}
+                  </Text>
+                </div>
+              ) : null}
+            </YStack>
+          </>
+        ) : (
+          <Button variant="ghost" size="2" height={36} alignSelf="flex-start" onPress={() => setShowExtras(true)}>
+            + Aggiungi note o foto
+          </Button>
+        )}
 
         {error ? (
           // Annunciato dal lettore di schermo (U2, docs/CHANGELOG.md §310).

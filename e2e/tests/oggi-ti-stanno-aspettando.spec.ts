@@ -143,6 +143,11 @@ test("Ti stanno aspettando: problema, chat e fattura in cima, lavori da chiudere
   await modal.getByRole("textbox", { name: "Importo in euro" }).fill("15");
   await expect(modal.getByText("Raccordo nuovo", { exact: true })).toBeVisible();
   await expect(modal.getByRole("button", { name: "Conferma 115,00 €" })).toBeVisible();
+  // Note e foto dietro "Aggiungi note o foto".
+  await expect(modal.getByRole("textbox", { name: "Note sul lavoro svolto" })).toHaveCount(0);
+  await modal.getByRole("button", { name: "+ Aggiungi note o foto" }).click();
+  await expect(modal.getByRole("textbox", { name: "Note sul lavoro svolto" })).toBeVisible();
+  await expect(modal.getByRole("button", { name: "Aggiungi foto" })).toBeVisible();
   await page.context().close();
 });
 

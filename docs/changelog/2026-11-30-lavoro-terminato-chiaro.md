@@ -23,10 +23,13 @@ oltre al totale, "così si capisce cosa inserire".
     scrivere" dove manca la cifra). Con una voce sola sarebbe la stessa cifra
     due volte;
   - il pulsante dice "Conferma 120,00 €" appena c'è un importo;
+  - note e foto chiuse dietro "+ Aggiungi note o foto" (sì di Luca), così
+    all'inizio si vedono solo le cifre;
   - dall'Agenda ora dice anche quanto arriva tolta la trattenuta quando il
     lavoro è pagato tutto online, come già da Richieste e lavori.
 
-**Scartata**: aprire il dettaglio del lavoro in "Richieste e lavori". Da telefono
+**Scartate**: togliere "Annulla" accanto a "Conferma" e "Conferma" fisso in
+fondo allo schermo da telefono (no di Luca). Aprire il dettaglio del lavoro in "Richieste e lavori". Da telefono
 è una scheda lunga e "Lavoro terminato" sta in fondo.
 
 **Verifica**: `e2e/tests/oggi-ti-stanno-aspettando.spec.ts` (link alla scheda,
