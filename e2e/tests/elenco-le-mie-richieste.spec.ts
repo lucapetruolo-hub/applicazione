@@ -1,0 +1,77 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { PrismaClient } from "@professionisti/database";
+import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, wallDay } from "../fixtures/preventivi";
+
+/**
+ * Vista Elenco di Le mie richieste (docs/changelog/2026-11-30-elenco-le-mie-richieste.md):
+ * interruttore Schede/Elenco, gruppi con le parole del cliente, Terminati
+ * chiuso di serie, la riga apre la scheda di sempre, scelta ricordata.
+ */
+const prisma = new PrismaClient();
+
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name !== "telefono-italia", "Basta un progetto: telefono e computer si provano qui dentro.");
+});
+
+test.afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+const group = (page: Page, title: string) => page.getByRole("region", { name: title, exact: true });
+
+for (const [device, size] of [
+  ["telefono", PHONE],
+  ["computer", COMPUTER],
+] as const) {
+  test(`cliente: Elenco per stato e scelta ricordata (${device})`, async ({ browser }) => {
+    const client = await createClient(prisma, "Laura");
+    const proA = await createProfessional(prisma, "Elenco Cliente A");
+    const proB = await createProfessional(prisma, "Elenco Cliente B");
+    const category = await prisma.category.findFirstOrThrow({ where: { slug: "idraulico" } });
+
+    // Due preventivi da guardare sulla stessa richiesta.
+    await createRequestWithQuotes(prisma, client.id, [proA.id, proB.id], { start: wallDay(5, "10:00"), description: "Scarico del bagno lento" });
+    // Un lavoro fissato e uno terminato.
+    const fixed = await createRequestWithQuotes(prisma, client.id, [proA.id], { start: wallDay(3, "09:00"), description: "Rubinetto che perde" });
+    expect((await acceptQuote(client.id, fixed.quotes[0]!.id)).ok).toBe(true);
+    const done = await createRequestWithQuotes(prisma, client.id, [proB.id], { start: wallDay(-6, "15:00"), description: "Caldaia revisionata" });
+    expect((await acceptQuote(client.id, done.quotes[0]!.id)).ok).toBe(true);
+    await prisma.booking.updateMany({ where: { guidedRequestId: done.request.id }, data: { status: "COMPLETED", finalAmountEurCents: 12000 } });
+    // Una richiesta ancora senza preventivi.
+    await prisma.guidedRequest.create({ data: { clientId: client.id, categoryId: category.id, description: "Lavandino da montare", city: "Bologna", serviceMode: "HOME" } });
+
+    const page = await pageAsClient(browser, client.id, size);
+    await page.goto("/le-mie-richieste");
+    const listView = page.getByRole("button", { name: "Elenco", exact: true });
+    await expect(page.getByRole("button", { name: "Schede", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await listView.click();
+    await expect(listView).toHaveAttribute("aria-pressed", "true");
+
+    for (const title of ["Da rispondere", "Fissati", "In attesa di preventivo"]) {
+      await expect(group(page, title).getByRole("button", { name: new RegExp(`^${title}`) }).first()).toHaveAttribute("aria-expanded", "true");
+    }
+    const finishedHead = group(page, "Terminati").getByRole("button", { name: /^Terminati/ }).first();
+    await expect(finishedHead).toHaveAttribute("aria-expanded", "false");
+    await expect(group(page, "Da rispondere")).toContainText("2 preventivi");
+    await expect(group(page, "Fissati")).toContainText("Elenco Cliente A");
+    await page.screenshot({ path: `test-results/elenco-cliente-${device}.png`, fullPage: true });
+
+    await finishedHead.click();
+    await expect(group(page, "Terminati")).toContainText(/120/);
+
+    // La riga apre sotto la scheda di sempre.
+    const row = page.locator(`#request-${fixed.request.id}`);
+    await row.getByRole("button").first().click();
+    await expect(page.getByText("Rubinetto che perde").first()).toBeVisible();
+    await page.screenshot({ path: `test-results/elenco-cliente-${device}-aperta.png` });
+
+    const axe = await new AxeBuilder({ page }).analyze();
+    expect(axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual([]);
+
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Elenco", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(group(page, "Fissati")).toBeVisible();
+    await page.context().close();
+  });
+}

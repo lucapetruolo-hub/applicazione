@@ -22,6 +22,8 @@ import { highlightDeepLinkTarget } from "@/lib/deepLinkHighlight";
 import { classifyClientRequestStage, type RequestStage } from "@/lib/requestStage";
 import { RequestDeletedNotice } from "./_components/RequestDeletedNotice";
 import { GuidedRequestCard } from "./_components/GuidedRequestCard";
+import { ClientRequestList } from "./_components/ClientRequestList";
+import { ViewSwitch, type RequestsView } from "@/app/dashboard/richieste/_components/RequestOverview";
 import { clientRequestSearchText, filterInputStyle, filterLabelStyle, requestJobAddress } from "./_components/clientRequestHelpers";
 import { BookingConfirmed } from "./_components/BookingConfirmed";
 import { PAYMENT_PAGE_LABEL, startExternalRedirectProgress } from "@/lib/navigationProgress";
@@ -91,6 +93,17 @@ const ACTION_TABS: ReadonlySet<ClientTabKey> = new Set<ClientTabKey>(["in_attesa
 
 type SortMode = "recenti" | "vecchie" | "aggiornamento";
 
+/** Schede o Elenco, ricordata nel browser come in Richieste e lavori (docs/changelog/2026-11-30-elenco-le-mie-richieste.md). */
+const VIEW_STORAGE_KEY = "le-mie-richieste-vista";
+function initialView(param: string | null): RequestsView {
+  if (param === "elenco" || param === "schede") return param;
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(VIEW_STORAGE_KEY) === "elenco" ? "elenco" : "schede";
+  } catch {
+    return "schede";
+  }
+}
+
 export default function LeMieRichiestePage() {
   return (
     <Suspense fallback={<PageLoading />}>
@@ -107,6 +120,15 @@ function LeMieRichiesteContent() {
   const [error, setError] = useState<string | null>(null);
 
   const [activeStageTab, setActiveStageTab] = useState<ClientTabKey>("tutte");
+  const [view, setView] = useState<RequestsView>(() => initialView(searchParams.get("vista")));
+  function chooseView(next: RequestsView) {
+    setView(next);
+    try {
+      window.localStorage.setItem(VIEW_STORAGE_KEY, next);
+    } catch {
+      // Senza memoria del browser la scelta vale solo finché la pagina resta aperta.
+    }
+  }
   const [search, setSearch] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("recenti");
   const [zoneFilter, setZoneFilter] = useState("tutte");
@@ -520,6 +542,65 @@ function LeMieRichiesteContent() {
     );
   }
 
+
+  const authToken: string = token;
+  /** Apre o chiude una scheda; aprirne una segnata "da leggere" la considera letta. */
+  function toggleRequest(request: ClientGuidedRequest) {
+    const opening = openId !== request.id;
+    setOpenId(opening ? request.id : null);
+    if (opening && request.myState.markedUnreadAt) {
+      apiClient.updateGuidedRequestMyState(authToken, request.id, { markedUnread: false }).then(reload).catch(() => {});
+    }
+  }
+  function isNewRequest(request: ClientGuidedRequest): boolean {
+    return (
+      Boolean(request.myState.markedUnreadAt) ||
+      (!dismissedNewIds.has(request.id) && (newRequestIds.has(request.id) || newRequestIdsFromBookings.has(request.id)))
+    );
+  }
+  /** La scheda di sempre, in Schede e sotto la riga dell'Elenco. */
+  function renderCard(request: ClientGuidedRequest) {
+    return (
+      <GuidedRequestCard
+        request={request}
+        booking={bookingByRequestId.get(request.id) ?? null}
+        recurringVisits={(() => {
+          const seriesId = bookingByRequestId.get(request.id)?.recurring?.seriesId;
+          return seriesId ? (visitsBySeries.get(seriesId) ?? []) : [];
+        })()}
+        sameTradeBookings={(confirmedByCategory.get(request.categorySlug) ?? []).filter((b) => b.guidedRequestId !== request.id)}
+        stage={stageByRequestId.get(request.id)!}
+        token={authToken}
+        onChanged={reload}
+        onAcceptQuote={handleAcceptQuote}
+        isOpen={openId === request.id}
+        onToggle={() => toggleRequest(request)}
+        isNew={isNewRequest(request)}
+        onMarkedRead={() => {
+          setDismissedNewIds((prev) => new Set(prev).add(request.id));
+          setNewRequestTypes((prev) => {
+            const next = new Map(prev);
+            next.delete(request.id);
+            return next;
+          });
+        }}
+        newTypes={newRequestTypes.get(request.id)}
+        newQuoteIds={newQuoteIds}
+        threadUnreadCounts={threadUnreadCounts}
+        quoteUnreadCounts={quoteUnreadCounts}
+        bookingUnreadCounts={bookingUnreadCounts}
+        autoOpenChatProfessionalId={pendingChatOpen && pendingChatOpen.requestId === request.id ? pendingChatOpen.professionalProfileId : null}
+        onChatAutoOpenHandled={() => setPendingChatOpen((prev) => (prev && prev.requestId === request.id ? null : prev))}
+        autoStartEditing={pendingEditId === request.id}
+        onAutoEditHandled={() => setPendingEditId((prev) => (prev === request.id ? null : prev))}
+        autoOpenDocuments={pendingDocumentsId === request.id}
+        onAutoDocumentsHandled={() => setPendingDocumentsId((prev) => (prev === request.id ? null : prev))}
+        autoOpenReschedule={pendingRescheduleId === request.id}
+        onAutoRescheduleHandled={() => setPendingRescheduleId((prev) => (prev === request.id ? null : prev))}
+      />
+    );
+  }
+
   return (
     <YStack width="100%" alignItems="center" backgroundColor="transparent" paddingVertical="8" paddingHorizontal="4">
       {/* Come "Richieste e lavori" del professionista (richiesta dell'utente,
@@ -669,6 +750,10 @@ function LeMieRichiesteContent() {
                     </XStack>
                   );
                 })}
+              </XStack>
+              {/* Schede o Elenco, come in Richieste e lavori del professionista. */}
+              <XStack marginLeft="auto">
+                <ViewSwitch value={view} onChange={chooseView} />
               </XStack>
             </XStack>
 
@@ -836,60 +921,29 @@ function LeMieRichiesteContent() {
               )}
             </Surface>
           ) : (
-            <SearchHighlightProvider query={searchQuery(search)}>{visibleRequests.map((request) => (
-              <div key={request.id} id={`request-${request.id}`}>
-                <GuidedRequestCard
-                  request={request}
-                  booking={bookingByRequestId.get(request.id) ?? null}
-                  recurringVisits={(() => {
-                    const seriesId = bookingByRequestId.get(request.id)?.recurring?.seriesId;
-                    return seriesId ? (visitsBySeries.get(seriesId) ?? []) : [];
-                  })()}
-                  sameTradeBookings={(confirmedByCategory.get(request.categorySlug) ?? []).filter((b) => b.guidedRequestId !== request.id)}
-                  stage={stageByRequestId.get(request.id)!}
-                  token={token}
-                  onChanged={reload}
-                  onAcceptQuote={handleAcceptQuote}
-                  isOpen={openId === request.id}
-                  onToggle={() => {
-                    const opening = openId !== request.id;
-                    setOpenId(opening ? request.id : null);
-                    // Aprire una scheda segnata "da leggere" la considera letta.
-                    if (opening && request.myState.markedUnreadAt) {
-                      apiClient.updateGuidedRequestMyState(token, request.id, { markedUnread: false }).then(reload).catch(() => {});
-                    }
-                  }}
-                  isNew={
-                    Boolean(request.myState.markedUnreadAt) ||
-                    (!dismissedNewIds.has(request.id) && (newRequestIds.has(request.id) || newRequestIdsFromBookings.has(request.id)))
-                  }
-                  onMarkedRead={() => {
-                    setDismissedNewIds((prev) => new Set(prev).add(request.id));
-                    setNewRequestTypes((prev) => {
-                      const next = new Map(prev);
-                      next.delete(request.id);
-                      return next;
-                    });
-                  }}
-                  newTypes={newRequestTypes.get(request.id)}
-                  newQuoteIds={newQuoteIds}
-                  threadUnreadCounts={threadUnreadCounts}
-                  quoteUnreadCounts={quoteUnreadCounts}
-                  bookingUnreadCounts={bookingUnreadCounts}
-                  autoOpenChatProfessionalId={pendingChatOpen && pendingChatOpen.requestId === request.id ? pendingChatOpen.professionalProfileId : null}
-                  onChatAutoOpenHandled={() => setPendingChatOpen((prev) => (prev && prev.requestId === request.id ? null : prev))}
-                  autoStartEditing={pendingEditId === request.id}
-                  onAutoEditHandled={() => setPendingEditId((prev) => (prev === request.id ? null : prev))}
-                  autoOpenDocuments={pendingDocumentsId === request.id}
-                  onAutoDocumentsHandled={() => setPendingDocumentsId((prev) => (prev === request.id ? null : prev))}
-                  autoOpenReschedule={pendingRescheduleId === request.id}
-                  onAutoRescheduleHandled={() => setPendingRescheduleId((prev) => (prev === request.id ? null : prev))}
+            <SearchHighlightProvider query={searchQuery(search)}>
+              {view === "elenco" ? (
+                <ClientRequestList
+                  requests={filteredSortedRequests}
+                  stageOf={(request) => stageByRequestId.get(request.id)!}
+                  bookingOf={(request) => bookingByRequestId.get(request.id) ?? null}
+                  isNewOf={isNewRequest}
+                  openId={openId}
+                  onToggle={toggleRequest}
+                  renderCard={renderCard}
+                  expandAll={activeStageTab !== "tutte" || Boolean(searchQuery(search)) || zoneFilter !== "tutte" || serviceModeFilter !== "tutte"}
                 />
-              </div>
-            ))}</SearchHighlightProvider>
+              ) : (
+                visibleRequests.map((request) => (
+                  <div key={request.id} id={`request-${request.id}`}>
+                    {renderCard(request)}
+                  </div>
+                ))
+              )}
+            </SearchHighlightProvider>
           )}
 
-          {hiddenCount > 0 ? (
+          {hiddenCount > 0 && view === "schede" ? (
             <XStack justifyContent="center">
               <Button variant="secondary" onPress={() => setPage((current) => current + 1)}>
                 {`Mostra altre ${Math.min(hiddenCount, pageSize)}`}
