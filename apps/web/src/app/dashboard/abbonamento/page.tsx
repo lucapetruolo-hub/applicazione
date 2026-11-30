@@ -900,6 +900,15 @@ function AbbonamentoContent() {
               );
             })}
           </YStack>
+          {/* Termini a un tocco prima di scegliere (decisione di Luca del 30/11/2026,
+              docs/changelog/2026-11-26-recesso-abbonamento.md): rinnovo, cambio e recesso al punto 4. */}
+          <Text color={brand.grafite70} fontSize={15}>
+            Si applicano i{" "}
+            <Link href="/termini#abbonamento" target="_blank" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
+              Termini di servizio
+            </Link>
+            .
+          </Text>
           <YStack gap="3" flexDirection="gtSm:row">
             <Surface flex="gtSm:1" flexBasis="gtSm:0px" minWidth="gtSm:0px" borderRadius={radiusDoc} padding="4" gap="1">
               <Text fontWeight="700" color={brand.grafite}>
