@@ -8,7 +8,8 @@
 //
 // Le frasi etichettate non stanno nel repo (repo pubblico, frasi prese da
 // forum): sono nella cartella del progetto, analisi/abbinamento-problema/
-// (frasi/frasi-etichettate.csv e misura-ia/da-provare.txt).
+// (frasi/frasi-banco-completo.csv e misura-ia/da-provare-con-nuove.txt,
+// docs/banco-ia/README.md).
 //
 // Uso:
 //   node apps/api/scripts/banco-ia.mjs <frasi-etichettate.csv> <da-provare.txt> <uscita.csv> [indirizzo API] [--prestazioni=<file>]

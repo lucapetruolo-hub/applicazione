@@ -225,10 +225,12 @@ type OutRule = { words: readonly string[]; kind: ProblemOutOfService };
 // Installarli o collegarli resta all'idraulico, all'elettricista o al Tutto Fare.
 // Marche solo se non fanno anche caldaie (niente Ariston, Bosch, Vaillant).
 const APPLIANCE_BRANDS = ["candy", "whirlpool", "hotpoint", "indesit", "electrolux", "smeg", "beko", "miele", "zoppas", "hoover", "aeg"];
-const APPLIANCES = [...APPLIANCE_BRANDS, "lavatric", "lavastovigli", "lavapiatti", "frigo", "frigorifer", "congelator", "asciugatric", "microonde", "forno", "piano a induzione", "piastra induzione", "piano induzione", "purificator", "aspirapolvere", "elettrodomestic", "cappa aspirante"];
-const APPLIANCE_FAULT = ["non scarica", "non parte", "non si accende", "non funziona", "non lava", "non raffredda", "non congela", "non asciuga", "non scalda", "si blocca", "errore", "codice", "rumor", "fa scattare", "fumo", "ghiacci", "spegnerla", "lava male", "pompa", "ventola", "temperatur", "instabilit", "non mi scarica", "non aspira", "non carica", "non si apre", "ripar", "aggiust", "guast", "rotto", "rotta", "si e rott", "assistenza", "non va", "perde acqua", "si spegne", "non centrifuga", "oblo", "guarnizion", "resistenz", "scheda elettronica"];
+const APPLIANCES = [...APPLIANCE_BRANDS, "lavatric", "lavastovigli", "lavapiatti", "frigo", "frigorifer", "congelator", "freezer", "asciugatric", "microonde", "forno", "piano a induzione", "piastra induzione", "piano induzione", "purificator", "aspirapolvere", "elettrodomestic", "cappa aspirante"];
+const APPLIANCE_FAULT = ["non scarica", "non parte", "non si accende", "non funziona", "non lava", "non raffredda", "non congela", "non asciuga", "non scalda", "si blocca", "errore", "codice", "rumor", "fa scattare", "fumo", "ghiacci", "spegnerla", "lava male", "pompa", "ventola", "temperatur", "instabilit", "non mi scarica", "non aspira", "non carica", "non si apre", "ripar", "aggiust", "guast", "rotto", "rotta", "si e rott", "assistenza", "non va", "perde acqua", "acqua per terra", "acqua a terra", "si spegne", "non centrifuga", "oblo", "guarnizion", "resistenz", "scheda elettronica"];
 /** Punti di un guasto con l'elettrodomestico nominato: vince su "scarico" o "perde" dell'idraulico. */
 const APPLIANCE_FAULT_POINTS = 10;
+/** Punti dell'elettrodomestico nominato con un pericolo elettrico ("bruciato"): secondo dopo l'elettricista. */
+const APPLIANCE_SAFETY_POINTS = 5;
 
 const OUT_RULES: readonly OutRule[] = [
   { words: ["antenn", "parabol", "canali tv", "non prende i canali", "non prende tutti i canali", "segnale dall antenna", "decoder"], kind: "antennista" },
@@ -431,6 +433,10 @@ export function matchProblem(description: string): ProblemMatch {
     add("climatizzazione", 6);
   } else if (safety === "elettrico" || safety === "acqua-elettrico") {
     add("elettricista", 6);
+    // "Odore di bruciato dal forno": prima l'elettricista con l'avviso, poi
+    // il tecnico dell'elettrodomestico come seconda scelta
+    // (docs/changelog/2026-11-30-regole-admin-e-dizionario.md).
+    if (!applianceFault && APPLIANCES.some((word) => containsWord(text, word))) add("elettrodomestici", APPLIANCE_SAFETY_POINTS);
   }
   const categories = [...scores.entries()]
     .map(([slug, score]) => ({ slug, score }))

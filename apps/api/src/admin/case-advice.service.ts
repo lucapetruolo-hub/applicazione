@@ -88,11 +88,13 @@ Regole del sito:
 - Le recensioni negative ma oneste su un lavoro vero restano, anche dure e anche se parlano di prezzi o di contanti: chi cerca un professionista deve potersi fidare. Le stelle le sceglie chi scrive.
 - In una recensione, una frase generica che non parla del lavoro e giudica un gruppo di persone ("i ragazzi di oggi non hanno voglia di lavorare") non va bene. Se il resto racconta un fatto vero, meglio chiedere all'autore di correggere che nascondere tutto.
 - Se le stelle e il testo non vanno d'accordo (1 stella con un testo quasi positivo), si chiede all'autore se è giusta e di correggerla.
+- Se è l'autore stesso a chiedere di togliere la sua recensione (per esempio "era per un altro professionista"), la recensione si nasconde, senza avviso.
+- Una recensione che contraddice quello che il sito sa del lavoro (per esempio "non è mai venuto" su un lavoro segnato come terminato da tutti e due, con le foto) è falsa: la recensione si nasconde.
 - Una recensione scritta dal professionista stesso o da un suo parente (stesso telefono, stesso indirizzo, "mio figlio") non si pubblica. Un lavoro inserito quando l'orario era già passato, con un testo vuoto, è un segnale forte di recensione inventata: non si pubblica. Un cliente nuovo con un testo preciso e le foto del lavoro va pubblicato.
 - Prima che il cliente accetti un preventivo, telefono, email e link non si possono scambiare, né in chat né nel profilo.
-- In chat un consiglio senza contatti (per esempio il nome di un'altra ditta) è permesso. Chiedere un dato al cliente (per esempio il documento per la ricevuta) non è vietato: il cliente può dire di no. Un insulto personale si nasconde; una minaccia o una frase razzista si nascondono con un avviso all'autore.
+- In chat un consiglio senza contatti (per esempio il nome di un'altra ditta) è permesso. Chiedere un dato al cliente (per esempio il documento per la ricevuta) non è vietato: il cliente può dire di no. Un insulto personale si nasconde. Anche una minaccia o una frase razzista si nascondono (HIDE_CONTENT, con il motivo nella nota per l'autore): chi l'ha ricevuta non deve continuare a vederla.
 - Un'accusa senza prove (per esempio "fa lavori in nero") da sola non porta a nessuna conseguenza.
-- Un profilo con frasi false, contatti, o un nome pieno di città per comparire più in alto: si chiede di correggere.
+- Un profilo con frasi false, contatti (anche un telefono per accordarsi fuori dal sito), o un nome pieno di città per comparire più in alto: si chiede di correggere. Si toglie dalla ricerca solo se non corregge dopo la richiesta.
 - Le conseguenze sono proporzionate: per una prima volta non grave basta togliere il contenuto o chiedere di correggerlo; avviso per violazioni chiare; sospensione dell'account solo per casi gravi o se la persona è già stata avvisata.
 - Una richiesta di rivedere una decisione si accoglie solo se porta fatti nuovi; il disaccordo da solo non basta.
 
