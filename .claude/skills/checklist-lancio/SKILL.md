@@ -801,7 +801,10 @@ Città, pagine vuote fuori da Google.
       con "Riprova", mai "Failed to fetch". Tolta la modalità aereo, "Riprova"
       deve andare e la richiesta deve comparire una volta sola.
     - **Lettori di schermo**: VoiceOver (iPhone) e TalkBack (Android) sui
-      percorsi richiesta, preventivo, accettazione e Oggi.
+      percorsi richiesta, preventivo, accettazione e Oggi, più "Richieste e
+      lavori" in vista Elenco su un telefono vero: riquadri, interruttore
+      Schede/Elenco, gruppi che si aprono, riga che apre la scheda
+      (docs/changelog/2026-11-30-vista-elenco-richieste.md).
     - **Persone vere che non conoscono il sito, senza aiuto**:
       - 5 clienti sulla scelta del mestiere ("Chi ti serve" e "Cambia");
       - 5 clienti sull'annullamento e l'acconto

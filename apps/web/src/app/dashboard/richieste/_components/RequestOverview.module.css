@@ -1,0 +1,519 @@
+/* Riquadri con i numeri, interruttore Schede/Elenco e vista Elenco di
+   Richieste e lavori (docs/changelog/2026-11-30-vista-elenco-richieste.md).
+   Soglie uguali ai media di Tamagui: xs fino a 660px, tabella da 801px. */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tile {
+  all: unset;
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: 20px;
+  border: 1px solid var(--c-filetto, #e7e0d7);
+  border-top: 4px solid var(--tile-color);
+  background: var(--c-calce, #fff);
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--c-grafite, #1b1a18);
+}
+.tile:hover {
+  background: #fcf8f3;
+}
+.tile:focus-visible {
+  outline: 2px solid var(--c-cianografiaPieno, #1e6b6e);
+  outline-offset: 2px;
+}
+.tileActive,
+.tileActive:hover {
+  background: var(--c-cianografiaVelo, #dff0f0);
+  box-shadow: inset 0 0 0 2px var(--c-cianografiaPieno, #1e6b6e);
+}
+/* Pallino rosso col numero, come quello delle pillole di prima (§349). */
+.tileAlert {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--c-urgenza, #b42318);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tileNumber {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.tileNumberAction {
+  color: var(--c-urgenza, #b42318);
+}
+.tileLabel {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.tileDetail {
+  font-size: 13px;
+  color: var(--c-grafite70, #5e5a54);
+  line-height: 1.3;
+}
+.short {
+  display: none;
+}
+
+@media (max-width: 660px) {
+  .tiles {
+    gap: 8px;
+  }
+  .tile {
+    padding: 8px 8px 10px;
+    border-radius: 14px;
+    border-top-width: 3px;
+  }
+  .tileAlert {
+    top: 6px;
+    right: 6px;
+  }
+  .tileNumber {
+    font-size: 22px;
+  }
+  .tileLabel {
+    font-size: 13px;
+  }
+  .tileDetail,
+  .long {
+    display: none;
+  }
+  .short {
+    display: inline;
+  }
+}
+
+/* Interruttore Schede / Elenco: stesso disegno di "A domicilio / Online". */
+.switch {
+  display: flex;
+  flex-shrink: 0;
+  border: 1px solid var(--c-filetto, #e7e0d7);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--c-calce, #fff);
+}
+.switchButton {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 14px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-grafite, #1b1a18);
+  cursor: pointer;
+}
+.switchButton:focus-visible {
+  outline: 2px solid var(--c-cianografiaPieno, #1e6b6e);
+  outline-offset: -3px;
+}
+.switchButton[aria-pressed="true"] {
+  background: var(--c-cianografiaPieno, #1e6b6e);
+  color: #fff;
+}
+@media (max-width: 660px) {
+  .switchButton {
+    padding: 12px;
+  }
+  .switchLabel {
+    display: none;
+  }
+}
+
+/* Riga "Stai vedendo: Archiviate" quando la scheda scelta non è un riquadro. */
+.showing {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 16px;
+  color: var(--c-grafite70, #5e5a54);
+}
+.showingChip {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--c-cianografiaPieno, #1e6b6e);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.showingChip:focus-visible {
+  outline: 2px solid var(--c-cianografiaPieno, #1e6b6e);
+  outline-offset: 2px;
+}
+
+/* Elenco */
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.group {
+  background: var(--c-calce, #fff);
+  border: 1px solid var(--c-filetto, #e7e0d7);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.groupHead {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background: #fcf8f3;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--c-grafite, #1b1a18);
+  cursor: pointer;
+}
+.groupHead[aria-expanded="true"] {
+  border-bottom: 1px solid var(--c-filetto, #e7e0d7);
+}
+.groupHead:focus-visible {
+  outline: 2px solid var(--c-cianografiaPieno, #1e6b6e);
+  outline-offset: -3px;
+}
+.groupDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.groupCount {
+  font-weight: 600;
+  color: var(--c-grafite70, #5e5a54);
+}
+.groupChevron {
+  margin-left: auto;
+  display: flex;
+  color: var(--c-grafite70, #5e5a54);
+}
+
+.tag {
+  display: inline-block;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* "Nuovo"/"Novità": stessi colori del bollino della scheda (Badge "nuovo"). */
+.newMark {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--c-cianografiaVelo, #dff0f0);
+  color: var(--c-cianografiaScuro, #186163);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.openCard {
+  padding: 10px 12px 14px;
+  background: #fcf8f3;
+}
+
+/* Telefono: due righe per lavoro */
+.rowList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rowItem + .rowItem {
+  border-top: 1px solid #f1ece5;
+}
+.row {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px 12px 16px;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--c-grafite, #1b1a18);
+}
+.row:focus-visible {
+  outline: 2px solid var(--c-cianografiaPieno, #1e6b6e);
+  outline-offset: -3px;
+}
+.rowOpen {
+  background: var(--c-cianografiaVelo, #dff0f0);
+}
+.rowDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.rowMain {
+  flex: 1;
+  min-width: 0;
+}
+.rowTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.rowName {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.rowNameText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rowPrice {
+  white-space: nowrap;
+}
+.rowMeta {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--c-grafite70, #5e5a54);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rowMetaTag {
+  font-weight: 700;
+}
+.rowChevron {
+  display: flex;
+  color: var(--c-grafite70, #5e5a54);
+  flex-shrink: 0;
+}
+
+/* Computer: tabella */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  table-layout: fixed;
+}
+.table th {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-grafite70, #5e5a54);
+  padding: 0;
+  border-bottom: 1px solid var(--c-filetto, #e7e0d7);
+}
+.sortButton {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 18px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.sortButton:hover {
+  color: var(--c-grafite, #1b1a18);
+}
+.sortButton:focus-visible {
+  outline: 2px solid var(--c-cianografiaPieno, #1e6b6e);
+  outline-offset: -3px;
+}
+.thPrice {
+  text-align: right !important;
+}
+.table td {
+  padding: 12px 18px;
+  border-bottom: 1px solid #f1ece5;
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.tableRow {
+  cursor: pointer;
+}
+.tableRow:hover td {
+  background: #fcf8f3;
+}
+.tableRowOpen td,
+.tableRowOpen:hover td {
+  background: var(--c-cianografiaVelo, #dff0f0);
+}
+.cellName {
+  font-weight: 700;
+}
+.nameButton {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+.nameButton:focus-visible {
+  outline: 2px solid var(--c-cianografiaPieno, #1e6b6e);
+  outline-offset: 2px;
+}
+.cellSub {
+  display: block;
+  font-size: 13px;
+  color: var(--c-grafite70, #5e5a54);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cellWork {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cellPrice {
+  text-align: right;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.table td.cardCell {
+  padding: 10px 12px 14px;
+  background: #fcf8f3;
+  overflow: visible;
+}
+
+/* "Colonne" (solo da computer) */
+.columnsBar {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: -4px;
+}
+.columnsButton {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--c-filetto, #e7e0d7);
+  background: var(--c-calce, #fff);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--c-grafite, #1b1a18);
+  cursor: pointer;
+}
+.columnsButton:focus-visible {
+  outline: 2px solid var(--c-cianografiaPieno, #1e6b6e);
+  outline-offset: 2px;
+}
+.columnsPanel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  margin: 0;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--c-filetto, #e7e0d7);
+  background: var(--c-calce, #fff);
+  box-shadow: 0 8px 24px rgba(15, 59, 59, 0.12);
+}
+.columnsLegend {
+  float: left;
+  width: 100%;
+  padding: 0 0 4px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--c-grafite, #1b1a18);
+}
+.columnsOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  color: var(--c-grafite, #1b1a18);
+  cursor: pointer;
+}
+.columnsOption input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--c-cianografiaPieno, #1e6b6e);
+}
+.columnsHint {
+  font-size: 13px;
+  color: var(--c-grafite70, #5e5a54);
+}
+
+/* "Mostra altri" in fondo a un gruppo lungo. */
+.moreRows {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  border: 0;
+  border-top: 1px solid var(--c-filetto, #e7e1d6);
+  background: transparent;
+  color: var(--c-cianografiaPieno, #1e6b6e);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.moreRows:hover {
+  background: var(--c-cianografiaVelo, #eef5f4);
+}
+.moreRows:focus-visible {
+  outline: 2px solid var(--c-cianografiaPieno, #1e6b6e);
+  outline-offset: -2px;
+}
+.moreRowsCount {
+  font-weight: 400;
+  color: var(--c-grafite70, #5e5a54);
+}
