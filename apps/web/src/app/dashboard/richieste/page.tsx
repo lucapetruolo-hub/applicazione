@@ -16,11 +16,12 @@ import { LoadErrorNotice } from "@/components/LoadErrorNotice";
 import { ProfileMissingNotice, isProfileMissingError } from "@/components/ProfileMissingNotice";
 import { SkeletonRequestList } from "@/components/Skeleton";
 import { classifyLeadStage, leadTabBucket, type RequestStage } from "@/lib/requestStage";
+import { professionalNews } from "@/lib/requestNewsLabel";
 import { mergeCounts, mergeTypes, unreadGuidedRequestCounts, unreadGuidedRequestTypes } from "@/lib/notificationSections";
 import { highlightDeepLinkTarget } from "@/lib/deepLinkHighlight";
-import { CategoryCarousel } from "@/components/CategoryCarousel";
 import { ArchivedCountRow, ArchivedNotice, RestoreAllArchivedBar, RestoredNotice, scrollToListTop } from "@/components/RequestCardPersonalActions";
 import { RequestCard } from "./_components/RequestCard";
+import { RequestListView, ShowingRow, StatusTiles, TILE_KEYS, ViewSwitch, tileDetails, type RequestsView } from "./_components/RequestOverview";
 import { filterInputStyle, filterLabelStyle, leadSearchText } from "./_components/requestHelpers";
 import { PageLoading } from "@/components/PageLoading";
 import { useLeaveEmptyArchive } from "@/lib/useLeaveEmptyArchive";
@@ -72,8 +73,20 @@ function proTabOf(lead: ProfessionalLead, stage: RequestStage): ProTabKey {
   const bucket = leadTabBucket(lead, stage);
   return bucket === "modifica_richiesta" ? "da_quotare" : bucket;
 }
-/** Numero rosso solo dove tocca al professionista (§349); altrove il numero sta nella pillola, in grigio. */
-const ACTION_TABS: ReadonlySet<ProTabKey> = new Set<ProTabKey>(["da_quotare", "modifica_richiesta"]);
+/** Schede raggiungibili da "Filtri" → "Mostra" (i quattro stati principali sono i riquadri in cima). */
+const SHOW_TABS: { key: ProTabKey; label: string }[] = [{ key: "archiviate", label: "Archiviate" }, ...MORE_TABS];
+
+// Vista scelta (Schede o Elenco), ricordata su questo dispositivo
+// (docs/changelog/2026-11-30-vista-elenco-richieste.md).
+const VIEW_STORAGE_KEY = "richieste-vista";
+function initialView(param: string | null): RequestsView {
+  if (param === "elenco" || param === "schede") return param;
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(VIEW_STORAGE_KEY) === "elenco" ? "elenco" : "schede";
+  } catch {
+    return "schede";
+  }
+}
 
 type SortMode = "recenti" | "vecchie" | "aggiornamento";
 
@@ -127,6 +140,15 @@ function RichiesteContent() {
     return stageParam && [...TABS, ...MORE_TABS].some((t) => t.key === stageParam) ? (stageParam as ProTabKey) : "tutte";
   });
   const [search, setSearch] = useState("");
+  const [view, setView] = useState<RequestsView>(() => initialView(searchParams.get("vista")));
+  function chooseView(next: RequestsView) {
+    setView(next);
+    try {
+      window.localStorage.setItem(VIEW_STORAGE_KEY, next);
+    } catch {
+      // Senza memoria del browser la scelta vale solo finché la pagina resta aperta.
+    }
+  }
   const [sortMode, setSortMode] = useState<SortMode>("recenti");
   const [zoneFilter, setZoneFilter] = useState("tutte");
   // Toggle "A domicilio"/"Online" esterno al pop-up Filtri — richiesta
@@ -416,72 +438,85 @@ function RichiesteContent() {
     return <ProfileMissingNotice text="Serve un profilo completo (nome attività, categoria, città) per ricevere richieste dai clienti." />;
   }
 
+  // Qui il token c'è (senza, la pagina chiede di accedere più sopra).
+  const authToken: string = token;
+
+  function toggleCard(lead: ProfessionalLead) {
+    const opening = openId !== lead.id;
+    setOpenId(opening ? lead.id : null);
+    // Aprire una scheda segnata "da leggere" la considera letta.
+    if (opening && lead.myState.markedUnreadAt) {
+      apiClient.updateGuidedRequestMyState(authToken, lead.guidedRequest.id, { markedUnread: false }).then(reloadLeads).catch(() => {});
+    }
+  }
+
+  // La stessa scheda nelle due viste: in Elenco si apre sotto la riga.
+  function renderCard(lead: ProfessionalLead) {
+    return (
+      <RequestCard
+        lead={lead}
+        stage={stageByLeadId.get(lead.id)!}
+        booking={bookingByRequestId.get(lead.guidedRequest.id) ?? null}
+        token={authToken}
+        availableSlots={availableSlots}
+        bookings={bookings ?? undefined}
+        myProfileId={myProfileId}
+        defaultPaymentOffer={defaultPaymentOffer}
+        defaultCancellationNoticeHours={defaultCancellationNoticeHours}
+        defaultLateCancelKeepsDeposit={defaultLateCancelKeepsDeposit}
+        stripeVerified={stripeVerified}
+        onlineLimitEurCents={onlineLimitEurCents}
+        onlineLimitProgress={onlineLimitProgress}
+        identityVerificationNeeded={identityVerificationNeeded}
+        subscription={subscription}
+        onSubscriptionChanged={reloadSubscription}
+        isOpen={openId === lead.id}
+        onToggle={() => toggleCard(lead)}
+        onChanged={reloadLeads}
+        myServices={myServices}
+        similarQuote={leads ? lastSimilarQuote(leads, lead) : null}
+        laborPrice={leads ? lastLaborPrice(leads) : null}
+        unreadCount={leadUnreadCounts.get(lead.guidedRequest.id)}
+        unreadTypes={leadUnreadTypes.get(lead.guidedRequest.id)}
+        onMarkedRead={() => {
+          setLeadUnreadCounts((prev) => {
+            const next = new Map(prev);
+            next.delete(lead.guidedRequest.id);
+            return next;
+          });
+          setLeadUnreadTypes((prev) => {
+            const next = new Map(prev);
+            next.delete(lead.guidedRequest.id);
+            return next;
+          });
+        }}
+        autoOpenChat={pendingChatOpenLeadId === lead.id}
+        onChatAutoOpenHandled={() => setPendingChatOpenLeadId((prev) => (prev === lead.id ? null : prev))}
+        autoOpenDocuments={pendingDocumentsLeadId === lead.id}
+        onAutoDocumentsHandled={() => setPendingDocumentsLeadId((prev) => (prev === lead.id ? null : prev))}
+      />
+    );
+  }
+
   return (
     <YStack width="100%" alignItems="center" backgroundColor="transparent" paddingVertical="8" paddingHorizontal="4">
       <YStack width="100%" maxWidth={1180} gap="5">
         <RequestsHeading />
 
-        {/* Tab filtro — riga unica scorrevole orizzontalmente (richiesta
-            esplicita dell'utente, con riferimento visivo puntuale): niente
-            flexWrap, altrimenti le pillole andrebbero a capo invece di
-            scorrere su schermi stretti. Frecce prev/next riusate da
-            CategoryCarousel (stesso pattern già in uso per i caroselli
-            della home) — "Verbale Cognitivo" F4.3: su un laptop comune
-            (1280px) le 8 pillole eccedevano la larghezza disponibile senza
-            alcun indizio visivo (l'ultima, "Scadute", appariva tagliata),
-            lo scroll da solo era già possibile ma invisibile. */}
-        <CategoryCarousel>
-          {[...TABS, ...MORE_TABS.filter((tab) => tab.key === activeTab)].map((tab) => {
-            const active = activeTab === tab.key;
-            const count = tabCounts[tab.key] ?? 0;
-            return (
-              <XStack key={tab.key} flexShrink={0} position="relative">
-                <XStack
-                  alignItems="center"
-                  paddingHorizontal="3"
-                  paddingVertical={9}
-                  borderRadius={999}
-                  backgroundColor={active ? brand.cianografiaPieno : brand.calce}
-                  borderWidth={1}
-                  borderColor={active ? brand.cianografia : brand.filetto}
-                  cursor="pointer"
-                  onPress={() => setActiveTab(tab.key)}
-                  role="button"
-                  aria-pressed={active}
-                >
-                  <Text fontFamily="body" fontSize={16} fontWeight="800" color={active ? "white" : brand.grafite}>
-                    {tab.label}
-                  </Text>
-                  {count > 0 && !ACTION_TABS.has(tab.key) ? (
-                    <Text fontFamily="body" fontSize={14} fontWeight="600" color={active ? "white" : brand.grafite70} marginLeft={6}>
-                      {count}
-                    </Text>
-                  ) : null}
-                </XStack>
-                {count > 0 && ACTION_TABS.has(tab.key) ? (
-                  <YStack
-                    position="absolute"
-                    top={-5}
-                    right={-5}
-                    minWidth={18}
-                    height={18}
-                    paddingHorizontal={4}
-                    borderRadius={999}
-                    backgroundColor={brand.urgenza}
-                    alignItems="center"
-                    justifyContent="center"
-                    borderWidth={2}
-                    borderColor={brand.gesso}
-                  >
-                    <Text fontSize={10} fontWeight="800" color="white">
-                      {count}
-                    </Text>
-                  </YStack>
-                ) : null}
-              </XStack>
-            );
-          })}
-        </CategoryCarousel>
+        {/* Riquadri con i numeri per stato al posto della riga di pillole
+            (scelta di Luca del 30/11/2026, docs/changelog/2026-11-30-vista-elenco-richieste.md):
+            tutti e quattro in vista anche da telefono, dove le pillole
+            scorrevano fuori schermo. Toccare un riquadro filtra come la
+            pillola di prima, ritoccarlo torna a tutte. */}
+        <StatusTiles
+          counts={tabCounts}
+          summary={tileDetails(leads ?? [], (lead) => stageByLeadId.get(lead.id)!, (lead) => bookingByRequestId.get(lead.guidedRequest.id) ?? null)}
+          active={activeTab}
+          onSelect={(key) => setActiveTab(key)}
+        />
+        {activeTab !== "tutte" && !TILE_KEYS.has(activeTab) ? (
+          <ShowingRow label={SHOW_TABS.find((tab) => tab.key === activeTab)?.label ?? ""} count={tabCounts[activeTab] ?? 0} onClear={() => setActiveTab("tutte")} />
+        ) : null}
 
         {/* Barra filtri — richiesta esplicita dell'utente: la ricerca resta
             esterna, sempre visibile (non dentro il pop-up "Filtri"), mentre
@@ -498,7 +533,7 @@ function RichiesteContent() {
 
         <XStack gap="2" alignItems="center" flexWrap="wrap">
           <XStack display="gtXs:none" flex={1} flexBasis={0} minWidth={0}>
-            <RequestSearchField value={search} onChange={setSearch} placeholder="Cerca nelle richieste..." inputStyle={{ ...filterInputStyle, paddingTop: 12, paddingBottom: 12 }} />
+            <RequestSearchField value={search} onChange={setSearch} placeholder="Cerca..." inputStyle={{ ...filterInputStyle, paddingTop: 12, paddingBottom: 12 }} />
           </XStack>
           <XStack
             alignItems="center"
@@ -552,6 +587,10 @@ function RichiesteContent() {
               );
             })}
           </XStack>
+          {/* Schede (la vista di sempre) o Elenco; da telefono solo le icone. */}
+          <XStack marginLeft="auto">
+            <ViewSwitch value={view} onChange={chooseView} />
+          </XStack>
         </XStack>
 
         {showFiltersModal ? (
@@ -589,12 +628,12 @@ function RichiesteContent() {
                 <label style={filterLabelStyle}>
                   Mostra
                   <select
-                    value={MORE_TABS.some((tab) => tab.key === activeTab) ? activeTab : ""}
+                    value={SHOW_TABS.some((tab) => tab.key === activeTab) ? activeTab : ""}
                     onChange={(e) => setActiveTab((e.target.value || "tutte") as ProTabKey)}
                     style={{ ...filterInputStyle, width: "100%" }}
                   >
                     <option value="">In corso e terminate</option>
-                    {MORE_TABS.map((tab) => (
+                    {SHOW_TABS.map((tab) => (
                       <option key={tab.key} value={tab.key}>
                         {`${tab.label} (${tabCounts[tab.key] ?? 0})`}
                       </option>
@@ -723,61 +762,36 @@ function RichiesteContent() {
             </Surface>
           </YStack>
         ) : (
-          <YStack gap="3">
-            <SearchHighlightProvider query={searchQuery(search)}>{visibleLeads.map((lead) => (
-              <div key={lead.id} id={`request-${lead.id}`}>
-                <RequestCard
-                  lead={lead}
-                  stage={stageByLeadId.get(lead.id)!}
-                  booking={bookingByRequestId.get(lead.guidedRequest.id) ?? null}
-                  token={token}
-                  availableSlots={availableSlots}
-                  bookings={bookings ?? undefined}
-                  myProfileId={myProfileId}
-                  defaultPaymentOffer={defaultPaymentOffer}
-                  defaultCancellationNoticeHours={defaultCancellationNoticeHours}
-                  defaultLateCancelKeepsDeposit={defaultLateCancelKeepsDeposit}
-                  stripeVerified={stripeVerified}
-                  onlineLimitEurCents={onlineLimitEurCents}
-                  onlineLimitProgress={onlineLimitProgress}
-                  identityVerificationNeeded={identityVerificationNeeded}
-                  subscription={subscription}
-                  onSubscriptionChanged={reloadSubscription}
-                  isOpen={openId === lead.id}
-                  onToggle={() => {
-                    const opening = openId !== lead.id;
-                    setOpenId(opening ? lead.id : null);
-                    // Aprire una scheda segnata "da leggere" la considera letta.
-                    if (opening && lead.myState.markedUnreadAt) {
-                      apiClient.updateGuidedRequestMyState(token, lead.guidedRequest.id, { markedUnread: false }).then(reloadLeads).catch(() => {});
-                    }
-                  }}
-                  onChanged={reloadLeads}
-                  myServices={myServices}
-                  similarQuote={leads ? lastSimilarQuote(leads, lead) : null}
-                  laborPrice={leads ? lastLaborPrice(leads) : null}
-                  unreadCount={leadUnreadCounts.get(lead.guidedRequest.id)}
-                  unreadTypes={leadUnreadTypes.get(lead.guidedRequest.id)}
-                  onMarkedRead={() => {
-                    setLeadUnreadCounts((prev) => {
-                      const next = new Map(prev);
-                      next.delete(lead.guidedRequest.id);
-                      return next;
-                    });
-                    setLeadUnreadTypes((prev) => {
-                      const next = new Map(prev);
-                      next.delete(lead.guidedRequest.id);
-                      return next;
-                    });
-                  }}
-                  autoOpenChat={pendingChatOpenLeadId === lead.id}
-                  onChatAutoOpenHandled={() => setPendingChatOpenLeadId((prev) => (prev === lead.id ? null : prev))}
-                  autoOpenDocuments={pendingDocumentsLeadId === lead.id}
-                  onAutoDocumentsHandled={() => setPendingDocumentsLeadId((prev) => (prev === lead.id ? null : prev))}
-                />
-              </div>
-            ))}</SearchHighlightProvider>
-          </YStack>
+          <SearchHighlightProvider query={searchQuery(search)}>
+            {view === "elenco" ? (
+              <RequestListView
+                leads={visibleLeads}
+                stageOf={(lead) => stageByLeadId.get(lead.id)!}
+                bookingOf={(lead) => bookingByRequestId.get(lead.guidedRequest.id) ?? null}
+                newsOf={(lead) =>
+                  professionalNews({
+                    stage: stageByLeadId.get(lead.id)!,
+                    types: leadUnreadTypes.get(lead.guidedRequest.id) ?? Array.from({ length: leadUnreadCounts.get(lead.guidedRequest.id) ?? 0 }, () => ""),
+                    markedUnread: Boolean(lead.myState.markedUnreadAt),
+                    isOpen: openId === lead.id,
+                    chatSeen: false,
+                  })
+                }
+                openId={openId}
+                onToggle={toggleCard}
+                renderCard={renderCard}
+                expandAll={activeTab !== "tutte" || Boolean(searchQuery(search)) || zoneFilter !== "tutte" || serviceModeFilter !== "tutte"}
+              />
+            ) : (
+              <YStack gap="3">
+                {visibleLeads.map((lead) => (
+                  <div key={lead.id} id={`request-${lead.id}`}>
+                    {renderCard(lead)}
+                  </div>
+                ))}
+              </YStack>
+            )}
+          </SearchHighlightProvider>
         )}
 
         {leads && activeTab !== "archiviate" ? <ArchivedCountRow count={tabCounts.archiviate ?? 0} onShow={showArchived} /> : null}

@@ -39,6 +39,10 @@ fissati", dopo `2026-11-30-nuovo-sui-lavori-fissati.md`): sì alle migliorie
    "Annullata", "Richiesta scaduta" con "Scaduta" non si mostrano: la
    pillola basta. Se è arrivato anche altro, l'etichetta resta.
 
+7. **Anche la vista Elenco** di "Richieste e lavori" (arrivata insieme,
+   `RequestOverview.tsx`) usa la stessa etichetta accanto al nome, con lo
+   stesso colore ocra quando c'è da fare qualcosa.
+
 Le parole stanno in un solo file per i due lati
 (`apps/web/src/lib/requestNewsLabel.ts`).
 

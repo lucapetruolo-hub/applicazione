@@ -35,9 +35,11 @@ import {
   bankWorse,
   changedRequestCases,
   cleanRule,
+  noResultTitle,
   noResultWords,
   ruleImproves,
   ruleKey,
+  ruleTitle,
   sameSearches,
   searchAnswerRight,
   searchChoiceCases,
@@ -253,15 +255,14 @@ export class AiLearningService {
       for (const i of w.rows) covered.add(i);
       const label = categoryLabel(slug);
       const stem = stemOf(w.stem);
-      const chosenLine = w.chosen ? ` ${w.chosen.count === 1 ? "Un cliente ha" : `${w.chosen.count} clienti hanno`} poi scelto da solo ${categoryLabel(w.chosen.slug)}.` : "";
       await this.prisma.adminProposal.create({
         data: {
           key,
           kind: "NO_RESULT_WORD",
           score: 500 + Math.min(w.searches, 99),
           payload: {
-            title: `Con «${w.word}» suggerisci ${label}`,
-            why: `${w.searches} clienti hanno scritto «${w.word}» e il sito non ha trovato nessun mestiere.${chosenLine} Chiesta adesso, ${answer.source === "ia" ? "l'IA" : "il dizionario"} dice: ${label}. Insegnandola, chi la scrive trova subito il professionista.`,
+            title: noResultTitle(w.word, label, w.chosen ? { label: categoryLabel(w.chosen.slug), count: w.chosen.count } : null),
+            why: `${w.searches} clienti hanno scritto «${w.word}» e il sito non ha trovato nessun mestiere. Chiesta adesso, ${answer.source === "ia" ? "l'IA" : "il dizionario"} dice: ${label}. Insegnandola, chi la scrive trova subito il professionista.`,
             preview: {
               type: "lines",
               lines: [`Esempio di ricerca: «${w.example.slice(0, 160)}»`, `Chi scrive «${w.word}» (o una parola che inizia con «${stem}») trova subito: ${label}`, "Gli avvisi di sicurezza (gas, corrente) restano quelli del dizionario."],
@@ -330,12 +331,13 @@ export class AiLearningService {
           kind: "AI_RULE",
           score: 540 + test.fixed,
           payload: {
-            title: `Regola nuova per l'IA: ${idea.text}`,
+            title: `Regola nuova per l'IA: ${ruleTitle(idea.text)}`,
             why: `Hai deciso diversamente dall'IA in ${errors.length} casi (${kinds}). ${idea.why} Provata sul banco: con la regola ${test.after} giuste su ${test.total}, senza ${test.before}.`,
             preview: {
               type: "lines",
               lines: [
-                "Si aggiunge alle istruzioni dell'IA dell'Admin, così com'è scritta nel titolo.",
+                `La regola intera: «${idea.text}»`,
+                "Si aggiunge così alle istruzioni dell'IA dell'Admin.",
                 `Sul banco di prova: ${test.fixed} ${test.fixed === 1 ? "caso diventa giusto" : "casi diventano giusti"}, nessun caso giusto diventa sbagliato.`,
                 "Decidi sempre tu: la regola cambia solo le proposte dell'IA, non le decisioni.",
               ],
