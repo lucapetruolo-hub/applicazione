@@ -28,9 +28,13 @@ con le istruzioni nuove:
 
 - Ricerca a parole, 100 frasi del repo:
   `node apps/api/scripts/banco-ia.mjs packages/shared/test-data/banco-problemi.csv - uscita.csv http://localhost:3001 --prestazioni=packages/shared/test-data/banco-prestazioni.csv`
-- Ricerca a parole, 376 frasi dubbie: `banco-ia.mjs` con
-  `analisi/abbinamento-problema/frasi/frasi-etichettate.csv` e
-  `misura-ia/da-provare.txt` della cartella del progetto.
+- Ricerca a parole, frasi dubbie: `banco-ia.mjs` con
+  `analisi/abbinamento-problema/frasi/frasi-banco-completo.csv` e
+  `misura-ia/da-provare-con-nuove.txt` della cartella del progetto (376 frasi
+  dubbie più 163 frasi nuove dai forum, dal 30/11/2026; per confrontare con le
+  righe vecchie, `da-provare.txt` sono le sole 376). Le frasi servite a
+  correggere il dizionario sono in `frasi/usate-per-correggere.txt` e non
+  contano più.
 - Ricerca con foto: `node apps/api/scripts/banco-foto.mjs` con
   `analisi/ricerca-foto/foto-grezze/` della cartella del progetto.
 - Proposte in Admin: `analisi/admin-automatico/banco/prova-ia-banca.ts` (40
