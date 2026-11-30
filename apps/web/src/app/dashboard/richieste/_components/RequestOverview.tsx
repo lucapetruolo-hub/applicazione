@@ -1,5 +1,6 @@
 "use client";
 
+import type { RequestNews } from "@/lib/requestNewsLabel";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { formatAppointmentDate, wallClockNow, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
 import { Icon, type IconName } from "@professionisti/ui";
@@ -229,7 +230,7 @@ export function RequestListView({
   leads,
   stageOf,
   bookingOf,
-  unreadOf,
+  newsOf,
   openId,
   onToggle,
   renderCard,
@@ -238,7 +239,7 @@ export function RequestListView({
   leads: readonly ProfessionalLead[];
   stageOf: (lead: ProfessionalLead) => RequestStage;
   bookingOf: (lead: ProfessionalLead) => ProfessionalBooking | null;
-  unreadOf: (lead: ProfessionalLead) => number;
+  newsOf: (lead: ProfessionalLead) => RequestNews | null;
   openId: string | null;
   onToggle: (lead: ProfessionalLead) => void;
   renderCard: (lead: ProfessionalLead) => ReactNode;
@@ -314,9 +315,9 @@ export function RequestListView({
             {open ? (
               <div id={bodyId}>
                 {wide ? (
-                  <RowsTable rows={visibleRows} columns={columns} sort={sort} onSort={pressColumn} openId={openId} onToggle={onToggle} renderCard={renderCard} unreadOf={unreadOf} />
+                  <RowsTable rows={visibleRows} columns={columns} sort={sort} onSort={pressColumn} openId={openId} onToggle={onToggle} renderCard={renderCard} newsOf={newsOf} />
                 ) : (
-                  <RowsList rows={visibleRows} group={group.key} openId={openId} onToggle={onToggle} renderCard={renderCard} unreadOf={unreadOf} />
+                  <RowsList rows={visibleRows} group={group.key} openId={openId} onToggle={onToggle} renderCard={renderCard} newsOf={newsOf} />
                 )}
                 {hiddenCount > 0 ? (
                   <button
@@ -380,16 +381,16 @@ function ColumnsPicker({ shown, onToggle }: { shown: Record<OptionalColumn, bool
 }
 
 /**
- * "Nuovo"/"Novità" accanto al nome, con la stessa regola della scheda
- * (docs/changelog/2026-11-30-nuovo-sui-lavori-fissati.md): aggiornamenti non
- * letti o scheda segnata "da leggere"; "Nuovo" solo da rispondere, "Novità"
- * dopo; mai su lavori annullati, terminati, scaduti o chiusi.
+ * Etichetta accanto al nome, la stessa della scheda
+ * (docs/changelog/2026-11-30-etichetta-cosa-e-successo.md): "Nuovo" solo da
+ * rispondere, poi cosa è successo; mai su lavori annullati, terminati,
+ * scaduti o chiusi.
  */
-function NewMark({ row, unread }: { row: ListRow; unread: number }) {
+function NewMark({ row, news }: { row: ListRow; news: RequestNews | null }) {
   const lead = row.lead;
   const finished = lead.guidedRequest.withdrawnByClient || row.stage === "annullata" || row.stage === "completata" || row.stage === "scaduta" || row.stage === "chiusa";
-  if (finished || !(lead.myState.markedUnreadAt || unread > 0)) return null;
-  return <span className={styles.newMark}>{row.stage === "da_quotare" ? "Nuovo" : "Novità"}</span>;
+  if (finished || !news) return null;
+  return <span className={`${styles.newMark} ${news.needsAction ? styles.newMarkAction : ""}`}>{news.text}</span>;
 }
 
 const DEADLINE_COLOR = { urgent: "#B42318", normal: REQUEST_STAGE_STYLE.in_attesa.fg };
@@ -400,14 +401,14 @@ function RowsList({
   openId,
   onToggle,
   renderCard,
-  unreadOf,
+  newsOf,
 }: {
   rows: ListRow[];
   group: ListGroupKey;
   openId: string | null;
   onToggle: (lead: ProfessionalLead) => void;
   renderCard: (lead: ProfessionalLead) => ReactNode;
-  unreadOf: (lead: ProfessionalLead) => number;
+  newsOf: (lead: ProfessionalLead) => RequestNews | null;
 }) {
   return (
     <ul className={styles.rowList}>
@@ -428,7 +429,7 @@ function RowsList({
                 <span className={styles.rowTop}>
                   <span className={styles.rowName}>
                     <span className={styles.rowNameText}>{row.clientName}</span>
-                    <NewMark row={row} unread={unreadOf(row.lead)} />
+                    <NewMark row={row} news={newsOf(row.lead)} />
                   </span>
                   {row.price ? <span className={styles.rowPrice}>{row.price}</span> : null}
                 </span>
@@ -459,14 +460,14 @@ function RowsList({
 function Cell({
   column,
   row,
-  unread,
+  news,
   isOpen,
   onToggle,
   categoryColumn,
 }: {
   column: ColumnKey;
   row: ListRow;
-  unread: number;
+  news: RequestNews | null;
   isOpen: boolean;
   onToggle: () => void;
   /** Con la colonna Mestiere accesa il mestiere non si ripete sotto il lavoro. */
@@ -487,7 +488,7 @@ function Cell({
             }}
           >
             <span className={styles.cellWork}>{row.clientName}</span>
-            <NewMark row={row} unread={unread} />
+            <NewMark row={row} news={news} />
           </button>
         </td>
       );
@@ -576,7 +577,7 @@ function RowsTable({
   openId,
   onToggle,
   renderCard,
-  unreadOf,
+  newsOf,
 }: {
   rows: ListRow[];
   columns: typeof COLUMNS;
@@ -585,7 +586,7 @@ function RowsTable({
   openId: string | null;
   onToggle: (lead: ProfessionalLead) => void;
   renderCard: (lead: ProfessionalLead) => ReactNode;
-  unreadOf: (lead: ProfessionalLead) => number;
+  newsOf: (lead: ProfessionalLead) => RequestNews | null;
 }) {
   const totalWeight = columns.reduce((sum, column) => sum + column.weight, 0);
   return (
@@ -622,7 +623,7 @@ function RowsTable({
           return [
             <tr key={row.lead.id} id={`request-${row.lead.id}`} className={`${styles.tableRow}${isOpen ? ` ${styles.tableRowOpen}` : ""}`} onClick={() => onToggle(row.lead)}>
               {columns.map((column) => (
-                <Cell key={column.key} column={column.key} row={row} unread={unreadOf(row.lead)} isOpen={isOpen} onToggle={() => onToggle(row.lead)} categoryColumn={columns.some((c) => c.key === "mestiere")} />
+                <Cell key={column.key} column={column.key} row={row} news={newsOf(row.lead)} isOpen={isOpen} onToggle={() => onToggle(row.lead)} categoryColumn={columns.some((c) => c.key === "mestiere")} />
               ))}
             </tr>,
             isOpen ? (

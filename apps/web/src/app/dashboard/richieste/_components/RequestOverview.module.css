@@ -247,6 +247,12 @@
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+/* Novità che chiede di fare qualcosa: colori delle scadenze (Badge "dafare"). */
+.newMarkAction {
+  background: #fff3d6;
+  color: #8a5a00;
+}
 .openCard {
   padding: 10px 12px 14px;
   background: #fcf8f3;

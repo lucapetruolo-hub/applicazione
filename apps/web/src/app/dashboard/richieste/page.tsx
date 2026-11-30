@@ -16,7 +16,8 @@ import { LoadErrorNotice } from "@/components/LoadErrorNotice";
 import { ProfileMissingNotice, isProfileMissingError } from "@/components/ProfileMissingNotice";
 import { SkeletonRequestList } from "@/components/Skeleton";
 import { classifyLeadStage, leadTabBucket, type RequestStage } from "@/lib/requestStage";
-import { mergeCounts, unreadGuidedRequestCounts } from "@/lib/notificationSections";
+import { professionalNews } from "@/lib/requestNewsLabel";
+import { mergeCounts, mergeTypes, unreadGuidedRequestCounts, unreadGuidedRequestTypes } from "@/lib/notificationSections";
 import { highlightDeepLinkTarget } from "@/lib/deepLinkHighlight";
 import { ArchivedCountRow, ArchivedNotice, RestoreAllArchivedBar, RestoredNotice, scrollToListTop } from "@/components/RequestCardPersonalActions";
 import { RequestCard } from "./_components/RequestCard";
@@ -125,6 +126,8 @@ function RichiesteContent() {
   // riepilogo compatto di /dashboard), deve azzerare le notifiche in
   // arrivo esattamente come faceva prima la vecchia scheda in /dashboard.
   const [leadUnreadCounts, setLeadUnreadCounts] = useState<Map<string, number>>(new Map());
+  // Cosa è arrivato, per l'etichetta della scheda (docs/changelog/2026-11-30-etichetta-cosa-e-successo.md).
+  const [leadUnreadTypes, setLeadUnreadTypes] = useState<Map<string, string[]>>(new Map());
 
   // Deep link "stage" (richiesta esplicita dell'utente, deduplicazione
   // /dashboard "Lavori accettati" → CTA "Apri tutti i lavori accettati",
@@ -299,7 +302,10 @@ function RichiesteContent() {
         .unreadNotifications(token!)
         .then((notifications) => {
           if (cancelled || notifications.length === 0) return notifications;
-          startTransition(() => setLeadUnreadCounts((prev) => mergeCounts(prev, unreadGuidedRequestCounts(notifications))));
+          startTransition(() => {
+            setLeadUnreadCounts((prev) => mergeCounts(prev, unreadGuidedRequestCounts(notifications)));
+            setLeadUnreadTypes((prev) => mergeTypes(prev, unreadGuidedRequestTypes(notifications)));
+          });
           // Stesso bug/fix già applicato in /le-mie-richieste: un evento
           // generato dal cliente (accettazione, proposta data, conferma
           // "lavoro terminato", ecc.) mentre questa pagina resta aperta
@@ -471,13 +477,19 @@ function RichiesteContent() {
         similarQuote={leads ? lastSimilarQuote(leads, lead) : null}
         laborPrice={leads ? lastLaborPrice(leads) : null}
         unreadCount={leadUnreadCounts.get(lead.guidedRequest.id)}
-        onMarkedRead={() =>
+        unreadTypes={leadUnreadTypes.get(lead.guidedRequest.id)}
+        onMarkedRead={() => {
           setLeadUnreadCounts((prev) => {
             const next = new Map(prev);
             next.delete(lead.guidedRequest.id);
             return next;
-          })
-        }
+          });
+          setLeadUnreadTypes((prev) => {
+            const next = new Map(prev);
+            next.delete(lead.guidedRequest.id);
+            return next;
+          });
+        }}
         autoOpenChat={pendingChatOpenLeadId === lead.id}
         onChatAutoOpenHandled={() => setPendingChatOpenLeadId((prev) => (prev === lead.id ? null : prev))}
         autoOpenDocuments={pendingDocumentsLeadId === lead.id}
@@ -756,7 +768,15 @@ function RichiesteContent() {
                 leads={visibleLeads}
                 stageOf={(lead) => stageByLeadId.get(lead.id)!}
                 bookingOf={(lead) => bookingByRequestId.get(lead.guidedRequest.id) ?? null}
-                unreadOf={(lead) => leadUnreadCounts.get(lead.guidedRequest.id) ?? 0}
+                newsOf={(lead) =>
+                  professionalNews({
+                    stage: stageByLeadId.get(lead.id)!,
+                    types: leadUnreadTypes.get(lead.guidedRequest.id) ?? Array.from({ length: leadUnreadCounts.get(lead.guidedRequest.id) ?? 0 }, () => ""),
+                    markedUnread: Boolean(lead.myState.markedUnreadAt),
+                    isOpen: openId === lead.id,
+                    chatSeen: false,
+                  })
+                }
                 openId={openId}
                 onToggle={toggleCard}
                 renderCard={renderCard}
