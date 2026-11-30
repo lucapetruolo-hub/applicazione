@@ -9,6 +9,16 @@ import { AdminCard, ShowNumbers, TechNote, errorMessage } from "@/components/adm
 
 const euro = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR", minimumFractionDigits: 2 });
 
+/** Una riga: quante proposte dell'Admin vengono dalle regole del sito (gratis) e quante dall'IA. */
+export function proposalsLine(data: Pick<AiCostOverview, "month" | "proposals">): string {
+  const { rules, ai, askedAi } = data.proposals;
+  if (rules + ai === 0) return `Proposte in Admin di ${monthLabel(data.month)}: ancora nessuna.`;
+  const r = rules === 1 ? "1 dalle regole del sito" : `${rules} dalle regole del sito`;
+  const a = ai === 1 ? "1 dall'IA" : `${ai} dall'IA`;
+  const asked = askedAi > 0 ? ` (${askedAi} con "Chiedi all'IA")` : "";
+  return `Proposte in Admin di ${monthLabel(data.month)}: ${r}, senza costi, e ${a}${asked}.`;
+}
+
 /**
  * "Quanto costa l'IA" in Impostazioni → Proposte dell'IA, solo super admin
  * (docs/changelog/2026-11-30-costi-ia-admin.md, scelta di Luca del 30/11/2026):
@@ -66,6 +76,9 @@ export function AiCostPanel() {
           : warn
             ? "Oltre l'80% del tetto: se si riempie, l'IA si ferma fino al mese prossimo."
             : "Va tutto bene. Ti scriviamo noi se si arriva all'80% del tetto."}
+      </Text>
+      <Text fontSize="3" color={brand.grafite70}>
+        {proposalsLine(data)}
       </Text>
       <ShowNumbers label="Vedi per funzione">
         {data.features.length === 0 ? (
