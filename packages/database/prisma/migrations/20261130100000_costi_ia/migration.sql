@@ -23,3 +23,6 @@ CREATE TABLE "ai_usage_days" (
     "costMicroUsd" INTEGER NOT NULL DEFAULT 0,
     CONSTRAINT "ai_usage_days_pkey" PRIMARY KEY ("day","feature","model")
 );
+
+-- Proposta delle regole quando l'admin chiede anche all'IA (docs/changelog/2026-11-30-regole-prima-dell-ia.md).
+ALTER TABLE "admin_case_advice" ADD COLUMN "ruleDecision" TEXT;

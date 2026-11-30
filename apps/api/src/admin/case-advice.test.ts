@@ -204,6 +204,34 @@ describe("giro delle proposte", () => {
     }
   });
 
+  it("\"Chiedi all'IA\" su una proposta delle regole: risponde l'IA e le regole restano per il confronto", async () => {
+    process.env.ANTHROPIC_API_KEY = "prova";
+    const { s, upsert, prisma } = service({ r: { ok: true, answer: { decision: "PUBLISH", reason: "parenti diversi", ground: null, note: null, draft: null } } });
+    const rule = { decision: "HIDE", reason: "stesso telefono", ground: "legge-recensione-falsa", note: "nota" };
+    const ruled: AdviceCase = { kind: "HELD_REVIEW", caseId: "r", text: "", allowed: ["PUBLISH", "HIDE"], rule };
+    const row = { kind: "HELD_REVIEW", caseId: "r", decision: "HIDE", reason: "stesso telefono", ground: null, note: null, draft: null, model: "regole", ruleDecision: null, createdAt: new Date() };
+    const deleteMany = vi.fn().mockResolvedValue({ count: 1 });
+    Object.assign(prisma.adminCaseAdvice, { deleteMany, findFirst: vi.fn().mockResolvedValueOnce(row).mockResolvedValueOnce({ ...row, decision: "PUBLISH", model: "ai", ruleDecision: "HIDE" }) });
+    vi.spyOn(s, "casesWithoutAdvice").mockResolvedValue([ruled]);
+    const result = await s.adviseNow("HELD_REVIEW", "r", { ai: true });
+    expect(deleteMany).toHaveBeenCalledWith({ where: { kind: "HELD_REVIEW", caseId: "r", model: "regole", adminDecidedAt: null } });
+    expect(upsert.mock.calls[0]?.[0].create).toMatchObject({ caseId: "r", decision: "PUBLISH", ruleDecision: "HIDE" });
+    expect(upsert.mock.calls[0]?.[0].create.model).not.toBe("regole");
+    expect(result).toMatchObject({ ok: true, advice: { source: "AI", decision: "PUBLISH", ruleDecision: "HIDE" } });
+  });
+
+  it("\"Chiedi all'IA\" e l'IA non risponde: torna la proposta delle regole", async () => {
+    process.env.ANTHROPIC_API_KEY = "prova";
+    const { s, upsert, prisma } = service({ r: { ok: false, error: "l'IA non risponde" } });
+    const ruled: AdviceCase = { kind: "HELD_REVIEW", caseId: "r", text: "", allowed: ["PUBLISH", "HIDE"], rule: { decision: "HIDE", reason: "stesso telefono", ground: "legge-recensione-falsa", note: "nota" } };
+    const row = { kind: "HELD_REVIEW", caseId: "r", decision: "HIDE", reason: "stesso telefono", ground: null, note: null, draft: null, model: "regole", ruleDecision: null, createdAt: new Date() };
+    Object.assign(prisma.adminCaseAdvice, { deleteMany: vi.fn().mockResolvedValue({ count: 1 }), findFirst: vi.fn().mockResolvedValue(row) });
+    vi.spyOn(s, "casesWithoutAdvice").mockResolvedValue([ruled]);
+    expect(await s.adviseNow("HELD_REVIEW", "r", { ai: true })).toEqual({ ok: false, error: "l'IA non risponde" });
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(upsert.mock.calls[0]?.[0].create).toMatchObject({ model: "regole", decision: "HIDE" });
+  });
+
   it("con l'IA accesa la regola vince lo stesso: nessuna chiamata per quel caso", async () => {
     process.env.ANTHROPIC_API_KEY = "prova";
     const { s, upsert } = service({ a: { ok: true, answer: { decision: "DISMISS", reason: "ok", ground: null, note: null, draft: null } } });

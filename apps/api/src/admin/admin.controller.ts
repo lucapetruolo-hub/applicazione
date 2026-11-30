@@ -409,9 +409,10 @@ export class AdminController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post("case-advice/:kind/:caseId/ask")
   @HttpCode(200)
-  async askCaseAdvice(@Req() req: AuthenticatedRequest, @Param("kind") kind: string, @Param("caseId") caseId: string) {
+  async askCaseAdvice(@Req() req: AuthenticatedRequest, @Param("kind") kind: string, @Param("caseId") caseId: string, @Query("ia") ia?: string) {
     if (!(await this.caseAdviceService.kindsFor(req.user.userId)).includes(kind as never)) throw new ForbiddenException("Questa sezione non rientra nel tuo ruolo di amministratore.");
-    return this.caseAdviceService.adviseNow(kind as CaseAdviceKind, caseId);
+    // ?ia=1: "Chiedi all'IA" su un caso già proposto dalle regole (docs/changelog/2026-11-30-regole-prima-dell-ia.md).
+    return this.caseAdviceService.adviseNow(kind as CaseAdviceKind, caseId, { ai: ia === "1" });
   }
 
   /** "Approva": decide come propone l'IA, con gli stessi servizi dei pulsanti a mano. */

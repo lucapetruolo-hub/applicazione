@@ -3970,6 +3970,9 @@ model AdminCaseAdvice {
   /// (docs/changelog/2026-11-27-il-sito-impara.md).
   caseText       String?
   allowed        String[]  @default([])
+  /// Quando l'admin chiede all'IA un caso già proposto dalle regole: cosa
+  /// proponevano le regole, per confrontarlo (docs/changelog/2026-11-30-regole-prima-dell-ia.md).
+  ruleDecision   String?
 
   @@unique([kind, caseId])
   @@index([kind, adminDecidedAt])

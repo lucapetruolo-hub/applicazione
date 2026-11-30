@@ -32,6 +32,13 @@ presentato" solo se sul banco di prova le regole non sbagliano più dell'IA (4).
   Approva e Modifica, titolo "Le regole del sito propongono"
   (`CaseAdvice.source = "RULES"`, `admin_case_advice.model = "regole"`).
   Decide sempre l'admin (decisione del 13/11).
+- Pulsante "Chiedi all'IA" sulle proposte delle regole (richiesta di Luca
+  del 30/11/2026 prima di unire): l'IA legge il caso e la sua proposta
+  prende il posto di quella delle regole, con la riga "Le regole del sito
+  proponevano: …" (o "Anche le regole del sito proponevano questo.") per il
+  confronto (`admin_case_advice.ruleDecision`, `POST
+  /admin/case-advice/:kind/:caseId/ask?ia=1`). Se l'IA è spenta, a tetto
+  pieno o non risponde resta la proposta delle regole e si legge il perché.
 - Le regole lavorano anche senza chiave e a tetto della spesa pieno: il
   giro delle proposte tratta allora solo i casi con una regola.
 - Le proposte delle regole non entrano nel banco di prova dell'IA (Il sito

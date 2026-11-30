@@ -82,6 +82,21 @@ export function CaseAdviceBox({
     }
   }
 
+  /** "Chiedi all'IA" su una proposta delle regole: l'IA risponde al suo posto (scelta di Luca del 30/11/2026). */
+  async function askAi() {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await apiClient.adminAskCaseAdvice(token, advice.kind, advice.caseId, { ai: true });
+      if (result.ok) onApproved();
+      else setError(`L'IA non ha risposto: ${result.error}.`);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function copy() {
     if (!advice.draft) return;
     try {
@@ -125,6 +140,11 @@ export function CaseAdviceBox({
           {noteLabel}: “{advice.note}”
         </Text>
       ) : null}
+      {advice.ruleDecision ? (
+        <Text fontSize="3" color={brand.grafite70}>
+          {advice.ruleDecision === advice.decision ? "Anche le regole del sito proponevano questo." : `Le regole del sito proponevano: ${CASE_ADVICE_DECISION_LABEL[advice.ruleDecision]}.`}
+        </Text>
+      ) : null}
       {error ? (
         <Text color={brand.urgenza} role="alert">
           {error}
@@ -162,6 +182,11 @@ export function CaseAdviceBox({
             ) : null}
           </>
         )}
+        {fromRules && !isMessage ? (
+          <Button variant="secondary" size="3" disabled={busy} onPress={() => void askAi()}>
+            {busy ? "Un momento…" : "Chiedi all'IA"}
+          </Button>
+        ) : null}
       </XStack>
     </YStack>
   );

@@ -61,9 +61,10 @@ export const ADVICE_RUN_NAME = "CaseAdviceService.adviseOpenCases";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 200);
 
-function toCaseAdvice(a: { kind: string; caseId: string; decision: string; reason: string; ground: string | null; note: string | null; draft: string | null; model: string; createdAt: Date }): CaseAdvice {
+function toCaseAdvice(a: { kind: string; caseId: string; decision: string; reason: string; ground: string | null; note: string | null; draft: string | null; model: string; ruleDecision?: string | null; createdAt: Date }): CaseAdvice {
   return {
     source: a.model === RULES_MODEL ? "RULES" : "AI",
+    ruleDecision: (a.ruleDecision ?? null) as CaseAdviceDecision | null,
     kind: a.kind as CaseAdviceKind,
     caseId: adviceCaseId(a.caseId),
     decision: a.decision as CaseAdviceDecision,
@@ -451,14 +452,25 @@ export class CaseAdviceService {
    * "Chiedi la proposta all'IA" su un caso solo: la proposta subito, oppure
    * il motivo per cui non c'è (caso già deciso, IA spenta o che non risponde).
    */
-  async adviseNow(kind: CaseAdviceKind, caseId: string): Promise<{ ok: true; advice: CaseAdvice } | { ok: false; error: string }> {
+  async adviseNow(kind: CaseAdviceKind, caseId: string, opts: { ai?: boolean } = {}): Promise<{ ok: true; advice: CaseAdvice } | { ok: false; error: string }> {
     const existing = await this.openAdvice(kind, caseId);
-    if (existing) return { ok: true, advice: existing };
+    // "Chiedi all'IA" su una proposta delle regole (scelta di Luca del 30/11/2026): l'IA risponde al posto delle regole, che restano scritte per il confronto.
+    const askAi = opts.ai === true && existing?.source === "RULES";
+    if (existing && !askAi) return { ok: true, advice: existing };
+    if (askAi) {
+      if (!CaseAdviceService.active()) return { ok: false, error: "l'IA è spenta: manca la chiave ANTHROPIC_API_KEY sul server" };
+      if (!(await aiBudgetOpen())) return { ok: false, error: "il tetto della spesa per l'IA di questo mese è pieno" };
+      await this.prisma.adminCaseAdvice.deleteMany({ where: { kind, caseId, model: RULES_MODEL, adminDecidedAt: null } });
+    }
     const c = (await this.casesWithoutAdvice({ kind, caseId }))[0];
     if (!c) return { ok: false, error: "il caso non è più da decidere, oppure il contenuto non c'è più" };
     if (!c.rule && !CaseAdviceService.active()) return { ok: false, error: "l'IA è spenta: manca la chiave ANTHROPIC_API_KEY sul server" };
-    const result = await this.adviseCase(c);
-    if (!result.ok) return result;
+    const result = askAi ? await this.adviseCase({ ...c, rule: null }, existing.decision) : await this.adviseCase(c);
+    if (!result.ok) {
+      // Se l'IA non risponde torna la proposta delle regole.
+      if (askAi && c.rule) await this.adviseCase(c);
+      return result;
+    }
     const advice = await this.openAdvice(kind, caseId);
     return advice ? { ok: true, advice } : { ok: false, error: "il caso è stato deciso nel frattempo" };
   }
@@ -472,7 +484,7 @@ export class CaseAdviceService {
   }
 
   /** Chiede all'IA e salva la proposta; mai un'eccezione, sempre il motivo. */
-  private async adviseCase(c: AdviceCase): Promise<{ ok: true } | { ok: false; error: string }> {
+  private async adviseCase(c: AdviceCase, ruleDecision: string | null = null): Promise<{ ok: true } | { ok: false; error: string }> {
     try {
       // Le regole prima dell'IA: se decidono loro, nessuna chiamata (docs/changelog/2026-11-30-regole-prima-dell-ia.md).
       const fromRules = c.rule ? cleanAnswer(c, { decision: c.rule.decision, reason: c.rule.reason, ground: c.rule.ground, note: c.rule.note, draft: null } as Answer) : null;
@@ -495,6 +507,7 @@ export class CaseAdviceService {
           // Per il banco di prova, se l'admin decide diversamente (docs/changelog/2026-11-27-il-sito-impara.md).
           caseText: c.text.slice(0, 4000),
           allowed: [...c.allowed],
+          ruleDecision,
         },
         update: {},
       });
