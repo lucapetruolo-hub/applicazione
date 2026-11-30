@@ -44,7 +44,7 @@ export function tileDetails(
   leads: readonly ProfessionalLead[],
   stageOf: (lead: ProfessionalLead) => RequestStage,
   bookingOf: (lead: ProfessionalLead) => ProfessionalBooking | null,
-): Record<TileKey, string | null> {
+): TileSummary {
   const wallNow = wallClockNow();
   const now = new Date();
   let urgent = 0;
@@ -74,22 +74,31 @@ export function tileDetails(
     }
   }
   const join = (parts: (string | null)[]) => parts.filter(Boolean).join(" · ") || null;
-  return {
+  const details: Record<TileKey, string | null> = {
     da_quotare: join([urgent ? plural(urgent, "urgente", "urgenti") : null, changes ? plural(changes, "modifica", "modifiche") : null]),
     in_attesa: oldestSent ? `il più vecchio del ${new Date(oldestSent).toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "Europe/Rome" })}` : null,
     accettata: join([toClose ? `${toClose} da chiudere` : null, next ? `prossimo ${shortDay(next)}` : null]),
     completata: doneThisMonth ? `${doneThisMonth} in questo mese` : null,
   };
+  // Pallino rosso col numero dove c'è qualcosa da fare dentro il riquadro:
+  // i lavori già passati da chiudere con "Lavoro terminato" (da lì partono
+  // saldo, recensione e conteggio dei lavori).
+  return { details, alerts: toClose ? { accettata: { count: toClose, label: plural(toClose, "lavoro da chiudere", "lavori da chiudere") } } : {} };
 }
+
+export type TileSummary = {
+  details: Record<TileKey, string | null>;
+  alerts: Partial<Record<TileKey, { count: number; label: string }>>;
+};
 
 export function StatusTiles({
   counts,
-  details,
+  summary,
   active,
   onSelect,
 }: {
   counts: Record<string, number>;
-  details: Record<TileKey, string | null>;
+  summary: TileSummary;
   active: string;
   onSelect: (key: TileKey | "tutte") => void;
 }) {
@@ -98,6 +107,7 @@ export function StatusTiles({
       {TILES.map((tile) => {
         const count = counts[tile.key] ?? 0;
         const pressed = active === tile.key;
+        const alert = summary.alerts[tile.key];
         return (
           <button
             key={tile.key}
@@ -120,7 +130,13 @@ export function StatusTiles({
                 tile.label
               )}
             </span>
-            {details[tile.key] ? <span className={styles.tileDetail}>{details[tile.key]}</span> : null}
+            {summary.details[tile.key] ? <span className={styles.tileDetail}>{summary.details[tile.key]}</span> : null}
+            {alert ? (
+              <span className={styles.tileAlert}>
+                <span aria-hidden="true">{alert.count > 9 ? "9+" : alert.count}</span>
+                <span className="sr-only">{`, ${alert.label}`}</span>
+              </span>
+            ) : null}
           </button>
         );
       })}
@@ -219,6 +235,9 @@ export function RequestListView({
   const [toggled, setToggled] = useState<Partial<Record<ListGroupKey, boolean>>>({});
   const [sort, setSort] = useState<ColumnSort>(null);
   const [shownColumns, setShownColumns] = useState(readColumns);
+  // Tante righe: per gruppo le prime 10 da telefono e 20 da computer, poi "Mostra altri".
+  const [extra, setExtra] = useState<Partial<Record<ListGroupKey, number>>>({});
+  const pageSize = wide ? 20 : 10;
   const wallNow = wallClockNow();
 
   const rows = leads.map((lead) => listRow(lead, stageOf(lead), bookingOf(lead), wallNow));
@@ -257,6 +276,11 @@ export function RequestListView({
         const holdsOpenCard = groupRows.some((row) => row.lead.id === openId);
         const open = holdsOpenCard || (toggled[group.key] ?? (expandAll || !group.startsClosed));
         const bodyId = `gruppo-${group.key}`;
+        const limit = pageSize + (extra[group.key] ?? 0);
+        const openIndex = groupRows.findIndex((row) => row.lead.id === openId);
+        // La scheda aperta (anche da un link nelle email) resta sempre in vista.
+        const visibleRows = groupRows.slice(0, Math.max(limit, openIndex + 1));
+        const hiddenCount = groupRows.length - visibleRows.length;
         return (
           <section key={group.key} className={styles.group} aria-label={group.title}>
             <button
@@ -276,10 +300,20 @@ export function RequestListView({
             {open ? (
               <div id={bodyId}>
                 {wide ? (
-                  <RowsTable rows={groupRows} columns={columns} sort={sort} onSort={pressColumn} openId={openId} onToggle={onToggle} renderCard={renderCard} unreadOf={unreadOf} />
+                  <RowsTable rows={visibleRows} columns={columns} sort={sort} onSort={pressColumn} openId={openId} onToggle={onToggle} renderCard={renderCard} unreadOf={unreadOf} />
                 ) : (
-                  <RowsList rows={groupRows} group={group.key} openId={openId} onToggle={onToggle} renderCard={renderCard} unreadOf={unreadOf} />
+                  <RowsList rows={visibleRows} group={group.key} openId={openId} onToggle={onToggle} renderCard={renderCard} unreadOf={unreadOf} />
                 )}
+                {hiddenCount > 0 ? (
+                  <button
+                    type="button"
+                    className={styles.moreRows}
+                    onClick={() => setExtra((current) => ({ ...current, [group.key]: (current[group.key] ?? 0) + pageSize }))}
+                  >
+                    Mostra altri {Math.min(hiddenCount, pageSize)}
+                    {hiddenCount > pageSize ? <span className={styles.moreRowsCount}> · ne restano {hiddenCount}</span> : null}
+                  </button>
+                ) : null}
               </div>
             ) : null}
           </section>

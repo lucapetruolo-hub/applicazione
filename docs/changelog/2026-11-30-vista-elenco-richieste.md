@@ -67,6 +67,21 @@ pillole", "vista scelta ricordata" e "colonne ordinabili da computer".
 - Prova a mano con VoiceOver/TalkBack su un telefono vero aggiunta al punto 46
   della checklist di lancio.
 
+**Terzo giro** (Luca: "valuta tu" e "se nell'elenco ci sono molte righe come
+facciamo?"):
+
+- **Pallino rosso sul riquadro Fissati** con il numero dei lavori da chiudere
+  (già passati e non chiusi, stessa regola di Oggi), anche da telefono dove la
+  riga di dettaglio non c'è; il lettore di schermo legge "2 Fissati, 1 lavoro
+  da chiudere". Rosso perché tocca al professionista, come il numero di Da
+  rispondere.
+- **Tante righe**: ogni gruppo mostra le prime 10 righe da telefono e 20 da
+  computer, poi "Mostra altri N" (con "ne restano M" quando sono di più). La
+  riga aperta da un link (`?open=`) resta sempre in vista. Ricerca, filtri e
+  riquadri restano il modo veloce per trovare un lavoro; niente pagine dal
+  server finché i numeri veri non lo chiedono (le richieste arrivano già tutte
+  insieme per le schede).
+
 **Non toccato**: la finestra "Lavoro terminato" e l'etichetta "Nuovo" della
 scheda (thread "Rendere chiaro Lavoro terminato" e PR #508).
 

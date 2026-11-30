@@ -81,6 +81,8 @@ for (const [device, size] of [
     await expect(tile(page, /^2 Da rispondere/)).toBeVisible();
     await expect(tile(page, /^1 In attesa/)).toBeVisible();
     await expect(tile(page, /^2 Fissati/)).toBeVisible();
+    // Il lavoro da chiudere si conta sul riquadro Fissati, anche per chi usa un lettore di schermo.
+    await expect(tile(page, /Fissati/)).toHaveAccessibleName(/1 lavoro da chiudere/);
     await expect(tile(page, /^1 Terminati/)).toBeVisible();
     const cardsView = page.getByRole("button", { name: "Schede", exact: true });
     const listView = page.getByRole("button", { name: "Elenco", exact: true });
@@ -162,3 +164,26 @@ for (const [device, size] of [
     await page.context().close();
   });
 }
+
+test("professionista: un gruppo lungo mostra le prime righe e poi \"Mostra altri\"", async ({ browser }) => {
+  const pro = await createProfessional(prisma, "Elenco Lungo");
+  const category = await prisma.category.findFirstOrThrow({ where: { slug: "idraulico" } });
+  const owner = await prisma.professionalProfile.findUniqueOrThrow({ where: { id: pro.id } });
+  for (let i = 1; i <= 13; i++) {
+    const client = await createClient(prisma, `Cliente${i}`);
+    const request = await prisma.guidedRequest.create({
+      data: { clientId: client.id, categoryId: category.id, description: `Lavoro numero ${i}`, city: "Firenze", serviceMode: "HOME", professionalProfileId: pro.id },
+    });
+    await prisma.lead.create({ data: { guidedRequestId: request.id, professionalProfileId: pro.id, priceEurCents: 0 } });
+  }
+  const page = await pageAsClient(browser, owner.userId, PHONE);
+  await page.goto("/dashboard/richieste?vista=elenco");
+  const rows = group(page, "Da rispondere").locator('[id^="request-"]');
+  await expect(rows).toHaveCount(10);
+  const more = group(page, "Da rispondere").getByRole("button", { name: /Mostra altri 3/ });
+  await page.screenshot({ path: "test-results/vista-elenco-mostra-altri.png", fullPage: true });
+  await more.click();
+  await expect(rows).toHaveCount(13);
+  await expect(more).toHaveCount(0);
+  await page.context().close();
+});

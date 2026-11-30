@@ -10,6 +10,7 @@
 
 .tile {
   all: unset;
+  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -35,6 +36,24 @@
 .tileActive:hover {
   background: var(--c-cianografiaVelo, #dff0f0);
   box-shadow: inset 0 0 0 2px var(--c-cianografiaPieno, #1e6b6e);
+}
+/* Pallino rosso col numero, come quello delle pillole di prima (§349). */
+.tileAlert {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--c-urgenza, #b42318);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .tileNumber {
   font-size: 30px;
@@ -66,6 +85,10 @@
     padding: 8px 8px 10px;
     border-radius: 14px;
     border-top-width: 3px;
+  }
+  .tileAlert {
+    top: 6px;
+    right: 6px;
   }
   .tileNumber {
     font-size: 22px;
@@ -466,5 +489,31 @@
 }
 .columnsHint {
   font-size: 13px;
+  color: var(--c-grafite70, #5e5a54);
+}
+
+/* "Mostra altri" in fondo a un gruppo lungo. */
+.moreRows {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  border: 0;
+  border-top: 1px solid var(--c-filetto, #e7e1d6);
+  background: transparent;
+  color: var(--c-cianografiaPieno, #1e6b6e);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.moreRows:hover {
+  background: var(--c-cianografiaVelo, #eef5f4);
+}
+.moreRows:focus-visible {
+  outline: 2px solid var(--c-cianografiaPieno, #1e6b6e);
+  outline-offset: -2px;
+}
+.moreRowsCount {
+  font-weight: 400;
   color: var(--c-grafite70, #5e5a54);
 }

@@ -498,7 +498,7 @@ function RichiesteContent() {
             pillola di prima, ritoccarlo torna a tutte. */}
         <StatusTiles
           counts={tabCounts}
-          details={tileDetails(leads ?? [], (lead) => stageByLeadId.get(lead.id)!, (lead) => bookingByRequestId.get(lead.guidedRequest.id) ?? null)}
+          summary={tileDetails(leads ?? [], (lead) => stageByLeadId.get(lead.id)!, (lead) => bookingByRequestId.get(lead.guidedRequest.id) ?? null)}
           active={activeTab}
           onSelect={(key) => setActiveTab(key)}
         />
