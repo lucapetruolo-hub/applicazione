@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { formatAppointmentDate, wallClockNow, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
 import { Icon, type IconName } from "@professionisti/ui";
 import { REQUEST_STAGE_STYLE, type RequestStage } from "@/lib/requestStage";
@@ -166,14 +166,34 @@ export function ViewSwitch({ value, onChange }: { value: RequestsView; onChange:
 
 // ——— Elenco ———
 
-const COLUMNS: { key: SortColumn | null; label: string; width: string; price?: boolean }[] = [
-  { key: "cliente", label: "Cliente", width: "19%" },
-  { key: null, label: "Lavoro", width: "23%" },
-  { key: "dove", label: "Dove", width: "14%" },
-  { key: "quando", label: "Quando", width: "20%" },
-  { key: "stato", label: "Stato", width: "13%" },
-  { key: "prezzo", label: "Prezzo", width: "11%", price: true },
+/** Colonne della tabella da computer. Cliente e Stato sempre; le altre si scelgono con "Colonne". */
+type ColumnKey = "cliente" | "lavoro" | "dove" | "quando" | "stato" | "prezzo" | "pagamento" | "note";
+type OptionalColumn = Exclude<ColumnKey, "cliente" | "stato">;
+
+const COLUMNS: { key: ColumnKey; label: string; weight: number; sort: SortColumn | null; right?: boolean }[] = [
+  { key: "cliente", label: "Cliente", weight: 19, sort: "cliente" },
+  { key: "lavoro", label: "Lavoro", weight: 23, sort: null },
+  { key: "dove", label: "Dove", weight: 14, sort: "dove" },
+  { key: "quando", label: "Quando", weight: 20, sort: "quando" },
+  { key: "stato", label: "Stato", weight: 16, sort: "stato" },
+  { key: "pagamento", label: "Pagamento", weight: 15, sort: null },
+  { key: "note", label: "Note", weight: 18, sort: null },
+  { key: "prezzo", label: "Prezzo", weight: 11, sort: "prezzo", right: true },
 ];
+const OPTIONAL_COLUMNS: OptionalColumn[] = ["lavoro", "dove", "quando", "prezzo", "pagamento", "note"];
+const DEFAULT_COLUMNS: Record<OptionalColumn, boolean> = { lavoro: true, dove: true, quando: true, prezzo: true, pagamento: false, note: false };
+const COLUMNS_STORAGE_KEY = "richieste-colonne";
+
+function readColumns(): Record<OptionalColumn, boolean> {
+  try {
+    const saved = typeof window !== "undefined" ? window.localStorage.getItem(COLUMNS_STORAGE_KEY) : null;
+    if (!saved) return DEFAULT_COLUMNS;
+    const parsed = JSON.parse(saved) as Partial<Record<OptionalColumn, unknown>>;
+    return Object.fromEntries(OPTIONAL_COLUMNS.map((key) => [key, typeof parsed[key] === "boolean" ? parsed[key] : DEFAULT_COLUMNS[key]])) as Record<OptionalColumn, boolean>;
+  } catch {
+    return DEFAULT_COLUMNS;
+  }
+}
 
 export function RequestListView({
   leads,
@@ -198,17 +218,35 @@ export function RequestListView({
   const wide = useMediaQuery("(min-width: 801px)");
   const [toggled, setToggled] = useState<Partial<Record<ListGroupKey, boolean>>>({});
   const [sort, setSort] = useState<ColumnSort>(null);
+  const [shownColumns, setShownColumns] = useState(readColumns);
   const wallNow = wallClockNow();
 
   const rows = leads.map((lead) => listRow(lead, stageOf(lead), bookingOf(lead), wallNow));
+  const columns = COLUMNS.filter((column) => column.key === "cliente" || column.key === "stato" || shownColumns[column.key]);
 
   function pressColumn(column: SortColumn) {
     // Primo tocco crescente, secondo decrescente, terzo torna all'ordine di serie.
     setSort((current) => (current?.column !== column ? { column, descending: false } : !current.descending ? { column, descending: true } : null));
   }
 
+  function toggleColumn(key: OptionalColumn) {
+    setShownColumns((current) => {
+      const next = { ...current, [key]: !current[key] };
+      try {
+        window.localStorage.setItem(COLUMNS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Senza memoria del browser la scelta vale finché la pagina resta aperta.
+      }
+      // Una colonna nascosta non resta a ordinare l'elenco.
+      const hidden = COLUMNS.find((column) => column.key === key)?.sort;
+      if (!next[key] && hidden) setSort((s) => (s?.column === hidden ? null : s));
+      return next;
+    });
+  }
+
   return (
     <div className={styles.groups}>
+      {wide ? <ColumnsPicker shown={shownColumns} onToggle={toggleColumn} /> : null}
       {LIST_GROUPS.map((group) => {
         const groupRows = sortRows(
           rows.filter((row) => row.group === group.key),
@@ -238,7 +276,7 @@ export function RequestListView({
             {open ? (
               <div id={bodyId}>
                 {wide ? (
-                  <RowsTable rows={groupRows} sort={sort} onSort={pressColumn} openId={openId} onToggle={onToggle} renderCard={renderCard} unreadOf={unreadOf} />
+                  <RowsTable rows={groupRows} columns={columns} sort={sort} onSort={pressColumn} openId={openId} onToggle={onToggle} renderCard={renderCard} unreadOf={unreadOf} />
                 ) : (
                   <RowsList rows={groupRows} group={group.key} openId={openId} onToggle={onToggle} renderCard={renderCard} unreadOf={unreadOf} />
                 )}
@@ -251,10 +289,54 @@ export function RequestListView({
   );
 }
 
+/** "Colonne": caselle per accendere e spegnere le colonne facoltative, scelta ricordata. */
+function ColumnsPicker({ shown, onToggle }: { shown: Record<OptionalColumn, boolean>; onToggle: (key: OptionalColumn) => void }) {
+  const [open, setOpen] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
+  // Si chiude con Esc o toccando fuori, come le altre tendine del sito.
+  useEffect(() => {
+    if (!open) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    function onPointer(event: PointerEvent) {
+      if (!barRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [open]);
+  return (
+    <div className={styles.columnsBar} ref={barRef}>
+      <button type="button" className={styles.columnsButton} aria-expanded={open} aria-controls="scelta-colonne" onClick={() => setOpen((v) => !v)}>
+        <Icon name="sliders-horizontal" size={15} color="currentColor" strokeWidth={2} />
+        Colonne
+      </button>
+      {open ? (
+        <fieldset id="scelta-colonne" className={styles.columnsPanel}>
+          <legend className={styles.columnsLegend}>Colonne da mostrare</legend>
+          {OPTIONAL_COLUMNS.map((key) => (
+            <label key={key} className={styles.columnsOption}>
+              <input type="checkbox" checked={shown[key]} onChange={() => onToggle(key)} />
+              {COLUMNS.find((column) => column.key === key)?.label}
+            </label>
+          ))}
+          <span className={styles.columnsHint}>Cliente e Stato restano sempre.</span>
+        </fieldset>
+      ) : null}
+    </div>
+  );
+}
+
 function UnreadMark({ count }: { count: number }) {
   if (!count) return null;
   return <span className={styles.unread} role="img" aria-label={count === 1 ? "1 aggiornamento non letto" : `${count} aggiornamenti non letti`} />;
 }
+
+const DEADLINE_COLOR = { urgent: "#B42318", normal: REQUEST_STAGE_STYLE.in_attesa.fg };
 
 function RowsList({
   rows,
@@ -276,6 +358,11 @@ function RowsList({
       {rows.map((row) => {
         const isOpen = row.lead.id === openId;
         const dot = group === "altre" || !row.tag.plain ? row.tag.fg : (LIST_GROUPS.find((g) => g.key === group)?.dot ?? row.tag.fg);
+        // Prima quello che conta: etichetta, scadenza, pagamento online; poi quando e dove.
+        const lead: { text: string; color: string }[] = [];
+        if (!row.tag.plain) lead.push({ text: row.tag.label, color: row.tag.fg });
+        if (row.deadline) lead.push({ text: row.deadline.label, color: row.deadline.urgent ? DEADLINE_COLOR.urgent : DEADLINE_COLOR.normal });
+        if (row.paymentOnline && row.payment) lead.push({ text: row.payment, color: "inherit" });
         const meta = [row.when, row.city].filter(Boolean).join(" · ");
         return (
           <li key={row.lead.id} id={`request-${row.lead.id}`} className={styles.rowItem}>
@@ -290,14 +377,14 @@ function RowsList({
                   {row.price ? <span className={styles.rowPrice}>{row.price}</span> : null}
                 </span>
                 <span className={styles.rowMeta} style={{ display: "block" }}>
-                  {row.tag.plain ? null : (
-                    <>
-                      <span className={styles.rowMetaTag} style={{ color: row.tag.fg }}>
-                        {row.tag.label}
+                  {lead.map((part) => (
+                    <span key={part.text}>
+                      <span className={styles.rowMetaTag} style={{ color: part.color }}>
+                        {part.text}
                       </span>
                       {" · "}
-                    </>
-                  )}
+                    </span>
+                  ))}
                   {meta}
                 </span>
               </span>
@@ -313,8 +400,85 @@ function RowsList({
   );
 }
 
+function Cell({ column, row, unread, isOpen, onToggle }: { column: ColumnKey; row: ListRow; unread: number; isOpen: boolean; onToggle: () => void }) {
+  switch (column) {
+    case "cliente":
+      return (
+        <td className={styles.cellName}>
+          {/* Il comando per tastiera e lettore di schermo è il nome; il clic vale su tutta la riga. */}
+          <button
+            type="button"
+            className={styles.nameButton}
+            aria-expanded={isOpen}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggle();
+            }}
+          >
+            <span className={styles.cellWork}>{row.clientName}</span>
+            <UnreadMark count={unread} />
+          </button>
+        </td>
+      );
+    case "lavoro":
+      return (
+        <td>
+          <span className={styles.cellWork} title={row.work}>
+            {row.work}
+          </span>
+          <span className={styles.cellSub}>{row.category}</span>
+        </td>
+      );
+    case "dove":
+      return (
+        <td>
+          <span className={styles.cellWork}>{row.city || "—"}</span>
+          <span className={styles.cellSub}>{row.online ? "Online" : "A domicilio"}</span>
+        </td>
+      );
+    case "quando":
+      return (
+        <td>
+          <span className={styles.cellWork} title={row.when}>
+            {row.when}
+          </span>
+          {row.deadline ? (
+            <span className={styles.cellSub} style={{ color: row.deadline.urgent ? DEADLINE_COLOR.urgent : DEADLINE_COLOR.normal, fontWeight: 700 }}>
+              {row.deadline.label}
+            </span>
+          ) : null}
+        </td>
+      );
+    case "stato":
+      return (
+        <td>
+          <span className={styles.tag} style={{ color: row.tag.fg, background: row.tag.bg }} title={row.tag.label}>
+            {row.tag.label}
+          </span>
+        </td>
+      );
+    case "pagamento":
+      return (
+        <td>
+          <span className={styles.cellWork}>{row.payment ?? "—"}</span>
+        </td>
+      );
+    case "note":
+      return (
+        <td>
+          <span className={styles.cellWork} title={row.note ?? undefined}>
+            {row.note ?? "—"}
+          </span>
+        </td>
+      );
+    case "prezzo":
+      return <td className={styles.cellPrice}>{row.price ?? "—"}</td>;
+  }
+}
+
 function RowsTable({
   rows,
+  columns,
   sort,
   onSort,
   openId,
@@ -323,6 +487,7 @@ function RowsTable({
   unreadOf,
 }: {
   rows: ListRow[];
+  columns: typeof COLUMNS;
   sort: ColumnSort;
   onSort: (column: SortColumn) => void;
   openId: string | null;
@@ -330,26 +495,22 @@ function RowsTable({
   renderCard: (lead: ProfessionalLead) => ReactNode;
   unreadOf: (lead: ProfessionalLead) => number;
 }) {
+  const totalWeight = columns.reduce((sum, column) => sum + column.weight, 0);
   return (
     <table className={styles.table}>
       <colgroup>
-        {COLUMNS.map((column) => (
-          <col key={column.label} style={{ width: column.width }} />
+        {columns.map((column) => (
+          <col key={column.key} style={{ width: `${((column.weight / totalWeight) * 100).toFixed(2)}%` }} />
         ))}
       </colgroup>
       <thead>
         <tr>
-          {COLUMNS.map((column) => {
-            const sorted = column.key && sort?.column === column.key ? sort : null;
+          {columns.map((column) => {
+            const sorted = column.sort && sort?.column === column.sort ? sort : null;
             return (
-              <th
-                key={column.label}
-                scope="col"
-                className={column.price ? styles.thPrice : undefined}
-                aria-sort={sorted ? (sorted.descending ? "descending" : "ascending") : undefined}
-              >
-                {column.key ? (
-                  <button type="button" className={styles.sortButton} onClick={() => onSort(column.key!)}>
+              <th key={column.key} scope="col" className={column.right ? styles.thPrice : undefined} aria-sort={sorted ? (sorted.descending ? "descending" : "ascending") : undefined}>
+                {column.sort ? (
+                  <button type="button" className={styles.sortButton} onClick={() => onSort(column.sort!)}>
                     {column.label}
                     {sorted ? <Icon name={sorted.descending ? "arrow-down" : "arrow-up"} size={13} color="currentColor" strokeWidth={2.5} /> : null}
                   </button>
@@ -368,46 +529,13 @@ function RowsTable({
           const isOpen = row.lead.id === openId;
           return [
             <tr key={row.lead.id} id={`request-${row.lead.id}`} className={`${styles.tableRow}${isOpen ? ` ${styles.tableRowOpen}` : ""}`} onClick={() => onToggle(row.lead)}>
-              <td className={styles.cellName}>
-                {/* Il comando per tastiera e lettore di schermo è il nome; il clic vale su tutta la riga. */}
-                <button
-                  type="button"
-                  className={styles.nameButton}
-                  aria-expanded={isOpen}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onToggle(row.lead);
-                  }}
-                >
-                  <span className={styles.cellWork}>{row.clientName}</span>
-                  <UnreadMark count={unreadOf(row.lead)} />
-                </button>
-              </td>
-              <td>
-                <span className={styles.cellWork} title={row.work}>
-                  {row.work}
-                </span>
-                <span className={styles.cellSub}>{row.category}</span>
-              </td>
-              <td>
-                <span className={styles.cellWork}>{row.city || "—"}</span>
-                <span className={styles.cellSub}>{row.online ? "Online" : "A domicilio"}</span>
-              </td>
-              <td>
-                <span className={styles.cellWork} title={row.when}>
-                  {row.when}
-                </span>
-              </td>
-              <td>
-                <span className={styles.tag} style={{ color: row.tag.fg, background: row.tag.bg }}>
-                  {row.tag.label}
-                </span>
-              </td>
-              <td className={styles.cellPrice}>{row.price ?? "—"}</td>
+              {columns.map((column) => (
+                <Cell key={column.key} column={column.key} row={row} unread={unreadOf(row.lead)} isOpen={isOpen} onToggle={() => onToggle(row.lead)} />
+              ))}
             </tr>,
             isOpen ? (
               <tr key={`${row.lead.id}-scheda`}>
-                <td colSpan={COLUMNS.length} className={styles.cardCell}>
+                <td colSpan={columns.length} className={styles.cardCell}>
                   {renderCard(row.lead)}
                 </td>
               </tr>

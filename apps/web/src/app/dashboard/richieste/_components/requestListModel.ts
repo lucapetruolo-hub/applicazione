@@ -1,5 +1,7 @@
 import { bookingToClose, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays, formatEur, formatEurRange, quotePriceTotals, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
 import { REQUEST_STAGE_STYLE, closedStageLabel, leadTabBucket, type RequestStage } from "@/lib/requestStage";
+import { leadDeadlines } from "@/lib/leadDeadline";
+import { professionalPaymentLabel } from "@/components/JobPaymentStatus";
 import { formatDateTime } from "./requestHelpers";
 
 /**
@@ -44,6 +46,14 @@ export type ListRow = {
   price: string | null;
   /** Per ordinare la colonna "Prezzo": il minimo in centesimi, -1 senza prezzo. */
   priceSort: number;
+  /** "Rispondi entro …" sulle richieste da rispondere, come nella scheda; rosso se urgente. */
+  deadline: { label: string; urgent: boolean } | null;
+  /** Stato del pagamento del lavoro ("Diretto", "Acconto ricevuto", …), solo con un lavoro. */
+  payment: string | null;
+  /** Il pagamento online, che da telefono si mostra nella riga (il diretto no: è la norma). */
+  paymentOnline: boolean;
+  /** Nota personale del professionista (colonna facoltativa da computer). */
+  note: string | null;
 };
 
 const URGENT_TAG: RowTag = { label: "Urgente", fg: "#B42318", bg: "#FDE8E6" };
@@ -104,6 +114,12 @@ export function listRow(lead: ProfessionalLead, stage: RequestStage, booking: Pr
   const price = final != null ? formatEur(final) : hasRange && totals ? formatEurRange(totals.totalMinEurCents, totals.totalMaxEurCents) : null;
   const priceSort = final ?? (hasRange && totals ? totals.totalMinEurCents || totals.totalMaxEurCents : -1);
 
+  // Una scadenza sola, come nella scheda; la parte dopo i due punti ("poi va anche ad altri…") resta nella scheda.
+  const deadlineFull = stage === "da_quotare" ? (leadDeadlines(lead)[0] ?? null) : null;
+  const deadline = deadlineFull ? { label: deadlineFull.label.split(": ")[0]!, urgent: deadlineFull.urgent } : null;
+  const showsJob = Boolean(booking) && (stage === "accettata" || stage === "completata" || stage === "annullata");
+  const payment = showsJob ? professionalPaymentLabel(booking?.payment) : null;
+
   return {
     lead,
     group,
@@ -117,6 +133,10 @@ export function listRow(lead: ProfessionalLead, stage: RequestStage, booking: Pr
     tag,
     price,
     priceSort,
+    deadline,
+    payment,
+    paymentOnline: payment !== null && booking?.payment?.method === "ONLINE",
+    note: lead.professionalNote?.trim() || null,
   };
 }
 

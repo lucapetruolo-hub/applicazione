@@ -246,6 +246,17 @@ function AmountRow({ label, value, strong, muted, card, divider }: { label: stri
  * dati bancari se il bonifico non riesce). Col pagamento diretto solo il
  * metodo, in una riga.
  */
+/**
+ * Stato del pagamento in poche parole, per la riga della vista Elenco di
+ * Richieste e lavori (docs/changelog/2026-11-30-vista-elenco-richieste.md):
+ * lo stesso titolo della scheda, "Diretto" per il pagamento diretto.
+ */
+export function professionalPaymentLabel(payment: JobPaymentSummary | null | undefined): string | null {
+  if (!payment) return null;
+  if (payment.method === "DIRECT") return "Diretto";
+  return professionalView(payment).title;
+}
+
 export function JobPaymentStatus({
   payment,
   audience,

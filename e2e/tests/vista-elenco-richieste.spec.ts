@@ -35,7 +35,8 @@ async function setup() {
     const request = await prisma.guidedRequest.create({
       data: { clientId: client.id, categoryId: category.id, description, city, serviceMode: "HOME", isUrgent: urgent, professionalProfileId: pro.id },
     });
-    await prisma.lead.create({ data: { guidedRequestId: request.id, professionalProfileId: pro.id, priceEurCents: 0 } });
+    // La richiesta di Giulia scade tra poco meno di 3 ore: la riga lo dice come la scheda.
+    await prisma.lead.create({ data: { guidedRequestId: request.id, professionalProfileId: pro.id, priceEurCents: 0, ...(urgent ? {} : { expiresAt: new Date(Date.now() + (2 * 60 + 50) * 60_000) }) } });
   }
 
   // In attesa del cliente.
@@ -58,6 +59,7 @@ async function setup() {
     fixed[name] = request.id;
   }
   await prisma.booking.updateMany({ where: { guidedRequestId: fixed.Giorgio }, data: { status: "COMPLETED", finalAmountEurCents: 11000 } });
+  await prisma.lead.updateMany({ where: { guidedRequestId: fixed.Sara, professionalProfileId: pro.id }, data: { professionalNote: "Portare il sifone nuovo" } });
   const lead = (requestId: string) => prisma.lead.findFirstOrThrow({ where: { guidedRequestId: requestId, professionalProfileId: pro.id } });
   return { proUserId: owner.userId, toCloseLeadId: (await lead(fixed.Anna!)).id, nextLeadId: (await lead(fixed.Sara!)).id };
 }
@@ -107,6 +109,8 @@ for (const [device, size] of [
     await expect(fixedRows.first()).toHaveAttribute("id", `request-${toCloseLeadId}`);
     await expect(fixedRows.first()).toContainText("Da chiudere");
     await expect(group(page, "Da rispondere")).toContainText("Urgente");
+    // La scadenza della risposta è nella riga, come nella scheda.
+    await expect(group(page, "Da rispondere")).toContainText("Rispondi entro 3 ore");
     await page.screenshot({ path: `test-results/vista-elenco-${device}-elenco.png`, fullPage: true });
 
     // Terminati si apre toccando l'intestazione.
@@ -123,6 +127,21 @@ for (const [device, size] of [
       await expect(priceHeader).toHaveAttribute("aria-sort", "descending");
       await priceHeader.getByRole("button").click();
       await expect(priceHeader).not.toHaveAttribute("aria-sort", /.+/);
+
+      // "Colonne": Pagamento e Note spente di serie, si accendono e restano ricordate.
+      const fixedTable = group(page, "Fissati");
+      await expect(fixedTable.getByRole("columnheader", { name: "Note" })).toHaveCount(0);
+      await page.getByRole("button", { name: "Colonne" }).click();
+      const picker = page.getByRole("group", { name: "Colonne da mostrare" });
+      await picker.getByRole("checkbox", { name: "Pagamento" }).check();
+      await picker.getByRole("checkbox", { name: "Note" }).check();
+      await picker.getByRole("checkbox", { name: "Dove" }).uncheck();
+      await page.screenshot({ path: `test-results/vista-elenco-${device}-colonne.png` });
+      await page.keyboard.press("Escape");
+      await expect(picker).toHaveCount(0);
+      await expect(fixedTable.getByRole("columnheader", { name: "Dove" })).toHaveCount(0);
+      await expect(fixedTable).toContainText("Portare il sifone nuovo");
+      await expect(fixedTable).toContainText("Diretto");
     }
 
     // La riga apre sotto la scheda di sempre, con le sue azioni.
@@ -139,6 +158,7 @@ for (const [device, size] of [
     await page.reload();
     await expect(page.getByRole("button", { name: "Elenco", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(group(page, "Fissati")).toBeVisible();
+    if (device === "computer") await expect(group(page, "Fissati").getByRole("columnheader", { name: "Note" })).toBeVisible();
     await page.context().close();
   });
 }

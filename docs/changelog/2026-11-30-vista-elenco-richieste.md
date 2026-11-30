@@ -46,6 +46,24 @@ pillole", "vista scelta ricordata" e "colonne ordinabili da computer".
   Quattro icone nuove nel registro (`list`, `rows-2`, `arrow-up`,
   `arrow-down`), sia per il sito sia per l'app.
 
+**Secondo giro** (sì di Luca, stesso giorno):
+
+- **Scadenza della risposta nella riga**: in "Da rispondere" la stessa
+  scadenza della scheda ("Rispondi entro 3 ore", "Rispondi entro 15:30"),
+  rossa sotto la mezz'ora; da telefono prima di quando e dove, da computer
+  sotto "Quando".
+- **Stato del pagamento**: colonna "Pagamento" da computer con lo stesso
+  titolo della scheda (`professionalPaymentLabel`, "Diretto" per il
+  pagamento diretto); da telefono nella riga solo il pagamento online.
+- **Note personali**: colonna "Note" da computer.
+- **"Colonne"** (solo da computer): caselle per accendere e spegnere Lavoro,
+  Dove, Quando, Prezzo (accese di serie), Pagamento e Note (spente di
+  serie); Cliente e Stato sempre. Scelta ricordata (`richieste-colonne`), Esc
+  o un tocco fuori chiudono il pannello; una colonna nascosta smette di
+  ordinare l'elenco. Niente trascinamento per l'ordine delle colonne.
+- Prova a mano con VoiceOver/TalkBack su un telefono vero aggiunta al punto 46
+  della checklist di lancio.
+
 **Non toccato**: la finestra "Lavoro terminato" e l'etichetta "Nuovo" della
 scheda (thread "Rendere chiaro Lavoro terminato").
 
