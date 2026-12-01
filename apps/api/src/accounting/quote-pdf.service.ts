@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { PrismaClient } from "@professionisti/database";
+import type { Prisma, PrismaClient } from "@professionisti/database";
 import {
   accountingDateLabel,
   cancellationPhase,
@@ -10,6 +10,8 @@ import {
   formatEurCents,
   formatJobDays,
   formatServicePriceRange,
+  isRecurringFrequency,
+  recurringSummary,
   jobPaymentChoiceCopy,
   type JobPaymentChoice,
   professionalChargesVat,
@@ -48,6 +50,178 @@ function whenLabel(start: Date, end: Date | null): string {
   return `${formatAppointmentDate(start, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${formatAppointmentTimeRange(start, end)}`;
 }
 
+/** Cosa serve per il PDF del preventivo: lo usa anche la copia salvata all'accettazione. */
+export const QUOTE_PDF_INCLUDE = {
+    items: { orderBy: { position: "asc" } },
+    guidedRequest: { select: { clientId: true, description: true, city: true, serviceMode: true, category: { select: { label: true } } } },
+    professionalProfile: {
+      select: {
+        userId: true,
+        businessName: true,
+        city: true,
+        cancellationNoticeHours: true,
+        fiscalProfile: {
+          select: {
+            stripePayoutsEnabled: true,
+            entityType: true,
+            chargesVat: true,
+            businessName: true,
+            fiscalFirstName: true,
+            fiscalLastName: true,
+            vatNumber: true,
+            registeredCity: true,
+            registeredProvince: true,
+          },
+        },
+      },
+    },
+    booking: { select: { createdAt: true, jobPayment: { select: { paymentMethod: true, balanceDirect: true } } } },
+} as const;
+
+export type QuoteForPdf = Prisma.QuoteGetPayload<{ include: typeof QUOTE_PDF_INCLUDE }>;
+
+/**
+ * Il modello del PDF del preventivo, senza leggere il database: lo stesso
+ * testo che il cliente legge nella scheda (prezzo, pagamento, annullamento,
+ * avvisi). Salvato anche al momento dell'accettazione come prova di cosa il
+ * cliente aveva davanti (Luca, 01/12/2026, docs/changelog/2026-12-01-pdf-preventivo-pagamenti.md).
+ */
+export function quotePdfModel(quote: QuoteForPdf): PdfDocumentModel {
+  const pro = quote.professionalProfile;
+  const fiscal = pro.fiscalProfile;
+  const totals = quotePriceTotals(quote.items);
+  const hasPrice = totals.totalMinEurCents > 0 || totals.totalMaxEurCents > 0;
+  const offer = clientPaymentOffer(quote, stripeVerified(fiscal), totals.totalMinEurCents);
+  const executor = quoteExecutor(fiscal);
+  const kind = professionalKindOf(fiscal?.entityType);
+  const isPrivate = kind === "PRIVATE";
+  const taxNote = quotePriceTaxNote(professionalChargesVat(fiscal?.entityType, fiscal?.chargesVat));
+  const notice = quote.cancellationNoticeHours ?? pro.cancellationNoticeHours;
+  const request = quote.guidedRequest;
+
+  const blocks: PdfBlock[] = [];
+  blocks.push({
+    type: "meta",
+    items: [
+      { label: "Inviato il", value: accountingDateLabel((quote.resentAt ?? quote.createdAt).toISOString()) },
+      ...(quote.booking ? [{ label: "Accettato il", value: accountingDateLabel(quote.booking.createdAt.toISOString()) }] : []),
+      // Lo stato è già nel bollino accanto al totale.
+      ...(hasPrice ? [] : [{ label: "Stato", value: STATUS_LABEL[quote.status] ?? quote.status }]),
+    ],
+  });
+  // Prima i dati in colonna, poi la cifra (come nelle fatture, docs/changelog/2026-11-26-pdf-puliti.md).
+  if (hasPrice) blocks.push({ type: "highlight", label: "Totale", value: formatServicePriceRange(totals.totalMinEurCents, totals.totalMaxEurCents), detail: taxNote, badge: STATUS_LABEL[quote.status] ?? null });
+  blocks.push({
+    type: "parties",
+    parties: [
+      {
+        label: "Da",
+        name: executor?.name ?? pro.businessName,
+        lines: [
+          ...(executor && executor.name !== pro.businessName ? [pro.businessName] : []),
+          // Anche per chi ha partita IVA una riga corta su come lavora (Luca, 01/12/2026).
+          ...(kind === "VAT" || kind === "BUSINESS" ? [TRADER_STATUS_COPY.TRADER.pdfLabel] : []),
+          ...(executor?.vatNumber ? [`P.IVA ${executor.vatNumber}`] : []),
+          ...(executor?.seat ? [`Sede a ${executor.seat}`] : []),
+          // Solo l'etichetta corta (richiesta di Luca del 01/12/2026): la frase sui diritti del
+          // consumatore va in fondo, tra le note, perché per un privato va detta (art. 49-bis).
+          ...(!executor && isPrivate ? [TRADER_STATUS_COPY.PRIVATE.pdfLabel] : []),
+        ],
+      },
+      {
+        label: "Lavoro",
+        name: request.category.label,
+        // Il giorno sta qui, non in una sezione sua: così il preventivo sta più spesso in una pagina (Luca, 01/12/2026).
+        lines: [
+          request.serviceMode === "ONLINE" ? "Online" : `A ${request.city}`,
+          whenLabel(quote.estimatedStartDate, quote.estimatedEndDate),
+          // Lavoro che si ripete: senza questa riga sembrava una visita sola (Luca, 01/12/2026).
+          ...(isRecurringFrequency(quote.repeatEvery) ? [`${recurringSummary(quote.repeatEvery)}, dalla prima visita`] : []),
+        ],
+      },
+    ],
+  });
+  if (request.description) blocks.push({ type: "heading", text: "La richiesta" }, { type: "text", lines: [request.description] });
+  if (quote.items.length > 0) {
+    blocks.push({ type: "heading", text: "Prezzo" });
+    blocks.push({ type: "rows", rows: quote.items.map((item) => ({ label: item.name, value: formatServicePriceRange(item.priceMinEurCents, item.priceMaxEurCents) })) });
+    if (hasPrice) blocks.push({ type: "totals", rows: [], total: { label: "Totale", value: formatServicePriceRange(totals.totalMinEurCents, totals.totalMaxEurCents), detail: taxNote } });
+  }
+
+  // Pagamento: un modo per riga con un pallino, le cifre di ora e di dopo sotto
+  // (richiesta di Luca del 01/12/2026, docs/changelog/2026-12-01-pdf-preventivo-pagamenti.md).
+  // Accettato il preventivo, il pallino del modo scelto si riempie.
+  const only = offer.paymentOptions.length === 1;
+  const payment = quote.booking?.jobPayment;
+  const chosen: JobPaymentChoice | null = payment ? (payment.paymentMethod === "DIRECT" ? "DIRECT" : payment.balanceDirect ? "MIXED" : "ONLINE") : null;
+  const options: JobPaymentChoice[] = chosen && !offer.paymentOptions.includes(chosen) ? [...offer.paymentOptions, chosen] : offer.paymentOptions;
+  // Accettato, le note su online e acconto parlano solo del modo scelto.
+  const relevant: JobPaymentChoice[] = chosen ? [chosen] : offer.paymentOptions;
+  const anyOnline = relevant.some((choice) => quotePaymentSplit(choice, totals, offer.depositPercent));
+  const full = relevant.some((choice) => quotePaymentSplit(choice, totals, offer.depositPercent)?.restMaxEurCents === 0);
+  blocks.push(
+    { type: "heading", text: only || chosen ? "Pagamento" : "Pagamento: modi proposti" },
+    {
+      type: "choices",
+      decided: chosen !== null,
+      items: options.map((choice) => ({
+        // Senza "(consigliato)": su carta suonerebbe come pubblicità (Luca, 01/12/2026).
+        title: jobPaymentChoiceCopy(choice, offer.depositPercent, true).title + (choice === chosen ? " · scelto" : ""),
+        detail: quotePaymentSplit(choice, totals, offer.depositPercent) ? `${quotePaymentSplitLine(choice, totals, offer.depositPercent, true)}.` : null,
+        chosen: choice === chosen,
+      })),
+    },
+  );
+  // "Si sceglie accettando" dentro la nota verde, quando c'è: una riga in meno, il preventivo sta più spesso in una pagina.
+  const choose = !only && !chosen ? "Il modo si sceglie accettando il preventivo." : null;
+  if (anyOnline) {
+    const online = full ? UPFRONT_PAYMENT_NOTE : "Online si paga con carta sul sito. Il professionista riceve i soldi quando confermi che il lavoro è fatto.";
+    blocks.push({ type: "note", tone: "green", lines: [choose ? `${choose} ${online}` : online] });
+  } else if (choose) {
+    blocks.push({ type: "text", muted: true, lines: [choose] });
+  }
+
+  // Annullare e acconto: stesse frasi della scheda del preventivo, da una sola fonte,
+  // anche dentro il preavviso e a fascia iniziata (docs/changelog/2026-11-13-annullare-una-fonte.md).
+  const deposit = relevant.map((choice) => quotePaymentSplit(choice, totals, offer.depositPercent)?.nowEurCents ?? 0).find((cents) => cents > 0);
+  const cancel = cancellationTerms({
+    phase: cancellationPhase(quote.estimatedStartDate, quote.estimatedEndDate, notice),
+    start: quote.estimatedStartDate,
+    hours: notice,
+    money: !anyOnline ? { kind: "none" } : { kind: quote.lateCancelKeepsDeposit ? "kept" : "refunded", eurCents: deposit ?? null },
+    stage: "offer",
+    audience: "client",
+    onlineIsOption: !chosen,
+  });
+  if (cancel.notice) {
+    blocks.push({ type: "heading", text: "Annullare" }, { type: "text", lines: [cancel.notice.text] });
+    if (cancel.money) blocks.push(cancel.money.tone === "warning" ? { type: "note", tone: "sand", lines: [cancel.money.text] } : { type: "text", muted: true, lines: [cancel.money.text] });
+  }
+  if (quote.notes?.trim()) blocks.push({ type: "heading", text: "Messaggio del professionista" }, { type: "text", lines: [quote.notes.trim()] });
+  blocks.push({
+    type: "text",
+    muted: true,
+    // Con l'indirizzo del sito: un preventivo girato a un parente porta al sito (docs/changelog/2026-11-09-passaparola.md).
+    lines: [
+      [
+        // Intermediario (CLAUDE.md §5 punto 18): i nostri Termini regolano il sito, il lavoro si accorda tra le parti (Luca, 01/12/2026).
+        `Preventivo di ${pro.businessName}, inviato tramite ${EMAIL_BRAND.name}, che fa solo da intermediario: il lavoro si accorda tra cliente e professionista. Per l'uso del sito, il recesso e l'annullamento valgono i Termini e condizioni su ${siteHost()}/termini.`,
+        // Avviso obbligatorio per chi lavora da privato (art. 49-bis Codice del consumo), qui in piccolo.
+        ...(!executor && isPrivate ? [TRADER_STATUS_COPY.PRIVATE.note] : []),
+      ].join(" "),
+    ],
+  });
+
+  return {
+    title: "Preventivo",
+    subtitle: request.category.label,
+    blocks,
+    issuedBy: pro.businessName,
+    // Riferimento su ogni pagina, come nelle fatture: si ritrova il preventivo anche da un foglio stampato (Luca, 01/12/2026).
+    footer: [`Preventivo del ${accountingDateLabel((quote.resentAt ?? quote.createdAt).toISOString())}`, hasPrice ? formatServicePriceRange(totals.totalMinEurCents, totals.totalMaxEurCents) : null].filter(Boolean).join(" · "),
+  };
+}
+
 /**
  * PDF del preventivo, dalla voce "Documenti" del menu della richiesta
  * (richiesta di Luca del 05/11/2026,
@@ -65,162 +239,12 @@ export class QuotePdfService {
   ) {}
 
   async forUser(userId: string, quoteId: string): Promise<{ model: PdfDocumentModel; fileName: string }> {
-    const quote = await this.prisma.quote.findUnique({
-      where: { id: quoteId },
-      include: {
-        items: { orderBy: { position: "asc" } },
-        guidedRequest: { select: { clientId: true, description: true, city: true, serviceMode: true, category: { select: { label: true } } } },
-        professionalProfile: {
-          select: {
-            userId: true,
-            businessName: true,
-            city: true,
-            cancellationNoticeHours: true,
-            fiscalProfile: {
-              select: {
-                stripePayoutsEnabled: true,
-                entityType: true,
-                chargesVat: true,
-                businessName: true,
-                fiscalFirstName: true,
-                fiscalLastName: true,
-                vatNumber: true,
-                registeredCity: true,
-                registeredProvince: true,
-              },
-            },
-          },
-        },
-        booking: { select: { createdAt: true, jobPayment: { select: { paymentMethod: true, balanceDirect: true } } } },
-      },
-    });
+    const quote = await this.prisma.quote.findUnique({ where: { id: quoteId }, include: QUOTE_PDF_INCLUDE });
     const allowed = quote && (quote.guidedRequest.clientId === userId || quote.professionalProfile.userId === userId);
     if (!quote || !allowed) throw new NotFoundException("Preventivo non trovato.");
-
-    const pro = quote.professionalProfile;
-    const fiscal = pro.fiscalProfile;
-    const totals = quotePriceTotals(quote.items);
-    const hasPrice = totals.totalMinEurCents > 0 || totals.totalMaxEurCents > 0;
-    const offer = clientPaymentOffer(quote, stripeVerified(fiscal), totals.totalMinEurCents);
-    const executor = quoteExecutor(fiscal);
-    const kind = professionalKindOf(fiscal?.entityType);
-    const isPrivate = kind === "PRIVATE";
-    const taxNote = quotePriceTaxNote(professionalChargesVat(fiscal?.entityType, fiscal?.chargesVat));
-    const notice = quote.cancellationNoticeHours ?? pro.cancellationNoticeHours;
-    const request = quote.guidedRequest;
-
-    const blocks: PdfBlock[] = [];
-    blocks.push({
-      type: "meta",
-      items: [
-        { label: "Inviato il", value: accountingDateLabel((quote.resentAt ?? quote.createdAt).toISOString()) },
-        ...(quote.booking ? [{ label: "Accettato il", value: accountingDateLabel(quote.booking.createdAt.toISOString()) }] : []),
-        // Lo stato è già nel bollino accanto al totale.
-        ...(hasPrice ? [] : [{ label: "Stato", value: STATUS_LABEL[quote.status] ?? quote.status }]),
-      ],
-    });
-    // Prima i dati in colonna, poi la cifra (come nelle fatture, docs/changelog/2026-11-26-pdf-puliti.md).
-    if (hasPrice) blocks.push({ type: "highlight", label: "Totale", value: formatServicePriceRange(totals.totalMinEurCents, totals.totalMaxEurCents), detail: taxNote, badge: STATUS_LABEL[quote.status] ?? null });
-    blocks.push({
-      type: "parties",
-      parties: [
-        {
-          label: "Da",
-          name: executor?.name ?? pro.businessName,
-          lines: [
-            ...(executor && executor.name !== pro.businessName ? [pro.businessName] : []),
-            // Anche per chi ha partita IVA una riga corta su come lavora (Luca, 01/12/2026).
-            ...(kind === "VAT" || kind === "BUSINESS" ? [TRADER_STATUS_COPY.TRADER.pdfLabel] : []),
-            ...(executor?.vatNumber ? [`P.IVA ${executor.vatNumber}`] : []),
-            ...(executor?.seat ? [`Sede a ${executor.seat}`] : []),
-            // Solo l'etichetta corta (richiesta di Luca del 01/12/2026): la frase sui diritti del
-            // consumatore va in fondo, tra le note, perché per un privato va detta (art. 49-bis).
-            ...(!executor && isPrivate ? [TRADER_STATUS_COPY.PRIVATE.pdfLabel] : []),
-          ],
-        },
-        {
-          label: "Lavoro",
-          name: request.category.label,
-          // Il giorno sta qui, non in una sezione sua: così il preventivo sta più spesso in una pagina (Luca, 01/12/2026).
-          lines: [request.serviceMode === "ONLINE" ? "Online" : `A ${request.city}`, whenLabel(quote.estimatedStartDate, quote.estimatedEndDate)],
-        },
-      ],
-    });
-    if (request.description) blocks.push({ type: "heading", text: "La richiesta" }, { type: "text", lines: [request.description] });
-    if (quote.items.length > 0) {
-      blocks.push({ type: "heading", text: "Prezzo" });
-      blocks.push({ type: "rows", rows: quote.items.map((item) => ({ label: item.name, value: formatServicePriceRange(item.priceMinEurCents, item.priceMaxEurCents) })) });
-      if (hasPrice) blocks.push({ type: "totals", rows: [], total: { label: "Totale", value: formatServicePriceRange(totals.totalMinEurCents, totals.totalMaxEurCents), detail: taxNote } });
-    }
-
-    // Pagamento: un modo per riga con un pallino, le cifre di ora e di dopo sotto
-    // (richiesta di Luca del 01/12/2026, docs/changelog/2026-12-01-pdf-preventivo-pagamenti.md).
-    // Accettato il preventivo, il pallino del modo scelto si riempie.
-    const only = offer.paymentOptions.length === 1;
-    const payment = quote.booking?.jobPayment;
-    const chosen: JobPaymentChoice | null = payment ? (payment.paymentMethod === "DIRECT" ? "DIRECT" : payment.balanceDirect ? "MIXED" : "ONLINE") : null;
-    const options: JobPaymentChoice[] = chosen && !offer.paymentOptions.includes(chosen) ? [...offer.paymentOptions, chosen] : offer.paymentOptions;
-    // Accettato, le note su online e acconto parlano solo del modo scelto.
-    const relevant: JobPaymentChoice[] = chosen ? [chosen] : offer.paymentOptions;
-    const anyOnline = relevant.some((choice) => quotePaymentSplit(choice, totals, offer.depositPercent));
-    const full = relevant.some((choice) => quotePaymentSplit(choice, totals, offer.depositPercent)?.restMaxEurCents === 0);
-    blocks.push(
-      { type: "heading", text: only || chosen ? "Pagamento" : "Pagamento: modi proposti" },
-      {
-        type: "choices",
-        decided: chosen !== null,
-        items: options.map((choice) => ({
-          // Senza "(consigliato)": su carta suonerebbe come pubblicità (Luca, 01/12/2026).
-          title: jobPaymentChoiceCopy(choice, offer.depositPercent, true).title + (choice === chosen ? " · scelto" : ""),
-          detail: quotePaymentSplit(choice, totals, offer.depositPercent) ? `${quotePaymentSplitLine(choice, totals, offer.depositPercent, true)}.` : null,
-          chosen: choice === chosen,
-        })),
-      },
-    );
-    // "Si sceglie accettando" dentro la nota verde, quando c'è: una riga in meno, il preventivo sta più spesso in una pagina.
-    const choose = !only && !chosen ? "Il modo si sceglie accettando il preventivo." : null;
-    if (anyOnline) {
-      const online = full ? UPFRONT_PAYMENT_NOTE : "Online si paga con carta sul sito. Il professionista riceve i soldi quando confermi che il lavoro è fatto.";
-      blocks.push({ type: "note", tone: "green", lines: [choose ? `${choose} ${online}` : online] });
-    } else if (choose) {
-      blocks.push({ type: "text", muted: true, lines: [choose] });
-    }
-
-    // Annullare e acconto: stesse frasi della scheda del preventivo, da una sola fonte,
-    // anche dentro il preavviso e a fascia iniziata (docs/changelog/2026-11-13-annullare-una-fonte.md).
-    const deposit = relevant.map((choice) => quotePaymentSplit(choice, totals, offer.depositPercent)?.nowEurCents ?? 0).find((cents) => cents > 0);
-    const cancel = cancellationTerms({
-      phase: cancellationPhase(quote.estimatedStartDate, quote.estimatedEndDate, notice),
-      start: quote.estimatedStartDate,
-      hours: notice,
-      money: !anyOnline ? { kind: "none" } : { kind: quote.lateCancelKeepsDeposit ? "kept" : "refunded", eurCents: deposit ?? null },
-      stage: "offer",
-      audience: "client",
-      onlineIsOption: !chosen,
-    });
-    if (cancel.notice) {
-      blocks.push({ type: "heading", text: "Annullare" }, { type: "text", lines: [cancel.notice.text] });
-      if (cancel.money) blocks.push(cancel.money.tone === "warning" ? { type: "note", tone: "sand", lines: [cancel.money.text] } : { type: "text", muted: true, lines: [cancel.money.text] });
-    }
-    if (quote.notes?.trim()) blocks.push({ type: "heading", text: "Messaggio del professionista" }, { type: "text", lines: [quote.notes.trim()] });
-    blocks.push({
-      type: "text",
-      muted: true,
-      // Con l'indirizzo del sito: un preventivo girato a un parente porta al sito (docs/changelog/2026-11-09-passaparola.md).
-      lines: [
-        [
-          // Intermediario (CLAUDE.md §5 punto 18): i nostri Termini regolano il sito, il lavoro si accorda tra le parti (Luca, 01/12/2026).
-          `Preventivo di ${pro.businessName}, inviato tramite ${EMAIL_BRAND.name}, che fa solo da intermediario: il lavoro si accorda tra cliente e professionista. Per l'uso del sito, il recesso e l'annullamento valgono i Termini e condizioni su ${siteHost()}/termini.`,
-          // Avviso obbligatorio per chi lavora da privato (art. 49-bis Codice del consumo), qui in piccolo.
-          ...(!executor && isPrivate ? [TRADER_STATUS_COPY.PRIVATE.note] : []),
-        ].join(" "),
-      ],
-    });
-
-    const base = `preventivo-${pro.businessName}-${quote.estimatedStartDate.toISOString().slice(0, 10)}`;
     return {
-      model: { title: "Preventivo", subtitle: request.category.label, blocks, issuedBy: pro.businessName },
-      fileName: base,
+      model: quotePdfModel(quote),
+      fileName: `preventivo-${quote.professionalProfile.businessName}-${quote.estimatedStartDate.toISOString().slice(0, 10)}`,
     };
   }
 

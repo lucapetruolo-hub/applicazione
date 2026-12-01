@@ -5,6 +5,9 @@ import {
   type CancellationPhase,
   type CancellationTerms,
 } from "./cancellationNotice";
+import { TRADER_STATUS_COPY } from "./fiscalCompleteness";
+import { formatServicePriceRange } from "./professionals";
+import { termsVersionInForce } from "./termsChanges";
 import { paymentChoiceIsOnline, quotePaymentSplit, quotePaymentSplitLine, type JobPaymentChoice } from "./onlinePayments";
 
 /**
@@ -66,6 +69,16 @@ export type AcceptedTerms = {
   depositRefundedIfLate: boolean;
   seenAt: string | null;
   acceptedAt: string;
+  /**
+   * Il resto di quello che il cliente aveva davanti (Luca, 01/12/2026,
+   * docs/changelog/2026-12-01-pdf-preventivo-pagamenti.md): prezzo, voci,
+   * avviso sui diritti del consumatore per chi lavora da privato e versione
+   * dei Termini in vigore. Assenti nei lavori accettati prima.
+   */
+  price?: string | null;
+  items?: { name: string; price: string }[];
+  traderNote?: string | null;
+  termsVersion?: string | null;
 };
 
 export function buildAcceptedTerms(input: {
@@ -80,6 +93,9 @@ export function buildAcceptedTerms(input: {
   phaseSeen?: AcceptableCancellationPhase | null;
   seenAt?: Date | string | null;
   now?: Date;
+  items?: { name: string; priceMinEurCents: number | null; priceMaxEurCents: number | null }[];
+  /** Lavora da privato: il cliente ha letto che i diritti del consumatore non valgono. */
+  privateSeller?: boolean;
 }): AcceptedTerms {
   const now = input.now ?? new Date();
   const phaseAtAcceptance = cancellationPhase(input.start, input.end, input.hours, now);
@@ -111,6 +127,10 @@ export function buildAcceptedTerms(input: {
     depositRefundedIfLate: input.lateCancelKeepsDeposit === true && phaseSeen === "free" && phaseAtAcceptance !== "free",
     seenAt: input.seenAt ? new Date(input.seenAt).toISOString() : null,
     acceptedAt: now.toISOString(),
+    price: input.totals.totalMinEurCents > 0 || input.totals.totalMaxEurCents > 0 ? formatServicePriceRange(input.totals.totalMinEurCents, input.totals.totalMaxEurCents) : null,
+    items: (input.items ?? []).map((item) => ({ name: item.name, price: formatServicePriceRange(item.priceMinEurCents, item.priceMaxEurCents) })),
+    traderNote: input.privateSeller ? TRADER_STATUS_COPY.PRIVATE.note : null,
+    termsVersion: termsVersionInForce(now.toISOString().slice(0, 10)),
   };
 }
 

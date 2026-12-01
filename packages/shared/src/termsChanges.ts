@@ -144,6 +144,11 @@ export function termsChangeToAnnounce(today: string, changes: readonly TermsChan
   return published.at(-1) ?? null;
 }
 
+/** Versione dei Termini in vigore a `today` (AAAA-MM-GG): salvata con l'accettazione di un preventivo. */
+export function termsVersionInForce(today: string, changes: readonly TermsChange[] = TERMS_CHANGES): string | null {
+  return changes.filter((change) => change.effectiveAt <= today).at(-1)?.version ?? null;
+}
+
 /** Data in italiano, "15 novembre 2026". */
 export function formatTermsDate(isoDay: string): string {
   return new Date(`${isoDay}T12:00:00Z`).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Rome" });

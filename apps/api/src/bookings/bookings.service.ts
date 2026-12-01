@@ -55,6 +55,7 @@ import {
   professionalChargesVat,
   quotePaymentSplitLine,
   TRADER_STATUS_COPY,
+  publicTraderStatusOf,
   professionalKindOf,
   arrivalWindowText,
   buildAcceptedTerms,
@@ -638,6 +639,9 @@ export class BookingsService implements OnModuleInit {
         onlyPaymentOption: true,
         phaseSeen: seen.phase ?? null,
         seenAt: seen.at ?? null,
+        items: quote.items,
+        // Come il profilo e la scheda: "Privato" solo se il nome non sembra un'azienda (publicTraderStatusOf).
+        privateSeller: publicTraderStatusOf(quote.professionalProfile.fiscalProfile?.entityType, quote.professionalProfile.businessName) === "PRIVATE",
       });
       return tx.booking.create({
       data: {

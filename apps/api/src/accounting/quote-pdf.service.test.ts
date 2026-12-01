@@ -180,3 +180,15 @@ describe("PDF del preventivo: privato e modi di pagamento", () => {
     expect(textOf(model)).not.toContain("Il modo si sceglie accettando");
   });
 });
+
+describe("PDF del preventivo: ricorrente e piede", () => {
+  beforeEach(() => vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_finta"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("dice che il lavoro si ripete e mette data e prezzo nel piede", async () => {
+    const prisma = { quote: { findUnique: vi.fn().mockResolvedValue({ ...quote(false), repeatEvery: "WEEKLY" }) } };
+    const { model } = await new QuotePdfService(prisma as never, {} as never).forUser("c1", "q1");
+    expect(textOf(model)).toContain("Ogni settimana, prezzo a visita, dalla prima visita");
+    expect(model.footer?.replace(/\u00a0/g, " ")).toBe("Preventivo del 8 novembre 2026 · 80–120 €");
+  });
+});
