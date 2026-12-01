@@ -1,6 +1,7 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@professionisti/database";
 import {
+  jobCode,
   accountingDateLabel,
   cancellationPhase,
   cancellationTerms,
@@ -75,7 +76,7 @@ export const QUOTE_PDF_INCLUDE = {
         },
       },
     },
-    booking: { select: { createdAt: true, jobPayment: { select: { paymentMethod: true, balanceDirect: true } } } },
+    booking: { select: { id: true, createdAt: true, jobPayment: { select: { paymentMethod: true, balanceDirect: true } } } },
 } as const;
 
 export type QuoteForPdf = Prisma.QuoteGetPayload<{ include: typeof QUOTE_PDF_INCLUDE }>;
@@ -105,6 +106,8 @@ export function quotePdfModel(quote: QuoteForPdf): PdfDocumentModel {
     items: [
       { label: "Inviato il", value: accountingDateLabel((quote.resentAt ?? quote.createdAt).toISOString()) },
       ...(quote.booking ? [{ label: "Accettato il", value: accountingDateLabel(quote.booking.createdAt.toISOString()) }] : []),
+      // Codice del lavoro, lo stesso di fattura delle trattenute ed estratto (docs/changelog/2026-12-01-estratto-chiaro.md).
+      ...(quote.booking?.id ? [{ label: "Codice lavoro", value: jobCode(quote.booking.id) }] : []),
       // Lo stato è già nel bollino accanto al totale.
       ...(hasPrice ? [] : [{ label: "Stato", value: STATUS_LABEL[quote.status] ?? quote.status }]),
     ],
@@ -218,7 +221,7 @@ export function quotePdfModel(quote: QuoteForPdf): PdfDocumentModel {
     blocks,
     issuedBy: pro.businessName,
     // Riferimento su ogni pagina, come nelle fatture: si ritrova il preventivo anche da un foglio stampato (Luca, 01/12/2026).
-    footer: [`Preventivo del ${accountingDateLabel((quote.resentAt ?? quote.createdAt).toISOString())}`, hasPrice ? formatServicePriceRange(totals.totalMinEurCents, totals.totalMaxEurCents) : null].filter(Boolean).join(" · "),
+    footer: [`Preventivo del ${accountingDateLabel((quote.resentAt ?? quote.createdAt).toISOString())}`, quote.booking?.id ? `Lavoro ${jobCode(quote.booking.id)}` : null, hasPrice ? formatServicePriceRange(totals.totalMinEurCents, totals.totalMaxEurCents) : null].filter(Boolean).join(" · "),
   };
 }
 
@@ -290,7 +293,13 @@ export class QuotePdfService {
       },
     ];
     return {
-      model: { title: "Avviso di trattenuta", subtitle: `${booking.professionalProfile.businessName}. ${job.charAt(0).toUpperCase()}${job.slice(1)}.`, blocks },
+      model: {
+        title: "Avviso di trattenuta",
+        subtitle: `${booking.professionalProfile.businessName}. ${job.charAt(0).toUpperCase()}${job.slice(1)}.`,
+        blocks,
+        // Lo stesso codice accanto a queste trattenute nella fattura del mese e nell'estratto.
+        footer: `Lavoro ${jobCode(bookingId)} · ${formatEurCents(totalFees)} di trattenute`,
+      },
       fileName: `avviso-trattenuta-${booking.scheduledAt.toISOString().slice(0, 10)}`,
     };
   }
@@ -314,6 +323,7 @@ export class QuotePdfService {
     const paid = -view.movements.reduce((sum, m) => sum + m.amountEurCents, 0);
     const model: PdfDocumentModel = {
       title: "Riepilogo dei pagamenti",
+      footer: `Lavoro ${jobCode(bookingId)}`,
       subtitle: `${businessName}. ${job.charAt(0).toUpperCase()}${job.slice(1)}.`,
       blocks: [
         view.movements.length > 0

@@ -182,9 +182,9 @@ describe("fattura elettronica", () => {
 
 describe("estratto per il commercialista", () => {
   it("CSV col punto e virgola e i decimali con la virgola", () => {
-    const csv = statementCsv([{ date: "2026-10-12", kind: "Trattenuta", job: "Idraulico; perdita", client: "Anna", amountEurCents: -854, taxableEurCents: -700, vatEurCents: -154, document: "Fattura COM/2026/0017" }]);
+    const csv = statementCsv([{ date: "2026-10-12", kind: "Trattenuta", job: "Idraulico; perdita", jobCode: "L-3F9A2C", client: "Anna", amountEurCents: -854, taxableEurCents: -700, vatEurCents: -154, document: "Fattura COM/2026/0017" }]);
     expect(csv.startsWith("﻿Data;Movimento;")).toBe(true);
-    expect(csv).toContain('2026-10-12;Trattenuta;"Idraulico; perdita";Anna;-8,54;-7,00;-1,54;Fattura COM/2026/0017;\r\n');
+    expect(csv).toContain('2026-10-12;Trattenuta;"Idraulico; perdita";L-3F9A2C;Anna;-8,54;-7,00;-1,54;Fattura COM/2026/0017;\r\n');
     expect(statementCsv([{ date: "2026-10-12", kind: "Trattenuta", job: "", client: "", amountEurCents: -854, taxableEurCents: null, vatEurCents: null, document: "", stripeRef: "pi_123" }])).toContain(";pi_123\r\n");
   });
 
@@ -271,5 +271,13 @@ describe("InvoicesService.issueMonthlyFeeInvoices", () => {
       }),
     });
     expect(tx.platformFeeEntry.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["e1", "e2"] }, invoiceId: null }, data: { invoiceId: "inv-1" } });
+  });
+});
+
+describe("codice del lavoro", () => {
+  it("corto, maiuscolo e sempre uguale per lo stesso lavoro", async () => {
+    const { jobCode } = await import("@professionisti/shared");
+    expect(jobCode("3f9a2c1e-0000-4000-8000-000000000001")).toBe("L-3F9A2C");
+    expect(jobCode("3f9a2c1e-0000-4000-8000-000000000001")).toBe(jobCode("3f9a2c1e-0000-4000-8000-000000000001"));
   });
 });

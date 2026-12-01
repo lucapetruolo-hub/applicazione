@@ -387,6 +387,8 @@ export type MonthlyStatementRow = {
   jobPaymentId: string | null;
   date: string;
   job: string;
+  /** Codice del lavoro (`jobCode`), uguale in fattura, estratto, scheda del lavoro e preventivo. */
+  jobCode: string | null;
   client: string | null;
   onlineEurCents: number;
   directEurCents: number;
@@ -486,6 +488,17 @@ export function statementPayoutLines(statement: Pick<MonthlyStatement, "month" |
   return lines;
 }
 
+/**
+ * Codice corto di un lavoro, ricavato dal suo id (es. "L-3F9A2C"): lo stesso
+ * su fattura delle trattenute, estratto, foglio per il commercialista, scheda
+ * del lavoro e preventivo, per collegare ogni trattenuta al suo lavoro
+ * (decisione di Luca del 01/12/2026, docs/changelog/2026-12-01-estratto-chiaro.md).
+ * Nessuna colonna nel database: si calcola sempre dall'id della prenotazione.
+ */
+export function jobCode(bookingId: string): string {
+  return `L-${bookingId.replace(/[^0-9a-zA-Z]/g, "").slice(0, 6).toUpperCase()}`;
+}
+
 /** Il documento del lavoro che il professionista dà al cliente, per tipo. */
 export function clientDocumentHint(entityType: string | null | undefined): string {
   if (entityType === "PRIVATE_INDIVIDUAL") return "Per ogni lavoro ricordati di dare al cliente la ricevuta per prestazione occasionale.";
@@ -498,6 +511,8 @@ export type StatementCsvRow = {
   date: string;
   kind: string;
   job: string;
+  /** Codice del lavoro (`jobCode`), vuoto per i movimenti senza lavoro. */
+  jobCode?: string;
   client: string;
   amountEurCents: number;
   taxableEurCents: number | null;
@@ -521,9 +536,9 @@ function csvAmount(cents: number | null): string {
 
 /** Foglio di calcolo (CSV con il punto e virgola, come lo apre Excel in italiano). */
 export function statementCsv(rows: StatementCsvRow[]): string {
-  const header = ["Data", "Movimento", "Lavoro", "Cliente", "Importo", "Imponibile", "IVA", "Documento", "Codice Stripe"];
+  const header = ["Data", "Movimento", "Lavoro", "Codice lavoro", "Cliente", "Importo", "Imponibile", "IVA", "Documento", "Codice Stripe"];
   const body = rows.map((r) =>
-    [r.date, r.kind, r.job, r.client, csvAmount(r.amountEurCents), csvAmount(r.taxableEurCents), csvAmount(r.vatEurCents), r.document, r.stripeRef ?? ""].map(csvCell).join(";"),
+    [r.date, r.kind, r.job, r.jobCode ?? "", r.client, csvAmount(r.amountEurCents), csvAmount(r.taxableEurCents), csvAmount(r.vatEurCents), r.document, r.stripeRef ?? ""].map(csvCell).join(";"),
   );
   return `﻿${[header.join(";"), ...body].join("\r\n")}\r\n`;
 }

@@ -60,3 +60,17 @@ trattenuta restituita dice il giorno ("il 12/11/2026"). La data è quella del
 movimento (`PlatformFeeEntry.occurredAt`), la stessa dell'estratto; finisce
 anche nella descrizione della riga dell'XML, utile al commercialista per
 ritrovare ogni operazione della fattura differita del mese.
+
+**Quarto giro (Luca: "un riferimento su ogni documento per ogni trattenuta";
+scelta "Codice per lavoro ovunque")**: ogni lavoro ha un codice corto,
+`jobCode()` in `packages/shared/src/accounting.ts` ("L-" più i primi sei
+caratteri dell'id della prenotazione, es. "L-3F9A2C"), calcolato sempre e mai
+salvato nel database. Lo stesso codice compare:
+- nella fattura delle trattenute, nel titolo del gruppo di righe di ogni
+  lavoro ("Lavoro L-3F9A2C del 12/10/2026 (...)"), quindi anche nell'XML;
+- nell'estratto, sotto il cliente, e nel foglio per il commercialista
+  (colonna "Codice lavoro" dopo "Lavoro");
+- nell'avviso di trattenuta e nel riepilogo dei pagamenti del cliente (piè di
+  pagina);
+- nel PDF del preventivo accettato ("Codice lavoro" in alto e nel piè di pagina);
+- nella finestra "Documenti del lavoro", sotto il titolo, per professionista e cliente.

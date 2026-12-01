@@ -13,6 +13,7 @@ import {
   isAccountingMonth,
   monthInvoicesCsv,
   monthlyInvoiceLate,
+  jobCode,
   notificationJobLabel,
   subscriptionTierInfo,
   type BillingInterval,
@@ -402,7 +403,7 @@ export class InvoicesService {
     const entries = await this.prisma.platformFeeEntry.findMany({
       where: { invoiceId: null, occurredAt: { gte: from, lt: end }, ...(testIds.length ? { professionalProfileId: { notIn: testIds } } : {}) },
       orderBy: { occurredAt: "asc" },
-      include: { jobPayment: { select: { booking: { select: { scheduledAt: true, quote: { select: { guidedRequest: { select: { description: true, category: { select: { label: true } } } } } } } } } } },
+      include: { jobPayment: { select: { booking: { select: { id: true, scheduledAt: true, quote: { select: { guidedRequest: { select: { description: true, category: { select: { label: true } } } } } } } } } } },
     });
     const byProfessional = new Map<string, typeof entries>();
     for (const entry of entries) byProfessional.set(entry.professionalProfileId, [...(byProfessional.get(entry.professionalProfileId) ?? []), entry]);
@@ -424,7 +425,8 @@ export class InvoicesService {
             taxableEurCents: e.taxableEurCents,
             paymentEurCents: e.paymentEurCents,
             dayLabel: romeDayLabel(e.occurredAt),
-            jobLabel: booking ? `Lavoro del ${romeDayLabel(booking.scheduledAt)}${what ? ` (${what})` : ""}` : "Altri movimenti",
+            // Col codice del lavoro, lo stesso di estratto, scheda e preventivo (docs/changelog/2026-12-01-estratto-chiaro.md).
+            jobLabel: booking ? `Lavoro ${jobCode(booking.id)} del ${romeDayLabel(booking.scheduledAt)}${what ? ` (${what})` : ""}` : "Altri movimenti",
           };
         }),
       );

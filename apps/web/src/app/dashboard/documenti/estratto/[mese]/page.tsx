@@ -249,9 +249,9 @@ function JobCell({ row }: { row: MonthlyStatementRow }) {
       <Text fontSize={15} color={brand.grafite}>
         {row.job}
       </Text>
-      {row.client ? (
+      {row.client || row.jobCode ? (
         <Text fontSize={13} color={brand.grafite70}>
-          {row.client}
+          {[row.client, row.jobCode].filter(Boolean).join(" · ")}
         </Text>
       ) : null}
     </YStack>
