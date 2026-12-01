@@ -153,6 +153,11 @@ jobs:
         # all'apertura (docs/changelog/2026-11-09-meno-javascript-comune.md).
         run: node apps/web/scripts/controlla-js-pagine-pubbliche.mjs
 
+      # Le fatture elettroniche si controllano con lo schema ufficiale
+      # dell'Agenzia via xmllint (docs/changelog/2026-12-01-fatture-controllate-con-lo-schema.md).
+      - name: xmllint per lo schema delle fatture
+        run: command -v xmllint || (sudo apt-get update && sudo apt-get install -y libxml2-utils)
+
       - name: Test
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
