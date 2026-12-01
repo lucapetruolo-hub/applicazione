@@ -276,6 +276,21 @@ export class GuidedRequestsController {
     return this.timelineService.listAwaitingReplyForProfessional(req.user.userId);
   }
 
+  /** Chat in cui il professionista aspetta la risposta del cliente, per "Tocca a te" in Le mie richieste (docs/changelog/2026-12-01-tocca-a-te-cliente.md). */
+  @UseGuards(JwtAuthGuard)
+  @Get("chat-threads/awaiting-my-reply")
+  listAwaitingMyReply(@Req() req: AuthenticatedRequest) {
+    return this.timelineService.listAwaitingReplyForClient(req.user.userId);
+  }
+
+  /** "Non serve risposta" del cliente su una di quelle chat. */
+  @UseGuards(JwtAuthGuard)
+  @Post(":id/chat/:professionalProfileId/no-reply-needed")
+  @HttpCode(204)
+  dismissAwaitingMyReply(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Param("professionalProfileId") professionalProfileId: string) {
+    return this.timelineService.dismissAwaitingReplyForClient(req.user.userId, id, professionalProfileId);
+  }
+
   /** "Non serve risposta" su una di quelle chat. */
   @UseGuards(JwtAuthGuard)
   @Post(":id/no-reply-needed")

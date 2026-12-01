@@ -1,8 +1,9 @@
 "use client";
 
 import { useMinuteClock } from "@/lib/useMinuteClock";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
@@ -43,12 +44,16 @@ function reviewAskedInUrl(booking: ClientBooking): boolean {
   return (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && booking.canReview && !booking.hasReview;
 }
 
-function forgetReviewInUrl(): void {
+function forgetParamInUrl(name: "recensione" | "terminato"): void {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
-  if (!url.searchParams.has("recensione")) return;
-  url.searchParams.delete("recensione");
+  if (!url.searchParams.has(name)) return;
+  url.searchParams.delete(name);
   window.history.replaceState(window.history.state, "", url.toString());
+}
+
+function forgetReviewInUrl(): void {
+  forgetParamInUrl("recensione");
 }
 
 export function BookingSection({
@@ -219,6 +224,21 @@ export function BookingSection({
   const canConfirmDone =
     (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && (started || earlyDoneAsked) && !booking.hasReview && !booking.canReview && !issueOpen && !booking.clientConfirmedCompletedAt;
   const canWriteReview = (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && booking.canReview && !booking.hasReview;
+  // Dai pulsanti di "Tocca a te" (docs/changelog/2026-12-01-tocca-a-te-cliente.md):
+  // ?terminato=<id> apre subito "Lavoro terminato", ?recensione=<id> la recensione,
+  // anche con la scheda già aperta (prima la recensione si apriva solo al primo disegno).
+  const searchParams = useSearchParams();
+  const askedDone = searchParams.get("terminato") === booking.id;
+  const askedReview = searchParams.get("recensione") === booking.id;
+  useEffect(() => {
+    if (askedDone && canConfirmDone) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- apre la finestra chiesta dal link, una volta
+      setShowClientCompleteModal(true);
+      forgetParamInUrl("terminato");
+    } else if (askedReview && canWriteReview) {
+      setShowReviewModal(true);
+    }
+  }, [askedDone, askedReview, canConfirmDone, canWriteReview]);
   const onTheWay = live && moment?.kind === "onTheWay" && !canConfirmDone ? moment : null;
   const phone = booking.professionalAccountDeleted ? null : booking.professionalPhone;
   const totals = quotePriceTotals(booking.quoteItems);

@@ -2463,6 +2463,34 @@ button.today-more {
   font-size: 16px;
   cursor: pointer;
 }
+/* "Tocca a te" del cliente (docs/changelog/2026-12-01-tocca-a-te-cliente.md):
+   la riga del saldo è un pulsante (apre Stripe), uguale alle righe link. */
+button.client-todo-button {
+  width: 100%;
+  font-family: inherit;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+button.client-todo-button:disabled {
+  cursor: progress;
+}
+button.client-todo-button:focus-visible {
+  outline: 2px solid #1b1a18;
+  outline-offset: 2px;
+}
+@media (max-width: 759px) {
+  .client-todo-more-computer {
+    display: none;
+  }
+}
+/* Prossimo appuntamento: icona, testo e freccia sempre su una riga, anche da telefono. */
+.today-row.client-todo-next {
+  flex-wrap: nowrap;
+}
+.today-row.client-todo-next .today-row-main {
+  flex-basis: 0;
+}
 /* Niente da fare: una riga verde, buone notizie (palette del sito). */
 .today-alldone {
   display: flex;

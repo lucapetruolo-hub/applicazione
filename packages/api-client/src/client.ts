@@ -35,6 +35,7 @@ import type {
   CancelBookingByProfessionalInput,
   ChangePasswordInput,
   ChatAwaitingReply,
+  ClientChatToDo,
   ChatThreadSummary,
   ClientConfirmCompleteInput,
   CompleteBookingInput,
@@ -2082,6 +2083,14 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
     /** "Non serve risposta": la chat esce da Oggi finché il cliente non scrive di nuovo. */
     dismissChatAwaitingReply: (token: string, guidedRequestId: string) =>
       request<void>(`/guided-requests/${guidedRequestId}/no-reply-needed`, { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
+
+    /** Chat in cui il professionista aspetta la risposta del cliente, per "Tocca a te" in Le mie richieste. */
+    myChatsAwaitingMyReply: (token: string) =>
+      request<ClientChatToDo[]>("/guided-requests/chat-threads/awaiting-my-reply", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
+
+    /** "Non serve risposta" del cliente: la chat esce da "Tocca a te" finché il professionista non scrive di nuovo. */
+    dismissChatAwaitingMyReply: (token: string, guidedRequestId: string, professionalProfileId: string) =>
+      request<void>(`/guided-requests/${guidedRequestId}/chat/${professionalProfileId}/no-reply-needed`, { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
 
     getMyProfessionalProfile: (token: string) =>
       request<MyProfessionalProfile | null>("/professionals/me", { headers: { Authorization: `Bearer ${token}` } }),

@@ -58,6 +58,29 @@ export function chatTurnOfProfessional<E extends ChatTurnEvent>(newestFirst: E[]
   return last && waitingSince ? { last, waitingSince, count } : null;
 }
 
+/**
+ * Il contrario di `chatTurnOfProfessional`, per "Tocca a te" del cliente
+ * (docs/changelog/2026-12-01-tocca-a-te-cliente.md): tocca al cliente se
+ * l'ultimo evento che conta è un messaggio scritto a mano dal professionista.
+ * I passi automatici del professionista (preventivo inviato, data
+ * confermata) li seguono altre voci; qualunque evento del cliente, anche
+ * automatico (preventivo accettato), vale come risposta.
+ */
+export function chatTurnOfClient<E extends ChatTurnEvent>(newestFirst: E[]): { last: E; waitingSince: Date; count: number } | null {
+  let last: E | null = null;
+  let waitingSince: Date | null = null;
+  let count = 0;
+  for (const event of newestFirst) {
+    if (event.actor === "SYSTEM" || event.hidden) continue;
+    if (event.actor === "CLIENT") break;
+    if (event.automatic) continue;
+    last ??= event;
+    waitingSince = event.createdAt;
+    count += 1;
+  }
+  return last && waitingSince ? { last, waitingSince, count } : null;
+}
+
 /** Cosa deve fare il professionista su un problema segnalato dal cliente, con la scadenza. */
 export type IssueToDo = { kind: "CHAT_REPLY" | "VERSION" | "INFO"; dueAt: string | null; label: string };
 

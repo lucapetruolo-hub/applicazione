@@ -2,7 +2,7 @@
 
 import { ModalDialog } from "@/components/ModalDialog";
 import { Suspense, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { jobByRequest, type ClientInvoiceRequestInput, type SeenCancellationTerms, type JobPaymentChoice, type SameTimeBookingCandidate } from "@professionisti/shared";
+import { clientToDos, jobByRequest, nextClientAppointment, type ClientChatToDo, type ClientToDo, type ClientInvoiceRequestInput, type SeenCancellationTerms, type JobPaymentChoice, type SameTimeBookingCandidate } from "@professionisti/shared";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { ClientBooking, ClientGuidedRequest } from "@professionisti/api-client";
@@ -29,6 +29,10 @@ import { BookingConfirmed } from "./_components/BookingConfirmed";
 import { PAYMENT_PAGE_LABEL, startExternalRedirectProgress } from "@/lib/navigationProgress";
 import { PageLoading } from "@/components/PageLoading";
 import { useLeaveEmptyArchive } from "@/lib/useLeaveEmptyArchive";
+import { useMinuteClock } from "@/lib/useMinuteClock";
+import { setClientToDoCount } from "@/lib/clientToDoCount";
+import { subscribeRealtimeEvents } from "@/lib/realtimeBus";
+import { ClientToDoBox } from "./_components/ClientToDoBox";
 
 // Stesso intervallo/motivo già documentato in apps/web/src/app/dashboard/page.tsx.
 const UNREAD_BADGE_POLL_MS = 15000;
@@ -88,8 +92,6 @@ const TAB_STAGES: Partial<Record<ClientTabKey, readonly RequestStage[]>> = { in_
 function tabOfStage(stage: RequestStage): ClientTabKey {
   return stage === "modifica_richiesta" ? "in_attesa" : stage;
 }
-/** Numero rosso solo dove tocca al cliente, cioè sui preventivi da rispondere (§349). */
-const ACTION_TABS: ReadonlySet<ClientTabKey> = new Set<ClientTabKey>(["in_attesa"]);
 
 type SortMode = "recenti" | "vecchie" | "aggiornamento";
 
@@ -117,6 +119,9 @@ function LeMieRichiesteContent() {
   const searchParams = useSearchParams();
   const [requests, setRequests] = useState<ClientGuidedRequest[] | null>(null);
   const [bookings, setBookings] = useState<ClientBooking[] | null>(null);
+  // Chat in cui il professionista aspetta una risposta, per "Tocca a te"
+  // (docs/changelog/2026-12-01-tocca-a-te-cliente.md): se non arrivano, nessuna riga.
+  const [chatsWaiting, setChatsWaiting] = useState<ClientChatToDo[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const [activeStageTab, setActiveStageTab] = useState<ClientTabKey>("tutte");
@@ -203,7 +208,7 @@ function LeMieRichiesteContent() {
     if (!token) return;
     // Richieste e lavori arrivano insieme in un solo ridisegno: una lista
     // mostrata prima dell'altra spostava le schede già sullo schermo (CLS).
-    void Promise.allSettled([apiClient.myGuidedRequests(token), apiClient.myClientBookings(token)]).then(([loadedRequests, loadedBookings]) =>
+    void Promise.allSettled([apiClient.myGuidedRequests(token), apiClient.myClientBookings(token), apiClient.myChatsAwaitingMyReply(token)]).then(([loadedRequests, loadedBookings, loadedChats]) =>
       startTransition(() => {
         if (loadedRequests.status === "fulfilled") setRequests(loadedRequests.value);
         else setError(loadedRequests.reason instanceof Error ? loadedRequests.reason.message : "Errore nel caricamento delle richieste.");
@@ -211,6 +216,7 @@ function LeMieRichiesteContent() {
         // riprova), non una lista vuota che sposterebbe le richieste di fase.
         if (loadedBookings.status === "fulfilled") setBookings(loadedBookings.value);
         else setBookings((prev) => prev ?? []);
+        if (loadedChats.status === "fulfilled") setChatsWaiting(loadedChats.value);
       }),
     );
   }, [token]);
@@ -248,6 +254,35 @@ function LeMieRichiesteContent() {
     (requests ?? []).forEach((r) => map.set(r.id, classifyClientRequestStage(r, bookingByRequestId.get(r.id) ?? null)));
     return map;
   }, [requests, bookingByRequestId]);
+
+  // "Tocca a te" e il prossimo appuntamento (docs/changelog/2026-12-01-tocca-a-te-cliente.md):
+  // un solo calcolo in packages/shared, lo stesso del pallino nel menu.
+  const now = useMinuteClock();
+  const todos = useMemo<ClientToDo[] | null>(
+    () => (requests && bookings ? clientToDos({ requests, jobs: bookingByRequestId, chats: chatsWaiting, now }) : null),
+    [requests, bookings, bookingByRequestId, chatsWaiting, now],
+  );
+  const nextAppointment = useMemo(() => (requests && bookings ? nextClientAppointment({ requests, jobs: bookingByRequestId }, now) : null), [requests, bookings, bookingByRequestId, now]);
+  useEffect(() => {
+    if (todos) setClientToDoCount(todos.length);
+  }, [todos]);
+  // Un messaggio nuovo in chat fa comparire o sparire la riga subito, come in Oggi del professionista.
+  useEffect(() => {
+    if (!token) return;
+    return subscribeRealtimeEvents((event) => {
+      if (event.kind === "chat_message") apiClient.myChatsAwaitingMyReply(token).then(setChatsWaiting).catch(() => {});
+    });
+  }, [token]);
+  async function dismissChat(todo: ClientToDo) {
+    if (!token || !todo.professionalProfileId) return;
+    await apiClient.dismissChatAwaitingMyReply(token, todo.guidedRequestId, todo.professionalProfileId);
+    setChatsWaiting((prev) => prev.filter((chat) => !(chat.guidedRequestId === todo.guidedRequestId && chat.professionalProfileId === todo.professionalProfileId)));
+  }
+  /** Prima di un link di "Tocca a te": la scheda si apre anche se era già stata aperta da un link, e la ricerca non la nasconde. */
+  function beforeToDoLink() {
+    consumedRequestOpenRef.current = null;
+    if (search) updateSearch("");
+  }
 
   const zones = useMemo(() => {
     const set = new Set((requests ?? []).map((r) => r.city).filter(Boolean));
@@ -627,6 +662,13 @@ function LeMieRichiesteContent() {
           </Text>
         ) : null}
 
+        {/* "Tocca a te" sopra le schede di stato (scelta A di Luca,
+            docs/changelog/2026-12-01-tocca-a-te-cliente.md). Con una sola
+            richiesta no: la sua scheda è già aperta qui sotto con l'azione. */}
+        {todos && token && !singleRequest && (requests ?? []).some((r) => !r.myState.archivedAt) ? (
+          <ClientToDoBox todos={todos} next={nextAppointment} token={token} onNavigate={beforeToDoLink} onDismissChat={dismissChat} />
+        ) : null}
+
         {/* Anche durante il caricamento: le schede arrivano sotto le schede di
             stadio già al loro posto, invece di essere spinte giù (CLS). */}
         {requests === null || (requests.length > 0 && !singleRequest) ? (
@@ -656,32 +698,14 @@ function LeMieRichiesteContent() {
                       <Text fontFamily="body" fontSize={16} fontWeight="800" color={active ? "white" : brand.grafite}>
                         {tab.label}
                       </Text>
-                      {count > 0 && !ACTION_TABS.has(tab.key) ? (
+                      {/* Niente più numero rosso su "Da rispondere": le cose da fare le conta
+                          "Tocca a te" qui sopra, un solo numero rosso (docs/changelog/2026-12-01-tocca-a-te-cliente.md). */}
+                      {count > 0 ? (
                         <Text fontFamily="body" fontSize={14} fontWeight="600" color={active ? "white" : brand.grafite70} marginLeft={6}>
                           {count}
                         </Text>
                       ) : null}
                     </XStack>
-                    {count > 0 && ACTION_TABS.has(tab.key) ? (
-                      <YStack
-                        position="absolute"
-                        top={-5}
-                        right={-5}
-                        minWidth={18}
-                        height={18}
-                        paddingHorizontal={4}
-                        borderRadius={999}
-                        backgroundColor={brand.urgenza}
-                        alignItems="center"
-                        justifyContent="center"
-                        borderWidth={2}
-                        borderColor={brand.gesso}
-                      >
-                        <Text fontSize={10} fontWeight="800" color="white">
-                          {count}
-                        </Text>
-                      </YStack>
-                    ) : null}
                   </XStack>
                 );
               })}

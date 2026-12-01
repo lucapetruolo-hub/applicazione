@@ -1,0 +1,255 @@
+import { appointmentMoment, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays } from "./appointmentTime";
+import type { JobIssueSummary } from "./jobIssues";
+import type { JobPaymentSummary } from "./onlinePayments";
+import type { BookingDateChange } from "./dashboard";
+
+/**
+ * Riquadro "Tocca a te" in cima a Le mie richieste
+ * (docs/changelog/2026-12-01-tocca-a-te-cliente.md, scelta A di Luca): le cose
+ * che il cliente deve fare, una per richiesta, dalla più urgente. Un solo
+ * calcolo per il riquadro, per il pallino su "Richieste" nel menu e per
+ * l'app, come "Ti stanno aspettando" in Oggi del professionista.
+ */
+
+type QuoteForToDo = {
+  professionalProfileId: string;
+  businessName: string;
+  status: "SENT" | "ACCEPTED" | "REJECTED" | "MODIFICATION_REQUESTED" | "WITHDRAWN";
+  items: { priceMinEurCents: number | null; priceMaxEurCents: number | null }[];
+};
+
+export type ClientToDoRequest = {
+  id: string;
+  categoryLabel: string;
+  status: "OPEN" | "MATCHED" | "CLOSED";
+  myState: { archivedAt: string | null };
+  quotes: QuoteForToDo[];
+};
+
+export type ClientToDoBooking = {
+  id: string;
+  guidedRequestId: string | null;
+  status: "PENDING" | "CONFIRMED" | "COMPLETED" | "CANCELED" | "NO_SHOW";
+  businessName: string;
+  professionalProfileId: string;
+  professionalAccountDeleted?: boolean;
+  scheduledAt: string;
+  scheduledEndAt: string | null;
+  onTheWayAt: string | null;
+  canReview: boolean;
+  hasReview: boolean;
+  canUpdateReview?: boolean;
+  reviewCorrectionRequested?: boolean;
+  clientConfirmedCompletedAt: string | null;
+  earlyCompletionAskedAt?: string | null;
+  reopenRequestedBy: "CLIENT" | "PROFESSIONAL" | null;
+  issue: Pick<JobIssueSummary, "status" | "refundOfferEurCents" | "proRepliedInChat"> | null;
+  payment: Pick<JobPaymentSummary, "method" | "stage" | "balanceDueEurCents" | "balanceAutoChargeAt" | "balanceDirect" | "depositEurCents"> | null;
+  dateChange: Pick<BookingDateChange, "proposedBy" | "start" | "end"> | null;
+  serviceMode?: "HOME" | "ONLINE" | null;
+};
+
+/** Chat in cui il professionista ha scritto e il cliente non ha ancora risposto. */
+export type ClientChatToDo = { guidedRequestId: string; professionalProfileId: string; businessName: string; messageCount: number };
+
+/**
+ * Cosa fa il pulsante: `open` apre la scheda della richiesta; `complete` e
+ * `review` aprono anche la finestra ("Lavoro terminato", recensione); `pay`
+ * apre il pagamento di Stripe; `chat` apre la conversazione.
+ */
+export type ClientToDoAction = "open" | "complete" | "review" | "pay-balance" | "pay-deposit" | "chat";
+
+export type ClientToDoKind =
+  | "ISSUE"
+  | "DATE_CHANGE"
+  | "EARLY_DONE"
+  | "DEPOSIT"
+  | "BALANCE"
+  | "REOPEN"
+  | "QUOTES"
+  | "CONFIRM_DONE"
+  | "REVIEW"
+  | "REVIEW_UPDATE"
+  | "CHAT";
+
+export type ClientToDo = {
+  kind: ClientToDoKind;
+  guidedRequestId: string;
+  bookingId: string | null;
+  professionalProfileId: string | null;
+  /** Etichetta piccola in cima ("Nuova data proposta"). */
+  tag: string;
+  /** Rossa solo per i soldi da pagare e i problemi (verde e rosso come nel resto del sito). */
+  tone: "warn" | "danger" | "plain";
+  title: string;
+  text: string;
+  action: ClientToDoAction;
+  actionLabel: string;
+};
+
+/** Dalla più urgente: un problema o una data da confermare prima di un preventivo da guardare. */
+const ORDER: ClientToDoKind[] = ["ISSUE", "DATE_CHANGE", "EARLY_DONE", "DEPOSIT", "BALANCE", "REOPEN", "QUOTES", "CONFIRM_DONE", "REVIEW", "REVIEW_UPDATE", "CHAT"];
+
+function eur(cents: number): string {
+  return `${(cents / 100).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+}
+
+function quoteFrom(quote: QuoteForToDo): number {
+  let min = 0;
+  for (const item of quote.items) min += item.priceMinEurCents ?? item.priceMaxEurCents ?? 0;
+  return min;
+}
+
+function slotText(start: string, end: string | null): string {
+  const days = formatJobDays(start, end);
+  const time = formatAppointmentTimeRange(start, end);
+  return days ? `${days}, ${time}` : `${formatAppointmentDate(start, { weekday: "long", day: "numeric", month: "long" })}, ${time}`;
+}
+
+function bookingToDo(request: ClientToDoRequest, booking: ClientToDoBooking, now: Date): ClientToDo | null {
+  const who = `${booking.businessName} · ${request.categoryLabel}`;
+  const base = { guidedRequestId: request.id, bookingId: booking.id, professionalProfileId: booking.professionalProfileId, title: who };
+  if (booking.professionalAccountDeleted) return null;
+  const live = booking.status === "CONFIRMED" || booking.status === "COMPLETED";
+
+  const issue = booking.issue;
+  const issueOpen = issue?.status === "OPEN" || issue?.status === "CHAT";
+  if (issue?.status === "CHAT" && issue.refundOfferEurCents !== null) {
+    return { ...base, kind: "ISSUE", tag: "Rimborso proposto", tone: "danger", text: `Per il problema segnalato ti propone un rimborso di ${eur(issue.refundOfferEurCents)}.`, action: "open", actionLabel: "Rispondi" };
+  }
+  if (issue?.status === "CHAT" && issue.proRepliedInChat) {
+    return { ...base, kind: "ISSUE", tag: "Problema segnalato", tone: "danger", text: "Ti ha risposto in chat: dite se avete risolto o chiedi al nostro team di decidere.", action: "open", actionLabel: "Rispondi" };
+  }
+
+  if (booking.status === "CONFIRMED" && booking.dateChange?.proposedBy === "PROFESSIONAL") {
+    return {
+      ...base,
+      kind: "DATE_CHANGE",
+      tag: "Nuova data proposta",
+      tone: "warn",
+      text: `Chiede di spostare a ${slotText(booking.dateChange.start, booking.dateChange.end)}. Se non rispondi resta la data di prima.`,
+      action: "open",
+      actionLabel: "Rispondi",
+    };
+  }
+
+  const moment = live ? appointmentMoment(booking.scheduledAt, booking.scheduledEndAt, booking.onTheWayAt, now) : null;
+  const over = moment?.kind === "over" || booking.status === "COMPLETED";
+  const earlyDoneAsked = booking.status === "CONFIRMED" && !over && moment?.kind !== "inProgress" && !!booking.earlyCompletionAskedAt;
+  const canConfirmDone = live && !booking.hasReview && !booking.canReview && !issueOpen && !booking.clientConfirmedCompletedAt;
+  if (earlyDoneAsked && canConfirmDone) {
+    return { ...base, kind: "EARLY_DONE", tag: "Lavoro finito prima", tone: "warn", text: "Dice di aver già finito il lavoro: confermalo se è così.", action: "complete", actionLabel: "Lavoro terminato" };
+  }
+
+  const payment = booking.payment;
+  if (payment && payment.method === "ONLINE") {
+    if (payment.stage === "AWAITING_DEPOSIT" && booking.status !== "CANCELED") {
+      return { ...base, kind: "DEPOSIT", tag: "Acconto da pagare", tone: "danger", text: "Il lavoro si conferma quando paghi l'acconto online.", action: "pay-deposit", actionLabel: `Paga ${eur(payment.depositEurCents ?? 0)}` };
+    }
+    if (payment.balanceDueEurCents > 0 && !payment.balanceDirect && !payment.balanceAutoChargeAt && !issueOpen) {
+      return { ...base, kind: "BALANCE", tag: "Saldo da pagare", tone: "danger", text: `Il lavoro è chiuso: restano ${eur(payment.balanceDueEurCents)} da pagare online.`, action: "pay-balance", actionLabel: `Paga ${eur(payment.balanceDueEurCents)}` };
+    }
+  }
+
+  if (booking.status === "CANCELED" && booking.reopenRequestedBy === "PROFESSIONAL") {
+    return { ...base, kind: "REOPEN", tag: "Lavoro da riaprire?", tone: "warn", text: "Ti chiede di riaprire il lavoro annullato.", action: "open", actionLabel: "Rispondi" };
+  }
+
+  if (over && canConfirmDone) {
+    const text = booking.status === "COMPLETED" ? "Ha segnato il lavoro come terminato: confermalo e lascia una recensione." : "Il lavoro è finito? Confermalo e lascia una recensione.";
+    return { ...base, kind: "CONFIRM_DONE", tag: "Lavoro da confermare", tone: "plain", text, action: "complete", actionLabel: "Lavoro terminato" };
+  }
+  if (live && booking.canReview && !booking.hasReview) {
+    return { ...base, kind: "REVIEW", tag: "Recensione", tone: "plain", text: "Com'è andata? La tua recensione aiuta gli altri a scegliere.", action: "review", actionLabel: "Lascia una recensione" };
+  }
+  if (live && booking.hasReview && booking.canUpdateReview && booking.reviewCorrectionRequested) {
+    return { ...base, kind: "REVIEW_UPDATE", tag: "Recensione da correggere", tone: "warn", text: "Ti abbiamo chiesto di correggere la recensione: puoi cambiarla una volta.", action: "open", actionLabel: "Correggi la recensione" };
+  }
+  return null;
+}
+
+/**
+ * Una voce per richiesta, la più urgente, dalle più urgenti. `jobs` è il
+ * lavoro di ogni richiesta (per un lavoro ricorrente la visita che chiede
+ * ancora qualcosa, `jobByRequest`). Le richieste archiviate non contano: chi
+ * archivia ha deciso di non pensarci.
+ */
+export function clientToDos(input: {
+  requests: readonly ClientToDoRequest[];
+  jobs: ReadonlyMap<string, ClientToDoBooking>;
+  chats?: readonly ClientChatToDo[];
+  now?: Date;
+}): ClientToDo[] {
+  const now = input.now ?? new Date();
+  const chatsByRequest = new Map<string, ClientChatToDo>();
+  for (const chat of input.chats ?? []) if (!chatsByRequest.has(chat.guidedRequestId)) chatsByRequest.set(chat.guidedRequestId, chat);
+
+  const list: ClientToDo[] = [];
+  for (const request of input.requests) {
+    if (request.myState.archivedAt) continue;
+    const booking = input.jobs.get(request.id) ?? null;
+    let todo: ClientToDo | null = booking ? bookingToDo(request, booking, now) : null;
+
+    if (!todo && (!booking || booking.status === "CANCELED") && request.status !== "CLOSED") {
+      const open = request.quotes.filter((quote) => quote.status === "SENT");
+      if (open.length > 0) {
+        const prices = open.map(quoteFrom).filter((value) => value > 0);
+        const priceText = prices.length > 0 ? `${open.length > 1 ? "Da" : "Prezzo da"} ${eur(Math.min(...prices))}.` : "";
+        todo = {
+          kind: "QUOTES",
+          guidedRequestId: request.id,
+          bookingId: null,
+          professionalProfileId: open.length === 1 ? open[0]!.professionalProfileId : null,
+          tag: open.length > 1 ? "Preventivi arrivati" : "Preventivo arrivato",
+          tone: "warn",
+          title: open.length > 1 ? `${request.categoryLabel} · ${open.length} preventivi` : `${open[0]!.businessName} · ${request.categoryLabel}`,
+          text: `${priceText} Accettalo per fissare l'appuntamento.`.trim(),
+          action: "open",
+          actionLabel: open.length > 1 ? "Confronta i preventivi" : "Guarda il preventivo",
+        };
+      }
+    }
+
+    const chat = chatsByRequest.get(request.id);
+    if (!todo && chat) {
+      todo = {
+        kind: "CHAT",
+        guidedRequestId: request.id,
+        bookingId: booking?.id ?? null,
+        professionalProfileId: chat.professionalProfileId,
+        tag: "Messaggio",
+        tone: "plain",
+        title: `${chat.businessName} · ${request.categoryLabel}`,
+        text: chat.messageCount > 1 ? `Ti ha scritto ${chat.messageCount} messaggi e aspetta una risposta.` : "Ti ha scritto e aspetta una risposta.",
+        action: "chat",
+        actionLabel: "Rispondi",
+      };
+    }
+    if (todo) list.push(todo);
+  }
+  return list.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+}
+
+/** Il prossimo appuntamento confermato non ancora finito, per la riga sotto "Tocca a te". */
+export function nextClientAppointment(
+  input: { requests: readonly ClientToDoRequest[]; jobs: ReadonlyMap<string, ClientToDoBooking> },
+  now: Date = new Date(),
+): { guidedRequestId: string; when: string; who: string; booking: ClientToDoBooking } | null {
+  let best: { request: ClientToDoRequest; booking: ClientToDoBooking } | null = null;
+  for (const request of input.requests) {
+    if (request.myState.archivedAt) continue;
+    const booking = input.jobs.get(request.id);
+    if (!booking || booking.status !== "CONFIRMED" || booking.professionalAccountDeleted) continue;
+    if (appointmentMoment(booking.scheduledAt, booking.scheduledEndAt, booking.onTheWayAt, now).kind === "over") continue;
+    if (!best || booking.scheduledAt < best.booking.scheduledAt) best = { request, booking };
+  }
+  if (!best) return null;
+  const { request, booking } = best;
+  const when = slotText(booking.scheduledAt, booking.scheduledEndAt);
+  return {
+    guidedRequestId: request.id,
+    when: when.charAt(0).toUpperCase() + when.slice(1),
+    who: `${booking.businessName} · ${request.categoryLabel}${booking.serviceMode === "ONLINE" ? " · Online" : ""}`,
+    booking,
+  };
+}

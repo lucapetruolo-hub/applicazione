@@ -1,0 +1,108 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@professionisti/database";
+import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, wallDay } from "../fixtures/preventivi";
+
+/**
+ * "Tocca a te" in cima a Le mie richieste (docs/changelog/2026-12-01-tocca-a-te-cliente.md):
+ * le cose da fare del cliente, una per richiesta, dalla più urgente; il
+ * pulsante apre la finestra giusta; "Non serve risposta" toglie la chat; il
+ * prossimo appuntamento sotto; pallino su "Richieste" nelle altre pagine.
+ */
+const prisma = new PrismaClient();
+
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name !== "telefono-italia", "Basta un progetto: telefono e computer si provano qui dentro.");
+});
+
+test.afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+const box = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "Tocca a te" });
+
+for (const [device, size] of [
+  ["telefono", PHONE],
+  ["computer", COMPUTER],
+] as const) {
+  test(`cliente: Tocca a te con le cose da fare e il prossimo appuntamento (${device})`, async ({ browser }) => {
+    const client = await createClient(prisma, "Laura");
+    const proA = await createProfessional(prisma, `Tocca A ${device}`);
+    const proB = await createProfessional(prisma, `Tocca B ${device}`);
+    const proC = await createProfessional(prisma, `Tocca C ${device}`);
+
+    // Due preventivi da guardare.
+    await createRequestWithQuotes(prisma, client.id, [proA.id, proB.id], { start: wallDay(5, "10:00"), description: "Scarico del bagno lento" });
+    // Lavoro di ieri da confermare.
+    const done = await createRequestWithQuotes(prisma, client.id, [proB.id], { start: wallDay(-1, "09:00"), end: wallDay(-1, "11:00"), description: "Rubinetto della cucina" });
+    expect((await acceptQuote(client.id, done.quotes[0]!.id)).ok).toBe(true);
+    // Lavoro fissato con una nuova data proposta dal professionista.
+    const moved = await createRequestWithQuotes(prisma, client.id, [proA.id], { start: wallDay(4, "09:00"), end: wallDay(4, "11:00"), description: "Caldaia da controllare" });
+    expect((await acceptQuote(client.id, moved.quotes[0]!.id)).ok).toBe(true);
+    await prisma.quote.update({ where: { id: moved.quotes[0]!.id }, data: { clientProposedDate: wallDay(6, "15:00"), clientProposedEndDate: wallDay(6, "17:00") } });
+    await prisma.booking.updateMany({ where: { quoteId: moved.quotes[0]!.id }, data: { rescheduleRequestedAt: new Date(), rescheduleProposedBy: "PROFESSIONAL", rescheduleRounds: 1 } });
+    // Appuntamento tra due giorni: il prossimo.
+    const next = await createRequestWithQuotes(prisma, client.id, [proC.id], { start: wallDay(2, "14:00"), end: wallDay(2, "15:00"), description: "Lavandino da montare" });
+    expect((await acceptQuote(client.id, next.quotes[0]!.id)).ok).toBe(true);
+    // Un professionista ha scritto e aspetta una risposta.
+    const chat = await createRequestWithQuotes(prisma, client.id, [], { start: wallDay(7, "10:00"), description: "Doccia che gocciola" });
+    await prisma.lead.create({ data: { guidedRequestId: chat.request.id, professionalProfileId: proC.id, priceEurCents: 0 } });
+    await prisma.conversationEvent.create({ data: { guidedRequestId: chat.request.id, professionalProfileId: proC.id, actor: "PROFESSIONAL", message: "A che piano abita?", automatic: false } });
+
+    const page = await pageAsClient(browser, client.id, size);
+    await page.goto("/le-mie-richieste");
+    const todo = box(page);
+    await expect(todo.getByRole("heading", { name: "Tocca a te" })).toBeVisible();
+    await expect(todo.getByLabel("4 da fare")).toBeVisible();
+    // Dalla più urgente: nuova data, preventivi, lavoro da confermare, messaggio.
+    const rows = todo.locator(".today-item");
+    await expect(rows.nth(0)).toContainText("Nuova data proposta");
+    await expect(rows.nth(1)).toContainText("2 preventivi");
+    await expect(rows.nth(2)).toContainText("Lavoro da confermare");
+    await expect(rows.nth(3)).toContainText("Messaggio");
+    if (device === "telefono") {
+      await expect(rows.nth(3)).toBeHidden();
+      await todo.getByRole("button", { name: "Mostra l'altra" }).click();
+    }
+    await expect(rows.nth(3)).toBeVisible();
+    await expect(todo).toContainText("Prossimo appuntamento");
+    await expect(todo).toContainText(`Tocca C ${device}`);
+    // Un solo numero rosso: "Da rispondere" mostra il suo numero come le altre schede.
+    await expect(page.getByRole("button", { name: /^Da rispondere\s*1$/ })).toBeVisible();
+    await page.screenshot({ path: `test-results/tocca-a-te-${device}.png`, fullPage: true });
+
+    const axe = await new AxeBuilder({ page }).include(".today-list").analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+
+    // "Non serve risposta": la chat esce da Tocca a te.
+    await todo.getByRole("button", { name: "Non serve risposta" }).click();
+    await expect(todo.getByLabel("3 da fare")).toBeVisible();
+
+    // "Lavoro terminato" apre subito la conferma nella scheda.
+    await todo.getByRole("link", { name: /Lavoro terminato/ }).click();
+    await expect(page.getByRole("dialog", { name: "Lavoro terminato" })).toBeVisible();
+    await page.screenshot({ path: `test-results/tocca-a-te-${device}-terminato.png` });
+    await page.keyboard.press("Escape");
+
+    // Nelle altre pagine il pallino su "Le mie richieste".
+    await page.goto("/professionisti-salvati");
+    await expect(page.locator(".acct-nav-dot").first()).toBeAttached();
+    await page.context().close();
+  });
+}
+
+test("cliente: niente da fare, una riga verde e il prossimo appuntamento", async ({ browser }) => {
+  const client = await createClient(prisma, "Paola");
+  const pro = await createProfessional(prisma, "Tocca Niente");
+  // Giorni diversi: lo stesso professionista non può avere due lavori alla stessa ora.
+  for (const [days, description] of [[3, "Tapparella bloccata"], [4, "Presa da cambiare"]] as const) {
+    const job = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallDay(days, "09:00"), end: wallDay(days, "10:00"), description });
+    expect((await acceptQuote(client.id, job.quotes[0]!.id)).ok).toBe(true);
+  }
+  const page = await pageAsClient(browser, client.id, PHONE);
+  await page.goto("/le-mie-richieste");
+  await expect(page.getByText("Niente da fare per ora")).toBeVisible();
+  await expect(page.getByText("Prossimo appuntamento")).toBeVisible();
+  await page.screenshot({ path: "test-results/tocca-a-te-niente.png", fullPage: true });
+  await page.context().close();
+});
