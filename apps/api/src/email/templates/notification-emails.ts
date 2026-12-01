@@ -2,7 +2,8 @@ import {
   PAST_DUE_GRACE_DAYS,
   AGENDA_LOOKAHEAD_DAYS,
   CONTENT_REPORT_TARGET_LABEL,
-  JOB_ISSUE_APPEAL_DAYS,
+  JOB_ISSUE_SANCTION_WINDOW_DAYS,
+  jobIssueSanctionNotice,
   JOB_ISSUE_INFO_HOURS,
   JOB_ISSUE_LABEL,
   JOB_ISSUE_PRO_REPLY_HOURS,
@@ -302,6 +303,19 @@ function subscriptionManageNote(payload: Payload): string[] {
   return payload.endsAt !== undefined
     ? ["Hai annullato il rinnovo: puoi riattivarlo quando vuoi dalla pagina Abbonamento."]
     : ["Puoi cambiare la carta o annullare quando vuoi dalla pagina Abbonamento: resta attivo fino alla scadenza."];
+}
+
+/**
+ * Dopo un ricorso accolto la misura si riconta senza quella segnalazione
+ * (docs/changelog/2026-12-01-avviso-misure-e-ricorso.md): se ne restano
+ * altre accolte, il profilo può avere ancora una conseguenza più leggera.
+ */
+function appealSanctionLine(payload: Record<string, unknown>): string {
+  const now = payload.sanctionNow as JobIssueSanction | undefined;
+  const until = str(payload.sanctionNowUntil);
+  if (now === "DEMOTED" && until) return `Restano altre segnalazioni accolte negli ultimi ${JOB_ISSUE_SANCTION_WINDOW_DAYS} giorni: il profilo resta più in basso nella ricerca fino al ${formatDay(until)}, ma puoi ricevere richieste.`;
+  if (now === "BLOCKED" && until) return `Restano altre segnalazioni accolte negli ultimi ${JOB_ISSUE_SANCTION_WINDOW_DAYS} giorni: niente nuove richieste fino al ${formatDay(until)}.`;
+  return "Sul tuo profilo non c'è più nessuna conseguenza.";
 }
 
 const NOT_BINDING = "Anche dopo la nostra decisione puoi andare da un ente di mediazione o dal giudice.";
@@ -1257,7 +1271,7 @@ const BUILDERS: Record<string, Builder> = {
         client
           ? `Il professionista ha chiesto di cambiare la decisione sul lavoro per **${job(ctx)}**. Un'altra persona del nostro team gli ha dato ragione: la tua segnalazione ora non è più accolta.`
           : accepted
-            ? `Hai chiesto di cambiare la decisione sul lavoro per **${job(ctx)}**: ti abbiamo dato ragione. La segnalazione non è più accolta e sul tuo profilo non c'è più nessuna conseguenza.`
+            ? `Hai chiesto di cambiare la decisione sul lavoro per **${job(ctx)}**: ti abbiamo dato ragione. La segnalazione non è più accolta. ${appealSanctionLine(payload)}`
             : `Abbiamo rivisto la decisione sulla segnalazione per **${job(ctx)}**: resta com'era.`,
         ...(note ? [`**Motivazione:** ${note}`] : []),
         NOT_BINDING,
@@ -1265,24 +1279,32 @@ const BUILDERS: Record<string, Builder> = {
       cta: client ? clientRequests() : proRequests(),
     };
   },
+  // Avviso con fatti, regola, durata e vie per contestare (DSA art. 17, P2B
+  // art. 4: docs/changelog/2026-12-01-avviso-misure-e-ricorso.md).
   JOB_ISSUE_SANCTION: (payload, ctx) => {
-    const sanction = payload.sanction as JobIssueSanction | undefined;
+    const sanction = (payload.sanction as JobIssueSanction | undefined) ?? "WARNING";
     const until = str(payload.until);
+    const count = typeof payload.count === "number" ? payload.count : 1;
+    const issueType = str(payload.issueType);
+    const notice = jobIssueSanctionNotice({
+      sanction,
+      count,
+      issueType: issueType === "NO_SHOW" || issueType === "BAD_WORK" ? issueType : null,
+    });
     return {
       kind: "account",
       tone: "urgent",
       subject: "Una segnalazione accolta ha una conseguenza sul tuo profilo",
       greeting: ctx.name,
       title: "Conseguenza sul tuo profilo",
-      paragraphs: [
-        "Abbiamo accolto una segnalazione su un tuo lavoro. Per questo, sul tuo profilo succede questo:",
-      ],
+      paragraphs: [notice.why],
       details: [
-        ...(sanction ? [{ label: "Conseguenza", value: JOB_ISSUE_SANCTION_LABEL[sanction] }] : []),
+        ...(str(payload.bookingId) ? proJobDetails({ ...ctx, when: null }) : []),
+        { label: "Conseguenza", value: JOB_ISSUE_SANCTION_LABEL[sanction] },
         ...(until ? [{ label: "Fino al", value: formatDay(until) }] : []),
       ],
-      cta: proRequests("Vedi i dettagli"),
-      after: [`Puoi chiedere di rivedere la decisione entro ${JOB_ISSUE_APPEAL_DAYS} giorni. La guarderà un'altra persona del nostro team.`],
+      cta: proRequests("Apri il lavoro"),
+      after: [...(notice.next ? [notice.next] : []), notice.appeal],
     };
   },
 

@@ -160,7 +160,13 @@ export function notificationDeepLink(type: string, payload: unknown): string | n
   // Decisione su una segnalazione (docs/CHANGELOG.md §164): arriva a
   // entrambe le parti, il lato è nel payload come per i promemoria.
   // Anche le notifiche delle controversie (§167): senza `audience` sono del professionista.
-  if (type === "JOB_ISSUE_SANCTION" || type === "ONLINE_LIMIT_LIFTED") return "/dashboard/richieste";
+  // La misura porta al lavoro, dove c'è il ricorso (docs/changelog/2026-12-01-avviso-misure-e-ricorso.md);
+  // gli avvisi vecchi senza lavoro vanno alle richieste.
+  if (type === "JOB_ISSUE_SANCTION") {
+    const guidedRequestId = getPayloadValue(payload, "guidedRequestId");
+    return guidedRequestId ? `/dashboard/richieste?open=${guidedRequestId}` : "/dashboard/richieste";
+  }
+  if (type === "ONLINE_LIMIT_LIFTED") return "/dashboard/richieste";
   // Pagamenti online dei lavori (§168).
   // Pagamenti online: la loro scheda (docs/changelog/2026-10-28-fisco-e-pagamenti-schede.md).
   if (type === "JOB_PAYOUT_ACCOUNT_NEEDED" || type === "JOB_PAYOUT_FAILED" || type === "PAYOUT_IBAN_MISMATCH" || type === "PAYOUT_IBAN_MATCHED") return "/dashboard/fiscale/pagamenti";

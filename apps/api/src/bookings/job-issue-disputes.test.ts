@@ -6,7 +6,9 @@ import {
   jobIssueCanEscalate,
   jobIssueReviewPhase,
   jobIssueOutcomeText,
+  jobIssueSanctionAfterAppeal,
   jobIssueSanctionFor,
+  jobIssueSanctionNotice,
   professionalRestrictions,
   reportJobIssueSchema,
 } from "@professionisti/shared";
@@ -104,5 +106,44 @@ describe("prove minime ed esito standard (§167)", () => {
     const direct = jobIssueOutcomeText({ type: "BAD_WORK", decision: "UPHELD", note: "Difetti.", audience: "client" });
     expect(online).toContain("ti ridiamo");
     expect(direct).not.toContain("ti ridiamo");
+  });
+});
+
+describe("avviso della misura e riconteggio dopo un ricorso (docs/changelog/2026-12-01-avviso-misure-e-ricorso.md)", () => {
+  it("l'avviso dice perché, che è automatica, la regola, cosa succede dopo e tutte le vie per contestare", () => {
+    const warning = jobIssueSanctionNotice({ sanction: "WARNING", count: 1, issueType: "NO_SHOW" });
+    expect(warning.why).toContain("1ª segnalazione accolta negli ultimi 30 giorni");
+    expect(warning.why).toContain("non si è presentato");
+    expect(warning.why).toContain("in automatico");
+    expect(warning.why).toContain("punto 6 dei Termini");
+    expect(warning.next).toContain("scende nella ricerca");
+    expect(warning.appeal).toContain("entro 30 giorni");
+    expect(warning.appeal).toContain("Contatti");
+    expect(warning.appeal).toContain("giudice");
+    expect(jobIssueSanctionNotice({ sanction: "DEMOTED", count: 2 }).next).toContain("non ricevi nuove richieste");
+    expect(jobIssueSanctionNotice({ sanction: "BLOCKED", count: 3 }).next).toBeNull();
+  });
+  const now = new Date("2026-12-01T10:00:00Z");
+  const ago = (days: number) => new Date(now.getTime() - days * DAY);
+  it("annullata una segnalazione precedente, da bloccato si torna solo più in basso, con la stessa scadenza", () => {
+    // Accolte 10, 5 e 2 giorni fa: alla terza era bloccato fino a 12 giorni da oggi.
+    // Annullata quella di 10 giorni fa, restano due: profilo più in basso, stessa scadenza.
+    const result = jobIssueSanctionAfterAppeal([ago(5), ago(2)], now);
+    expect(result.sanction).toBe("DEMOTED");
+    expect(result.until).toEqual(new Date(ago(2).getTime() + 14 * DAY));
+  });
+  it("annullata l'ultima, conta quella prima e la sua scadenza, mai più lunga", () => {
+    const result = jobIssueSanctionAfterAppeal([ago(10), ago(5)], now);
+    expect(result).toEqual({ sanction: "DEMOTED", until: new Date(ago(5).getTime() + 14 * DAY) });
+  });
+  it("con una sola accolta resta solo l'avvertimento, senza nessuna conseguenza in corso", () => {
+    expect(jobIssueSanctionAfterAppeal([ago(3)], now)).toEqual({ sanction: "WARNING", until: null });
+    expect(jobIssueSanctionAfterAppeal([], now)).toEqual({ sanction: null, until: null });
+  });
+  it("una misura già scaduta non torna", () => {
+    expect(jobIssueSanctionAfterAppeal([ago(25), ago(20)], now)).toEqual({ sanction: null, until: null });
+  });
+  it("le accolte più vecchie di 30 giorni rispetto all'ultima non contano", () => {
+    expect(jobIssueSanctionAfterAppeal([ago(40), ago(2)], now)).toEqual({ sanction: "WARNING", until: null });
   });
 });
