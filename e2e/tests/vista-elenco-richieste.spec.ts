@@ -251,11 +251,21 @@ for (const [device, size] of [
       await page.screenshot({ path: `test-results/vista-elenco-${device}-larghezze.png` });
       await page.reload();
       await expect(group(page, "Fissati").getByRole("separator", { name: "Larghezza di Cliente" })).toHaveAttribute("aria-valuenow", String(dragged));
+      // Le colonne stanno anche sull'account: su un altro computer (browser vuoto) si ritrovano uguali.
+      const savedLayout = async () => (await prisma.user.findUniqueOrThrow({ where: { id: proUserId } })).requestListLayout as { order?: string[]; shown?: Record<string, boolean> } | null;
+      await expect.poll(async () => (await savedLayout())?.order?.indexOf("prezzo") ?? 99).toBeLessThan((await savedLayout())?.order?.indexOf("documenti") ?? -1);
+      await expect.poll(async () => (await savedLayout())?.shown?.note).toBe(true);
+      await page.evaluate(() => ["richieste-colonne", "richieste-colonne-ordine", "richieste-colonne-larghezze"].forEach((key) => localStorage.removeItem(key)));
+      await page.reload();
+      await expect(group(page, "Fissati").getByRole("columnheader", { name: "Note" })).toBeVisible();
+      await expect(group(page, "Fissati").getByRole("separator", { name: "Larghezza di Cliente" })).toHaveAttribute("aria-valuenow", String(dragged));
+      expect((await headers()).indexOf("Prezzo")).toBeLessThan((await headers()).indexOf("Documenti"));
       await page.getByRole("button", { name: "Colonne" }).click();
       await page.getByRole("group", { name: "Colonne da mostrare" }).getByRole("button", { name: "Ripristina" }).click();
       await page.keyboard.press("Escape");
       await expect(group(page, "Fissati").getByRole("columnheader", { name: "Note" })).toHaveCount(0);
       expect(await page.evaluate(() => [localStorage.getItem("richieste-colonne-larghezze"), localStorage.getItem("richieste-colonne-ordine")])).toEqual([null, null]);
+      await expect.poll(savedLayout).toBeNull();
       expect((await headers()).indexOf("Prezzo")).toBeGreaterThan((await headers()).indexOf("Documenti"));
     }
     await page.context().close();

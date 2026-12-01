@@ -2,10 +2,12 @@
 
 import type { RequestNews } from "@/lib/requestNewsLabel";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { formatAppointmentDate, wallClockNow, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
+import { formatAppointmentDate, wallClockNow, type ProfessionalBooking, type ProfessionalLead, type RequestListLayout } from "@professionisti/shared";
 import { Icon, type IconName } from "@professionisti/ui";
 import { REQUEST_STAGE_STYLE, type RequestStage } from "@/lib/requestStage";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { useAuth } from "@/lib/AuthContext";
+import { apiClient } from "@/lib/apiClient";
 import { LIST_GROUPS, isToClose, listCsv, listRow, sortRows, type ColumnSort, type CsvColumn, type ListGroupKey, type ListRow, type SortColumn } from "./requestListModel";
 import { DocumentsMenu } from "@/components/DocumentsMenu";
 import { downloadTextFile } from "@/components/admin/adminUi";
@@ -223,15 +225,10 @@ const DEFAULT_COLUMNS: Record<OptionalColumn, boolean> = {
 };
 const COLUMNS_STORAGE_KEY = "richieste-colonne";
 
-function readColumns(): Record<OptionalColumn, boolean> {
-  try {
-    const saved = typeof window !== "undefined" ? window.localStorage.getItem(COLUMNS_STORAGE_KEY) : null;
-    if (!saved) return DEFAULT_COLUMNS;
-    const parsed = JSON.parse(saved) as Partial<Record<OptionalColumn, unknown>>;
-    return Object.fromEntries(OPTIONAL_COLUMNS.map((key) => [key, typeof parsed[key] === "boolean" ? parsed[key] : DEFAULT_COLUMNS[key]])) as Record<OptionalColumn, boolean>;
-  } catch {
-    return DEFAULT_COLUMNS;
-  }
+function parseColumns(saved: unknown): Record<OptionalColumn, boolean> {
+  if (!saved || typeof saved !== "object") return DEFAULT_COLUMNS;
+  const parsed = saved as Partial<Record<OptionalColumn, unknown>>;
+  return Object.fromEntries(OPTIONAL_COLUMNS.map((key) => [key, typeof parsed[key] === "boolean" ? parsed[key] : DEFAULT_COLUMNS[key]])) as Record<OptionalColumn, boolean>;
 }
 
 /**
@@ -239,7 +236,9 @@ function readColumns(): Record<OptionalColumn, boolean> {
  * docs/changelog/2026-12-01-colonne-ordine-larghezza.md): Cliente resta la
  * prima, le altre si spostano con le frecce del menu "Colonne"; le larghezze
  * sono pesi come in `COLUMNS`, cambiati trascinando il bordo dell'intestazione.
- * Ricordati su questo computer; "Ripristina" torna a tutto di serie.
+ * Salvate sull'account, così sono uguali su ogni computer, e anche nel browser
+ * come riserva (docs/changelog/2026-12-01-colonne-sul-conto.md);
+ * "Ripristina" torna a tutto di serie.
  */
 type MovableColumn = Exclude<ColumnKey, "cliente">;
 const DEFAULT_ORDER: MovableColumn[] = COLUMNS.map((column) => column.key).filter((key): key is MovableColumn => key !== "cliente");
@@ -248,6 +247,8 @@ const WIDTHS_STORAGE_KEY = "richieste-colonne-larghezze";
 /** Una colonna non scende sotto i 80 px trascinando (né sotto questo peso in quello che si è salvato). */
 const MIN_COLUMN_PX = 80;
 const MIN_WEIGHT = 3;
+/** Il salvataggio sull'account parte quando si smette di trascinare o di cliccare. */
+const ACCOUNT_SAVE_DELAY_MS = 700;
 
 function readStored(key: string): unknown {
   try {
@@ -263,27 +264,51 @@ function writeStored(key: string, value: unknown) {
     if (value === null) window.localStorage.removeItem(key);
     else window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Senza memoria del browser la scelta vale finché la pagina resta aperta.
+    // Senza memoria del browser la scelta resta sull'account o vale finché la pagina resta aperta.
   }
 }
 
 /** L'ordine salvato, con in fondo le colonne nuove che non conosceva e senza quelle tolte. */
-function readOrder(): MovableColumn[] {
-  const saved = readStored(ORDER_STORAGE_KEY);
+function parseOrder(saved: unknown): MovableColumn[] {
   if (!Array.isArray(saved)) return DEFAULT_ORDER;
   const known = saved.filter((key): key is MovableColumn => typeof key === "string" && (DEFAULT_ORDER as string[]).includes(key));
   const unique = [...new Set(known)];
   return [...unique, ...DEFAULT_ORDER.filter((key) => !unique.includes(key))];
 }
 
-function readWidths(): Partial<Record<ColumnKey, number>> {
-  const saved = readStored(WIDTHS_STORAGE_KEY);
+function parseWidths(saved: unknown): Partial<Record<ColumnKey, number>> {
   if (!saved || typeof saved !== "object") return {};
   return Object.fromEntries(
     Object.entries(saved as Record<string, unknown>).filter(
       ([key, value]) => COLUMNS.some((column) => column.key === key) && typeof value === "number" && Number.isFinite(value) && value >= MIN_WEIGHT && value <= 200,
     ),
   ) as Partial<Record<ColumnKey, number>>;
+}
+
+type Layout = { shown: Record<OptionalColumn, boolean>; order: MovableColumn[]; widths: Partial<Record<ColumnKey, number>> };
+const DEFAULT_LAYOUT: Layout = { shown: DEFAULT_COLUMNS, order: DEFAULT_ORDER, widths: {} };
+
+function parseLayout(saved: { shown?: unknown; order?: unknown; widths?: unknown }): Layout {
+  return { shown: parseColumns(saved.shown), order: parseOrder(saved.order), widths: parseWidths(saved.widths) };
+}
+
+function readLocalLayout(): Layout {
+  return parseLayout({ shown: readStored(COLUMNS_STORAGE_KEY), order: readStored(ORDER_STORAGE_KEY), widths: readStored(WIDTHS_STORAGE_KEY) });
+}
+
+function isDefaultLayout(layout: Layout): boolean {
+  return JSON.stringify(layout) === JSON.stringify(DEFAULT_LAYOUT);
+}
+
+function writeLocalLayout(layout: Layout) {
+  const plain = isDefaultLayout(layout);
+  writeStored(COLUMNS_STORAGE_KEY, plain ? null : layout.shown);
+  writeStored(ORDER_STORAGE_KEY, plain ? null : layout.order);
+  writeStored(WIDTHS_STORAGE_KEY, plain || Object.keys(layout.widths).length === 0 ? null : layout.widths);
+}
+
+function accountLayout(layout: Layout): RequestListLayout | null {
+  return isDefaultLayout(layout) ? null : { shown: layout.shown, order: layout.order, widths: layout.widths };
 }
 
 export function RequestListView({
@@ -309,9 +334,32 @@ export function RequestListView({
   const wide = useMediaQuery("(min-width: 801px)");
   const [toggled, setToggled] = useState<Partial<Record<ListGroupKey, boolean>>>({});
   const [sort, setSort] = useState<ColumnSort>(null);
-  const [shownColumns, setShownColumns] = useState(readColumns);
-  const [order, setOrder] = useState(readOrder);
-  const [widths, setWidths] = useState(readWidths);
+  const [layout, setLayout] = useState(readLocalLayout);
+  const { shown: shownColumns, order, widths } = layout;
+  const { user, token } = useAuth();
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Le colonne salvate sull'account vincono su quelle del browser; se l'account non ne ha ancora,
+  // ci va la scelta fatta prima su questo computer (docs/changelog/2026-12-01-colonne-sul-conto.md).
+  const savedOnAccount = user ? JSON.stringify(user.requestListLayout ?? null) : undefined;
+  const [appliedFromAccount, setAppliedFromAccount] = useState<string | undefined>(undefined);
+  if (savedOnAccount !== undefined && savedOnAccount !== appliedFromAccount) {
+    setAppliedFromAccount(savedOnAccount);
+    const saved = JSON.parse(savedOnAccount) as RequestListLayout | null;
+    if (saved) setLayout(parseLayout(saved));
+  }
+  useEffect(() => {
+    if (savedOnAccount === undefined || !token) return;
+    const saved = JSON.parse(savedOnAccount) as RequestListLayout | null;
+    if (saved) {
+      writeLocalLayout(parseLayout(saved));
+      return;
+    }
+    const local = accountLayout(readLocalLayout());
+    if (local) apiClient.updatePreferences(token, { requestListLayout: local }).catch(() => {});
+  }, [savedOnAccount, token]);
+  useEffect(() => () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+  }, []);
   // Tante righe: per gruppo le prime 10 da telefono e 20 da computer, poi "Mostra altri".
   const [extra, setExtra] = useState<Partial<Record<ListGroupKey, number>>>({});
   const pageSize = wide ? 20 : 10;
@@ -329,43 +377,39 @@ export function RequestListView({
     setSort((current) => (current?.column !== column ? { column, descending: first } : current.descending === first ? { column, descending: !first } : null));
   }
 
+  /** Cambia le colonne: subito su questo computer, poco dopo sull'account. */
+  function changeLayout(next: Layout) {
+    setLayout(next);
+    writeLocalLayout(next);
+    if (!token) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      apiClient.updatePreferences(token, { requestListLayout: accountLayout(next) }).catch(() => {});
+    }, ACCOUNT_SAVE_DELAY_MS);
+  }
+
   function moveColumn(key: MovableColumn, step: -1 | 1) {
-    setOrder((current) => {
-      const from = current.indexOf(key);
-      const to = from + step;
-      if (from < 0 || to < 0 || to >= current.length) return current;
-      const next = [...current];
-      [next[from], next[to]] = [next[to]!, next[from]!];
-      writeStored(ORDER_STORAGE_KEY, next);
-      return next;
-    });
+    const from = order.indexOf(key);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= order.length) return;
+    const next = [...order];
+    [next[from], next[to]] = [next[to]!, next[from]!];
+    changeLayout({ ...layout, order: next });
   }
 
   /** Nuovi pesi di due colonne vicine (il trascinamento sposta il confine, il totale resta). */
   function resizeColumns(next: Partial<Record<ColumnKey, number>>) {
-    setWidths((current) => {
-      const merged = { ...current, ...next };
-      writeStored(WIDTHS_STORAGE_KEY, merged);
-      return merged;
-    });
+    changeLayout({ ...layout, widths: { ...widths, ...next } });
   }
 
   /** Doppio clic sul bordo: la colonna torna alla sua misura. */
   function resetWidth(key: ColumnKey) {
-    setWidths((current) => {
-      const { [key]: _removed, ...rest } = current;
-      writeStored(WIDTHS_STORAGE_KEY, Object.keys(rest).length > 0 ? rest : null);
-      return rest;
-    });
+    const { [key]: _removed, ...rest } = widths;
+    changeLayout({ ...layout, widths: rest });
   }
 
   function resetLayout() {
-    setShownColumns(DEFAULT_COLUMNS);
-    setOrder(DEFAULT_ORDER);
-    setWidths({});
-    writeStored(COLUMNS_STORAGE_KEY, null);
-    writeStored(ORDER_STORAGE_KEY, null);
-    writeStored(WIDTHS_STORAGE_KEY, null);
+    changeLayout(DEFAULT_LAYOUT);
     setSort(null);
   }
 
@@ -377,18 +421,11 @@ export function RequestListView({
   }
 
   function toggleColumn(key: OptionalColumn) {
-    setShownColumns((current) => {
-      const next = { ...current, [key]: !current[key] };
-      try {
-        window.localStorage.setItem(COLUMNS_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Senza memoria del browser la scelta vale finché la pagina resta aperta.
-      }
-      // Una colonna nascosta non resta a ordinare l'elenco.
-      const hidden = COLUMNS.find((column) => column.key === key)?.sort;
-      if (!next[key] && hidden) setSort((s) => (s?.column === hidden ? null : s));
-      return next;
-    });
+    const next = { ...shownColumns, [key]: !shownColumns[key] };
+    changeLayout({ ...layout, shown: next });
+    // Una colonna nascosta non resta a ordinare l'elenco.
+    const hidden = COLUMNS.find((column) => column.key === key)?.sort;
+    if (!next[key] && hidden) setSort((s) => (s?.column === hidden ? null : s));
   }
 
   return (

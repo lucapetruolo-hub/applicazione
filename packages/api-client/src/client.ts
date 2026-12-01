@@ -106,6 +106,7 @@ import type {
   TimelineUpdateInput,
   UpdateAccountInput,
   UpdatePreferencesInput,
+  RequestListLayout,
   UpdateBookingMeetingLinkInput,
   UpdateBookingNoteInput,
   UpdateEngagementRadiusInput,
@@ -1027,6 +1028,8 @@ export type CurrentUser = {
   signupEntityType: ProfessionalEntityTypeValue | null;
   /** Menu laterale ridotto a icone scelto dalla persona; null = decide lo schermo (docs/CHANGELOG.md §334). */
   sidebarCollapsed?: boolean | null;
+  /** Colonne dell'Elenco di "Richieste e lavori"; null = di serie (docs/changelog/2026-12-01-colonne-sul-conto.md). */
+  requestListLayout?: RequestListLayout | null;
 };
 
 /** Recensione scritta dal cliente a un professionista, vista dal cliente stesso. */
@@ -1744,7 +1747,7 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       }),
 
     updatePreferences: (token: string, input: UpdatePreferencesInput) =>
-      request<{ sidebarCollapsed: boolean | null }>("/auth/me/preferences", {
+      request<{ sidebarCollapsed: boolean | null; requestListLayout: RequestListLayout | null }>("/auth/me/preferences", {
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify(input),

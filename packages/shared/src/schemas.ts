@@ -280,12 +280,29 @@ export const updateAccountSchema = z.object({
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
 
 /**
+ * Colonne dell'Elenco di "Richieste e lavori" salvate sull'account, così sono
+ * uguali su ogni computer (Luca, 01/12/2026,
+ * docs/changelog/2026-12-01-colonne-sul-conto.md): quali si vedono, in che
+ * ordine e con che larghezza (pesi, non pixel). `null` = tutto di serie.
+ * Le chiavi sconosciute le scarta il sito alla lettura.
+ */
+const layoutKey = z.string().min(1).max(30).regex(/^[a-z]+$/);
+export const requestListLayoutSchema = z.object({
+  shown: z.record(layoutKey, z.boolean()).refine((value) => Object.keys(value).length <= 30).optional(),
+  order: z.array(layoutKey).max(30).optional(),
+  widths: z.record(layoutKey, z.number().min(3).max(200)).refine((value) => Object.keys(value).length <= 30).optional(),
+});
+export type RequestListLayout = z.infer<typeof requestListLayoutSchema>;
+
+/**
  * Preferenze dell'interfaccia salvate sull'account (docs/CHANGELOG.md §334):
  * menu laterale ridotto a icone, `null` = decide la larghezza dello schermo.
  */
 export const updatePreferencesSchema = z.object({
-  sidebarCollapsed: z.boolean().nullable(),
+  sidebarCollapsed: z.boolean().nullable().optional(),
+  requestListLayout: requestListLayoutSchema.nullable().optional(),
 });
+
 export type UpdatePreferencesInput = z.infer<typeof updatePreferencesSchema>;
 
 /**
