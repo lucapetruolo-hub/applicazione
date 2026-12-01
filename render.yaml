@@ -29,7 +29,7 @@ services:
     # Non impostare NODE_VERSION nella dashboard: avrebbe la precedenza su
     # .nvmrc e l'API resterebbe su una versione vecchia.
     plan: starter
-    branch: claude/professionisti-platform-architecture-xr9gmn
+    branch: main
     healthCheckPath: /health
     # Monorepo pnpm: root directory = radice del repo (workspace manifest,
     # lockfile e packages condivisi devono restare raggiungibili), build e
