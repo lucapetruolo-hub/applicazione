@@ -66,9 +66,9 @@ function invoice(file: string, base: Omit<PlatformInvoiceView, "issuer" | "recip
 
 // Ottobre 2026: tre pagamenti online (7% + IVA ciascuno, arrotondato al centesimo sul lordo).
 const octoberLines: PlatformInvoiceLine[] = [
-  { description: "Trattenuta sull'acconto", detail: "su 40,00 € pagati online", group: "Idraulico, perdita sotto il lavello (Anna B.)", taxableEurCents: 280 },
-  { description: "Trattenuta sul saldo", detail: "su 160,00 € pagati online", group: "Idraulico, perdita sotto il lavello (Anna B.)", taxableEurCents: 1120 },
-  { description: "Trattenuta sul pagamento", detail: "su 300,00 € pagati online", group: "Idraulico, sostituzione rubinetti (Luca V.)", taxableEurCents: 2100 },
+  { description: "Trattenuta sull'acconto", detail: "su 40,00 € pagati online il 05/10/2026", group: "Idraulico, perdita sotto il lavello (Anna B.)", taxableEurCents: 280 },
+  { description: "Trattenuta sul saldo", detail: "su 160,00 € pagati online il 09/10/2026", group: "Idraulico, perdita sotto il lavello (Anna B.)", taxableEurCents: 1120 },
+  { description: "Trattenuta sul pagamento", detail: "su 300,00 € pagati online il 21/10/2026", group: "Idraulico, sostituzione rubinetti (Luca V.)", taxableEurCents: 2100 },
 ];
 
 const invoices: Invoice[] = [
@@ -79,7 +79,7 @@ const invoices: Invoice[] = [
   ),
   invoice(
     "02-nota-di-credito-trattenute-COM",
-    { number: "COM/2026/0002", source: "JOB_FEES", creditNote: true, periodMonth: "2026-11", issuedAt: "2026-11-30T12:00:00Z", totalEurCents: 342, lines: [{ description: "Trattenuta restituita: acconto rimborsato al cliente", detail: "su 40,00 € rimborsati", group: "Idraulico, perdita sotto il lavello (Anna B.)", taxableEurCents: 280 }], relatedNumber: "COM/2026/0001", vatRecoverable: true, onlinePaidEurCents: 0 },
+    { number: "COM/2026/0002", source: "JOB_FEES", creditNote: true, periodMonth: "2026-11", issuedAt: "2026-11-30T12:00:00Z", totalEurCents: 342, lines: [{ description: "Trattenuta restituita: acconto rimborsato al cliente", detail: "il 12/11/2026", group: "Idraulico, perdita sotto il lavello (Anna B.)", taxableEurCents: 280 }], relatedNumber: "COM/2026/0001", vatRecoverable: true, onlinePaidEurCents: 0 },
     { xmlType: "TD04", payment: "MP22", related: { number: "COM/2026/0001", date: "2026-10-31" }, causale: ["Nota di credito: trattenuta restituita per un rimborso al cliente."] },
   ),
   invoice(

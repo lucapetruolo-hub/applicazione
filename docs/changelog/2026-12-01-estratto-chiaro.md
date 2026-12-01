@@ -52,3 +52,11 @@ PDF di esempio rigenerati e riletti.
 - nota di credito: "Rimborso dell'abbonamento." al posto di "Rimborso:
   abbonamento." (`CREDIT_NOTE_LABEL`, anche nell'elenco dei documenti). La
   causale dell'XML non cambia.
+
+**Terzo giro (domanda di Luca: "vicino la trattenuta deve esserci anche la data
+del pagamento?")**: sì. Nella fattura delle trattenute ogni riga dice quando
+il cliente ha pagato ("su 40,00 € pagati online il 05/10/2026"), e una
+trattenuta restituita dice il giorno ("il 12/11/2026"). La data è quella del
+movimento (`PlatformFeeEntry.occurredAt`), la stessa dell'estratto; finisce
+anche nella descrizione della riga dell'XML, utile al commercialista per
+ritrovare ogni operazione della fattura differita del mese.

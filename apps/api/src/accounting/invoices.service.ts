@@ -423,6 +423,7 @@ export class InvoicesService {
             grossEurCents: e.grossEurCents,
             taxableEurCents: e.taxableEurCents,
             paymentEurCents: e.paymentEurCents,
+            dayLabel: romeDayLabel(e.occurredAt),
             jobLabel: booking ? `Lavoro del ${romeDayLabel(booking.scheduledAt)}${what ? ` (${what})` : ""}` : "Altri movimenti",
           };
         }),

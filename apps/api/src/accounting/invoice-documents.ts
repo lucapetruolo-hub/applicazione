@@ -237,7 +237,15 @@ export function invoiceTotals(lines: PlatformInvoiceLine[], grossEurCents: numbe
 }
 
 /** Un movimento della trattenuta con l'etichetta del suo lavoro. */
-export type FeeEntryForInvoice = { description: string; grossEurCents: number; taxableEurCents: number; paymentEurCents: number; jobLabel: string };
+export type FeeEntryForInvoice = {
+  description: string;
+  grossEurCents: number;
+  taxableEurCents: number;
+  paymentEurCents: number;
+  jobLabel: string;
+  /** Quando il cliente ha pagato (o la trattenuta è tornata): scritto accanto alla riga (docs/changelog/2026-12-01-estratto-chiaro.md). */
+  dayLabel?: string | null;
+};
 
 /**
  * Fattura delle trattenute del mese: una riga per movimento, raggruppate per
@@ -250,7 +258,12 @@ export function monthlyFeeInvoiceDraft(entries: FeeEntryForInvoice[]): { creditN
   const sign = gross < 0 ? -1 : 1;
   const lines = entries.map((e) => ({
     description: e.description,
-    detail: e.paymentEurCents > 0 ? `su ${formatEurCents(e.paymentEurCents)} pagati online` : null,
+    detail:
+      e.paymentEurCents > 0
+        ? `su ${formatEurCents(e.paymentEurCents)} pagati online${e.dayLabel ? ` il ${e.dayLabel}` : ""}`
+        : e.dayLabel
+          ? `il ${e.dayLabel}`
+          : null,
     group: e.jobLabel,
     taxableEurCents: sign * e.taxableEurCents,
   }));

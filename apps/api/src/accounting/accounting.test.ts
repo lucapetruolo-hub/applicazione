@@ -55,6 +55,12 @@ describe("fattura delle trattenute del mese", () => {
     expect(invoiceTotals(draft!.lines, draft!.grossEurCents)).toEqual({ taxableEurCents: 1400, vatEurCents: 308, roundingEurCents: 0 });
   });
 
+  it("accanto a ogni trattenuta la data del pagamento del cliente", () => {
+    const draft = monthlyFeeInvoiceDraft([{ ...hold, dayLabel: "05/10/2026" }, { ...ret, grossEurCents: -100, taxableEurCents: -82, dayLabel: "09/10/2026" }]);
+    expect(draft?.lines[0]?.detail).toMatch(/pagati online il 05\/10\/2026$/);
+    expect(draft?.lines[1]?.detail).toBe("il 09/10/2026");
+  });
+
   it("nessun documento se trattenuto e restituito si annullano", () => {
     expect(monthlyFeeInvoiceDraft([hold, ret])).toBeNull();
   });
