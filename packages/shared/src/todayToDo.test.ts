@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { bookingToClose, chatReplyMinutes, chatTurnOfProfessional, invoiceToDo, issueToDoForProfessional, median } from "./todayToDo";
+import { bookingToClose, chatReplyMinutes, chatTurnOfClient, chatTurnOfProfessional, invoiceToDo, issueToDoForProfessional, median } from "./todayToDo";
 import type { JobIssueSummary } from "./jobIssues";
 
 const at = (hour: number) => new Date(Date.UTC(2026, 10, 18, hour));
@@ -27,6 +27,19 @@ describe("chatTurnOfProfessional", () => {
   it("messaggi automatici del cliente, del sistema e nascosti non chiedono risposta", () => {
     assert.equal(chatTurnOfProfessional([ev("CLIENT", 13, { automatic: true }), ev("SYSTEM", 12), ev("CLIENT", 11, { hidden: true }), ev("PROFESSIONAL", 9)]), null);
     assert.equal(chatTurnOfProfessional([ev("CLIENT", 13, { automatic: true }), ev("CLIENT", 11)])?.count, 1);
+  });
+});
+
+describe("chatTurnOfClient", () => {
+  it("ultimo messaggio scritto dal professionista: tocca al cliente", () => {
+    assert.equal(chatTurnOfClient([ev("PROFESSIONAL", 12), ev("PROFESSIONAL", 10), ev("CLIENT", 9)])?.count, 2);
+  });
+  it("qualunque evento del cliente, anche automatico, è una risposta", () => {
+    assert.equal(chatTurnOfClient([ev("CLIENT", 12, { automatic: true }), ev("PROFESSIONAL", 10)]), null);
+  });
+  it("i passi automatici del professionista non chiedono risposta in chat", () => {
+    assert.equal(chatTurnOfClient([ev("PROFESSIONAL", 12, { automatic: true }), ev("CLIENT", 10)]), null);
+    assert.equal(chatTurnOfClient([ev("PROFESSIONAL", 12, { automatic: true }), ev("PROFESSIONAL", 11), ev("CLIENT", 10)])?.count, 1);
   });
 });
 

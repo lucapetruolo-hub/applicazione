@@ -64,7 +64,11 @@ for (const [device, size] of [
       // "Ultimo aggiornamento": l'accettazione del preventivo, con data e ora.
       await expect(page.locator(`#request-${fixed.request.id}`)).toContainText(/accettato/);
       // "Documenti": il preventivo del lavoro fissato si scarica dalla riga.
-      await page.locator(`#request-${fixed.request.id}`).getByRole("button", { name: "Documenti" }).click();
+      // Prima si porta la riga in vista: la tendina si chiude se la pagina scorre, e con
+      // "Tocca a te" in cima la riga sta più in basso (docs/changelog/2026-12-01-tocca-a-te-cliente.md).
+      const documents = page.locator(`#request-${fixed.request.id}`).getByRole("button", { name: "Documenti" });
+      await documents.scrollIntoViewIfNeeded();
+      await documents.click();
       const docs = page.getByRole("group", { name: "Documenti da scaricare" });
       await expect(docs.getByRole("button", { name: /Preventivo per/ })).toBeVisible();
       await page.screenshot({ path: `test-results/elenco-cliente-${device}-documenti.png` });
@@ -77,7 +81,9 @@ for (const [device, size] of [
     if (device === "computer") {
       // Pallino sul documento nuovo; scaricata la copia, se ne va (anche dopo aver ricaricato la pagina).
       const doneRow = page.locator(`#request-${done.request.id}`);
-      await doneRow.getByRole("button", { name: "Documenti, nuovo documento da scaricare" }).click();
+      const freshDocuments = doneRow.getByRole("button", { name: "Documenti, nuovo documento da scaricare" });
+      await freshDocuments.scrollIntoViewIfNeeded();
+      await freshDocuments.click();
       const copy = page.getByRole("group", { name: "Documenti da scaricare" }).getByRole("button", { name: /^Copia:/ });
       await expect(copy).toContainText("Nuovo");
       await page.screenshot({ path: `test-results/elenco-cliente-${device}-documento-nuovo.png` });

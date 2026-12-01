@@ -78,6 +78,7 @@ il riepilogo com'era in `CLAUDE.md` fino al 10/11/2026 è in fondo a questo file
 - [x] Email del sito con modello unico (benvenuto, preventivi, lavori, pagamenti, recupero password): testi in `apps/api/src/email/templates/`, marchio in `email-brand.ts`; partono davvero solo con Resend configurato
 - [x] Abbonamenti Stripe e boost di visibilità (codice pronto, servono le chiavi reali: skill `checklist-lancio`)
 - [x] Area account cliente, professionisti salvati, cancellazione account
+- [x] "Tocca a te" in cima a Le mie richieste: le cose da fare del cliente, una per richiesta, con il prossimo appuntamento e il pallino sul menu (`packages/shared/src/clientToDo.ts`, docs/changelog/2026-12-01-tocca-a-te-cliente.md)
 - [x] Area professionista e cliente a sezioni (`AccountShell`), preferenze di notifica
 - [x] Area admin: moderazione segnalazioni, ruoli admin, registro azioni, chat in sola lettura, bootstrap del primo admin (solo se non esiste nessun admin), verifica in due passaggi obbligatoria con codice ogni 8 ore e login admin di 7 giorni (docs/CHANGELOG.md §359)
 - [x] Smistamento delle richieste: a tutti i professionisti nel raggio, senza scadenza per rispondere (docs/CHANGELOG.md §210); richieste generali spegnibili (`GENERAL_REQUESTS_ENABLED=false` su Render) e chiuse in automatico per categoria e città (§211)

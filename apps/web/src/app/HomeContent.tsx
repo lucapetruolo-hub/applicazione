@@ -8,6 +8,7 @@ import { Section, SectionDensityProvider } from "@professionisti/ui";
 import { CategoryStoryRail, goToProblemField, useCategoryStoryRail } from "@/components/CategoryStoryRail";
 import { FadeInSection } from "@/components/FadeInSection";
 import { HomeFaq } from "@/components/HomeFaq";
+import { HomeClientToDo } from "@/components/HomeClientToDo";
 import { HomeHero } from "@/components/HomeHero";
 import { NewProfilesCarousel } from "@/components/NewProfilesCarousel";
 import { PopularJobs } from "@/components/PopularJobs";
@@ -156,6 +157,9 @@ export default function HomeContent({
         <Suspense fallback={null}>
           <ProCtaSection />
         </Suspense>
+
+        {/* Per il cliente con qualcosa in "Tocca a te": barra in basso, non sposta la pagina. */}
+        <HomeClientToDo />
       </div>
     </SectionDensityProvider>
   );

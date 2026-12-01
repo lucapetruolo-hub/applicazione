@@ -506,6 +506,7 @@ model ProfessionalProfile {
   profileViews           ProfileViewDay[]
   timelineEvents         ConversationEvent[]
   chatReplyDismissals    ChatReplyDismissal[]
+  clientChatReplyDismissals ClientChatReplyDismissal[]
   externalJobs           ExternalJob[]
   expenses               ProfessionalExpense[]
   cashbookSettings       ProfessionalCashbookSettings?
@@ -1090,6 +1091,7 @@ model GuidedRequest {
   quotes         Quote[]
   timelineEvents ConversationEvent[]
   chatReplyDismissals ChatReplyDismissal[]
+  clientChatReplyDismissals ClientChatReplyDismissal[]
   userStates     GuidedRequestUserState[]
   boardClaims    BoardClaim[]
 
@@ -1951,6 +1953,21 @@ model ChatReplyDismissal {
   @@id([guidedRequestId, professionalProfileId])
   @@index([professionalProfileId])
   @@map("chat_reply_dismissals")
+}
+
+/// "Non serve risposta" del cliente su una chat di "Tocca a te" in Le mie richieste
+/// (docs/changelog/2026-12-01-tocca-a-te-cliente.md): la chat torna se il professionista scrive di nuovo.
+model ClientChatReplyDismissal {
+  guidedRequestId       String
+  professionalProfileId String
+  dismissedAt           DateTime @default(now())
+
+  guidedRequest       GuidedRequest       @relation(fields: [guidedRequestId], references: [id], onDelete: Cascade)
+  professionalProfile ProfessionalProfile @relation(fields: [professionalProfileId], references: [id], onDelete: Cascade)
+
+  @@id([guidedRequestId, professionalProfileId])
+  @@index([professionalProfileId])
+  @@map("client_chat_reply_dismissals")
 }
 
 // ---------------------------------------------------------------------------

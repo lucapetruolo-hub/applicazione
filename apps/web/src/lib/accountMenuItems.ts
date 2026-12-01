@@ -151,6 +151,11 @@ export function isNavItemActive(item: AccountNavItem, pathname: string): boolean
  * (docs/changelog/2026-10-28-fisco-e-pagamenti-schede.md): il pallino sul
  * passo facoltativo dei pagamenti resta, decisione di Luca (§334).
  */
+/** Cosa dice il pallino a chi usa lo screen reader: il cliente ha cose da fare in "Tocca a te", il professionista un passo da completare. */
+export function navAttentionLabel(isProfessional: boolean): string {
+  return isProfessional ? "Da completare" : "Da fare";
+}
+
 export function hasNavAttention(item: AccountNavItem, attention: ReadonlySet<string>): boolean {
   for (const href of attention) if (isNavItemActive(item, href)) return true;
   return false;

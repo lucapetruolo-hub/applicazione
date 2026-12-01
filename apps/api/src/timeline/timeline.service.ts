@@ -4,11 +4,13 @@ import {
   adminCan,
   CHAT_AWAITING_DAYS,
   chatContactBlockedMessage,
+  chatTurnOfClient,
   chatTurnOfProfessional,
   ownClientRequest,
   chatContactKind,
   personalizeEventMessage,
   type ChatAwaitingReply,
+  type ClientChatToDo,
   type ChatThreadSummary,
   type ConversationEvent,
   type RealtimeEvent,
@@ -330,6 +332,89 @@ export class TimelineService {
       });
     }
     return rows.sort((a, b) => a.waitingSince.localeCompare(b.waitingSince));
+  }
+
+  /**
+   * Il contrario di `listAwaitingReplyForProfessional`, per "Tocca a te" in
+   * Le mie richieste (docs/changelog/2026-12-01-tocca-a-te-cliente.md): chat
+   * in cui il professionista ha scritto a mano e il cliente non ha ancora
+   * risposto, ultime due settimane, solo con professionisti ancora in gioco.
+   * Mai il testo del messaggio: basta chi ha scritto e quanti messaggi.
+   */
+  async listAwaitingReplyForClient(userId: string, now: Date = new Date()): Promise<ClientChatToDo[]> {
+    const since = new Date(now.getTime() - CHAT_AWAITING_DAYS * 24 * 60 * 60 * 1000);
+    const events = await this.prisma.conversationEvent.findMany({
+      where: { guidedRequest: { clientId: userId, deletedByClientAt: null }, createdAt: { gte: since } },
+      orderBy: { createdAt: "desc" },
+      select: { guidedRequestId: true, professionalProfileId: true, actor: true, automatic: true, hiddenAt: true, createdAt: true },
+      take: 1000,
+    });
+    const byThread = new Map<string, typeof events>();
+    for (const event of events) {
+      const key = `${event.guidedRequestId}|${event.professionalProfileId}`;
+      byThread.set(key, [...(byThread.get(key) ?? []), event]);
+    }
+    const waiting = new Map<string, { guidedRequestId: string; professionalProfileId: string; lastAt: Date; count: number }>();
+    for (const [key, list] of byThread) {
+      const turn = chatTurnOfClient(list.map((event) => ({ ...event, hidden: event.hiddenAt !== null })));
+      if (turn) waiting.set(key, { guidedRequestId: list[0]!.guidedRequestId, professionalProfileId: list[0]!.professionalProfileId, lastAt: turn.last.createdAt, count: turn.count });
+    }
+    if (waiting.size === 0) return [];
+
+    const requestIds = [...new Set([...waiting.values()].map((w) => w.guidedRequestId))];
+    const requests = await this.prisma.guidedRequest.findMany({
+      where: { id: { in: requestIds }, clientId: userId },
+      select: {
+        id: true,
+        closedReason: true,
+        leads: { select: { professionalProfileId: true, status: true } },
+        quotes: { select: { professionalProfileId: true, status: true, booking: { select: { status: true } } } },
+        clientChatReplyDismissals: { select: { professionalProfileId: true, dismissedAt: true } },
+      },
+    });
+    const profileIds = [...new Set([...waiting.values()].map((w) => w.professionalProfileId))];
+    const profiles = await this.prisma.professionalProfile.findMany({
+      where: { id: { in: profileIds }, deletedAt: null, user: { deletedAt: null } },
+      select: { id: true, businessName: true },
+    });
+    const nameOf = new Map(profiles.map((profile) => [profile.id, profile.businessName]));
+    const requestOf = new Map(requests.map((request) => [request.id, request]));
+
+    const rows: (ClientChatToDo & { lastAt: Date })[] = [];
+    for (const turn of waiting.values()) {
+      const request = requestOf.get(turn.guidedRequestId);
+      const businessName = nameOf.get(turn.professionalProfileId);
+      if (!request || !businessName) continue;
+      const dismissedAt = request.clientChatReplyDismissals.find((d) => d.professionalProfileId === turn.professionalProfileId)?.dismissedAt;
+      if (dismissedAt && dismissedAt >= turn.lastAt) continue;
+      const quote = request.quotes.find((q) => q.professionalProfileId === turn.professionalProfileId) ?? null;
+      if (quote?.booking) {
+        if (quote.booking.status === "CANCELED") continue;
+      } else {
+        if (request.closedReason === "CANCELED_BY_CLIENT") continue;
+        if (request.quotes.some((q) => q.professionalProfileId !== turn.professionalProfileId && q.booking && q.booking.status !== "CANCELED")) continue;
+        if (quote && (quote.status === "WITHDRAWN" || quote.status === "REJECTED")) continue;
+        const leadStatus = request.leads.find((lead) => lead.professionalProfileId === turn.professionalProfileId)?.status;
+        if (!quote && (leadStatus === "EXPIRED" || leadStatus === "DECLINED")) continue;
+      }
+      rows.push({ guidedRequestId: turn.guidedRequestId, professionalProfileId: turn.professionalProfileId, businessName, messageCount: turn.count, lastAt: turn.lastAt });
+    }
+    // Il più recente prima: è quello di cui il cliente si ricorda.
+    return rows.sort((a, b) => b.lastAt.getTime() - a.lastAt.getTime()).map(({ lastAt: _lastAt, ...row }) => row);
+  }
+
+  /** "Non serve risposta" del cliente: la chat esce da "Tocca a te" finché il professionista non scrive di nuovo. */
+  async dismissAwaitingReplyForClient(userId: string, guidedRequestId: string, professionalProfileId: string): Promise<void> {
+    const request = await this.prisma.guidedRequest.findFirst({ where: { id: guidedRequestId, clientId: userId }, select: { id: true } });
+    if (!request) throw new NotFoundException("Chat non trovata.");
+    const inThread = await this.prisma.conversationEvent.findFirst({ where: { guidedRequestId, professionalProfileId }, select: { id: true } });
+    if (!inThread) throw new NotFoundException("Chat non trovata.");
+    const now = new Date();
+    await this.prisma.clientChatReplyDismissal.upsert({
+      where: { guidedRequestId_professionalProfileId: { guidedRequestId, professionalProfileId } },
+      create: { guidedRequestId, professionalProfileId, dismissedAt: now },
+      update: { dismissedAt: now },
+    });
   }
 
   /** "Non serve risposta": la chat esce da "Ti stanno aspettando" finché il cliente non scrive di nuovo. */
