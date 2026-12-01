@@ -58,7 +58,7 @@ test.beforeAll(async () => {
       data: {
         guidedRequestId: request.id,
         professionalProfileId: profileId,
-        estimatedStartDate: new Date("2026-12-01T09:00:00Z"),
+        estimatedStartDate: new Date(Date.now() + 7 * 86_400_000),
         status: "SENT",
         paymentOptions: ["DIRECT"],
         items: { create: [{ name: "Sostituzione rubinetto", priceMinEurCents: price, priceMaxEurCents: price }] },
