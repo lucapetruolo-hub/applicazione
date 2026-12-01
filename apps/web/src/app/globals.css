@@ -12376,7 +12376,7 @@ textarea[id^="contatti-"][aria-invalid="true"] {
 .photo-sheet-layer {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: 1100;
   display: flex;
   align-items: flex-end;
   justify-content: center;
