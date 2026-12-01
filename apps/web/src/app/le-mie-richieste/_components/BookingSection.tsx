@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
-import { bookingCancellationMoney, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, formatPhoneForDisplay, formatServicePriceRange, quotePriceTotals, type AppointmentMoment } from "@professionisti/shared";
+import { bookingCancellationMoney, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, formatPhoneForDisplay, formatServicePriceRange, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment } from "@professionisti/shared";
 import { AppointmentWhen, useAppointmentMoment } from "./AppointmentWhen";
 import { AddToCalendar } from "./AddToCalendar";
 import { WhatsAppReminderLink } from "@/components/WhatsAppReminderLink";
@@ -216,8 +216,12 @@ export function BookingSection({
   // Prima del giorno fissato solo se il professionista dice che l'ha già finito
   // (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
   const earlyDoneAsked = booking.status === "CONFIRMED" && !started && !!booking.earlyCompletionAskedAt;
+  // Lavoro su più giorni: "Lavoro terminato" solo dall'ultimo giorno, perché con
+  // il pagamento diretto vale anche come "ho pagato" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+  const jobDay = booking.status === "CONFIRMED" ? jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10)) : null;
+  const midJob = jobDay && !jobDay.isLast && moment?.kind !== "over" ? jobDay : null;
   const canConfirmDone =
-    (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && (started || earlyDoneAsked) && !booking.hasReview && !booking.canReview && !issueOpen && !booking.clientConfirmedCompletedAt;
+    (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && (started || earlyDoneAsked) && !midJob && !booking.hasReview && !booking.canReview && !issueOpen && !booking.clientConfirmedCompletedAt;
   const canWriteReview = (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && booking.canReview && !booking.hasReview;
   const onTheWay = live && moment?.kind === "onTheWay" && !canConfirmDone ? moment : null;
   const phone = booking.professionalAccountDeleted ? null : booking.professionalPhone;
@@ -261,6 +265,26 @@ export function BookingSection({
           <Text fontSize={16} color={brand.grafite70}>
             Il professionista ha segnato che non eri presente. Se non è andata così, scrivigli un messaggio.
           </Text>
+        </YStack>
+      ) : null}
+
+      {midJob && live && !proGone && !issueOpen ? (
+        <YStack gap="3" backgroundColor={brand.cianografiaVelo} borderRadius={radiusDoc} padding="4" data-testid="client-mid-job">
+          <YStack gap={2}>
+            <Text fontFamily="heading" fontWeight="800" fontSize={20} color={brand.grafite}>
+              Lavoro in corso · giorno {midJob.day} di {midJob.total}
+            </Text>
+            <Text fontSize={16} color={brand.grafite70}>
+              Potrai confermare che è finito l&apos;ultimo giorno.
+            </Text>
+          </YStack>
+          {onReportProblem ? (
+            <XStack gap="2" flexWrap="wrap">
+              <CardButton flex="xs:1" onPress={onReportProblem}>
+                C&apos;è un problema
+              </CardButton>
+            </XStack>
+          ) : null}
         </YStack>
       ) : null}
 

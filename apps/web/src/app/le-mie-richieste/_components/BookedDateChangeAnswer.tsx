@@ -63,21 +63,38 @@ export function BookedDateChangeAnswer({
 
   return (
     <YStack gap="2">
-      <ScheduleChangeBox
-        title="Il professionista propone un'altra data"
-        beforeLabel="Appuntamento di adesso"
-        beforeText={formatQuoteDateRange(booking.scheduledAt, booking.scheduledEndAt)}
-        afterLabel="Nuova data proposta"
-        afterText={formatQuoteDateRange(dateChange.start, dateChange.end)}
-        note={dateChange.note}
-      />
+      {dateChange.extraDay ? (
+        // "Serve un giorno in più" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+        <ScheduleChangeBox
+          title="Il professionista chiede un giorno in più"
+          beforeLabel="Adesso"
+          beforeText={formatQuoteDateRange(booking.scheduledAt, booking.scheduledEndAt)}
+          afterLabel="Con il giorno in più"
+          afterText={formatQuoteDateRange(dateChange.start, dateChange.end)}
+          note={dateChange.note}
+        />
+      ) : (
+        <ScheduleChangeBox
+          title="Il professionista propone un'altra data"
+          beforeLabel="Appuntamento di adesso"
+          beforeText={formatQuoteDateRange(booking.scheduledAt, booking.scheduledEndAt)}
+          afterLabel="Nuova data proposta"
+          afterText={formatQuoteDateRange(dateChange.start, dateChange.end)}
+          note={dateChange.note}
+        />
+      )}
+      {dateChange.extraDay ? (
+        <Text fontSize={13} color={brand.grafite70} data-testid="extra-day-hint">
+          Stesso orario. Se rifiuti, il lavoro resta com&apos;è: potete parlarne in chat.
+        </Text>
+      ) : null}
       {dateChange.clientCancelsFree ? (
         // Lo spostamento l'ha chiesto il professionista (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
         <Text fontSize={13} color={brand.grafite70} data-testid="reschedule-free-cancel">
           Se nessuna data ti va bene, finché non rispondi puoi annullare il lavoro senza perdere l&apos;acconto.
         </Text>
       ) : null}
-      {cancelLine ? (
+      {cancelLine && !dateChange.extraDay ? (
         <Text
           fontSize={cancelLine.tone === "warning" ? 16 : 13}
           fontWeight={cancelLine.tone === "warning" ? "600" : "400"}
@@ -89,11 +106,13 @@ export function BookedDateChangeAnswer({
       ) : null}
       <XStack gap="2" flexWrap="wrap" flexDirection="xs:column" alignItems="xs:stretch">
         <CardButton tone="primary" height="44px xs:48px" disabled={busy !== null} onPress={() => void run("accept")}>
-          {busy === "accept" ? "Conferma..." : "Accetta nuova data"}
+          {busy === "accept" ? "Conferma..." : dateChange.extraDay ? "Accetta il giorno in più" : "Accetta nuova data"}
         </CardButton>
-        <CardButton height="44px xs:48px" disabled={busy !== null} onPress={onPropose}>
-          Proponi un&apos;altra data
-        </CardButton>
+        {dateChange.extraDay ? null : (
+          <CardButton height="44px xs:48px" disabled={busy !== null} onPress={onPropose}>
+            Proponi un&apos;altra data
+          </CardButton>
+        )}
         <CardButton tone="danger" height="44px xs:48px" disabled={busy !== null} onPress={() => void run("reject")}>
           {busy === "reject" ? "..." : "Rifiuta"}
         </CardButton>

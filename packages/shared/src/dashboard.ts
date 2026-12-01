@@ -669,6 +669,11 @@ export type BookingDateChange = {
    */
   clientCancelsFree: boolean;
   /**
+   * "Serve un giorno in più": stesso inizio, il lavoro finisce un giorno dopo
+   * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+   */
+  extraDay?: boolean;
+  /**
    * Proposte di fila senza accordo, questa compresa: dal terzo giro si invita
    * a scriversi in chat (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
    */

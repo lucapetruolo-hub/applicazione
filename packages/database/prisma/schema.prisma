@@ -1476,6 +1476,10 @@ model Booking {
   earlyCompletionAskedAt    DateTime?
   // Promemoria al cliente dopo 24 ore senza risposta, uno solo.
   earlyCompletionReminderAt DateTime?
+  // "No, solo per oggi" in un giorno a metà di un lavoro su più giorni
+  // (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md): il cliente
+  // sa che si continua domani, un avviso solo al giorno.
+  dayDoneAt                 DateTime?
   // Cosa ha letto il cliente su annullare e acconto accettando il preventivo
   // (docs/changelog/2026-11-13-annullare-pagina-aperta.md): frasi, cifre, ora
   // di lettura e di accettazione (tipo AcceptedTerms di packages/shared).

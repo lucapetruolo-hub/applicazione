@@ -687,6 +687,14 @@ function DashboardAgendaContent() {
     patchBooking(booking.id, { onTheWayAt: result.onTheWayAt });
   }
 
+  /** "Serve un giorno in più": la proposta aspetta il cliente come "Proponi un'altra data" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
+  async function handleExtraDay(booking: ProfessionalBooking) {
+    if (!token) return;
+    const result = await apiClient.proposeExtraDay(token, booking.id);
+    const dateChange = { start: booking.scheduledAt, end: result.end, note: null, proposedBy: "PROFESSIONAL" as const, requestedAt: new Date().toISOString(), clientCancelsFree: false, extraDay: true, rounds: 1 };
+    patchBooking(booking.id, { dateChange });
+  }
+
   /**
    * "Lavoro terminato" dall'agenda con la stessa finestra di "Richieste e
    * lavori" (importo finale, foto, dichiarazione): prima l'agenda segnava
@@ -1438,12 +1446,15 @@ function DashboardAgendaContent() {
   // (docs/changelog/2026-10-28-promemoria-whatsapp.md).
   const proposedMoves = (bookings ?? []).flatMap((b) => (b.dateChange ? [{ booking: b, change: b.dateChange }] : []));
   const proposedMoveLabel = (change: NonNullable<ProfessionalBooking["dateChange"]>) =>
-    change.proposedBy === "CLIENT" ? "Nuova data proposta dal cliente" : "Nuova data proposta, in attesa del cliente";
+    change.extraDay ? "Giorno in più, in attesa del cliente" : change.proposedBy === "CLIENT" ? "Nuova data proposta dal cliente" : "Nuova data proposta, in attesa del cliente";
   const proposedMoveName = (b: ProfessionalBooking) =>
     b.clientAccountDeleted ? "Account eliminato" : [b.recipientName, b.recipientSurname].filter(Boolean).join(" ") || b.clientName || "Cliente";
   function proposedMovesOnDate(date: Date) {
     const dateStr = toIsoDate(date);
-    return proposedMoves.filter(({ change }) => jobOccurrenceOn(change.start, change.end, dateStr) !== null);
+    // Un giorno in più compare solo nel giorno aggiunto, non sopra i giorni già fissati.
+    return proposedMoves.filter(
+      ({ booking, change }) => jobOccurrenceOn(change.start, change.end, dateStr) !== null && !(change.extraDay && jobOccurrenceOn(booking.scheduledAt, booking.scheduledEndAt, dateStr) !== null),
+    );
   }
 
   function renderBookingMonthCell(date: Date) {
@@ -2527,6 +2538,7 @@ function DashboardAgendaContent() {
           onComplete={() => setCompletingBooking(selectedBooking)}
           onCancel={() => setCancelingBooking(selectedBooking)}
           onOnTheWay={() => handleOnTheWay(selectedBooking)}
+          onExtraDay={() => handleExtraDay(selectedBooking)}
           onSaveNote={handleSaveBookingNote}
           onSaveMeetingLink={handleSaveMeetingLink}
           onOpenMessages={selectedBooking.guidedRequestId && myProfileId ? () => setShowBookingTimeline(true) : undefined}
@@ -2544,6 +2556,10 @@ function DashboardAgendaContent() {
             completingBooking.scheduledAt,
           )}
           paidOnline={completingBooking.payment?.method === "ONLINE" && !completingBooking.payment.balanceDirect}
+          days={{ start: completingBooking.scheduledAt, end: completingBooking.scheduledEndAt }}
+          onDayDone={async () => {
+            await apiClient.markBookingDayDone(token, completingBooking.id);
+          }}
           onClose={() => setCompletingBooking(null)}
           onComplete={handleComplete}
           uploadPhoto={(file) => apiClient.uploadBookingCompletionPhoto(token, file).then((r) => r.imageUrl)}

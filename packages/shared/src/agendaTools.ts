@@ -452,6 +452,64 @@ export function jobOccurrences(start: Date | string, end: Date | string | null |
   });
 }
 
+/**
+ * Lavoro su più giorni, visto da un suo giorno (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md):
+ * "giorno 2 di 4", se è l'ultimo e quali giorni restano dopo. `null` se il
+ * lavoro dura un giorno solo o non tocca quella data (AAAA-MM-GG).
+ */
+export function jobDayOf(start: Date | string, end: Date | string | null | undefined, date: string): { day: number; total: number; isLast: boolean; daysAfter: string[] } | null {
+  const dates = multiDayDates(start, end);
+  const index = dates.indexOf(date);
+  if (dates.length < 2 || index < 0) return null;
+  return { day: index + 1, total: dates.length, isLast: index === dates.length - 1, daysAfter: dates.slice(index + 1) };
+}
+
+const DAY_OF_MONTH = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", day: "numeric" });
+const DAY_AND_MONTH = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", day: "numeric", month: "long" });
+
+/**
+ * Giorni (AAAA-MM-GG, in ordine) scritti per una frase: "il giorno 7
+ * dicembre", "i giorni 6 e 7 dicembre", "i giorni dal 6 al 9 dicembre",
+ * "i giorni 30 novembre e 1 dicembre".
+ */
+export function jobDaysText(dates: string[]): string {
+  if (dates.length === 0) return "";
+  const at = (date: string) => new Date(`${date}T12:00:00.000Z`);
+  const first = dates[0]!;
+  const last = dates[dates.length - 1]!;
+  const lastText = DAY_AND_MONTH.format(at(last));
+  if (dates.length === 1) return `il giorno ${lastText}`;
+  const firstText = first.slice(0, 7) === last.slice(0, 7) ? DAY_OF_MONTH.format(at(first)) : DAY_AND_MONTH.format(at(first));
+  // "dall'8", "all'11": davanti a una vocale l'articolo si apostrofa.
+  const vowel = (text: string) => /^(8|11)\b/.test(text);
+  return dates.length === 2
+    ? `i giorni ${firstText} e ${lastText}`
+    : `i giorni ${vowel(firstText) ? "dall'" : "dal "}${firstText} ${vowel(lastText) ? "all'" : "al "}${lastText}`;
+}
+
+/** Stessa fine di ogni giornata, ma in quella data: il lavoro finito prima finisce oggi. */
+export function jobEndOn(end: Date | string, date: string): Date {
+  return new Date(`${date}T${new Date(end).toISOString().slice(11, 23)}Z`);
+}
+
+/**
+ * "Serve un giorno in più": stesso inizio, la fine passa al giorno dopo con
+ * lo stesso orario (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+ * Senza fine nota la giornata dura un'ora, come nel calendario.
+ */
+export function jobEndPlusOneDay(start: Date | string, end: Date | string | null | undefined): Date {
+  const startDate = new Date(start);
+  const endDate = end && new Date(end).getTime() > startDate.getTime() ? new Date(end) : new Date(startDate.getTime() + 60 * 60 * 1000);
+  return new Date(endDate.getTime() + 86_400_000);
+}
+
+/** La proposta tiene l'inizio e allunga la fine: è "Serve un giorno in più", non uno spostamento. */
+export function isExtraDayProposal(booking: { start: Date | string; end?: Date | string | null }, proposal: { start: Date | string; end?: Date | string | null }): boolean {
+  if (!proposal.end) return false;
+  const bookingEnd = booking.end ? new Date(booking.end).getTime() : new Date(booking.start).getTime() + 60 * 60 * 1000;
+  return new Date(proposal.start).getTime() === new Date(booking.start).getTime() && new Date(proposal.end).getTime() > bookingEnd;
+}
+
 /** La giornata di un lavoro in quella data (AAAA-MM-GG), se il lavoro la tocca. */
 export function jobOccurrenceOn(start: Date | string, end: Date | string | null | undefined, date: string): { start: Date; end: Date | null } | null {
   return jobOccurrences(start, end).find((occurrence) => occurrence.date === date) ?? null;

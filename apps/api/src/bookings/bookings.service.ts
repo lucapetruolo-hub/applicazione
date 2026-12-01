@@ -37,6 +37,10 @@ import {
   appointmentStillAhead,
   wallClockNow,
   wallClockToday,
+  jobDayOf,
+  jobDaysText,
+  jobEndOn,
+  formatAppointmentTime,
   PROFESSIONAL_JOB_PROBLEM_REPORT_PREFIX,
   type ReportProfessionalJobProblemInput,
   notificationJobLabel,
@@ -139,6 +143,17 @@ export const ACCOUNT_CLOSED_NOTE = "Il professionista ha chiuso il suo account."
 /** L'appuntamento è in un giorno dopo oggi (ora italiana). */
 function startsAfterToday(scheduledAt: Date): boolean {
   return scheduledAt.toISOString().slice(0, 10) > wallClockNow().toISOString().slice(0, 10);
+}
+
+/**
+ * Lavoro su più giorni chiuso prima dell'ultimo giorno
+ * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md): i giorni dopo
+ * oggi non servono più. `null` se oggi è l'ultimo giorno o il lavoro dura un giorno.
+ */
+export function laterJobDays(scheduledAt: Date, scheduledEndAt: Date | null, now: Date = new Date()): { today: string; days: string[] } | null {
+  const today = wallClockNow(now).toISOString().slice(0, 10);
+  const day = jobDayOf(scheduledAt, scheduledEndAt, today);
+  return day && !day.isLast ? { today, days: day.daysAfter } : null;
 }
 
 export const EARLY_COMPLETION_NEEDS_CLIENT =
@@ -885,6 +900,43 @@ export class BookingsService implements OnModuleInit {
   }
 
   /**
+   * "No, solo per oggi" in un giorno a metà di un lavoro su più giorni
+   * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md): il lavoro
+   * resta com'è e il cliente sa a che ora si continua domani. Un avviso solo
+   * al giorno: un secondo tocco non ne manda un altro.
+   */
+  async markDayDone(professionalUserId: string, bookingId: string, now: Date = new Date()) {
+    const professionalProfile = await this.prisma.professionalProfile.findUnique({ where: { userId: professionalUserId }, select: { id: true } });
+    if (!professionalProfile) throw new NotFoundException("Profilo professionista non trovato.");
+    const booking = await this.prisma.booking.findUnique({ where: { id: bookingId }, include: { quote: { select: { guidedRequestId: true } } } });
+    if (!booking || booking.professionalProfileId !== professionalProfile.id) throw new ForbiddenException("Questo lavoro non è tuo.");
+    if (booking.status !== "CONFIRMED") throw new BadRequestException("Solo un lavoro fissato può continuare domani.");
+    const later = laterJobDays(booking.scheduledAt, booking.scheduledEndAt, now);
+    if (!later) throw new BadRequestException("Oggi non è un giorno a metà del lavoro: premi \"Lavoro terminato\" e scrivi l'importo.");
+    const nextDay = later.days[0]!;
+    const nextTime = formatAppointmentTime(booking.scheduledAt);
+    const sentToday = booking.dayDoneAt && wallClockNow(booking.dayDoneAt).toISOString().slice(0, 10) === later.today;
+    if (sentToday) return { bookingId, dayDoneAt: booking.dayDoneAt!.toISOString(), nextDay, nextTime };
+    const claimed = await this.prisma.booking.updateMany({
+      where: { id: bookingId, status: "CONFIRMED", dayDoneAt: booking.dayDoneAt },
+      data: { dayDoneAt: now },
+    });
+    if (claimed.count === 0) return { bookingId, dayDoneAt: now.toISOString(), nextDay, nextTime };
+    await this.notificationsService.notify(booking.clientId, "JOB_DAY_DONE", {
+      bookingId,
+      guidedRequestId: booking.quote?.guidedRequestId ?? null,
+      nextDay,
+      nextTime,
+      serviceMode: booking.serviceMode,
+    });
+    if (booking.quote) {
+      await this.timelineService.log(booking.quote.guidedRequestId, professionalProfile.id, "PROFESSIONAL", `Il professionista ha finito per oggi: si continua domani alle ${nextTime}.`);
+    }
+    await this.professionalMetricsService.touchActivity(professionalProfile.id);
+    return { bookingId, dayDoneAt: now.toISOString(), nextDay, nextTime };
+  }
+
+  /**
    * "Sto arrivando" dall'agenda (docs/CHANGELOG.md §288): avvisa il cliente
    * che il professionista è in viaggio. Solo per un lavoro confermato di
    * oggi, una volta sola: un secondo tocco non manda un altro avviso.
@@ -1017,6 +1069,9 @@ export class BookingsService implements OnModuleInit {
     if (early && !booking.clientConfirmedCompletedAt) {
       throw new BadRequestException(EARLY_COMPLETION_NEEDS_CLIENT);
     }
+    // Finito prima dell'ultimo giorno di un lavoro su più giorni: i giorni
+    // dopo si liberano e il cliente lo sa (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+    const later = early ? null : laterJobDays(booking.scheduledAt, booking.scheduledEndAt);
 
     // Dichiarazione sull'importo (DAC7, docs/CHANGELOG.md §246): il testo
     // dipende dal tipo fiscale; se nel frattempo è cambiato il professionista
@@ -1065,8 +1120,14 @@ export class BookingsService implements OnModuleInit {
           completionDeclarationVersion: declaration.version,
           // Fatto prima del giorno fissato: in agenda, fatture e conteggi vale oggi.
           ...(early ? earlyCompletionDates(booking.scheduledAt, booking.scheduledEndAt) : {}),
+          ...(later && booking.scheduledEndAt ? { scheduledEndAt: jobEndOn(booking.scheduledEndAt, later.today) } : {}),
+          // Un'altra data ancora in sospeso (anche "Serve un giorno in più") non serve più.
+          ...(booking.rescheduleRequestedAt ? { rescheduleRequestedAt: null, rescheduleProposedBy: null, rescheduleReminderAt: null, rescheduleLastCallAt: null, rescheduleRounds: 0 } : {}),
         },
       }),
+      ...(booking.rescheduleRequestedAt && job.quote
+        ? [this.prisma.quote.update({ where: { id: job.quote.id }, data: { clientProposedDate: null, clientProposedEndDate: null, clientProposedNote: null, professionalCounterNote: null } })]
+        : []),
     ]);
 
     // Importo diverso dal preventivo: il motivo arriva al cliente nella
@@ -1077,6 +1138,7 @@ export class BookingsService implements OnModuleInit {
       finalAmountEurCents,
       guidedRequestId: booking.quote?.guidedRequestId,
       ...(clientReason ? { changeReason: clientReason } : {}),
+      ...(later ? { freedDays: jobDaysText(later.days) } : {}),
     });
 
     if (booking.quote && early) {
@@ -1085,6 +1147,14 @@ export class BookingsService implements OnModuleInit {
         professionalProfile.id,
         "PROFESSIONAL",
         `Il lavoro era fissato per ${formatSlotForTimeline(booking.scheduledAt, booking.scheduledEndAt)} ed è stato fatto prima: vale la data di oggi.`,
+      );
+    }
+    if (booking.quote && later) {
+      await this.timelineService.log(
+        booking.quote.guidedRequestId,
+        professionalProfile.id,
+        "PROFESSIONAL",
+        `Il lavoro è finito prima del previsto: ${jobDaysText(later.days)} non servono più.`,
       );
     }
     if (booking.quote) {
@@ -1207,6 +1277,12 @@ export class BookingsService implements OnModuleInit {
     // del 30/11, docs/changelog/2026-12-01-correzioni-security-review.md).
     if (booking.status === "CONFIRMED" && startsAfterToday(booking.scheduledAt) && !booking.earlyCompletionAskedAt) {
       throw new BadRequestException("Il lavoro è fissato per un altro giorno: potrai confermarlo dopo l'appuntamento.");
+    }
+    // Lavoro su più giorni: solo dall'ultimo giorno, finché il professionista
+    // non l'ha chiuso, perché con il pagamento diretto la conferma vale come
+    // "ho pagato" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+    if (booking.status === "CONFIRMED" && laterJobDays(booking.scheduledAt, booking.scheduledEndAt)) {
+      throw new BadRequestException("Il lavoro dura ancora qualche giorno: potrai confermarlo l'ultimo giorno.");
     }
 
     await this.prisma.booking.update({

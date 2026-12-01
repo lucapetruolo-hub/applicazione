@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { CronExpression } from "@nestjs/schedule";
 import type { PrismaClient } from "@professionisti/database";
-import { wallClockNow } from "@professionisti/shared";
+import { isExtraDayProposal, wallClockNow } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ScheduledJob } from "../common/scheduled-job";
@@ -120,10 +120,24 @@ export class DateChangeRemindersService {
     const wall = wallClockNow(now);
     const bookings = await this.prisma.booking.findMany({
       where: { rescheduleRequestedAt: { not: null }, scheduledAt: { lte: wall } },
-      select: { id: true, professionalProfileId: true, quote: { select: { id: true, guidedRequestId: true } }, recurringJob: { select: { quote: { select: { id: true, guidedRequestId: true } } } } },
+      select: {
+        id: true,
+        professionalProfileId: true,
+        scheduledAt: true,
+        scheduledEndAt: true,
+        quote: { select: { id: true, guidedRequestId: true, clientProposedDate: true, clientProposedEndDate: true } },
+        recurringJob: { select: { quote: { select: { id: true, guidedRequestId: true } } } },
+      },
     });
     let expired = 0;
     for (const booking of bookings) {
+      // "Serve un giorno in più" chiesto a lavoro iniziato: scade quando comincia il giorno in più
+      // (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+      const proposal = booking.quote;
+      if (proposal?.clientProposedDate && proposal.clientProposedEndDate && isExtraDayProposal({ start: booking.scheduledAt, end: booking.scheduledEndAt }, { start: proposal.clientProposedDate, end: proposal.clientProposedEndDate })) {
+        const extraDayStart = new Date(`${new Date(proposal.clientProposedEndDate.getTime() - 1).toISOString().slice(0, 10)}T${booking.scheduledAt.toISOString().slice(11, 23)}Z`);
+        if (wall < extraDayStart) continue;
+      }
       const cleared = await this.prisma.booking.updateMany({
         where: { id: booking.id, rescheduleRequestedAt: { not: null }, scheduledAt: { lte: wall } },
         data: { rescheduleRequestedAt: null, rescheduleProposedBy: null, rescheduleReminderAt: null, rescheduleLastCallAt: null, rescheduleRounds: 0 },

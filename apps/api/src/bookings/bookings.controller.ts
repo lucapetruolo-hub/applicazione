@@ -212,6 +212,13 @@ export class BookingsController {
     return this.bookingsService.updateMeetingLink(req.user.userId, id, body.meetingLink);
   }
 
+  /** "No, solo per oggi" in un lavoro su più giorni: il cliente sa che si continua domani (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
+  @UseGuards(JwtAuthGuard)
+  @Post(":id/day-done")
+  markDayDone(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.bookingsService.markDayDone(req.user.userId, id);
+  }
+
   /** "Sto arrivando" (docs/CHANGELOG.md §288): avvisa il cliente, una volta sola. */
   @UseGuards(JwtAuthGuard)
   @Post(":id/on-the-way")

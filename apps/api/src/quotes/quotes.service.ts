@@ -21,6 +21,10 @@ import {
   scheduleChangeObject,
   appointmentStillAhead,
   wallClockNow,
+  multiDayDates,
+  jobEndPlusOneDay,
+  isExtraDayProposal,
+  formatAppointmentDate,
   type ProposeQuoteDateInput,
   type QuoteSelfInput,
   type RejectQuoteInput,
@@ -980,11 +984,14 @@ export class QuotesService {
   private async moveBookingToProposedDate({ quote, booking, answeredBy, professionalUserId }: BookedDateChange) {
     const professionalProfileId = quote.professionalProfileId;
     const now = new Date();
-    if (booking.status !== "CONFIRMED" || booking.scheduledAt.getTime() <= wallClockNow(now).getTime()) {
-      throw new ForbiddenException("Questo appuntamento non si può più spostare.");
-    }
     const scheduledAt = quote.clientProposedDate;
     const scheduledEndAt = quote.clientProposedEndDate;
+    // "Serve un giorno in più" si accetta anche a lavoro iniziato: l'inizio resta quello
+    // (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+    const extraDay = isExtraDayProposal({ start: booking.scheduledAt, end: booking.scheduledEndAt }, { start: scheduledAt, end: scheduledEndAt });
+    if (booking.status !== "CONFIRMED" || (!extraDay && booking.scheduledAt.getTime() <= wallClockNow(now).getTime())) {
+      throw new ForbiddenException("Questo appuntamento non si può più spostare.");
+    }
     if (!appointmentStillAhead(scheduledAt, scheduledEndAt, now)) {
       throw new BadRequestException("La data proposta è già passata: proponine un'altra.");
     }
@@ -1003,25 +1010,32 @@ export class QuotesService {
           }
           const moved = await tx.booking.updateMany({
             where: { id: booking.id, status: "CONFIRMED", rescheduleRequestedAt: { not: null } },
-            data: {
-              scheduledAt,
-              scheduledEndAt,
-              arrivalTime: null,
-              ...NO_DATE_CHANGE,
-              // Nuova data: promemoria e risposte da capo.
-              reminderSentAt: null,
-              clientDepositReminderAt: null,
-              clientConfirmedAt: null,
-              clientCantComeAt: null,
-              clientReplyChannel: null,
-            },
+            data: extraDay
+              ? // Un giorno in più: stesso inizio, promemoria e risposte restano com'erano.
+                { scheduledEndAt, ...NO_DATE_CHANGE }
+              : {
+                  scheduledAt,
+                  scheduledEndAt,
+                  arrivalTime: null,
+                  ...NO_DATE_CHANGE,
+                  // Nuova data: promemoria e risposte da capo.
+                  reminderSentAt: null,
+                  clientDepositReminderAt: null,
+                  clientConfirmedAt: null,
+                  clientCantComeAt: null,
+                  clientReplyChannel: null,
+                },
           });
           if (moved.count === 0) throw new ConflictException("La proposta è cambiata: ricarica la pagina.");
           // Una visita di un lavoro ricorrente si sposta da sola: il preventivo tiene la data della prima.
           const ownBooking = booking.quoteId === quote.id;
           await tx.quote.update({
             where: { id: quote.id },
-            data: ownBooking ? { estimatedStartDate: scheduledAt, estimatedEndDate: scheduledEndAt, arrivalTime: null, ...NO_PROPOSAL } : NO_PROPOSAL,
+            data: ownBooking
+              ? extraDay
+                ? { estimatedEndDate: scheduledEndAt, ...NO_PROPOSAL }
+                : { estimatedStartDate: scheduledAt, estimatedEndDate: scheduledEndAt, arrivalTime: null, ...NO_PROPOSAL }
+              : NO_PROPOSAL,
           });
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -1032,7 +1046,7 @@ export class QuotesService {
       }
       throw err;
     }
-    await this.whatsAppService.forgetBookingReminders(booking.id, now);
+    if (!extraDay) await this.whatsAppService.forgetBookingReminders(booking.id, now);
     const byClient = answeredBy === "CLIENT";
     // La nuova scadenza per annullare, nell'email a chi non ha accettato (docs/changelog/2026-11-13-annullare-spostamento.md).
     const cancelNotice = await this.movedBookingCancelNotice(booking.id, scheduledAt, scheduledEndAt, byClient ? "professional" : "client", now);
@@ -1041,7 +1055,7 @@ export class QuotesService {
       quoteId: quote.id,
       bookingId: booking.id,
       booked: true,
-      ...(cancelNotice ? { cancelNotice } : {}),
+      ...(extraDay ? { extraDay: true } : cancelNotice ? { cancelNotice } : {}),
       from: slotPayload(booking.scheduledAt, booking.scheduledEndAt),
       to: slotPayload(scheduledAt, scheduledEndAt),
     });
@@ -1049,7 +1063,9 @@ export class QuotesService {
       quote.guidedRequestId,
       professionalProfileId,
       answeredBy,
-      `${byClient ? "Il cliente" : "Il professionista"} ha accettato la nuova data: l'appuntamento è spostato a ${formatSlotForTimeline(scheduledAt, scheduledEndAt)}.`,
+      extraDay
+        ? `Il cliente ha accettato il giorno in più: il lavoro ora è ${formatSlotForTimeline(scheduledAt, scheduledEndAt)}.`
+        : `${byClient ? "Il cliente" : "Il professionista"} ha accettato la nuova data: l'appuntamento è spostato a ${formatSlotForTimeline(scheduledAt, scheduledEndAt)}.`,
     );
     return { bookingId: booking.id };
   }
@@ -1156,6 +1172,57 @@ export class QuotesService {
       `Il professionista propone di spostare l'appuntamento: ${formatSlotForTimeline(start, end)}.${note ? ` Nota: "${note}"` : ""}`,
     );
     return { id: quote.id, status: "ACCEPTED", estimatedStartDate: quote.estimatedStartDate.toISOString(), estimatedEndDate: quote.estimatedEndDate?.toISOString() ?? null };
+  }
+
+  /**
+   * "Serve un giorno in più" dall'ultimo giorno del lavoro
+   * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md): stesso inizio,
+   * la fine passa al giorno dopo con lo stesso orario. Passa per la stessa
+   * strada di "Proponi un'altra data": il cliente accetta o rifiuta dalla
+   * scheda del lavoro, e finché non risponde vale com'era.
+   */
+  async proposeExtraDay(professionalUserId: string, bookingId: string) {
+    const professionalProfile = await this.prisma.professionalProfile.findUnique({ where: { userId: professionalUserId }, select: { id: true } });
+    if (!professionalProfile) throw new NotFoundException("Profilo professionista non trovato.");
+    const booking = await this.prisma.booking.findUnique({ where: { id: bookingId }, include: { quote: { include: { guidedRequest: true } } } });
+    if (!booking || booking.professionalProfileId !== professionalProfile.id) throw new ForbiddenException("Questo lavoro non è tuo.");
+    const quote = booking.quote;
+    if (booking.status !== "CONFIRMED" || !quote || quote.status !== "ACCEPTED") throw new BadRequestException("Solo un lavoro fissato può avere un giorno in più.");
+    if (booking.recurringJobId) throw new BadRequestException("Per un lavoro ricorrente sposta la visita con \"Proponi un'altra data\".");
+    const dates = multiDayDates(booking.scheduledAt, booking.scheduledEndAt);
+    const today = wallClockNow().toISOString().slice(0, 10);
+    if (dates[dates.length - 1] !== today) throw new BadRequestException("Il giorno in più si chiede l'ultimo giorno del lavoro.");
+    if (booking.rescheduleRequestedAt) throw new ConflictException("C'è già un'altra data in sospeso: aspetta la risposta del cliente.");
+    if (dates.length >= MAX_JOB_DAYS) throw new BadRequestException(`Un lavoro dura al massimo ${MAX_JOB_DAYS} giorni.`);
+    const end = jobEndPlusOneDay(booking.scheduledAt, booking.scheduledEndAt);
+    const now = new Date();
+    const asked = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.booking.updateMany({
+        where: { id: booking.id, status: "CONFIRMED", rescheduleRequestedAt: null },
+        data: { rescheduleRequestedAt: now, rescheduleProposedBy: "PROFESSIONAL", rescheduleReminderAt: null, rescheduleLastCallAt: null, rescheduleRounds: 1 },
+      });
+      if (claimed.count === 0) return false;
+      await tx.quote.update({
+        where: { id: quote.id },
+        data: { clientProposedDate: booking.scheduledAt, clientProposedEndDate: end, clientProposedNote: null, professionalCounterNote: null },
+      });
+      return true;
+    });
+    if (!asked) throw new ConflictException("Il lavoro è cambiato: ricarica la pagina.");
+    await this.notificationsService.notify(quote.guidedRequest.clientId, "QUOTE_DATE_CHANGED", {
+      guidedRequestId: quote.guidedRequestId,
+      quoteId: quote.id,
+      bookingId: booking.id,
+      booked: true,
+      extraDay: true,
+      change: "date",
+      from: slotPayload(booking.scheduledAt, booking.scheduledEndAt),
+      to: slotPayload(booking.scheduledAt, end),
+    });
+    await this.professionalMetricsService.touchActivity(professionalProfile.id);
+    const lastDay = formatAppointmentDate(new Date(end.getTime() - 1), { weekday: "long", day: "numeric", month: "long" });
+    await this.timelineService.log(quote.guidedRequestId, professionalProfile.id, "PROFESSIONAL", `Il professionista chiede un giorno in più: il lavoro finirebbe ${lastDay}.`);
+    return { bookingId: booking.id, end: end.toISOString() };
   }
 
   /** Il professionista rifiuta la data proposta: il preventivo torna SENT con la data originale, il cliente può accettarla o proporne un'altra. */
