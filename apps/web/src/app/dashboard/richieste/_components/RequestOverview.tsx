@@ -7,6 +7,7 @@ import { Icon, type IconName } from "@professionisti/ui";
 import { REQUEST_STAGE_STYLE, type RequestStage } from "@/lib/requestStage";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { LIST_GROUPS, isToClose, listRow, sortRows, type ColumnSort, type ListGroupKey, type ListRow, type SortColumn } from "./requestListModel";
+import { DocumentsMenu } from "@/components/DocumentsMenu";
 import styles from "./RequestOverview.module.css";
 
 /**
@@ -184,7 +185,7 @@ export function ViewSwitch({ value, onChange }: { value: RequestsView; onChange:
 // ——— Elenco ———
 
 /** Colonne della tabella da computer. Cliente e Stato sempre; le altre si scelgono con "Colonne". */
-type ColumnKey = "cliente" | "lavoro" | "mestiere" | "dove" | "ricevuta" | "quando" | "stato" | "prezzo" | "pagamento" | "documento" | "note";
+type ColumnKey = "cliente" | "lavoro" | "mestiere" | "dove" | "ricevuta" | "quando" | "stato" | "prezzo" | "pagamento" | "documento" | "documenti" | "note";
 type OptionalColumn = Exclude<ColumnKey, "cliente" | "stato">;
 
 const COLUMNS: { key: ColumnKey; label: string; weight: number; sort: SortColumn | null; right?: boolean }[] = [
@@ -198,10 +199,11 @@ const COLUMNS: { key: ColumnKey; label: string; weight: number; sort: SortColumn
   { key: "pagamento", label: "Pagamento", weight: 15, sort: null },
   { key: "documento", label: "Fattura o ricevuta", weight: 15, sort: null },
   { key: "note", label: "Note", weight: 18, sort: null },
+  { key: "documenti", label: "Documenti", weight: 16, sort: null },
   { key: "prezzo", label: "Prezzo", weight: 11, sort: "prezzo", right: true },
 ];
 // Nel pannello nello stesso ordine della tabella.
-const OPTIONAL_COLUMNS: OptionalColumn[] = ["lavoro", "mestiere", "dove", "ricevuta", "quando", "pagamento", "documento", "note", "prezzo"];
+const OPTIONAL_COLUMNS: OptionalColumn[] = ["lavoro", "mestiere", "dove", "ricevuta", "quando", "pagamento", "documento", "note", "documenti", "prezzo"];
 const DEFAULT_COLUMNS: Record<OptionalColumn, boolean> = {
   lavoro: true,
   dove: true,
@@ -212,6 +214,8 @@ const DEFAULT_COLUMNS: Record<OptionalColumn, boolean> = {
   ricevuta: false,
   mestiere: false,
   documento: false,
+  // Scarica subito un documento dalla riga (Luca, 01/12/2026): accesa di serie.
+  documenti: true,
 };
 const COLUMNS_STORAGE_KEY = "richieste-colonne";
 
@@ -554,6 +558,12 @@ function Cell({
       return (
         <td>
           <span className={styles.cellWork}>{row.payment ?? "—"}</span>
+        </td>
+      );
+    case "documenti":
+      return (
+        <td>
+          <DocumentsMenu bookingId={row.bookingId} quotes={row.lead.quote ? [{ id: row.lead.quote.id, businessName: "", label: "Il tuo preventivo" }] : []} />
         </td>
       );
     case "note":

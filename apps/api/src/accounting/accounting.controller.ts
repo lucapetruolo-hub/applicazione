@@ -53,6 +53,7 @@ export class AccountingController {
   @Get("jobs/:bookingId/copy/pdf")
   async jobCopyPdf(@Req() req: AuthenticatedRequest, @Param("bookingId") bookingId: string) {
     const copy = await this.courtesyCopyService.forClient(req.user.userId, bookingId);
+    await this.courtesyCopyService.markClientDownloaded(bookingId);
     return pdfResponse(await renderDocumentPdf(courtesyPdfModel(copy, "client")), pdfFileName(`copia-${courtesyPdfBaseName(copy)}`));
   }
 

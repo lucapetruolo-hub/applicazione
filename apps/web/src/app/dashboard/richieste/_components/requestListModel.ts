@@ -55,6 +55,8 @@ export type ListRow = {
   paymentOnline: boolean;
   /** Nota personale del professionista (colonna facoltativa da computer). */
   note: string | null;
+  /** Lavoro della riga, per la colonna "Documenti". */
+  bookingId: string | null;
   /** Colonna "Ricevuta il": quando è arrivata la richiesta. */
   received: { date: string; time: string };
   receivedSort: string;
@@ -144,6 +146,7 @@ export function listRow(lead: ProfessionalLead, stage: RequestStage, booking: Pr
     payment,
     paymentOnline: payment !== null && booking?.payment?.method === "ONLINE",
     note: lead.professionalNote?.trim() || null,
+    bookingId: booking?.id ?? null,
     received: {
       date: shortDate(lead.createdAt),
       time: new Date(lead.createdAt).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" }),

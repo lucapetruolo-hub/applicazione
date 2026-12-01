@@ -558,7 +558,8 @@ function RichiesteContent() {
 
   return (
     <YStack width="100%" alignItems="center" backgroundColor="transparent" paddingVertical="8" paddingHorizontal="4">
-      <YStack width="100%" maxWidth={1180} gap="5">
+      {/* In Elenco la tabella usa più spazio sugli schermi larghi (Luca, 01/12/2026): tanti dati, righe più leggibili. */}
+      <YStack width="100%" maxWidth={view === "elenco" ? 1600 : 1180} gap="5">
         <RequestsHeading />
 
         {/* Riquadri con i numeri per stato al posto della riga di pillole

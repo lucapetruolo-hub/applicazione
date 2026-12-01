@@ -1,0 +1,105 @@
+/* Tendina "Documenti" nella vista Elenco (docs/changelog/2026-12-01-colonna-documenti.md). */
+
+.box {
+  position: relative;
+  display: inline-block;
+}
+
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--c-filetto, #e7e0d7);
+  border-radius: 999px;
+  background: var(--c-calce, #fff);
+  color: var(--c-cianografiaScuro, #154f52);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.button:hover {
+  background: var(--c-cianografiaVelo, #dff0f0);
+}
+.button:focus-visible,
+.item:focus-visible {
+  outline: 2px solid var(--c-cianografiaPieno, #1e6b6e);
+  outline-offset: 2px;
+}
+
+.panel {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  min-width: 240px;
+  max-width: 320px;
+  padding: 6px;
+  border: 1px solid var(--c-filetto, #e7e0d7);
+  border-radius: 14px;
+  background: var(--c-calce, #fff);
+  box-shadow: 0 8px 24px rgba(20, 24, 30, 0.14);
+  text-align: left;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--c-cianografiaScuro, #154f52);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.item:hover {
+  background: var(--c-cianografiaVelo, #dff0f0);
+}
+.item:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.note {
+  padding: 8px 10px;
+  font-size: 14px;
+  color: var(--c-grafite70, #5e5a54);
+}
+
+.error {
+  padding: 8px 10px;
+  font-size: 14px;
+  color: var(--c-urgenza, #b42318);
+}
+
+/* Documento nuovo da scaricare: verde di marca, il rosso resta per gli errori e per "da chiudere". */
+.dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--c-calce, #fff);
+  border-radius: 999px;
+  background: var(--c-cianografiaPieno, #1e6b6e);
+}
+
+.newTag {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--c-cianografiaVelo, #dff0f0);
+  font-size: 12px;
+  font-weight: 700;
+}

@@ -38,6 +38,9 @@ for (const [device, size] of [
     const done = await createRequestWithQuotes(prisma, client.id, [proB.id], { start: wallDay(-6, "15:00"), description: "Caldaia revisionata" });
     expect((await acceptQuote(client.id, done.quotes[0]!.id)).ok).toBe(true);
     await prisma.booking.updateMany({ where: { guidedRequestId: done.request.id }, data: { status: "COMPLETED", finalAmountEurCents: 12000 } });
+    // Il professionista ha già scaricato la ricevuta: per il cliente è un documento nuovo.
+    const doneBooking = await prisma.booking.findFirstOrThrow({ where: { guidedRequestId: done.request.id } });
+    await prisma.courtesyDocument.create({ data: { bookingId: doneBooking.id, professionalProfileId: proB.id, kind: "RECEIPT", year: new Date().getFullYear(), receiptNumber: "7", pdfDownloadedAt: new Date() } });
     // Una richiesta ancora senza preventivi.
     await prisma.guidedRequest.create({ data: { clientId: client.id, categoryId: category.id, description: "Lavandino da montare", city: "Bologna", serviceMode: "HOME" } });
 
@@ -57,8 +60,32 @@ for (const [device, size] of [
     await expect(group(page, "Fissati")).toContainText("Elenco Cliente A");
     await page.screenshot({ path: `test-results/elenco-cliente-${device}.png`, fullPage: true });
 
+    if (device === "computer") {
+      // "Documenti": il preventivo del lavoro fissato si scarica dalla riga.
+      await page.locator(`#request-${fixed.request.id}`).getByRole("button", { name: "Documenti" }).click();
+      const docs = page.getByRole("group", { name: "Documenti da scaricare" });
+      await expect(docs.getByRole("button", { name: /Preventivo per/ })).toBeVisible();
+      await page.screenshot({ path: `test-results/elenco-cliente-${device}-documenti.png` });
+      await page.keyboard.press("Escape");
+    }
+
     await finishedHead.click();
     await expect(group(page, "Terminati")).toContainText(/120/);
+
+    if (device === "computer") {
+      // Pallino sul documento nuovo; scaricata la copia, se ne va (anche dopo aver ricaricato la pagina).
+      const doneRow = page.locator(`#request-${done.request.id}`);
+      await doneRow.getByRole("button", { name: "Documenti, nuovo documento da scaricare" }).click();
+      const copy = page.getByRole("group", { name: "Documenti da scaricare" }).getByRole("button", { name: /^Copia:/ });
+      await expect(copy).toContainText("Nuovo");
+      await page.screenshot({ path: `test-results/elenco-cliente-${device}-documento-nuovo.png` });
+      const download = page.waitForEvent("download");
+      await copy.click();
+      expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+      await expect(doneRow.getByRole("button", { name: "Documenti", exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      expect((await prisma.courtesyDocument.findUniqueOrThrow({ where: { bookingId: doneBooking.id } })).clientDownloadedAt).not.toBeNull();
+    }
 
     // La riga apre sotto la scheda di sempre.
     const row = page.locator(`#request-${fixed.request.id}`);

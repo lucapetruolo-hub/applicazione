@@ -161,6 +161,17 @@ for (const [device, size] of [
       const receivedHeader = fixedTable.getByRole("columnheader", { name: /Ricevuta il/ });
       await receivedHeader.getByRole("button").click();
       await expect(receivedHeader).toHaveAttribute("aria-sort", "ascending");
+
+      // "Documenti": un tocco apre la tendina, un altro scarica.
+      await page.locator(`#request-${nextLeadId}`).getByRole("button", { name: "Documenti" }).click();
+      const docs = page.getByRole("group", { name: "Documenti da scaricare" });
+      await expect(docs.getByRole("button", { name: /Il tuo preventivo/ })).toBeVisible();
+      await page.screenshot({ path: `test-results/vista-elenco-${device}-documenti.png` });
+      const download = page.waitForEvent("download");
+      await docs.getByRole("button", { name: /Il tuo preventivo/ }).click();
+      expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+      await page.keyboard.press("Escape");
+      await expect(docs).toHaveCount(0);
     }
 
     // La riga apre sotto la scheda di sempre, con le sue azioni.
