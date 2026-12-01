@@ -69,3 +69,7 @@ aggiornare subito alla 7.1.2 (override in `pnpm-workspace.yaml`).
 **Dati per Google con la sede aperta al pubblico** (01/12, ok di Luca): il
 JSON-LD del profilo aggiunge `streetAddress` e `geo` solo quando il
 professionista spunta la sede aperta al pubblico; senza, resta solo la città.
+
+**Prova del browser con una data fissa** (01/12): `richieste-archiviate.spec.ts`
+mandava un preventivo per "2026-12-01 09:00", che da oggi è nel passato e il
+server rifiuta. Ora la data è sempre fra sette giorni.

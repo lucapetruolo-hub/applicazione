@@ -166,12 +166,13 @@ test("cliente: una richiesta archiviata con una novit√† torna in Tutte, se non √
   await prisma.guidedRequestUserState.create({ data: { userId: clientUserId, guidedRequestId: sink, archivedAt } });
   await prisma.guidedRequestUserState.create({ data: { userId: clientUserId, guidedRequestId: boiler, archivedAt, mutedAt: archivedAt } });
 
-  // Il professionista manda un preventivo su tutte e due.
+  // Il professionista manda un preventivo su tutte e due (data sempre nel futuro).
+  const estimatedStartDate = new Date(Date.now() + 7 * 86_400_000).toISOString();
   for (const requestId of requestIds) {
     const response = await fetch(`${API_URL}/quotes`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${testToken(proUserId)}` },
-      body: JSON.stringify({ requestId, items: [{ name: "Intervento", priceMinEurCents: 8000 }], estimatedStartDate: "2026-12-01T09:00:00.000Z" }),
+      body: JSON.stringify({ requestId, items: [{ name: "Intervento", priceMinEurCents: 8000 }], estimatedStartDate }),
     });
     expect(response.status).toBe(201);
   }
