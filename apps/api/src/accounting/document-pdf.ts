@@ -33,6 +33,12 @@ export type PdfBlock =
   | { type: "table"; columns: { label: string; width: number; align?: "left" | "right" }[]; rows: ({ cells: string[]; details?: (string | null)[] } | { group: string })[] }
   | { type: "note"; lines: string[]; tone: "green" | "sand" }
   | { type: "text"; lines: string[]; muted?: boolean }
+  /**
+   * Modi tra cui scegliere (pagamento del preventivo): un pallino vuoto per
+   * ognuno; scelto uno, il suo pallino si riempie e gli altri restano chiari
+   * (docs/changelog/2026-12-01-pdf-preventivo-pagamenti.md).
+   */
+  | { type: "choices"; items: { title: string; detail?: string | null; chosen?: boolean }[]; decided?: boolean }
   /** `stamp`: accanto alla firma il riquadro tratteggiato dove incollare la marca da bollo da 2 €. */
   | { type: "signature"; label: string; stamp?: boolean }
   /** Foto (JPEG o PNG già scaricate), due per riga con la didascalia sotto. */
@@ -381,6 +387,28 @@ function text(w: Writer, block: Extract<PdfBlock, { type: "text" }>): void {
   w.y += w.gap - 4;
 }
 
+const CHOICE_INDENT = 20;
+
+function choices(w: Writer, block: Extract<PdfBlock, { type: "choices" }>): void {
+  const width = CONTENT_WIDTH - CHOICE_INDENT;
+  block.items.forEach((item, index) => {
+    const faded = block.decided && !item.chosen;
+    const titleHeight = w.height(item.title, BOLD, 10.5, width);
+    const detailHeight = item.detail ? w.height(item.detail, FONT, 9.5, width) + 2 : 0;
+    w.ensure(titleHeight + detailHeight);
+    // Pallino all'altezza della prima riga: pieno e verde se è il modo scelto, altrimenti solo il bordo.
+    const cx = MARGIN + 5;
+    const cy = w.y + 6;
+    if (item.chosen) w.doc.circle(cx, cy, 4.5).fill(COLORS.green);
+    else w.doc.circle(cx, cy, 4.5).lineWidth(1).strokeColor(faded ? COLORS.border : COLORS.muted).stroke();
+    w.write(item.title, MARGIN + CHOICE_INDENT, w.y, width, { font: BOLD, size: 10.5, color: faded ? COLORS.muted : COLORS.text });
+    w.y += titleHeight;
+    if (item.detail) w.y += w.write(item.detail, MARGIN + CHOICE_INDENT, w.y + 2, width, { size: 9.5, color: COLORS.muted }) + 2;
+    if (index < block.items.length - 1) w.y += 8;
+  });
+  w.y += w.gap;
+}
+
 const STAMP = { width: 92, height: 72 };
 
 function signature(w: Writer, block: Extract<PdfBlock, { type: "signature" }>): void {
@@ -514,6 +542,7 @@ export function layout(model: PdfDocumentModel, gap: number, dense = false): Wri
     else if (block.type === "table") table(w, block);
     else if (block.type === "note") note(w, block);
     else if (block.type === "text") text(w, block);
+    else if (block.type === "choices") choices(w, block);
     else if (block.type === "images") images(w, block);
     else if (block.type === "qr") qr(w, block);
     else signature(w, block);
