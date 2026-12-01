@@ -77,7 +77,7 @@ export class CashbookController {
     }
     if (!file) throw new BadRequestException("Nessuna foto caricata.");
     // Più grande delle foto del profilo: le cifre di uno scontrino devono restare leggibili.
-    const imageUrl = await this.cloudinaryService.uploadImage(file, "receipts", { width: 1600, height: 1600, crop: "limit" });
+    const imageUrl = await this.cloudinaryService.uploadImage(file, "receipts", req.user.userId, { width: 1600, height: 1600, crop: "limit" });
     return { imageUrl };
   }
 }

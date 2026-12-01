@@ -53,3 +53,47 @@ describe("contatti in chat prima dell'accettazione", () => {
     expect(create).not.toHaveBeenCalled();
   });
 });
+
+// Security Review del 30/11 (docs/changelog/2026-12-01-correzioni-security-review.md):
+// le note fuori dalla chat (preventivo, rifiuto, date, annullamento) finiscono
+// anch'esse nella conversazione e nelle email.
+describe("contatti nelle note prima dell'accettazione", () => {
+  it("blocca il numero nella nota del preventivo o nel nome di una voce", async () => {
+    const { svc } = service();
+    await expect(svc.assertNoContactsInNotes("r", "p", ["Lavoro pulito", "Chiamami al 333 123 4567"])).rejects.toThrow(/togli il numero di telefono/);
+    await expect(svc.assertNoContactsInNotes("r", "p", [undefined, "scrivimi su WhatsApp"])).rejects.toThrow(BadRequestException);
+  });
+
+  it("lascia passare note senza contatti, note vuote e, dopo l'accettazione, anche i contatti", async () => {
+    const { svc } = service();
+    await expect(svc.assertNoContactsInNotes("r", "p", ["Passo il 12.11.2026 alle 9, costo 1.250 euro", null, ""])).resolves.toBeUndefined();
+    const booked = service({ booked: true });
+    await expect(booked.svc.assertNoContactsInNotes("r", "p", ["Il mio numero è 333 123 4567"])).resolves.toBeUndefined();
+  });
+});
+
+describe("allegati della chat per l'admin", () => {
+  function attachmentService(user: Record<string, unknown>) {
+    const findFirst = vi.fn().mockResolvedValue({ id: "e" });
+    const prisma = { user: { findUnique: vi.fn().mockResolvedValue(user) }, conversationEvent: { findFirst } };
+    return { svc: new TimelineService(prisma as unknown as PrismaClient, {} as never, {} as never), findFirst };
+  }
+  const now = Math.floor(Date.now() / 1000);
+
+  it("l'admin vede tutti gli allegati solo con la verifica in due passaggi recente e il ruolo delle chat", async () => {
+    const admin = { role: "ADMIN", adminRoles: ["MODERATOR"], adminTotpEnabledAt: new Date(Date.now() - 86_400_000) };
+    const fresh = attachmentService(admin);
+    await fresh.svc.canDownloadAttachment("a", "url", now);
+    expect(fresh.findFirst.mock.calls[0]![0].where).toEqual({ mediaUrls: { has: "url" } });
+
+    // Senza codice recente: solo come partecipante, come chiunque.
+    const stale = attachmentService(admin);
+    await stale.svc.canDownloadAttachment("a", "url", undefined);
+    expect(stale.findFirst.mock.calls[0]![0].where).toMatchObject({ hiddenAt: null, OR: expect.any(Array) });
+
+    // Ruolo senza le chat (per esempio solo contabilità).
+    const finance = attachmentService({ ...admin, adminRoles: ["FINANCE"] });
+    await finance.svc.canDownloadAttachment("a", "url", now);
+    expect(finance.findFirst.mock.calls[0]![0].where).toMatchObject({ hiddenAt: null });
+  });
+});

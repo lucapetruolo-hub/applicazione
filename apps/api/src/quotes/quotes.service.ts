@@ -279,6 +279,7 @@ export class QuotesService {
       throw new BadRequestException("Per un lavoro ricorrente offri il pagamento diretto o tutto online, senza \"acconto online e saldo diretto\".");
     }
 
+    await this.timelineService.assertNoContactsInNotes(input.requestId, professionalProfile.id, [input.notes, ...input.items.map((item) => item.name)]);
     const data = {
       repeatEvery,
       paymentOptions: offer.paymentOptions,
@@ -538,6 +539,7 @@ export class QuotesService {
     if (quote.guidedRequest.clientId !== clientId) {
       throw new ForbiddenException("Questo preventivo non è associato a una tua richiesta.");
     }
+    await this.timelineService.assertNoContactsInNotes(quote.guidedRequestId, quote.professionalProfileId, [input.note]);
     // Appuntamento già fissato: "Non posso più" → "Proponi un'altra data"
     // passa di qui come ogni altra proposta, e il professionista risponde con
     // gli stessi pulsanti (Luca, 29/10/2026,
@@ -1210,6 +1212,7 @@ export class QuotesService {
     if (!quote || quote.professionalProfileId !== professionalProfile.id) {
       throw new ForbiddenException("Questo preventivo non è tuo.");
     }
+    await this.timelineService.assertNoContactsInNotes(quote.guidedRequestId, quote.professionalProfileId, [input.note]);
     // Appuntamento già fissato: "Modifica" propone un'altra data al cliente,
     // che la accetta o la rifiuta come una qualsiasi proposta.
     const pending = quote.booking && quote.status === "ACCEPTED" && quote.clientProposedDate ? await this.pendingDateChangeBooking(quote.id) : null;
@@ -1334,6 +1337,7 @@ export class QuotesService {
     if (quote.guidedRequest.clientId !== clientId) {
       throw new ForbiddenException("Questo preventivo non è associato a una tua richiesta.");
     }
+    await this.timelineService.assertNoContactsInNotes(quote.guidedRequestId, quote.professionalProfileId, [input.note]);
     if (quote.booking || quote.status === "ACCEPTED" || quote.status === "REJECTED" || quote.status === "WITHDRAWN") {
       throw new ForbiddenException("Questo preventivo non è più modificabile.");
     }

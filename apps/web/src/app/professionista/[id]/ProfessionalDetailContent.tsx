@@ -513,6 +513,18 @@ export function ProfessionalDetailContent({
                     <Icon name="map-pin" size={13} color={brand.grafite70} />
                     <span className={`is_Text font_body ${styles.city}`}>{professional.city}</span>
                   </div>
+                  {/* Sede aperta al pubblico, solo se l'ha scelta il professionista
+                      (docs/changelog/2026-12-01-correzioni-security-review.md). */}
+                  {professional.publicOfficeAddress ? (
+                    <a
+                      className={`is_Text font_body ${styles.officeLine}`}
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${professional.publicOfficeAddress}, ${professional.city}`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Sede aperta al pubblico: {professional.publicOfficeAddress}
+                    </a>
+                  ) : null}
                 </div>
                 <div className={`is_View ${styles.identityDetails}`}>
                   {/* Bollini in una riga che va a capo (docs/CHANGELOG.md §349); il

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { PrismaClient } from "@professionisti/database";
-import { publicCoordinate, publicProfessionalKindOf, type ProfessionalSearchResult, type ProfessionalCategorySlug } from "@professionisti/shared";
+import { publicPosition, publicProfessionalKindOf, type ProfessionalSearchResult, type ProfessionalCategorySlug } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { summarizeReviews } from "../reviews/review-summary";
 import { countCompletedThisMonth } from "../common/completed-jobs.util";
@@ -64,8 +64,7 @@ export class SavedProfessionalsService {
         reviewCount,
         boosted: profile.visibilityBoosts.length > 0,
         remoteAvailable: profile.remoteAvailable,
-        latitude: publicCoordinate(profile.latitude),
-        longitude: publicCoordinate(profile.longitude),
+        ...publicPosition(profile),
         imageUrl: profile.imageUrl,
         services: profile.services.map((service) => ({
           id: service.id,

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CloudinaryService } from "./cloudinary.service";
+import { isMediaOwnedBy } from "./media-owner";
 
 // Permesso firmato per i video caricati dal browser
 // (docs/changelog/2026-11-18-video-che-carica-ancora.md).
@@ -11,14 +12,14 @@ describe("signDirectVideoUpload", () => {
     vi.stubEnv("CLOUDINARY_CLOUD_NAME", "");
     vi.stubEnv("CLOUDINARY_API_KEY", "");
     vi.stubEnv("CLOUDINARY_API_SECRET", "");
-    expect(new CloudinaryService().signDirectVideoUpload("guided-requests", 60)).toBeNull();
+    expect(new CloudinaryService().signDirectVideoUpload("guided-requests", 60, "user-1")).toBeNull();
   });
 
   it("firma cartella, nome a caso senza sovrascrittura, ora e trasformazione 480p con il taglio a 65 secondi", () => {
     vi.stubEnv("CLOUDINARY_CLOUD_NAME", "demo");
     vi.stubEnv("CLOUDINARY_API_KEY", "chiave");
     vi.stubEnv("CLOUDINARY_API_SECRET", "segreto");
-    const ticket = new CloudinaryService().signDirectVideoUpload("guided-requests", 60);
+    const ticket = new CloudinaryService().signDirectVideoUpload("guided-requests", 60, "user-1");
     expect(ticket?.uploadUrl).toBe("https://api.cloudinary.com/v1_1/demo/video/upload");
     const fields = ticket!.fields;
     expect(fields.folder).toBe("guided-requests");
@@ -26,8 +27,11 @@ describe("signDirectVideoUpload", () => {
     expect(fields.api_key).toBe("chiave");
     // Un permesso = un video (docs/changelog/2026-11-19-revisione-termini-e-video.md).
     expect(fields.overwrite).toBe("false");
-    expect(fields.public_id).toMatch(/^[0-9a-f]{24}$/);
-    expect(new CloudinaryService().signDirectVideoUpload("guided-requests", 60)!.fields.public_id).not.toBe(fields.public_id);
+    // Nome con l'impronta di chi carica, poi una parte a caso (media-owner.ts).
+    expect(fields.public_id).toMatch(/^[0-9a-f]{16}-[0-9a-f]{20}$/);
+    expect(isMediaOwnedBy(`guided-requests/${fields.public_id}`, "user-1")).toBe(true);
+    expect(isMediaOwnedBy(`guided-requests/${fields.public_id}`, "user-2")).toBe(false);
+    expect(new CloudinaryService().signDirectVideoUpload("guided-requests", 60, "user-1")!.fields.public_id).not.toBe(fields.public_id);
     // La firma di Cloudinary: parametri in ordine alfabetico, poi il segreto, SHA-1.
     const toSign = `folder=${fields.folder}&overwrite=false&public_id=${fields.public_id}&timestamp=${fields.timestamp}&transformation=${fields.transformation}segreto`;
     expect(fields.signature).toBe(createHash("sha1").update(toSign).digest("hex"));
