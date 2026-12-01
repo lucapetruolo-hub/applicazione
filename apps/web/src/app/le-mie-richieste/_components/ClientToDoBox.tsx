@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CalendarDays, Check, ChevronRight } from "lucide-react";
 import type { ClientToDo } from "@professionisti/shared";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
+import { SkeletonBlock } from "@/components/Skeleton";
 import { apiClient } from "@/lib/apiClient";
 import { PAYMENT_PAGE_LABEL, startExternalRedirectProgress, stopProgress } from "@/lib/navigationProgress";
 
@@ -171,6 +172,33 @@ export function ClientToDoBox({
           </button>
         ) : null}
         {nextRow}
+      </div>
+    </YStack>
+  );
+}
+
+/**
+ * Sagoma di "Tocca a te" mentre la pagina carica: titolo e tre righe allo
+ * stesso posto, così all'arrivo dei dati le schede di stato sotto non
+ * vengono spinte giù (CLS, Lighthouse in CI).
+ */
+export function ClientToDoBoxSkeleton() {
+  return (
+    <YStack gap="3" aria-hidden>
+      <SkeletonBlock width={150} height={30} />
+      <div className="today-list">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="today-item">
+            <div className="today-row">
+              <span className="today-row-main">
+                <SkeletonBlock width={110} height={21} radius={999} />
+                <SkeletonBlock width="55%" height={22} />
+                <SkeletonBlock width="80%" height={22} />
+              </span>
+              <SkeletonBlock width={96} height={38} radius={999} />
+            </div>
+          </div>
+        ))}
       </div>
     </YStack>
   );

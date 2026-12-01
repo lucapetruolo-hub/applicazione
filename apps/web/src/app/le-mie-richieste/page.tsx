@@ -32,7 +32,7 @@ import { useLeaveEmptyArchive } from "@/lib/useLeaveEmptyArchive";
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { setClientToDoCount } from "@/lib/clientToDoCount";
 import { subscribeRealtimeEvents } from "@/lib/realtimeBus";
-import { ClientToDoBox } from "./_components/ClientToDoBox";
+import { ClientToDoBox, ClientToDoBoxSkeleton } from "./_components/ClientToDoBox";
 
 // Stesso intervallo/motivo già documentato in apps/web/src/app/dashboard/page.tsx.
 const UNREAD_BADGE_POLL_MS = 15000;
@@ -667,6 +667,8 @@ function LeMieRichiesteContent() {
             richiesta no: la sua scheda è già aperta qui sotto con l'azione. */}
         {todos && token && !singleRequest && (requests ?? []).some((r) => !r.myState.archivedAt) ? (
           <ClientToDoBox todos={todos} next={nextAppointment} token={token} onNavigate={beforeToDoLink} onDismissChat={dismissChat} />
+        ) : requests === null ? (
+          <ClientToDoBoxSkeleton />
         ) : null}
 
         {/* Anche durante il caricamento: le schede arrivano sotto le schede di
