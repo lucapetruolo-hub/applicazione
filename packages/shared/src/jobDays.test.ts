@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { isExtraDayProposal, jobDayOf, jobDaysText, jobEndOn, jobEndPlusOneDay } from "./agendaTools";
+import { onTheWaySentToday } from "./appointmentTime";
 
 /** Lavoro su più giorni chiuso a metà o allungato (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
 describe("lavori su più giorni", () => {
@@ -35,5 +36,14 @@ describe("lavori su più giorni", () => {
     assert.equal(isExtraDayProposal({ start, end }, { start, end: "2026-12-08T17:00:00.000Z" }), true);
     assert.equal(isExtraDayProposal({ start, end }, { start: "2026-12-05T08:00:00.000Z", end: "2026-12-08T17:00:00.000Z" }), false);
     assert.equal(isExtraDayProposal({ start, end }, { start, end }), false);
+  });
+
+  it("\"Sto arrivando\" già premuto oggi, in ora italiana", () => {
+    const now = new Date("2026-12-05T06:30:00.000Z");
+    assert.equal(onTheWaySentToday("2026-12-05T06:10:00.000Z", now), true);
+    assert.equal(onTheWaySentToday("2026-12-04T06:40:00.000Z", now), false);
+    // 23:30 del 4 a Roma è il 4, non il 5.
+    assert.equal(onTheWaySentToday("2026-12-04T22:30:00.000Z", now), false);
+    assert.equal(onTheWaySentToday(null, now), false);
   });
 });

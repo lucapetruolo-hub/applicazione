@@ -24,6 +24,7 @@ import {
   type ProfessionalBooking,
   type ProfessionalLead,
   type WeatherDayAlert,
+  onTheWaySentToday,
 } from "@professionisti/shared";
 import { Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -2048,7 +2049,7 @@ function DashboardAgendaContent() {
             <Navigation size={15} aria-hidden /> Naviga
           </a>
         ) : null}
-        {nextBooking.serviceMode !== "ONLINE" && !nextBooking.onTheWayAt ? (
+        {nextBooking.serviceMode !== "ONLINE" && !onTheWaySentToday(nextBooking.onTheWayAt) ? (
           <button type="button" className="ag-btn sm" onClick={() => void handleOnTheWay(nextBooking).catch((err) => setBookingsError(err instanceof Error ? err.message : "Avviso non inviato, riprova."))}>
             <Truck size={15} aria-hidden /> Sto arrivando
           </button>
@@ -2554,6 +2555,7 @@ function DashboardAgendaContent() {
             completingBooking.clientName || [completingBooking.recipientName, completingBooking.recipientSurname].filter(Boolean).join(" "),
             completingBooking.categoryLabel,
             completingBooking.scheduledAt,
+            completingBooking.scheduledEndAt,
           )}
           paidOnline={completingBooking.payment?.method === "ONLINE" && !completingBooking.payment.balanceDirect}
           days={{ start: completingBooking.scheduledAt, end: completingBooking.scheduledEndAt }}

@@ -3,7 +3,7 @@
 import { Fragment, startTransition, useCallback, useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import { Check, CheckCircle2, Clock, Navigation, Phone, Truck } from "lucide-react";
-import { AGENDA_LOOKAHEAD_DAYS, JOB_ISSUE_LABEL, bookingToClose, formatAppointmentDate, formatAppointmentTime, formatAppointmentTimeRange, jobDayCount, invoiceToDo, issueToDoForProfessional, jobOccurrences, leadAudienceLabel, navigateUrl, scheduleChangeBetween, wallClockNow, wallClockToday, type AgendaAttention, type ChatAwaitingReply, type DayAhead, type ExternalJob, type MySubscription, type ProfessionalBooking, type ProfessionalInsights, type ProfessionalLead } from "@professionisti/shared";
+import { AGENDA_LOOKAHEAD_DAYS, JOB_ISSUE_LABEL, bookingToClose, formatAppointmentDate, formatAppointmentTime, formatAppointmentTimeRange, jobDayCount, invoiceToDo, issueToDoForProfessional, jobOccurrences, leadAudienceLabel, navigateUrl, onTheWaySentToday, scheduleChangeBetween, wallClockNow, wallClockToday, type AgendaAttention, type ChatAwaitingReply, type DayAhead, type ExternalJob, type MySubscription, type ProfessionalBooking, type ProfessionalInsights, type ProfessionalLead } from "@professionisti/shared";
 import { Badge, Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { loadMyProfessionalProfile, loadMySubscription } from "@/lib/myProfessionalProfile";
@@ -291,7 +291,7 @@ export default function DashboardTodayPage() {
                   ? `${booking.street} ${booking.houseNumber}, ${[booking.postalCode, booking.city].filter(Boolean).join(" ")}`
                   : booking.address
                 : null,
-            onTheWay: booking.status === "CONFIRMED" && booking.serviceMode !== "ONLINE" ? { bookingId: booking.id, sentAt: booking.onTheWayAt ?? null } : null,
+            onTheWay: booking.status === "CONFIRMED" && booking.serviceMode !== "ONLINE" ? { bookingId: booking.id, sentAt: onTheWaySentToday(booking.onTheWayAt) ? (booking.onTheWayAt ?? null) : null } : null,
             // Fascia già finita e lavoro non chiuso: "Lavoro terminato" al posto di Naviga e Sto arrivando
             // (docs/changelog/2026-11-18-oggi-ti-stanno-aspettando.md).
             closeBookingId: bookingToClose(booking, wallNow) ? booking.id : null,

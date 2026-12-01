@@ -292,7 +292,7 @@ export function BookingSection({
         <YStack gap="3" backgroundColor={brand.cianografiaVelo} borderRadius={radiusDoc} padding="4">
           <YStack gap={2}>
             <Text fontFamily="heading" fontWeight="800" fontSize={20} color={brand.grafite}>
-              {canConfirmDone && earlyDoneAsked ? "Il lavoro è già finito?" : canConfirmDone && moment?.kind === "inProgress" ? "Lavoro in corso" : "Com'è andata?"}
+              {canConfirmDone && earlyDoneAsked ? "Il lavoro è già finito?" : canConfirmDone && moment?.kind === "inProgress" ? (jobDay?.isLast ? `Lavoro in corso · giorno ${jobDay.day} di ${jobDay.total}` : "Lavoro in corso") : "Com'è andata?"}
             </Text>
             <Text fontSize={16} color={brand.grafite70}>
               {canConfirmDone && earlyDoneAsked

@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { PrismaClient } from "@professionisti/database";
 import {
   formatAppointmentTimeRange,
+  jobDayOf,
   jobOccurrenceOn,
   notificationDigestHour,
   resolveNotificationPreferences,
@@ -15,10 +16,12 @@ import { ScheduledJob } from "../common/scheduled-job";
 
 const DAY_MS = 24 * 60 * 60_000;
 
-export type TomorrowSummaryItem = { time: string; name: string | null; place: string | null };
+/** `jobDay`: "giorno 3 di 4" per un lavoro su più giorni (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
+export type TomorrowSummaryItem = { time: string; name: string | null; place: string | null; jobDay?: string };
 
 type SummaryBooking = {
   scheduledAt: Date;
+  jobDay?: string | null;
   scheduledEndAt: Date | null;
   city: string | null;
   serviceMode: "HOME" | "ONLINE" | null;
@@ -26,7 +29,7 @@ type SummaryBooking = {
   recipientSurname: string | null;
   client: { name: string | null; surname: string | null };
 };
-type SummaryExternalJob = { scheduledAt: Date; scheduledEndAt: Date | null; clientName: string; address: string | null };
+type SummaryExternalJob = { scheduledAt: Date; scheduledEndAt: Date | null; clientName: string; address: string | null; jobDay?: string | null };
 
 /**
  * Righe del riepilogo della sera prima (docs/CHANGELOG.md §288), in ordine di
@@ -41,11 +44,12 @@ export function tomorrowSummaryItems(bookings: SummaryBooking[], externalJobs: S
         time: formatAppointmentTimeRange(b.scheduledAt, b.scheduledEndAt),
         name: [b.recipientName ?? b.client.name, b.recipientName ? b.recipientSurname : b.client.surname].filter(Boolean).join(" ") || null,
         place: b.serviceMode === "ONLINE" ? "online" : b.city,
+        ...(b.jobDay ? { jobDay: b.jobDay } : {}),
       },
     })),
     ...externalJobs.map((j) => ({
       at: j.scheduledAt,
-      item: { time: formatAppointmentTimeRange(j.scheduledAt, j.scheduledEndAt), name: j.clientName, place: j.address },
+      item: { time: formatAppointmentTimeRange(j.scheduledAt, j.scheduledEndAt), name: j.clientName, place: j.address, ...(j.jobDay ? { jobDay: j.jobDay } : {}) },
     })),
   ];
   return rows.sort((a, b) => a.at.getTime() - b.at.getTime()).map((row) => row.item);
@@ -126,7 +130,8 @@ export class AgendaTomorrowSummaryService {
       const onDate = <T extends { scheduledAt: Date; scheduledEndAt: Date | null }>(jobs: T[]): T[] =>
         jobs.flatMap((job) => {
           const occurrence = jobOccurrenceOn(job.scheduledAt, job.scheduledEndAt, date);
-          return occurrence ? [{ ...job, scheduledAt: occurrence.start, scheduledEndAt: occurrence.end }] : [];
+          const day = jobDayOf(job.scheduledAt, job.scheduledEndAt, date);
+          return occurrence ? [{ ...job, scheduledAt: occurrence.start, scheduledEndAt: occurrence.end, jobDay: day ? `giorno ${day.day} di ${day.total}` : null }] : [];
         });
       const items = tomorrowSummaryItems(onDate(profile.bookings), onDate(profile.externalJobs));
       if (items.length === 0) continue;

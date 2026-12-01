@@ -2641,7 +2641,7 @@ const BUILDERS: Record<string, Builder> = {
       greeting: ctx.name,
       title: "Il tuo domani",
       paragraphs: [
-        ...(count > 0 ? items.map((item) => `**${item.time}** · ${[item.name, item.place].filter(Boolean).join(", ")}`) : ["Domani hai lavori in agenda."]),
+        ...(count > 0 ? items.map((item) => `**${item.time}** · ${[item.name, item.place].filter(Boolean).join(", ")}${typeof item.jobDay === "string" ? ` · ${item.jobDay}` : ""}`) : ["Domani hai lavori in agenda."]),
         // Più lavori nella stessa fascia lunga senza ora di arrivo (docs/changelog/2026-11-11-fasce-ampie.md).
         ...(arrivalMissing > 0 ? [`**Dì ai clienti verso che ora passi**: ${arrivalMissing === 1 ? "1 cliente non sa" : `${arrivalMissing} clienti non sanno`} ancora a che ora arrivi: scrivila in Oggi, riceveranno una finestra di un’ora.`] : []),
       ],
@@ -3078,7 +3078,7 @@ export const EMPTY_EMAIL_CONTEXT: NotificationEmailContext = {
   proposedWhen: null,
 };
 
-type SummaryItem = { time: string; name: string | null; place: string | null };
+type SummaryItem = { time: string; name: string | null; place: string | null; jobDay?: string };
 
 function isSummaryItem(value: unknown): value is SummaryItem {
   return !!value && typeof value === "object" && typeof (value as Record<string, unknown>).time === "string";

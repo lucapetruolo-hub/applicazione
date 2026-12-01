@@ -69,7 +69,7 @@ import {
   type AcceptedTerms,
   acceptedPaymentForPro,
   chatContactKind,
-  cancelNoteContactMessage, courtesyAmountChanged, courtesyTotalEurCents } from "@professionisti/shared";
+  cancelNoteContactMessage, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { BOOKING_CALENDAR_INCLUDE, bookingCalendar } from "../email/booking-calendar";
 import { readBookingIcsToken } from "./booking-ics-token";
@@ -953,11 +953,14 @@ export class BookingsService implements OnModuleInit {
     if (booking.status !== "CONFIRMED") {
       throw new BadRequestException("Puoi avvisare il cliente solo per un lavoro fissato.");
     }
-    if (booking.scheduledAt.toISOString().slice(0, 10) !== wallClockToday(now).toISOString().slice(0, 10)) {
+    // In un lavoro su più giorni vale ogni giorno del lavoro, un avviso al giorno
+    // (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+    const today = wallClockToday(now).toISOString().slice(0, 10);
+    if (!multiDayDates(booking.scheduledAt, booking.scheduledEndAt).includes(today)) {
       throw new BadRequestException("Puoi avvisare il cliente solo il giorno dell'appuntamento.");
     }
-    if (booking.onTheWayAt) {
-      return { bookingId, onTheWayAt: booking.onTheWayAt.toISOString() };
+    if (onTheWaySentToday(booking.onTheWayAt, now)) {
+      return { bookingId, onTheWayAt: booking.onTheWayAt!.toISOString() };
     }
 
     const updated = await this.prisma.booking.update({ where: { id: bookingId }, data: { onTheWayAt: now } });

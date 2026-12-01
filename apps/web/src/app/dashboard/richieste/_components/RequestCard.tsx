@@ -2517,7 +2517,7 @@ export function RequestCard({
         <CompleteJobModal
           quotedItems={booking.items}
           jobName={gr.categoryLabel}
-          jobSummary={completeJobSummary(clientName, gr.categoryLabel, booking.scheduledAt)}
+          jobSummary={completeJobSummary(clientName, gr.categoryLabel, booking.scheduledAt, booking.scheduledEndAt)}
           paidOnline={booking.payment?.method === "ONLINE" && !booking.payment.balanceDirect}
           days={{ start: booking.scheduledAt, end: booking.scheduledEndAt }}
           onDayDone={async () => {

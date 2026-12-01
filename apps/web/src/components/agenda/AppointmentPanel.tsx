@@ -18,6 +18,7 @@ import {
   wallClockNow,
   wallClockToday,
   type ProfessionalBooking,
+  onTheWaySentToday,
 } from "@professionisti/shared";
 import { agendaPayment } from "@/lib/agendaPayment";
 import { CanceledInfo } from "@/components/CanceledInfo";
@@ -195,9 +196,9 @@ export function AppointmentPanel({
               </a>
             ) : null}
             {booking.status === "CONFIRMED" && isToday && !online ? (
-              booking.onTheWayAt ? (
+              onTheWaySentToday(booking.onTheWayAt) ? (
                 <span className="ag-btn sm done" aria-live="polite">
-                  <Check size={16} aria-hidden /> Avvisato alle {formatAppointmentTime(wallClockNow(new Date(booking.onTheWayAt)))}
+                  <Check size={16} aria-hidden /> Avvisato alle {formatAppointmentTime(wallClockNow(new Date(booking.onTheWayAt!)))}
                 </span>
               ) : (
                 <button type="button" className="ag-btn sm" disabled={sendingOnTheWay} onClick={() => run(onOnTheWay, setSendingOnTheWay)}>

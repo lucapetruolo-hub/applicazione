@@ -52,6 +52,18 @@ all'ultimo, §310):
   aggiunto compare "Giorno in più, in attesa del cliente" solo nel giorno nuovo.
   Chiudendo il lavoro, una proposta ancora in sospeso si toglie.
 
+**Quattro migliorie** (Luca, stesso giorno: "Effettua le 4 migliorie proposte"):
+- **"Sto arrivando" in ogni giorno del lavoro**: prima il server lo accettava
+  solo il primo giorno e una volta per tutto il lavoro. Ora vale in ogni giorno
+  del lavoro, un avviso al giorno (`onTheWaySentToday`); "Avvisato alle" si
+  vede solo se l'avviso è di oggi, in Agenda e in Oggi.
+- **Finestra della cifra**: in cima il giorno di oggi (o l'ultimo, se si chiude
+  dopo), non più il primo giorno del lavoro.
+- **Cliente, ultimo giorno**: "Lavoro in corso · giorno 4 di 4" sopra "Lavoro
+  terminato", come nei giorni prima.
+- **Riepilogo della sera prima**: accanto a un lavoro su più giorni "giorno 3
+  di 4" (email; anche per i lavori esterni su più giorni).
+
 **Verifica**:
 - `packages/shared/src/jobDays.test.ts`: giorno del lavoro, giorni liberati
   ("i giorni dal 6 all'8 dicembre"), fine accorciata e allungata, giorno in
@@ -64,4 +76,8 @@ all'ultimo, §310):
   scheda "giorno 2 di 4", domanda, "A domani", cliente "lavoro in corso",
   chiusura con i giorni liberati; ultimo giorno "Serve un giorno in più" fino
   all'accettazione del cliente.
+- Migliorie: test di "Sto arrivando" il secondo giorno (una volta al giorno, non
+  dopo la fine), del riepilogo con "giorno 3 di 4" e di `onTheWaySentToday`;
+  e2e con "Sto arrivando" il giorno 2, data di oggi nella finestra e cliente
+  "giorno 4 di 4".
 - Foto in `anteprime/lavoro-terminato-piu-giorni/` (cartella del progetto).

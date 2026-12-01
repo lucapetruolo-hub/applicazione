@@ -133,3 +133,33 @@ describe("\"No, solo per oggi\"", () => {
     await expect(oneDay.service.markDayDone("pro-user-1", "bk-1")).rejects.toThrow(/Lavoro terminato/);
   });
 });
+
+describe("\"Sto arrivando\" in ogni giorno del lavoro", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 07:30 a Roma il 5 dicembre, secondo giorno.
+    vi.setSystemTime(new Date("2026-12-05T06:30:00.000Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("il secondo giorno avvisa il cliente anche se l'avviso è partito il primo", async () => {
+    const { service, prisma, notify } = buildService({ ...BOOKING, onTheWayAt: new Date("2026-12-04T06:40:00.000Z") });
+    prisma.booking.update.mockResolvedValue({ onTheWayAt: new Date() });
+    await service.notifyOnTheWay("pro-user-1", "bk-1");
+    expect(prisma.booking.update).toHaveBeenCalledWith({ where: { id: "bk-1" }, data: { onTheWayAt: expect.any(Date) } });
+    expect(notify).toHaveBeenCalledWith("client-1", "PROFESSIONAL_ON_THE_WAY", expect.objectContaining({ bookingId: "bk-1" }));
+  });
+
+  it("una volta sola al giorno", async () => {
+    const { service, prisma, notify } = buildService({ ...BOOKING, onTheWayAt: new Date("2026-12-05T06:10:00.000Z") });
+    await service.notifyOnTheWay("pro-user-1", "bk-1");
+    expect(prisma.booking.update).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("non il giorno dopo la fine del lavoro", async () => {
+    vi.setSystemTime(new Date("2026-12-08T06:30:00.000Z"));
+    const { service } = buildService({ ...BOOKING, onTheWayAt: null });
+    await expect(service.notifyOnTheWay("pro-user-1", "bk-1")).rejects.toThrow("solo il giorno dell'appuntamento");
+  });
+});
