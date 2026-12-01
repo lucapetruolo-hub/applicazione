@@ -103,7 +103,8 @@ export class QuotePdfService {
     const hasPrice = totals.totalMinEurCents > 0 || totals.totalMaxEurCents > 0;
     const offer = clientPaymentOffer(quote, stripeVerified(fiscal), totals.totalMinEurCents);
     const executor = quoteExecutor(fiscal);
-    const isPrivate = professionalKindOf(fiscal?.entityType) === "PRIVATE";
+    const kind = professionalKindOf(fiscal?.entityType);
+    const isPrivate = kind === "PRIVATE";
     const taxNote = quotePriceTaxNote(professionalChargesVat(fiscal?.entityType, fiscal?.chargesVat));
     const notice = quote.cancellationNoticeHours ?? pro.cancellationNoticeHours;
     const request = quote.guidedRequest;
@@ -128,6 +129,8 @@ export class QuotePdfService {
           name: executor?.name ?? pro.businessName,
           lines: [
             ...(executor && executor.name !== pro.businessName ? [pro.businessName] : []),
+            // Anche per chi ha partita IVA una riga corta su come lavora (Luca, 01/12/2026).
+            ...(kind === "VAT" || kind === "BUSINESS" ? [TRADER_STATUS_COPY.TRADER.pdfLabel] : []),
             ...(executor?.vatNumber ? [`P.IVA ${executor.vatNumber}`] : []),
             ...(executor?.seat ? [`Sede a ${executor.seat}`] : []),
             // Solo l'etichetta corta (richiesta di Luca del 01/12/2026): la frase sui diritti del
@@ -138,12 +141,12 @@ export class QuotePdfService {
         {
           label: "Lavoro",
           name: request.category.label,
-          lines: [request.serviceMode === "ONLINE" ? "Online" : `A ${request.city}`],
+          // Il giorno sta qui, non in una sezione sua: così il preventivo sta più spesso in una pagina (Luca, 01/12/2026).
+          lines: [request.serviceMode === "ONLINE" ? "Online" : `A ${request.city}`, whenLabel(quote.estimatedStartDate, quote.estimatedEndDate)],
         },
       ],
     });
     if (request.description) blocks.push({ type: "heading", text: "La richiesta" }, { type: "text", lines: [request.description] });
-    blocks.push({ type: "heading", text: "Quando" }, { type: "text", lines: [whenLabel(quote.estimatedStartDate, quote.estimatedEndDate)] });
     if (quote.items.length > 0) {
       blocks.push({ type: "heading", text: "Prezzo" });
       blocks.push({ type: "rows", rows: quote.items.map((item) => ({ label: item.name, value: formatServicePriceRange(item.priceMinEurCents, item.priceMaxEurCents) })) });
@@ -167,19 +170,20 @@ export class QuotePdfService {
         type: "choices",
         decided: chosen !== null,
         items: options.map((choice) => ({
-          title: jobPaymentChoiceCopy(choice, offer.depositPercent, only || chosen !== null).title + (choice === chosen ? " · scelto" : ""),
+          // Senza "(consigliato)": su carta suonerebbe come pubblicità (Luca, 01/12/2026).
+          title: jobPaymentChoiceCopy(choice, offer.depositPercent, true).title + (choice === chosen ? " · scelto" : ""),
           detail: quotePaymentSplit(choice, totals, offer.depositPercent) ? `${quotePaymentSplitLine(choice, totals, offer.depositPercent, true)}.` : null,
           chosen: choice === chosen,
         })),
       },
     );
-    if (!only && !chosen) blocks.push({ type: "text", muted: true, lines: ["Il modo si sceglie accettando il preventivo."] });
+    // "Si sceglie accettando" dentro la nota verde, quando c'è: una riga in meno, il preventivo sta più spesso in una pagina.
+    const choose = !only && !chosen ? "Il modo si sceglie accettando il preventivo." : null;
     if (anyOnline) {
-      blocks.push({
-        type: "note",
-        tone: "green",
-        lines: [full ? UPFRONT_PAYMENT_NOTE : "Online si paga con carta sul sito. Il professionista riceve i soldi quando confermi che il lavoro è fatto."],
-      });
+      const online = full ? UPFRONT_PAYMENT_NOTE : "Online si paga con carta sul sito. Il professionista riceve i soldi quando confermi che il lavoro è fatto.";
+      blocks.push({ type: "note", tone: "green", lines: [choose ? `${choose} ${online}` : online] });
+    } else if (choose) {
+      blocks.push({ type: "text", muted: true, lines: [choose] });
     }
 
     // Annullare e acconto: stesse frasi della scheda del preventivo, da una sola fonte,
@@ -204,9 +208,11 @@ export class QuotePdfService {
       muted: true,
       // Con l'indirizzo del sito: un preventivo girato a un parente porta al sito (docs/changelog/2026-11-09-passaparola.md).
       lines: [
-        `Preventivo di ${pro.businessName}, inviato tramite ${EMAIL_BRAND.name} (${siteHost()}). Recesso e annullamento: pagina Termini del sito.`,
-        // Avviso obbligatorio per chi lavora da privato (art. 49-bis Codice del consumo), qui in piccolo.
-        ...(!executor && isPrivate ? [TRADER_STATUS_COPY.PRIVATE.note] : []),
+        [
+          `Preventivo di ${pro.businessName}, inviato tramite ${EMAIL_BRAND.name} (${siteHost()}). Recesso e annullamento: pagina Termini del sito.`,
+          // Avviso obbligatorio per chi lavora da privato (art. 49-bis Codice del consumo), qui in piccolo.
+          ...(!executor && isPrivate ? [TRADER_STATUS_COPY.PRIVATE.note] : []),
+        ].join(" "),
       ],
     });
 

@@ -30,3 +30,13 @@ togliere una prova utile alla piattaforma.
 **Verifica**: prove in `quote-pdf.service.test.ts` (riga corta sotto "Da",
 frase in fondo, pallini vuoti prima e pieno dopo), anteprime prima/dopo in
 `anteprime/pdf-preventivo/` della cartella del progetto.
+
+**Secondo giro** (Luca, 01/12/2026, "sì" alle tre migliorie proposte):
+- per chi ha partita IVA o è un'azienda, sotto "Da" la riga "Lavora con partita IVA"
+  (`TRADER_STATUS_COPY.TRADER.pdfLabel`) prima del numero di partita IVA;
+- nel PDF i nomi dei modi di pagamento sono senza "(consigliato)": su carta
+  suonava come pubblicità;
+- il preventivo sta più spesso su una pagina: il giorno del lavoro va sotto
+  "Lavoro" (niente sezione "Quando"), "Il modo si sceglie accettando il
+  preventivo." entra nella nota verde sul pagamento online e le note in fondo
+  sono un solo paragrafo.
