@@ -14,7 +14,12 @@ export function safeInternalPath(value: string | null | undefined): string | nul
     const base = "https://interno.invalid";
     const url = new URL(value, base);
     if (url.origin !== base) return null;
-    return `${url.pathname}${url.search}${url.hash}`;
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    // Anche il risultato (Security Review del 30/11,
+    // docs/changelog/2026-12-01-correzioni-security-review.md): "/.//altro-sito"
+    // e "/%2e//altro-sito" diventano "//altro-sito", cioè un altro sito.
+    if (path.startsWith("//") || path.startsWith("/\\")) return null;
+    return path;
   } catch {
     return null;
   }

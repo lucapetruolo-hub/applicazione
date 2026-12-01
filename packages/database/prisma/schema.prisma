@@ -337,6 +337,11 @@ model ProfessionalProfile {
   // domicilio non ne hanno uno da mostrare pubblicamente), mostrato nella
   // card risultati e nel profilo pubblico come su miodottore.it.
   address                      String?
+  // Sede aperta al pubblico (negozio, laboratorio, ufficio), scelta dal
+  // professionista: solo allora indirizzo, posizione e distanza esatti sono
+  // pubblici. Senza, la posizione pubblica resta arrotondata a ~1 km
+  // (docs/changelog/2026-12-01-correzioni-security-review.md).
+  publicOffice                 Boolean   @default(false)
   imageUrl                     String?
   // Immagine di copertina del profilo pubblico (docs/changelog/2026-11-13-copertina-profilo.md):
   // una foto caricata (Cloudinary, 1600×800) oppure una delle copertine pronte

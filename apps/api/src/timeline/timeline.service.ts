@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { ConversationEvent as ConversationEventRow, PrismaClient } from "@professionisti/database";
 import {
+  adminCan,
   CHAT_AWAITING_DAYS,
   chatContactBlockedMessage,
   chatTurnOfProfessional,
@@ -18,6 +19,7 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { RealtimeService } from "../realtime/realtime.service";
 import { clientNameForProfessional } from "../common/client-name.util";
 import { JOB_LIMIT_REACHED_MESSAGE } from "../subscriptions/subscription-rules";
+import { isAdminVerificationFresh } from "../admin/admin-two-factor";
 
 export type TimelineActor = "CLIENT" | "PROFESSIONAL" | "SYSTEM";
 
@@ -110,7 +112,18 @@ export class TimelineService {
    * o "WhatsApp" non parte, per tutti e due. Anche qui, non solo nel sito, così
    * non si aggira con l'app o con un altro programma.
    */
-  private async assertNoContactsBeforeAcceptance(guidedRequestId: string, professionalProfileId: string, message: string): Promise<void> {
+  /**
+   * Stesso blocco per le note scritte fuori dalla chat (nota del preventivo e
+   * nomi delle voci, rifiuto, data proposta, controproposta, rifiuto della
+   * richiesta, annullamento): finiscono anch'esse nella conversazione e nelle
+   * email (Security Review del 30/11, docs/changelog/2026-12-01-correzioni-security-review.md).
+   */
+  async assertNoContactsInNotes(guidedRequestId: string, professionalProfileId: string, notes: readonly (string | null | undefined)[]): Promise<void> {
+    const withContact = notes.find((note) => note && chatContactKind(note));
+    if (withContact) await this.assertNoContactsBeforeAcceptance(guidedRequestId, professionalProfileId, withContact);
+  }
+
+  async assertNoContactsBeforeAcceptance(guidedRequestId: string, professionalProfileId: string, message: string): Promise<void> {
     const kind = chatContactKind(message);
     if (!kind) return;
     // Un lavoro annullato non vale come impegno: i contatti si fermano di nuovo
@@ -148,10 +161,15 @@ export class TimelineService {
    * consegnati dalla CDN pubblica di Cloudinary: senza questo controllo
    * bastava conoscerne l'indirizzo.
    */
-  async canDownloadAttachment(userId: string, url: string): Promise<boolean> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+  async canDownloadAttachment(userId: string, url: string, adminVerifiedAt?: number): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { role: true, adminRoles: true, adminTotpEnabledAt: true } });
+    // L'admin passa solo con le stesse condizioni dell'area admin: verifica in
+    // due passaggi recente e ruolo che vede le chat (Security Review del 30/11,
+    // docs/changelog/2026-12-01-correzioni-security-review.md).
+    const moderator =
+      user?.role === "ADMIN" && isAdminVerificationFresh(adminVerifiedAt, user.adminTotpEnabledAt) && adminCan(user.adminRoles, "MODERATION");
     // Un allegato di un messaggio nascosto lo apre solo l'admin.
-    const participant = user?.role === "ADMIN" ? {} : { hiddenAt: null, OR: [{ guidedRequest: { clientId: userId } }, { professionalProfile: { userId } }] };
+    const participant = moderator ? {} : { hiddenAt: null, OR: [{ guidedRequest: { clientId: userId } }, { professionalProfile: { userId } }] };
     const event = await this.prisma.conversationEvent.findFirst({ where: { mediaUrls: { has: url }, ...participant }, select: { id: true } });
     return event !== null;
   }

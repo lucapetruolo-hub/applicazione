@@ -24,4 +24,11 @@ describe("safeInternalPath", () => {
       expect(safeInternalPath(value)).toBeNull();
     }
   });
+
+  it("rifiuta i percorsi che dopo i punti diventano un altro sito (Security Review del 30/11)", () => {
+    for (const value of ["/.//esempio.com", "/..//esempio.com", "/a/..//esempio.com", "/%2e//esempio.com", "/%2E%2E//esempio.com/accedi"]) {
+      expect(safeInternalPath(value)).toBeNull();
+    }
+    expect(safeInternalPath("/a/../dashboard")).toBe("/dashboard");
+  });
 });

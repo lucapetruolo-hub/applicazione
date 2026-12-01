@@ -135,7 +135,7 @@ export class GuidedRequestsController {
     // già usata per l'immagine profilo per le foto, compressione "auto" per
     // i video: foto da cellulare possono pesare diversi MB, "ridimensionale
     // per occupare meno memoria" richiesta esplicita dell'utente.
-    const imageUrl = await this.cloudinaryService.uploadMedia(file, "guided-requests", { videoUserId: req.user.userId });
+    const imageUrl = await this.cloudinaryService.uploadMedia(file, "guided-requests", req.user.userId, { countVideo: true });
     return { imageUrl };
   }
 
@@ -173,7 +173,7 @@ export class GuidedRequestsController {
     if (!file) {
       throw new BadRequestException("Nessun file caricato.");
     }
-    const imageUrl = await this.cloudinaryService.uploadMedia(file, "timeline-updates", { videoUserId: req.user.userId });
+    const imageUrl = await this.cloudinaryService.uploadMedia(file, "timeline-updates", req.user.userId, { countVideo: true });
     return { imageUrl };
   }
 
@@ -186,7 +186,7 @@ export class GuidedRequestsController {
   @Post("video-upload")
   async signVideoUpload(@Req() req: AuthenticatedRequest, @Body() body?: { forChat?: unknown }) {
     const folder = body?.forChat === true ? "timeline-updates" : "guided-requests";
-    const ticket = this.cloudinaryService.signDirectVideoUpload(folder, MEDIA_VIDEO_MAX_SECONDS);
+    const ticket = this.cloudinaryService.signDirectVideoUpload(folder, MEDIA_VIDEO_MAX_SECONDS, req.user.userId);
     if (!ticket) throw new ServiceUnavailableException("Caricamento diretto dei video non configurato.");
     // Un permesso = un video: tetto al giorno per utente e per il sito
     // (docs/changelog/2026-11-19-revisione-termini-e-video.md). Il sito non
@@ -213,7 +213,7 @@ export class GuidedRequestsController {
     if (!url) {
       throw new BadRequestException("url è obbligatorio.");
     }
-    if (!(await this.timelineService.canDownloadAttachment(req.user.userId, url))) {
+    if (!(await this.timelineService.canDownloadAttachment(req.user.userId, url, req.user.adminVerifiedAt))) {
       throw new NotFoundException("Allegato non trovato.");
     }
     const { buffer, contentType, filename } = await this.cloudinaryService.fetchAttachmentForDownload(url);

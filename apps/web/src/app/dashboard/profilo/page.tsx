@@ -312,6 +312,8 @@ export default function DashboardProfiloPage() {
   const [addressComune, setAddressComune] = useState<string | null>(null);
   const [bio, setBio] = useState("");
   const [remoteAvailable, setRemoteAvailable] = useState(false);
+  // Sede aperta al pubblico (docs/changelog/2026-12-01-correzioni-security-review.md).
+  const [publicOffice, setPublicOffice] = useState(false);
   // Prestazioni aggiunte dall'admin tra le standard (docs/CHANGELOG.md §388).
   const [standardServices, setStandardServices] = useState<StandardServicesByCategory>({});
   // Prestazioni più cercate dai clienti, in testa alle pillole (docs/changelog/2026-11-17-prestazioni-veloci.md).
@@ -490,6 +492,7 @@ export default function DashboardProfiloPage() {
     setSubTags(profile.subTags);
     setCity(profile.city);
     setAddress(profile.address ?? "");
+    setPublicOffice(profile.publicOffice);
     setBio(profile.bio ?? "");
     setRemoteAvailable(profile.remoteAvailable);
     setSavedRemoteAvailable(profile.remoteAvailable);
@@ -606,6 +609,7 @@ export default function DashboardProfiloPage() {
     subTags,
     city,
     address,
+    publicOffice,
     bio,
     remoteAvailable,
     cancellationNoticeHours,
@@ -754,6 +758,7 @@ export default function DashboardProfiloPage() {
         categorySlugs,
         city: city.trim(),
         address: address.trim() || undefined,
+        publicOffice: publicOffice && Boolean(address.trim()),
         ...(addressCoords && address.trim() ? addressCoords : {}),
         subTags: validSubTags(subTags, categorySlugs),
         bio: bio.trim() || undefined,
@@ -1393,10 +1398,46 @@ export default function DashboardProfiloPage() {
               </XStack>
             ) : null}
             <Text fontSize={13} color={brand.grafite70}>
-              Usato solo per posizionarti con precisione sulla mappa dei risultati: non viene mai mostrato per
-              intero nel tuo profilo pubblico o nella tua card.
+              {publicOffice && address.trim()
+                ? "Si vede nel tuo profilo pubblico, con il punto esatto sulla mappa."
+                : "Serve a trovarti con precisione: nel profilo pubblico e sulla mappa compare solo la zona, mai l'indirizzo."}
             </Text>
           </YStack>
+          {/* Solo chi ha un negozio, un laboratorio o un ufficio aperto ai clienti
+              mostra l'indirizzo: per chi lavora da casa resta privato
+              (docs/changelog/2026-12-01-correzioni-security-review.md). */}
+          {address.trim() ? (
+            <XStack
+              alignItems="center"
+              gap="3"
+              cursor="pointer"
+              onPress={() => setPublicOffice((v) => !v)}
+              onKeyDown={keyActivate(() => setPublicOffice((v) => !v))}
+              role="checkbox"
+              aria-checked={publicOffice}
+            >
+              <YStack
+                width={22}
+                height={22}
+                borderRadius="2"
+                borderWidth={2}
+                borderColor={publicOffice ? brand.cianografia : brand.filetto}
+                backgroundColor={publicOffice ? brand.cianografia : brand.calce}
+                alignItems="center"
+                justifyContent="center"
+              >
+                {publicOffice ? <Icon name="check" size={14} strokeWidth={2} color="white" /> : null}
+              </YStack>
+              <YStack flex={1} gap="1">
+                <Text fontWeight="600" color={brand.grafite}>
+                  È una sede aperta al pubblico
+                </Text>
+                <Text fontSize={13} color={brand.grafite70}>
+                  Negozio, laboratorio o ufficio dove i clienti possono venire. Se lavori da casa lasciala vuota.
+                </Text>
+              </YStack>
+            </XStack>
+          ) : null}
         </Surface>
 
         {/* Sezione "Categorie e presentazione" — la Bio si sposta qui,

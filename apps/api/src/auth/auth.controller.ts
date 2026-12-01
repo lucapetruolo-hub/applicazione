@@ -337,7 +337,7 @@ export class AuthController {
     if (!file) {
       throw new BadRequestException("Nessuna immagine caricata.");
     }
-    const imageUrl = await this.cloudinaryService.uploadImage(file, "professionisti");
+    const imageUrl = await this.cloudinaryService.uploadImage(file, "professionisti", req.user.userId);
     await this.prisma.user.update({ where: { id: req.user.userId }, data: { imageUrl } });
     return { imageUrl };
   }

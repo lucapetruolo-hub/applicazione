@@ -67,7 +67,7 @@ test.beforeAll(async () => {
     data: { clientId: user.id, categoryId: category.id, description: "Rubinetto che perde in bagno.", city: "Latina", serviceMode: "HOME" },
   });
   await prisma.quote.create({
-    data: { guidedRequestId: request.id, professionalProfileId: verified.id, estimatedStartDate: new Date("2026-12-01T09:00:00Z"), status: "SENT", paymentOptions: ["DIRECT"] },
+    data: { guidedRequestId: request.id, professionalProfileId: verified.id, estimatedStartDate: new Date(Date.now() + 7 * 86_400_000), status: "SENT", paymentOptions: ["DIRECT"] },
   });
   client.id = user.id;
 });

@@ -103,7 +103,7 @@ function setup(options: { otherBookings?: { scheduledAt: Date; scheduledEndAt: D
     prisma as unknown as PrismaClient,
     { notify } as unknown as NotificationsService,
     { recordJobAccepted: vi.fn(), touchActivity: vi.fn() } as unknown as ProfessionalMetricsService,
-    { log } as unknown as TimelineService,
+    { log, assertNoContactsInNotes: vi.fn() } as unknown as TimelineService,
     { afterJobAccepted } as unknown as SubscriptionsService,
     { forgetBookingReminders } as unknown as WhatsAppService,
   );

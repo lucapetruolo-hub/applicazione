@@ -63,7 +63,9 @@ import {
   depositKeptOnLateCancel,
   type AcceptableCancellationPhase,
   type AcceptedTerms,
-  acceptedPaymentForPro } from "@professionisti/shared";
+  acceptedPaymentForPro,
+  chatContactKind,
+  cancelNoteContactMessage } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { BOOKING_CALENDAR_INCLUDE, bookingCalendar } from "../email/booking-calendar";
 import { readBookingIcsToken } from "./booking-ics-token";
@@ -1198,10 +1200,14 @@ export class BookingsService implements OnModuleInit {
     if (booking.clientConfirmedCompletedAt) {
       throw new ForbiddenException("Hai già confermato il completamento di questo lavoro.");
     }
-    // Anche prima del giorno fissato (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md):
-    // la conferma del cliente da sola non muove soldi né sblocca la recensione,
-    // serve al professionista per chiudere il lavoro fatto prima. Prima era
-    // vietato (§346, collaudo F-01).
+    // Prima del giorno fissato solo se il professionista ha chiesto la conferma
+    // (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md): la conferma
+    // del cliente apre la recensione, e senza questo controllo bastava
+    // chiamare l'API per recensire un lavoro non ancora fatto (Security Review
+    // del 30/11, docs/changelog/2026-12-01-correzioni-security-review.md).
+    if (booking.status === "CONFIRMED" && startsAfterToday(booking.scheduledAt) && !booking.earlyCompletionAskedAt) {
+      throw new BadRequestException("Il lavoro è fissato per un altro giorno: potrai confermarlo dopo l'appuntamento.");
+    }
 
     await this.prisma.booking.update({
       where: { id: bookingId },
@@ -1265,6 +1271,12 @@ export class BookingsService implements OnModuleInit {
     // Visita di un lavoro ricorrente: "Salta questa volta", la serie continua
     // (docs/changelog/2026-11-09-lavori-ricorrenti.md).
     const recurringSkip = job.recurringJobId !== null && !job.recurringJob?.stoppedAt;
+    // Un lavoro annullato non passa più i contatti, neanche nella nota
+    // dell'annullamento (Security Review del 30/11,
+    // docs/changelog/2026-12-01-correzioni-security-review.md). Una visita
+    // saltata lascia attiva la serie: lì i contatti valgono ancora.
+    const noteContact = !recurringSkip && cancellationNote ? chatContactKind(cancellationNote) : null;
+    if (noteContact) throw new BadRequestException(cancelNoteContactMessage(noteContact));
     await this.prisma.booking.update({
       where: { id: bookingId },
       data: { status: "CANCELED", cancellationNote, canceledBy: "PROFESSIONAL", canceledAt: new Date(), ...(recurringSkip ? { skippedAt: new Date() } : {}) },

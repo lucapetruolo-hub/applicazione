@@ -80,11 +80,11 @@ export class BookingsController {
       },
     }),
   )
-  async uploadCompletionPhoto(@UploadedFile() file?: Express.Multer.File) {
+  async uploadCompletionPhoto(@Req() req: AuthenticatedRequest, @UploadedFile() file?: Express.Multer.File) {
     if (!file) {
       throw new BadRequestException("Nessuna immagine o video caricato.");
     }
-    const imageUrl = await this.cloudinaryService.uploadMedia(file, "booking-completions");
+    const imageUrl = await this.cloudinaryService.uploadMedia(file, "booking-completions", req.user.userId);
     return { imageUrl };
   }
 

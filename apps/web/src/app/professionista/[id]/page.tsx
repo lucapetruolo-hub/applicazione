@@ -127,8 +127,8 @@ export default async function ProfessionalDetailPage(props: { params: Promise<Pa
   // JSON-LD (Fase 6, SEO): LocalBusiness è il tipo schema.org corretto per
   // un professionista/attività locale — abilita rich result (stelle, zona)
   // nei risultati Google. Solo città come indirizzo (`addressLocality`),
-  // mai la via esatta: stessa scelta già fatta per la UI del profilo
-  // (CLAUDE.md §10, Fase 5 — "nessun indirizzo esposto senza motivo").
+  // la via solo per una sede aperta al pubblico scelta dal professionista:
+  // stessa scelta della UI del profilo (CLAUDE.md §5 punto 11).
   const jsonLd = {
     "@context": "https://schema.org",
     // Tipo preciso quando schema.org lo ha ("Plumber"…), così Google sa che
@@ -138,7 +138,15 @@ export default async function ProfessionalDetailPage(props: { params: Promise<Pa
     name: professional.businessName,
     url: `${SITE_URL}${professionalPath(professional)}`,
     ...(professional.imageUrl ? { image: professional.imageUrl } : {}),
-    address: { "@type": "PostalAddress", addressLocality: professional.city, addressCountry: "IT" },
+    // Con una sede aperta al pubblico anche via e punto esatto, per le ricerche
+    // locali su Google (docs/changelog/2026-12-01-correzioni-security-review.md).
+    address: {
+      "@type": "PostalAddress",
+      ...(professional.publicOfficeAddress ? { streetAddress: professional.publicOfficeAddress } : {}),
+      addressLocality: professional.city,
+      addressCountry: "IT",
+    },
+    ...(professional.publicOfficeAddress ? { geo: { "@type": "GeoCoordinates", latitude: professional.latitude, longitude: professional.longitude } } : {}),
     ...(professional.reviewCount > 0 && professional.rating !== null
       ? {
           aggregateRating: {
