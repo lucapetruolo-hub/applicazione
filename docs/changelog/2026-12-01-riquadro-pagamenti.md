@@ -30,6 +30,15 @@ stato chiuso al minimo. Il riquadro però non lo diceva.
   "Acconto online, dal sito" e "Saldo, in mano dal cliente".
 - Col pagamento tutto online il riquadro resta uno solo.
 
+**Secondo giro** (Luca, 01/12, "effettua le tre migliorie"):
+- Nella parte "Acconto online" la riga è "Trattenuta 7% + IVA" (senza il nome
+  del sito, già detto da "Passa dal sito"): da telefono sta su una riga.
+- Anche nella scheda del cliente, a lavoro chiuso, "Prezzo del preventivo"
+  sta sopra il totale dell'importo finale.
+- "In tutto ricevi" nel pagamento tutto online non è stato aggiunto: lì "Ti
+  arriva in banca" è già il totale (acconto e saldo passano entrambi dal sito),
+  una seconda riga con la stessa cifra lo ripeterebbe.
+
 **Verifica**: `pnpm typecheck` di `apps/web`; pagina di prova temporanea con
 quattro casi (professionista a lavoro chiuso e con solo l'acconto, cliente, tutto
 online) fotografata da telefono e da computer (anteprime/riquadro-pagamenti/dopo/

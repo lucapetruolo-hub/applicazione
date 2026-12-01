@@ -404,7 +404,8 @@ export function JobPaymentStatus({
       if (stage === "REFUNDED" && (payment.disputeFeeEurCents ?? 0) > 0) rows.push(disputeFeeRow);
       if (stage !== "REFUNDED" && payment.payoutEurCents !== undefined) {
         // Trattenuta unica con l'IVA, commissioni Stripe comprese (§378); a parte solo sui pagamenti di prima.
-        rows.push({ label: `Trattenuta ${BRAND.name} ${ONLINE_APP_FEE_PERCENT}% + IVA`, value: `−${eur(payment.appFeeEurCents ?? 0)}`, muted: true });
+        // Nella parte "Acconto online" il nome del sito è già detto da "Passa dal sito": più corta, da telefono sta su una riga.
+        rows.push({ label: split ? `Trattenuta ${ONLINE_APP_FEE_PERCENT}% + IVA` : `Trattenuta ${BRAND.name} ${ONLINE_APP_FEE_PERCENT}% + IVA`, value: `−${eur(payment.appFeeEurCents ?? 0)}`, muted: true });
         if ((payment.stripeFeeEurCents ?? 0) > 0) rows.push({ label: "Commissione Stripe per il pagamento", value: `−${eur(payment.stripeFeeEurCents ?? 0)}`, muted: true });
         if ((payment.disputeFeeEurCents ?? 0) > 0) rows.push(disputeFeeRow);
         // Ogni differenza con la sua riga, così le cifre tornano (collaudo F-21).

@@ -499,6 +499,18 @@ export function BookingSection({
               </Text>
             </XStack>
           ))}
+          {/* Il "da… a…" del preventivo sopra il totale, come nella scheda del professionista
+              (docs/changelog/2026-12-01-riquadro-pagamenti.md). */}
+          {priceText && (totals.totalMinEurCents !== booking.finalAmountEurCents || totals.totalMaxEurCents !== booking.finalAmountEurCents) ? (
+            <XStack justifyContent="space-between" gap="2">
+              <Text fontSize={16} color={brand.grafite70}>
+                Prezzo del preventivo
+              </Text>
+              <Text fontSize={16} color={brand.grafite70} style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                {priceText}
+              </Text>
+            </XStack>
+          ) : null}
           <XStack justifyContent="space-between" gap="2">
             <Text fontSize={16} fontWeight="700" color={brand.grafite}>
               Totale
