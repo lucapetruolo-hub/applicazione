@@ -386,20 +386,30 @@
   cursor: col-resize;
   touch-action: none;
 }
+/* Sempre una lineetta grigia corta tra due titoli, perché si capisca che lì si tira (Luca, 01/12/2026);
+   al passaggio diventa verde e piena. */
 .resizeHandle::after {
   content: "";
   position: absolute;
-  top: 0;
-  bottom: 0;
-  right: 0;
+  top: 28%;
+  bottom: 28%;
+  right: 1px;
   width: 2px;
   border-radius: 2px;
-  background: transparent;
+  background: #d8cfc3;
+  transition: background 120ms ease, top 120ms ease, bottom 120ms ease;
 }
 .resizeHandle:hover::after,
 .resizeHandle:focus-visible::after,
 .resizeHandle:active::after {
+  top: 0;
+  bottom: 0;
   background: var(--c-cianografiaPieno, #1e6b6e);
+}
+@media (prefers-reduced-motion: reduce) {
+  .resizeHandle::after {
+    transition: none;
+  }
 }
 .resizeHandle:focus-visible {
   outline: none;

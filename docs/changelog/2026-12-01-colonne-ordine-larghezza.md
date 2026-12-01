@@ -29,3 +29,18 @@ ripristina all'interno del menu delle colonne"; "sì" alla proposta.
 **Verifica**: `e2e/tests/vista-elenco-richieste.spec.ts` (Prezzo spostato
 prima di Documenti e ricordato, larghezza con le frecce e trascinando,
 ricordata dopo aver ricaricato, "Ripristina" toglie tutto).
+
+## Aggiunta: lineetta visibile tra i titoli (01/12/2026)
+
+**Richiesta di Luca**: chi usa il sito non capisce che tra un titolo e l'altro
+si può tirare col mouse per allargare la colonna; serve qualcosa di leggero
+che si veda.
+
+**Decisione**: come in Excel e nei gestionali, una lineetta grigia corta
+(2 px, colore `#d8cfc3`) sempre visibile sul bordo destro di ogni titolo che
+si può allargare; al passaggio del mouse, al fuoco da tastiera o mentre si
+tira diventa verde di marca e alta quanto tutto il titolo. Con
+"riduci movimento" niente transizione.
+
+**Verifica**: `pnpm lint`, build del sito, e2e `vista-elenco-richieste.spec.ts`
+(3/3) e foto `vista-elenco-computer-elenco.png`.
