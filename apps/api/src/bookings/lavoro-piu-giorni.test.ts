@@ -144,16 +144,25 @@ describe("\"Sto arrivando\" in ogni giorno del lavoro", () => {
 
   it("il secondo giorno avvisa il cliente anche se l'avviso è partito il primo", async () => {
     const { service, prisma, notify } = buildService({ ...BOOKING, onTheWayAt: new Date("2026-12-04T06:40:00.000Z") });
-    prisma.booking.update.mockResolvedValue({ onTheWayAt: new Date() });
     await service.notifyOnTheWay("pro-user-1", "bk-1");
-    expect(prisma.booking.update).toHaveBeenCalledWith({ where: { id: "bk-1" }, data: { onTheWayAt: expect.any(Date) } });
+    expect(prisma.booking.updateMany).toHaveBeenCalledWith({ where: { id: "bk-1", onTheWayAt: new Date("2026-12-04T06:40:00.000Z") }, data: { onTheWayAt: expect.any(Date) } });
     expect(notify).toHaveBeenCalledWith("client-1", "PROFESSIONAL_ON_THE_WAY", expect.objectContaining({ bookingId: "bk-1" }));
   });
 
   it("una volta sola al giorno", async () => {
     const { service, prisma, notify } = buildService({ ...BOOKING, onTheWayAt: new Date("2026-12-05T06:10:00.000Z") });
     await service.notifyOnTheWay("pro-user-1", "bk-1");
-    expect(prisma.booking.update).not.toHaveBeenCalled();
+    expect(prisma.booking.updateMany).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("due tocchi veloci: parte un solo avviso", async () => {
+    const { service, prisma, notify } = buildService({ ...BOOKING, onTheWayAt: null });
+    const sentAt = new Date("2026-12-05T06:29:59.000Z");
+    // Il primo tocco ha già preso il posto: il secondo non trova più onTheWayAt vuoto.
+    prisma.booking.updateMany.mockResolvedValueOnce({ count: 0 });
+    prisma.booking.findUnique.mockResolvedValueOnce({ ...BOOKING, onTheWayAt: null }).mockResolvedValueOnce({ onTheWayAt: sentAt });
+    await expect(service.notifyOnTheWay("pro-user-1", "bk-1")).resolves.toEqual({ bookingId: "bk-1", onTheWayAt: sentAt.toISOString() });
     expect(notify).not.toHaveBeenCalled();
   });
 

@@ -967,7 +967,13 @@ export class BookingsService implements OnModuleInit {
       return { bookingId, onTheWayAt: booking.onTheWayAt!.toISOString() };
     }
 
-    const updated = await this.prisma.booking.update({ where: { id: bookingId }, data: { onTheWayAt: now } });
+    // Si prende il posto solo se nessuno l'ha cambiato nel frattempo: due tocchi
+    // veloci mandano un solo avviso.
+    const claimed = await this.prisma.booking.updateMany({ where: { id: bookingId, onTheWayAt: booking.onTheWayAt }, data: { onTheWayAt: now } });
+    if (claimed.count === 0) {
+      const current = await this.prisma.booking.findUnique({ where: { id: bookingId }, select: { onTheWayAt: true } });
+      return { bookingId, onTheWayAt: (current?.onTheWayAt ?? now).toISOString() };
+    }
     await this.notificationsService.notify(booking.clientId, "PROFESSIONAL_ON_THE_WAY", {
       bookingId,
       guidedRequestId: booking.quote?.guidedRequestId,
@@ -976,7 +982,7 @@ export class BookingsService implements OnModuleInit {
       await this.timelineService.log(booking.quote.guidedRequestId, professionalProfile.id, "PROFESSIONAL", "Il professionista sta arrivando.");
     }
     await this.professionalMetricsService.touchActivity(professionalProfile.id);
-    return { bookingId, onTheWayAt: updated.onTheWayAt!.toISOString() };
+    return { bookingId, onTheWayAt: now.toISOString() };
   }
 
   /**

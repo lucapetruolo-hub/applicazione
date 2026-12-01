@@ -64,6 +64,17 @@ all'ultimo, §310):
 - **Riepilogo della sera prima**: accanto a un lavoro su più giorni "giorno 3
   di 4" (email; anche per i lavori esterni su più giorni).
 
+**Altre tre migliorie** (Luca: "Effettua le 3 migliorie"):
+- **WhatsApp solo il primo giorno**: "Sto arrivando" su WhatsApp parte solo il
+  primo giorno del lavoro; dal secondo resta su sito ed email (ogni messaggio
+  WhatsApp si paga, CLAUDE.md §5 punto 13).
+- **Un solo avviso con due tocchi veloci**: il server prende il posto solo se
+  `onTheWayAt` è ancora quello letto (`updateMany`), altrimenti risponde con
+  l'ora già salvata senza avvisare di nuovo.
+- **Campanella**: sotto "Domani hai 2 lavori in agenda." l'elenco dei lavori
+  ("08:00–17:00 · Sara Bianchi, Roma · giorno 3 di 4"), al massimo 4 righe con
+  "e altri N lavori" (`tomorrowSummaryLines`). Nei popup resta la riga corta.
+
 **Verifica**:
 - `packages/shared/src/jobDays.test.ts`: giorno del lavoro, giorni liberati
   ("i giorni dal 6 all'8 dicembre"), fine accorciata e allungata, giorno in
@@ -80,4 +91,6 @@ all'ultimo, §310):
   dopo la fine), del riepilogo con "giorno 3 di 4" e di `onTheWaySentToday`;
   e2e con "Sto arrivando" il giorno 2, data di oggi nella finestra e cliente
   "giorno 4 di 4".
+- Altre tre: test WhatsApp (primo giorno sì, secondo no), doppio tocco con un
+  solo avviso, e2e della campanella con l'elenco.
 - Foto in `anteprime/lavoro-terminato-piu-giorni/` (cartella del progetto).

@@ -228,7 +228,12 @@ function last4(value: unknown): string | null {
   return typeof value === "string" && /^[0-9A-Za-z]{4}$/.test(value) ? value : null;
 }
 
-export function notificationCopy(type: string, payload?: unknown): { icon: string; message: string } {
+/**
+ * `lines`: righe in più sotto il messaggio nella campanella (non nei popup),
+ * per ora solo l'elenco del riepilogo della sera
+ * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+ */
+export function notificationCopy(type: string, payload?: unknown): { icon: string; message: string; lines?: string[] } {
   const change = asScheduleChange(payload && typeof payload === "object" ? (payload as Record<string, unknown>).change : null);
   // Stessa data e stesso orario: è stata aggiunta solo una nota (docs/CHANGELOG.md §196).
   const noteOnly = payload && typeof payload === "object" && (payload as Record<string, unknown>).noteOnly === true;
@@ -448,7 +453,7 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   }
   if (type === "AGENDA_TOMORROW_SUMMARY" && Array.isArray(data.items)) {
     const count = data.items.length;
-    return { icon: "📅", message: count === 1 ? "Domani hai 1 lavoro in agenda." : `Domani hai ${count} lavori in agenda.` };
+    return { icon: "📅", message: count === 1 ? "Domani hai 1 lavoro in agenda." : `Domani hai ${count} lavori in agenda.`, lines: tomorrowSummaryLines(data.items) };
   }
   if (type === "AGENDA_REMINDER" && data.attention === "RUNNING_LOW") {
     return { icon: "📅", message: "Nei prossimi 7 giorni non hai orari liberi in agenda: aggiungili per farti prenotare." };
@@ -479,4 +484,21 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     return { icon: base.icon, message: `${base.message.replace(/\.$/, "")}${jobSuffix}` };
   }
   return base;
+}
+
+/** Al massimo tante righe del riepilogo della sera nella campanella; le altre in "e altri N". */
+const SUMMARY_LINES_MAX = 4;
+
+/** "08:00–12:00 · Mario Rossi, Roma · giorno 3 di 4", una riga per lavoro di domani. */
+export function tomorrowSummaryLines(items: unknown[]): string[] {
+  const lines = items.flatMap((raw) => {
+    if (!raw || typeof raw !== "object") return [];
+    const item = raw as Record<string, unknown>;
+    if (typeof item.time !== "string") return [];
+    const who = [item.name, item.place].filter((v): v is string => typeof v === "string" && v.length > 0).join(", ");
+    return [[item.time, who, typeof item.jobDay === "string" ? item.jobDay : null].filter(Boolean).join(" · ")];
+  });
+  if (lines.length <= SUMMARY_LINES_MAX) return lines;
+  const rest = lines.length - (SUMMARY_LINES_MAX - 1);
+  return [...lines.slice(0, SUMMARY_LINES_MAX - 1), rest === 1 ? "e un altro lavoro" : `e altri ${rest} lavori`];
 }

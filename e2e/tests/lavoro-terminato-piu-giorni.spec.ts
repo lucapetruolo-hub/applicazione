@@ -155,4 +155,32 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.screenshot({ path: `test-results/piu-giorni-cliente-ultimo-${device}.png` });
     await clientPage.context().close();
   });
+
+  test(`campanella: il riepilogo della sera elenca i lavori di domani (${device})`, async ({ browser }) => {
+    const owner = await createProfessional(prisma, `Riepilogo ${device}`);
+    await prisma.notification.create({
+      data: {
+        userId: owner.userId,
+        channel: "PUSH",
+        type: "AGENDA_TOMORROW_SUMMARY",
+        payload: {
+          date: wallDay(1, "00:00").toISOString().slice(0, 10),
+          items: [
+            { time: "08:00–17:00", name: "Sara Bianchi", place: "Roma", jobDay: "giorno 3 di 4" },
+            { time: "18:00", name: "Anna", place: "online" },
+          ],
+        },
+      },
+    });
+    const page = await pageAsClient(browser, owner.userId, size);
+    await page.goto("/dashboard");
+    await page.getByRole("button", { name: /^Notifiche/ }).first().click();
+    const panel = page.getByRole("dialog", { name: "Notifiche" });
+    await expect(panel.getByText("Domani hai 2 lavori in agenda.")).toBeVisible();
+    await expect(panel.getByText("08:00–17:00 · Sara Bianchi, Roma · giorno 3 di 4")).toBeVisible();
+    await expect(panel.getByText("18:00 · Anna, online")).toBeVisible();
+    await page.waitForTimeout(600); // finestre e schede finiscono di comparire
+    await page.screenshot({ path: `test-results/riepilogo-campanella-${device}.png` });
+    await page.context().close();
+  });
 }
