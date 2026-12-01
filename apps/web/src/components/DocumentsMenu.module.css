@@ -6,6 +6,7 @@
 }
 
 .button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -80,4 +81,25 @@
   padding: 8px 10px;
   font-size: 14px;
   color: var(--c-urgenza, #b42318);
+}
+
+/* Documento nuovo da scaricare: verde di marca, il rosso resta per gli errori e per "da chiudere". */
+.dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--c-calce, #fff);
+  border-radius: 999px;
+  background: var(--c-cianografiaPieno, #1e6b6e);
+}
+
+.newTag {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--c-cianografiaVelo, #dff0f0);
+  font-size: 12px;
+  font-weight: 700;
 }

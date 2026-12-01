@@ -77,6 +77,11 @@ export class CourtesyCopyService {
     return this.build(booking, "client");
   }
 
+  /** Il cliente ha scaricato la sua copia: toglie il pallino nella colonna Documenti (docs/changelog/2026-12-01-colonna-documenti.md). */
+  async markClientDownloaded(bookingId: string): Promise<void> {
+    await this.prisma.courtesyDocument.updateMany({ where: { bookingId }, data: { clientDownloadedAt: new Date() } });
+  }
+
   /**
    * Il PDF scaricato dal professionista: ci segniamo quando e con che
    * importo, così in assistenza si sa cosa ha in mano il cliente (§380).

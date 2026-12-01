@@ -48,6 +48,8 @@ type Row = {
   priceSort: number;
   /** Per la colonna "Documenti": il lavoro e i preventivi da scaricare, come nella scheda. */
   bookingId: string | null;
+  /** Copia del documento pronta e non ancora scaricata: pallino su "Documenti". */
+  newDocument: boolean;
   documentQuotes: DocumentsQuote[];
 };
 
@@ -123,6 +125,7 @@ function rowOf(request: ClientGuidedRequest, stage: RequestStage, booking: Clien
     price,
     priceSort,
     bookingId: booking?.id ?? null,
+    newDocument: Boolean(booking?.newDocument),
     // Con un lavoro accettato conta il suo preventivo; prima tutti quelli ricevuti (come GuidedRequestCard).
     documentQuotes: (request.quotes.some((q) => q.status === "ACCEPTED") ? request.quotes.filter((q) => q.status === "ACCEPTED") : request.quotes.filter((q) => q.status !== "WITHDRAWN")).map((quote) => ({
       id: quote.id,
@@ -404,7 +407,7 @@ function RowsTable({
                 </span>
               </td>
               <td>
-                <DocumentsMenu bookingId={row.bookingId} quotes={row.documentQuotes} />
+                <DocumentsMenu bookingId={row.bookingId} quotes={row.documentQuotes} fresh={row.newDocument} />
               </td>
               <td className={styles.cellPrice}>{row.price ?? "—"}</td>
             </tr>,

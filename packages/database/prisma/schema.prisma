@@ -1671,6 +1671,8 @@ model CourtesyDocument {
   pdfDownloadedAt       DateTime?
   /// Importo scritto su quel PDF: se il lavoro cambia dopo, l'admin lo vede.
   pdfTotalEurCents      Int?
+  /// Ultima volta che il cliente ha scaricato la sua copia: prima, o se il professionista l'ha riscaricata dopo, nell'elenco c'è il pallino (docs/changelog/2026-12-01-colonna-documenti.md).
+  clientDownloadedAt    DateTime?
   /// Nome e codice fiscale del cliente scritti dal professionista, quando il cliente non ha dato i suoi dati (C-05, G-07).
   customerName          String?
   customerTaxCode       String?

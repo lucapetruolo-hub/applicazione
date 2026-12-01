@@ -25,7 +25,21 @@ orizzontale visto che sono tanti dati".
   professionista sia per il cliente; le Schede restano a 1180 px, più comode da
   leggere.
 
+- **Pallino sul documento nuovo** (Luca, 01/12/2026: "sì" alla miglioria
+  proposta): per il cliente, quando la copia del documento del professionista
+  (ricevuta) è pronta e lui non l'ha ancora scaricata, o il professionista l'ha
+  riscaricata dopo, sul pulsante c'è un pallino verde e nella tendina la voce
+  ha "Nuovo". Scaricata la copia (dalla colonna o dalla finestra "Documenti"),
+  il pallino se ne va, su ogni dispositivo: lo ricorda il server
+  (`CourtesyDocument.clientDownloadedAt`, migrazione additiva, campo
+  `newDocument` di `GET /bookings/me`). Verde e non rosso: è una buona
+  notizia, il rosso resta per errori e "da chiudere". Per il professionista
+  niente pallino: i suoi documenti (fatture nostre ed estratti) sono del mese,
+  non di un lavoro, e li trova in Documenti.
+
 **Verifica**: `e2e/tests/vista-elenco-richieste.spec.ts` e
 `e2e/tests/elenco-le-mie-richieste.spec.ts` (da computer: apre la tendina,
-scarica il preventivo in PDF, Esc la chiude); passa anche
+scarica il preventivo in PDF, Esc la chiude; per il cliente pallino sulla
+ricevuta nuova, che sparisce dopo averla scaricata e resta segnata nel
+database); passa anche
 `richieste-storico.spec.ts`.

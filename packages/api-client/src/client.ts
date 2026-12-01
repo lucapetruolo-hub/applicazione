@@ -312,6 +312,8 @@ export type ClientBooking = {
   serviceMode: "HOME" | "ONLINE" | null;
   /** Il professionista ha eliminato l'account (soft-delete) — richiesta esplicita dell'utente, mostra "Account eliminato" con possibilità di eliminare la prenotazione dalla lista. */
   professionalAccountDeleted: boolean;
+  /** Copia del documento pronta e non ancora scaricata dal cliente: pallino su "Documenti" (docs/changelog/2026-12-01-colonna-documenti.md). Facoltativa solo per un'API non ancora aggiornata. */
+  newDocument?: boolean;
 };
 
 /** Valutazione di un professionista: media con una cifra decimale (`null` senza recensioni) e numero di recensioni. */

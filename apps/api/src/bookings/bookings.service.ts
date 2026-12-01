@@ -65,7 +65,7 @@ import {
   type AcceptedTerms,
   acceptedPaymentForPro,
   chatContactKind,
-  cancelNoteContactMessage } from "@professionisti/shared";
+  cancelNoteContactMessage, courtesyAmountChanged, courtesyTotalEurCents } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { BOOKING_CALENDAR_INCLUDE, bookingCalendar } from "../email/booking-calendar";
 import { readBookingIcsToken } from "./booking-ics-token";
@@ -1988,6 +1988,8 @@ export class BookingsService implements OnModuleInit {
         finalItems: { orderBy: { position: "asc" } },
         issue: true,
         jobPayment: true,
+        // Pallino "documento nuovo" nella colonna Documenti (docs/changelog/2026-12-01-colonna-documenti.md).
+        courtesyDocument: { select: { kind: true, pdfDownloadedAt: true, pdfTotalEurCents: true, clientDownloadedAt: true } },
         // Richiesta esplicita dell'utente: "Lavori accettati" deve mostrare
         // anche i dati della richiesta guidata originale (titolo/categoria,
         // descrizione, foto) e del preventivo accettato (voci/note) — non
@@ -2127,6 +2129,9 @@ export class BookingsService implements OnModuleInit {
       // dell'utente: "Lavori accettati" deve segnalarlo e offrire
       // l'eliminazione della prenotazione dalla propria lista.
       professionalAccountDeleted: booking.professionalProfile.deletedAt !== null,
+      // La copia del documento è pronta e il cliente non l'ha ancora scaricata, o il professionista l'ha
+      // riscaricata dopo: pallino sulla colonna Documenti (docs/changelog/2026-12-01-colonna-documenti.md).
+      newDocument: newClientDocument(booking.status, booking.courtesyDocument, booking.jobPayment),
       clientConfirmedCompletedAt: booking.clientConfirmedCompletedAt?.toISOString() ?? null,
       earlyCompletionAskedAt: booking.earlyCompletionAskedAt?.toISOString() ?? null,
       // "Sto arrivando" del professionista, mostrato in cima alla scheda (docs/CHANGELOG.md §346).
@@ -2143,4 +2148,15 @@ export class BookingsService implements OnModuleInit {
       recurring: recurringVisitInfo(booking),
     }));
   }
+}
+
+/** Stesse condizioni della copia nei documenti del cliente (`CourtesyCopyService.forClient`), in più non ancora scaricata da lui. */
+function newClientDocument(
+  status: string,
+  doc: { kind: string; pdfDownloadedAt: Date | null; pdfTotalEurCents: number | null; clientDownloadedAt: Date | null } | null,
+  jobPayment: Parameters<typeof courtesyTotalEurCents>[0],
+): boolean {
+  if (status !== "COMPLETED" || doc?.kind !== "RECEIPT" || !doc.pdfDownloadedAt) return false;
+  if (courtesyAmountChanged(doc.pdfTotalEurCents, courtesyTotalEurCents(jobPayment))) return false;
+  return !doc.clientDownloadedAt || doc.clientDownloadedAt < doc.pdfDownloadedAt;
 }

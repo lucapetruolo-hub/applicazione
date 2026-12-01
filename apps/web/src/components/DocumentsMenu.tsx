@@ -60,13 +60,16 @@ function itemsOf(token: string, quotes: DocumentsQuote[], view: JobDocumentsView
   return items;
 }
 
-export function DocumentsMenu({ bookingId, quotes }: { bookingId: string | null; quotes: DocumentsQuote[] }) {
+/** `fresh`: c'è un documento nuovo da scaricare (la copia del cliente), pallino sul pulsante finché non lo scarica. */
+export function DocumentsMenu({ bookingId, quotes, fresh = false }: { bookingId: string | null; quotes: DocumentsQuote[]; fresh?: boolean }) {
   const token = useAuth().token ?? "";
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<JobDocumentsView | null>(null);
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [freshTaken, setFreshTaken] = useState(false);
+  const showFresh = fresh && !freshTaken;
   const boxRef = useRef<HTMLSpanElement>(null);
   const panelRef = useRef<HTMLSpanElement>(null);
   // Fissata allo schermo e messa in fondo alla pagina: i gruppi dell'elenco
@@ -129,6 +132,7 @@ export function DocumentsMenu({ bookingId, quotes }: { bookingId: string | null;
     setError(null);
     try {
       downloadBlobFile(slug(item.fileName), await item.load());
+      if (item.key === "copia") setFreshTaken(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Non riusciamo a preparare il PDF: riprova tra poco.");
     } finally {
@@ -142,9 +146,10 @@ export function DocumentsMenu({ bookingId, quotes }: { bookingId: string | null;
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
     <span ref={boxRef} className={styles.box} onClick={(event) => event.stopPropagation()}>
       {/* Solo icona: la colonna è stretta e l'intestazione dice già "Documenti". */}
-      <button type="button" className={styles.button} aria-label="Documenti" title="Documenti" aria-expanded={open} aria-haspopup="true" onClick={(event) => toggle(event.currentTarget)}>
+      <button type="button" className={styles.button} aria-label={showFresh ? "Documenti, nuovo documento da scaricare" : "Documenti"} title={showFresh ? "Nuovo documento da scaricare" : "Documenti"} aria-expanded={open} aria-haspopup="true" onClick={(event) => toggle(event.currentTarget)}>
         <Icon name="file-text" size={16} color="currentColor" />
         <Icon name="chevron-down" size={14} color="currentColor" />
+        {showFresh ? <span className={styles.dot} aria-hidden="true" /> : null}
       </button>
       {open ? createPortal(
         // Anche fuori posto nella pagina, i clic risalgono a React come se fosse nella cella.
@@ -159,6 +164,7 @@ export function DocumentsMenu({ bookingId, quotes }: { bookingId: string | null;
               <button key={item.key} type="button" className={styles.item} disabled={busyKey !== null} onClick={() => void download(item)}>
                 <Icon name="download" size={15} color="currentColor" />
                 {busyKey === item.key ? "Preparo il PDF…" : item.label}
+                {item.key === "copia" && showFresh ? <span className={styles.newTag}>Nuovo</span> : null}
               </button>
             ),
           )}
