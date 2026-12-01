@@ -27,7 +27,8 @@ export type PdfBlock =
   | { type: "amount"; text: string; detail?: string | null }
   | { type: "meta"; items: { label: string; value: string }[] }
   | { type: "parties"; parties: PdfParty[] }
-  | { type: "tiles"; tiles: { label: string; value: string }[] }
+  /** `strong`: il numero principale, su fondo verde chiaro (estratto del mese, "In tutto incassi"). */
+  | { type: "tiles"; tiles: { label: string; value: string; strong?: boolean }[] }
   | { type: "rows"; rows: PdfRow[] }
   | { type: "totals"; rows: { label: string; value: string }[]; total: { label: string; value: string; detail?: string | null } }
   | { type: "table"; columns: { label: string; width: number; align?: "left" | "right" }[]; rows: ({ cells: string[]; details?: (string | null)[] } | { group: string })[] }
@@ -259,9 +260,9 @@ function tiles(w: Writer, block: Extract<PdfBlock, { type: "tiles" }>): void {
   w.ensure(height);
   block.tiles.forEach((tile, index) => {
     const x = MARGIN + (width + gap) * index;
-    w.box(x, w.y, width, height, COLORS.panel);
-    w.write(tile.label, x + 10, w.y + 9, width - 20, { size: 9, color: COLORS.muted });
-    w.write(tile.value, x + 10, w.y + 23, width - 20, { font: BOLD, size: 14 });
+    w.box(x, w.y, width, height, tile.strong ? COLORS.greenTint : COLORS.panel);
+    w.write(tile.label, x + 10, w.y + 9, width - 20, { size: 9, color: tile.strong ? COLORS.green : COLORS.muted });
+    w.write(tile.value, x + 10, w.y + 23, width - 20, { font: BOLD, size: 14, color: tile.strong ? COLORS.green : undefined });
   });
   w.y += height + w.gap;
 }
