@@ -42,3 +42,18 @@ si apre in locale (la chiave vale solo per il dominio del sito) e i rami dei
 thread non hanno anteprima su Vercel: la prova dal vivo (sposta la mappa,
 compare il pulsante, la lista cambia solo toccandolo, "Mostra tutti" torna
 alla città) si fa sul sito pubblicato dopo l'unione.
+
+## Secondo giro (stesso giorno, "sì" di Luca)
+
+- **"Torna a Roma"** al posto di "Mostra tutti" sopra l'elenco dopo "Cerca in
+  quest'area": dice dove si torna (senza città resta "Mostra tutti").
+- **Titolo della pagina "Idraulico vicino a Roma"** (e "Professionisti vicino
+  a Roma") quando nessuno è entro 25 km. Solo il titolo visibile: il titolo
+  della scheda del browser e quello per Google restano "a Roma", la ricerca
+  che la persona ha fatto.
+- **Prova nel browser**: fatta sul sito pubblicato con Playwright a 1440 px
+  (zoom indietro sulla mappa: la lista resta quella di Roma, compare "Cerca
+  in quest'area", toccandolo "Solo la zona cercata sulla mappa"). Una prova
+  fissa nella CI invece non si aggiunge: la CI non ha una chiave Google e per
+  farla servirebbe una finta mappa Google per tutte le prove, fragile a ogni
+  aggiornamento della libreria della mappa.

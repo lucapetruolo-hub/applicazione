@@ -1132,7 +1132,7 @@ export function ResultsListWithMap({
                 {!areaLoading && shown.total === 0 ? "Nessuno nella zona cercata sulla mappa." : "Solo la zona cercata sulla mappa."}
               </span>
               <button type="button" className="map-area-reset" onClick={() => setAreaBounds(null)}>
-                Mostra tutti
+                {city ? `Torna a ${city}` : "Mostra tutti"}
               </button>
             </div>
           ) : null}

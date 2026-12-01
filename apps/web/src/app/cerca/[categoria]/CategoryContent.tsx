@@ -71,7 +71,11 @@ export function CategoryContent({
   // Pagina per servizio: la specializzazione anche nel titolo visibile, come
   // nel titolo della pagina, altrimenti H1 uguale alla pagina città (collaudo 08/11 E8-05).
   const service = subTag ? `: ${subTagLabel(subTag).toLowerCase()}` : "";
-  const title = `${category.label}${online && city ? ` · consulenza online a ${city}` : online ? " · consulenza online" : city ? ` a ${city}` : " vicino a te"}${service}`;
+  // Nessuno entro il raggio: i trovati sono vicino alla città, non in città.
+  // Solo nella pagina: il titolo per Google resta "a Roma"
+  // (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md).
+  const where = page.nearestOutsideKm !== null ? "vicino a" : "a";
+  const title = `${category.label}${online && city ? ` · consulenza online a ${city}` : online ? " · consulenza online" : city ? ` ${where} ${city}` : " vicino a te"}${service}`;
   const emptyHeader = loadFailed ? (
     <LoadErrorNotice title="Non riusciamo a caricare i professionisti" />
   ) : page.total > 0 || page.facts.count > 0 ? null : (
