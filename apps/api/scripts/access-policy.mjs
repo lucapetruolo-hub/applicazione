@@ -163,6 +163,8 @@ const selfAny = [
   "GET /client-invoice-requests/last",
   "POST /guided-requests",
   "GET /guided-requests/chat-threads",
+  // Chat in cui il professionista aspetta il cliente ("Tocca a te" in Le mie richieste): solo le sue.
+  "GET /guided-requests/chat-threads/awaiting-my-reply",
   "GET /guided-requests/me",
   // Indirizzo dell'ultima richiesta del cliente stesso, per precompilare.
   "GET /guided-requests/me/last-address",
@@ -368,6 +370,8 @@ const owned = {
   "PATCH /guided-requests/:id/board": request({ body: () => ({ allowed: false }) }),
   // "Non serve risposta" sulla chat in Oggi: solo il professionista della chat.
   "POST /guided-requests/:id/no-reply-needed": request({ owners: ["proA"], strangers: ["clientA", "clientB", "proB"] }),
+  // "Non serve risposta" del cliente su una chat di "Tocca a te": solo il cliente della richiesta.
+  "POST /guided-requests/:id/chat/:professionalProfileId/no-reply-needed": request({ params: (f) => ({ id: f.requestA, professionalProfileId: f.profileA }) }),
   // Chat in cui il cliente aspetta il professionista (pagina Oggi): solo le sue.
   "GET /guided-requests/chat-threads/awaiting-reply": { kind: "self", role: "professional" },
   "PATCH /guided-requests/:id/my-state": request({ owners: BOTH, body: () => ({ archived: true }) }),
