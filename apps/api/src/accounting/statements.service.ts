@@ -431,7 +431,7 @@ export class StatementsService {
 
     const sorted = [...rows.values()].sort((a, b) => a.sortAt - b.sortAt);
     const statementRows: MonthlyStatementRow[] = sorted.map(({ sortAt: _sortAt, ...row }) => row);
-    // Gli stessi "Bloccati" di "Pagamenti online" (G-14), senza i contestati in banca (G-15).
+    // Gli stessi "In attesa" di "Pagamenti online" (G-14), senza i contestati in banca (G-15).
     const notDisputed = online.filter((jp) => !jp.stripeDisputeStatus || !DISPUTE_PENDING_STATUSES.includes(jp.stripeDisputeStatus));
     const blockedEurCents = professionalPayoutTotals(notDisputed.map((jp) => summaries.get(jp.id) ?? null)).blockedEurCents;
     // Gli stessi soldi divisi per mese del pagamento del cliente (docs/changelog/2026-12-01-estratto-chiaro.md).

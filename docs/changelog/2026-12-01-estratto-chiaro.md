@@ -39,3 +39,16 @@ Altri documenti, dopo averli riletti tutti (pacchetto
 **Verifica**: `src/accounting/estratto-chiaro.test.ts` (riquadri, mesi in
 attesa, niente bonifico a 0), test di `src/accounting` e `src/dac7` verdi,
 PDF di esempio rigenerati e riletti.
+
+**Secondo giro (approvato da Luca)**
+- "In attesa" al posto di "Bloccati"/"Bloccato" anche in Pagamenti online
+  (`PayoutSummary`, icona dell'orologio), nei passaggi del pagamento della
+  scheda del lavoro per il professionista (`JobPaymentStatus`) e nello stato
+  "Pagato, in attesa della conferma" (`JOB_PAYMENT_STAGE_LABEL`);
+- fattura delle trattenute su una pagina: tolta la sezione "Pagamento", che
+  ripeteva la riga grande "già trattenuti dai pagamenti online" (i dati per il
+  commercialista restano nelle note, MP22 e data). Resta sulle fatture pagate
+  con carta;
+- nota di credito: "Rimborso dell'abbonamento." al posto di "Rimborso:
+  abbonamento." (`CREDIT_NOTE_LABEL`, anche nell'elenco dei documenti). La
+  causale dell'XML non cambia.

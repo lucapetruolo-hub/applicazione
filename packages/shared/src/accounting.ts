@@ -194,6 +194,17 @@ export const INVOICE_SOURCE_LABEL: Record<PlatformInvoiceSource, string> = {
 };
 
 /**
+ * Come si chiama il rimborso nella nota di credito, con l'articolo giusto
+ * ("Rimborso dell'abbonamento", non "Rimborso: abbonamento"), docs/changelog/2026-12-01-estratto-chiaro.md.
+ */
+export const CREDIT_NOTE_LABEL: Record<PlatformInvoiceSource, string> = {
+  JOB_FEES: "Trattenute restituite",
+  SUBSCRIPTION: "Rimborso dell'abbonamento",
+  UPGRADE_FEE: "Rimborso del passaggio al livello superiore",
+  VISIBILITY_BOOST: "Rimborso del pacchetto di visibilità",
+};
+
+/**
  * Seconda riga della causale nell'XML della fattura: che servizio fatturiamo
  * (docs/changelog/2026-11-03-piattaforma-di-intermediazione.md). Il sito è una
  * piattaforma di intermediazione con gli strumenti inclusi, mai "software"
@@ -350,7 +361,7 @@ export function platformInvoiceSubtitle(invoice: Pick<PlatformInvoiceView, "sour
     const month = invoice.periodMonth ? accountingMonthLabel(invoice.periodMonth) : "";
     return invoice.creditNote ? `Trattenute restituite di ${month}.` : `Trattenute sui pagamenti online di ${month}.`;
   }
-  if (invoice.creditNote) return `Rimborso: ${INVOICE_SOURCE_LABEL[invoice.source].toLowerCase()}, del ${accountingDateLabel(invoice.issuedAt)}.`;
+  if (invoice.creditNote) return `${CREDIT_NOTE_LABEL[invoice.source]}, del ${accountingDateLabel(invoice.issuedAt)}.`;
   return `${INVOICE_SOURCE_LABEL[invoice.source]}, del ${accountingDateLabel(invoice.issuedAt)}.`;
 }
 

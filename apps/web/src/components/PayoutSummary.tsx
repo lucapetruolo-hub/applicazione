@@ -13,7 +13,7 @@ function eur(cents: number): string {
 }
 
 const TILES: Array<{ key: keyof Omit<ProfessionalPayoutTotals, "hasFailed" | "disputedEurCents">; label: string; icon: IconName; color: string; bg: string }> = [
-  { key: "blockedEurCents", label: "Bloccati", icon: "lock", color: brand.cianografiaScuro, bg: brand.cianografiaVelo },
+  { key: "blockedEurCents", label: "In attesa", icon: "clock", color: brand.cianografiaScuro, bg: brand.cianografiaVelo },
   { key: "preparingEurCents", label: "Sbloccati", icon: "lock-open", color: brand.cianografiaScuro, bg: brand.cianografiaVelo },
   { key: "sentEurCents", label: "In arrivo in banca", icon: "landmark", color: brand.verificato, bg: "#E8F2F2" },
   { key: "paidEurCents", label: "Arrivati in banca", icon: "check", color: brand.verificato, bg: "#E8F2F2" },
@@ -70,7 +70,7 @@ export function PayoutSummary() {
         ))}
       </XStack>
       {totals.disputedEurCents > 0 ? (
-        // Fuori da "Bloccati", come nell'estratto del mese: la banca può restituirli al cliente.
+        // Fuori da "In attesa", come nell'estratto del mese: la banca può restituirli al cliente.
         <Text fontSize={16} color={brand.grafite}>
           {`Contestati in banca: ${eur(totals.disputedEurCents)}. Restano fermi finché la banca decide.`}
         </Text>

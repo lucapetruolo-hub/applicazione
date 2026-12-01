@@ -43,7 +43,8 @@ type View = {
 
 // "In attesa della tua conferma", non "Bloccato": il cliente pensava che fossero bloccati la carta o i suoi soldi (docs/changelog/2026-11-08-prova-persone-simulate.md).
 const CLIENT_STEPS = ["Pagato", "In attesa della tua conferma", "Al professionista"];
-const PROFESSIONAL_STEPS = ["Pagato", "Bloccato", "Sbloccato", "In banca"];
+// "In attesa" anche per il professionista, come nell'estratto: "Bloccato" sembrava un problema (docs/changelog/2026-12-01-estratto-chiaro.md).
+const PROFESSIONAL_STEPS = ["Pagato", "In attesa", "Sbloccato", "In banca"];
 
 function clientView(payment: JobPaymentSummary): View {
   // Acconto e saldo online: la carta dell'acconto basta, il saldo arriva da solo a lavoro finito (§267).

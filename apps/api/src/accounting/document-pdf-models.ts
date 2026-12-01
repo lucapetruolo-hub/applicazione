@@ -1,6 +1,7 @@
 import { frontendUrl } from "../email/email-brand";
 import {
   DAC7_QUARTER_LABEL,
+  CREDIT_NOTE_LABEL,
   INVOICE_SOURCE_LABEL,
   STAMP_DUTY_THRESHOLD_EUR_CENTS,
   accountingDateLabel,
@@ -111,7 +112,10 @@ export function invoicePdfModel(invoice: PlatformInvoiceView): PdfDocumentModel 
       total: { label: invoice.creditNote ? "Totale restituito" : jobFees ? "Totale trattenuto" : "Totale pagato", value: total },
     },
   ];
-  if (!invoice.creditNote) {
+  // Sulla fattura delle trattenute la sezione Pagamento ripeteva la riga grande
+  // ("già trattenuti dai pagamenti online") e mandava le note su una seconda
+  // pagina: resta solo dove serve, la carta dell'abbonamento (docs/changelog/2026-12-01-estratto-chiaro.md).
+  if (!invoice.creditNote && !jobFees) {
     blocks.push(
       { type: "heading", text: "Pagamento" },
       {
@@ -151,7 +155,7 @@ export function invoicePdfModel(invoice: PlatformInvoiceView): PdfDocumentModel 
   return {
     title: kind,
     // La data è già tra i dati in colonna: sotto il titolo solo di cosa è.
-    subtitle: jobFees ? platformInvoiceSubtitle(invoice) : `${invoice.creditNote ? "Rimborso: " : ""}${invoice.creditNote ? INVOICE_SOURCE_LABEL[invoice.source].toLowerCase() : INVOICE_SOURCE_LABEL[invoice.source]}.`,
+    subtitle: jobFees ? platformInvoiceSubtitle(invoice) : `${invoice.creditNote ? CREDIT_NOTE_LABEL[invoice.source] : INVOICE_SOURCE_LABEL[invoice.source]}.`,
     blocks,
     footer: `${kind} ${invoice.number} · ${total} · Copia di cortesia`,
   };

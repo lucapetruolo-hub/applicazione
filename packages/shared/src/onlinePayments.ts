@@ -293,7 +293,7 @@ export const JOB_PAYMENT_STAGE_LABEL: Record<JobPaymentOnlineStage, string> = {
   AWAITING_DEPOSIT: "Acconto da pagare",
   DEPOSIT_PAID: "Acconto pagato",
   AWAITING_BALANCE: "Saldo da pagare",
-  PAID: "Pagato, bloccato fino alla conferma",
+  PAID: "Pagato, in attesa della conferma",
   RELEASED: "Sbloccato al professionista",
   REFUNDED: "Rimborsato",
 };

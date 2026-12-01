@@ -193,7 +193,7 @@ describe("E5-06: nota di credito per il rimborso dell'abbonamento", () => {
   it("testi della nota di credito dell'abbonamento", () => {
     const note = { source: "SUBSCRIPTION" as const, creditNote: true, vatRecoverable: null, periodMonth: null, issuedAt: "2026-11-05T12:00:00Z" };
     expect(platformInvoiceNote(note)).toContain("rimborsato");
-    expect(platformInvoiceSubtitle(note)).toMatch(/^Rimborso: abbonamento, del 5 novembre/);
+    expect(platformInvoiceSubtitle(note)).toMatch(/^Rimborso dell'abbonamento, del 5 novembre/);
   });
 });
 
