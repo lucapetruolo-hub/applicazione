@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { dac7Quarter, dac7YearStatus, fiscalResidenceAbroad, monthlyInvoiceLate, occasionalIncomeNotice, platformInvoiceNote, platformInvoiceSubtitle, platformInvoiceVatNote } from "@professionisti/shared";
+import { dac7Quarter, dac7YearStatus, fiscalResidenceAbroad, monthlyInvoiceLate, occasionalIncomeNotice, occasionalWorkNotices, platformInvoiceNote, platformInvoiceSubtitle, platformInvoiceVatNote } from "@professionisti/shared";
 import { InvoicesService } from "./invoices.service";
 
 /** Collaudo dell'08/11/2026, gruppo 5 (fatture e fisco): E5-02, E5-04, E5-05, E5-06, E5-09. */
@@ -220,5 +220,18 @@ describe("E5-09 e miglioria 5.000 €", () => {
     expect(occasionalIncomeNotice(399_999)).toBeNull();
     expect(occasionalIncomeNotice(400_000)).toContain("si avvicinano a 5.000 €");
     expect(occasionalIncomeNotice(500_000)).toContain("superano 5.000 €");
+  });
+
+  it("lavoro occasionale in Entrate e uscite: 5.000 € e lavoro regolare (docs/changelog/2026-12-01-segnali-lavoro-occasionale.md)", () => {
+    expect(occasionalWorkNotices({ incomeEurCents: 100_000, monthsWithIncome: 5 })).toEqual([]);
+    const near = occasionalWorkNotices({ incomeEurCents: 420_000, monthsWithIncome: 2 });
+    expect(near).toHaveLength(1);
+    expect(near[0]).toContain("le tue entrate si avvicinano a 5.000 €");
+    const regular = occasionalWorkNotices({ incomeEurCents: 100_000, monthsWithIncome: 6 });
+    expect(regular).toHaveLength(1);
+    expect(regular[0]).toContain("6 mesi diversi");
+    expect(regular[0]).toContain("commercialista");
+    expect(regular[0]).not.toMatch(/devi/i);
+    expect(occasionalWorkNotices({ incomeEurCents: 600_000, monthsWithIncome: 9 })).toHaveLength(2);
   });
 });

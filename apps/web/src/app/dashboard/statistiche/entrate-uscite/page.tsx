@@ -10,6 +10,7 @@ import {
   cashbookTotals,
   formatEurCents,
   isIncome,
+  occasionalWorkNotices,
   type CashbookMovement,
   type CashbookOverview,
   type CashbookSettings,
@@ -229,6 +230,7 @@ export default function EntrateUscitePage() {
         {data ? (
           <>
             <ThresholdNotice level={data.threshold} income={data.totals.incomeEurCents} />
+            {data.regime === "OCCASIONAL" && data.year === new Date().getFullYear() ? <OccasionalNotices data={data} /> : null}
 
             <div className="cb-kpis" aria-live="polite">
               <div className="cb-kpi">
@@ -392,6 +394,29 @@ function ThresholdNotice({ level, income }: { level: CashbookOverview["threshold
       <Icon name="triangle-alert" size={18} color={level === "near" ? brand.ottoneScuro : brand.urgenza} />
       <span>{text}</span>
     </div>
+  );
+}
+
+/**
+ * Lavoro occasionale: contributi sopra 5.000 € e lavoro diventato regolare
+ * (docs/changelog/2026-12-01-segnali-lavoro-occasionale.md). Solo per lui,
+ * il cliente continua a vedere "Privato".
+ */
+function OccasionalNotices({ data }: { data: CashbookOverview }) {
+  const notices = occasionalWorkNotices({
+    incomeEurCents: data.totals.incomeEurCents,
+    monthsWithIncome: data.months.filter((m) => m.incomeEurCents > 0).length,
+  });
+  if (notices.length === 0) return null;
+  return (
+    <>
+      {notices.map((text) => (
+        <div key={text} className="cb-notice" role="status">
+          <Icon name="triangle-alert" size={18} color={brand.ottoneScuro} />
+          <span>{text}</span>
+        </div>
+      ))}
+    </>
   );
 }
 

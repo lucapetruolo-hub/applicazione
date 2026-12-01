@@ -189,6 +189,53 @@ export function jobIssueSanctionFor(upheldInWindow: number): JobIssueSanction {
   return "WARNING";
 }
 
+/**
+ * Testo dell'avviso di una misura progressiva al professionista
+ * (docs/changelog/2026-12-01-avviso-misure-e-ricorso.md): DSA art. 17 e
+ * regolamento P2B art. 4 chiedono fatti, uso di mezzi automatici, regola dei
+ * Termini, durata e tutte le vie per contestare.
+ */
+export function jobIssueSanctionNotice(input: {
+  sanction: JobIssueSanction;
+  /** Segnalazioni accolte negli ultimi 30 giorni, questa inclusa. */
+  count: number;
+  issueType?: JobIssueType | null;
+}): { why: string; next: string | null; appeal: string } {
+  const ordinal = input.count >= 3 ? `${input.count}ª` : input.count === 2 ? "2ª" : "1ª";
+  const what = input.issueType ? ` ("${JOB_ISSUE_LABEL[input.issueType].toLowerCase()}")` : "";
+  const why =
+    `Abbiamo accolto una segnalazione su un tuo lavoro${what}. È la ${ordinal} segnalazione accolta negli ultimi ${JOB_ISSUE_SANCTION_WINDOW_DAYS} giorni: ` +
+    "la conseguenza scatta in automatico da questo numero, come dice il punto 6 dei Termini.";
+  const next =
+    input.sanction === "WARNING"
+      ? `Se entro ${JOB_ISSUE_SANCTION_WINDOW_DAYS} giorni ne viene accolta un'altra, il profilo scende nella ricerca per ${JOB_ISSUE_SANCTION_DAYS} giorni; alla terza non ricevi nuove richieste per ${JOB_ISSUE_SANCTION_DAYS} giorni.`
+      : input.sanction === "DEMOTED"
+        ? `Se entro ${JOB_ISSUE_SANCTION_WINDOW_DAYS} giorni ne viene accolta un'altra, non ricevi nuove richieste per ${JOB_ISSUE_SANCTION_DAYS} giorni.`
+        : null;
+  const appeal =
+    `Puoi chiedere di rivedere la decisione entro ${JOB_ISSUE_APPEAL_DAYS} giorni dalla pagina del lavoro: la guarderà un'altra persona del nostro team e, se ti dà ragione, la conseguenza si toglie. ` +
+    "Puoi anche scriverci dalla pagina Contatti, e resta sempre possibile andare da un ente di mediazione o dal giudice.";
+  return { why, next, appeal };
+}
+
+/**
+ * Misura che resta dopo un ricorso accolto
+ * (docs/changelog/2026-12-01-avviso-misure-e-ricorso.md): si riconta come se
+ * la segnalazione annullata non ci fosse mai stata. Conta l'ultima
+ * segnalazione ancora accolta e quelle accolte nei 30 giorni prima di lei;
+ * la scadenza resta quella che aveva, mai più lunga.
+ */
+export function jobIssueSanctionAfterAppeal(upheldResolvedAt: Date[], now: Date): { sanction: JobIssueSanction | null; until: Date | null } {
+  if (upheldResolvedAt.length === 0) return { sanction: null, until: null };
+  const latest = upheldResolvedAt.reduce((a, b) => (b.getTime() > a.getTime() ? b : a));
+  const from = latest.getTime() - JOB_ISSUE_SANCTION_WINDOW_DAYS * DAY_MS;
+  const count = upheldResolvedAt.filter((d) => d.getTime() >= from && d.getTime() <= latest.getTime()).length;
+  const sanction = jobIssueSanctionFor(count);
+  if (sanction === "WARNING") return { sanction, until: null };
+  const until = new Date(latest.getTime() + JOB_ISSUE_SANCTION_DAYS * DAY_MS);
+  return until.getTime() > now.getTime() ? { sanction, until } : { sanction: null, until: null };
+}
+
 /** Il professionista può ancora fare ricorso? */
 export function jobIssueCanAppeal(
   issue: { status: string; resolvedAt: Date | null; appealedAt: Date | null },

@@ -976,7 +976,7 @@ export function ResultsListWithMap({
                 Chi non ha ancora completato la verifica dell&apos;identità compare dopo chi l&apos;ha completata, perché non può ancora
                 mandarti un preventivo. Un professionista con più segnalazioni accolte in 30 giorni scende in fondo all&apos;elenco per 14
                 giorni, anche se ha pagato per essere in evidenza. Valutazioni e recensioni non si possono comprare: arrivano solo da
-                lavori prenotati sul sito.
+                lavori prenotati sul sito. Il livello di abbonamento del professionista non cambia la sua posizione né le sue recensioni.
               </p>
             </div>
           </div>

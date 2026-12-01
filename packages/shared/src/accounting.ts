@@ -864,13 +864,39 @@ export function courtesyYearTotals(documents: CourtesyDocumentSummary[]): { year
  */
 export const OCCASIONAL_INPS_THRESHOLD_EUR_CENTS = 500_000;
 
+/**
+ * Mesi con entrate oltre i quali il lavoro non sembra più occasionale
+ * (docs/changelog/2026-12-01-segnali-lavoro-occasionale.md). Il confine vero è
+ * l'abitualità, non una cifra: il numero lo conferma il commercialista
+ * (analisi/domande-commercialista-avvocato.md, A44).
+ */
+export const OCCASIONAL_REGULAR_MONTHS = 6;
+
+/**
+ * Avvisi per chi lavora come "Lavoro occasionale" nelle Entrate e uscite
+ * dell'anno in corso: contributi INPS sopra 5.000 € e lavoro diventato
+ * regolare (Corte UE, Kamenova C-105/17: conta come si lavora, non cosa si
+ * dichiara). Solo informazione, mai un blocco.
+ */
+export function occasionalWorkNotices(input: { incomeEurCents: number; monthsWithIncome: number }): string[] {
+  const notices: string[] = [];
+  const income = occasionalIncomeNotice(input.incomeEurCents, "le tue entrate");
+  if (income) notices.push(income);
+  if (input.monthsWithIncome >= OCCASIONAL_REGULAR_MONTHS) {
+    notices.push(
+      `Quest'anno hai avuto entrate in ${input.monthsWithIncome} mesi diversi. Il lavoro occasionale è quello che non si fa con regolarità: se ormai lavori quasi tutti i mesi, potrebbe servire la partita IVA. Parlane con il tuo commercialista.`,
+    );
+  }
+  return notices;
+}
+
 /** Avviso sotto il totale delle ricevute dell'anno in corso, o null. */
-export function occasionalIncomeNotice(totalEurCents: number): string | null {
+export function occasionalIncomeNotice(totalEurCents: number, what = "le tue ricevute"): string | null {
   if (totalEurCents >= OCCASIONAL_INPS_THRESHOLD_EUR_CENTS) {
-    return "Quest'anno le tue ricevute superano 5.000 €: sulla parte in più si pagano i contributi INPS. Parlane con il tuo commercialista.";
+    return `Quest'anno ${what} superano 5.000 €: sulla parte in più si pagano i contributi INPS. Parlane con il tuo commercialista.`;
   }
   if (totalEurCents >= OCCASIONAL_INPS_THRESHOLD_EUR_CENTS * 0.8) {
-    return "Quest'anno le tue ricevute si avvicinano a 5.000 €: oltre questa cifra si pagano i contributi INPS sulla parte in più. Parlane con il tuo commercialista.";
+    return `Quest'anno ${what} si avvicinano a 5.000 €: oltre questa cifra si pagano i contributi INPS sulla parte in più. Parlane con il tuo commercialista.`;
   }
   return null;
 }

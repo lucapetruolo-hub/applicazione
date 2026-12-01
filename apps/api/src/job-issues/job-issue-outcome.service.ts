@@ -12,6 +12,7 @@ import {
   jobIssueEvidenceDueAt,
   jobIssueOutcomeText,
   jobIssueRefundPercent,
+  jobIssueSanctionAfterAppeal,
   jobIssueSanctionFor,
   type JobIssueAutoDecision,
   type JobIssueSanction,
@@ -140,7 +141,11 @@ export class JobIssueOutcomeService {
       // Mancata presentazione e lavoro fatto male abbassano entrambi
       // l'affidabilità nello smistamento (decisione dell'utente).
       await this.professionalMetricsService.recordNoShowConfirmed(booking.professionalProfileId, booking.status === "COMPLETED");
-      sanction = await this.applySanction(issueId, booking.professionalProfileId, booking.professionalProfile.userId);
+      sanction = await this.applySanction(issueId, booking.professionalProfileId, booking.professionalProfile.userId, {
+        bookingId: booking.id,
+        guidedRequestId: booking.quote?.guidedRequestId ?? null,
+        issueType: issue.type,
+      });
       await this.requestRefundIfPaidOnline(issueId, booking, refundPercent ?? 100);
     }
     await this.auditLogService.record({
@@ -184,7 +189,12 @@ export class JobIssueOutcomeService {
    * profilo più in basso per 14 giorni, 3ª niente nuove richieste per 14
    * giorni.
    */
-  private async applySanction(issueId: string, professionalProfileId: string, professionalUserId: string): Promise<JobIssueSanction> {
+  private async applySanction(
+    issueId: string,
+    professionalProfileId: string,
+    professionalUserId: string,
+    job: { bookingId: string; guidedRequestId: string | null; issueType: string },
+  ): Promise<JobIssueSanction> {
     const since = new Date(Date.now() - JOB_ISSUE_SANCTION_WINDOW_DAYS * DAY_MS);
     const count = await this.prisma.jobIssue.count({
       where: { status: "UPHELD", resolvedAt: { gte: since }, booking: { professionalProfileId } },
@@ -204,7 +214,10 @@ export class JobIssueOutcomeService {
       newValue: { sanction, upheldInLast30Days: count, until: sanction === "WARNING" ? null : until.toISOString() },
       reason: `Segnalazione accolta ${issueId}`,
     });
+    // Con il lavoro nel payload l'avviso porta proprio a quel lavoro, dove
+    // c'è il ricorso (docs/changelog/2026-12-01-avviso-misure-e-ricorso.md).
     await this.notificationsService.notify(professionalUserId, "JOB_ISSUE_SANCTION", {
+      ...job,
       sanction,
       count,
       until: sanction === "WARNING" ? null : until.toISOString(),
@@ -316,6 +329,7 @@ export class JobIssueOutcomeService {
       if (otherAdmins > 0) throw new ForbiddenException("Il ricorso deve essere esaminato da un admin diverso da chi ha deciso la segnalazione.");
     }
     const accepted = input.decision === "ACCEPTED";
+    let sanctionNow: { sanction: JobIssueSanction | null; until: Date | null } | null = null;
     await this.prisma.jobIssue.update({
       where: { id: issueId },
       data: {
@@ -329,11 +343,7 @@ export class JobIssueOutcomeService {
     const booking = issue.booking;
     if (accepted) {
       await this.professionalMetricsService.revertNoShowConfirmed(booking.professionalProfileId);
-      if (issue.sanction === "DEMOTED") {
-        await this.prisma.professionalProfile.update({ where: { id: booking.professionalProfileId }, data: { demotedUntil: null } });
-      } else if (issue.sanction === "BLOCKED") {
-        await this.prisma.professionalProfile.update({ where: { id: booking.professionalProfileId }, data: { requestsBlockedUntil: null } });
-      }
+      sanctionNow = await this.recountSanction(booking.professionalProfileId);
       // Un rimborso non ancora eseguito non parte più; uno già eseguito resta.
       if (booking.jobPayment) {
         await this.prisma.refund.updateMany({ where: { jobPaymentId: booking.jobPayment.id, status: "REQUESTED" }, data: { status: "REJECTED" } });
@@ -348,11 +358,50 @@ export class JobIssueOutcomeService {
       reason: input.note,
     });
     const payload = { bookingId: booking.id, guidedRequestId: booking.quote?.guidedRequestId ?? null, decision: input.decision, note: input.note };
-    await this.notificationsService.notify(booking.professionalProfile.userId, "JOB_ISSUE_APPEAL_DECIDED", { ...payload, audience: "PROFESSIONAL" });
+    await this.notificationsService.notify(booking.professionalProfile.userId, "JOB_ISSUE_APPEAL_DECIDED", {
+      ...payload,
+      audience: "PROFESSIONAL",
+      // Cosa resta sul profilo dopo il riconteggio (null = niente).
+      ...(sanctionNow && sanctionNow.until ? { sanctionNow: sanctionNow.sanction, sanctionNowUntil: sanctionNow.until.toISOString() } : {}),
+    });
     if (accepted) {
       await this.notificationsService.notify(booking.clientId, "JOB_ISSUE_APPEAL_DECIDED", { ...payload, audience: "CLIENT" });
     }
     return { id: issueId, appealDecision: input.decision };
+  }
+
+  /**
+   * Dopo un ricorso accolto la misura in corso si riconta senza la
+   * segnalazione annullata (docs/changelog/2026-12-01-avviso-misure-e-ricorso.md):
+   * prima si toglieva solo la misura nata da quella segnalazione, e chi era
+   * bloccato per la terza restava bloccato anche se ne era stata annullata
+   * una precedente. La scadenza non si allunga mai.
+   */
+  private async recountSanction(professionalProfileId: string): Promise<{ sanction: JobIssueSanction | null; until: Date | null }> {
+    const now = new Date();
+    const upheld = await this.prisma.jobIssue.findMany({
+      where: { status: "UPHELD", resolvedAt: { gte: new Date(now.getTime() - (JOB_ISSUE_SANCTION_WINDOW_DAYS + JOB_ISSUE_SANCTION_DAYS) * DAY_MS) }, booking: { professionalProfileId } },
+      select: { resolvedAt: true },
+    });
+    const result = jobIssueSanctionAfterAppeal(
+      upheld.flatMap((i) => (i.resolvedAt ? [i.resolvedAt] : [])),
+      now,
+    );
+    const data =
+      result.sanction === "BLOCKED"
+        ? { requestsBlockedUntil: result.until }
+        : result.sanction === "DEMOTED"
+          ? { demotedUntil: result.until, requestsBlockedUntil: null }
+          : { demotedUntil: null, requestsBlockedUntil: null };
+    await this.prisma.professionalProfile.update({ where: { id: professionalProfileId }, data });
+    await this.auditLogService.record({
+      entityType: "ProfessionalProfile",
+      entityId: professionalProfileId,
+      fieldName: "jobIssueSanction",
+      newValue: { recountedAfterAppeal: true, sanction: result.sanction, until: result.until?.toISOString() ?? null },
+      reason: "Ricorso accolto: misura ricontata",
+    });
+    return result;
   }
 
   /**
