@@ -522,7 +522,10 @@ export class ProfessionalsService {
     const main = await this.rankedSearch(params);
     let candidates = main;
     if (options.bounds) {
-      const pool = params.city ? await this.rankedSearch({ ...params, city: undefined }) : main;
+      // Con una città, "Cerca in quest'area" guarda solo entro
+      // SEARCH_FALLBACK_MAX_KM, come i puntini della mappa, e ogni scheda ha la
+      // sua distanza dalla città (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md).
+      const pool = params.city ? ((await this.aroundSearchedCity(params)) ?? (await this.rankedSearch({ ...params, city: undefined }))) : main;
       const fromMain = new Map(main.map((pro, index) => [pro.id, { pro, index }]));
       const inBounds = (pro: SearchRow) => withinBounds(pro, options.bounds!);
       const seen = new Set<string>();
@@ -553,11 +556,14 @@ export class ProfessionalsService {
   /**
    * Tutti i trovati come puntini leggeri per la mappa (scelta di Luca: sulla
    * mappa si vedono tutti, non solo la pagina). Stessi filtri della pagina.
-   * Senza luogo nei parametri: il chiamante toglie la città per vedere anche
-   * chi sta fuori, come faceva la mappa.
+   * Con un comune, tutti quelli entro SEARCH_FALLBACK_MAX_KM (aroundSearchedCity),
+   * anche fuori dal raggio della lista.
    */
   async pins(params: ProfessionalSearchParams, filters: ResultFilters, now = new Date()): Promise<ProfessionalPin[]> {
-    const found = await this.applyResultFilters(await this.rankedSearch(params), filters, now);
+    // Con un comune: tutti entro SEARCH_FALLBACK_MAX_KM, non tutta Italia
+    // (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md).
+    const rows = (await this.aroundSearchedCity(params)) ?? (await this.rankedSearch(params));
+    const found = await this.applyResultFilters(rows, filters, now);
     return found
       .filter((pro) => pro.latitude !== 0 || pro.longitude !== 0)
       .map((pro) => {
@@ -580,6 +586,25 @@ export class ProfessionalsService {
           ...(matchedServiceName ? { matchedServiceName } : {}),
         };
       });
+  }
+
+  /**
+   * Chi è entro SEARCH_FALLBACK_MAX_KM dal comune cercato (la distanza più
+   * lunga a cui la ricerca per luogo si allarga), con la distanza dalla
+   * posizione pubblica: i puntini della mappa e "Cerca in quest'area". Prima
+   * erano tutta Italia e cercando a Roma usciva anche Milano
+   * (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md). null = la città
+   * non è un comune riconosciuto.
+   */
+  private async aroundSearchedCity(params: ProfessionalSearchParams): Promise<SearchRow[] | null> {
+    const comune = params.city ? findComuneByName(params.city) : undefined;
+    if (!comune) return null;
+    const all = await this.rankedSearch({ ...params, city: undefined });
+    return all.flatMap((pro) => {
+      if (pro.latitude === 0 && pro.longitude === 0) return [];
+      const km = calculateDistanceKm(comune.lat, comune.lon, pro.latitude, pro.longitude);
+      return km <= SEARCH_FALLBACK_MAX_KM ? [{ ...pro, distanceKm: roundedKm(km) }] : [];
+    });
   }
 
   /** Filtri del pannello: quelli sull'agenda guardano solo i prossimi giorni, calcolati per tutti insieme. */

@@ -498,6 +498,31 @@ describe("ricerca a pagine e puntini della mappa (docs/changelog/2026-11-16-pagi
     expect(page.results.map((item) => item.id)).toEqual(["dentro", "vicino"]);
   });
 
+  // Cercando a Roma usciva anche Milano (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md).
+  it("\"Cerca in quest'area\" con una città resta entro 100 km e dà la distanza dalla città", async () => {
+    const milano = pro("milano", { latitude: 45.47, longitude: 9.18, city: "Milano", distanceKm: undefined });
+    const aprilia = pro("aprilia", { latitude: 41.6, longitude: 12.7, city: "Aprilia", distanceKm: undefined });
+    const { service } = build([], [milano, aprilia]);
+    const page = await service.searchPage(
+      { category: "idraulico", city: "Latina" },
+      { page: 1, pageSize: 20, filters: {}, bounds: { north: 46, south: 41, east: 13.5, west: 9 }, now },
+    );
+    expect(page.results.map((item) => item.id)).toEqual(["aprilia"]);
+    expect(page.results[0]!.distanceKm).toBeGreaterThan(15);
+    expect(page.results[0]!.distanceKm).toBeLessThan(30);
+  });
+
+  it("i puntini con una città sono quelli entro 100 km, con la distanza", async () => {
+    const milano = pro("milano", { latitude: 45.47, longitude: 9.18, city: "Milano", distanceKm: undefined });
+    const aprilia = pro("aprilia", { latitude: 41.6, longitude: 12.7, city: "Aprilia", distanceKm: undefined });
+    const { service, ranked } = build([], [milano, aprilia]);
+    const pins = await service.pins({ category: "idraulico", city: "Latina" }, {}, now);
+    expect(pins.map((item) => item.id)).toEqual(["aprilia"]);
+    expect(pins[0]!.distanceKm).toBeLessThan(30);
+    // La ricerca parte senza città: la lista ha il suo raggio, la mappa i 100 km.
+    expect(ranked).toHaveBeenCalledWith(expect.objectContaining({ city: undefined }));
+  });
+
   it("nessuno nel raggio: dice la distanza del più vicino", async () => {
     const { service } = build([pro("lontano", { distanceKm: 37.6 })]);
     const page = await service.searchPage({ category: "idraulico", city: "Latina" }, { page: 1, pageSize: 20, filters: {}, now });

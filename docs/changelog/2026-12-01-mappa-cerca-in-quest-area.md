@@ -21,7 +21,23 @@ mappa", per non sovrapporsi quando la mappa è stretta. Stesso schema delle
 ricerche "mestiere + città" di Doctolib e Google Maps: il titolo
 "Idraulico a Roma" resta sempre vero.
 
-**Verifica**: typecheck e lint di `apps/web`. La mappa Google interattiva non
+**Migliorie approvate da Luca** (stesso giorno, "sì" a tutte e tre):
+- **Puntini entro 100 km**: con una città la mappa mostra chi è entro
+  `SEARCH_FALLBACK_MAX_KM` (100 km, la distanza più lunga a cui si allarga la
+  lista) e non più tutta Italia (`aroundSearchedCity` in
+  `professionals.service.ts`, `GET /professionals/pins` con `city`). Anche
+  "Cerca in quest'area" resta entro i 100 km, così lista e mappa dicono la
+  stessa cosa; per un'altra città si cambia la città in alto.
+- **Distanza dalla città sulle schede fuori zona**: chi entra con "Cerca in
+  quest'area" ha la sua distanza dalla città cercata ("Aprilia · a 22 km"),
+  non più la sola città.
+- **"vicino a Roma"**: nella banda della ricerca dal problema, quando nessuno
+  è entro 25 km, "3 professionisti vicino a Roma" invece di "a Roma" (anche
+  sotto il pulsante del mestiere scelto).
+
+**Verifica**: typecheck e lint di `apps/web` e `apps/api`; due prove nuove in
+`professionals.service.test.ts` (puntini e zona con una città: Milano fuori,
+Aprilia dentro con la distanza). La mappa Google interattiva non
 si apre in locale (la chiave vale solo per il dominio del sito) e i rami dei
 thread non hanno anteprima su Vercel: la prova dal vivo (sposta la mappa,
 compare il pulsante, la lista cambia solo toccandolo, "Mostra tutti" torna

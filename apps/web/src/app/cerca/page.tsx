@@ -210,7 +210,7 @@ export default async function CercaPage(props: { searchParams: Promise<PageSearc
   }
 
   const comune = city ? findComuneByName(city) : undefined;
-  const mapPool: MapPoolQuery | undefined = city?.trim() ? { q: searchParams.q, remote: isOnline, service } : undefined;
+  const mapPool: MapPoolQuery | undefined = city?.trim() ? { q: searchParams.q, remote: isOnline, service, city } : undefined;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%" }}>
@@ -285,8 +285,8 @@ async function ProblemResults({
     } catch {
       loadFailed = true;
     }
-    // Puntini della mappa oltre la città: li chiede il browser (vedi sopra).
-    if (city?.trim()) mapPool = base;
+    // Puntini della mappa entro 100 km dalla città: li chiede il browser (vedi sopra).
+    if (city?.trim()) mapPool = { ...base, city };
   }
   // Una sola ricerca per i mestieri proposti con quanti professionisti
   // (docs/changelog/2026-11-09-mestieri-proposti-pulsanti.md) e per

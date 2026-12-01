@@ -94,14 +94,16 @@ function sameFilters(a: ResultFilters, b: ResultFilters): boolean {
 const REFRESH_DELAY_MS = 350;
 
 /**
- * Ricerca senza città per i puntini della mappa (stessi filtri della pagina):
+ * Ricerca per i puntini della mappa (stessi filtri della pagina; con la città
+ * l'API dà tutti quelli entro 100 km, non solo il raggio della lista,
+ * docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md):
  * la fa il browser quando la mappa si apre, non il server prima di mandare
  * la pagina, che così arriva prima (collaudo N-02,
  * docs/changelog/2026-10-30-velocita-telefono.md). Da telefono la mappa parte
  * chiusa: chi non la apre non la scarica. Arrivano solo puntini leggeri, tutti
  * i trovati (scelta di Luca, docs/changelog/2026-11-16-pagine-da-20.md).
  */
-export type MapPoolQuery = Omit<ProfessionalSearchQuery, "city" | "track">;
+export type MapPoolQuery = Omit<ProfessionalSearchQuery, "track">;
 
 /**
  * Pagina mostrata: quella del server, oppure quella chiesta dal browser per

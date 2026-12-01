@@ -303,6 +303,7 @@ export function ProblemBand({
           chosenCount={count}
           allCount={allTradesCount}
           city={city}
+          allOutside={nearestOutsideKm !== null}
           onlyHref={quoteHref}
           allHref={allTradesHref}
           maxChosen={maxChosen}
@@ -316,7 +317,7 @@ export function ProblemBand({
                   (docs/changelog/2026-11-04-esempi-cercano-subito.md). */}
               {count === 0
                 ? "Per ora nessuno vicino: invia lo stesso la richiesta, ti avvisiamo appena c'è qualcuno."
-                : `${count === 1 ? "1 professionista" : `${count} professionisti`} ${city ? `a ${city}` : "trovati"}. La richiesta arriva a tutti quelli che lavorano nella tua zona.`}
+                : `${count === 1 ? "1 professionista" : `${count} professionisti`} ${city ? `${nearestOutsideKm !== null ? "vicino a" : "a"} ${city}` : "trovati"}. La richiesta arriva a tutti quelli che lavorano nella tua zona.`}
             </Text>
             <Link href={quoteHref} style={{ textDecoration: "none" }}>
               <Button tabIndex={-1} variant="primary">{count > 1 ? "Chiedi preventivo a tutti" : "Chiedi un preventivo"}</Button>
@@ -414,6 +415,7 @@ function TradesRequestChoice({
   chosenCount,
   allCount,
   city,
+  allOutside = false,
   onlyHref,
   allHref,
   maxChosen,
@@ -425,6 +427,8 @@ function TradesRequestChoice({
   chosenCount: number;
   allCount: number;
   city?: string;
+  /** Nessuno del mestiere scelto entro il raggio: i trovati sono "vicino a" la città, non "a". */
+  allOutside?: boolean;
   onlyHref: string;
   allHref: string;
   maxChosen?: number;
@@ -440,7 +444,7 @@ function TradesRequestChoice({
       ? joined
       : `A tutti e ${trades.length === 2 ? "due" : "tre"} i mestieri`;
   const onlyLabel = `Solo ${TO_TRADE_PLURAL[chosen]}`;
-  const onlyNote = chosenCount === 0 ? "per ora nessuno vicino" : `${professionals(chosenCount)}${decided ? where : ""}`;
+  const onlyNote = chosenCount === 0 ? "per ora nessuno vicino" : `${professionals(chosenCount)}${decided && city ? ` ${allOutside ? "vicino a" : "a"} ${city}` : ""}`;
   const all = { href: allHref, label: decided ? (others.length === 1 ? `Anche ${TO_TRADE_PLURAL[others[0]!]}` : "Anche agli altri mestieri") : allLabel, note: decided ? `${professionals(allCount)} in tutto` : `${professionals(allCount)}${where}` };
   const only = { href: onlyHref, label: onlyLabel, note: onlyNote };
   const [primary, secondary] = decided ? [only, all] : [all, only];

@@ -235,13 +235,12 @@ export async function CategoryResults({
           .catch(() => null)
       : Promise.resolve(null);
 
-  // Tutti i professionisti della categoria (nessun filtro città, ma stesso
-  // filtro online e stessi filtri): alimenta i puntini sulla mappa così,
-  // allontanando lo zoom, ne compaiono altri oltre a quelli della città
-  // cercata — la colonna a sinistra si aggiorna di conseguenza in base a cosa
-  // è visibile sulla mappa (ResultsListWithMap). Li chiede il browser quando
-  // apre la mappa; senza città la ricerca è già quella.
-  const mapPool: MapPoolQuery | undefined = city ? { category: category.slug, remote: isOnline } : undefined;
+  // Puntini sulla mappa: tutti quelli della categoria entro 100 km dalla città
+  // (stesso filtro online e stessi filtri), anche oltre il raggio della lista;
+  // la lista cambia solo con "Cerca in quest'area"
+  // (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md). Li chiede il
+  // browser quando apre la mappa; senza città la ricerca è già quella.
+  const mapPool: MapPoolQuery | undefined = city ? { category: category.slug, remote: isOnline, city } : undefined;
 
   // Percorso per Google (Home › Idraulico › Latina), senza riquadro visibile:
   // il titolo sopra i risultati era stato tolto (docs/CHANGELOG.md §271, §295).
