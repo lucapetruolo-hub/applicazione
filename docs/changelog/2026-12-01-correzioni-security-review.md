@@ -58,3 +58,9 @@ sede aperta al pubblico proposta come miglioria della 5.
 `online-limit-completion.test.ts`, `professionals.service.test.ts`,
 `safe-redirect.test.ts`; prova nel browser `e2e/tests/sede-aperta-al-pubblico.spec.ts`.
 Tutte le 1.872 prove dell'API passano, lint e controllo dei tipi puliti.
+
+**osv-scanner rosso anche sul ramo principale** (01/12, avvisi nuovi su
+pacchetti che questa PR non tocca): glob 14.0.3 (GHSA-qxr8-q827-836c) passa
+alla 14.0.6 con l'override già esistente in `pnpm-workspace.yaml` (versione di
+più di due settimane). cross-spawn 7.0.6 (GHSA-ghv9-86vm-4v8m, solo Windows,
+usato da ESLint): la versione corretta ha tre giorni, decide Luca.
