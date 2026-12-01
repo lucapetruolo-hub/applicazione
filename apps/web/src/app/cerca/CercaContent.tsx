@@ -144,7 +144,7 @@ export function CercaContent({
           ? `Consulenze online a ${city}`
           : "Consulenze online disponibili"
         : city
-          ? `Professionisti a ${city}`
+          ? `Professionisti ${page.nearestOutsideKm !== null ? "vicino a" : "a"} ${city}`
           : q
             ? `Risultati per "${q}"`
             : "Tutti i professionisti";
