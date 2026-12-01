@@ -356,7 +356,10 @@ function requestEditedEmail(payload: Payload, ctx: NotificationEmailContext): Em
       "Non hai ancora mandato il preventivo: guarda la richiesta aggiornata prima di rispondere.",
     ],
     details,
-    cta: proRequests("Apri la richiesta"),
+    // Si apre proprio quella richiesta (scelta di Luca).
+    cta: str(payload.guidedRequestId)
+      ? { label: "Apri la richiesta", url: `${frontendUrl()}/dashboard/richieste?open=${encodeURIComponent(str(payload.guidedRequestId)!)}` }
+      : proRequests("Apri la richiesta"),
   };
 }
 

@@ -80,7 +80,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
 
     // L'orario già scelto resta sceglibile anche se occupa l'unico posto.
     const dayGroup = page.getByRole("radiogroup", { name: `Orari di ${dayLabel(day)}` });
-    const current = dayGroup.getByRole("radio", { name: /08:00–13:00/ });
+    const current = dayGroup.getByRole("radio", { name: "08:00–13:00, scelto prima" });
     await expect(current).toHaveAttribute("aria-checked", "true");
     const afternoon = dayGroup.getByRole("radio", { name: /14:00–20:00/ });
     await afternoon.click();
@@ -113,6 +113,10 @@ test("orario passato: la scheda lo dice e Cambia apre già l'elenco (telefono)",
   await expect(notice).toBeVisible();
   await notice.scrollIntoViewIfNeeded();
   await page.screenshot({ path: "test-results/cambiare-orario-passato-telefono.png" });
+  // Anche a scheda chiusa (scelta di Luca), e "Cambia" apre subito l'elenco.
+  await page.getByRole("button", { name: "Chiudi dettagli" }).click();
+  await expect(notice).toBeVisible();
+  await page.screenshot({ path: "test-results/cambiare-orario-passato-chiusa-telefono.png" });
   await page.getByRole("button", { name: "Cambia" }).first().click();
   await expect(page.getByText("L'orario che avevi scelto è passato: scegline un altro qui sotto.")).toBeVisible();
   await expect(page.getByRole("radiogroup", { name: "Preferenza di orario" })).toBeVisible();

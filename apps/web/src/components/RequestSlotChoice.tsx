@@ -71,6 +71,7 @@ export function RequestSlotChoice({
   onOpen,
   animateIn,
   cardNote,
+  marked,
 }: {
   slots: PickableAgendaSlot[];
   fullSlots: PickableAgendaSlot[];
@@ -86,6 +87,8 @@ export function RequestSlotChoice({
   animateIn: boolean;
   /** Seconda riga della scheda dopo "A domicilio"/"Online", es. "scelto dall'agenda". */
   cardNote: string;
+  /** Orario da segnare col pallino, es. quello scelto prima in "Modifica". */
+  marked?: { key: string; text: string };
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -124,7 +127,7 @@ export function RequestSlotChoice({
           Nessuna preferenza
         </button>
       </div>
-      <WeekSlotPicker slots={slots} fullSlots={fullSlots} selectedKey={value} keyOf={pickableSlotValue} onSelect={onChange} label="Data e orario dell'appuntamento" />
+      <WeekSlotPicker slots={slots} fullSlots={fullSlots} selectedKey={value} keyOf={pickableSlotValue} onSelect={onChange} label="Data e orario dell'appuntamento" marked={marked} />
     </div>
   );
 }

@@ -117,6 +117,12 @@ export function notificationDeepLink(type: string, payload: unknown): string | n
     // `da=avviso` serve solo a contare da dove parte "Rispondi" (docs/changelog/2026-11-20-migliorie-lavori-cercati.md).
     return `/rispondi?richiesta=${encodeURIComponent(id)}${trade && isProfessionalCategorySlug(trade) ? `&categoria=${trade}` : ""}&${BOARD_FROM_PARAM}=avviso`;
   }
+  // Richiesta cambiata dal cliente: si apre proprio quella (scelta di Luca,
+  // docs/changelog/2026-12-01-cambiare-orario-richiesta.md).
+  if (type === "REQUEST_SLOT_CHANGED" || type === "REQUEST_EDITED") {
+    const guidedRequestId = getPayloadValue(payload, "guidedRequestId");
+    return guidedRequestId ? `/dashboard/richieste?open=${guidedRequestId}` : "/dashboard/richieste";
+  }
   // Promemoria (docs/CHANGELOG.md §130): stesso tipo per entrambi i ruoli,
   // il lato è nel payload (`audience`), non deducibile dal solo `type`.
   if (type === "REQUEST_REMINDER") {

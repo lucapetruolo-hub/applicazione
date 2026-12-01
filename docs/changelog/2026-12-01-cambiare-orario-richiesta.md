@@ -48,6 +48,15 @@ ignorava. Per cambiarlo bisognava eliminare la richiesta e rifarla.
 - I consigli "Domanda in zona" dell'agenda leggono già `preferredDate`: si
   aggiornano da soli.
 
+**Secondo giro** (migliorie scelte da Luca: 1 sì, 2 sì, 3 no, 4 sì):
+- nell'elenco di "Modifica" l'orario di prima ha il pallino "scelto prima"
+  (stesso `marked` di WeekSlotPicker del "chiesto dal cliente");
+- la riga "L'orario scelto è passato" con "Cambia" si vede anche a scheda chiusa;
+- la campanella e l'email del professionista aprono proprio quella richiesta
+  (`/dashboard/richieste?open=…`);
+- NON fatto (no di Luca): togliere dall'elenco le fasce di oggi già iniziate
+  (resta la regola "una fascia vale fino alla sua fine").
+
 **Verifica**:
 - `apps/api/src/guided-requests/guided-request-change-slot.test.ts` (9 prove:
   cambio, email una ogni mezz'ora, orario preso, modalità non offerta,

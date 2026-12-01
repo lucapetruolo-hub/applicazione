@@ -719,6 +719,7 @@ export function GuidedRequestCard({
                 }}
                 animateIn={slotListFromChange}
                 cardNote={slotDirty ? "scelto adesso" : "scelto dall'agenda"}
+                marked={ownSlot ? { key: pickableSlotValue(ownSlot), text: "scelto prima" } : undefined}
               />
               {slotDirty ? (
                 <Text fontSize={13} color={brand.grafite70}>
@@ -1301,6 +1302,26 @@ export function GuidedRequestCard({
           </Text>
         ) : null}
 
+        {/* Orario passato anche a scheda chiusa (scelta di Luca,
+            docs/changelog/2026-12-01-cambiare-orario-richiesta.md): "Cambia"
+            apre subito "Modifica" con l'elenco degli orari. */}
+        {!isOpen && slotPassed && canEditDetails && !booking ? (
+          <XStack alignItems="center" gap="2" flexWrap="wrap" role="status">
+            <Text fontSize={16} fontWeight="600" color={brand.ottoneScuro} flex={1} minWidth={200}>
+              L&apos;orario scelto è passato: scegline un altro.
+            </Text>
+            <button
+              type="button"
+              className="cat-choice-change"
+              onClick={(e) => {
+                e.stopPropagation();
+                startEditing({ openSlots: true });
+              }}
+            >
+              Cambia
+            </button>
+          </XStack>
+        ) : null}
         {/* Scritta al posto della sola freccia (docs/CHANGELOG.md §349): una
             freccia da sola è il controllo che si trova meno. */}
         <XStack
