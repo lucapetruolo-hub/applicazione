@@ -24,6 +24,10 @@ allowBuilds:
 # solo versioni nuove.
 overrides:
   "@react-native/metro-config": "0.88.1"
+  # cross-spawn: GHSA-ghv9-86vm-4v8m (solo Windows, via ESLint) corretto dalla 7.1.0;
+  # 7.1.2 adottata subito con 3 giorni, scelta di Luca del 01/12/2026
+  # (docs/changelog/2026-12-01-correzioni-security-review.md).
+  "cross-spawn@>=7 <7.1.2": "7.1.2"
   "deepmerge-ts@<8": "^8.0.2"
   # effect (via @prisma/config): GHSA-7589-6fvf-x4pw corretto dalla 3.22.1; 3.22.4 è l'ultima con più di due settimane.
   "effect@<3.22.1": "3.22.4"

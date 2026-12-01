@@ -63,4 +63,9 @@ Tutte le 1.872 prove dell'API passano, lint e controllo dei tipi puliti.
 pacchetti che questa PR non tocca): glob 14.0.3 (GHSA-qxr8-q827-836c) passa
 alla 14.0.6 con l'override già esistente in `pnpm-workspace.yaml` (versione di
 più di due settimane). cross-spawn 7.0.6 (GHSA-ghv9-86vm-4v8m, solo Windows,
-usato da ESLint): la versione corretta ha tre giorni, decide Luca.
+usato da ESLint): la versione corretta ha tre giorni; Luca ha scelto di
+aggiornare subito alla 7.1.2 (override in `pnpm-workspace.yaml`).
+
+**Dati per Google con la sede aperta al pubblico** (01/12, ok di Luca): il
+JSON-LD del profilo aggiunge `streetAddress` e `geo` solo quando il
+professionista spunta la sede aperta al pubblico; senza, resta solo la città.

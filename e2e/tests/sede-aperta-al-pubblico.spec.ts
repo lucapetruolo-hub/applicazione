@@ -58,6 +58,9 @@ test.describe("profilo pubblico", () => {
     const office = page.getByRole("link", { name: `Sede aperta al pubblico: ${OFFICE_ADDRESS}` });
     await expect(office).toBeVisible();
     await expect(office).toHaveAttribute("href", /google\.com\/maps\/search/);
+    // Anche nei dati per Google (scheda "attività locale").
+    const jsonLd = await page.locator('script[type="application/ld+json"]').allTextContents();
+    expect(jsonLd.join("")).toContain(`"streetAddress":"${OFFICE_ADDRESS}"`);
     await page.screenshot({ path: testInfo.outputPath("sede-profilo.png") });
   });
 
