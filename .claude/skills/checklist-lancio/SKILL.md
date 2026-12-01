@@ -346,7 +346,15 @@ CEO sulle segnalazioni, `docs/CHANGELOG.md` §144):
     console Openapi il documento conservato della prima fattura vera (o farsi
     confermare per iscritto dal loro supporto che l'invio con
     `/invoices_legal_storage` la conserva 10 anni) e chiudere la domanda C38
-    col commercialista (seconda copia nel servizio gratuito dell'Agenzia); (c) email di Stripe ai clienti: restano accese sia le ricevute dei
+    col commercialista (seconda copia nel servizio gratuito dell'Agenzia).
+    **Prima fattura vera dopo il lancio** (docs/changelog/2026-12-01-fatture-controllate-con-lo-schema.md):
+    guardarne l'esito in Fisco e fatture → Registro invii (deve diventare
+    "Consegnata" o "Nel cassetto fiscale") e, se lo SdI o Openapi la
+    scartano per il trasmittente (`IdTrasmittente`, oggi il nostro codice
+    fiscale), chiedere a Openapi quale codice vuole in produzione. Le
+    fatture sono già controllate in CI con lo schema ufficiale FatturaPA
+    1.2.4; quando l'Agenzia ne pubblica uno nuovo, aggiornare
+    `apps/api/src/accounting/fatturapa-xsd/`; (c) email di Stripe ai clienti: restano accese sia le ricevute dei
     pagamenti sia le fatture finalizzate (decisione di Luca del 2/11: il
     commercialista fa un doppio controllo). Il PDF "fattura" di Stripe ha un
     numero diverso dalla nostra ABB: dal 24/11 porta in fondo "Copia di
