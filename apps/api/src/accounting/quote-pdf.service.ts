@@ -11,6 +11,7 @@ import {
   formatJobDays,
   formatServicePriceRange,
   jobPaymentChoiceCopy,
+  type JobPaymentChoice,
   professionalChargesVat,
   professionalKindOf,
   quotePaymentSplit,
@@ -90,7 +91,7 @@ export class QuotePdfService {
             },
           },
         },
-        booking: { select: { createdAt: true } },
+        booking: { select: { createdAt: true, jobPayment: { select: { paymentMethod: true, balanceDirect: true } } } },
       },
     });
     const allowed = quote && (quote.guidedRequest.clientId === userId || quote.professionalProfile.userId === userId);
@@ -129,7 +130,9 @@ export class QuotePdfService {
             ...(executor && executor.name !== pro.businessName ? [pro.businessName] : []),
             ...(executor?.vatNumber ? [`P.IVA ${executor.vatNumber}`] : []),
             ...(executor?.seat ? [`Sede a ${executor.seat}`] : []),
-            ...(!executor && isPrivate ? [TRADER_STATUS_COPY.PRIVATE.note] : []),
+            // Solo l'etichetta corta (richiesta di Luca del 01/12/2026): la frase sui diritti del
+            // consumatore va in fondo, tra le note, perché per un privato va detta (art. 49-bis).
+            ...(!executor && isPrivate ? [TRADER_STATUS_COPY.PRIVATE.pdfLabel] : []),
           ],
         },
         {
@@ -147,15 +150,30 @@ export class QuotePdfService {
       if (hasPrice) blocks.push({ type: "totals", rows: [], total: { label: "Totale", value: formatServicePriceRange(totals.totalMinEurCents, totals.totalMaxEurCents), detail: taxNote } });
     }
 
-    // Pagamento: con le cifre di ora e di dopo, come nella scheda.
-    const paymentLines = offer.paymentOptions.map((choice) => {
-      const title = jobPaymentChoiceCopy(choice, offer.depositPercent, offer.paymentOptions.length === 1).title;
-      return quotePaymentSplit(choice, totals, offer.depositPercent) ? `${title}: ${quotePaymentSplitLine(choice, totals, offer.depositPercent, true)}` : title;
-    });
-    if (offer.paymentOptions.length > 1) paymentLines.push("Il modo si sceglie accettando.");
-    const anyOnline = offer.paymentOptions.some((choice) => quotePaymentSplit(choice, totals, offer.depositPercent));
-    const full = offer.paymentOptions.some((choice) => quotePaymentSplit(choice, totals, offer.depositPercent)?.restMaxEurCents === 0);
-    blocks.push({ type: "heading", text: "Pagamento" }, { type: "text", lines: paymentLines });
+    // Pagamento: un modo per riga con un pallino, le cifre di ora e di dopo sotto
+    // (richiesta di Luca del 01/12/2026, docs/changelog/2026-12-01-pdf-preventivo-pagamenti.md).
+    // Accettato il preventivo, il pallino del modo scelto si riempie.
+    const only = offer.paymentOptions.length === 1;
+    const payment = quote.booking?.jobPayment;
+    const chosen: JobPaymentChoice | null = payment ? (payment.paymentMethod === "DIRECT" ? "DIRECT" : payment.balanceDirect ? "MIXED" : "ONLINE") : null;
+    const options: JobPaymentChoice[] = chosen && !offer.paymentOptions.includes(chosen) ? [...offer.paymentOptions, chosen] : offer.paymentOptions;
+    // Accettato, le note su online e acconto parlano solo del modo scelto.
+    const relevant: JobPaymentChoice[] = chosen ? [chosen] : offer.paymentOptions;
+    const anyOnline = relevant.some((choice) => quotePaymentSplit(choice, totals, offer.depositPercent));
+    const full = relevant.some((choice) => quotePaymentSplit(choice, totals, offer.depositPercent)?.restMaxEurCents === 0);
+    blocks.push(
+      { type: "heading", text: only || chosen ? "Pagamento" : "Pagamento: modi proposti" },
+      {
+        type: "choices",
+        decided: chosen !== null,
+        items: options.map((choice) => ({
+          title: jobPaymentChoiceCopy(choice, offer.depositPercent, only || chosen !== null).title + (choice === chosen ? " · scelto" : ""),
+          detail: quotePaymentSplit(choice, totals, offer.depositPercent) ? `${quotePaymentSplitLine(choice, totals, offer.depositPercent, true)}.` : null,
+          chosen: choice === chosen,
+        })),
+      },
+    );
+    if (!only && !chosen) blocks.push({ type: "text", muted: true, lines: ["Il modo si sceglie accettando il preventivo."] });
     if (anyOnline) {
       blocks.push({
         type: "note",
@@ -166,7 +184,7 @@ export class QuotePdfService {
 
     // Annullare e acconto: stesse frasi della scheda del preventivo, da una sola fonte,
     // anche dentro il preavviso e a fascia iniziata (docs/changelog/2026-11-13-annullare-una-fonte.md).
-    const deposit = offer.paymentOptions.map((choice) => quotePaymentSplit(choice, totals, offer.depositPercent)?.nowEurCents ?? 0).find((cents) => cents > 0);
+    const deposit = relevant.map((choice) => quotePaymentSplit(choice, totals, offer.depositPercent)?.nowEurCents ?? 0).find((cents) => cents > 0);
     const cancel = cancellationTerms({
       phase: cancellationPhase(quote.estimatedStartDate, quote.estimatedEndDate, notice),
       start: quote.estimatedStartDate,
@@ -174,7 +192,7 @@ export class QuotePdfService {
       money: !anyOnline ? { kind: "none" } : { kind: quote.lateCancelKeepsDeposit ? "kept" : "refunded", eurCents: deposit ?? null },
       stage: "offer",
       audience: "client",
-      onlineIsOption: true,
+      onlineIsOption: !chosen,
     });
     if (cancel.notice) {
       blocks.push({ type: "heading", text: "Annullare" }, { type: "text", lines: [cancel.notice.text] });
@@ -185,7 +203,11 @@ export class QuotePdfService {
       type: "text",
       muted: true,
       // Con l'indirizzo del sito: un preventivo girato a un parente porta al sito (docs/changelog/2026-11-09-passaparola.md).
-      lines: [`Preventivo di ${pro.businessName}, inviato tramite ${EMAIL_BRAND.name} (${siteHost()}). Recesso e annullamento: pagina Termini del sito.`],
+      lines: [
+        `Preventivo di ${pro.businessName}, inviato tramite ${EMAIL_BRAND.name} (${siteHost()}). Recesso e annullamento: pagina Termini del sito.`,
+        // Avviso obbligatorio per chi lavora da privato (art. 49-bis Codice del consumo), qui in piccolo.
+        ...(!executor && isPrivate ? [TRADER_STATUS_COPY.PRIVATE.note] : []),
+      ],
     });
 
     const base = `preventivo-${pro.businessName}-${quote.estimatedStartDate.toISOString().slice(0, 10)}`;

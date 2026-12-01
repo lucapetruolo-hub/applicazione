@@ -135,3 +135,48 @@ describe("Avviso di trattenuta per il professionista (docs/changelog/2026-11-26-
     await expect(new QuotePdfService(prisma as never, view([{ date: "2026-12-02T10:00:00Z", label: "Pagamento diretto del cliente", amountEurCents: 6000, invoice: null }]) as never).feeNoticeForProfessional("p1", "b1")).rejects.toThrow("non ci sono trattenute");
   });
 });
+
+/** Riga corta sotto "Da" e modi di pagamento a pallini (Luca, docs/changelog/2026-12-01-pdf-preventivo-pagamenti.md). */
+describe("PDF del preventivo: privato e modi di pagamento", () => {
+  beforeEach(() => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_finta");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-13T12:00:00.000Z"));
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+  });
+
+  function privateQuote(booking: unknown) {
+    const q = quote(false);
+    return { ...q, status: booking ? "ACCEPTED" : "SENT", booking, professionalProfile: { ...q.professionalProfile, fiscalProfile: { ...q.professionalProfile.fiscalProfile, entityType: "PRIVATE_INDIVIDUAL", vatNumber: null, chargesVat: false } } };
+  }
+
+  it("sotto Da solo 'Lavora come privato', la frase sui diritti in fondo tra le note", async () => {
+    const prisma = { quote: { findUnique: vi.fn().mockResolvedValue(privateQuote(null)) } };
+    const { model } = await new QuotePdfService(prisma as never, {} as never).forUser("c1", "q1");
+    const parties = model.blocks.find((b) => b.type === "parties");
+    expect(parties && parties.type === "parties" && parties.parties[0]!.lines).toContain("Lavora come privato");
+    const last = model.blocks.at(-1);
+    expect(last?.type === "text" && last.muted && last.lines.join(" ")).toContain("i diritti del consumatore (per esempio il recesso) non si applicano");
+  });
+
+  it("prima di accettare: un pallino vuoto per modo, nessuno scelto", async () => {
+    const prisma = { quote: { findUnique: vi.fn().mockResolvedValue(privateQuote(null)) } };
+    const { model } = await new QuotePdfService(prisma as never, {} as never).forUser("c1", "q1");
+    const list = model.blocks.find((b) => b.type === "choices");
+    expect(list?.type === "choices" && list.items.map((i) => i.chosen)).toEqual([false, false]);
+    expect(list?.type === "choices" && list.decided).toBe(false);
+    expect(textOf(model)).toContain("Il modo si sceglie accettando il preventivo.");
+  });
+
+  it("accettato: pieno il pallino del modo scelto", async () => {
+    const booking = { createdAt: new Date("2026-11-10T10:00:00.000Z"), jobPayment: { paymentMethod: "DIRECT", balanceDirect: false } };
+    const prisma = { quote: { findUnique: vi.fn().mockResolvedValue(privateQuote(booking)) } };
+    const { model } = await new QuotePdfService(prisma as never, {} as never).forUser("c1", "q1");
+    const list = model.blocks.find((b) => b.type === "choices");
+    expect(list?.type === "choices" && list.items.map((i) => i.chosen)).toEqual([false, true]);
+    expect(textOf(model)).not.toContain("Il modo si sceglie accettando");
+  });
+});
