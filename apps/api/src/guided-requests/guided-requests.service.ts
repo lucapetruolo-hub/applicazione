@@ -3,7 +3,7 @@ import { GeocodingService } from "../geocoding/geocoding.service";
 import { CronExpression } from "@nestjs/schedule";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient, type ProfessionalProfile } from "@professionisti/database";
-import { DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput } from "@professionisti/shared";
+import { DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summary";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
@@ -13,6 +13,7 @@ import { boardReplyProblem } from "../request-board/board-rules";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ProfessionalMetricsService } from "../professional-metrics/professional-metrics.service";
 import { TimelineService } from "../timeline/timeline.service";
+import { lastConversationEvents } from "../timeline/last-update";
 import { GeneralRequestsService } from "../general-requests/general-requests.service";
 import { toMyState } from "./guided-request-user-state.service";
 import { computeDirectForwardAt } from "./lead-routing";
@@ -842,6 +843,9 @@ export class GuidedRequestsService {
     const reviewsOf = (profile: { id: string; deletedAt: Date | null }): ReviewSummary | null =>
       profile.deletedAt ? null : (reviewSummaries.get(profile.id) ?? { rating: null, count: 0 });
 
+    // Colonna "Ultimo aggiornamento" (docs/changelog/2026-12-01-ultimo-aggiornamento.md).
+    const lastEvents = await lastConversationEvents(this.prisma, requests.map((request) => request.id));
+
     return requests.map((request) => {
       // Altre richieste dello stesso invio con più categorie (§259).
       const sentWith = request.submissionGroupId
@@ -877,6 +881,7 @@ export class GuidedRequestsService {
         boardOptOut: request.boardOptOut,
         // Diretta con "Poi in Lavori cercati": anche lei si può togliere o rimettere.
         boardAfterForward: request.boardAfterForward && request.forwardIfNoReply,
+        lastUpdate: lastUpdateOf(lastEvents.get(request.id), "CLIENT"),
         description: request.description,
         city: request.city,
         address: request.address,

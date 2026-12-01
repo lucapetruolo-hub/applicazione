@@ -61,6 +61,8 @@ for (const [device, size] of [
     await page.screenshot({ path: `test-results/elenco-cliente-${device}.png`, fullPage: true });
 
     if (device === "computer") {
+      // "Ultimo aggiornamento": l'accettazione del preventivo, con data e ora.
+      await expect(page.locator(`#request-${fixed.request.id}`)).toContainText(/accettato/);
       // "Documenti": il preventivo del lavoro fissato si scarica dalla riga.
       await page.locator(`#request-${fixed.request.id}`).getByRole("button", { name: "Documenti" }).click();
       const docs = page.getByRole("group", { name: "Documenti da scaricare" });

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
@@ -81,6 +82,9 @@ for (const [device, size] of [
 ] as const) {
   test(`professionista: riquadri, Elenco per stato e scelta ricordata (${device})`, async ({ browser }) => {
     const { proUserId, toCloseLeadId, nextLeadId } = await setup();
+    // Un messaggio del cliente: in "Ultimo aggiornamento" si dice chi ha scritto, mai il testo.
+    const nextLead = await prisma.lead.findUniqueOrThrow({ where: { id: nextLeadId } });
+    await prisma.conversationEvent.create({ data: { guidedRequestId: nextLead.guidedRequestId, professionalProfileId: nextLead.professionalProfileId, actor: "CLIENT", message: "A che ora arrivi domani?" } });
     const page = await pageAsClient(browser, proUserId, size);
     await page.goto("/dashboard/richieste");
 
@@ -149,6 +153,8 @@ for (const [device, size] of [
       await picker.getByRole("checkbox", { name: "Ricevuta il" }).check();
       await picker.getByRole("checkbox", { name: "Mestiere" }).check();
       await picker.getByRole("checkbox", { name: "Fattura o ricevuta" }).check();
+      // "Ultimo aggiornamento" (Luca, 01/12/2026): spenta di serie.
+      await picker.getByRole("checkbox", { name: "Ultimo aggiornamento" }).check();
       await page.screenshot({ path: `test-results/vista-elenco-${device}-colonne.png` });
       await page.keyboard.press("Escape");
       await expect(picker).toHaveCount(0);
@@ -161,11 +167,41 @@ for (const [device, size] of [
       const receivedHeader = fixedTable.getByRole("columnheader", { name: /Ricevuta il/ });
       await receivedHeader.getByRole("button").click();
       await expect(receivedHeader).toHaveAttribute("aria-sort", "ascending");
+      const nextRow = page.locator(`#request-${nextLeadId}`);
+      await expect(nextRow).toContainText("Messaggio del cliente");
+      await expect(nextRow).not.toContainText("A che ora arrivi");
+      // Primo tocco dal più recente.
+      const updatedHeader = fixedTable.getByRole("columnheader", { name: /Ultimo aggiornamento/ });
+      await updatedHeader.getByRole("button").click();
+      await expect(updatedHeader).toHaveAttribute("aria-sort", "descending");
+      await page.screenshot({ path: `test-results/vista-elenco-${device}-aggiornamento.png` });
+
+      // "Scarica in Excel": le colonne che si vedono, senza "Documenti"; i messaggi mai per intero.
+      const excel = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Scarica in Excel" }).click();
+      const file = await excel;
+      expect(file.suggestedFilename()).toMatch(/^richieste-e-lavori-\d{4}-\d{2}-\d{2}\.csv$/);
+      const csv = await readFile((await file.path())!, "utf8");
+      const [head] = csv.replace(/^\uFEFF/, "").split("\r\n");
+      expect(head).toContain("Gruppo;Cliente");
+      expect(head).toContain("Ultimo aggiornamento");
+      expect(head).not.toContain("Documenti");
+      expect(head).not.toContain("Dove");
+      expect(csv).toContain("Fissati;");
+      expect(csv).toContain("Messaggio del cliente");
+      expect(csv).not.toContain("A che ora arrivi");
 
       // "Documenti": un tocco apre la tendina, un altro scarica.
-      await page.locator(`#request-${nextLeadId}`).getByRole("button", { name: "Documenti" }).click();
+      const docsButton = page.locator(`#request-${nextLeadId}`).getByRole("button", { name: "Documenti" });
+      await docsButton.click();
       const docs = page.getByRole("group", { name: "Documenti da scaricare" });
       await expect(docs.getByRole("button", { name: /Il tuo preventivo/ })).toBeVisible();
+      // Da tastiera: il cursore va sul primo documento, Esc torna al pulsante, Invio riapre.
+      await expect(docs.getByRole("button", { name: /Il tuo preventivo/ })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(docsButton).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(docs.getByRole("button", { name: /Il tuo preventivo/ })).toBeFocused();
       await page.screenshot({ path: `test-results/vista-elenco-${device}-documenti.png` });
       const download = page.waitForEvent("download");
       await docs.getByRole("button", { name: /Il tuo preventivo/ }).click();

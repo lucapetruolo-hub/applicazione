@@ -804,7 +804,12 @@ Città, pagine vuote fuori da Google.
       percorsi richiesta, preventivo, accettazione e Oggi, più "Richieste e
       lavori" in vista Elenco su un telefono vero: riquadri, interruttore
       Schede/Elenco, gruppi che si aprono, riga che apre la scheda
-      (docs/changelog/2026-11-30-vista-elenco-richieste.md).
+      (docs/changelog/2026-11-30-vista-elenco-richieste.md); da computer
+      con VoiceOver del Mac e solo tastiera la tendina "Documenti" (si apre,
+      il cursore va sul primo documento, Esc torna al pulsante, pallino del
+      documento nuovo letto) e la colonna "Ultimo aggiornamento", per
+      professionista e cliente (docs/changelog/2026-12-01-colonna-documenti.md,
+      2026-12-01-ultimo-aggiornamento.md).
     - **Persone vere che non conoscono il sito, senza aiuto**:
       - 5 clienti sulla scelta del mestiere ("Chi ti serve" e "Cambia");
       - 5 clienti sull'annullamento e l'acconto

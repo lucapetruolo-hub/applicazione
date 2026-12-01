@@ -19,6 +19,8 @@ function buildService(prismaOverrides: Record<string, unknown> = {}) {
     lead: { findMany: vi.fn(), groupBy: vi.fn().mockResolvedValue([]) },
     quote: { groupBy: vi.fn().mockResolvedValue([]) },
     conversationEvent: { findMany: vi.fn().mockResolvedValue([]) },
+    // Colonna "Ultimo aggiornamento" (timeline/last-update.ts).
+    $queryRaw: vi.fn().mockResolvedValue([]),
     booking: { findMany: vi.fn().mockResolvedValue([]) },
     ...prismaOverrides,
   };

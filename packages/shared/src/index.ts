@@ -122,3 +122,4 @@ export * from "./todayToDo";
 export * from "./cashbook";
 export * from "./monthlyAccounts";
 export * from "./monthlyAccountsSchemas";
+export * from "./lastUpdate";

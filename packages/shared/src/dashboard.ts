@@ -5,6 +5,7 @@ import type { JobPaymentChoice, JobPaymentSummary } from "./onlinePayments";
 import type { ProfessionalDetail } from "./professionals";
 import type { RequestTiming } from "./requestTiming";
 import type { ClientInvoiceRequestView, CourtesyDocumentSummary } from "./accounting";
+import type { LastUpdate } from "./lastUpdate";
 import type { RecurringFrequency, RecurringVisitInfo } from "./recurringJobs";
 import type { LeadAudience } from "./leadAudience";
 /**
@@ -125,6 +126,8 @@ export type ProfessionalLead = {
    * aggiornamento" nelle liste (richiesta esplicita dell'utente).
    */
   updatedAt: string;
+  /** Colonna "Ultimo aggiornamento": l'ultimo passo della conversazione, quando e cosa (docs/changelog/2026-12-01-ultimo-aggiornamento.md). Facoltativa solo per un'API non ancora aggiornata. */
+  lastUpdate?: LastUpdate | null;
   /**
    * Scadenza del Lead (CLAUDE.md §14): passato questo momento senza un
    * preventivo, il job schedulato lo marca scaduto e pesca il prossimo

@@ -72,6 +72,7 @@ export function DocumentsMenu({ bookingId, quotes, fresh = false }: { bookingId:
   const showFresh = fresh && !freshTaken;
   const boxRef = useRef<HTMLSpanElement>(null);
   const panelRef = useRef<HTMLSpanElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   // Fissata allo schermo e messa in fondo alla pagina: i gruppi dell'elenco
   // tagliano quello che esce dai bordi arrotondati.
   const [place, setPlace] = useState<CSSProperties>({});
@@ -80,7 +81,20 @@ export function DocumentsMenu({ bookingId, quotes, fresh = false }: { bookingId:
   useEffect(() => {
     if (!open) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      // Esc riporta il cursore sul pulsante: la tendina sta in fondo alla pagina.
+      if (event.key === "Escape") {
+        setOpen(false);
+        if (panelRef.current?.contains(document.activeElement)) buttonRef.current?.focus();
+      }
+      // Tab oltre l'ultimo documento (o Maiusc+Tab prima del primo): si chiude e si prosegue dal pulsante.
+      if (event.key === "Tab" && panelRef.current?.contains(document.activeElement)) {
+        const items = [...panelRef.current.querySelectorAll<HTMLElement>("a, button:not(:disabled)")];
+        const edge = event.shiftKey ? items[0] : items[items.length - 1];
+        if (document.activeElement === edge) {
+          setOpen(false);
+          buttonRef.current?.focus();
+        }
+      }
     }
     function onPointer(event: PointerEvent) {
       const target = event.target as Node;
@@ -92,6 +106,8 @@ export function DocumentsMenu({ bookingId, quotes, fresh = false }: { bookingId:
       if (panelRef.current?.contains(event.target as Node)) return;
       setOpen(false);
     }
+    // Chi usa la tastiera arriva subito al primo documento, anche quando arriva dopo dal server.
+    if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.querySelector<HTMLElement>("a, button:not(:disabled)")?.focus({ preventScroll: true });
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
     window.addEventListener("scroll", onMove, true);
@@ -102,7 +118,8 @@ export function DocumentsMenu({ bookingId, quotes, fresh = false }: { bookingId:
       window.removeEventListener("scroll", onMove, true);
       window.removeEventListener("resize", onMove);
     };
-  }, [open]);
+    // `loading`: i documenti del lavoro arrivano dopo, il cursore va sul primo appena ci sono.
+  }, [open, loading]);
 
   if (!bookingId && quotes.length === 0) return <span aria-hidden="true">—</span>;
 
@@ -146,7 +163,7 @@ export function DocumentsMenu({ bookingId, quotes, fresh = false }: { bookingId:
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
     <span ref={boxRef} className={styles.box} onClick={(event) => event.stopPropagation()}>
       {/* Solo icona: la colonna è stretta e l'intestazione dice già "Documenti". */}
-      <button type="button" className={styles.button} aria-label={showFresh ? "Documenti, nuovo documento da scaricare" : "Documenti"} title={showFresh ? "Nuovo documento da scaricare" : "Documenti"} aria-expanded={open} aria-haspopup="true" onClick={(event) => toggle(event.currentTarget)}>
+      <button ref={buttonRef} type="button" className={styles.button} aria-label={showFresh ? "Documenti, nuovo documento da scaricare" : "Documenti"} title={showFresh ? "Nuovo documento da scaricare" : "Documenti"} aria-expanded={open} aria-haspopup="true" onClick={(event) => toggle(event.currentTarget)}>
         <Icon name="file-text" size={16} color="currentColor" />
         <Icon name="chevron-down" size={14} color="currentColor" />
         {showFresh ? <span className={styles.dot} aria-hidden="true" /> : null}
