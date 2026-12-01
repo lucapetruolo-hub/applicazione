@@ -111,10 +111,11 @@ const statement: MonthlyStatement = {
   rows: [
     { jobPaymentId: "a1", date: "2026-10-05T10:00:00Z", job: "Idraulico, perdita sotto il lavello", client: "Anna B.", onlineEurCents: 4000, directEurCents: 0, feesEurCents: 342, payoutEurCents: 3658, payoutNote: null, refundsEurCents: 0, disputed: false },
     { jobPaymentId: "a2", date: "2026-10-09T10:00:00Z", job: "Idraulico, perdita sotto il lavello", client: "Anna B.", onlineEurCents: 16000, directEurCents: 0, feesEurCents: 1366, payoutEurCents: 11684, payoutNote: null, refundsEurCents: 0, disputed: false },
-    { jobPaymentId: "b1", date: "2026-10-21T10:00:00Z", job: "Idraulico, sostituzione rubinetti", client: "Luca V.", onlineEurCents: 30000, directEurCents: 0, feesEurCents: 2562, payoutEurCents: null, payoutNote: "Bloccati 274,38 €: partono quando il cliente conferma", refundsEurCents: 0, disputed: false },
-    { jobPaymentId: "c1", date: "2026-10-28T10:00:00Z", job: "Idraulico, caldaia", client: "Sara M.", onlineEurCents: 0, directEurCents: 25000, feesEurCents: 0, payoutEurCents: null, payoutNote: "Pagato direttamente a te", refundsEurCents: 0, disputed: false },
+    { jobPaymentId: "b1", date: "2026-10-21T10:00:00Z", job: "Idraulico, sostituzione rubinetti", client: "Luca V.", onlineEurCents: 30000, directEurCents: 0, feesEurCents: 2562, payoutEurCents: null, payoutNote: "In attesa 274,38 €: arrivano alla conferma del lavoro", refundsEurCents: 0, disputed: false },
+    { jobPaymentId: "c1", date: "2026-10-28T10:00:00Z", job: "Idraulico, caldaia", client: "Sara M.", onlineEurCents: 0, directEurCents: 25000, feesEurCents: 0, payoutEurCents: null, payoutNote: "", refundsEurCents: 0, disputed: false },
   ],
   blockedEurCents: 27438,
+  blockedMonths: [{ month: "2026-09", eurCents: 10000 }, { month: "2026-10", eurCents: 17438 }],
   feeInvoice: { id: "f", number: "COM/2026/0001" },
   feeInvoiceExpected: true,
   documentHint: "Per ogni pagamento ricordati di fare la fattura al cliente col tuo programma.",

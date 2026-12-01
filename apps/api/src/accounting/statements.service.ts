@@ -106,7 +106,8 @@ const DISPUTE_PENDING_STATUSES: readonly string[] = [...BANK_DISPUTE_OPEN_STATUS
  * al cliente (G-12), contestati in banca (G-15), bloccati, sbloccati, in banca.
  */
 function payoutNoteOf(jp: PaymentInfo, summary: JobPaymentSummary | null, disputeStatus: string | null): string {
-  if (jp.paymentMethod === "DIRECT") return "Pagato direttamente a te";
+  // Pagato direttamente: nessun bonifico, la colonna resta "—" (docs/changelog/2026-12-01-estratto-chiaro.md).
+  if (jp.paymentMethod === "DIRECT") return "";
   if (disputeStatus && DISPUTE_PENDING_STATUSES.includes(disputeStatus)) return "Contestato in banca: può tornare al cliente";
   if (disputeStatus === "lost") return "Contestazione persa: soldi tornati al cliente";
   if (summary && (summary.stage === "REFUNDED" || (summary.paidEurCents > 0 && summary.paidEurCents <= summary.refundedEurCents))) return "Rimborsato al cliente";
@@ -122,7 +123,7 @@ function payoutNoteOf(jp: PaymentInfo, summary: JobPaymentSummary | null, disput
     case "FAILED":
       return "Bonifico non riuscito: controlla i dati bancari";
     case "BLOCKED":
-      return `Bloccati${yours}: partono quando il cliente conferma`;
+      return `In attesa${yours}: arrivano alla conferma del lavoro`;
     default:
       return summary?.releasedAt ? "Sbloccato: nessun bonifico da fare" : "In attesa del pagamento del cliente";
   }
@@ -431,9 +432,17 @@ export class StatementsService {
     const sorted = [...rows.values()].sort((a, b) => a.sortAt - b.sortAt);
     const statementRows: MonthlyStatementRow[] = sorted.map(({ sortAt: _sortAt, ...row }) => row);
     // Gli stessi "Bloccati" di "Pagamenti online" (G-14), senza i contestati in banca (G-15).
-    const blockedEurCents = professionalPayoutTotals(
-      online.filter((jp) => !jp.stripeDisputeStatus || !DISPUTE_PENDING_STATUSES.includes(jp.stripeDisputeStatus)).map((jp) => summaries.get(jp.id) ?? null),
-    ).blockedEurCents;
+    const notDisputed = online.filter((jp) => !jp.stripeDisputeStatus || !DISPUTE_PENDING_STATUSES.includes(jp.stripeDisputeStatus));
+    const blockedEurCents = professionalPayoutTotals(notDisputed.map((jp) => summaries.get(jp.id) ?? null)).blockedEurCents;
+    // Gli stessi soldi divisi per mese del pagamento del cliente (docs/changelog/2026-12-01-estratto-chiaro.md).
+    const blockedByMonth = new Map<string, number>();
+    for (const jp of notDisputed) {
+      const total = professionalPayoutTotals([summaries.get(jp.id) ?? null]).blockedEurCents;
+      if (total <= 0) continue;
+      const paidMonth = romeMonthOf(jp.depositPaidAt ?? jp.balancePaidAt ?? jp.createdAt);
+      blockedByMonth.set(paidMonth, (blockedByMonth.get(paidMonth) ?? 0) + total);
+    }
+    const blockedMonths = [...blockedByMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([m, eurCents]) => ({ month: m, eurCents }));
     const counted = sorted.filter((r) => !r.disputed);
     const disputedIds = new Set(sorted.filter((r) => r.disputed && r.jobPaymentId).map((r) => r.jobPaymentId));
     const cashCounted: CashbookMovement[] = cash
@@ -455,6 +464,7 @@ export class StatementsService {
         },
         rows: statementRows,
         blockedEurCents,
+        blockedMonths,
         feeInvoice: feeInvoice ? { id: feeInvoice.id, number: invoiceNumberLabel(feeInvoice.series, feeInvoice.year, feeInvoice.number) } : null,
         feeInvoiceExpected,
         documentHint: clientDocumentHint(fiscal?.entityType),

@@ -400,6 +400,12 @@ export type MonthlyStatement = {
   rows: MonthlyStatementRow[];
   /** Soldi ancora bloccati in attesa della conferma dei clienti: la stessa cifra di "Pagamenti online" (G-14), senza i contestati. */
   blockedEurCents: number;
+  /**
+   * Gli stessi soldi in attesa divisi per mese del pagamento del cliente, dal
+   * più vecchio: l'estratto dice di quali mesi sono, perché la cifra conta
+   * anche i lavori dei mesi prima (docs/changelog/2026-12-01-estratto-chiaro.md).
+   */
+  blockedMonths: { month: string; eurCents: number }[];
   feeInvoice: { id: string; number: string } | null;
   /** Le nostre fatture delle trattenute sono partite per questo mese (dati della società e data di partenza in Admin → Finanza). */
   feeInvoiceExpected: boolean;
@@ -428,6 +434,45 @@ export function statementFeeInvoiceNote(statement: Pick<MonthlyStatement, "feeIn
   return statement.feeInvoiceExpected
     ? "La fattura delle trattenute arriva il 1° del mese dopo."
     : "Per questo mese non arriva una nostra fattura delle trattenute: le fatture partono con l'apertura del sito. Le trattenute sono tutte in questo estratto.";
+}
+
+/**
+ * Il primo numero dell'estratto: quanto ha incassato in tutto il
+ * professionista nel mese, online e diretto, già senza le nostre trattenute
+ * (docs/changelog/2026-12-01-estratto-chiaro.md).
+ */
+export function statementNetEurCents(statement: Pick<MonthlyStatement, "totals">): number {
+  return statement.totals.onlineEurCents + statement.totals.directEurCents - statement.totals.feesEurCents;
+}
+
+/** "a, b e c": le cifre hanno la virgola, quindi niente sostituzioni sul testo già unito. */
+function listWithAnd(items: string[]): string {
+  return items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`;
+}
+
+/**
+ * Dove sono i soldi pagati online, in fondo all'estratto: i bonifici arrivati
+ * nel mese (solo se ce ne sono: uno "0,00 €" da solo sembra un errore) e
+ * quelli ancora in attesa della conferma dei clienti, con i mesi da cui
+ * vengono (docs/changelog/2026-12-01-estratto-chiaro.md).
+ */
+export function statementPayoutLines(statement: Pick<MonthlyStatement, "month" | "totals" | "blockedEurCents" | "blockedMonths">): string[] {
+  const eur = formatEurCents;
+  const lines: string[] = [];
+  if (statement.totals.payoutsArrivedEurCents > 0) {
+    lines.push(`Arrivati sul tuo conto questo mese: ${eur(statement.totals.payoutsArrivedEurCents)} pagati online.`);
+  }
+  if (statement.blockedEurCents > 0) {
+    const months = statement.blockedMonths.filter((m) => m.eurCents > 0);
+    const onlyThisMonth = months.length === 0 || (months.length === 1 && months[0]!.month === statement.month);
+    const from = onlyThisMonth
+      ? "Sono i lavori di questo mese."
+      : months.length === 1
+        ? `Sono i lavori di ${accountingMonthLabel(months[0]!.month)}.`
+        : `Vengono dai lavori di ${listWithAnd(months.map((m) => `${accountingMonthLabel(m.month)} (${eur(m.eurCents)})`))}.`;
+    lines.push(`Oggi in attesa: ${eur(statement.blockedEurCents)} pagati online, arrivano sul tuo conto quando i clienti confermano i lavori. ${from}`);
+  }
+  return lines;
 }
 
 /** Il documento del lavoro che il professionista dà al cliente, per tipo. */

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { accountingMonthLabel, isAccountingMonth, statementFeeInvoiceNote, statementOnlineNote, type MonthlyStatement, type MonthlyStatementRow } from "@professionisti/shared";
+import { accountingMonthLabel, isAccountingMonth, statementFeeInvoiceNote, statementNetEurCents, statementOnlineNote, statementPayoutLines, type MonthlyStatement, type MonthlyStatementRow } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { downloadTextFile } from "@/components/admin/adminUi";
 import { apiClient } from "@/lib/apiClient";
@@ -20,8 +20,9 @@ const amount = (cents: number) => (cents === 0 ? "—" : eur(cents));
 
 /**
  * Estratto del mese (docs/CHANGELOG.md §378), come nell'anteprima approvata:
- * i quattro totali, una riga per lavoro, i soldi ancora bloccati e il file
- * per il commercialista.
+ * i quattro totali (per primo quanto si è incassato in tutto), una riga per
+ * lavoro, dove sono i soldi pagati online e il file per il commercialista.
+ * Stessi nomi e stesse frasi del PDF (docs/changelog/2026-12-01-estratto-chiaro.md).
  */
 export default function StatementPage() {
   const { mese } = useParams<{ mese: string }>();
@@ -67,21 +68,22 @@ export default function StatementPage() {
   }
 
   const tiles = [
-    { label: "Pagato online", value: statement.totals.onlineEurCents },
-    { label: "Pagato a te", value: statement.totals.directEurCents },
-    { label: "Trattenute", value: statement.totals.feesEurCents },
-    { label: "Bonifici arrivati", value: statement.totals.payoutsArrivedEurCents },
+    { label: "In tutto incassi", value: statementNetEurCents(statement), strong: true },
+    { label: "Pagato online", value: statement.totals.onlineEurCents, strong: false },
+    { label: "Pagato diretto", value: statement.totals.directEurCents, strong: false },
+    { label: "Trattenute (con IVA)", value: statement.totals.feesEurCents, strong: false },
   ];
+  const payoutLines = statementPayoutLines(statement);
 
   return (
-    <DocumentPage back={back} title={capitalize(accountingMonthLabel(statement.month))} subtitle="Quanto ti hanno pagato i clienti, quanto abbiamo trattenuto e i bonifici.">
+    <DocumentPage back={back} title={capitalize(accountingMonthLabel(statement.month))} subtitle="Quanto hai incassato, quanto abbiamo trattenuto e quando arrivano i soldi pagati online.">
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
         {tiles.map((tile) => (
-          <YStack key={tile.label} backgroundColor={brand.gesso} borderRadius={10} padding="3" gap={2}>
-            <Text fontSize={13} color={brand.grafite70}>
+          <YStack key={tile.label} backgroundColor={tile.strong ? brand.cianografiaVelo : brand.gesso} borderRadius={10} padding="3" gap={2}>
+            <Text fontSize={13} color={tile.strong ? brand.cianografiaScuro : brand.grafite70}>
               {tile.label}
             </Text>
-            <Text fontSize={22} fontWeight="800" color={brand.grafite} fontVariant={["tabular-nums"]}>
+            <Text fontSize={22} fontWeight="800" color={tile.strong ? brand.cianografiaScuro : brand.grafite} fontVariant={["tabular-nums"]}>
               {eur(tile.value)}
             </Text>
           </YStack>
@@ -132,9 +134,11 @@ export default function StatementPage() {
                   <Text fontSize={15} color={brand.grafite} fontVariant={["tabular-nums"]}>
                     {row.payoutEurCents !== null ? eur(row.payoutEurCents) : "—"}
                   </Text>
-                  <Text fontSize={13} color={brand.grafite70} textAlign="right">
-                    {row.payoutNote}
-                  </Text>
+                  {row.payoutNote ? (
+                    <Text fontSize={13} color={brand.grafite70} textAlign="right">
+                      {row.payoutNote}
+                    </Text>
+                  ) : null}
                 </YStack>
               </XStack>
             ))}
@@ -159,9 +163,11 @@ export default function StatementPage() {
                     .filter(Boolean)
                     .join(" · ")}
                 </Text>
-                <Text fontSize={13} color={brand.grafite70}>
-                  {row.payoutNote}
-                </Text>
+                {row.payoutNote ? (
+                  <Text fontSize={13} color={brand.grafite70}>
+                    {row.payoutNote}
+                  </Text>
+                ) : null}
               </YStack>
             ))}
           </YStack>
@@ -174,11 +180,13 @@ export default function StatementPage() {
         </Text>
       ) : null}
 
-      {statement.blockedEurCents > 0 ? (
+      {payoutLines.length > 0 ? (
         <NoteBox tone="sand">
-          <Text fontSize={16} color={brand.grafite}>
-            Ancora bloccati: {eur(statement.blockedEurCents)}. Partono quando i clienti confermano i lavori.
-          </Text>
+          {payoutLines.map((line) => (
+            <Text key={line} fontSize={16} color={brand.grafite}>
+              {line}
+            </Text>
+          ))}
         </NoteBox>
       ) : null}
 
