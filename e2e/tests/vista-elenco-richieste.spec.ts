@@ -176,9 +176,16 @@ for (const [device, size] of [
       await page.screenshot({ path: `test-results/vista-elenco-${device}-aggiornamento.png` });
 
       // "Documenti": un tocco apre la tendina, un altro scarica.
-      await page.locator(`#request-${nextLeadId}`).getByRole("button", { name: "Documenti" }).click();
+      const docsButton = page.locator(`#request-${nextLeadId}`).getByRole("button", { name: "Documenti" });
+      await docsButton.click();
       const docs = page.getByRole("group", { name: "Documenti da scaricare" });
       await expect(docs.getByRole("button", { name: /Il tuo preventivo/ })).toBeVisible();
+      // Da tastiera: il cursore va sul primo documento, Esc torna al pulsante, Invio riapre.
+      await expect(docs.getByRole("button", { name: /Il tuo preventivo/ })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(docsButton).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(docs.getByRole("button", { name: /Il tuo preventivo/ })).toBeFocused();
       await page.screenshot({ path: `test-results/vista-elenco-${device}-documenti.png` });
       const download = page.waitForEvent("download");
       await docs.getByRole("button", { name: /Il tuo preventivo/ }).click();
