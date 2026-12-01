@@ -127,7 +127,8 @@ export class AddressSuggestionsService {
    * Nettuno e Roma. Con un comune scritto nel testo ("Via Roma 10 Latina") o
    * una zona data dal sito si cercano solo gli indirizzi entro 30 km (15 km
    * dal comune scritto), dal più vicino, con quelli del comune scritto in
-   * cima; se così non esce quasi nulla si cerca in tutta Italia.
+   * cima; se così non esce quasi nulla, o nulla con le parole scritte, si
+   * cerca in tutta Italia. Il comune scritto vale più della città del modulo.
    */
   async suggest(input: { q: string; session: string; latitude?: number; longitude?: number }): Promise<AddressSuggestion[]> {
     const text = input.q.trim().slice(0, 200);
@@ -172,11 +173,14 @@ export class AddressSuggestionsService {
       });
     };
     let found = await ask(center !== null);
-    if (center && found.length < 2 && (await this.suggestionsBudget.take())) {
+    // Fuori zona anche quando nessun suggerimento ha le parole scritte: la via
+    // cercata è altrove (la zona viene dalla città già nel modulo).
+    const words = streetWords(text, named?.name ?? null);
+    if (center && (found.length < 2 || !anyMatchesWords(found, words)) && (await this.suggestionsBudget.take())) {
       const wider = await ask(false);
       found = [...found, ...wider.filter((item) => !found.some((f) => f.id === item.id))];
     }
-    return rankSuggestions(found, named?.name ?? null).map(({ id, main, secondary }) => ({ id, main, secondary }));
+    return rankSuggestions(found, named?.name ?? null, words).map(({ id, main, secondary }) => ({ id, main, secondary }));
   }
 
   /**
@@ -234,21 +238,89 @@ export function placeFromGoogle(data: GooglePlaceResponse): AddressPlace {
   };
 }
 
-/**
- * Il comune scritto in fondo all'indirizzo, dopo il civico o una virgola
- * ("Via Roma 10 Latina", "Via Roma, Latina LT"); mai da solo ("Via Roma"
- * non è Roma).
- */
-export function comuneNamedIn(text: string): { name: string; lat: number; lon: number } | null {
-  const match = /(?:,|\d[a-z]?(?:\/\w{1,3})?)\s+([^\d,]{2,60})$/i.exec(text.trim());
-  if (!match) return null;
-  const tail = match[1]!.trim();
-  const candidates = [tail, tail.replace(/\s+\(?[A-Za-z]{2}\)?$/, "")];
+/** Parole che aprono il nome di una via: quello che segue fa parte della via, non è il comune. */
+const STREET_WORDS = new Set([
+  "via", "v", "viale", "vle", "piazza", "p", "pza", "piazzale", "p.le", "corso", "c.so", "largo", "vicolo", "vico", "strada", "str",
+  "contrada", "c.da", "localita", "loc", "lungomare", "lungotevere", "borgo", "traversa", "salita", "discesa", "rampa", "stradone",
+  "circonvallazione", "galleria", "passaggio", "piazzetta", "rione", "calle", "fondamenta", "campo", "sestiere", "frazione", "fraz",
+]);
+/** "Via Leonardo da Vinci" non è a Vinci: un comune dopo queste parole fa parte del nome della via. */
+const NAME_PARTICLES = new Set(["da", "di", "de", "del", "della", "dei", "degli", "delle", "d", "san", "santa", "santo", "s"]);
+/** "Via Monte Bianco" non è a Bianco: un comune dopo queste parole fa parte del nome della via. */
+const PLACE_WORDS = new Set([
+  "monte", "colle", "valle", "porta", "torre", "ponte", "capo", "isola", "pizzo", "punta", "villa", "castel", "castello", "sasso",
+  "poggio", "rocca", "serra", "bosco", "casale", "case", "madonna", "papa", "fratelli", "martiri", "caduti", "lago", "fiume", "passo",
+]);
+
+function comuneFromWords(words: string[]): { name: string; lat: number; lon: number } | null {
+  const text = words.join(" ").trim();
+  if (!text) return null;
+  const candidates = [text, text.replace(/\s+\(?[A-Za-z]{2}\)?$/, "")];
   for (const candidate of candidates) {
     const comune = findComuneByName(candidate);
     if (comune) return { name: comune.name, lat: comune.lat, lon: comune.lon };
   }
   return null;
+}
+
+/**
+ * Il comune scritto dal cliente, in qualunque ordine: dopo il civico o una
+ * virgola ("Via Roma 10 Latina", "Via Roma, Latina LT"), prima della via
+ * ("Marcianise via Giulio Foglia") o in fondo senza virgola ("via Giulio
+ * Foglia Marcianise"). Mai il nome della via stessa: "Via Roma" non è Roma,
+ * "Via Vittorio Veneto" non è Vittorio Veneto, "Via Leonardo da Vinci" non è
+ * Vinci (docs/changelog/2026-12-01-suggerimenti-indirizzo-comune.md).
+ */
+export function comuneNamedIn(text: string): { name: string; lat: number; lon: number } | null {
+  const trimmed = text.trim();
+  // 1. Dopo il civico o una virgola.
+  const match = /(?:,|\d[a-z]?(?:\/\w{1,3})?)\s+([^\d,]{2,60})$/i.exec(trimmed);
+  if (match) {
+    const found = comuneFromWords([match[1]!.trim()]);
+    if (found) return found;
+  }
+  const words = trimmed.replace(/,/g, " ").split(/\s+/).filter(Boolean);
+  const isStreetWord = (w: string) => STREET_WORDS.has(w.toLowerCase().replace(/\.$/, ""));
+  const firstStreet = words.findIndex(isStreetWord);
+  // 2. Prima della via: "Marcianise via Giulio Foglia", "Reggio nell'Emilia, viale Piave 3".
+  if (firstStreet > 0) {
+    const found = comuneFromWords(words.slice(0, firstStreet));
+    if (found) return found;
+  }
+  // 3. In fondo senza virgola né civico: deve restare una via di almeno due
+  // parole. Se per sbaglio è parte della via, nessun suggerimento ha le
+  // parole scritte e si cerca anche fuori zona (anyMatchesWords).
+  if (firstStreet >= 0 && !/\d/.test(words.slice(firstStreet).join(" "))) {
+    for (let size = Math.min(5, words.length - firstStreet - 2); size >= 1; size--) {
+      const start = words.length - size;
+      const before = words[start - 1]!.toLowerCase().replace(/['’]$/, "");
+      if (isStreetWord(before) || NAME_PARTICLES.has(before) || PLACE_WORDS.has(before)) continue;
+      const found = comuneFromWords(words.slice(start));
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/** Parole della via scritte dal cliente, senza tipo di via, civico, comune né parole corte. */
+function streetWords(text: string, comune: string | null): string[] {
+  const skip = new Set(comune ? normalizePlaceName(comune).split(/[\s'-]+/) : []);
+  return normalizePlaceName(text)
+    .split(/[\s,.'’/-]+/)
+    .filter((w) => w.length >= 3 && !/\d/.test(w) && !STREET_WORDS.has(w) && !NAME_PARTICLES.has(w) && !skip.has(w));
+}
+
+/**
+ * Almeno un suggerimento ha tutte le parole scritte? Con "via giulio foglia"
+ * e la zona di Roma Google propone "Via Giulio Krall": nessuno le ha, allora
+ * si cerca anche fuori zona.
+ */
+export function anyMatchesWords(items: { main: string }[], words: string[]): boolean {
+  if (words.length === 0) return true;
+  return items.some((item) => {
+    const main = normalizePlaceName(item.main).split(/[\s,.'’/-]+/);
+    return words.every((w) => main.some((m) => m.startsWith(w)));
+  });
 }
 
 /** Il comune del testo secondario di Google: "04100 Cisterna di Latina LT, Italia" → "cisterna di latina". */
@@ -257,8 +329,11 @@ function suggestionComune(secondary: string): string {
   return normalizePlaceName(first.replace(/^\d{5}\s+/, "").replace(/\s+[A-Z]{2}$/, ""));
 }
 
-/** Prima quelli del comune scritto, poi dal più vicino; senza distanza resta l'ordine di Google. */
-export function rankSuggestions<T extends { secondary: string; distance?: number }>(items: T[], comune: string | null): T[] {
+/**
+ * Prima quelli del comune scritto, poi quelli con tutte le parole scritte,
+ * poi dal più vicino; senza distanza resta l'ordine di Google.
+ */
+export function rankSuggestions<T extends { secondary: string; distance?: number; main?: string }>(items: T[], comune: string | null, words: string[] = []): T[] {
   const wanted = comune ? normalizePlaceName(comune) : null;
   return items
     .map((item, index) => ({ item, index }))
@@ -267,6 +342,11 @@ export function rankSuggestions<T extends { secondary: string; distance?: number
         const inA = suggestionComune(a.item.secondary) === wanted;
         const inB = suggestionComune(b.item.secondary) === wanted;
         if (inA !== inB) return inA ? -1 : 1;
+      }
+      if (words.length > 0) {
+        const okA = anyMatchesWords([{ main: a.item.main ?? "" }], words);
+        const okB = anyMatchesWords([{ main: b.item.main ?? "" }], words);
+        if (okA !== okB) return okA ? -1 : 1;
       }
       const da = a.item.distance ?? Number.POSITIVE_INFINITY;
       const db = b.item.distance ?? Number.POSITIVE_INFINITY;

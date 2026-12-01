@@ -218,10 +218,13 @@ delle funzioni in `docs/STATO.md`; le operazioni in `docs/ops/`.
     DAC7 compilati; la verifica KYC/KYB di Stripe serve solo per l'acconto
     online e il bollino "Pagamenti online", `stripeVerified`, prima "Identità verificata da Stripe"); in più un codice fiscale o una partita IVA che Openapi
     dice non validi tolgono il profilo dalla ricerca (§253).
-    Nessuna risposta pubblica contiene l'indirizzo preciso del professionista e
-    le coordinate pubbliche passano da `publicCoordinate` (~1 km); foto e video
-    nei corpi solo con `OwnMediaUrlsPipe`
-    (docs/changelog/2026-11-25-correzioni-test-sicurezza.md).
+    Nessuna risposta pubblica contiene l'indirizzo preciso del professionista,
+    tranne una sede aperta al pubblico scelta da lui (`publicOffice`), e
+    coordinate e distanze pubbliche passano da `publicPosition` (~1 km); foto e
+    video nei corpi solo con `OwnMediaUrlsPipe`, e si cancellano da Cloudinary
+    solo se caricati da chi chiede (`apps/api/src/cloudinary/media-owner.ts`)
+    (docs/changelog/2026-11-25-correzioni-test-sicurezza.md,
+    docs/changelog/2026-12-01-correzioni-security-review.md).
 12. **Ogni nuova rotta admin dichiara `@RequireAdminScope`**
     (`apps/api/src/admin/admin.guard.ts`): senza decoratore è aperta a
     qualunque admin.

@@ -8,6 +8,7 @@ import { DailyBudget, sharedBudgetStore } from "../common/daily-budget";
 import { opsAlert } from "../common/ops-alert";
 import { v2 as cloudinary } from "cloudinary";
 import { MEDIA_VIDEO_MAX_SECONDS } from "@professionisti/shared";
+import { isMediaOwnedBy, ownedPublicId } from "./media-owner";
 
 /**
  * Manda il file a Cloudinary: dal disco a pezzi se Multer l'ha scritto lì
@@ -136,7 +137,12 @@ export class CloudinaryService {
    * (docs/changelog/2026-11-13-copertina-profilo.md) arriva già ritagliata 2:1
    * dal browser e si salva a 1600×800 riempiendo la misura.
    */
-  async uploadImage(file: Express.Multer.File, folder: string, size: { width: number; height: number; crop: "limit" | "fill" } = { width: 800, height: 800, crop: "limit" }): Promise<string> {
+  async uploadImage(
+    file: Express.Multer.File,
+    folder: string,
+    ownerId: string,
+    size: { width: number; height: number; crop: "limit" | "fill" } = { width: 800, height: 800, crop: "limit" },
+  ): Promise<string> {
     if (!this.isConfigured) {
       await removeTemporaryFile(file);
       throw new BadRequestException(
@@ -153,6 +159,8 @@ export class CloudinaryService {
         const uploadStream = cloudinary.uploader.upload_stream(
           {
             folder,
+            // Nome con l'impronta di chi carica: si potrà cancellare solo da lui (media-owner.ts).
+            public_id: ownedPublicId(ownerId),
             resource_type: "image",
             allowed_formats: [...ALLOWED_IMAGE_FORMATS],
             // quality/fetch_format "auto": Cloudinary sceglie la compressione
@@ -193,15 +201,17 @@ export class CloudinaryService {
    * account (GDPR art. 17, docs/changelog/2026-11-26-foto-cancellate-alla-chiusura.md).
    * Una chiamata ogni 100 file per tipo. Non blocca mai la chiusura: se
    * Cloudinary non risponde restano i file, e lo dice il registro.
-   * Restituisce quanti file ha chiesto di cancellare.
+   * Restituisce quanti file ha chiesto di cancellare. Solo i file caricati da
+   * `ownerId` (media-owner.ts): un indirizzo di un altro, messo nel proprio
+   * profilo, non si cancella.
    */
-  async deleteOwnMedia(urls: readonly (string | null | undefined)[]): Promise<number> {
+  async deleteOwnMedia(ownerId: string, urls: readonly (string | null | undefined)[]): Promise<number> {
     if (!this.isConfigured) return 0;
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
     const byType: Record<"image" | "video", Set<string>> = { image: new Set(), video: new Set() };
     for (const url of urls) {
       const media = ownCloudinaryMedia(url, cloudName);
-      if (media) byType[media.resourceType].add(media.publicId);
+      if (media && isMediaOwnedBy(media.publicId, ownerId)) byType[media.resourceType].add(media.publicId);
     }
     let requested = 0;
     for (const resourceType of ["image", "video"] as const) {
@@ -220,9 +230,9 @@ export class CloudinaryService {
     return requested;
   }
 
-  async deleteImageByUrl(url: string | null | undefined): Promise<boolean> {
+  async deleteImageByUrl(ownerId: string, url: string | null | undefined): Promise<boolean> {
     const publicId = cloudinaryPublicId(url);
-    if (!this.isConfigured || !publicId) return false;
+    if (!this.isConfigured || !publicId || !isMediaOwnedBy(publicId, ownerId)) return false;
     try {
       const result = (await cloudinary.uploader.destroy(publicId, { resource_type: "image", invalidate: true })) as { result?: string };
       return result.result === "ok" || result.result === "not found";
@@ -238,11 +248,12 @@ export class CloudinaryService {
    * resta. Restituisce null senza Cloudinary o se il caricamento fallisce:
    * una foto mancante non deve mai bloccare una registrazione.
    */
-  async uploadImageFromUrl(url: string, folder: string): Promise<string | null> {
+  async uploadImageFromUrl(url: string, folder: string, ownerId: string): Promise<string | null> {
     if (!this.isConfigured) return null;
     try {
       const result = await cloudinary.uploader.upload(url, {
         folder,
+        public_id: ownedPublicId(ownerId),
         resource_type: "image",
         allowed_formats: [...ALLOWED_IMAGE_FORMATS],
         timeout: 5000,
@@ -269,7 +280,7 @@ export class CloudinaryService {
    *   nella copia ricodificata.
    * Null se Cloudinary non è configurato: il sito ripiega sul caricamento dal server.
    */
-  signDirectVideoUpload(folder: string, maxSeconds: number): { uploadUrl: string; fields: Record<string, string> } | null {
+  signDirectVideoUpload(folder: string, maxSeconds: number, ownerId: string): { uploadUrl: string; fields: Record<string, string> } | null {
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
     const apiKey = process.env.CLOUDINARY_API_KEY;
     const apiSecret = process.env.CLOUDINARY_API_SECRET;
@@ -280,7 +291,8 @@ export class CloudinaryService {
       // solo video. Prima la stessa firma andava bene per un'ora per quanti
       // video si voleva (docs/changelog/2026-11-19-revisione-termini-e-video.md).
       overwrite: "false",
-      public_id: randomBytes(12).toString("hex"),
+      // Con l'impronta di chi carica (media-owner.ts).
+      public_id: ownedPublicId(ownerId),
       timestamp: String(Math.floor(Date.now() / 1000)),
       transformation: `c_limit,w_854,h_854,du_${maxSeconds + 5},q_auto`,
     };
@@ -305,7 +317,7 @@ export class CloudinaryService {
    * bitrate — che non è il caso di introdurre senza una richiesta esplicita
    * in merito).
    */
-  async uploadMedia(file: Express.Multer.File, folder: string, opts: { videoUserId?: string } = {}): Promise<string> {
+  async uploadMedia(file: Express.Multer.File, folder: string, ownerId: string, opts: { countVideo?: boolean } = {}): Promise<string> {
     if (!this.isConfigured) {
       await removeTemporaryFile(file);
       throw new BadRequestException(
@@ -314,7 +326,7 @@ export class CloudinaryService {
     }
     // Stesso tetto dei video caricati direttamente, così il ripiego
     // dall'API non lo aggira (docs/changelog/2026-11-19-revisione-termini-e-video.md).
-    if (opts.videoUserId && file.mimetype.startsWith("video/") && !(await this.takeVideoUpload(opts.videoUserId))) {
+    if (opts.countVideo && file.mimetype.startsWith("video/") && !(await this.takeVideoUpload(ownerId))) {
       await removeTemporaryFile(file);
       throw new HttpException(VIDEO_LIMIT_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
     }
@@ -356,9 +368,8 @@ export class CloudinaryService {
       await removeTemporaryFile(file);
       throw new BadRequestException("Il file non è un PDF, un documento Word o un foglio Excel.");
     }
-    // `public_id` esplicito solo per un documento "raw" (immagini/video
-    // restano su un id auto-generato da Cloudinary, comportamento
-    // invariato): incorpora direttamente nel percorso dell'URL restituito
+    // Per un documento "raw" un `public_id` col nome del file (foto e video
+    // hanno quello con l'impronta di chi carica, media-owner.ts): incorpora direttamente nel percorso dell'URL restituito
     // il nome reale caricato dall'utente (sanitizzato), preceduto da un
     // breve id casuale per evitare collisioni tra upload diversi con lo
     // stesso nome file — nessun bisogno di un flag di trasformazione
@@ -383,7 +394,8 @@ export class CloudinaryService {
             resource_type: resourceType,
             ...(resourceType === "image" ? { allowed_formats: [...ALLOWED_IMAGE_FORMATS] } : resourceType === "raw" ? { allowed_formats: [...ALLOWED_DOCUMENT_FORMATS] } : {}),
             ...(transformation ? { transformation } : {}),
-            ...(rawPublicId ? { public_id: rawPublicId } : {}),
+            // Foto e video col nome che porta l'impronta di chi carica (media-owner.ts).
+            public_id: rawPublicId ?? ownedPublicId(ownerId),
           },
           (error, result) => {
             if (error || !result) {

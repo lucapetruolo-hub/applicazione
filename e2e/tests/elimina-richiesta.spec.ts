@@ -183,7 +183,7 @@ test("dal menu a tre linee; un preventivo inviato dopo non parte", async ({ brow
     body: JSON.stringify({
       requestId: client.second,
       items: [{ name: "Sostituzione scaldabagno", priceMinEurCents: 30000 }],
-      estimatedStartDate: "2026-12-01T09:00:00.000Z",
+      estimatedStartDate: new Date(Date.now() + 7 * 86_400_000).toISOString(),
     }),
   });
   expect(response.status).toBe(403);

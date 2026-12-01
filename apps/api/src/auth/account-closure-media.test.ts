@@ -20,7 +20,8 @@ describe("chiusura dell'account: foto da Cloudinary", () => {
       expect.objectContaining({ where: expect.objectContaining({ clientId: "u-1", quotes: { none: { booking: { isNot: null } } } }) }),
     );
     expect(prisma.guidedRequest.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["r-1"] } }, data: { photoUrls: [] } });
-    expect(cloudinary.deleteOwnMedia).toHaveBeenCalledWith([
+    // Solo i file caricati da questo utente (Security Review del 30/11): lo controlla CloudinaryService.
+    expect(cloudinary.deleteOwnMedia).toHaveBeenCalledWith("u-1", [
       "https://res.cloudinary.com/demo/image/upload/v1/professionisti/me.jpg",
       null,
       "https://res.cloudinary.com/demo/image/upload/v1/guided-requests/a.jpg",

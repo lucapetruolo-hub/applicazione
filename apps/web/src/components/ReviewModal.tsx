@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent } from "react";
+import { useRef, useState } from "react";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 import { X } from "lucide-react";
 import { Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
@@ -9,6 +9,7 @@ import { MediaPreview } from "@/components/MediaPreview";
 import { moveItem, usePhotoReorder } from "@/lib/usePhotoReorder";
 import { UploadingDots } from "@/components/UploadingDots";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
+import { PhotoPicker } from "@/components/PhotoPicker";
 
 const MAX_REVIEW_MEDIA = 5;
 
@@ -75,7 +76,6 @@ export function ReviewModal({
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showcaseChecked, setShowcaseChecked] = useState(false);
-  const photoInputRef = useRef<HTMLInputElement>(null);
 
   // Fuoco dentro, Tab chiuso nella finestra, Esc chiude, fuoco restituito alla chiusura (lib/useDialogFocus.ts).
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -83,9 +83,7 @@ export function ReviewModal({
 
   // Più foto o video scelti insieme, fino al massimo (richiesta di Luca del 18/11,
   // docs/changelog/2026-11-18-luci-ia-solo-con-ia.md): uno alla volta, nell'ordine scelto.
-  async function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
-    const picked = Array.from(e.target.files ?? []);
-    e.target.value = "";
+  async function handlePhotoChange(picked: File[]) {
     if (picked.length === 0) return;
     const kept = picked.slice(0, Math.max(0, MAX_REVIEW_MEDIA - mediaUrls.length));
     setPhotoNotice(
@@ -209,29 +207,40 @@ export function ReviewModal({
               </div>
             ))}
             {mediaUrls.length < MAX_REVIEW_MEDIA ? (
-              <YStack
-                width={64}
-                height={64}
-                borderRadius="3"
-                borderWidth={1}
-                borderColor={brand.filetto}
-                borderStyle="dashed"
-                alignItems="center"
-                justifyContent="center"
-                cursor="pointer"
-                opacity={isUploadingPhoto ? 0.6 : 1}
-                onPress={() => !isUploadingPhoto && photoInputRef.current?.click()}
-                role="button"
-                aria-label="Aggiungi foto"
-              >
-                {isUploadingPhoto ? (
-                  <UploadingDots dotSize={6} />
-                ) : (
-                  <Text fontSize="6" color={brand.grafite70}>
-                    +
-                  </Text>
+              <PhotoPicker
+                accept="image/*,video/*"
+                allowVideo
+                videoHint="Massimo 1 minuto"
+                disabled={isUploadingPhoto}
+                maxPhotos={MAX_REVIEW_MEDIA - mediaUrls.length}
+                onFile={(file) => void handlePhotoChange([file])}
+                onFiles={(files) => void handlePhotoChange(files)}
+                trigger={(open) => (
+                  <YStack
+                    width={64}
+                    height={64}
+                    borderRadius="3"
+                    borderWidth={1}
+                    borderColor={brand.filetto}
+                    borderStyle="dashed"
+                    alignItems="center"
+                    justifyContent="center"
+                    cursor="pointer"
+                    opacity={isUploadingPhoto ? 0.6 : 1}
+                    onPress={open}
+                    role="button"
+                    aria-label="Aggiungi foto"
+                  >
+                    {isUploadingPhoto ? (
+                      <UploadingDots dotSize={6} />
+                    ) : (
+                      <Text fontSize="6" color={brand.grafite70}>
+                        +
+                      </Text>
+                    )}
+                  </YStack>
                 )}
-              </YStack>
+              />
             ) : null}
           </div>
           {mediaUrls.length > 1 ? (
@@ -247,7 +256,6 @@ export function ReviewModal({
               {photoNotice}
             </Text>
           ) : null}
-          <input ref={photoInputRef} type="file" accept="image/*,video/*" multiple onChange={handlePhotoChange} disabled={isUploadingPhoto} style={{ display: "none" }} />
           {photoError ? (
             <Text color={brand.urgenza} fontSize={13}>
               {photoError}

@@ -786,3 +786,26 @@ describe("pagina ordinata dal database (docs/changelog/2026-11-16-stelle-nel-pro
     expect(sorts({ category: "idraulico" }, { filters: { urgent: true } })).toBe(false);
   });
 });
+
+// Security Review del 30/11 (docs/changelog/2026-12-01-correzioni-security-review.md):
+// la distanza nei risultati al decimale, dalla posizione esatta, permetteva di
+// ritrovare la casa del professionista cercando da tre comuni vicini.
+describe("distanza pubblica nella ricerca per luogo", () => {
+  const scopeOf = (candidates: { id: string; latitude: number; longitude: number; publicOffice: boolean }[]) => {
+    const prisma = { professionalProfile: { findMany: vi.fn().mockResolvedValue(candidates) } };
+    const service = new ProfessionalsService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+    return (service as unknown as { searchScope: (p: { city: string }) => Promise<{ distanceById: Map<string, number> }> }).searchScope({ city: "Roma" });
+  };
+
+  it("si calcola dalla posizione arrotondata, tranne per una sede aperta al pubblico", async () => {
+    const exact = { latitude: 41.90432, longitude: 12.50718 };
+    const rounded = { latitude: 41.9, longitude: 12.51 };
+    const [home, roundedHome, office] = await Promise.all([
+      scopeOf([{ id: "casa", ...exact, publicOffice: false }]),
+      scopeOf([{ id: "casa", ...rounded, publicOffice: false }]),
+      scopeOf([{ id: "negozio", ...exact, publicOffice: true }]),
+    ]);
+    expect(home.distanceById.get("casa")).toBe(roundedHome.distanceById.get("casa"));
+    expect(office.distanceById.get("negozio")).not.toBe(home.distanceById.get("casa"));
+  });
+});

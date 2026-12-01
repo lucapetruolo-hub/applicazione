@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Camera, Download, Trash2, Eye, EyeOff } from "lucide-react";
@@ -11,6 +11,7 @@ import { apiClient } from "@/lib/apiClient";
 import { useWhatsAppStatus } from "@/lib/useWhatsAppStatus";
 import { useAuth } from "@/lib/AuthContext";
 import { ImageCropModal } from "@/components/ImageCropModal";
+import { PhotoPicker } from "@/components/PhotoPicker";
 import { UploadingDots } from "@/components/UploadingDots";
 import { AddressAutocompleteInput } from "@/components/AddressAutocompleteInput";
 import { PhoneNumberInput } from "@/components/PhoneNumberInput";
@@ -201,7 +202,6 @@ export default function AccountPage() {
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
-  const imageInputRef = useRef<HTMLInputElement>(null);
 
   function syncFieldsFromUser() {
     if (!user) return;
@@ -217,11 +217,10 @@ export default function AccountPage() {
     setProvince(user.province ?? "");
   }
 
-  function handleImageChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-
+  // Dal telefono il menu "Scatta una foto / Scegli dalla galleria", dal
+  // computer webcam, codice QR o file (PhotoPicker, come in /dashboard/profilo;
+  // docs/changelog/2026-12-01-menu-foto-ovunque.md).
+  function handleImageFile(file: File) {
     setImageError(null);
     setCropImageSrc(localPreviewUrl(file));
   }
@@ -498,34 +497,33 @@ export default function AccountPage() {
                   )}
                 </YStack>
                 <YStack gap="1" flex={1} maxWidth={300} alignItems="flex-start">
-                  <Button
-                    variant="secondary"
-                    size="2"
-                    height={36}
-                    disabled={isUploadingImage}
-                    opacity={isUploadingImage ? 0.6 : 1}
-                    onPress={() => imageInputRef.current?.click()}
-                  >
-                    {isUploadingImage ? (
-                      <XStack alignItems="center" gap="2">
-                        <Text color={brand.grafite} fontWeight="600">
-                          Caricamento
-                        </Text>
-                        <UploadingDots dotSize={4} color={brand.grafite} />
-                      </XStack>
-                    ) : user.imageUrl ? (
-                      "Cambia immagine"
-                    ) : (
-                      "Carica immagine"
-                    )}
-                  </Button>
-                  <input
-                    ref={imageInputRef}
-                    type="file"
+                  <PhotoPicker
                     accept="image/*"
-                    onChange={handleImageChange}
                     disabled={isUploadingImage}
-                    style={{ display: "none" }}
+                    onFile={handleImageFile}
+                    trigger={(open) => (
+                      <Button
+                        variant="secondary"
+                        size="2"
+                        height={36}
+                        disabled={isUploadingImage}
+                        opacity={isUploadingImage ? 0.6 : 1}
+                        onPress={open}
+                      >
+                        {isUploadingImage ? (
+                          <XStack alignItems="center" gap="2">
+                            <Text color={brand.grafite} fontWeight="600">
+                              Caricamento
+                            </Text>
+                            <UploadingDots dotSize={4} color={brand.grafite} />
+                          </XStack>
+                        ) : user.imageUrl ? (
+                          "Cambia immagine"
+                        ) : (
+                          "Carica immagine"
+                        )}
+                      </Button>
+                    )}
                   />
                   {imageError ? (
                     <Text color={brand.urgenza} fontSize={13} flexShrink={1}>

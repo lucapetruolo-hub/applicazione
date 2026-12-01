@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent } from "react";
+import { useRef, useState } from "react";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 import { X } from "lucide-react";
 import { PROFESSIONAL_JOB_PROBLEM_REASONS, type ProfessionalJobProblemReason, type ReportProfessionalJobProblemInput } from "@professionisti/shared";
@@ -9,6 +9,7 @@ import { MediaPreview } from "@/components/MediaPreview";
 import { UploadingDots } from "@/components/UploadingDots";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { ButtonWaitBar } from "@/components/WaitBar";
+import { PhotoPicker } from "@/components/PhotoPicker";
 
 const MAX_PHOTOS = 5;
 
@@ -47,16 +48,12 @@ export function ProfessionalProblemModal({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   // Fuoco dentro, Tab chiuso nella finestra, Esc chiude, fuoco restituito alla chiusura (lib/useDialogFocus.ts).
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, onClose);
 
-  async function handlePhoto(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+  async function handlePhoto(file: File) {
     setError(null);
     setIsUploading(true);
     try {
@@ -194,32 +191,39 @@ export function ProfessionalProblemModal({
                   </YStack>
                 ))}
                 {photoUrls.length < MAX_PHOTOS ? (
-                  <YStack
-                      width={64}
-                      height={64}
-                      borderRadius="3"
-                      borderWidth={1}
-                      borderColor={brand.filetto}
-                      borderStyle="dashed"
-                      alignItems="center"
-                      justifyContent="center"
-                      cursor="pointer"
-                      opacity={isUploading ? 0.6 : 1}
-                      onPress={() => !isUploading && inputRef.current?.click()}
-                      role="button"
-                      aria-label="Aggiungi foto"
-                    >
-                    {isUploading ? (
-                      <UploadingDots dotSize={6} />
-                    ) : (
-                      <Text fontSize="6" color={brand.grafite70}>
-                        +
-                      </Text>
+                  <PhotoPicker
+                    accept="image/*,video/*"
+                    allowVideo
+                    disabled={isUploading}
+                    onFile={(file) => void handlePhoto(file)}
+                    trigger={(open) => (
+                      <YStack
+                          width={64}
+                          height={64}
+                          borderRadius="3"
+                          borderWidth={1}
+                          borderColor={brand.filetto}
+                          borderStyle="dashed"
+                          alignItems="center"
+                          justifyContent="center"
+                          cursor="pointer"
+                          opacity={isUploading ? 0.6 : 1}
+                          onPress={open}
+                          role="button"
+                          aria-label="Aggiungi foto"
+                        >
+                        {isUploading ? (
+                          <UploadingDots dotSize={6} />
+                        ) : (
+                          <Text fontSize="6" color={brand.grafite70}>
+                            +
+                          </Text>
+                        )}
+                      </YStack>
                     )}
-                  </YStack>
+                  />
                 ) : null}
               </XStack>
-              <input ref={inputRef} type="file" accept="image/*,video/*" onChange={handlePhoto} disabled={isUploading} style={{ display: "none" }} />
             </YStack>
 
             {error ? (

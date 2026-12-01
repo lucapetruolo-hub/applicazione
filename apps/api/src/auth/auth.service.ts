@@ -374,17 +374,15 @@ export class AuthService {
 
     // Foto dell'account Google come immagine profilo, se l'account non ne
     // ha già una (l'utente può sempre cambiarla da /account o dal profilo).
-    const imageUrl =
-      payload.picture && !existingUser?.imageUrl ? await this.cloudinaryService.uploadImageFromUrl(payload.picture, "professionisti") : null;
-
-    const user =
-      existingUser ??
-      (await this.prisma.user.create({
+    // Copiata dopo aver creato l'account: il nome del file porta l'impronta di
+    // chi la carica (docs/changelog/2026-12-01-correzioni-security-review.md).
+    const created = existingUser
+      ? null
+      : await this.prisma.user.create({
         data: {
           googleId: payload.sub,
           email: googleEmail,
           ...googleNameFields(payload),
-          imageUrl,
           role: role ?? "CLIENT",
           signupCategorySlugs: role === "PROFESSIONAL" ? [...new Set(categorySlugs)] : [],
           signupEntityType: role === "PROFESSIONAL" ? (entityType ?? null) : null,
@@ -396,11 +394,13 @@ export class AuthService {
           // Google ha già verificato l'indirizzo: nessun link da confermare.
           emailVerifiedAt: new Date(),
         },
-      }));
-
+      });
     if (existingUser?.suspendedAt) {
       throw new ForbiddenException(SUSPENDED_ACCOUNT_MESSAGE);
     }
+    const owner = existingUser ?? created!;
+    const imageUrl = payload.picture && !owner.imageUrl ? await this.cloudinaryService.uploadImageFromUrl(payload.picture, "professionisti", owner.id) : null;
+    const user = created && imageUrl ? await this.prisma.user.update({ where: { id: created.id }, data: { imageUrl } }) : owner;
 
     if (existingUser && !existingUser.googleId) {
       await this.prisma.user.update({ where: { id: existingUser.id }, data: { googleId: payload.sub } });
@@ -415,9 +415,12 @@ export class AuthService {
     // Accedere con Google sulla stessa email ne dimostra il possesso. Una
     // password scelta prima della conferma potrebbe essere di chi si è
     // iscritto con l'email di un altro: si azzera, il titolare può
-    // sceglierne una nuova da /account. Solo per i professionisti, gli unici
-    // a cui si chiede la conferma.
-    if (existingUser && existingUser.role !== "CLIENT" && !existingUser.emailVerifiedAt && existingUser.email === googleEmail) {
+    // sceglierne una nuova da /account. Vale per tutti, clienti compresi
+    // (Security Review del 30/11, docs/changelog/2026-12-01-correzioni-security-review.md):
+    // prima solo per i professionisti, e un truffatore poteva iscriversi come
+    // cliente con l'email di un altro e tenere la sua password dopo che il
+    // titolare era entrato con Google.
+    if (existingUser && !existingUser.emailVerifiedAt && existingUser.email === googleEmail) {
       await this.prisma.user.update({
         where: { id: existingUser.id },
         data: { emailVerifiedAt: new Date(), ...CLEARED_EMAIL_CHECKS, passwordHash: null },
@@ -945,7 +948,7 @@ export class AuthService {
       if (requests.length > 0) {
         await this.prisma.guidedRequest.updateMany({ where: { id: { in: requests.map((r) => r.id) } }, data: { photoUrls: [] } });
       }
-      await this.cloudinaryService.deleteOwnMedia([...profileUrls, ...requests.flatMap((r) => r.photoUrls)]);
+      await this.cloudinaryService.deleteOwnMedia(userId, [...profileUrls, ...requests.flatMap((r) => r.photoUrls)]);
     } catch (error) {
       this.logger.error(`Foto dell'account ${userId} non cancellate da Cloudinary: ${error instanceof Error ? error.message : String(error)}`);
     }

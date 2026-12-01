@@ -299,12 +299,18 @@ export type ProfessionalSearchResult = {
   boosted: boolean;
   remoteAvailable: boolean;
   /**
-   * Posizione approssimata a circa 1 km (`publicCoordinate`): l'indirizzo
-   * preciso non esce mai dalle risposte pubbliche
-   * (docs/changelog/2026-11-25-correzioni-test-sicurezza.md).
+   * Posizione approssimata a circa 1 km (`publicPosition`): l'indirizzo
+   * preciso non esce dalle risposte pubbliche
+   * (docs/changelog/2026-11-25-correzioni-test-sicurezza.md), tranne per una
+   * sede aperta al pubblico scelta dal professionista.
    */
   latitude: number;
   longitude: number;
+  /**
+   * Indirizzo della sede aperta al pubblico, solo se il professionista l'ha
+   * scelto (`publicOffice`); altrimenti null e la posizione resta arrotondata.
+   */
+  publicOfficeAddress?: string | null;
   imageUrl: string | null;
   services: ProfessionalServiceItem[];
   subTags: string[];
@@ -511,4 +517,21 @@ export function formatRating(value: number): string {
  */
 export function publicCoordinate(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/**
+ * Posizione pubblica di un professionista: esatta solo con una sede aperta al
+ * pubblico scelta da lui, altrimenti arrotondata a ~1 km. La usano anche le
+ * distanze della ricerca: una distanza al decimale dalla posizione esatta
+ * permetteva di ritrovarla cercando da tre comuni vicini (Security Review del
+ * 30/11, docs/changelog/2026-12-01-correzioni-security-review.md).
+ */
+export function publicPosition(profile: { latitude: number; longitude: number; publicOffice?: boolean | null }): { latitude: number; longitude: number } {
+  if (profile.publicOffice) return { latitude: profile.latitude, longitude: profile.longitude };
+  return { latitude: publicCoordinate(profile.latitude), longitude: publicCoordinate(profile.longitude) };
+}
+
+/** Indirizzo da mostrare a tutti: solo con una sede aperta al pubblico. */
+export function publicOfficeAddress(profile: { address?: string | null; publicOffice?: boolean | null }): string | null {
+  return profile.publicOffice && profile.address?.trim() ? profile.address.trim() : null;
 }

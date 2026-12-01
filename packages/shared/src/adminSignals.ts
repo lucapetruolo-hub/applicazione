@@ -208,6 +208,11 @@ export function chatContactBlockedMessage(kind: ChatContactKind, canceled = fals
   return `I contatti si scambiano dopo l'accettazione del preventivo: togli ${CHAT_CONTACT_WHAT[kind]} per inviare il messaggio.`;
 }
 
+/** Nota dell'annullamento con un contatto: dopo l'annullamento i contatti non passano più. */
+export function cancelNoteContactMessage(kind: ChatContactKind): string {
+  return `Con il lavoro annullato i contatti non si scambiano più: togli ${CHAT_CONTACT_WHAT[kind]} dalla nota.`;
+}
+
 export type AdminSignalRole = "CLIENT" | "PROFESSIONAL" | "ADMIN";
 
 export type AdminUserSignal = {

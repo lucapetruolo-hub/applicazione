@@ -191,6 +191,16 @@
   color: var(--c-grafite70);
 }
 
+/* Sede aperta al pubblico: apre le indicazioni nelle mappe. */
+.officeLine {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--c-grafite70);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
 .small {
   font-size: 13px;
   color: var(--c-grafite70);

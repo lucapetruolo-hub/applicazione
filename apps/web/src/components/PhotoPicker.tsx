@@ -1,7 +1,7 @@
 "use client";
 
 import { Camera, Image as ImageIcon, Smartphone, Video } from "lucide-react";
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { PhoneHandoff } from "./PhoneHandoff";
 import { WebcamCapture } from "./WebcamCapture";
@@ -31,6 +31,7 @@ export function PhotoPicker({
   label,
   children,
   trigger,
+  openRef,
 }: {
   /** Tipi ammessi dalla galleria. */
   accept: string;
@@ -65,6 +66,11 @@ export function PhotoPicker({
    * `open` (foto del profilo e copertina, docs/changelog/2026-11-17-piu-foto-dal-telefono.md).
    */
   trigger?: (open: () => void) => ReactNode;
+  /**
+   * Per aprire la scelta anche da un altro pulsante (per esempio "Rifai il
+   * video" nella richiesta, docs/changelog/2026-12-01-menu-foto-ovunque.md).
+   */
+  openRef?: RefObject<(() => void) | null>;
 }) {
   const galleryRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -83,6 +89,14 @@ export function PhotoPicker({
     const phone = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
     setSheet(phone ? "phone" : "desktop");
   }
+
+  useEffect(() => {
+    if (!openRef) return;
+    openRef.current = open;
+    return () => {
+      openRef.current = null;
+    };
+  });
 
   function close() {
     setSheet(null);

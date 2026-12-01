@@ -2,7 +2,7 @@
 
 import { HighlightMatch, matchesSearch, useSearchHighlight } from "@/lib/requestSearch";
 import { QUOTE_COMPARE_MIN, REQUEST_TIMING_LABEL, comparableQuotes, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate } from "@professionisti/shared";
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
@@ -66,6 +66,7 @@ import { clientNews } from "@/lib/requestNewsLabel";
 import { DeleteRequestModal } from "./DeleteRequestModal";
 import { announceRequestDeleted } from "./RequestDeletedNotice";
 import { ClientMiniTimeline, ClientStagePill, MAX_REQUEST_PHOTOS, STAGE_STYLE, ServiceBadge, formatDateTime, requestJobAddress, textareaStyle } from "./clientRequestHelpers";
+import { PhotoPicker } from "@/components/PhotoPicker";
 
 /** Acconto online che resta al professionista se il cliente annulla ora, dentro il preavviso (docs/CHANGELOG.md §348). */
 /** Pagato online e non ancora rimborsato (collaudo F-02). */
@@ -247,7 +248,7 @@ export function GuidedRequestCard({
   const tooLongIdRef = useRef(0);
   // Riga grigia (non un errore) quando si scelgono più file dei posti liberi.
   const [photoNotice, setPhotoNotice] = useState<string | null>(null);
-  const photoInputRef = useRef<HTMLInputElement>(null);
+  const openPickerRef = useRef<(() => void) | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   // Data e orario dall'agenda, cambiabili finché non c'è il preventivo
@@ -482,9 +483,7 @@ export function GuidedRequestCard({
 
   // Più foto o video scelti insieme, fino al massimo (richiesta di Luca del 18/11,
   // docs/changelog/2026-11-18-luci-ia-solo-con-ia.md): uno alla volta, nell'ordine scelto.
-  async function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
-    const picked = Array.from(e.target.files ?? []);
-    e.target.value = "";
+  async function handlePhotoChange(picked: File[]) {
     if (picked.length === 0) return;
     const kept = picked.slice(0, Math.max(0, MAX_REQUEST_PHOTOS - photoUrls.length));
     setPhotoNotice(
@@ -840,35 +839,47 @@ export function GuidedRequestCard({
                 </div>
               ))}
               {photoUrls.length < MAX_REQUEST_PHOTOS ? (
-                <YStack
-                  width={72}
-                  height={72}
-                  borderRadius="3"
-                  borderWidth={1}
-                  borderColor={brand.filetto}
-                  borderStyle="dashed"
-                  alignItems="center"
-                  justifyContent="center"
-                  cursor="pointer"
-                  opacity={isUploadingPhoto ? 0.6 : 1}
-                  onPress={() => !isUploadingPhoto && photoInputRef.current?.click()}
-                  role="button"
-                  aria-label="Aggiungi foto"
-                >
-                  {isUploadingPhoto ? (
-                    uploadProgress > 0 ? (
-                      <Text fontSize={14} fontWeight="700" color={brand.grafite70} aria-label={`Caricamento: ${Math.round(uploadProgress * 100)}%`}>
-                        {Math.round(uploadProgress * 100)}%
-                      </Text>
-                    ) : (
-                      <UploadingDots dotSize={6} />
-                    )
-                  ) : (
-                    <Text fontSize="6" color={brand.grafite70}>
-                      +
-                    </Text>
+                <PhotoPicker
+                  accept="image/*,video/*"
+                  allowVideo
+                  videoHint="Massimo 1 minuto"
+                  disabled={isUploadingPhoto}
+                  maxPhotos={MAX_REQUEST_PHOTOS - photoUrls.length}
+                  onFile={(file) => void handlePhotoChange([file])}
+                  onFiles={(files) => void handlePhotoChange(files)}
+                  openRef={openPickerRef}
+                  trigger={(open) => (
+                    <YStack
+                      width={72}
+                      height={72}
+                      borderRadius="3"
+                      borderWidth={1}
+                      borderColor={brand.filetto}
+                      borderStyle="dashed"
+                      alignItems="center"
+                      justifyContent="center"
+                      cursor="pointer"
+                      opacity={isUploadingPhoto ? 0.6 : 1}
+                      onPress={open}
+                      role="button"
+                      aria-label="Aggiungi foto"
+                    >
+                      {isUploadingPhoto ? (
+                        uploadProgress > 0 ? (
+                          <Text fontSize={14} fontWeight="700" color={brand.grafite70} aria-label={`Caricamento: ${Math.round(uploadProgress * 100)}%`}>
+                            {Math.round(uploadProgress * 100)}%
+                          </Text>
+                        ) : (
+                          <UploadingDots dotSize={6} />
+                        )
+                      ) : (
+                        <Text fontSize="6" color={brand.grafite70}>
+                          +
+                        </Text>
+                      )}
+                    </YStack>
                   )}
-                </YStack>
+                />
               ) : null}
             </div>
             {photoUrls.length > 1 ? (
@@ -884,7 +895,6 @@ export function GuidedRequestCard({
                 {photoNotice}
               </Text>
             ) : null}
-            <input ref={photoInputRef} type="file" accept="image/*,video/*" multiple onChange={handlePhotoChange} disabled={isUploadingPhoto} style={{ display: "none" }} />
             {tooLongVideos.map((video) => (
               <VideoTooLongChoice
                 key={video.id}
@@ -892,7 +902,7 @@ export function GuidedRequestCard({
                 onKeep={() => void keepFirstMinute(video.id)}
                 onRetake={() => {
                   setTooLongVideos((prev) => prev.filter((item) => item.id !== video.id));
-                  photoInputRef.current?.click();
+                  openPickerRef.current?.();
                 }}
               />
             ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 import { X } from "lucide-react";
 import {
@@ -23,6 +23,7 @@ import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { ButtonWaitBar } from "@/components/WaitBar";
+import { PhotoPicker } from "@/components/PhotoPicker";
 
 const MAX_COMPLETION_PHOTOS = 5;
 const MAX_NOTE_LENGTH = 1000;
@@ -133,7 +134,6 @@ export function CompleteJobModal({
   const [photoError, setPhotoError] = useState<string | null>(null);
   // Riga grigia (non un errore) quando si scelgono più file dei posti liberi.
   const [photoNotice, setPhotoNotice] = useState<string | null>(null);
-  const photoInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   // Casella da correggere: in rosso e con il cursore dentro (T8 del test dei compiti, docs/CHANGELOG.md §311).
   const [invalidField, setInvalidField] = useState<string | null>(null);
@@ -189,9 +189,7 @@ export function CompleteJobModal({
 
   // Più foto o video scelti insieme, fino al massimo (richiesta di Luca del 18/11,
   // docs/changelog/2026-11-18-luci-ia-solo-con-ia.md): uno alla volta, nell'ordine scelto.
-  async function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
-    const picked = Array.from(e.target.files ?? []);
-    e.target.value = "";
+  async function handlePhotoChange(picked: File[]) {
     if (picked.length === 0) return;
     const kept = picked.slice(0, Math.max(0, MAX_COMPLETION_PHOTOS - photoUrls.length));
     setPhotoNotice(
@@ -524,29 +522,40 @@ export function CompleteJobModal({
                   </div>
                 ))}
                 {photoUrls.length < MAX_COMPLETION_PHOTOS ? (
-                  <YStack
-                    width={64}
-                    height={64}
-                    borderRadius="3"
-                    borderWidth={1}
-                    borderColor={brand.filetto}
-                    borderStyle="dashed"
-                    alignItems="center"
-                    justifyContent="center"
-                    cursor="pointer"
-                    opacity={isUploadingPhoto ? 0.6 : 1}
-                    onPress={() => !isUploadingPhoto && photoInputRef.current?.click()}
-                    role="button"
-                    aria-label="Aggiungi foto"
-                  >
-                    {isUploadingPhoto ? (
-                      <UploadingDots dotSize={6} />
-                    ) : (
-                      <Text fontSize="6" color={brand.grafite70}>
-                        +
-                      </Text>
+                  <PhotoPicker
+                    accept="image/*,video/*"
+                    allowVideo
+                    videoHint="Massimo 1 minuto"
+                    disabled={isUploadingPhoto}
+                    maxPhotos={MAX_COMPLETION_PHOTOS - photoUrls.length}
+                    onFile={(file) => void handlePhotoChange([file])}
+                    onFiles={(files) => void handlePhotoChange(files)}
+                    trigger={(open) => (
+                      <YStack
+                        width={64}
+                        height={64}
+                        borderRadius="3"
+                        borderWidth={1}
+                        borderColor={brand.filetto}
+                        borderStyle="dashed"
+                        alignItems="center"
+                        justifyContent="center"
+                        cursor="pointer"
+                        opacity={isUploadingPhoto ? 0.6 : 1}
+                        onPress={open}
+                        role="button"
+                        aria-label="Aggiungi foto"
+                      >
+                        {isUploadingPhoto ? (
+                          <UploadingDots dotSize={6} />
+                        ) : (
+                          <Text fontSize="6" color={brand.grafite70}>
+                            +
+                          </Text>
+                        )}
+                      </YStack>
                     )}
-                  </YStack>
+                  />
                 ) : null}
               </div>
               {photoUrls.length > 1 ? (
@@ -562,7 +571,6 @@ export function CompleteJobModal({
                   {photoNotice}
                 </Text>
               ) : null}
-              <input ref={photoInputRef} type="file" accept="image/*,video/*" multiple onChange={handlePhotoChange} disabled={isUploadingPhoto} style={{ display: "none" }} />
               {photoError ? (
                 <div role="alert">
                   <Text color={brand.urgenza} fontSize={13}>

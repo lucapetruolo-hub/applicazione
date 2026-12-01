@@ -308,8 +308,12 @@ export default function DashboardProfiloPage() {
   // (docs/CHANGELOG.md §141): inviate al salvataggio, così il server non
   // deve geocodificare. Azzerate appena l'indirizzo viene modificato a mano.
   const [addressCoords, setAddressCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  /** Comune dell'indirizzo scelto quando è diverso dalla città del profilo: una riga propone di usarlo. */
+  const [addressComune, setAddressComune] = useState<string | null>(null);
   const [bio, setBio] = useState("");
   const [remoteAvailable, setRemoteAvailable] = useState(false);
+  // Sede aperta al pubblico (docs/changelog/2026-12-01-correzioni-security-review.md).
+  const [publicOffice, setPublicOffice] = useState(false);
   // Prestazioni aggiunte dall'admin tra le standard (docs/CHANGELOG.md §388).
   const [standardServices, setStandardServices] = useState<StandardServicesByCategory>({});
   // Prestazioni più cercate dai clienti, in testa alle pillole (docs/changelog/2026-11-17-prestazioni-veloci.md).
@@ -488,6 +492,7 @@ export default function DashboardProfiloPage() {
     setSubTags(profile.subTags);
     setCity(profile.city);
     setAddress(profile.address ?? "");
+    setPublicOffice(profile.publicOffice);
     setBio(profile.bio ?? "");
     setRemoteAvailable(profile.remoteAvailable);
     setSavedRemoteAvailable(profile.remoteAvailable);
@@ -604,6 +609,7 @@ export default function DashboardProfiloPage() {
     subTags,
     city,
     address,
+    publicOffice,
     bio,
     remoteAvailable,
     cancellationNoticeHours,
@@ -752,6 +758,7 @@ export default function DashboardProfiloPage() {
         categorySlugs,
         city: city.trim(),
         address: address.trim() || undefined,
+        publicOffice: publicOffice && Boolean(address.trim()),
         ...(addressCoords && address.trim() ? addressCoords : {}),
         subTags: validSubTags(subTags, categorySlugs),
         bio: bio.trim() || undefined,
@@ -1352,25 +1359,85 @@ export default function DashboardProfiloPage() {
               onChange={(value) => {
                 setAddress(value);
                 setAddressCoords(null);
+                setAddressComune(null);
               }}
               onSelect={(selected) => {
                 setAddressCoords({ latitude: selected.latitude, longitude: selected.longitude });
-                // Città ancora vuota: la si ricava dal comune dell'indirizzo scelto, se è un comune ISTAT.
-                const comune = selected.locality ? findComuneByName(selected.locality) : undefined;
-                if (comune && !city.trim()) setCity(comune.name);
+                // Città vuota: la si ricava dal comune dell'indirizzo scelto. Città
+                // diversa: non la si cambia da sola (decide dove compari nella
+                // ricerca), una riga propone di usarla
+                // (docs/changelog/2026-12-01-suggerimenti-indirizzo-comune.md).
+                const comune = findComuneByName(selected.locality ?? "");
+                if (!comune) return setAddressComune(null);
+                if (!city.trim()) setCity(comune.name);
+                setAddressComune(city.trim() && findComuneByName(city)?.name !== comune.name ? comune.name : null);
               }}
-              placeholder="Es. Via delle Camelie 38, Latina Scalo"
+              placeholder="Es. Via Roma 5, Bari"
               style={inputStyle}
               biasTowards={(() => {
                 const comune = findComuneByName(city);
                 return comune ? { latitude: comune.lat, longitude: comune.lon } : null;
               })()}
             />
+            {addressComune && findComuneByName(city)?.name !== addressComune ? (
+              <XStack role="status" alignItems="center" gap="3" flexWrap="wrap" padding="3" borderRadius={10} backgroundColor={brand.gesso}>
+                <Text fontSize={14} color={brand.grafite} flex={1} minWidth={200}>
+                  {`L'indirizzo è a ${addressComune}, la città del profilo è ${findComuneByName(city)?.name ?? city.trim()}.`}
+                </Text>
+                <Button
+                  variant="secondary"
+                  size="3"
+                  height={40}
+                  onPress={() => {
+                    setCity(addressComune);
+                    setAddressComune(null);
+                  }}
+                >
+                  {`Usa ${addressComune}`}
+                </Button>
+              </XStack>
+            ) : null}
             <Text fontSize={13} color={brand.grafite70}>
-              Usato solo per posizionarti con precisione sulla mappa dei risultati: non viene mai mostrato per
-              intero nel tuo profilo pubblico o nella tua card.
+              {publicOffice && address.trim()
+                ? "Si vede nel tuo profilo pubblico, con il punto esatto sulla mappa."
+                : "Serve a trovarti con precisione: nel profilo pubblico e sulla mappa compare solo la zona, mai l'indirizzo."}
             </Text>
           </YStack>
+          {/* Solo chi ha un negozio, un laboratorio o un ufficio aperto ai clienti
+              mostra l'indirizzo: per chi lavora da casa resta privato
+              (docs/changelog/2026-12-01-correzioni-security-review.md). */}
+          {address.trim() ? (
+            <XStack
+              alignItems="center"
+              gap="3"
+              cursor="pointer"
+              onPress={() => setPublicOffice((v) => !v)}
+              onKeyDown={keyActivate(() => setPublicOffice((v) => !v))}
+              role="checkbox"
+              aria-checked={publicOffice}
+            >
+              <YStack
+                width={22}
+                height={22}
+                borderRadius="2"
+                borderWidth={2}
+                borderColor={publicOffice ? brand.cianografia : brand.filetto}
+                backgroundColor={publicOffice ? brand.cianografia : brand.calce}
+                alignItems="center"
+                justifyContent="center"
+              >
+                {publicOffice ? <Icon name="check" size={14} strokeWidth={2} color="white" /> : null}
+              </YStack>
+              <YStack flex={1} gap="1">
+                <Text fontWeight="600" color={brand.grafite}>
+                  È una sede aperta al pubblico
+                </Text>
+                <Text fontSize={13} color={brand.grafite70}>
+                  Negozio, laboratorio o ufficio dove i clienti possono venire. Se lavori da casa lasciala vuota.
+                </Text>
+              </YStack>
+            </XStack>
+          ) : null}
         </Surface>
 
         {/* Sezione "Categorie e presentazione" — la Bio si sposta qui,

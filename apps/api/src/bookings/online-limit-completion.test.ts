@@ -74,10 +74,15 @@ describe("lavoro terminato prima dell'appuntamento (collaudo F-01, docs/changelo
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it("il cliente conferma anche prima del giorno; poi il professionista chiude e la data diventa oggi", async () => {
+  it("il cliente conferma prima del giorno solo se il professionista l'ha chiesto; poi il professionista chiude e la data diventa oggi", async () => {
     const { service, prisma } = buildService({ paymentMethod: "DIRECT", balanceDirect: false });
     const scheduledAt = new Date(Date.now() + 3 * 86_400_000);
-    const future = { ...(await prisma.booking.findUnique()), scheduledAt, scheduledEndAt: new Date(scheduledAt.getTime() + 2 * 3_600_000) };
+    const notAsked = { ...(await prisma.booking.findUnique()), scheduledAt, scheduledEndAt: new Date(scheduledAt.getTime() + 2 * 3_600_000), earlyCompletionAskedAt: null };
+    prisma.booking.findUnique.mockResolvedValue(notAsked);
+    // Senza la richiesta del professionista no: aprirebbe la recensione di un lavoro non fatto (Security Review del 30/11).
+    await expect(service.clientConfirmComplete("client-1", "bk-1", { photoUrls: [] } as never)).rejects.toThrow(/altro giorno/);
+    expect(prisma.booking.update).not.toHaveBeenCalled();
+    const future = { ...notAsked, earlyCompletionAskedAt: new Date() };
     prisma.booking.findUnique.mockResolvedValue(future);
     (prisma as unknown as { professionalProfile: { findUnique: ReturnType<typeof vi.fn> } }).professionalProfile.findUnique.mockResolvedValue({ id: "pro-1", userId: "pro-user-1", onlineLimitRemovedAt: null });
     const confirmDirect = vi.fn();
@@ -163,5 +168,15 @@ describe("prezzo finale sopra il minimo: 48 ore al cliente (13/11)", () => {
     prisma.booking.findUnique.mockResolvedValue({ ...(await prisma.booking.findUnique()), clientConfirmedCompletedAt: new Date("2026-01-10T12:00:00Z") });
     await service.completeWithFinalAmount("pro-user-1", "bk-1", close(250000));
     expect(jobPaymentsService.createOnCompletion).toHaveBeenCalledWith(expect.objectContaining({ waitForClient: true }));
+  });
+});
+
+// Security Review del 30/11 (docs/changelog/2026-12-01-correzioni-security-review.md).
+describe("nota dell'annullamento", () => {
+  it("con un contatto non parte: con il lavoro annullato i contatti non si scambiano più", async () => {
+    const { service, prisma } = buildService(null);
+    prisma.booking.findUnique.mockResolvedValue({ ...(await prisma.booking.findUnique()), recurringJobId: null, recurringJob: null });
+    await expect(service.cancelByProfessional("pro-user-1", "bk-1", { note: "Richiamami al 333 123 4567" } as never)).rejects.toThrow(/togli il numero di telefono dalla nota/);
+    expect(prisma.booking.update).not.toHaveBeenCalled();
   });
 });

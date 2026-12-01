@@ -958,6 +958,8 @@ export const professionalProfileSchema = z.object({
   businessName: z.string().min(2).max(120),
   city: z.string().min(2),
   address: z.string().max(200).optional(),
+  /** Sede aperta al pubblico: indirizzo e posizione esatti nel profilo pubblico (docs/changelog/2026-12-01-correzioni-security-review.md). */
+  publicOffice: z.boolean().optional(),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
   bio: z.string().max(2000).optional(),
