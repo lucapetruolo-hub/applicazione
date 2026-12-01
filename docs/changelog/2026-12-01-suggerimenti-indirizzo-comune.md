@@ -26,3 +26,13 @@ costo in più.
 **Verifica**: prove in `address-suggestions.test.ts` (comune in ogni
 ordine, falsi comuni dentro il nome della via, ricerca fuori zona); provata
 una lista di ~110 vie comuni italiane senza falsi comuni.
+
+## Migliorie approvate da Luca (01/12/2026)
+
+- Profilo del professionista: l'esempio del campo indirizzo non è più di
+  Latina ("Es. Via Roma 5, Bari", come negli altri moduli).
+- Profilo: se l'indirizzo scelto è in un comune diverso dalla città del
+  profilo, una riga lo dice con il pulsante "Usa <comune>". La città non
+  cambia da sola perché decide dove il professionista compare nella
+  ricerca. Nella richiesta di preventivo, nell'account e nei dati fiscali la
+  città si aggiornava già da sola alla scelta dell'indirizzo.
