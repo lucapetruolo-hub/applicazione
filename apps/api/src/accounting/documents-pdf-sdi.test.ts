@@ -81,7 +81,7 @@ describe("PDF dei documenti", () => {
         month: "2026-09",
         monthLabel: "settembre 2026",
         totals: { onlineEurCents: 10000, directEurCents: 0, feesEurCents: 854, payoutsArrivedEurCents: 0, refundsEurCents: 0, disputedEurCents: 0 },
-        rows: [{ jobPaymentId: "j", date: "2026-09-12T10:00:00Z", job: "Idraulico, perdita", client: "Anna", onlineEurCents: 10000, directEurCents: 0, feesEurCents: 854, payoutEurCents: null, payoutNote: "In attesa 91,46 €: arrivano alla conferma del lavoro", refundsEurCents: 0, disputed: false }],
+        rows: [{ jobPaymentId: "j", date: "2026-09-12T10:00:00Z", job: "Idraulico, perdita", jobCode: "L-AB12CD", client: "Anna", onlineEurCents: 10000, directEurCents: 0, feesEurCents: 854, payoutEurCents: null, payoutNote: "In attesa 91,46 €: arrivano alla conferma del lavoro", refundsEurCents: 0, disputed: false }],
         blockedEurCents: 9146,
         blockedMonths: [{ month: "2026-09", eurCents: 9146 }],
         feeInvoice: null,

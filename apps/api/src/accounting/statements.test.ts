@@ -96,8 +96,8 @@ describe("estratto del mese: rimborsi, contestazioni e soldi bloccati", () => {
     expect(row("f15")).toMatchObject({ onlineEurCents: 4000, refundsEurCents: 4000, payoutNote: "Rimborsato al cliente" });
     expect(row("f30")).toMatchObject({ refundsEurCents: 5000, payoutNote: "Contestazione persa: soldi tornati al cliente" });
     const csv = statementCsv(csvRows);
-    expect(csv).toContain("Rimborso al cliente;Idraulico, Lavoro;Ugo;-40,00");
-    expect(csv).toContain("Contestazione in banca persa: soldi tornati al cliente;Idraulico, Lavoro;Lia;-50,00");
+    expect(csv).toContain("Rimborso al cliente;Idraulico, Lavoro;;Ugo;-40,00");
+    expect(csv).toContain("Contestazione in banca persa: soldi tornati al cliente;Idraulico, Lavoro;;Lia;-50,00");
 
     // G-15: la contestazione aperta è scritta e resta fuori da "Pagato online" e dai bloccati.
     expect(row("f22")).toMatchObject({ disputed: true, payoutNote: "Contestato in banca: può tornare al cliente" });

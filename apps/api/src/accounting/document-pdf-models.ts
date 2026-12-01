@@ -196,7 +196,7 @@ export function statementPdfModel(statement: MonthlyStatement, who: string | nul
       ],
       rows: statement.rows.map((row) => ({
         cells: [shortDate(row.date), row.job, amount(row.onlineEurCents), amount(row.directEurCents), amount(row.feesEurCents), row.payoutEurCents !== null ? eur(row.payoutEurCents) : "—"],
-        details: [null, row.client, row.refundsEurCents > 0 ? `Rimborso −${eur(row.refundsEurCents)}` : null, null, null, row.payoutNote || null],
+        details: [null, [row.client, row.jobCode].filter(Boolean).join(" · ") || null, row.refundsEurCents > 0 ? `Rimborso −${eur(row.refundsEurCents)}` : null, null, null, row.payoutNote || null],
       })),
     });
   }

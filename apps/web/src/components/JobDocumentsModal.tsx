@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode, useRef } from "react";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 import { Button, Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
-import { accountingDateLabel, formatEurCents, type JobDocumentsView } from "@professionisti/shared";
+import { accountingDateLabel, formatEurCents, jobCode, type JobDocumentsView } from "@professionisti/shared";
 import { apiClient } from "@/lib/apiClient";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { downloadBlobFile } from "@/components/admin/adminUi";
@@ -86,9 +86,17 @@ export function JobDocumentsModal({
         gap="4"
       >
         <XStack justifyContent="space-between" alignItems="center" gap="3">
-          <Text render="h2" fontFamily="heading" fontSize={22} fontWeight="800" color={brand.inchiostro}>
-            {bookingId ? "Documenti del lavoro" : "Documenti"}
-          </Text>
+          <YStack gap={2} flex={1} minWidth={0}>
+            <Text render="h2" fontFamily="heading" fontSize={22} fontWeight="800" color={brand.inchiostro}>
+              {bookingId ? "Documenti del lavoro" : "Documenti"}
+            </Text>
+            {/* Lo stesso codice di fattura delle trattenute, estratto e preventivo (docs/changelog/2026-12-01-estratto-chiaro.md). */}
+            {bookingId ? (
+              <Text fontSize={14} color={brand.grafite70} fontVariant={["tabular-nums"]}>
+                Codice lavoro {jobCode(bookingId)}
+              </Text>
+            ) : null}
+          </YStack>
           <Text fontSize="5" color={brand.grafite70} cursor="pointer" onPress={onClose} role="button" aria-label="Chiudi">
             ✕
           </Text>

@@ -66,9 +66,9 @@ function invoice(file: string, base: Omit<PlatformInvoiceView, "issuer" | "recip
 
 // Ottobre 2026: tre pagamenti online (7% + IVA ciascuno, arrotondato al centesimo sul lordo).
 const octoberLines: PlatformInvoiceLine[] = [
-  { description: "Trattenuta sull'acconto", detail: "su 40,00 € pagati online il 05/10/2026", group: "Idraulico, perdita sotto il lavello (Anna B.)", taxableEurCents: 280 },
-  { description: "Trattenuta sul saldo", detail: "su 160,00 € pagati online il 09/10/2026", group: "Idraulico, perdita sotto il lavello (Anna B.)", taxableEurCents: 1120 },
-  { description: "Trattenuta sul pagamento", detail: "su 300,00 € pagati online il 21/10/2026", group: "Idraulico, sostituzione rubinetti (Luca V.)", taxableEurCents: 2100 },
+  { description: "Trattenuta sull'acconto", detail: "su 40,00 € pagati online il 05/10/2026", group: "Lavoro L-7B21E0 del 12/10/2026 (Idraulico, perdita sotto il lavello)", taxableEurCents: 280 },
+  { description: "Trattenuta sul saldo", detail: "su 160,00 € pagati online il 09/10/2026", group: "Lavoro L-7B21E0 del 12/10/2026 (Idraulico, perdita sotto il lavello)", taxableEurCents: 1120 },
+  { description: "Trattenuta sul pagamento", detail: "su 300,00 € pagati online il 21/10/2026", group: "Lavoro L-C4D9F3 del 22/10/2026 (Idraulico, sostituzione rubinetti)", taxableEurCents: 2100 },
 ];
 
 const invoices: Invoice[] = [
@@ -79,7 +79,7 @@ const invoices: Invoice[] = [
   ),
   invoice(
     "02-nota-di-credito-trattenute-COM",
-    { number: "COM/2026/0002", source: "JOB_FEES", creditNote: true, periodMonth: "2026-11", issuedAt: "2026-11-30T12:00:00Z", totalEurCents: 342, lines: [{ description: "Trattenuta restituita: acconto rimborsato al cliente", detail: "il 12/11/2026", group: "Idraulico, perdita sotto il lavello (Anna B.)", taxableEurCents: 280 }], relatedNumber: "COM/2026/0001", vatRecoverable: true, onlinePaidEurCents: 0 },
+    { number: "COM/2026/0002", source: "JOB_FEES", creditNote: true, periodMonth: "2026-11", issuedAt: "2026-11-30T12:00:00Z", totalEurCents: 342, lines: [{ description: "Trattenuta restituita: acconto rimborsato al cliente", detail: "il 12/11/2026", group: "Lavoro L-7B21E0 del 12/10/2026 (Idraulico, perdita sotto il lavello)", taxableEurCents: 280 }], relatedNumber: "COM/2026/0001", vatRecoverable: true, onlinePaidEurCents: 0 },
     { xmlType: "TD04", payment: "MP22", related: { number: "COM/2026/0001", date: "2026-10-31" }, causale: ["Nota di credito: trattenuta restituita per un rimborso al cliente."] },
   ),
   invoice(
@@ -109,10 +109,10 @@ const statement: MonthlyStatement = {
   monthLabel: "ottobre 2026",
   totals: { onlineEurCents: 50000, directEurCents: 25000, feesEurCents: 4270, payoutsArrivedEurCents: 15342, refundsEurCents: 0, disputedEurCents: 0 },
   rows: [
-    { jobPaymentId: "a1", date: "2026-10-05T10:00:00Z", job: "Idraulico, perdita sotto il lavello", client: "Anna B.", onlineEurCents: 4000, directEurCents: 0, feesEurCents: 342, payoutEurCents: 3658, payoutNote: null, refundsEurCents: 0, disputed: false },
-    { jobPaymentId: "a2", date: "2026-10-09T10:00:00Z", job: "Idraulico, perdita sotto il lavello", client: "Anna B.", onlineEurCents: 16000, directEurCents: 0, feesEurCents: 1366, payoutEurCents: 11684, payoutNote: null, refundsEurCents: 0, disputed: false },
-    { jobPaymentId: "b1", date: "2026-10-21T10:00:00Z", job: "Idraulico, sostituzione rubinetti", client: "Luca V.", onlineEurCents: 30000, directEurCents: 0, feesEurCents: 2562, payoutEurCents: null, payoutNote: "In attesa 274,38 €: arrivano alla conferma del lavoro", refundsEurCents: 0, disputed: false },
-    { jobPaymentId: "c1", date: "2026-10-28T10:00:00Z", job: "Idraulico, caldaia", client: "Sara M.", onlineEurCents: 0, directEurCents: 25000, feesEurCents: 0, payoutEurCents: null, payoutNote: "", refundsEurCents: 0, disputed: false },
+    { jobPaymentId: "a1", date: "2026-10-05T10:00:00Z", job: "Idraulico, perdita sotto il lavello", jobCode: "L-7B21E0", client: "Anna B.", onlineEurCents: 4000, directEurCents: 0, feesEurCents: 342, payoutEurCents: 3658, payoutNote: null, refundsEurCents: 0, disputed: false },
+    { jobPaymentId: "a2", date: "2026-10-09T10:00:00Z", job: "Idraulico, perdita sotto il lavello", jobCode: "L-7B21E0", client: "Anna B.", onlineEurCents: 16000, directEurCents: 0, feesEurCents: 1366, payoutEurCents: 11684, payoutNote: null, refundsEurCents: 0, disputed: false },
+    { jobPaymentId: "b1", date: "2026-10-21T10:00:00Z", job: "Idraulico, sostituzione rubinetti", jobCode: "L-C4D9F3", client: "Luca V.", onlineEurCents: 30000, directEurCents: 0, feesEurCents: 2562, payoutEurCents: null, payoutNote: "In attesa 274,38 €: arrivano alla conferma del lavoro", refundsEurCents: 0, disputed: false },
+    { jobPaymentId: "c1", date: "2026-10-28T10:00:00Z", job: "Idraulico, caldaia", jobCode: "L-0A5E62", client: "Sara M.", onlineEurCents: 0, directEurCents: 25000, feesEurCents: 0, payoutEurCents: null, payoutNote: "", refundsEurCents: 0, disputed: false },
   ],
   blockedEurCents: 27438,
   blockedMonths: [{ month: "2026-09", eurCents: 10000 }, { month: "2026-10", eurCents: 17438 }],
@@ -222,7 +222,7 @@ const exampleQuote = {
     cancellationNoticeHours: 48,
     fiscalProfile: { stripePayoutsEnabled: true, entityType: "SOLE_PROPRIETOR", chargesVat: true, businessName: null, fiscalFirstName: "Mario", fiscalLastName: "Rossi", vatNumber: "01234567890", registeredCity: "Bologna", registeredProvince: "BO" },
   },
-  booking: { createdAt: new Date("2026-12-02T18:10:00Z") },
+  booking: { id: "3f9a2c1e-0000-4000-8000-000000000001", createdAt: new Date("2026-12-02T18:10:00Z") },
 };
 const exampleDb = {
   quote: { findUnique: async () => exampleQuote },
