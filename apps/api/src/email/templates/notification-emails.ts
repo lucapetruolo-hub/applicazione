@@ -363,6 +363,20 @@ function requestEditedEmail(payload: Payload, ctx: NotificationEmailContext): Em
   };
 }
 
+/** Il cliente accetta l'altra data proposta dal professionista per un appuntamento fissato. */
+const quoteDateConfirmedByClient: Builder = (payload, ctx) => ({
+    kind: "notification",
+    subject: "Il cliente ha accettato la nuova data",
+    greeting: ctx.name,
+    title: "Appuntamento spostato",
+    paragraphs: [
+      `Il cliente ha accettato la data che hai proposto per **${job(ctx)}**: l'appuntamento è spostato.`,
+      ...(typeof payload.cancelNotice === "string" ? [payload.cancelNotice] : []),
+    ],
+    details: changeDetails(ctx, payload, "Prima", "Adesso", false),
+    cta: proRequests("Apri la richiesta"),
+  });
+
 const BUILDERS: Record<string, Builder> = {
   // ── Richieste ──────────────────────────────────────────────────────────
   REQUEST_SLOT_CHANGED: (payload, ctx) => requestEditedEmail(payload, ctx),
@@ -662,6 +676,22 @@ const BUILDERS: Record<string, Builder> = {
     // Appuntamento già fissato: con "Modifica" il professionista propone
     // un'altra data, che il cliente accetta o rifiuta
     // (docs/changelog/2026-10-28-promemoria-whatsapp.md).
+    // "Serve un giorno in più" dall'ultimo giorno del lavoro (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+    if (payload.booked === true && payload.extraDay === true) {
+      return {
+        kind: "notification",
+        tone: "urgent",
+        subject: `${pro(ctx)} chiede un giorno in più`,
+        greeting: ctx.name,
+        title: "Serve un giorno in più",
+        paragraphs: [
+          `**${pro(ctx)}** ha bisogno di un giorno in più per finire **${job(ctx)}**, con lo stesso orario.`,
+          "Se lo accetti il lavoro finisce un giorno dopo. Se lo rifiuti resta com'è: potete parlarne in chat.",
+        ],
+        details: changeDetails(ctx, payload, "Adesso", "Con il giorno in più", true),
+        cta: clientRequests(),
+      };
+    }
     if (payload.booked === true) {
       const reminder = payload.reminder === true;
       return {
@@ -767,18 +797,19 @@ const BUILDERS: Record<string, Builder> = {
   },
   // Il cliente risponde all'altra data proposta dal professionista per un
   // appuntamento fissato (docs/changelog/2026-10-28-promemoria-whatsapp.md).
-  QUOTE_DATE_CONFIRMED_BY_CLIENT: (payload, ctx) => ({
-    kind: "notification",
-    subject: "Il cliente ha accettato la nuova data",
-    greeting: ctx.name,
-    title: "Appuntamento spostato",
-    paragraphs: [
-      `Il cliente ha accettato la data che hai proposto per **${job(ctx)}**: l'appuntamento è spostato.`,
-      ...(typeof payload.cancelNotice === "string" ? [payload.cancelNotice] : []),
-    ],
-    details: changeDetails(ctx, payload, "Prima", "Adesso", false),
-    cta: proRequests("Apri la richiesta"),
-  }),
+  QUOTE_DATE_CONFIRMED_BY_CLIENT: (payload, ctx) =>
+    payload.extraDay === true
+      ? {
+          // "Serve un giorno in più" accettato (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+          kind: "notification",
+          subject: "Il cliente ha accettato il giorno in più",
+          greeting: ctx.name,
+          title: "Un giorno in più",
+          paragraphs: [`Il cliente ha accettato il giorno in più per **${job(ctx)}**: è già in agenda, stesso orario.`],
+          details: changeDetails(ctx, payload, "Prima", "Adesso", false),
+          cta: proRequests("Apri la richiesta"),
+        }
+      : quoteDateConfirmedByClient(payload, ctx),
   QUOTE_DATE_REJECTED_BY_CLIENT: (payload, ctx) => ({
     kind: "notification",
     tone: "urgent",
@@ -835,6 +866,8 @@ const BUILDERS: Record<string, Builder> = {
       title: "Com'è andata?",
       paragraphs: [
         `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**.`,
+        // Lavoro su più giorni finito prima (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+        ...(str(payload.freedDays) ? [`Il lavoro è finito prima del previsto: ${str(payload.freedDays)} non servono più.`] : []),
         "Lascia una recensione: bastano un voto e due righe. Aiuta gli altri clienti a scegliere e il professionista a farsi conoscere.",
       ],
       details: details.length > 0 ? details : undefined,
@@ -2557,6 +2590,20 @@ const BUILDERS: Record<string, Builder> = {
       ],
     };
   },
+  // "No, solo per oggi" in un lavoro su più giorni (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+  JOB_DAY_DONE: (payload, ctx) => {
+    const at = str(payload.nextTime);
+    const online = payload.serviceMode === "ONLINE";
+    return {
+      kind: "notification",
+      subject: `${pro(ctx)} ha finito per oggi`,
+      greeting: ctx.name,
+      title: "Si continua domani",
+      paragraphs: [`**${pro(ctx)}** ha finito per oggi il lavoro per **${job(ctx)}**${at ? `: ${online ? "si continua" : "torna"} domani alle ${at}` : ": si continua domani"}.`],
+      cta: { label: "Apri la richiesta", url: clientJobUrl(payload) },
+      after: ["Se serve, scrivigli in chat dalla richiesta."],
+    };
+  },
   PROFESSIONAL_ON_THE_WAY: (_payload, ctx) => ({
     kind: "notification",
     subject: `${pro(ctx)} sta arrivando`,
@@ -2594,7 +2641,7 @@ const BUILDERS: Record<string, Builder> = {
       greeting: ctx.name,
       title: "Il tuo domani",
       paragraphs: [
-        ...(count > 0 ? items.map((item) => `**${item.time}** · ${[item.name, item.place].filter(Boolean).join(", ")}`) : ["Domani hai lavori in agenda."]),
+        ...(count > 0 ? items.map((item) => `**${item.time}** · ${[item.name, item.place].filter(Boolean).join(", ")}${typeof item.jobDay === "string" ? ` · ${item.jobDay}` : ""}`) : ["Domani hai lavori in agenda."]),
         // Più lavori nella stessa fascia lunga senza ora di arrivo (docs/changelog/2026-11-11-fasce-ampie.md).
         ...(arrivalMissing > 0 ? [`**Dì ai clienti verso che ora passi**: ${arrivalMissing === 1 ? "1 cliente non sa" : `${arrivalMissing} clienti non sanno`} ancora a che ora arrivi: scrivila in Oggi, riceveranno una finestra di un’ora.`] : []),
       ],
@@ -3031,7 +3078,7 @@ export const EMPTY_EMAIL_CONTEXT: NotificationEmailContext = {
   proposedWhen: null,
 };
 
-type SummaryItem = { time: string; name: string | null; place: string | null };
+type SummaryItem = { time: string; name: string | null; place: string | null; jobDay?: string };
 
 function isSummaryItem(value: unknown): value is SummaryItem {
   return !!value && typeof value === "object" && typeof (value as Record<string, unknown>).time === "string";

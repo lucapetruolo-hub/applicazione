@@ -11,11 +11,14 @@ import {
   formatAppointmentTimeRange,
   formatBookingAddress,
   formatJobDays,
+  jobDayOf,
+  jobEndPlusOneDay,
   jobOccurrenceOn,
   navigateUrl,
   wallClockNow,
   wallClockToday,
   type ProfessionalBooking,
+  onTheWaySentToday,
 } from "@professionisti/shared";
 import { agendaPayment } from "@/lib/agendaPayment";
 import { CanceledInfo } from "@/components/CanceledInfo";
@@ -43,6 +46,7 @@ export function AppointmentPanel({
   onComplete,
   onCancel,
   onOnTheWay,
+  onExtraDay,
   onSaveNote,
   onSaveMeetingLink,
   onOpenMessages,
@@ -54,6 +58,8 @@ export function AppointmentPanel({
   onComplete: () => void;
   onCancel: () => void;
   onOnTheWay: () => Promise<void>;
+  /** "Serve un giorno in più" dall'ultimo giorno del lavoro (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
+  onExtraDay?: () => Promise<void>;
   onSaveNote: (note: string) => Promise<void>;
   onSaveMeetingLink: (link: string) => Promise<void>;
   onOpenMessages?: () => void;
@@ -64,6 +70,8 @@ export function AppointmentPanel({
   const [savingNote, setSavingNote] = useState(false);
   const [savingLink, setSavingLink] = useState(false);
   const [sendingOnTheWay, setSendingOnTheWay] = useState(false);
+  const [askingExtraDay, setAskingExtraDay] = useState(false);
+  const [sendingExtraDay, setSendingExtraDay] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
@@ -112,6 +120,13 @@ export function AppointmentPanel({
   }
 
   const jobDays = formatJobDays(booking.scheduledAt, booking.scheduledEndAt);
+  // "Giorno 2 di 4" e, l'ultimo giorno, "Serve un giorno in più" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+  const todayIso = wallClockToday().toISOString().slice(0, 10);
+  const jobDay = booking.status === "CONFIRMED" ? jobDayOf(booking.scheduledAt, booking.scheduledEndAt, todayIso) : null;
+  const lastJobDay = new Date(new Date(booking.scheduledEndAt ?? booking.scheduledAt).getTime() - (booking.scheduledEndAt ? 1 : 0)).toISOString().slice(0, 10);
+  const extraDayPending = booking.dateChange?.extraDay === true;
+  const canAskExtraDay = Boolean(onExtraDay) && booking.status === "CONFIRMED" && !booking.recurring && !!booking.guidedRequestId && lastJobDay === todayIso && !booking.dateChange;
+  const extraDayLabel = formatAppointmentDate(new Date(jobEndPlusOneDay(booking.scheduledAt, booking.scheduledEndAt).getTime() - 1), { weekday: "long", day: "numeric", month: "long" });
   const canceledInfo = booking.status === "CANCELED" ? canceledInfoForProfessional(booking, "Annullato") : null;
 
   return (
@@ -150,7 +165,13 @@ export function AppointmentPanel({
             {jobDays.charAt(0).toUpperCase()}
             {jobDays.slice(1)} · ogni giorno {formatAppointmentTimeRange(booking.scheduledAt, booking.scheduledEndAt)}
           </p>
-        ) : (
+        ) : null}
+        {jobDay ? (
+          <p className="ag-muted" style={{ fontSize: 14, marginTop: 2, fontWeight: 600 }} data-testid="job-day-of">
+            Oggi: giorno {jobDay.day} di {jobDay.total}
+          </p>
+        ) : null}
+        {jobDays ? null : (
           <p style={{ fontSize: 14.5, marginTop: 4, textTransform: "capitalize" }}>
             {formatAppointmentDate(booking.scheduledAt, { weekday: "long", day: "numeric", month: "long" })} · {formatAppointmentTimeRange(booking.scheduledAt, booking.scheduledEndAt)}
           </p>
@@ -175,9 +196,9 @@ export function AppointmentPanel({
               </a>
             ) : null}
             {booking.status === "CONFIRMED" && isToday && !online ? (
-              booking.onTheWayAt ? (
+              onTheWaySentToday(booking.onTheWayAt) ? (
                 <span className="ag-btn sm done" aria-live="polite">
-                  <Check size={16} aria-hidden /> Avvisato alle {formatAppointmentTime(wallClockNow(new Date(booking.onTheWayAt)))}
+                  <Check size={16} aria-hidden /> Avvisato alle {formatAppointmentTime(wallClockNow(new Date(booking.onTheWayAt!)))}
                 </span>
               ) : (
                 <button type="button" className="ag-btn sm" disabled={sendingOnTheWay} onClick={() => run(onOnTheWay, setSendingOnTheWay)}>
@@ -270,6 +291,38 @@ export function AppointmentPanel({
                 </button>
               ) : null}
             </div>
+          </div>
+        ) : null}
+
+        {extraDayPending ? (
+          <div className="ag-sec" data-testid="extra-day-pending">
+            <h3>Giorno in più</h3>
+            <p className="ag-muted" style={{ fontSize: 14 }}>
+              Hai chiesto al cliente di aggiungere {formatAppointmentDate(new Date(new Date(booking.dateChange!.end ?? booking.dateChange!.start).getTime() - 1), { weekday: "long", day: "numeric", month: "long" })}: aspettiamo la sua risposta.
+            </p>
+          </div>
+        ) : canAskExtraDay ? (
+          <div className="ag-sec" data-testid="extra-day">
+            {askingExtraDay ? (
+              <>
+                <h3>Serve un giorno in più?</h3>
+                <p style={{ fontSize: 14, marginBottom: 10 }}>
+                  Chiediamo al cliente di aggiungere <strong>{extraDayLabel}</strong>, con lo stesso orario. Finché non risponde il lavoro resta com&apos;è.
+                </p>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button type="button" className="ag-btn sm primary" disabled={sendingExtraDay} onClick={() => run(async () => { await onExtraDay!(); setAskingExtraDay(false); }, setSendingExtraDay)}>
+                    {sendingExtraDay ? "Invio..." : "Chiedi al cliente"}
+                  </button>
+                  <button type="button" className="ag-btn sm" disabled={sendingExtraDay} onClick={() => setAskingExtraDay(false)}>
+                    Non serve
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button type="button" className="ag-link" onClick={() => setAskingExtraDay(true)}>
+                Serve un giorno in più?
+              </button>
+            )}
           </div>
         ) : null}
 

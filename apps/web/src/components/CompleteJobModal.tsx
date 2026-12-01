@@ -8,7 +8,13 @@ import {
   completionDeviation,
   completionDeviationText,
   formatAppointmentDate,
+  formatAppointmentTime,
   formatEurCents,
+  formatJobDays,
+  jobDayOf,
+  jobDaysText,
+  multiDayDates,
+  wallClockToday,
   formatServicePriceRange,
   ONLINE_APP_FEE_PERCENT,
   onlineFeeWithVatEurCents,
@@ -73,9 +79,22 @@ function parseEuroToCents(value: string): number | null {
 }
 
 /** Riga "Cliente · Mestiere · giorno" in cima alla finestra, uguale da Agenda e da Richieste. */
-export function completeJobSummary(clientName: string | null | undefined, jobName: string | null | undefined, scheduledAt: string): string {
-  const day = formatAppointmentDate(scheduledAt, { weekday: "long", day: "numeric", month: "long" });
+export function completeJobSummary(clientName: string | null | undefined, jobName: string | null | undefined, scheduledAt: string, scheduledEndAt?: string | null, now: Date = new Date()): string {
+  const day = formatAppointmentDate(summaryDay(scheduledAt, scheduledEndAt, now), { weekday: "long", day: "numeric", month: "long" });
   return [clientName || "Cliente", jobName, day].filter(Boolean).join(" · ");
+}
+
+/**
+ * Giorno da scrivere in cima alla finestra: in un lavoro su più giorni quello
+ * di oggi (o l'ultimo, se si chiude dopo), non il primo
+ * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+ */
+function summaryDay(scheduledAt: string, scheduledEndAt: string | null | undefined, now: Date): string {
+  const dates = multiDayDates(scheduledAt, scheduledEndAt);
+  if (dates.length < 2) return scheduledAt;
+  const today = wallClockToday(now).toISOString().slice(0, 10);
+  const day = dates.includes(today) ? today : today > dates.at(-1)! ? dates.at(-1)! : dates[0]!;
+  return day === dates[0] ? scheduledAt : `${day}${scheduledAt.slice(10)}`;
 }
 
 /**
@@ -91,6 +110,8 @@ export function CompleteJobModal({
   jobName,
   jobSummary,
   paidOnline = false,
+  days,
+  onDayDone,
   onClose,
   onComplete,
   uploadPhoto,
@@ -102,12 +123,30 @@ export function CompleteJobModal({
   jobSummary?: string | null;
   /** Lavoro pagato tutto online: si dice quanto arriva tolta la trattenuta (collaudo F-06). */
   paidOnline?: boolean;
+  /**
+   * Date del lavoro: in un giorno prima dell'ultimo di un lavoro su più giorni
+   * si chiede prima se è finito tutto o solo per oggi
+   * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+   */
+  days?: { start: string; end: string | null };
+  /** "No, solo per oggi": avvisa il cliente che si continua domani. */
+  onDayDone?: () => Promise<void>;
   onClose: () => void;
   onComplete: (input: CompleteBookingInput) => Promise<void>;
   /** Upload di una foto/video del lavoro terminato (richiesta esplicita dell'utente), restituisce l'URL. */
   uploadPhoto: (file: File) => Promise<string>;
 }) {
   const { token } = useAuth();
+  // Giorno a metà di un lavoro su più giorni: prima la domanda, poi la cifra.
+  const [today] = useState(() => wallClockToday().toISOString().slice(0, 10));
+  const jobDay = days ? jobDayOf(days.start, days.end, today) : null;
+  const midJob = jobDay && !jobDay.isLast ? jobDay : null;
+  const [step, setStep] = useState<"ask" | "form" | "dayDone">(midJob && onDayDone ? "ask" : "form");
+  const [dayDoneBusy, setDayDoneBusy] = useState(false);
+  const [dayDoneError, setDayDoneError] = useState<string | null>(null);
+  const nextTime = days ? formatAppointmentTime(days.start) : null;
+  const freedDays = midJob ? jobDaysText(midJob.daysAfter) : null;
+  const jobDaysLine = days ? formatJobDays(days.start, days.end) : null;
   const [quotedRows, setQuotedRows] = useState<QuotedRow[]>(
     quotedItems.length > 0
       ? quotedItems.map((item) => ({
@@ -285,6 +324,22 @@ export function CompleteJobModal({
     }
   }
 
+  async function handleDayDone() {
+    if (!onDayDone) return;
+    setDayDoneError(null);
+    setDayDoneBusy(true);
+    try {
+      await onDayDone();
+      setStep("dayDone");
+    } catch (err) {
+      setDayDoneError(err instanceof Error ? err.message : "Non è andata, riprova.");
+    } finally {
+      setDayDoneBusy(false);
+    }
+  }
+
+  const capitalized = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
   return (
     <div
       role="presentation"
@@ -312,7 +367,7 @@ export function CompleteJobModal({
       <YStack
         ref={dialogRef as never} role="dialog"
         aria-modal
-        aria-label="Segnala lavoro terminato"
+        aria-label={step === "ask" ? "Hai finito tutto il lavoro?" : step === "dayDone" ? "A domani" : "Segnala lavoro terminato"}
         width="100%"
         maxWidth={520}
         backgroundColor={brand.calce}
@@ -323,6 +378,69 @@ export function CompleteJobModal({
         gap="4"
         marginVertical="6"
       >
+        {step === "ask" && midJob ? (
+          // Giorno a metà di un lavoro su più giorni: finito tutto o solo per oggi?
+          // (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md)
+          <>
+            <YStack gap="1">
+              <Text fontFamily="heading" fontWeight="800" fontSize="6" color={brand.grafite}>
+                Hai finito tutto il lavoro?
+              </Text>
+              {jobSummary ? (
+                <Text fontSize={16} fontWeight="600" color={brand.grafite}>
+                  {jobSummary}
+                </Text>
+              ) : null}
+              <Text fontSize={16} color={brand.grafite70} data-testid="complete-job-day">
+                {jobDaysLine ? `${capitalized(jobDaysLine)}: oggi è il giorno ${midJob.day} di ${midJob.total}.` : `Oggi è il giorno ${midJob.day} di ${midJob.total}.`}
+              </Text>
+            </YStack>
+            <YStack gap="3">
+              <YStack gap="1">
+                <Button variant="primary" size="3" height={48} onPress={() => setStep("form")} disabled={dayDoneBusy}>
+                  Sì, è tutto finito
+                </Button>
+                <Text fontSize={13} color={brand.grafite70}>
+                  Scrivi quanto ti paga il cliente. {capitalized(freedDays ?? "")} si liberano in agenda e lo diciamo al cliente.
+                </Text>
+              </YStack>
+              <YStack gap="1">
+                <Button variant="secondary" size="3" height={48} onPress={() => void handleDayDone()} disabled={dayDoneBusy}>
+                  No, solo per oggi
+                  {dayDoneBusy ? <ButtonWaitBar label="Un attimo…" /> : null}
+                </Button>
+                <Text fontSize={13} color={brand.grafite70}>
+                  Il lavoro resta com&apos;è. Diciamo al cliente che domani si continua{nextTime ? ` alle ${nextTime}` : ""}.
+                </Text>
+              </YStack>
+            </YStack>
+            {dayDoneError ? (
+              <div role="alert">
+                <Text color={brand.urgenza} fontSize={16}>
+                  {dayDoneError}
+                </Text>
+              </div>
+            ) : null}
+            <Button variant="ghost" size="3" height={44} alignSelf="flex-start" onPress={onClose} disabled={dayDoneBusy}>
+              Annulla
+            </Button>
+          </>
+        ) : step === "dayDone" ? (
+          <>
+            <YStack gap="1" role="status">
+              <Text fontFamily="heading" fontWeight="800" fontSize="6" color={brand.grafite}>
+                A domani
+              </Text>
+              <Text fontSize={16} color={brand.grafite70}>
+                Abbiamo avvisato il cliente: domani si continua{nextTime ? ` alle ${nextTime}` : ""}. Il lavoro resta in agenda fino all&apos;ultimo giorno.
+              </Text>
+            </YStack>
+            <Button variant="primary" size="3" height={44} alignSelf="flex-start" onPress={onClose}>
+              Chiudi
+            </Button>
+          </>
+        ) : (
+        <>
         {/* Di quale lavoro si tratta e cosa succede dopo: prima la finestra
             diceva solo "Scrivi l'importo finale di ogni voce"
             (docs/changelog/2026-11-30-lavoro-terminato-chiaro.md). */}
@@ -338,6 +456,11 @@ export function CompleteJobModal({
           <Text fontSize={16} color={brand.grafite70}>
             Scrivi quanto ti paga il cliente per ogni voce. Dopo gli chiediamo una recensione.
           </Text>
+          {freedDays ? (
+            <Text fontSize={13} color={brand.grafite70} data-testid="complete-freed-days">
+              Il lavoro finisce oggi: {freedDays} si liberano in agenda.
+            </Text>
+          ) : null}
         </YStack>
 
         <YStack gap="3">
@@ -630,6 +753,8 @@ export function CompleteJobModal({
             Annulla
           </Button>
         </XStack>
+        </>
+        )}
       </YStack>
     </div>
   );

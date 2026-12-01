@@ -1,0 +1,158 @@
+import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@professionisti/database";
+import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, wallDay } from "../fixtures/preventivi";
+
+/**
+ * "Lavoro terminato" in un lavoro su più giorni
+ * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md): nei giorni prima
+ * dell'ultimo si chiede se è finito tutto o solo per oggi; "No, solo per oggi"
+ * avvisa il cliente, "Sì" libera i giorni dopo. Il cliente conferma solo
+ * dall'ultimo giorno. L'ultimo giorno il professionista può chiedere un giorno in più.
+ */
+const prisma = new PrismaClient();
+
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name !== "telefono-italia", "Basta un progetto: telefono e computer si provano qui dentro.");
+});
+
+test.afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+/** Lavoro di 4 giorni: da `firstDay` (giorni da oggi) per 4 giorni, 08:00-17:00. */
+async function multiDayJob(name: string, description: string, firstDay: number) {
+  const pro = await createProfessional(prisma, name);
+  const client = await createClient(prisma);
+  const { quotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallDay(5, "08:00"), end: wallDay(8, "17:00"), description });
+  expect((await acceptQuote(client.id, quotes[0]!.id)).status).toBe(201);
+  const accepted = await prisma.booking.findFirstOrThrow({ where: { quoteId: quotes[0]!.id } });
+  const booking = await prisma.booking.update({
+    where: { id: accepted.id },
+    data: { scheduledAt: wallDay(firstDay, "08:00"), scheduledEndAt: wallDay(firstDay + 3, "17:00") },
+  });
+  await prisma.quote.update({ where: { id: quotes[0]!.id }, data: { estimatedStartDate: booking.scheduledAt, estimatedEndDate: booking.scheduledEndAt } });
+  const owner = await prisma.professionalProfile.findUniqueOrThrow({ where: { id: pro.id } });
+  return { owner, client, booking };
+}
+
+for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
+  test(`giorno a metà: prima la domanda, "solo per oggi" avvisa il cliente, "tutto finito" libera i giorni dopo (${device})`, async ({ browser }) => {
+    // Iniziato ieri: oggi è il giorno 2 di 4.
+    const { owner, client, booking } = await multiDayJob(`Piu Giorni ${device}`, `Tinteggiatura di casa (${device}).`, -1);
+
+    // "Sto arrivando" premuto ieri: oggi il pulsante torna e avvisa di nuovo.
+    await prisma.booking.update({ where: { id: booking.id }, data: { onTheWayAt: new Date(Date.now() - 24 * 60 * 60 * 1000) } });
+
+    const page = await pageAsClient(browser, owner.userId, size);
+    await page.goto(`/dashboard/agenda?booking=${booking.id}`);
+    await expect(page.getByTestId("job-day-of")).toHaveText("Oggi: giorno 2 di 4");
+    const sheet = page.getByRole("dialog", { name: /^Appuntamento con/ });
+    await sheet.getByRole("button", { name: "Sto arrivando" }).click();
+    await expect(sheet.getByText(/Avvisato alle/)).toBeVisible();
+    expect(await prisma.notification.count({ where: { userId: client.id, type: "PROFESSIONAL_ON_THE_WAY" } })).toBe(1);
+    await page.waitForTimeout(600); // finestre e schede finiscono di comparire
+    await page.screenshot({ path: `test-results/piu-giorni-scheda-${device}.png` });
+    await page.getByRole("button", { name: "Lavoro terminato" }).click();
+    await expect(page.getByRole("dialog", { name: "Hai finito tutto il lavoro?" })).toBeVisible();
+    await expect(page.getByTestId("complete-job-day")).toContainText("oggi è il giorno 2 di 4");
+    await page.waitForTimeout(600); // finestre e schede finiscono di comparire
+    await page.screenshot({ path: `test-results/piu-giorni-domanda-${device}.png` });
+    await page.getByRole("button", { name: "No, solo per oggi" }).click();
+    await expect(page.getByText("A domani")).toBeVisible();
+    await page.waitForTimeout(600); // finestre e schede finiscono di comparire
+    await page.screenshot({ path: `test-results/piu-giorni-a-domani-${device}.png` });
+    await page.getByRole("button", { name: "Chiudi" }).click();
+    await expect.poll(async () => (await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).dayDoneAt).not.toBeNull();
+    expect(await prisma.notification.count({ where: { userId: client.id, type: "JOB_DAY_DONE" } })).toBe(1);
+    expect((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe("CONFIRMED");
+
+    // Il cliente vede il lavoro in corso e non può ancora confermarlo.
+    const clientPage = await pageAsClient(browser, client.id, size);
+    await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
+    await expect(clientPage.getByTestId("client-mid-job")).toContainText("giorno 2 di 4");
+    await expect(clientPage.getByRole("button", { name: "Lavoro terminato" })).toHaveCount(0);
+    await clientPage.getByTestId("client-mid-job").scrollIntoViewIfNeeded();
+    await clientPage.waitForTimeout(600); // finestre e schede finiscono di comparire
+    await clientPage.screenshot({ path: `test-results/piu-giorni-cliente-in-corso-${device}.png` });
+    await clientPage.context().close();
+
+    // Poi finisce tutto oggi: la fine passa a oggi.
+    await page.getByRole("button", { name: "Lavoro terminato" }).click();
+    await page.getByRole("button", { name: "Sì, è tutto finito" }).click();
+    await expect(page.getByTestId("complete-freed-days")).toBeVisible();
+    // In cima il giorno di oggi, non il primo giorno del lavoro.
+    const today = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(wallDay(0, "08:00"));
+    await expect(page.getByRole("dialog").getByText(today, { exact: false }).first()).toBeVisible();
+    await page.waitForTimeout(600); // finestre e schede finiscono di comparire
+    await page.screenshot({ path: `test-results/piu-giorni-cifra-${device}.png` });
+    // Cifre dentro il preventivo: niente motivo da scrivere.
+    const items = await prisma.quoteItem.findMany({ where: { quoteId: booking.quoteId! }, orderBy: { position: "asc" } });
+    for (const item of items) {
+      const box = page.getByLabel(`Importo di ${item.name} in euro`);
+      if ((await box.inputValue()) === "") await box.fill(String((item.priceMinEurCents ?? 10000) / 100));
+    }
+    await page.getByRole("button", { name: /^Conferma/ }).click();
+    await expect.poll(async () => (await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe("COMPLETED");
+    const closed = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+    expect(closed.scheduledEndAt?.toISOString()).toBe(wallDay(0, "17:00").toISOString());
+    expect(closed.scheduledAt.toISOString()).toBe(booking.scheduledAt.toISOString());
+    const completed = await prisma.notification.findFirstOrThrow({ where: { userId: client.id, type: "JOB_COMPLETED" } });
+    expect(completed.payload).toMatchObject({ freedDays: expect.stringContaining("giorni") });
+    await page.context().close();
+  });
+
+  test(`ultimo giorno: niente domanda e "Serve un giorno in più" che il cliente accetta (${device})`, async ({ browser }) => {
+    // Iniziato 3 giorni fa: oggi è l'ultimo giorno.
+    const { owner, client, booking } = await multiDayJob(`Giorno Piu ${device}`, `Pavimento del soggiorno (${device}).`, -3);
+
+    const page = await pageAsClient(browser, owner.userId, size);
+    await page.goto(`/dashboard/agenda?booking=${booking.id}`);
+    await expect(page.getByTestId("job-day-of")).toHaveText("Oggi: giorno 4 di 4");
+    await page.getByRole("button", { name: "Serve un giorno in più?" }).click();
+    await expect(page.getByRole("button", { name: "Chiedi al cliente" })).toBeVisible();
+    await page.getByTestId("extra-day").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600); // finestre e schede finiscono di comparire
+    await page.screenshot({ path: `test-results/giorno-in-piu-chiedi-${device}.png` });
+    await page.getByRole("button", { name: "Chiedi al cliente" }).click();
+    await expect(page.getByTestId("extra-day-pending")).toBeVisible();
+    await page.getByTestId("extra-day-pending").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600); // finestre e schede finiscono di comparire
+    await page.screenshot({ path: `test-results/giorno-in-piu-in-attesa-${device}.png` });
+    // L'ultimo giorno "Lavoro terminato" apre subito la cifra.
+    await page.getByRole("button", { name: "Lavoro terminato" }).click();
+    await expect(page.getByRole("dialog", { name: "Segnala lavoro terminato" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.context().close();
+
+    const clientPage = await pageAsClient(browser, client.id, size);
+    await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
+    await expect(clientPage.getByText("Il professionista chiede un giorno in più")).toBeVisible();
+    await expect(clientPage.getByRole("button", { name: "Proponi un'altra data" })).toHaveCount(0);
+    await clientPage.getByText("Il professionista chiede un giorno in più").scrollIntoViewIfNeeded();
+    await clientPage.waitForTimeout(600); // finestre e schede finiscono di comparire
+    await clientPage.screenshot({ path: `test-results/giorno-in-piu-cliente-${device}.png` });
+    await clientPage.getByRole("button", { name: "Accetta il giorno in più" }).click();
+    await expect
+      .poll(async () => (await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).scheduledEndAt?.toISOString())
+      .toBe(wallDay(1, "17:00").toISOString());
+    const row = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+    expect(row.scheduledAt.toISOString()).toBe(booking.scheduledAt.toISOString());
+    expect(row.rescheduleRequestedAt).toBeNull();
+    await clientPage.context().close();
+  });
+
+  test(`ultimo giorno, cliente: "Lavoro in corso · giorno 4 di 4" (${device})`, async ({ browser }) => {
+    const { client, booking } = await multiDayJob(`Ultimo Giorno ${device}`, `Cucina da montare (${device}).`, -3);
+    // Fine a tarda sera, così oggi il lavoro è ancora in corso a qualunque ora parta la prova.
+    await prisma.booking.update({ where: { id: booking.id }, data: { scheduledAt: wallDay(-3, "00:01"), scheduledEndAt: wallDay(0, "23:59") } });
+    const clientPage = await pageAsClient(browser, client.id, size);
+    await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
+    const title = clientPage.getByText("Lavoro in corso · giorno 4 di 4");
+    await expect(title).toBeVisible();
+    await expect(clientPage.getByTestId("client-mid-job")).toHaveCount(0);
+    await title.scrollIntoViewIfNeeded();
+    await clientPage.waitForTimeout(600); // finestre e schede finiscono di comparire
+    await clientPage.screenshot({ path: `test-results/piu-giorni-cliente-ultimo-${device}.png` });
+    await clientPage.context().close();
+  });
+}

@@ -99,6 +99,16 @@ export type AppointmentMoment =
   | { kind: "inProgress" }
   | { kind: "over" };
 
+/**
+ * "Sto arrivando" già premuto oggi: in un lavoro su più giorni l'avviso vale
+ * per un giorno solo, e il giorno dopo il pulsante torna
+ * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+ */
+export function onTheWaySentToday(onTheWayAt: DateLike | null | undefined, now: Date = new Date()): boolean {
+  if (!onTheWayAt) return false;
+  return wallClockNow(toDate(onTheWayAt)).toISOString().slice(0, 10) === wallClockToday(now).toISOString().slice(0, 10);
+}
+
 /** Per quanto resta in cima "sta arrivando" dopo l'avviso. */
 const ON_THE_WAY_MS = 3 * 60 * 60 * 1000;
 

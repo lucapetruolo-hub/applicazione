@@ -1313,10 +1313,10 @@ export function RequestCard({
           {myBookedDateChange && dateChangeBooking ? (
             <ScheduleChangeBox
               marginTop="3"
-              title="Hai proposto un'altra data: in attesa del cliente"
-              beforeLabel="Appuntamento di adesso"
+              title={myBookedDateChange.extraDay ? "Hai chiesto un giorno in più: in attesa del cliente" : "Hai proposto un'altra data: in attesa del cliente"}
+              beforeLabel={myBookedDateChange.extraDay ? "Adesso" : "Appuntamento di adesso"}
               beforeText={formatSlotRange(dateChangeBooking.scheduledAt, dateChangeBooking.scheduledEndAt)}
-              afterLabel="Nuova data proposta"
+              afterLabel={myBookedDateChange.extraDay ? "Con il giorno in più" : "Nuova data proposta"}
               afterText={formatSlotRange(myBookedDateChange.start, myBookedDateChange.end)}
               note={myBookedDateChange.note}
             />
@@ -2531,8 +2531,12 @@ export function RequestCard({
         <CompleteJobModal
           quotedItems={booking.items}
           jobName={gr.categoryLabel}
-          jobSummary={completeJobSummary(clientName, gr.categoryLabel, booking.scheduledAt)}
+          jobSummary={completeJobSummary(clientName, gr.categoryLabel, booking.scheduledAt, booking.scheduledEndAt)}
           paidOnline={booking.payment?.method === "ONLINE" && !booking.payment.balanceDirect}
+          days={{ start: booking.scheduledAt, end: booking.scheduledEndAt }}
+          onDayDone={async () => {
+            await apiClient.markBookingDayDone(token, booking.id);
+          }}
           onClose={() => setShowCompleteModal(false)}
           onComplete={handleComplete}
           uploadPhoto={(file) => apiClient.uploadBookingCompletionPhoto(token, file).then((r) => r.imageUrl)}

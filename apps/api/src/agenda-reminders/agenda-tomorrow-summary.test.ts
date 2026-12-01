@@ -32,6 +32,25 @@ describe("tomorrowSummaryItems", () => {
       { time: "15:00", name: "Anna", place: "online" },
     ]);
   });
+
+  it("in un lavoro su più giorni scrive che giorno è (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md)", () => {
+    const items = tomorrowSummaryItems(
+      [
+        {
+          scheduledAt: new Date("2026-12-06T08:00:00.000Z"),
+          scheduledEndAt: new Date("2026-12-06T17:00:00.000Z"),
+          jobDay: "giorno 3 di 4",
+          city: "Roma",
+          serviceMode: "HOME",
+          recipientName: null,
+          recipientSurname: null,
+          client: { name: "Sara", surname: "Bianchi" },
+        },
+      ],
+      [],
+    );
+    expect(items).toEqual([{ time: "08:00–17:00", name: "Sara Bianchi", place: "Roma", jobDay: "giorno 3 di 4" }]);
+  });
 });
 
 describe("sameBandWithoutArrival (docs/changelog/2026-11-11-fasce-ampie.md)", () => {

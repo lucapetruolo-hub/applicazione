@@ -60,6 +60,14 @@ export class QuotesController {
     return this.quotesService.counterProposeDate(req.user.userId, id, body);
   }
 
+  /** "Serve un giorno in più" dal giorno del lavoro: proposta al cliente sul percorso di "Proponi un'altra data" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post("bookings/:bookingId/extra-day")
+  proposeExtraDay(@Req() req: AuthenticatedRequest, @Param("bookingId") bookingId: string) {
+    return this.quotesService.proposeExtraDay(req.user.userId, bookingId);
+  }
+
   /** Il cliente rifiuta interamente un preventivo ricevuto, con una nota facoltativa per il professionista. */
   @UseGuards(JwtAuthGuard)
   @Post(":id/reject")

@@ -108,6 +108,7 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   AWAY_SUGGESTED: { icon: "📅", message: "Hai richieste ancora senza risposta: se hai poco tempo puoi metterti in pausa dall'agenda." },
   // Agenda (§288).
   PROFESSIONAL_ON_THE_WAY: { icon: "🚐", message: "Il professionista sta arrivando." },
+  JOB_DAY_DONE: { icon: "🌙", message: "Il professionista ha finito per oggi: si continua domani." },
   BOOKING_ARRIVAL_TIME: { icon: "🕙", message: "Il professionista ti ha detto verso che ora arriva: guarda l'appuntamento." },
   AGENDA_TOMORROW_SUMMARY: { icon: "📅", message: "Ecco i tuoi lavori di domani." },
   TAX_ID_INVALID: { icon: "⚠️", message: "Non riusciamo a verificare il codice fiscale o la partita IVA: controllali nei dati fiscali." },
@@ -344,6 +345,14 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   if (type === "JOB_BALANCE_AUTO_CHARGED" && typeof data.amountEurCents === "number") {
     return { icon: "💳", message: `Il lavoro è chiuso${jobSuffix}: abbiamo addebitato il saldo di ${formatEur(data.amountEurCents)} sulla carta dell'acconto.` };
   }
+  // "No, solo per oggi" in un lavoro su più giorni (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+  if (type === "JOB_DAY_DONE" && text(data.nextTime)) {
+    return { icon: "🌙", message: `${who ?? "Il professionista"} ha finito per oggi${jobSuffix}: ${data.serviceMode === "ONLINE" ? "si continua" : "torna"} domani alle ${text(data.nextTime)}.` };
+  }
+  // Lavoro su più giorni finito prima: i giorni dopo non servono più.
+  if (type === "JOB_COMPLETED" && text(data.freedDays) && !(typeof data.changeReason === "string" && data.changeReason.trim())) {
+    return { icon: "✅", message: `${who ?? "Il professionista"} ha segnato il lavoro come terminato${jobSuffix}, prima del previsto: ${text(data.freedDays)} non servono più.` };
+  }
   if (type === "JOB_COMPLETED" && typeof data.finalAmountEurCents === "number" && !(typeof data.changeReason === "string" && data.changeReason.trim())) {
     return { icon: "✅", message: `${who ?? "Il professionista"} ha segnato il lavoro come terminato${jobSuffix}: importo finale ${formatEur(data.finalAmountEurCents)}.` };
   }
@@ -386,6 +395,13 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   // Altra data per un appuntamento già fissato: proposta con "Modifica" o promemoria dopo 12 ore.
   if (data.booked === true && data.reminder === true && type === "QUOTE_DATE_PROPOSED") {
     return { icon: "⏰", message: `Il cliente aspetta la tua risposta sulla nuova data${newSlot ? ` (${newSlot})` : ""}.` };
+  }
+  // "Serve un giorno in più" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+  if (data.booked === true && data.extraDay === true && type === "QUOTE_DATE_CHANGED") {
+    return { icon: "🗓️", message: `Il professionista chiede un giorno in più per finire il lavoro${newSlot ? `: ${newSlot}` : ""}. Rispondi dalla richiesta.` };
+  }
+  if (data.extraDay === true && type === "QUOTE_DATE_CONFIRMED_BY_CLIENT") {
+    return { icon: "✅", message: `Il cliente ha accettato il giorno in più: è già in agenda${newSlot ? ` (${newSlot})` : ""}.` };
   }
   if (data.booked === true && type === "QUOTE_DATE_CHANGED") {
     return {

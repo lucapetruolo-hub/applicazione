@@ -2525,6 +2525,20 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
         headers: { Authorization: `Bearer ${token}` },
       }),
 
+    /** "No, solo per oggi" in un lavoro su più giorni: il cliente sa che si continua domani (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
+    markBookingDayDone: (token: string, bookingId: string) =>
+      request<{ bookingId: string; dayDoneAt: string; nextDay: string; nextTime: string }>(`/bookings/${bookingId}/day-done`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+
+    /** "Serve un giorno in più" dall'ultimo giorno del lavoro: il cliente accetta o rifiuta (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
+    proposeExtraDay: (token: string, bookingId: string) =>
+      request<{ bookingId: string; end: string }>(`/quotes/bookings/${bookingId}/extra-day`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+
     // Ora indicativa di arrivo dei lavori di domani, da "Oggi" (docs/changelog/2026-11-11-fasce-ampie.md).
     updateBookingArrivalTime: (token: string, bookingId: string, arrivalTime: string | null) =>
       request<{ bookingId: string; arrivalTime: string | null }>(`/bookings/${bookingId}/arrival-time`, {
