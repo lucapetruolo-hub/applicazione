@@ -1,4 +1,4 @@
-import { asScheduleChange, formatAppointmentDate, formatEur, formatAppointmentTimeRange, jobPlaceLabel, scheduleChangeAlternative, scheduleChangeObject } from "@professionisti/shared";
+import { asScheduleChange, requestEditPartsText, requestSlotText, type RequestEditPart, formatAppointmentDate, formatEur, formatAppointmentTimeRange, jobPlaceLabel, scheduleChangeAlternative, scheduleChangeObject } from "@professionisti/shared";
 
 /**
  * Testo simpatico per il popup "toast" quando arriva una nuova notifica
@@ -27,6 +27,8 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   QUOTE_REJECTED: { icon: "😕", message: "Il cliente ha rifiutato il tuo preventivo." },
   QUOTE_NOT_CHOSEN: { icon: "🙁", message: "Il cliente ha scelto un altro professionista." },
   REQUEST_WITHDRAWN: { icon: "↩️", message: "Il cliente ha ritirato una richiesta: non gli serve più." },
+  REQUEST_SLOT_CHANGED: { icon: "🗓️", message: "Il cliente ha cambiato l'orario di una richiesta." },
+  REQUEST_EDITED: { icon: "📝", message: "Il cliente ha modificato una richiesta." },
   // Richiesta tenuta da parte da "Lavori cercati", arrivata con il profilo visibile (docs/changelog/2026-11-17-bacheca-rispondi.md).
   BOARD_CLAIM_ARRIVED: { icon: "📌", message: "La richiesta che avevi scelto in Lavori cercati è nel tuo elenco: manda il preventivo." },
   // Richiesta nuova in "Lavori cercati" a cui può rispondere (docs/changelog/2026-11-19-lavori-cercati-in-oggi.md).
@@ -243,6 +245,19 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
   const job = text(data.jobLabel) ?? text(data.category);
   const jobSuffix = job ? ` · ${job}` : "";
+  // Cambi del cliente prima del preventivo, con l'orario nuovo
+  // (docs/changelog/2026-12-01-cambiare-orario-richiesta.md).
+  if (type === "REQUEST_SLOT_CHANGED" || type === "REQUEST_EDITED") {
+    const parts = Array.isArray(data.parts) ? (data.parts.filter((part) => part === "description" || part === "photos" || part === "address") as RequestEditPart[]) : [];
+    const others = requestEditPartsText(parts);
+    // Il lavoro può finire già con un punto: mai due punti di fila.
+    const end = (sentence: string) => `${sentence.replace(/[.!?…\s]+$/u, "")}.`;
+    if (type === "REQUEST_EDITED") return { icon: "📝", message: end(`Il cliente ha cambiato ${others || "i dettagli"} della richiesta${jobSuffix}`) };
+    const to = data.to && typeof data.to === "object" ? (data.to as { date?: unknown; timeSlot?: unknown }) : null;
+    const toText = to && text(to.date) && text(to.timeSlot) ? requestSlotText(text(to.date)!, text(to.timeSlot)!) : null;
+    const slot = toText ? `Il cliente ha cambiato l'orario: ora chiede ${toText}` : "Il cliente ha tolto l'orario scelto: ora nessuna preferenza";
+    return { icon: "🗓️", message: `${end(`${slot}${jobSuffix}`)}${others ? ` Ha cambiato anche ${others}.` : ""}` };
+  }
   if (type === "NEW_QUOTE") {
     const from = text(data.businessName);
     const base = from ? `Nuovo preventivo da ${from}` : "Hai ricevuto un nuovo preventivo";

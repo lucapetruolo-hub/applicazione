@@ -3,7 +3,7 @@ import { GeocodingService } from "../geocoding/geocoding.service";
 import { CronExpression } from "@nestjs/schedule";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient, type ProfessionalProfile } from "@professionisti/database";
-import { DUPLICATE_REQUEST_CODE, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput } from "@professionisti/shared";
+import { DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summary";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
@@ -1077,33 +1077,122 @@ export class GuidedRequestsService {
         city: newCity,
       });
     }
-    const updated = await this.prisma.guidedRequest.update({
-      where: { id: request.id },
-      data: {
-        description: input.description,
-        city: input.city?.trim() ?? "",
-        address: input.address?.trim() || null,
-        ...(input.recipientName !== undefined ? { recipientName: input.recipientName.trim() || null } : {}),
-        ...(input.recipientSurname !== undefined ? { recipientSurname: input.recipientSurname.trim() || null } : {}),
-        ...(input.recipientPhone !== undefined ? { recipientPhone: input.recipientPhone.trim() || null } : {}),
-        ...(input.houseNumber !== undefined ? { houseNumber: input.houseNumber.trim() || null } : {}),
-        ...(input.addressExtra !== undefined ? { addressExtra: input.addressExtra.trim() || null } : {}),
-        ...(input.postalCode !== undefined ? { postalCode: input.postalCode.trim() || null } : {}),
-        ...(input.province !== undefined ? { province: input.province.trim() || null } : {}),
-        ...(input.photoUrls !== undefined ? { photoUrls: input.photoUrls } : {}),
-        ...(input.serviceMode !== undefined ? { serviceMode: input.serviceMode } : {}),
-      },
-    });
+    // Data e orario dall'agenda, cambiabili finché non arriva il preventivo
+    // (docs/changelog/2026-12-01-cambiare-orario-richiesta.md, scelta di
+    // Luca): stessi controlli dell'invio (fascia vera, non passata, ancora
+    // libera nella modalità della richiesta). Assenti = invariati.
+    const oldDate = request.preferredDate ? request.preferredDate.toISOString().slice(0, 10) : null;
+    const oldSlot = oldDate && request.preferredTimeSlot ? { date: oldDate, timeSlot: request.preferredTimeSlot } : null;
+    const newSlot =
+      input.preferredDate === undefined || input.preferredTimeSlot === undefined
+        ? oldSlot
+        : input.preferredDate && input.preferredTimeSlot
+          ? { date: input.preferredDate, timeSlot: input.preferredTimeSlot }
+          : null;
+    const slotChanged = (oldSlot?.date ?? null) !== (newSlot?.date ?? null) || (oldSlot?.timeSlot ?? null) !== (newSlot?.timeSlot ?? null);
+    let resolvedSlot: { date: Date; maxBookings: number } | null = null;
+    if (slotChanged && newSlot) {
+      if (!request.professionalProfileId) {
+        throw new BadRequestException("Una fascia oraria preferita richiede un professionista specifico.");
+      }
+      resolvedSlot = await this.resolveGenericSlot(request.professionalProfileId, newSlot.date, newSlot.timeSlot, request.serviceMode ?? "HOME");
+    }
 
-    // Cronologia (richiesta esplicita dell'utente): a tutti i thread già
-    // aperti su questa richiesta (quoteCount === 0 sopra garantisce che
-    // nessuno abbia ancora risposto, ma può comunque averla già ricevuta).
-    const leads = await this.prisma.lead.findMany({ where: { guidedRequestId: request.id }, select: { professionalProfileId: true } });
-    await Promise.all(
-      leads.map((lead) =>
-        this.timelineService.log(request.id, lead.professionalProfileId, "CLIENT", "Il cliente ha modificato i dettagli della richiesta."),
-      ),
-    );
+    const newPhotos = input.photoUrls ?? request.photoUrls;
+    const parts: RequestEditPart[] = [];
+    if (input.description.trim() !== request.description.trim()) parts.push("description");
+    if (newPhotos.join("\n") !== request.photoUrls.join("\n")) parts.push("photos");
+    const sameText = (next: string | undefined, prev: string | null) => (next === undefined ? true : (next.trim() || null) === (prev ?? null));
+    if (
+      newCity !== request.city ||
+      newAddress !== request.address ||
+      !sameText(input.houseNumber, request.houseNumber) ||
+      !sameText(input.postalCode, request.postalCode) ||
+      !sameText(input.addressExtra, request.addressExtra)
+    ) {
+      parts.push("address");
+    }
+
+    const data: Prisma.GuidedRequestUpdateInput = {
+      description: input.description,
+      city: newCity,
+      address: newAddress,
+      ...(input.recipientName !== undefined ? { recipientName: input.recipientName.trim() || null } : {}),
+      ...(input.recipientSurname !== undefined ? { recipientSurname: input.recipientSurname.trim() || null } : {}),
+      ...(input.recipientPhone !== undefined ? { recipientPhone: input.recipientPhone.trim() || null } : {}),
+      ...(input.houseNumber !== undefined ? { houseNumber: input.houseNumber.trim() || null } : {}),
+      ...(input.addressExtra !== undefined ? { addressExtra: input.addressExtra.trim() || null } : {}),
+      ...(input.postalCode !== undefined ? { postalCode: input.postalCode.trim() || null } : {}),
+      ...(input.province !== undefined ? { province: input.province.trim() || null } : {}),
+      ...(input.photoUrls !== undefined ? { photoUrls: input.photoUrls } : {}),
+      ...(input.serviceMode !== undefined ? { serviceMode: input.serviceMode } : {}),
+      ...(slotChanged
+        ? {
+            preferredDate: resolvedSlot?.date ?? null,
+            preferredTimeSlot: newSlot?.timeSlot ?? null,
+            // "Quando ti serve?" segue il giorno scelto, come nel modulo; l'urgente resta urgente.
+            ...(newSlot && request.timing !== "TODAY" ? { timing: timingForPreferredDate(newSlot.date) } : {}),
+          }
+        : {}),
+    };
+    let updated;
+    try {
+      updated = await this.prisma.$transaction(
+        async (tx) => {
+          if (resolvedSlot && newSlot && request.professionalProfileId) {
+            // Riconta dentro la transazione, senza questa richiesta: stessa
+            // cautela dell'invio contro due clienti sull'ultimo posto.
+            const taken = await tx.guidedRequest.count({
+              where: {
+                id: { not: request.id },
+                professionalProfileId: request.professionalProfileId,
+                preferredDate: resolvedSlot.date,
+                preferredTimeSlot: newSlot.timeSlot,
+                serviceMode: request.serviceMode ?? "HOME",
+              },
+            });
+            if (taken >= resolvedSlot.maxBookings) {
+              throw new ConflictException("Questo orario è appena stato preso: scegline un altro, oppure \"Nessuna preferenza\".");
+            }
+          }
+          return tx.guidedRequest.update({ where: { id: request.id }, data });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") {
+        throw new ConflictException("Questo orario è appena stato preso: scegline un altro, oppure \"Nessuna preferenza\".");
+      }
+      throw err;
+    }
+
+    // Cronologia e avviso ai professionisti che l'hanno ricevuta (nessuno ha
+    // ancora risposto, quoteCount === 0 sopra): si dice cosa è cambiato
+    // (scelta di Luca). Del destinatario non si dice nulla (§5 punto 9):
+    // cambiato solo quello, resta la riga di sempre e nessun avviso.
+    if (slotChanged || parts.length > 0 || this.recipientChanged(request, input)) {
+      const message = requestEditTimelineMessage({ from: oldSlot, to: newSlot, slotChanged, parts });
+      const leads = await this.prisma.lead.findMany({
+        where: { guidedRequestId: request.id },
+        select: { professionalProfileId: true, status: true, professionalProfile: { select: { userId: true } } },
+      });
+      await Promise.all(leads.map((lead) => this.timelineService.log(request.id, lead.professionalProfileId, "CLIENT", message)));
+      if (slotChanged || parts.length > 0) {
+        const category = await this.prisma.category.findUnique({ where: { id: request.categoryId }, select: { label: true } });
+        const type = slotChanged ? "REQUEST_SLOT_CHANGED" : "REQUEST_EDITED";
+        for (const lead of leads.filter((candidate) => candidate.status !== "DECLINED" && candidate.status !== "EXPIRED")) {
+          await this.notifyRequestEdited(lead.professionalProfile.userId, type, {
+            guidedRequestId: request.id,
+            category: category?.label ?? null,
+            city: updated.city || null,
+            serviceMode: updated.serviceMode,
+            jobLabel: notificationJobLabel(updated.description),
+            parts,
+            ...(slotChanged ? { from: oldSlot, to: newSlot } : {}),
+          });
+        }
+      }
+    }
 
     return {
       id: updated.id,
@@ -1118,7 +1207,36 @@ export class GuidedRequestsService {
       postalCode: updated.postalCode,
       province: updated.province,
       photoUrls: updated.photoUrls,
+      preferredDate: updated.preferredDate ? updated.preferredDate.toISOString().slice(0, 10) : null,
+      preferredTimeSlot: updated.preferredTimeSlot,
     };
+  }
+
+  /** Cambiato solo chi apre la porta (nome, cognome, telefono): mai detto al professionista. */
+  private recipientChanged(
+    request: { recipientName: string | null; recipientSurname: string | null; recipientPhone: string | null },
+    input: GuidedRequestUpdateInput,
+  ): boolean {
+    const changed = (next: string | undefined, prev: string | null) => next !== undefined && (next.trim() || null) !== prev;
+    return changed(input.recipientName, request.recipientName) || changed(input.recipientSurname, request.recipientSurname) || changed(input.recipientPhone, request.recipientPhone);
+  }
+
+  /**
+   * Avviso di una richiesta cambiata prima del preventivo
+   * (docs/changelog/2026-12-01-cambiare-orario-richiesta.md): nella
+   * campanella resta solo l'ultimo cambio della stessa richiesta, e l'email
+   * parte al massimo una ogni REQUEST_EDIT_EMAIL_GAP_MINUTES (scelta di
+   * Luca: il cliente che prova tre orari non manda tre email).
+   */
+  private async notifyRequestEdited(userId: string, type: "REQUEST_SLOT_CHANGED" | "REQUEST_EDITED", payload: Prisma.InputJsonObject & { guidedRequestId: string }): Promise<void> {
+    const editTypes = ["REQUEST_SLOT_CHANGED", "REQUEST_EDITED"];
+    const sameRequest = { userId, type: { in: editTypes }, payload: { path: ["guidedRequestId"], equals: payload.guidedRequestId } };
+    const recent = await this.prisma.notification.count({
+      where: { ...sameRequest, createdAt: { gte: new Date(Date.now() - REQUEST_EDIT_EMAIL_GAP_MINUTES * 60_000) } },
+    });
+    // Un'email ancora da spedire (sera e notte) non si spegne: la porta lei.
+    await this.prisma.notification.updateMany({ where: { ...sameRequest, readAt: null, emailHoldUntil: null }, data: { readAt: new Date() } });
+    await this.notificationsService.notify(userId, type, payload, { noEmail: recent > 0 });
   }
 
   /**

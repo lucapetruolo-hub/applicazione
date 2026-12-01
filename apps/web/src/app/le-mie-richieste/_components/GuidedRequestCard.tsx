@@ -1,7 +1,7 @@
 "use client";
 
 import { HighlightMatch, matchesSearch, useSearchHighlight } from "@/lib/requestSearch";
-import { QUOTE_COMPARE_MIN, REQUEST_TIMING_LABEL, comparableQuotes, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate } from "@professionisti/shared";
+import { QUOTE_COMPARE_MIN, REQUEST_TIMING_LABEL, comparableQuotes, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate } from "@professionisti/shared";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,6 +27,7 @@ import { apiClient } from "@/lib/apiClient";
 import { MediaTooLongError, checkMediaFile, durationText, uploadErrorMessage, uploadMediaFile } from "@/lib/mediaUpload";
 import { VideoTooLongChoice } from "@/components/VideoTooLongChoice";
 import { useComuni } from "@/lib/comuniLazy";
+import { RequestSlotChoice, flattenFullSlots, flattenPickableSlots, pickableSlotValue, type PickableAgendaSlot } from "@/components/RequestSlotChoice";
 import { ProfessionalAvatar } from "@/components/ProfessionalAvatar";
 import { ProfessionalReviewsSummary } from "@/components/ProfessionalReviewsLink";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
@@ -249,6 +250,46 @@ export function GuidedRequestCard({
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [isSaving, setIsSaving] = useState(false);
 
+  // Data e orario dall'agenda, cambiabili finché non c'è il preventivo
+  // (docs/changelog/2026-12-01-cambiare-orario-richiesta.md, scelta di Luca):
+  // stessa scheda con "Cambia" e stesso elenco a settimane della richiesta.
+  // Solo per una richiesta a un professionista: in quella a tutti la data la
+  // propone il professionista.
+  const initialSlotValue = request.preferredDate && request.preferredTimeSlot ? `${request.preferredDate}|${request.preferredTimeSlot}` : "";
+  const slotPassed = Boolean(request.preferredDate && request.preferredTimeSlot && !slotStillOffered(request.preferredDate, request.preferredTimeSlot.split("-")[1] ?? "00:00"));
+  const editMode: "HOME" | "ONLINE" = request.serviceMode === "ONLINE" ? "ONLINE" : "HOME";
+  const [slotValue, setSlotValue] = useState(initialSlotValue);
+  const [slotListOpen, setSlotListOpen] = useState(false);
+  const [slotListFromChange, setSlotListFromChange] = useState(false);
+  const [agendaSlots, setAgendaSlots] = useState<{ free: PickableAgendaSlot[]; full: PickableAgendaSlot[] } | null>(null);
+  useEffect(() => {
+    if (!isEditing || !request.professionalProfileId) return;
+    let cancelled = false;
+    apiClient
+      .getProfessionalAgenda(request.professionalProfileId)
+      .then((agenda) => {
+        if (!cancelled) setAgendaSlots({ free: flattenPickableSlots(agenda, editMode), full: flattenFullSlots(agenda, editMode) });
+      })
+      .catch(() => {
+        if (!cancelled) setAgendaSlots({ free: [], full: [] });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditing, request.professionalProfileId, editMode]);
+  // L'orario già scelto conta tra i posti presi: per questa richiesta resta sceglibile.
+  const ownSlot: PickableAgendaSlot | null =
+    request.preferredDate && request.preferredTimeSlot && !slotPassed
+      ? { date: request.preferredDate, startTime: request.preferredTimeSlot.split("-")[0]!, endTime: request.preferredTimeSlot.split("-")[1]! }
+      : null;
+  const editFreeSlots = agendaSlots
+    ? ownSlot && !agendaSlots.free.some((slot) => pickableSlotValue(slot) === pickableSlotValue(ownSlot))
+      ? [...agendaSlots.free, ownSlot].sort((a, b) => pickableSlotValue(a).localeCompare(pickableSlotValue(b)))
+      : agendaSlots.free
+    : [];
+  const editFullSlots = agendaSlots && ownSlot ? agendaSlots.full.filter((slot) => pickableSlotValue(slot) !== pickableSlotValue(ownSlot)) : (agendaSlots?.full ?? []);
+  const slotDirty = slotValue !== initialSlotValue;
+
   // Uscita dalla modifica (docs/CHANGELOG.md §343): con modifiche non
   // salvate si chiede prima conferma; `href` è la pagina da aprire dopo,
   // null per tornare solo alla scheda.
@@ -264,7 +305,8 @@ export function GuidedRequestCard({
       addressExtra !== (request.addressExtra ?? "") ||
       postalCode !== (request.postalCode ?? "") ||
       province !== (request.province ?? "") ||
-      photoUrls.join("\n") !== request.photoUrls.join("\n"));
+      photoUrls.join("\n") !== request.photoUrls.join("\n") ||
+      slotDirty);
   const [pendingExit, setPendingExit] = useState<{ href: string | null } | null>(null);
   // Il tasto Indietro del browser (o del telefono) mentre si modifica
   // riporta alla scheda, non alla pagina prima: all'apertura del modulo si
@@ -384,7 +426,11 @@ export function GuidedRequestCard({
   const canEditDetails = canDelete && !hasQuote;
   const priceSpan = useMemo(() => quotesPriceSpan(request.quotes.map((quote) => quote.items)), [request.quotes]);
 
-  function startEditing() {
+  function startEditing(options: { openSlots?: boolean } = {}) {
+    setSlotValue(initialSlotValue);
+    // Orario passato o "Scegli un orario" dalla scheda: si apre già l'elenco.
+    setSlotListOpen(Boolean(options.openSlots) || !initialSlotValue || slotPassed);
+    setSlotListFromChange(false);
     setDescription(request.description);
     setCity(request.city);
     setAddress(request.address ?? "");
@@ -541,6 +587,12 @@ export function GuidedRequestCard({
         postalCode: postalCode.trim() || undefined,
         province: province.trim() || undefined,
         photoUrls,
+        // Solo se l'ha cambiata: un orario passato non si toglie da sé salvando altro.
+        ...(slotDirty
+          ? slotValue
+            ? { preferredDate: slotValue.split("|")[0]!, preferredTimeSlot: slotValue.split("|")[1]! }
+            : { preferredDate: null, preferredTimeSlot: null }
+          : {}),
       });
       leaveEditing();
       onChanged();
@@ -642,6 +694,39 @@ export function GuidedRequestCard({
             Modifica · {request.categoryLabel}
           </Text>
           <textarea aria-label="Descrizione del lavoro" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} style={textareaStyle} />
+          {request.professionalProfileId && agendaSlots && (editFreeSlots.length > 0 || initialSlotValue) ? (
+            <YStack gap="2">
+              <Text fontSize={13} color={brand.grafite70}>
+                Data e orario dell&apos;appuntamento (facoltativo)
+              </Text>
+              {slotPassed && slotValue === initialSlotValue ? (
+                <Text fontSize={16} fontWeight="600" color={brand.ottoneScuro} role="status">
+                  {editFreeSlots.length > 0
+                    ? "L'orario che avevi scelto è passato: scegline un altro qui sotto."
+                    : "L'orario che avevi scelto è passato e ora non ci sono altri orari liberi: scegli \"Nessuna preferenza\", ti proporrà una data con il preventivo."}
+                </Text>
+              ) : null}
+              <RequestSlotChoice
+                slots={editFreeSlots}
+                fullSlots={editFullSlots}
+                value={slotValue}
+                onChange={setSlotValue}
+                serviceMode={editMode}
+                open={slotListOpen}
+                onOpen={() => {
+                  setSlotListOpen(true);
+                  setSlotListFromChange(true);
+                }}
+                animateIn={slotListFromChange}
+                cardNote={slotDirty ? "scelto adesso" : "scelto dall'agenda"}
+              />
+              {slotDirty ? (
+                <Text fontSize={13} color={brand.grafite70}>
+                  Il professionista vedrà il cambio nella richiesta.
+                </Text>
+              ) : null}
+            </YStack>
+          ) : null}
           {/* Bianca con il bordo degli altri campi: grigia sembrava già scelta
               (docs/changelog/2026-11-19-campi-obbligatori-profilo.md). */}
           <YStack className="guided-city guided-city-inline" borderWidth={1} borderColor={brand.bordoCampo} borderRadius={10} backgroundColor="#ffffff">
@@ -899,7 +984,7 @@ export function GuidedRequestCard({
   // backend accetta davvero in quel momento (stessi confini già usati dai
   // bottoni inline della scheda espansa).
   const menuActions: CardAction[] = [];
-  if (canEditDetails) menuActions.push({ icon: "pencil", text: "Modifica richiesta", onPress: startEditing });
+  if (canEditDetails) menuActions.push({ icon: "pencil", text: "Modifica richiesta", onPress: () => startEditing() });
   menuActions.push({ icon: "send", text: "Ripeti la richiesta", onPress: () => router.push(repeatHref) });
   menuActions.push({ icon: "share-2", text: "Condividi riepilogo", onPress: handleShare });
   // Documenti: i preventivi in PDF appena ne arriva uno (05/11/2026), poi
@@ -1331,6 +1416,18 @@ export function GuidedRequestCard({
               </Text>
             </XStack>
           ) : null}
+          {/* Orario passato senza preventivo: si cambia da qui, con l'elenco già aperto
+              (docs/changelog/2026-12-01-cambiare-orario-richiesta.md, scelta di Luca). */}
+          {slotPassed && canEditDetails && !booking ? (
+            <XStack alignItems="center" gap="2" flexWrap="wrap" role="status">
+              <Text fontSize={16} fontWeight="600" color={brand.ottoneScuro} flex={1} minWidth={200}>
+                L&apos;orario scelto è passato: scegline un altro.
+              </Text>
+              <button type="button" className="cat-choice-change" onClick={() => startEditing({ openSlots: true })}>
+                Cambia
+              </button>
+            </XStack>
+          ) : null}
 
           {request.address && !booking ? (
             <XStack alignItems="center" gap="1">
@@ -1361,7 +1458,7 @@ export function GuidedRequestCard({
               richiesta" solo quando è chiusa. */}
           {booking ? null : (
             <XStack gap="2" flexWrap="wrap" alignItems="center">
-              {canDelete && canEditDetails ? <CardButton onPress={startEditing}>Modifica</CardButton> : null}
+              {canDelete && canEditDetails ? <CardButton onPress={() => startEditing()}>Modifica</CardButton> : null}
               {canDelete ? (
                 <CardButton tone="danger" onPress={() => setShowDeleteModal(true)}>
                   Elimina richiesta
