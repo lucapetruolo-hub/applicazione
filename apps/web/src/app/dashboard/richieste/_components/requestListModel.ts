@@ -62,12 +62,20 @@ export type ListRow = {
   receivedSort: string;
   /** Colonna "Fattura o ricevuta": se il cliente l'ha chiesta e se è già fatta. */
   document: { label: string; toDo: boolean } | null;
+  /** Colonna "Ultimo aggiornamento": quando e cosa (docs/changelog/2026-12-01-ultimo-aggiornamento.md). */
+  lastUpdate: { date: string; time: string; text: string } | null;
+  lastUpdateSort: string;
 };
 
 const URGENT_TAG: RowTag = { label: "Urgente", fg: "#B42318", bg: "#FDE8E6" };
 
 function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "Europe/Rome" });
+}
+
+/** "1 dic" e "10:29", ora italiana: colonne "Ricevuta il" e "Ultimo aggiornamento" (anche nell'elenco del cliente). */
+export function dateAndTime(iso: string): { date: string; time: string } {
+  return { date: shortDate(iso), time: new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" }) };
 }
 
 /** Appuntamento corto per la riga ("sab 28 nov · 09:00–11:00"); lavoro su più giorni come nella scheda. */
@@ -147,12 +155,11 @@ export function listRow(lead: ProfessionalLead, stage: RequestStage, booking: Pr
     paymentOnline: payment !== null && booking?.payment?.method === "ONLINE",
     note: lead.professionalNote?.trim() || null,
     bookingId: booking?.id ?? null,
-    received: {
-      date: shortDate(lead.createdAt),
-      time: new Date(lead.createdAt).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" }),
-    },
+    received: dateAndTime(lead.createdAt),
     receivedSort: lead.createdAt,
     document: documentStatus(booking),
+    lastUpdate: lead.lastUpdate ? { ...dateAndTime(lead.lastUpdate.at), text: lead.lastUpdate.text } : null,
+    lastUpdateSort: lead.lastUpdate?.at ?? lead.updatedAt,
   };
 }
 
@@ -169,7 +176,7 @@ function documentStatus(booking: ProfessionalBooking | null | undefined): ListRo
   return null;
 }
 
-export type SortColumn = "cliente" | "dove" | "quando" | "stato" | "prezzo" | "ricevuta" | "mestiere";
+export type SortColumn = "cliente" | "dove" | "quando" | "stato" | "prezzo" | "ricevuta" | "mestiere" | "aggiornato";
 export type ColumnSort = { column: SortColumn; descending: boolean } | null;
 
 /**
@@ -203,6 +210,8 @@ export function sortRows(rows: ListRow[], group: ListGroupKey, sort: ColumnSort)
         return dir * a.receivedSort.localeCompare(b.receivedSort);
       case "mestiere":
         return dir * text(a.category).localeCompare(text(b.category), "it");
+      case "aggiornato":
+        return dir * a.lastUpdateSort.localeCompare(b.lastUpdateSort);
     }
   });
   return list;

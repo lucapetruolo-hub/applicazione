@@ -10,6 +10,7 @@ import { DocumentsMenu } from "@/components/DocumentsMenu";
 import { formatQuoteDateRange } from "./QuoteCard";
 import type { DocumentsQuote } from "@/components/JobDocumentsModal";
 import styles from "@/app/dashboard/richieste/_components/RequestOverview.module.css";
+import { dateAndTime } from "@/app/dashboard/richieste/_components/requestListModel";
 
 /**
  * Vista "Elenco" di Le mie richieste (sì di Luca, 30/11/2026,
@@ -29,7 +30,7 @@ const GROUPS: { key: GroupKey; title: string; stages: RequestStage[]; startsClos
   { key: "altre", title: "Annullate e chiuse", stages: ["annullata", "scaduta", "chiusa"], startsClosed: true, dot: REQUEST_STAGE_STYLE.chiusa.border },
 ];
 
-type SortColumn = "richiesta" | "quando" | "stato" | "prezzo";
+type SortColumn = "richiesta" | "quando" | "stato" | "prezzo" | "aggiornato";
 type ColumnSort = { column: SortColumn; descending: boolean } | null;
 
 type Row = {
@@ -51,6 +52,9 @@ type Row = {
   /** Copia del documento pronta e non ancora scaricata: pallino su "Documenti". */
   newDocument: boolean;
   documentQuotes: DocumentsQuote[];
+  /** Colonna "Ultimo aggiornamento": quando e cosa (docs/changelog/2026-12-01-ultimo-aggiornamento.md). */
+  lastUpdate: { date: string; time: string; text: string } | null;
+  lastUpdateSort: string;
 };
 
 const URGENT_TAG = { label: "Urgente", fg: "#B42318", bg: "#FDE8E6" };
@@ -126,6 +130,8 @@ function rowOf(request: ClientGuidedRequest, stage: RequestStage, booking: Clien
     priceSort,
     bookingId: booking?.id ?? null,
     newDocument: Boolean(booking?.newDocument),
+    lastUpdate: request.lastUpdate ? { ...dateAndTime(request.lastUpdate.at), text: request.lastUpdate.text } : null,
+    lastUpdateSort: request.lastUpdate?.at ?? request.createdAt,
     // Con un lavoro accettato conta il suo preventivo; prima tutti quelli ricevuti (come GuidedRequestCard).
     documentQuotes: (request.quotes.some((q) => q.status === "ACCEPTED") ? request.quotes.filter((q) => q.status === "ACCEPTED") : request.quotes.filter((q) => q.status !== "WITHDRAWN")).map((quote) => ({
       id: quote.id,
@@ -158,17 +164,20 @@ function sortRows(rows: Row[], group: GroupKey, sort: ColumnSort): Row[] {
         return dir * a.tag.label.localeCompare(b.tag.label, "it");
       case "prezzo":
         return dir * (a.priceSort - b.priceSort);
+      case "aggiornato":
+        return dir * a.lastUpdateSort.localeCompare(b.lastUpdateSort);
     }
   });
   return list;
 }
 
-const COLUMNS: { key: "richiesta" | "chi" | "dove" | "quando" | "stato" | "documenti" | "prezzo"; label: string; weight: number; sort: SortColumn | null; right?: boolean }[] = [
+const COLUMNS: { key: "richiesta" | "chi" | "dove" | "quando" | "stato" | "aggiornato" | "documenti" | "prezzo"; label: string; weight: number; sort: SortColumn | null; right?: boolean }[] = [
   { key: "richiesta", label: "Richiesta", weight: 25, sort: "richiesta" },
   { key: "chi", label: "Professionista", weight: 18, sort: null },
   { key: "dove", label: "Dove", weight: 13, sort: null },
   { key: "quando", label: "Quando", weight: 18, sort: "quando" },
   { key: "stato", label: "Stato", weight: 19, sort: "stato" },
+  { key: "aggiornato", label: "Ultimo aggiornamento", weight: 21, sort: "aggiornato" },
   { key: "documenti", label: "Documenti", weight: 16, sort: null },
   { key: "prezzo", label: "Prezzo", weight: 12, sort: "prezzo", right: true },
 ];
@@ -201,7 +210,9 @@ export function ClientRequestList({
   const rows = requests.map((request) => rowOf(request, stageOf(request), bookingOf(request)));
 
   function pressColumn(column: SortColumn) {
-    setSort((current) => (current?.column !== column ? { column, descending: false } : !current.descending ? { column, descending: true } : null));
+    // "Ultimo aggiornamento" parte dal più recente.
+    const first = column === "aggiornato";
+    setSort((current) => (current?.column !== column ? { column, descending: first } : current.descending === first ? { column, descending: !first } : null));
   }
 
   return (
@@ -405,6 +416,20 @@ function RowsTable({
                 <span className={styles.tag} style={{ color: row.tag.fg, background: row.tag.bg }} title={row.tag.label}>
                   {row.tag.label}
                 </span>
+              </td>
+              <td>
+                {row.lastUpdate ? (
+                  <>
+                    <span className={styles.cellClamp} title={row.lastUpdate.text}>
+                      {row.lastUpdate.text}
+                    </span>
+                    <span className={styles.cellSub}>
+                      {row.lastUpdate.date} {row.lastUpdate.time}
+                    </span>
+                  </>
+                ) : (
+                  <span aria-hidden="true">—</span>
+                )}
               </td>
               <td>
                 <DocumentsMenu bookingId={row.bookingId} quotes={row.documentQuotes} fresh={row.newDocument} />

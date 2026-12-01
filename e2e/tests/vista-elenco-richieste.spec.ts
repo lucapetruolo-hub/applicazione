@@ -81,6 +81,9 @@ for (const [device, size] of [
 ] as const) {
   test(`professionista: riquadri, Elenco per stato e scelta ricordata (${device})`, async ({ browser }) => {
     const { proUserId, toCloseLeadId, nextLeadId } = await setup();
+    // Un messaggio del cliente: in "Ultimo aggiornamento" si dice chi ha scritto, mai il testo.
+    const nextLead = await prisma.lead.findUniqueOrThrow({ where: { id: nextLeadId } });
+    await prisma.conversationEvent.create({ data: { guidedRequestId: nextLead.guidedRequestId, professionalProfileId: nextLead.professionalProfileId, actor: "CLIENT", message: "A che ora arrivi domani?" } });
     const page = await pageAsClient(browser, proUserId, size);
     await page.goto("/dashboard/richieste");
 
@@ -149,6 +152,8 @@ for (const [device, size] of [
       await picker.getByRole("checkbox", { name: "Ricevuta il" }).check();
       await picker.getByRole("checkbox", { name: "Mestiere" }).check();
       await picker.getByRole("checkbox", { name: "Fattura o ricevuta" }).check();
+      // "Ultimo aggiornamento" (Luca, 01/12/2026): spenta di serie.
+      await picker.getByRole("checkbox", { name: "Ultimo aggiornamento" }).check();
       await page.screenshot({ path: `test-results/vista-elenco-${device}-colonne.png` });
       await page.keyboard.press("Escape");
       await expect(picker).toHaveCount(0);
@@ -161,6 +166,14 @@ for (const [device, size] of [
       const receivedHeader = fixedTable.getByRole("columnheader", { name: /Ricevuta il/ });
       await receivedHeader.getByRole("button").click();
       await expect(receivedHeader).toHaveAttribute("aria-sort", "ascending");
+      const nextRow = page.locator(`#request-${nextLeadId}`);
+      await expect(nextRow).toContainText("Messaggio del cliente");
+      await expect(nextRow).not.toContainText("A che ora arrivi");
+      // Primo tocco dal più recente.
+      const updatedHeader = fixedTable.getByRole("columnheader", { name: /Ultimo aggiornamento/ });
+      await updatedHeader.getByRole("button").click();
+      await expect(updatedHeader).toHaveAttribute("aria-sort", "descending");
+      await page.screenshot({ path: `test-results/vista-elenco-${device}-aggiornamento.png` });
 
       // "Documenti": un tocco apre la tendina, un altro scarica.
       await page.locator(`#request-${nextLeadId}`).getByRole("button", { name: "Documenti" }).click();

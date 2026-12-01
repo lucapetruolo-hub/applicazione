@@ -185,7 +185,7 @@ export function ViewSwitch({ value, onChange }: { value: RequestsView; onChange:
 // ——— Elenco ———
 
 /** Colonne della tabella da computer. Cliente e Stato sempre; le altre si scelgono con "Colonne". */
-type ColumnKey = "cliente" | "lavoro" | "mestiere" | "dove" | "ricevuta" | "quando" | "stato" | "prezzo" | "pagamento" | "documento" | "documenti" | "note";
+type ColumnKey = "cliente" | "lavoro" | "mestiere" | "dove" | "ricevuta" | "quando" | "stato" | "prezzo" | "pagamento" | "documento" | "documenti" | "note" | "aggiornato";
 type OptionalColumn = Exclude<ColumnKey, "cliente" | "stato">;
 
 const COLUMNS: { key: ColumnKey; label: string; weight: number; sort: SortColumn | null; right?: boolean }[] = [
@@ -199,11 +199,12 @@ const COLUMNS: { key: ColumnKey; label: string; weight: number; sort: SortColumn
   { key: "pagamento", label: "Pagamento", weight: 15, sort: null },
   { key: "documento", label: "Fattura o ricevuta", weight: 15, sort: null },
   { key: "note", label: "Note", weight: 18, sort: null },
+  { key: "aggiornato", label: "Ultimo aggiornamento", weight: 22, sort: "aggiornato" },
   { key: "documenti", label: "Documenti", weight: 16, sort: null },
   { key: "prezzo", label: "Prezzo", weight: 11, sort: "prezzo", right: true },
 ];
 // Nel pannello nello stesso ordine della tabella.
-const OPTIONAL_COLUMNS: OptionalColumn[] = ["lavoro", "mestiere", "dove", "ricevuta", "quando", "pagamento", "documento", "note", "documenti", "prezzo"];
+const OPTIONAL_COLUMNS: OptionalColumn[] = ["lavoro", "mestiere", "dove", "ricevuta", "quando", "pagamento", "documento", "note", "aggiornato", "documenti", "prezzo"];
 const DEFAULT_COLUMNS: Record<OptionalColumn, boolean> = {
   lavoro: true,
   dove: true,
@@ -216,6 +217,8 @@ const DEFAULT_COLUMNS: Record<OptionalColumn, boolean> = {
   documento: false,
   // Scarica subito un documento dalla riga (Luca, 01/12/2026): accesa di serie.
   documenti: true,
+  // Facoltativa e spenta di serie (Luca, 01/12/2026): ordinandola si vede cosa si è mosso per ultimo.
+  aggiornato: false,
 };
 const COLUMNS_STORAGE_KEY = "richieste-colonne";
 
@@ -264,7 +267,9 @@ export function RequestListView({
 
   function pressColumn(column: SortColumn) {
     // Primo tocco crescente, secondo decrescente, terzo torna all'ordine di serie.
-    setSort((current) => (current?.column !== column ? { column, descending: false } : !current.descending ? { column, descending: true } : null));
+    // "Ultimo aggiornamento" parte dal più recente.
+    const first = column === "aggiornato";
+    setSort((current) => (current?.column !== column ? { column, descending: first } : current.descending === first ? { column, descending: !first } : null));
   }
 
   function toggleColumn(key: OptionalColumn) {
@@ -544,6 +549,23 @@ function Cell({
         <td>
           <span className={styles.cellWork}>{row.received.date}</span>
           <span className={styles.cellSub}>{row.received.time}</span>
+        </td>
+      );
+    case "aggiornato":
+      return (
+        <td>
+          {row.lastUpdate ? (
+            <>
+              <span className={styles.cellClamp} title={row.lastUpdate.text}>
+                {row.lastUpdate.text}
+              </span>
+              <span className={styles.cellSub}>
+                {row.lastUpdate.date} {row.lastUpdate.time}
+              </span>
+            </>
+          ) : (
+            <span aria-hidden="true">—</span>
+          )}
         </td>
       );
     case "documento":

@@ -86,6 +86,7 @@ import {
   type ChatTurnEvent,
   publicPosition,
   publicOfficeAddress,
+  lastUpdateOf,
 } from "@professionisti/shared";
 import { COUNTED_USER, countingFrom, daySinceLaunch } from "../site-counts/counted";
 import { recurringVisitInfo } from "../bookings/recurring-jobs.service";
@@ -94,6 +95,7 @@ import { calculateDistanceKm } from "../common/geo.util";
 import { PRISMA } from "../prisma/prisma.module";
 import { invoiceRequestView } from "../client-invoice-requests/client-invoice-requests.service";
 import { COURTESY_DOCUMENT_FIELDS, courtesyDocumentSummary } from "../accounting/courtesy-documents";
+import { lastConversationEvents } from "../timeline/last-update";
 import { identityVerificationNeeded, identityVerificationRequired } from "../identity-verification/identity-provider-env";
 import { onlinePaymentsEnabled } from "../job-payments/online-payments-enabled";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
@@ -2074,6 +2076,8 @@ export class ProfessionalsService {
         : [],
     );
     const otherQuotesPerRequest = new Map(quoteCounts.map((row) => [row.guidedRequestId, row._count._all]));
+    // Colonna "Ultimo aggiornamento" (docs/changelog/2026-12-01-ultimo-aggiornamento.md).
+    const lastEvents = await lastConversationEvents(this.prisma, requestIds, professionalProfileId);
     // Richieste in cui il cliente ha accettato il preventivo di un altro
     // professionista (docs/CHANGELOG.md §346): il preventivo di chi non è
     // stato scelto non resta "in attesa del cliente" per sempre.
@@ -2106,6 +2110,7 @@ export class ProfessionalsService {
         priceEurCents: lead.priceEurCents,
         createdAt: lead.createdAt.toISOString(),
         updatedAt: updatedAt.toISOString(),
+        lastUpdate: lastUpdateOf(lastEvents.get(lead.guidedRequest.id), "PROFESSIONAL"),
         // Scadenza del Lead (CLAUDE.md §14) — mai esposta all'UI prima
         // d'ora: richiesta esplicita dell'utente ("evidenziare quanto manca
         // alla scadenza della richiesta spinge a quotare in fretta").

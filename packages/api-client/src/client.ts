@@ -216,6 +216,7 @@ import type {
   RecurringVisitInfo,
   ProfessionalPin,
   ProfessionalSearchPage,
+  LastUpdate,
 } from "@professionisti/shared";
 
 export type BookingStatus = "PENDING" | "CONFIRMED" | "COMPLETED" | "CANCELED" | "NO_SHOW";
@@ -331,6 +332,8 @@ export type LastRequestAddress = {
 
 export type ClientGuidedRequest = {
   id: string;
+  /** Colonna "Ultimo aggiornamento": l'ultimo passo con uno dei professionisti, quando e cosa (docs/changelog/2026-12-01-ultimo-aggiornamento.md). Facoltativa solo per un'API non ancora aggiornata. */
+  lastUpdate?: LastUpdate | null;
   /** Altre richieste dello stesso invio con più categorie (docs/CHANGELOG.md §259). */
   sentWith?: { id: string; categoryLabel: string }[];
   categorySlug: string;
