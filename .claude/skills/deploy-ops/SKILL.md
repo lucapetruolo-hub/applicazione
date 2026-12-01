@@ -124,8 +124,10 @@ migrazioni restano anche in `CLAUDE.md`.
   `https://applicazione-web.vercel.app/accesso-google` tra gli "URI di
   reindirizzamento autorizzati" (altrimenti `Error 400: redirect_uri_mismatch`).
 - **Deploy `apps/web` su Vercel — push che non attivano una build**: il
-  repository ha un solo branch (`claude/professionisti-platform-architecture-xr9gmn`,
-  nessun `main`). Il progetto Vercel (piano Hobby) risultava collegato al
+  repository ha un solo branch, `main` (fino al 30/11/2026 si chiamava
+  `claude/professionisti-platform-architecture-xr9gmn`: dopo il cambio di
+  nome Render e Vercel vanno puntati a mano su `main`,
+  docs/changelog/2026-11-30-ramo-main.md). Il progetto Vercel (piano Hobby) risultava collegato al
   repository GitHub giusto (Settings → Git → "Connected Git Repository"
   mostrava `lucapetruolo-hub/applicazione`) ma i push non generavano più
   alcuna build automatica — sintomo: il sito live restava fermo a una

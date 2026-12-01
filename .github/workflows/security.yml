@@ -14,7 +14,7 @@ name: Controlli di sicurezza
 # Il giro del lunedì trova le vulnerabilità nuove anche senza modifiche.
 on:
   push:
-    branches: ["claude/professionisti-platform-architecture-xr9gmn"]
+    branches: ["main"]
   pull_request:
   schedule:
     - cron: "0 6 * * 1"

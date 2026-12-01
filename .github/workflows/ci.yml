@@ -16,7 +16,7 @@ name: CI
 # la PR in attesa per sempre.
 on:
   push:
-    branches: ["claude/professionisti-platform-architecture-xr9gmn"]
+    branches: ["main"]
   pull_request:
 
 concurrency:
