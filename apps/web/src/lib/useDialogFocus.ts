@@ -8,8 +8,13 @@ import { useEffect, useRef, type RefObject } from "react";
  *
  * Il fuoco va, nell'ordine, sull'elemento con `data-autofocus`, sul primo
  * comando visibile che non sia la X di chiusura (`data-dialog-close`) o, se
- * non c'è, sulla finestra stessa. La finestra va montata solo da aperta
- * (`{open ? <… ref={ref} /> : null}`): il fuoco si sposta al montaggio.
+ * non c'è, sulla finestra stessa. Se quel primo comando è una tendina il
+ * fuoco va sulla finestra: da telefono il fuoco su una tendina la apre da
+ * sola (i Filtri aprivano "A domicilio / Online" senza tocco,
+ * docs/changelog/2026-12-01-filtri-senza-tendina-aperta.md). Con la
+ * tastiera basta un Tab per arrivare al primo comando. La finestra va
+ * montata solo da aperta (`{open ? <… ref={ref} /> : null}`): il fuoco si
+ * sposta al montaggio.
  */
 export function useDialogFocus(ref: RefObject<HTMLElement | null>, onClose: () => void, { escape = true }: { escape?: boolean } = {}) {
   const onCloseRef = useRef(onClose);
@@ -28,7 +33,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, onClose: () =
       (preferred && isVisible(preferred) ? preferred : null) ??
       visible.find((el) => !el.closest("[data-dialog-close]")) ??
       null;
-    if (first) {
+    if (first && (first === preferred || !(first instanceof HTMLSelectElement))) {
       first.focus();
     } else {
       if (!node.hasAttribute("tabindex")) node.setAttribute("tabindex", "-1");
