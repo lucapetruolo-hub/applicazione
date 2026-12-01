@@ -809,7 +809,10 @@ Città, pagine vuote fuori da Google.
       il cursore va sul primo documento, Esc torna al pulsante, pallino del
       documento nuovo letto) e la colonna "Ultimo aggiornamento", per
       professionista e cliente (docs/changelog/2026-12-01-colonna-documenti.md,
-      2026-12-01-ultimo-aggiornamento.md).
+      2026-12-01-ultimo-aggiornamento.md); su un iPad vero allargare una
+      colonna col dito dalla lineetta tra i titoli e ritrovare colonne,
+      ordine e larghezze su un altro computer con lo stesso account
+      (docs/changelog/2026-12-01-colonne-sul-conto.md).
     - **Persone vere che non conoscono il sito, senza aiuto**:
       - 5 clienti sulla scelta del mestiere ("Chi ti serve" e "Cambia");
       - 5 clienti sull'annullamento e l'acconto

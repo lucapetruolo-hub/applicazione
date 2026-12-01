@@ -26,3 +26,7 @@ dell'Elenco di "Richieste e lavori" devono restare uguali su ogni computer.
 `vista-elenco-richieste.spec.ts` (3/3) con un passo nuovo: colonne sul
 database, browser svuotato e ricaricato, tabella ritrovata uguale;
 "Ripristina" porta il campo a `null`.
+
+**Aggiunte nella stessa PR**: nel PDF "Scarica i tuoi dati" il campo resta
+fuori (è tecnico, come le preferenze di notifica; resta nel JSON); prova a
+mano su iPad e su un secondo computer nel punto 46 della checklist di lancio.

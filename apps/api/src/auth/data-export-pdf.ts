@@ -107,7 +107,7 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 /** Campi tecnici che nel PDF non dicono nulla alla persona (restano nel JSON). */
-const HIDDEN_FIELDS = new Set(["id", "deletedEmailHash", "sessionVersion", "adminTotpSecret", "adminTotpEnabledAt", "adminRoles", "notificationPrefs", "calendarFeedToken"]);
+const HIDDEN_FIELDS = new Set(["id", "deletedEmailHash", "sessionVersion", "adminTotpSecret", "adminTotpEnabledAt", "adminRoles", "notificationPrefs", "requestListLayout", "calendarFeedToken"]);
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
