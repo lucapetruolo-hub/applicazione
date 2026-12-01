@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AddressSuggestionsService, comuneNamedIn, placeFromGoogle, rankSuggestions } from "./address-suggestions.service";
+import { AddressSuggestionsService, anyMatchesWords, comuneNamedIn, placeFromGoogle, rankSuggestions } from "./address-suggestions.service";
 
 describe("suggerimenti di indirizzo dal server (§264)", () => {
   afterEach(() => {
@@ -55,6 +55,50 @@ describe("suggerimenti di indirizzo dal server (§264)", () => {
     expect(comuneNamedIn("Via Emanuele Filiberto 10 Latina")?.name).toBe("Latina");
     expect(comuneNamedIn("Via Roma")).toBeNull();
     expect(comuneNamedIn("Via Isonzo 30")).toBeNull();
+  });
+
+  it("riconosce il comune in qualunque ordine, mai dentro il nome della via (2026-12-01)", () => {
+    expect(comuneNamedIn("marcianise via giulio foglia")?.name).toBe("Marcianise");
+    expect(comuneNamedIn("Marcianise, via Giulio Foglia 10")?.name).toBe("Marcianise");
+    expect(comuneNamedIn("via giulio foglia marcianise")?.name).toBe("Marcianise");
+    expect(comuneNamedIn("viale piave reggio nell'emilia")?.name).toBe("Reggio nell'Emilia");
+    expect(comuneNamedIn("Via Vittorio Veneto")).toBeNull();
+    expect(comuneNamedIn("Via Leonardo da Vinci")).toBeNull();
+    expect(comuneNamedIn("Via Monte Bianco")).toBeNull();
+    expect(comuneNamedIn("Corso Roma")).toBeNull();
+    expect(comuneNamedIn("via giulio foglia")).toBeNull();
+  });
+
+  it("riconosce i suggerimenti con tutte le parole scritte", () => {
+    expect(anyMatchesWords([{ main: "Via Giulio Krall" }, { main: "Via Giulia" }], ["giulio", "foglia"])).toBe(false);
+    expect(anyMatchesWords([{ main: "Via Giulio Foglia, 10" }], ["giulio", "fogl"])).toBe(true);
+    expect(anyMatchesWords([{ main: "Via Roma" }], [])).toBe(true);
+  });
+
+  it("con la città del modulo a Roma e una via di Marcianise cerca anche fuori zona e la mette prima", async () => {
+    process.env.GOOGLE_MAPS_API_KEY = "k";
+    const pred = (id: string, main: string, secondary: string, distanceMeters: number) => ({ placePrediction: { placeId: id, distanceMeters, structuredFormat: { mainText: { text: main }, secondaryText: { text: secondary } } } });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ suggestions: [pred("r1", "Via Giulio Krall", "Roma, RM, Italia", 3000), pred("r2", "Via Giulia", "Roma, RM, Italia", 1000)] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ suggestions: [pred("m1", "Via Giulio Foglia", "Marcianise, CE, Italia", 180000)] }) });
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await new AddressSuggestionsService().suggest({ q: "via giulio foglia", session: "sess-12345", latitude: 41.89, longitude: 12.49 });
+    expect(result[0]!.id).toBe("m1");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("il comune scritto prima della via vale più della città del modulo", async () => {
+    process.env.GOOGLE_MAPS_API_KEY = "k";
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ suggestions: [{ placePrediction: { placeId: "m1", distanceMeters: 300, structuredFormat: { mainText: { text: "Via Giulio Foglia" }, secondaryText: { text: "Marcianise, CE, Italia" } } } }, { placePrediction: { placeId: "m2", distanceMeters: 900, structuredFormat: { mainText: { text: "Via Giulio Foglia, 10" }, secondaryText: { text: "Marcianise, CE, Italia" } } } }] }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await new AddressSuggestionsService().suggest({ q: "marcianise via giulio foglia", session: "sess-12345", latitude: 41.89, longitude: 12.49 });
+    const body = JSON.parse(fetchMock.mock.calls[0]![1].body as string);
+    expect(body.locationRestriction.circle.center.latitude).toBeCloseTo(41.03, 1);
+    expect(body.locationRestriction.circle.radius).toBe(15000);
   });
 
   it("mette prima le vie del comune scritto, poi le più vicine (collaudo 0-09, C-20)", () => {
