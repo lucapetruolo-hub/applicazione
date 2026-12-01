@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@professionisti/config": "workspace:*",
-    "fast-check": "^4.10.2",
+    "fast-check": "^4.11.0",
     "typescript": "~6.0.3"
   }
 }
