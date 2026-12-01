@@ -155,6 +155,9 @@ for (const [device, size] of [
       await picker.getByRole("checkbox", { name: "Fattura o ricevuta" }).check();
       // "Ultimo aggiornamento" (Luca, 01/12/2026): spenta di serie.
       await picker.getByRole("checkbox", { name: "Ultimo aggiornamento" }).check();
+      // Ordine con le frecce del menu: Prezzo più a sinistra di Documenti (Luca, 01/12/2026).
+      await picker.getByRole("button", { name: "Sposta Prezzo più a sinistra" }).click();
+      await expect(picker.getByRole("button", { name: "Sposta Prezzo più a destra" })).toBeEnabled();
       await page.screenshot({ path: `test-results/vista-elenco-${device}-colonne.png` });
       await page.keyboard.press("Escape");
       await expect(picker).toHaveCount(0);
@@ -225,6 +228,36 @@ for (const [device, size] of [
     await expect(page.getByRole("button", { name: "Elenco", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(group(page, "Fissati")).toBeVisible();
     if (device === "computer") await expect(group(page, "Fissati").getByRole("columnheader", { name: "Note" })).toBeVisible();
+    if (device === "computer") {
+      const fixed = group(page, "Fissati");
+      const headers = async () => (await fixed.getByRole("columnheader").allInnerTexts()).map((text) => text.trim());
+      // L'ordine scelto resta dopo aver ricaricato.
+      expect((await headers()).indexOf("Prezzo")).toBeLessThan((await headers()).indexOf("Documenti"));
+      // Larghezza: frecce da tastiera e trascinamento del bordo, ricordate; "Ripristina" torna a tutto di serie.
+      const clientEdge = fixed.getByRole("separator", { name: "Larghezza di Cliente" });
+      const before = Number(await clientEdge.getAttribute("aria-valuenow"));
+      await clientEdge.focus();
+      for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+      await expect.poll(async () => Number(await clientEdge.getAttribute("aria-valuenow"))).toBeGreaterThan(before);
+      // Trascinando verso sinistra Cliente si stringe (mai sotto gli 80 px) e Lavoro si allarga: il totale resta.
+      const widened = Number(await clientEdge.getAttribute("aria-valuenow"));
+      const box = (await clientEdge.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x - 40, box.y + box.height / 2, { steps: 5 });
+      await page.mouse.up();
+      await expect.poll(async () => Number(await clientEdge.getAttribute("aria-valuenow"))).toBeLessThan(widened);
+      const dragged = Number(await clientEdge.getAttribute("aria-valuenow"));
+      await page.screenshot({ path: `test-results/vista-elenco-${device}-larghezze.png` });
+      await page.reload();
+      await expect(group(page, "Fissati").getByRole("separator", { name: "Larghezza di Cliente" })).toHaveAttribute("aria-valuenow", String(dragged));
+      await page.getByRole("button", { name: "Colonne" }).click();
+      await page.getByRole("group", { name: "Colonne da mostrare" }).getByRole("button", { name: "Ripristina" }).click();
+      await page.keyboard.press("Escape");
+      await expect(group(page, "Fissati").getByRole("columnheader", { name: "Note" })).toHaveCount(0);
+      expect(await page.evaluate(() => [localStorage.getItem("richieste-colonne-larghezze"), localStorage.getItem("richieste-colonne-ordine")])).toEqual([null, null]);
+      expect((await headers()).indexOf("Prezzo")).toBeGreaterThan((await headers()).indexOf("Documenti"));
+    }
     await page.context().close();
   });
 }
