@@ -324,6 +324,8 @@ const owned = {
   "PATCH /bookings/:id/meeting-link": booking({ body: () => ({ meetingLink: "https://meet.google.com/abc-defg-hij" }) }),
   "PATCH /bookings/:id/note": booking({ body: () => ({ note: "Nota di prova" }) }),
   "POST /bookings/:id/on-the-way": booking(),
+  // "No, solo per oggi" in un lavoro su più giorni (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+  "POST /bookings/:id/day-done": booking(),
   "POST /bookings/:id/professional-problem": booking({ body: () => ({ type: "CLIENT_ABSENT", description: "Il cliente non era in casa." }) }),
   "PATCH /bookings/:id/reopen": booking(),
   "POST /bookings/:id/reopen/accept": booking(),
@@ -396,6 +398,8 @@ const owned = {
   // Su un appuntamento fissato risponde anche il cliente, alla data proposta dal professionista.
   "POST /quotes/:id/confirm-proposed-date": quote({ owners: ["proA", "clientA"] }),
   "POST /quotes/:id/counter-propose-date": quote({ owners: ["proA"] }),
+  // "Serve un giorno in più": la rotta prende il lavoro, non il preventivo (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+  "POST /quotes/bookings/:bookingId/extra-day": booking({ params: (f) => ({ bookingId: f.bookingA }) }),
   "POST /quotes/:id/propose-date": quote(),
   "POST /quotes/:id/reject": quote({ body: () => ({ note: "No grazie" }) }),
   "POST /quotes/:id/reject-proposed-date": quote({ owners: ["proA", "clientA"] }),
