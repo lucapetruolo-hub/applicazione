@@ -209,7 +209,8 @@ export class QuotePdfService {
       // Con l'indirizzo del sito: un preventivo girato a un parente porta al sito (docs/changelog/2026-11-09-passaparola.md).
       lines: [
         [
-          `Preventivo di ${pro.businessName}, inviato tramite ${EMAIL_BRAND.name} (${siteHost()}). Recesso e annullamento: pagina Termini del sito.`,
+          // Intermediario (CLAUDE.md §5 punto 18): i nostri Termini regolano il sito, il lavoro si accorda tra le parti (Luca, 01/12/2026).
+          `Preventivo di ${pro.businessName}, inviato tramite ${EMAIL_BRAND.name}, che fa solo da intermediario: il lavoro si accorda tra cliente e professionista. Per l'uso del sito, il recesso e l'annullamento valgono i Termini e condizioni su ${siteHost()}/termini.`,
           // Avviso obbligatorio per chi lavora da privato (art. 49-bis Codice del consumo), qui in piccolo.
           ...(!executor && isPrivate ? [TRADER_STATUS_COPY.PRIVATE.note] : []),
         ].join(" "),

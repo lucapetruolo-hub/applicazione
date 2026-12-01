@@ -40,3 +40,12 @@ frase in fondo, pallini vuoti prima e pieno dopo), anteprime prima/dopo in
   "Lavoro" (niente sezione "Quando"), "Il modo si sceglie accettando il
   preventivo." entra nella nota verde sul pagamento online e le note in fondo
   sono un solo paragrafo.
+
+**Termini** (Luca, 01/12/2026, "sì dove ritieni"): nel preventivo la riga in
+fondo dice che il sito fa solo da intermediario, che il lavoro si accorda tra
+cliente e professionista e che per uso del sito, recesso e annullamento valgono
+i Termini su `<sito>/termini`; nelle nostre fatture (ABB, COM e note di
+credito) una riga "Servizio regolato dai Termini e condizioni su
+<sito>/termini". Niente rimando nei documenti del professionista (ricevuta,
+copia della sua fattura: ci farebbero sembrare parte del lavoro) né nei
+riepiloghi.

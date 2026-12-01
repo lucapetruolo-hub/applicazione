@@ -1,3 +1,4 @@
+import { frontendUrl } from "../email/email-brand";
 import {
   DAC7_QUARTER_LABEL,
   INVOICE_SOURCE_LABEL,
@@ -137,6 +138,8 @@ export function invoicePdfModel(invoice: PlatformInvoiceView): PdfDocumentModel 
       ...(jobFees && month ? [`Le stesse cifre le trovi, lavoro per lavoro, nell'estratto di ${month}.`] : []),
       ...platformInvoiceTechnicalNotes(invoice),
       `Copia di cortesia in PDF. ${platformInvoiceOriginalNote(hasRecipientCode)}`,
+      // Rimando ai Termini per i professionisti (Luca, 01/12/2026, docs/changelog/2026-12-01-pdf-preventivo-pagamenti.md).
+      `Servizio regolato dai Termini e condizioni su ${frontendUrl().replace(/^https?:\/\//, "")}/termini.`,
     ],
   });
 
