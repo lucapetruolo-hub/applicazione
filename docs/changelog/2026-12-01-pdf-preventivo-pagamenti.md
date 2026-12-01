@@ -49,3 +49,18 @@ credito) una riga "Servizio regolato dai Termini e condizioni su
 <sito>/termini". Niente rimando nei documenti del professionista (ricevuta,
 copia della sua fattura: ci farebbero sembrare parte del lavoro) né nei
 riepiloghi.
+
+**Terzo giro** (Luca, 01/12/2026, punti 1, 2 e 5):
+- lavoro che si ripete: sotto "Lavoro" la riga "Ogni settimana, prezzo a
+  visita, dalla prima visita" (`recurringSummary`); prima il PDF mostrava solo
+  la prima visita;
+- piede con il riferimento, come nelle fatture: "Preventivo del 1 dicembre
+  2026 · 80–120 €" su ogni pagina;
+- prova di cosa ha letto il cliente: `Booking.acceptedTerms` salvava già frasi
+  su annullare e acconto, pagamento e ore di lettura e accettazione
+  (docs/changelog/2026-11-13-annullare-pagina-aperta.md); ora salva anche
+  prezzo, voci, avviso sui diritti del consumatore per chi lavora da privato e
+  versione dei Termini in vigore (`termsVersionInForce`). Campi facoltativi,
+  nessuna migrazione;
+- `quotePdfModel` e `QUOTE_PDF_INCLUDE` esportati da `quote-pdf.service.ts`
+  (il PDF senza leggere il database).

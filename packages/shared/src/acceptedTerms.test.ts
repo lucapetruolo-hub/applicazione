@@ -110,3 +110,23 @@ test("prove a caso: l'acconto torna annullando tardi solo se il cliente ha letto
     ),
   );
 });
+
+// Prezzo, voci, avviso per il privato e versione dei Termini (docs/changelog/2026-12-01-pdf-preventivo-pagamenti.md).
+test("salva anche prezzo, voci, avviso per il privato e versione dei Termini", () => {
+  const terms = buildAcceptedTerms({
+    start: "2026-12-10T08:00:00.000Z",
+    hours: 24,
+    lateCancelKeepsDeposit: false,
+    paymentMethod: "DIRECT",
+    totals: { totalMinEurCents: 8000, totalMaxEurCents: 12000 },
+    depositPercent: 20,
+    onlyPaymentOption: true,
+    now: new Date("2026-12-01T10:00:00.000Z"),
+    items: [{ name: "Riparazione", priceMinEurCents: 8000, priceMaxEurCents: 12000 }],
+    privateSeller: true,
+  });
+  assert.equal(terms.price?.replace(/ /g, " "), "80–120 €");
+  assert.equal(terms.items?.[0]?.name, "Riparazione");
+  assert.match(terms.traderNote ?? "", /diritti del consumatore/);
+  assert.match(terms.termsVersion ?? "", /^\d{4}-\d{2}-\d{2}$/);
+});
