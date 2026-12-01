@@ -119,6 +119,15 @@ function NotificationRow({
           {isUnread ? <span className="notif-row-dot" aria-label="Nuova" /> : null}
         </span>
         <span className="notif-row-message">{copy.message}</span>
+        {copy.lines && copy.lines.length > 0 ? (
+          <span className="notif-row-lines">
+            {copy.lines.map((line, index) => (
+              <span key={index} className="notif-row-line">
+                {line}
+              </span>
+            ))}
+          </span>
+        ) : null}
       </span>
     </>
   );

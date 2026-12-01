@@ -947,3 +947,28 @@ describe("WhatsAppService: numeri delle risposte", () => {
     expect(effect.unconfirmedJobs).toEqual({ jobs: 2, missed: 2 });
   });
 });
+
+describe("WhatsAppService: 'sto arrivando' nei lavori su più giorni", () => {
+  const multiDay = {
+    clientId: "u1",
+    // Dal 15 al 18 gennaio 2027, ogni giorno dalle 08:00.
+    scheduledAt: new Date("2027-01-15T08:00:00.000Z"),
+    professionalProfile: { businessName: "Rossi Idraulica" },
+    quote: { guidedRequestId: "r1" },
+  };
+
+  it("parte il primo giorno", async () => {
+    const { service, prisma, sent } = setup([verifiedUser()]);
+    prisma.booking.findUnique.mockResolvedValue(multiDay);
+    await service.onTheWay("u1", "b1", new Date("2027-01-15T07:00:00Z"));
+    expect(sent).toHaveLength(1);
+  });
+
+  it("dal secondo giorno resta su sito ed email", async () => {
+    const { service, prisma, sent, messages } = setup([verifiedUser()]);
+    prisma.booking.findUnique.mockResolvedValue(multiDay);
+    await service.onTheWay("u1", "b1", new Date("2027-01-16T07:00:00Z"));
+    expect(sent).toHaveLength(0);
+    expect(messages).toHaveLength(0);
+  });
+});

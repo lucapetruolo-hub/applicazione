@@ -1224,6 +1224,19 @@ button.notif-row-main:hover {
 .notif-row.is-unread .notif-row-message {
   font-weight: 600;
 }
+/* Elenco sotto il messaggio, per ora il riepilogo della sera (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
+.notif-row-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+.notif-row-line {
+  font-size: 14px;
+  line-height: 20px;
+  color: #5e5a54;
+  overflow-wrap: anywhere;
+}
 .notif-row-delete {
   position: absolute;
   top: 8px;

@@ -20,6 +20,7 @@ import {
   resolveNotificationPreferences,
   WHATSAPP_MESSAGE_TYPES,
   wallClockNow,
+  wallClockToday,
   type WhatsAppMessageType,
   type WhatsAppAdminSummary,
   type WhatsAppStatus,
@@ -691,6 +692,14 @@ export class WhatsAppService {
       },
     });
     if (!booking || booking.clientId !== clientId) return;
+    // In un lavoro su più giorni su WhatsApp solo il primo giorno: dal secondo
+    // l'avviso resta su sito ed email (ogni messaggio WhatsApp si paga,
+    // docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
+    if (
+      booking.scheduledAt.toISOString().slice(0, 10) !==
+      wallClockToday(now).toISOString().slice(0, 10)
+    )
+      return;
     await this.enqueue({
       userId: clientId,
       type: "PROFESSIONAL_ON_THE_WAY",
