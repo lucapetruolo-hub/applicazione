@@ -16,6 +16,8 @@ type QuoteForToDo = {
   businessName: string;
   status: "SENT" | "ACCEPTED" | "REJECTED" | "MODIFICATION_REQUESTED" | "WITHDRAWN";
   items: { priceMinEurCents: number | null; priceMaxEurCents: number | null }[];
+  /** Quando è arrivato, per "Arrivato ieri" / "Aspetta da 3 giorni". */
+  sentAt?: string;
 };
 
 export type ClientToDoRequest = {
@@ -47,6 +49,8 @@ export type ClientToDoBooking = {
   payment: Pick<JobPaymentSummary, "method" | "stage" | "balanceDueEurCents" | "balanceAutoChargeAt" | "balanceDirect" | "depositEurCents"> | null;
   dateChange: Pick<BookingDateChange, "proposedBy" | "start" | "end"> | null;
   serviceMode?: "HOME" | "ONLINE" | null;
+  /** Segnalazioni ancora possibili: senza, "Com'è andata?" non offre "C'è stato un problema". */
+  issueTypesAllowed?: readonly string[];
 };
 
 /** Chat in cui il professionista ha scritto e il cliente non ha ancora risposto. */
@@ -85,10 +89,25 @@ export type ClientToDo = {
   text: string;
   action: ClientToDoAction;
   actionLabel: string;
+  /** Seconda risposta di "Com'è andata?": "C'è stato un problema" apre la segnalazione. */
+  problemLabel?: string;
 };
 
 /** Dalla più urgente: un problema o una data da confermare prima di un preventivo da guardare. */
 const ORDER: ClientToDoKind[] = ["ISSUE", "DATE_CHANGE", "EARLY_DONE", "DEPOSIT", "BALANCE", "REOPEN", "QUOTES", "CONFIRM_DONE", "REVIEW", "REVIEW_UPDATE", "CHAT"];
+
+const ROME_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" });
+
+/** Da quando aspettano i preventivi, contando i giorni di calendario in Italia. */
+function waitingText(open: QuoteForToDo[], now: Date): string {
+  const times = open.map((quote) => (quote.sentAt ? Date.parse(quote.sentAt) : NaN)).filter((value) => Number.isFinite(value));
+  if (times.length === 0) return "";
+  const days = Math.max(0, Math.round((Date.parse(ROME_DAY.format(now)) - Date.parse(ROME_DAY.format(new Date(Math.min(...times))))) / 86_400_000));
+  const many = open.length > 1;
+  if (days === 0) return many ? "Il primo è arrivato oggi." : "Arrivato oggi.";
+  if (days === 1) return many ? "Il primo è arrivato ieri." : "Arrivato ieri.";
+  return many ? `Il primo aspetta da ${days} giorni.` : `Aspetta da ${days} giorni.`;
+}
 
 function eur(cents: number): string {
   return `${(cents / 100).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
@@ -156,8 +175,10 @@ function bookingToDo(request: ClientToDoRequest, booking: ClientToDoBooking, now
   }
 
   if (over && canConfirmDone) {
-    const text = booking.status === "COMPLETED" ? "Ha segnato il lavoro come terminato: confermalo e lascia una recensione." : "Il lavoro è finito? Confermalo e lascia una recensione.";
-    return { ...base, kind: "CONFIRM_DONE", tag: "Lavoro da confermare", tone: "plain", text, action: "complete", actionLabel: "Lavoro terminato" };
+    // "Com'è andata?" con due risposte: la segnalazione si trova proprio quando serve.
+    const text = booking.status === "COMPLETED" ? "Ha segnato il lavoro come terminato. Com'è andata?" : "Com'è andata? Se è tutto a posto conferma il lavoro.";
+    const problemLabel = (booking.issueTypesAllowed?.length ?? 0) > 0 ? "C'è stato un problema" : undefined;
+    return { ...base, kind: "CONFIRM_DONE", tag: "Lavoro da confermare", tone: "plain", text, action: "complete", actionLabel: "Tutto bene", problemLabel };
   }
   if (live && booking.canReview && !booking.hasReview) {
     return { ...base, kind: "REVIEW", tag: "Recensione", tone: "plain", text: "Com'è andata? La tua recensione aiuta gli altri a scegliere.", action: "review", actionLabel: "Lascia una recensione" };
@@ -203,7 +224,7 @@ export function clientToDos(input: {
           tag: open.length > 1 ? "Preventivi arrivati" : "Preventivo arrivato",
           tone: "warn",
           title: open.length > 1 ? `${request.categoryLabel} · ${open.length} preventivi` : `${open[0]!.businessName} · ${request.categoryLabel}`,
-          text: `${priceText} Accettalo per fissare l'appuntamento.`.trim(),
+          text: `${waitingText(open, now)} ${priceText} Accettalo per fissare l'appuntamento.`.replace(/\s+/g, " ").trim(),
           action: "open",
           actionLabel: open.length > 1 ? "Confronta i preventivi" : "Guarda il preventivo",
         };

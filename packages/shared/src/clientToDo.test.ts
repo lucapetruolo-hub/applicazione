@@ -45,6 +45,28 @@ describe("clientToDos", () => {
     assert.equal(todo?.actionLabel, "Confronta i preventivi");
   });
 
+  it("da quando aspettano i preventivi, in giorni di calendario italiani", () => {
+    const sent = (sentAt: string, who: string) => ({ ...quote("SENT", 8000, who), sentAt });
+    const one = (sentAt: string) => clientToDos({ requests: [request("r1", { quotes: [sent(sentAt, "A")] })], jobs: new Map(), now: NOW })[0]!.text;
+    assert.match(one("2026-12-01T07:00:00Z"), /^Arrivato oggi\. Prezzo da 80,00 €/);
+    // Conta il giorno in Italia, non in UTC: le 23:30 UTC del 30/11 sono già il 1/12 in Italia.
+    assert.match(one("2026-11-30T23:30:00Z"), /^Arrivato oggi\./);
+    assert.match(one("2026-11-30T22:30:00Z"), /^Arrivato ieri\./);
+    assert.match(one("2026-11-27T10:00:00Z"), /^Aspetta da 4 giorni\./);
+    const two = clientToDos({ requests: [request("r1", { quotes: [sent("2026-11-29T10:00:00Z", "A"), sent("2026-12-01T08:00:00Z", "B")] })], jobs: new Map(), now: NOW })[0]!.text;
+    assert.match(two, /^Il primo aspetta da 2 giorni\. Da 80,00 €/);
+  });
+
+  it("Com'è andata?: Tutto bene, e C'è stato un problema solo se si può ancora segnalare", () => {
+    const past = { scheduledAt: "2026-11-30T09:00:00.000Z", scheduledEndAt: "2026-11-30T10:00:00.000Z" };
+    const [withIssue] = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { ...past, issueTypesAllowed: ["NOT_DONE_WELL"] })]]), now: NOW });
+    assert.equal(withIssue?.actionLabel, "Tutto bene");
+    assert.equal(withIssue?.problemLabel, "C'è stato un problema");
+    assert.match(withIssue!.text, /Com'è andata\?/);
+    const [noIssue] = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", past)]]), now: NOW });
+    assert.equal(noIssue?.problemLabel, undefined);
+  });
+
   it("niente da fare per un appuntamento futuro senza novità, né per le richieste archiviate", () => {
     const requests = [request("r1"), request("r2", { myState: { archivedAt: "2026-11-30T10:00:00Z" }, quotes: [quote("SENT", 8000)] })];
     assert.deepEqual(clientToDos({ requests, jobs: new Map([["r1", booking("r1")]]), now: NOW }), []);

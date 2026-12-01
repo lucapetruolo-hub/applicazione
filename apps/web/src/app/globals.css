@@ -2465,6 +2465,11 @@ button.today-more {
 }
 /* "Tocca a te" del cliente (docs/changelog/2026-12-01-tocca-a-te-cliente.md):
    la riga del saldo è un pulsante (apre Stripe), uguale alle righe link. */
+/* "C'è stato un problema" sotto "Com'è andata?" è un link: stessa misura del pulsante. */
+a.today-quiet {
+  display: inline-flex;
+  align-items: center;
+}
 button.client-todo-button {
   width: 100%;
   font-family: inherit;

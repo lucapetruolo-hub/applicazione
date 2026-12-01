@@ -5,7 +5,7 @@ import Link from "@/components/IntentLink";
 import { usePathname } from "next/navigation";
 import { Avatar, Icon, brand } from "@professionisti/ui";
 import { useAuth } from "@/lib/AuthContext";
-import { getAccountMenuGroups, hasNavAttention, isNavItemActive } from "@/lib/accountMenuItems";
+import { getAccountMenuGroups, hasNavAttention, isNavItemActive, navAttentionLabel } from "@/lib/accountMenuItems";
 import { accountMenuUnreadCounts } from "@/lib/notificationSections";
 import { useNavAttention } from "@/lib/useNavAttention";
 import { OPTIONAL_JOURNEY_MENU_HREF } from "@/components/verification/SetupJourney";
@@ -186,7 +186,7 @@ export function AccountMenu() {
                   >
                     <Icon name={item.icon} size={16} color={active ? brand.grafite : brand.grafite70} />
                     <span>{item.label}</span>
-                    {itemUnreadCount > 0 ? <span className="acct-nav-badge">{itemUnreadCount > 9 ? "9+" : itemUnreadCount}</span> : hasNavAttention(item, attention) ? <span className="acct-nav-dot" role="img" aria-label="Da completare" /> : null}
+                    {itemUnreadCount > 0 ? <span className="acct-nav-badge">{itemUnreadCount > 9 ? "9+" : itemUnreadCount}</span> : hasNavAttention(item, attention) ? <span className="acct-nav-dot" role="img" aria-label={navAttentionLabel(user.isProfessional)} /> : null}
                   </Link>
                 );
               })}

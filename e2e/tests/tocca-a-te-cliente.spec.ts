@@ -58,6 +58,7 @@ for (const [device, size] of [
     const rows = todo.locator(".today-item");
     await expect(rows.nth(0)).toContainText("Nuova data proposta");
     await expect(rows.nth(1)).toContainText("2 preventivi");
+    await expect(rows.nth(1)).toContainText("Il primo è arrivato oggi");
     await expect(rows.nth(2)).toContainText("Lavoro da confermare");
     await expect(rows.nth(3)).toContainText("Messaggio");
     if (device === "telefono") {
@@ -78,15 +79,30 @@ for (const [device, size] of [
     await todo.getByRole("button", { name: "Non serve risposta" }).click();
     await expect(todo.getByLabel("3 da fare")).toBeVisible();
 
-    // "Lavoro terminato" apre subito la conferma nella scheda.
-    await todo.getByRole("link", { name: /Lavoro terminato/ }).click();
+    // "Com'è andata?": "Tutto bene" apre subito la conferma nella scheda.
+    await todo.getByRole("link", { name: /Tutto bene/ }).click();
     await expect(page.getByRole("dialog", { name: "Lavoro terminato" })).toBeVisible();
     await page.screenshot({ path: `test-results/tocca-a-te-${device}-terminato.png` });
     await page.keyboard.press("Escape");
 
+    // "C'è stato un problema" apre la segnalazione.
+    await page.goto("/le-mie-richieste");
+    await box(page).getByRole("link", { name: "C'è stato un problema" }).click();
+    await expect(page.getByRole("dialog", { name: "Segnala un problema" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Sulla home la barra "Hai 3 cose da fare", che si può nascondere.
+    await page.goto("/");
+    const homeBar = page.getByRole("region", { name: "Le tue cose da fare" });
+    await expect(homeBar).toContainText("Hai 3 cose da fare");
+    await page.screenshot({ path: `test-results/tocca-a-te-${device}-home.png` });
+    await homeBar.getByRole("button", { name: "Nascondi" }).click();
+    await expect(homeBar).toBeHidden();
+
     // Nelle altre pagine il pallino su "Le mie richieste".
     await page.goto("/professionisti-salvati");
     await expect(page.locator(".acct-nav-dot").first()).toBeAttached();
+    await expect(page.getByRole("img", { name: "Da fare" }).first()).toBeAttached();
     await page.context().close();
   });
 }

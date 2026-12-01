@@ -51,10 +51,27 @@ fare"); Luca ha scelto la **A** "con tutte le migliorie che ritieni".
   suo numero come le altre schede: il numero rosso è uno solo, quello di
   "Tocca a te".
 
+- **Le 4 migliorie approvate da Luca** ("Effettua le 4 migliorie", stesso
+  giorno):
+  - il pallino del menu si legge "Da fare" per il cliente ("Da completare"
+    resta per il professionista, `navAttentionLabel`);
+  - sulla home, per il cliente con qualcosa da fare, la barra "Hai N cose da
+    fare" con "Vedi" (`HomeClientToDo`). Sta **in basso e galleggia** invece
+    che in cima: il numero arriva dopo l'apertura e una riga sopra la ricerca
+    farebbe saltare la pagina (CLS). Si nasconde con la ✕ per la visita e
+    mentre si scrive; il codice si scarica solo per il cliente con accesso;
+  - **"Com'è andata?"** sul lavoro da confermare: "Tutto bene" apre la
+    conferma, "C'è stato un problema" apre la segnalazione (`?problema=<id>`),
+    solo finché si può ancora segnalare (`issueTypesAllowed`);
+  - sui preventivi arrivati **da quando aspettano** ("Arrivato ieri",
+    "Il primo aspetta da 3 giorni"), a giorni di calendario italiani.
+- Mentre la pagina carica, al posto del riquadro c'è la sua sagoma, così le
+  schede di stato non vengono spinte giù (Lighthouse in CI misurava CLS 0,52).
+
 **Verifica**: `packages/shared/src/clientToDo.test.ts`,
 `packages/shared/src/todayToDo.test.ts` (`chatTurnOfClient`),
 `apps/api/src/timeline/timeline-awaiting-client-reply.test.ts`,
 `e2e/tests/tocca-a-te-cliente.spec.ts` (ordine delle voci, "Mostra l'altra"
-da telefono, prossimo appuntamento, "Non serve risposta", "Lavoro terminato"
-che apre la conferma, pallino nel menu, accessibilità con axe, riga verde
+da telefono, prossimo appuntamento, "Non serve risposta", "Tutto bene"
+che apre la conferma, "C'è stato un problema", barra sulla home, pallino "Da fare", pallino nel menu, accessibilità con axe, riga verde
 senza niente da fare). Foto in `anteprime/da-fare-cliente/fatto/`.

@@ -44,7 +44,7 @@ function reviewAskedInUrl(booking: ClientBooking): boolean {
   return (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && booking.canReview && !booking.hasReview;
 }
 
-function forgetParamInUrl(name: "recensione" | "terminato"): void {
+function forgetParamInUrl(name: "recensione" | "terminato" | "problema"): void {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
   if (!url.searchParams.has(name)) return;
@@ -226,19 +226,24 @@ export function BookingSection({
   const canWriteReview = (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && booking.canReview && !booking.hasReview;
   // Dai pulsanti di "Tocca a te" (docs/changelog/2026-12-01-tocca-a-te-cliente.md):
   // ?terminato=<id> apre subito "Lavoro terminato", ?recensione=<id> la recensione,
-  // anche con la scheda già aperta (prima la recensione si apriva solo al primo disegno).
+  // anche con la scheda già aperta (prima la recensione si apriva solo al primo disegno);
+  // ?problema=<id> la segnalazione, da "C'è stato un problema" di "Com'è andata?".
   const searchParams = useSearchParams();
   const askedDone = searchParams.get("terminato") === booking.id;
   const askedReview = searchParams.get("recensione") === booking.id;
+  const askedProblem = searchParams.get("problema") === booking.id;
   useEffect(() => {
     if (askedDone && canConfirmDone) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- apre la finestra chiesta dal link, una volta
       setShowClientCompleteModal(true);
       forgetParamInUrl("terminato");
+    } else if (askedProblem && canConfirmDone && onReportProblem) {
+      onReportProblem();
+      forgetParamInUrl("problema");
     } else if (askedReview && canWriteReview) {
       setShowReviewModal(true);
     }
-  }, [askedDone, askedReview, canConfirmDone, canWriteReview]);
+  }, [askedDone, askedProblem, askedReview, canConfirmDone, canWriteReview, onReportProblem]);
   const onTheWay = live && moment?.kind === "onTheWay" && !canConfirmDone ? moment : null;
   const phone = booking.professionalAccountDeleted ? null : booking.professionalPhone;
   const totals = quotePriceTotals(booking.quoteItems);

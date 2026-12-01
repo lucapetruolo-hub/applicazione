@@ -1,0 +1,99 @@
+/* Barra "Hai N cose da fare" della home: in basso, al centro, sopra il
+   contenuto, come un avviso; non sposta niente nella pagina. */
+.bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: calc(100% - 32px);
+  max-width: 420px;
+  padding: 6px 6px 6px 8px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #e7e0d7;
+  box-shadow: 0 8px 24px rgba(27, 26, 24, 0.14);
+  animation: homeTodoIn 220ms ease-out;
+}
+/* Mentre si scrive nella ricerca la barra non copre la tastiera né i suggerimenti. */
+:global(body:has(input:focus, textarea:focus)) .bar {
+  display: none;
+}
+.link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding-right: 6px;
+  color: #1b1a18;
+  text-decoration: none;
+  font-size: 16px;
+  font-weight: 700;
+}
+.link:focus-visible,
+.close:focus-visible {
+  outline: 2px solid #1e6b6e;
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #dc3545;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cta {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #1e6b6e;
+  color: #ffffff;
+}
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #5e5a54;
+  cursor: pointer;
+}
+@keyframes homeTodoIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+  }
+}

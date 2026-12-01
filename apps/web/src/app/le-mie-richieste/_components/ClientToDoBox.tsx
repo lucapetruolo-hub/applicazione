@@ -17,9 +17,13 @@ function moreText(hidden: number): string {
   return hidden === 1 ? "Mostra l'altra" : `Mostra le altre ${hidden}`;
 }
 
-/** Indirizzo che apre la scheda giusta e, se serve, la finestra o la chat. */
-export function clientToDoHref(todo: ClientToDo): string {
+/** Indirizzo che apre la scheda giusta e, se serve, la finestra o la chat. `problem`: la segnalazione di "Com'è andata?". */
+export function clientToDoHref(todo: ClientToDo, problem = false): string {
   const params = new URLSearchParams({ open: todo.guidedRequestId });
+  if (problem && todo.bookingId) {
+    params.set("problema", todo.bookingId);
+    return `/le-mie-richieste?${params.toString()}`;
+  }
   if (todo.action === "complete" && todo.bookingId) params.set("terminato", todo.bookingId);
   if (todo.action === "review" && todo.bookingId) params.set("recensione", todo.bookingId);
   if (todo.action === "chat" && todo.professionalProfileId) params.set("chat", todo.professionalProfileId);
@@ -145,6 +149,19 @@ export function ClientToDoBox({
                     <button type="button" className="today-quiet" disabled={busy === todo.guidedRequestId} onClick={() => void dismiss(todo)}>
                       Non serve risposta
                     </button>
+                  </div>
+                </div>
+              ) : todo.problemLabel ? (
+                // "Com'è andata?": "Tutto bene" conferma il lavoro, sotto la strada per segnalare un problema.
+                <div className="today-appt">
+                  <Link href={clientToDoHref(todo)} className="today-row" onClick={onNavigate}>
+                    {main}
+                    <span className="today-row-cta">{todo.actionLabel}</span>
+                  </Link>
+                  <div className="today-appt-actions">
+                    <Link href={clientToDoHref(todo, true)} className="today-quiet" onClick={onNavigate}>
+                      {todo.problemLabel}
+                    </Link>
                   </div>
                 </div>
               ) : (
