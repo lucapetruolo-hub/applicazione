@@ -308,6 +308,8 @@ export default function DashboardProfiloPage() {
   // (docs/CHANGELOG.md §141): inviate al salvataggio, così il server non
   // deve geocodificare. Azzerate appena l'indirizzo viene modificato a mano.
   const [addressCoords, setAddressCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  /** Comune dell'indirizzo scelto quando è diverso dalla città del profilo: una riga propone di usarlo. */
+  const [addressComune, setAddressComune] = useState<string | null>(null);
   const [bio, setBio] = useState("");
   const [remoteAvailable, setRemoteAvailable] = useState(false);
   // Sede aperta al pubblico (docs/changelog/2026-12-01-correzioni-security-review.md).
@@ -1357,20 +1359,44 @@ export default function DashboardProfiloPage() {
               onChange={(value) => {
                 setAddress(value);
                 setAddressCoords(null);
+                setAddressComune(null);
               }}
               onSelect={(selected) => {
                 setAddressCoords({ latitude: selected.latitude, longitude: selected.longitude });
-                // Città ancora vuota: la si ricava dal comune dell'indirizzo scelto, se è un comune ISTAT.
-                const comune = selected.locality ? findComuneByName(selected.locality) : undefined;
-                if (comune && !city.trim()) setCity(comune.name);
+                // Città vuota: la si ricava dal comune dell'indirizzo scelto. Città
+                // diversa: non la si cambia da sola (decide dove compari nella
+                // ricerca), una riga propone di usarla
+                // (docs/changelog/2026-12-01-suggerimenti-indirizzo-comune.md).
+                const comune = findComuneByName(selected.locality ?? "");
+                if (!comune) return setAddressComune(null);
+                if (!city.trim()) setCity(comune.name);
+                setAddressComune(city.trim() && findComuneByName(city)?.name !== comune.name ? comune.name : null);
               }}
-              placeholder="Es. Via delle Camelie 38, Latina Scalo"
+              placeholder="Es. Via Roma 5, Bari"
               style={inputStyle}
               biasTowards={(() => {
                 const comune = findComuneByName(city);
                 return comune ? { latitude: comune.lat, longitude: comune.lon } : null;
               })()}
             />
+            {addressComune && findComuneByName(city)?.name !== addressComune ? (
+              <XStack role="status" alignItems="center" gap="3" flexWrap="wrap" padding="3" borderRadius={10} backgroundColor={brand.gesso}>
+                <Text fontSize={14} color={brand.grafite} flex={1} minWidth={200}>
+                  {`L'indirizzo è a ${addressComune}, la città del profilo è ${findComuneByName(city)?.name ?? city.trim()}.`}
+                </Text>
+                <Button
+                  variant="secondary"
+                  size="3"
+                  height={40}
+                  onPress={() => {
+                    setCity(addressComune);
+                    setAddressComune(null);
+                  }}
+                >
+                  {`Usa ${addressComune}`}
+                </Button>
+              </XStack>
+            ) : null}
             <Text fontSize={13} color={brand.grafite70}>
               {publicOffice && address.trim()
                 ? "Si vede nel tuo profilo pubblico, con il punto esatto sulla mappa."
