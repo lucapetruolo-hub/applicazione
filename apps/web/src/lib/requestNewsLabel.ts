@@ -18,6 +18,9 @@ const PROFESSIONAL_NEWS: Record<string, Entry> = {
   QUOTE_REJECTED: ["Preventivo rifiutato"],
   QUOTE_NOT_CHOSEN: ["Scelto un altro"],
   REQUEST_WITHDRAWN: ["Richiesta ritirata"],
+  // Cambi del cliente prima del preventivo (docs/changelog/2026-12-01-cambiare-orario-richiesta.md).
+  REQUEST_SLOT_CHANGED: ["Orario cambiato"],
+  REQUEST_EDITED: ["Richiesta modificata"],
   QUOTE_DATE_PROPOSED: ["Data proposta", true],
   BOOKING_DATE_CHANGE_UNANSWERED: ["Data proposta", true],
   QUOTE_DATE_CONFIRMED_BY_CLIENT: ["Data confermata"],
@@ -69,6 +72,8 @@ const CLIENT_NEWS: Record<string, Entry> = {
   JOB_ISSUE_REFUND_OFFERED: ["Rimborso proposto", true],
 };
 
+const REQUEST_EDIT_TYPES = new Set(["REQUEST_SLOT_CHANGED", "REQUEST_EDITED"]);
+
 const PLURAL: Record<string, string> = { "Nuovo messaggio": "Nuovi messaggi", "Nuovo preventivo": "Nuovi preventivi" };
 
 function describe(types: readonly string[], table: Record<string, Entry>): RequestNews {
@@ -101,7 +106,9 @@ export function professionalNews({
   chatSeen: boolean;
 }): RequestNews | null {
   if (types.length === 0 && !markedUnread) return null;
-  if (stage === "da_quotare") return { text: "Nuovo", needsAction: false };
+  // "Orario cambiato" solo su una richiesta già vista: mai aperta resta "Nuovo"
+  // (scelta di Luca, docs/changelog/2026-12-01-cambiare-orario-richiesta.md).
+  if (stage === "da_quotare" && (markedUnread || !types.every((type) => REQUEST_EDIT_TYPES.has(type)))) return { text: "Nuovo", needsAction: false };
   if (markedUnread) return { text: "Da leggere", needsAction: false };
   if (chatSeen) return null;
   if (isOpen && types.every((type) => type === "TIMELINE_MESSAGE_FROM_CLIENT")) return null;

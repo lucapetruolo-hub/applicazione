@@ -35,6 +35,10 @@ import {
   findTermsChange,
   formatTermsDate,
   onlineFeeWithVatEurCents,
+  requestEditPartsText,
+  requestSlotText,
+  type RequestEditPart,
+  type RequestSlot,
 } from "@professionisti/shared";
 import { EMAIL_BRAND, frontendUrl } from "../email-brand";
 import type { EmailContent, EmailDetail } from "../email-layout";
@@ -302,8 +306,67 @@ function subscriptionManageNote(payload: Payload): string[] {
 
 const NOT_BINDING = "Anche dopo la nostra decisione puoi andare da un ente di mediazione o dal giudice.";
 
+/** Fascia { date, timeSlot } dal payload dei cambi di richiesta. */
+function requestSlotOf(value: unknown): RequestSlot | null {
+  if (!value || typeof value !== "object") return null;
+  const slot = value as { date?: unknown; timeSlot?: unknown };
+  const date = str(slot.date);
+  const timeSlot = str(slot.timeSlot);
+  return date && timeSlot ? { date, timeSlot } : null;
+}
+
+function requestEditParts(payload: Payload): RequestEditPart[] {
+  return Array.isArray(payload.parts) ? payload.parts.filter((part): part is RequestEditPart => part === "description" || part === "photos" || part === "address") : [];
+}
+
+/**
+ * Richiesta cambiata dal cliente prima del preventivo
+ * (docs/changelog/2026-12-01-cambiare-orario-richiesta.md): cosa è cambiato,
+ * e la data nuova in evidenza. Mai dati di contatto (§5 punto 9).
+ */
+function requestEditedEmail(payload: Payload, ctx: NotificationEmailContext): EmailContent {
+  const category = str(payload.category) ?? ctx.category ?? "un lavoro";
+  const city = str(payload.city) ?? ctx.city;
+  const place = jobPlaceLabel(category, city, payload.serviceMode);
+  const parts = requestEditParts(payload);
+  const others = requestEditPartsText(parts);
+  const slotChanged = "to" in payload || "from" in payload;
+  const from = requestSlotOf(payload.from);
+  const to = requestSlotOf(payload.to);
+  const details: { label: string; value: string }[] = [
+    { label: "Richiesta", value: place },
+    ...(slotChanged && from ? [{ label: "Orario di prima", value: requestSlotText(from.date, from.timeSlot) }] : []),
+    ...(slotChanged ? [{ label: "Orario nuovo", value: to ? requestSlotText(to.date, to.timeSlot) : "Nessuna preferenza" }] : []),
+  ];
+  const lead = slotChanged
+    ? to
+      ? from
+        ? `Il cliente ha cambiato l'orario della richiesta per **${place}**.`
+        : `Il cliente ha scelto un orario per la richiesta per **${place}**.`
+      : `Il cliente ha tolto l'orario che aveva scelto per **${place}**: ora non ha preferenze.`
+    : `Il cliente ha cambiato ${others} della richiesta per **${place}**.`;
+  return {
+    kind: "notification",
+    subject: slotChanged ? `Orario cambiato: ${place}` : `Richiesta modificata: ${place}`,
+    greeting: ctx.name,
+    title: slotChanged ? "Il cliente ha cambiato l'orario" : "Il cliente ha modificato la richiesta",
+    paragraphs: [
+      lead,
+      ...(slotChanged && others ? [`Ha cambiato anche ${others}.`] : []),
+      "Non hai ancora mandato il preventivo: guarda la richiesta aggiornata prima di rispondere.",
+    ],
+    details,
+    // Si apre proprio quella richiesta (scelta di Luca).
+    cta: str(payload.guidedRequestId)
+      ? { label: "Apri la richiesta", url: `${frontendUrl()}/dashboard/richieste?open=${encodeURIComponent(str(payload.guidedRequestId)!)}` }
+      : proRequests("Apri la richiesta"),
+  };
+}
+
 const BUILDERS: Record<string, Builder> = {
   // ── Richieste ──────────────────────────────────────────────────────────
+  REQUEST_SLOT_CHANGED: (payload, ctx) => requestEditedEmail(payload, ctx),
+  REQUEST_EDITED: (payload, ctx) => requestEditedEmail(payload, ctx),
   NEW_LEAD: (payload, ctx) => {
     const category = str(payload.category) ?? ctx.category ?? "un lavoro";
     const city = str(payload.city) ?? ctx.city;

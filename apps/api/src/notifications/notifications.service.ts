@@ -128,7 +128,7 @@ export class NotificationsService {
    * comunque al prossimo poll, invariato) ma dimezza la latenza percepita
    * di badge/toast rispetto al solo poll da 15-45s già esistente.
    */
-  async notify(userId: string, type: string, rawPayload: Prisma.InputJsonValue, options: { emailInSummary?: boolean } = {}): Promise<void> {
+  async notify(userId: string, type: string, rawPayload: Prisma.InputJsonValue, options: { emailInSummary?: boolean; noEmail?: boolean } = {}): Promise<void> {
     const payload = await this.withJobContext(userId, rawPayload);
     // Richiesta silenziata dall'utente (menu hamburger della scheda,
     // docs/CHANGELOG.md §130): la notifica resta nella cronologia della
@@ -157,7 +157,10 @@ export class NotificationsService {
     // frattempo le legge sul sito, nessuna email
     // (docs/changelog/2026-11-19-completa-profilo-migliorie.md).
     const emailHold = emailHoldUntil(prefs, type, payload) ?? (options.emailInSummary ? new Date() : null);
-    if (!muted && NOTIFICATION_EMAIL_TYPES.has(type) && notificationChannelEnabled(prefs, type, "email")) {
+    // `noEmail`: solo sul sito questa volta, per esempio un altro cambio della
+    // stessa richiesta poco dopo un'email già partita
+    // (docs/changelog/2026-12-01-cambiare-orario-richiesta.md).
+    if (!muted && !options.noEmail && NOTIFICATION_EMAIL_TYPES.has(type) && notificationChannelEnabled(prefs, type, "email")) {
       if (emailHold) heldEmail = emailHold;
       else this.emailNotification(userId, type, payload);
     }

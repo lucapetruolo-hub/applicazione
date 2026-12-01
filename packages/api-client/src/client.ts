@@ -1966,6 +1966,8 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
         postalCode: string | null;
         province: string | null;
         photoUrls: string[];
+        preferredDate: string | null;
+        preferredTimeSlot: string | null;
       }>(`/guided-requests/${id}`, {
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}` },

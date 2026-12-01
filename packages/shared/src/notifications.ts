@@ -48,8 +48,9 @@ export const NOTIFICATION_TOPIC_INFO: Record<NotificationTopic, NotificationTopi
     // BOARD_CLAIM_ARRIVED: al professionista, è arrivata la richiesta che aveva scelto da "Lavori cercati" (docs/changelog/2026-11-17-bacheca-rispondi.md).
     // BOARD_WEEKLY_DIGEST: solo email, il lunedì le richieste nuove di "Lavori cercati" del suo mestiere entro 100 km (docs/changelog/2026-11-18-bacheca-cliente.md).
     // BOARD_NEARBY: solo sul sito, al professionista, è entrata in "Lavori cercati" una richiesta a cui può rispondere (docs/changelog/2026-11-19-lavori-cercati-in-oggi.md).
+    // REQUEST_SLOT_CHANGED / REQUEST_EDITED: al professionista, il cliente ha cambiato orario o dettagli prima del preventivo (docs/changelog/2026-12-01-cambiare-orario-richiesta.md).
     // SUBSCRIPTION_PLUS_SUGGESTED: solo email, una volta sola nei mesi gratis a chi riceve più richieste dei lavori Base (docs/changelog/2026-11-25-conti-del-mese.md).
-    types: ["NEW_LEAD", "LEAD_DECLINED", "GUIDED_REQUEST_EXPIRED", "REQUEST_FORWARDED", "REQUEST_FORWARD_NO_MATCH", "REQUEST_MATCHED_LATER", "REQUEST_SENT", "REQUEST_WITHDRAWN", "WAITING_REQUEST_STILL_NEEDED", "BOARD_CLAIM_ARRIVED", "BOARD_WEEKLY_DIGEST", "BOARD_NEARBY", "SUBSCRIPTION_PLUS_SUGGESTED"],
+    types: ["NEW_LEAD", "LEAD_DECLINED", "GUIDED_REQUEST_EXPIRED", "REQUEST_FORWARDED", "REQUEST_FORWARD_NO_MATCH", "REQUEST_MATCHED_LATER", "REQUEST_SENT", "REQUEST_WITHDRAWN", "REQUEST_SLOT_CHANGED", "REQUEST_EDITED", "WAITING_REQUEST_STILL_NEEDED", "BOARD_CLAIM_ARRIVED", "BOARD_WEEKLY_DIGEST", "BOARD_NEARBY", "SUBSCRIPTION_PLUS_SUGGESTED"],
     activeChannels: ["inApp", "email"],
   },
   preventivi: {
@@ -369,6 +370,13 @@ export const NOTIFICATION_ITEMS: NotificationItem[] = [
     // Solo sul sito, nessuna email (docs/CHANGELOG.md §343).
     channels: ["inApp"],
     professional: { label: "Richieste ritirate", description: "Il cliente non ha più bisogno del lavoro." },
+  },
+  {
+    key: "richieste.modificate",
+    topic: "richieste",
+    types: ["REQUEST_SLOT_CHANGED", "REQUEST_EDITED"],
+    // Email al massimo una ogni mezz'ora per richiesta (REQUEST_EDIT_EMAIL_GAP_MINUTES).
+    professional: { label: "Richieste modificate", description: "Il cliente cambia orario, descrizione, foto o indirizzo prima del tuo preventivo." },
   },
   {
     key: "richieste.scelte",
