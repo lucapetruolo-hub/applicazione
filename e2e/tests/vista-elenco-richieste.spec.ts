@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
@@ -174,6 +175,21 @@ for (const [device, size] of [
       await updatedHeader.getByRole("button").click();
       await expect(updatedHeader).toHaveAttribute("aria-sort", "descending");
       await page.screenshot({ path: `test-results/vista-elenco-${device}-aggiornamento.png` });
+
+      // "Scarica in Excel": le colonne che si vedono, senza "Documenti"; i messaggi mai per intero.
+      const excel = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Scarica in Excel" }).click();
+      const file = await excel;
+      expect(file.suggestedFilename()).toMatch(/^richieste-e-lavori-\d{4}-\d{2}-\d{2}\.csv$/);
+      const csv = await readFile((await file.path())!, "utf8");
+      const [head] = csv.replace(/^\uFEFF/, "").split("\r\n");
+      expect(head).toContain("Gruppo;Cliente");
+      expect(head).toContain("Ultimo aggiornamento");
+      expect(head).not.toContain("Documenti");
+      expect(head).not.toContain("Dove");
+      expect(csv).toContain("Fissati;");
+      expect(csv).toContain("Messaggio del cliente");
+      expect(csv).not.toContain("A che ora arrivi");
 
       // "Documenti": un tocco apre la tendina, un altro scarica.
       const docsButton = page.locator(`#request-${nextLeadId}`).getByRole("button", { name: "Documenti" });

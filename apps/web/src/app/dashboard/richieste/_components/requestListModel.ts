@@ -1,4 +1,4 @@
-import { bookingToClose, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays, formatEur, formatEurRange, quotePriceTotals, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
+import { csvCell, bookingToClose, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays, formatEur, formatEurRange, quotePriceTotals, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
 import { REQUEST_STAGE_STYLE, closedStageLabel, leadTabBucket, type RequestStage } from "@/lib/requestStage";
 import { leadDeadlines } from "@/lib/leadDeadline";
 import { professionalPaymentLabel } from "@/components/JobPaymentStatus";
@@ -215,4 +215,54 @@ export function sortRows(rows: ListRow[], group: ListGroupKey, sort: ColumnSort)
     }
   });
   return list;
+}
+
+/** Colonne che si possono scaricare in Excel ("Documenti" no: è un pulsante). */
+export type CsvColumn = "cliente" | "lavoro" | "mestiere" | "dove" | "ricevuta" | "quando" | "stato" | "pagamento" | "documento" | "note" | "aggiornato" | "prezzo";
+
+function csvText(row: ListRow, column: CsvColumn): string {
+  switch (column) {
+    case "cliente":
+      return row.clientName;
+    case "lavoro":
+      return row.work;
+    case "mestiere":
+      return row.category;
+    case "dove":
+      return [row.city, row.online ? "Online" : "A domicilio"].filter(Boolean).join(", ");
+    case "ricevuta":
+      return `${row.received.date} ${row.received.time}`;
+    case "quando":
+      return row.deadline ? `${row.when} (${row.deadline.label})` : row.when;
+    case "stato":
+      return row.tag.label;
+    case "pagamento":
+      return row.payment ?? "";
+    case "documento":
+      return row.document?.label ?? "";
+    case "note":
+      return row.note ?? "";
+    case "aggiornato":
+      return row.lastUpdate ? `${row.lastUpdate.date} ${row.lastUpdate.time}, ${row.lastUpdate.text}` : "";
+    case "prezzo":
+      return row.price ?? "";
+  }
+}
+
+/**
+ * "Scarica in Excel" della vista Elenco (Luca, 01/12/2026,
+ * docs/changelog/2026-12-01-elenco-in-excel.md): le righe caricate, gruppo per
+ * gruppo e nell'ordine scelto, con le colonne che si vedono. CSV col punto e
+ * virgola come gli altri Excel del sito (`csvCell` toglie le formule).
+ */
+export function listCsv(rows: ListRow[], columns: { key: CsvColumn; label: string }[], sort: ColumnSort): string {
+  const header = ["Gruppo", ...columns.map((column) => column.label)];
+  const lines = LIST_GROUPS.flatMap((group) =>
+    sortRows(
+      rows.filter((row) => row.group === group.key),
+      group.key,
+      sort,
+    ).map((row) => [group.title, ...columns.map((column) => csvText(row, column.key))].map(csvCell).join(";")),
+  );
+  return `\uFEFF${[header.map(csvCell).join(";"), ...lines].join("\r\n")}\r\n`;
 }

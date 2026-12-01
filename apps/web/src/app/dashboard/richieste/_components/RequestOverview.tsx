@@ -6,8 +6,9 @@ import { formatAppointmentDate, wallClockNow, type ProfessionalBooking, type Pro
 import { Icon, type IconName } from "@professionisti/ui";
 import { REQUEST_STAGE_STYLE, type RequestStage } from "@/lib/requestStage";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { LIST_GROUPS, isToClose, listRow, sortRows, type ColumnSort, type ListGroupKey, type ListRow, type SortColumn } from "./requestListModel";
+import { LIST_GROUPS, isToClose, listCsv, listRow, sortRows, type ColumnSort, type CsvColumn, type ListGroupKey, type ListRow, type SortColumn } from "./requestListModel";
 import { DocumentsMenu } from "@/components/DocumentsMenu";
+import { downloadTextFile } from "@/components/admin/adminUi";
 import styles from "./RequestOverview.module.css";
 
 /**
@@ -272,6 +273,13 @@ export function RequestListView({
     setSort((current) => (current?.column !== column ? { column, descending: first } : current.descending === first ? { column, descending: !first } : null));
   }
 
+  // Le righe caricate con le colonne che si vedono, tranne "Documenti" (docs/changelog/2026-12-01-elenco-in-excel.md).
+  function exportCsv() {
+    const csvColumns = columns.filter((column): column is (typeof columns)[number] & { key: CsvColumn } => column.key !== "documenti");
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+    downloadTextFile(`richieste-e-lavori-${today}.csv`, listCsv(rows, csvColumns, sort));
+  }
+
   function toggleColumn(key: OptionalColumn) {
     setShownColumns((current) => {
       const next = { ...current, [key]: !current[key] };
@@ -289,7 +297,7 @@ export function RequestListView({
 
   return (
     <div className={styles.groups}>
-      {wide ? <ColumnsPicker shown={shownColumns} onToggle={toggleColumn} /> : null}
+      {wide ? <ColumnsPicker shown={shownColumns} onToggle={toggleColumn} onExport={exportCsv} /> : null}
       {LIST_GROUPS.map((group) => {
         const groupRows = sortRows(
           rows.filter((row) => row.group === group.key),
@@ -348,7 +356,7 @@ export function RequestListView({
 }
 
 /** "Colonne": caselle per accendere e spegnere le colonne facoltative, scelta ricordata. */
-function ColumnsPicker({ shown, onToggle }: { shown: Record<OptionalColumn, boolean>; onToggle: (key: OptionalColumn) => void }) {
+function ColumnsPicker({ shown, onToggle, onExport }: { shown: Record<OptionalColumn, boolean>; onToggle: (key: OptionalColumn) => void; onExport: () => void }) {
   const [open, setOpen] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
   // Si chiude con Esc o toccando fuori, come le altre tendine del sito.
@@ -369,6 +377,10 @@ function ColumnsPicker({ shown, onToggle }: { shown: Record<OptionalColumn, bool
   }, [open]);
   return (
     <div className={styles.columnsBar} ref={barRef}>
+      <button type="button" className={styles.columnsButton} title="Le righe caricate, con le colonne che vedi" onClick={onExport}>
+        <Icon name="download" size={15} color="currentColor" strokeWidth={2} />
+        Scarica in Excel
+      </button>
       <button type="button" className={styles.columnsButton} aria-expanded={open} aria-controls="scelta-colonne" onClick={() => setOpen((v) => !v)}>
         <Icon name="sliders-horizontal" size={15} color="currentColor" strokeWidth={2} />
         Colonne
