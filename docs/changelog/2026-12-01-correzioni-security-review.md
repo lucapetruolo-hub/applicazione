@@ -73,3 +73,6 @@ professionista spunta la sede aperta al pubblico; senza, resta solo la città.
 **Prova del browser con una data fissa** (01/12): `richieste-archiviate.spec.ts`
 mandava un preventivo per "2026-12-01 09:00", che da oggi è nel passato e il
 server rifiuta. Ora la data è sempre fra sette giorni.
+Stessa correzione, con l'ok di Luca, in `badge-fumetto.spec.ts`,
+`elimina-richiesta.spec.ts` e `stelle-preventivi.spec.ts`, che usavano la
+stessa data.
