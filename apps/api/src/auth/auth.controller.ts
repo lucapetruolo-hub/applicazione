@@ -29,11 +29,12 @@ import {
   type PasswordResetRequestInput,
   type RegisterInput,
   type UpdateAccountInput,
+  type RequestListLayout,
   type UpdatePreferencesInput,
   type VerifyEmailCodeInput,
   type VerifyEmailInput,
 } from "@professionisti/shared";
-import type { PrismaClient } from "@professionisti/database";
+import { Prisma, type PrismaClient } from "@professionisti/database";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { MulterExceptionFilter } from "../common/multer-exception.filter";
 import { PRISMA } from "../prisma/prisma.module";
@@ -184,8 +185,13 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Patch("me/preferences")
   async updatePreferences(@Req() req: AuthenticatedRequest, @Body(new ZodValidationPipe(updatePreferencesSchema)) body: UpdatePreferencesInput) {
-    const user = await this.prisma.user.update({ where: { id: req.user.userId }, data: { sidebarCollapsed: body.sidebarCollapsed }, select: { sidebarCollapsed: true } });
-    return { sidebarCollapsed: user.sidebarCollapsed };
+    // Si cambia solo ciò che arriva: menu laterale e colonne dell'Elenco si salvano ognuno per conto suo
+    // (docs/changelog/2026-12-01-colonne-sul-conto.md).
+    const data: Prisma.UserUpdateInput = {};
+    if (body.sidebarCollapsed !== undefined) data.sidebarCollapsed = body.sidebarCollapsed;
+    if (body.requestListLayout !== undefined) data.requestListLayout = body.requestListLayout ?? Prisma.DbNull;
+    const user = await this.prisma.user.update({ where: { id: req.user.userId }, data, select: { sidebarCollapsed: true, requestListLayout: true } });
+    return { sidebarCollapsed: user.sidebarCollapsed, requestListLayout: (user.requestListLayout as RequestListLayout | null) ?? null };
   }
 
   /**
@@ -221,6 +227,7 @@ export class AuthController {
     signupCategorySlugs: string[];
     signupEntityType: "PRIVATE_INDIVIDUAL" | "SOLE_PROPRIETOR" | "BUSINESS" | null;
     sidebarCollapsed?: boolean | null;
+    requestListLayout?: Prisma.JsonValue | null;
     testAccountAt?: Date | null;
   }) {
     const { id, phone, email, name, surname, role, passwordHash, imageUrl, street, houseNumber, addressExtra, postalCode, city, province } = user;
@@ -307,6 +314,7 @@ export class AuthController {
       // Privato, P.IVA o azienda scelto in registrazione (§243): precompila /dashboard/fiscale.
       signupEntityType: user.signupEntityType,
       sidebarCollapsed: user.sidebarCollapsed ?? null,
+      requestListLayout: (user.requestListLayout as RequestListLayout | null | undefined) ?? null,
     };
   }
 
