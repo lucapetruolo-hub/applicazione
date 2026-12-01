@@ -18,11 +18,33 @@ function quoteRange(items: BookingPaymentInput["items"], minusCents = 0): string
   return formatServicePriceRange(Math.max(0, totalMinEurCents - minusCents), Math.max(0, totalMaxEurCents - minusCents));
 }
 
+// Col saldo diretto le righe dicono da dove arriva ogni cifra, come nella scheda del lavoro
+// (docs/changelog/2026-12-01-riquadro-pagamenti.md): l'acconto passa dal sito, il saldo no.
+const SITE_DEPOSIT = "Acconto online, dal sito";
+const DIRECT_BALANCE = "Saldo, in mano dal cliente";
+const SPLIT_NOTE = "L'acconto ti arriva in banca dal sito, meno la trattenuta. Il saldo te lo dà il cliente: non passa dal sito.";
+
 export function agendaPayment(booking: BookingPaymentInput): AgendaPayment {
   const payment = booking.payment;
   const online = payment?.method === "ONLINE";
   const paid = payment?.paidEurCents ?? 0;
   const rows: AgendaPaymentRow[] = [];
+
+  if (online && payment?.balanceDirect && paid > 0) {
+    if (booking.status === "COMPLETED" && booking.finalAmountEurCents !== null) {
+      rows.push({ label: "Importo finale", value: formatEurCents(booking.finalAmountEurCents) });
+      rows.push({ label: SITE_DEPOSIT, value: formatEurCents(paid), done: true });
+      const direct = payment.directBalanceEurCents ?? Math.max(0, booking.finalAmountEurCents - paid);
+      if (direct > 0) rows.push({ label: DIRECT_BALANCE, value: formatEurCents(direct), strong: true });
+      return { rows, note: SPLIT_NOTE, paid: true };
+    }
+    const total = quoteRange(booking.items);
+    if (total) rows.push({ label: "Totale del preventivo", value: total });
+    rows.push({ label: SITE_DEPOSIT, value: formatEurCents(paid), done: true });
+    const rest = quoteRange(booking.items, paid);
+    if (rest) rows.push({ label: DIRECT_BALANCE, value: rest, strong: true });
+    return { rows, note: SPLIT_NOTE, paid: true };
+  }
 
   if (booking.status === "COMPLETED" && booking.finalAmountEurCents !== null) {
     rows.push({ label: "Importo finale", value: formatEurCents(booking.finalAmountEurCents) });

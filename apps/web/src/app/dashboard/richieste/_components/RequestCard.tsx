@@ -1499,7 +1499,20 @@ export function RequestCard({
                 </XStack>
               ))}
               {stage === "completata" && booking?.finalAmountEurCents != null ? (
-                <XStack justifyContent="space-between" borderTopWidth={1} borderTopColor={brand.filetto} paddingTop={6} marginTop={2}>
+                <YStack borderTopWidth={1} borderTopColor={brand.filetto} paddingTop={6} marginTop={2} gap={2}>
+                {/* Il "da… a…" del preventivo sopra l'importo finale: così le voci a forbice
+                    tornano con il prezzo chiuso (docs/changelog/2026-12-01-riquadro-pagamenti.md). */}
+                {priceRange && priceRange.totalMaxEurCents > 0 && (priceRange.totalMinEurCents !== booking.finalAmountEurCents || priceRange.totalMaxEurCents !== booking.finalAmountEurCents) ? (
+                  <XStack justifyContent="space-between" gap="3">
+                    <Text fontSize={16} color={brand.grafite70}>
+                      Prezzo del preventivo
+                    </Text>
+                    <Text fontSize={16} color={brand.grafite70} style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                      {formatEurRange(priceRange.totalMinEurCents, priceRange.totalMaxEurCents)}
+                    </Text>
+                  </XStack>
+                ) : null}
+                <XStack justifyContent="space-between">
                   <Text fontSize={16} fontWeight="800" color={brand.grafite}>
                     Importo finale
                   </Text>
@@ -1507,6 +1520,7 @@ export function RequestCard({
                     {formatEurCents(booking.finalAmountEurCents)}
                   </Text>
                 </XStack>
+                </YStack>
               ) : priceRange && (priceRange.totalMinEurCents > 0 || priceRange.totalMaxEurCents > 0) ? (
                 <XStack justifyContent="space-between" borderTopWidth={1} borderTopColor={brand.filetto} paddingTop={6} marginTop={2}>
                   <Text fontSize={16} fontWeight="800" color={brand.grafite}>
