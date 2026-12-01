@@ -84,7 +84,8 @@ import {
   chatReplyMinutes,
   median,
   type ChatTurnEvent,
-  publicCoordinate,
+  publicPosition,
+  publicOfficeAddress,
 } from "@professionisti/shared";
 import { COUNTED_USER, countingFrom, daySinceLaunch } from "../site-counts/counted";
 import { recurringVisitInfo } from "../bookings/recurring-jobs.service";
@@ -151,6 +152,7 @@ const SEARCH_ROW_SELECT = {
   city: true,
   latitude: true,
   longitude: true,
+  publicOffice: true,
   imageUrl: true,
   verified: true,
   isDemo: true,
@@ -234,8 +236,7 @@ function toSearchRow(
     categoryLabel: shownCategory.label,
     categories,
     city: profile.city,
-    latitude: publicCoordinate(profile.latitude),
-    longitude: publicCoordinate(profile.longitude),
+    ...publicPosition(profile),
     imageUrl: profile.imageUrl,
     verified: publicVerified(profile),
     stripeVerified: stripeVerified(profile.fiscalProfile),
@@ -566,8 +567,9 @@ export class ProfessionalsService {
           categoryLabel: pro.categoryLabel,
           categories: pro.categories,
           city: pro.city,
-          latitude: publicCoordinate(pro.latitude),
-          longitude: publicCoordinate(pro.longitude),
+          // Già la posizione pubblica (toSearchRow).
+          latitude: pro.latitude,
+          longitude: pro.longitude,
           imageUrl: pro.imageUrl,
           rating: pro.rating,
           reviewCount: pro.reviewCount,
@@ -658,11 +660,15 @@ export class ProfessionalsService {
       const box = searchAreaBox(comune, SEARCH_FALLBACK_MAX_KM);
       const candidates = await this.prisma.professionalProfile.findMany({
         where: { AND: [baseWhere, { latitude: { gte: box.south, lte: box.north }, longitude: { gte: box.west, lte: box.east } }] },
-        select: { id: true, latitude: true, longitude: true },
+        select: { id: true, latitude: true, longitude: true, publicOffice: true },
       });
+      // Distanze dalla posizione pubblica, non da quella esatta: la distanza si
+      // vede nei risultati e al decimale permetteva di ritrovare la casa del
+      // professionista (Security Review del 30/11, publicPosition).
+      const publicCandidates = candidates.map((candidate) => ({ id: candidate.id, ...publicPosition(candidate) }));
       // Un mestiere che quasi nessuno fa: fuori zona tutti quelli entro
       // SEARCH_FALLBACK_MAX_KM, dal più vicino (docs/changelog/2026-11-17-mestiere-piu-vicino.md).
-      distanceById = selectSearchArea(comune, candidates, SEARCH_RADIUS_KM, SEARCH_FALLBACK_MAX_KM, offerKeywords.length > 0 ? "all" : "nearest");
+      distanceById = selectSearchArea(comune, publicCandidates, SEARCH_RADIUS_KM, SEARCH_FALLBACK_MAX_KM, offerKeywords.length > 0 ? "all" : "nearest");
       where = { ...baseWhere, id: { in: [...distanceById.keys()] } };
     } else if (city) {
       where = { ...baseWhere, city: { equals: city, mode: "insensitive" } };
@@ -908,8 +914,7 @@ export class ProfessionalsService {
         reviewCount: row.reviewCount,
         boosted: row.boosted,
         remoteAvailable: profile.remoteAvailable,
-        latitude: publicCoordinate(profile.latitude),
-        longitude: publicCoordinate(profile.longitude),
+        ...publicPosition(profile),
         imageUrl: profile.imageUrl,
         // Cercando un mestiere, le sue prestazioni per prime (richiesta di Luca,
         // docs/changelog/2026-11-05-registrazione-colonna-unica.md).
@@ -1352,8 +1357,9 @@ export class ProfessionalsService {
       reviewCount,
       boosted: profile.visibilityBoosts.length > 0,
       remoteAvailable: profile.remoteAvailable,
-      latitude: publicCoordinate(profile.latitude),
-      longitude: publicCoordinate(profile.longitude),
+      ...publicPosition(profile),
+      // Solo con una sede aperta al pubblico scelta dal professionista.
+      publicOfficeAddress: publicOfficeAddress(profile),
       imageUrl: profile.imageUrl,
       coverImageUrl: profile.coverImageUrl,
       coverPreset: profile.coverPreset,
@@ -1427,6 +1433,7 @@ export class ProfessionalsService {
       categorySlugs: profileCategories(profile).map((category) => category.slug),
       city: profile.city,
       address: profile.address,
+      publicOffice: profile.publicOffice,
       latitude: profile.latitude,
       longitude: profile.longitude,
       bio: profile.bio,
@@ -1578,6 +1585,8 @@ export class ProfessionalsService {
         businessName: input.businessName,
         city: input.city,
         address: input.address,
+        // Senza indirizzo non c'è una sede da mostrare.
+        publicOffice: input.publicOffice === undefined ? undefined : input.publicOffice && Boolean(input.address?.trim()),
         latitude,
         longitude,
         bio: input.bio,
@@ -1606,6 +1615,8 @@ export class ProfessionalsService {
         businessName: input.businessName,
         city: input.city,
         address: input.address,
+        // Senza indirizzo non c'è una sede da mostrare.
+        publicOffice: input.publicOffice === undefined ? undefined : input.publicOffice && Boolean(input.address?.trim()),
         latitude,
         longitude,
         bio: input.bio,
@@ -1717,6 +1728,7 @@ export class ProfessionalsService {
       categorySlugs: profileCategories(profile).map((category) => category.slug),
       city: profile.city,
       address: profile.address,
+      publicOffice: profile.publicOffice,
       latitude: profile.latitude,
       longitude: profile.longitude,
       bio: profile.bio,
@@ -2271,6 +2283,7 @@ export class ProfessionalsService {
       throw new ForbiddenException("Hai già inviato un preventivo per questa richiesta: ritiralo invece di rifiutare il lead.");
     }
 
+    await this.timelineService.assertNoContactsInNotes(lead.guidedRequestId, professionalProfileId, [input.note]);
     await this.prisma.lead.update({
       where: { id: leadId },
       data: { status: "DECLINED", declineNote: input.note?.trim() || null },

@@ -79,7 +79,7 @@ describe("AuthService.verifyGoogleToken — campi del nuovo account", () => {
   }
 
   it.each(["CLIENT", "PROFESSIONAL"] as const)("registrazione %s: nome, cognome, foto ed email confermata", async (role) => {
-    const { service, prisma } = setup(null);
+    const { service, prisma, cloudinary } = setup(null);
     await service.verifyGoogleToken("token", role, true, { acceptedLegalTerms: true, declaredAdult: true }, ["idraulico", "fabbro"], "BUSINESS");
     const data = prisma.user.create.mock.calls[0]?.[0].data;
     // Categorie e tipo scelti in registrazione: solo per un professionista (§217, §243).
@@ -90,9 +90,11 @@ describe("AuthService.verifyGoogleToken — campi del nuovo account", () => {
       surname: "De Luca",
       role,
       email: "mario@esempio.it",
-      imageUrl: "https://res.cloudinary.com/demo/foto.jpg",
     });
     expect(data.emailVerifiedAt).toBeInstanceOf(Date);
+    // Foto copiata dopo aver creato l'account, col nome che porta l'impronta di chi la carica.
+    expect(cloudinary.uploadImageFromUrl).toHaveBeenCalledWith("https://lh3.googleusercontent.com/a/foto", "professionisti", "u-1");
+    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: "u-1" }, data: { imageUrl: "https://res.cloudinary.com/demo/foto.jpg" } });
   });
 
   it("nuovo professionista con Google senza categorie: rifiutato, nessun account creato", async () => {
@@ -148,7 +150,27 @@ describe("AuthService.verifyGoogleToken — campi del nuovo account", () => {
     const { service, prisma, cloudinary } = setup(null);
     cloudinary.uploadImageFromUrl.mockResolvedValue(null);
     await service.verifyGoogleToken("token", "CLIENT", true, { acceptedLegalTerms: true, declaredAdult: true });
-    expect(prisma.user.create.mock.calls[0]?.[0].data.imageUrl).toBeNull();
+    expect(prisma.user.create.mock.calls[0]?.[0].data.imageUrl).toBeUndefined();
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  // Security Review del 30/11 (docs/changelog/2026-12-01-correzioni-security-review.md).
+  it("cliente iscritto con l'email di un altro: entrando con Google la password di prima si azzera", async () => {
+    const { service, prisma } = setup({
+      id: "u-9",
+      role: "CLIENT",
+      googleId: null,
+      email: "mario@esempio.it",
+      emailVerifiedAt: null,
+      passwordHash: "hash-del-truffatore",
+      name: "Mario",
+      surname: "De Luca",
+      imageUrl: "https://res.cloudinary.com/demo/mia.jpg",
+    });
+    await service.verifyGoogleToken("token", undefined, false);
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "u-9" }, data: expect.objectContaining({ passwordHash: null, emailVerifiedAt: expect.any(Date) }) }),
+    );
   });
 
   // Controllo pre-lancio dell'08/11, E2-01 e nonce controllato dal server.

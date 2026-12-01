@@ -101,11 +101,11 @@ export class ReviewsController {
       },
     }),
   )
-  async uploadPhoto(@UploadedFile() file?: Express.Multer.File) {
+  async uploadPhoto(@Req() req: AuthenticatedRequest, @UploadedFile() file?: Express.Multer.File) {
     if (!file) {
       throw new BadRequestException("Nessuna immagine o video caricato.");
     }
-    const imageUrl = await this.cloudinaryService.uploadMedia(file, "reviews");
+    const imageUrl = await this.cloudinaryService.uploadMedia(file, "reviews", req.user.userId);
     return { imageUrl };
   }
 }

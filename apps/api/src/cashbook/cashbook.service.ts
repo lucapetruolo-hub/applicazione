@@ -58,9 +58,11 @@ export class CashbookService implements OnModuleInit {
 
   async deleteAllForClosedAccount(professionalProfileId: string): Promise<void> {
     const photos = await this.prisma.professionalExpense.findMany({ where: { professionalProfileId, receiptPhotoUrl: { not: null } }, select: { receiptPhotoUrl: true } });
+    const owner = await this.prisma.professionalProfile.findUnique({ where: { id: professionalProfileId }, select: { userId: true } });
     await this.prisma.professionalExpense.deleteMany({ where: { professionalProfileId } });
     await this.prisma.professionalCashbookSettings.deleteMany({ where: { professionalProfileId } });
-    for (const { receiptPhotoUrl } of photos) await this.cloudinaryService?.deleteImageByUrl(receiptPhotoUrl);
+    // Solo le foto caricate da lui (docs/changelog/2026-12-01-correzioni-security-review.md).
+    if (owner) for (const { receiptPhotoUrl } of photos) await this.cloudinaryService?.deleteImageByUrl(owner.userId, receiptPhotoUrl);
   }
 
   async profileIdOf(userId: string): Promise<string> {
@@ -191,7 +193,7 @@ export class CashbookService implements OnModuleInit {
     const data = this.expenseData(input);
     const updated = await this.prisma.professionalExpense.update({ where: { id }, data });
     // Foto cambiata o tolta: la vecchia non serve più a nessuno.
-    if (before.receiptPhotoUrl && before.receiptPhotoUrl !== updated.receiptPhotoUrl) await this.cloudinaryService?.deleteImageByUrl(before.receiptPhotoUrl);
+    if (before.receiptPhotoUrl && before.receiptPhotoUrl !== updated.receiptPhotoUrl) await this.cloudinaryService?.deleteImageByUrl(userId, before.receiptPhotoUrl);
     return updated;
   }
 
@@ -200,7 +202,7 @@ export class CashbookService implements OnModuleInit {
     const expense = await this.prisma.professionalExpense.findFirst({ where: { id, professionalProfileId }, select: { receiptPhotoUrl: true } });
     if (!expense) throw new NotFoundException("Spesa non trovata.");
     await this.prisma.professionalExpense.delete({ where: { id } });
-    await this.cloudinaryService?.deleteImageByUrl(expense.receiptPhotoUrl);
+    await this.cloudinaryService?.deleteImageByUrl(userId, expense.receiptPhotoUrl);
     return { ok: true };
   }
 

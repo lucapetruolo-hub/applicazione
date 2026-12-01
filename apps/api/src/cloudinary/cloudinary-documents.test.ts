@@ -1,6 +1,7 @@
 import { PassThrough } from "node:stream";
 import { v2 as cloudinary } from "cloudinary";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ownedPublicId } from "./media-owner";
 import { CloudinaryService, ownCloudinaryMedia, uploadFailureMessage } from "./cloudinary.service";
 
 // Documenti della chat: estensione nell'indirizzo dal contenuto vero
@@ -32,7 +33,7 @@ describe("uploadMedia, documenti", () => {
   });
 
   it("un PDF vero chiamato .html esce con .pdf nell'indirizzo", async () => {
-    const url = await new CloudinaryService().uploadMedia(fakeFile("%PDF-1.4\n%%EOF", "fattura.html", "application/pdf"), "timeline-updates");
+    const url = await new CloudinaryService().uploadMedia(fakeFile("%PDF-1.4\n%%EOF", "fattura.html", "application/pdf"), "timeline-updates", "user-1");
     expect(options?.resource_type).toBe("raw");
     expect(options?.public_id).toMatch(/^[0-9a-f]{12}-fattura\.pdf$/);
     expect(options).not.toHaveProperty("format");
@@ -43,6 +44,7 @@ describe("uploadMedia, documenti", () => {
     const url = await new CloudinaryService().uploadMedia(
       fakeFile("PK\u0003\u0004resto", "preventivo.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
       "timeline-updates",
+      "user-1",
     );
     expect(url).toMatch(/-preventivo\.docx$/);
   });
@@ -83,15 +85,39 @@ describe("ownCloudinaryMedia e deleteOwnMedia", () => {
       return { deleted: Object.fromEntries(ids.map((id) => [id, "deleted"])) };
     }) as unknown as typeof cloudinary.api.delete_resources);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const count = await new CloudinaryService().deleteOwnMedia([
-      "https://res.cloudinary.com/demo/image/upload/v1/a.jpg",
-      "https://res.cloudinary.com/demo/image/upload/v2/a.jpg",
-      "https://res.cloudinary.com/demo/video/upload/v1/b.mp4",
-      "https://res.cloudinary.com/altro/image/upload/v1/c.jpg",
+    const a = ownedPublicId("user-1");
+    const b = ownedPublicId("user-1");
+    const count = await new CloudinaryService().deleteOwnMedia("user-1", [
+      `https://res.cloudinary.com/demo/image/upload/v1/${a}.jpg`,
+      `https://res.cloudinary.com/demo/image/upload/v2/${a}.jpg`,
+      `https://res.cloudinary.com/demo/video/upload/v1/${b}.mp4`,
+      `https://res.cloudinary.com/altro/image/upload/v1/${a}.jpg`,
       null,
     ]);
-    expect(spy).toHaveBeenCalledWith(["a"], { resource_type: "image", type: "upload", invalidate: true });
-    expect(spy).toHaveBeenCalledWith(["b"], { resource_type: "video", type: "upload", invalidate: true });
+    expect(spy).toHaveBeenCalledWith([a], { resource_type: "image", type: "upload", invalidate: true });
+    expect(spy).toHaveBeenCalledWith([b], { resource_type: "video", type: "upload", invalidate: true });
     expect(count).toBe(1);
+  });
+
+  it("non cancella le foto caricate da un altro (Security Review del 30/11)", async () => {
+    vi.stubEnv("CLOUDINARY_CLOUD_NAME", "demo");
+    vi.stubEnv("CLOUDINARY_API_KEY", "chiave");
+    vi.stubEnv("CLOUDINARY_API_SECRET", "segreto");
+    const bulk = vi.spyOn(cloudinary.api, "delete_resources").mockResolvedValue({} as never);
+    const single = vi.spyOn(cloudinary.uploader, "destroy").mockResolvedValue({ result: "ok" } as never);
+    const service = new CloudinaryService();
+    const other = `professionisti-portfolio/${ownedPublicId("user-2")}`;
+    const otherUrl = `https://res.cloudinary.com/demo/image/upload/v1/${other}.jpg`;
+    // Di prima della correzione, senza impronta: nemmeno questa.
+    const oldUrl = "https://res.cloudinary.com/demo/image/upload/v1/professionisti/abc.jpg";
+
+    expect(await service.deleteOwnMedia("user-1", [otherUrl, oldUrl])).toBe(0);
+    expect(bulk).not.toHaveBeenCalled();
+    expect(await service.deleteImageByUrl("user-1", otherUrl)).toBe(false);
+    expect(single).not.toHaveBeenCalled();
+
+    const mine = `receipts/${ownedPublicId("user-1")}`;
+    expect(await service.deleteImageByUrl("user-1", `https://res.cloudinary.com/demo/image/upload/v1/${mine}.jpg`)).toBe(true);
+    expect(single).toHaveBeenCalledWith(mine, { resource_type: "image", invalidate: true });
   });
 });

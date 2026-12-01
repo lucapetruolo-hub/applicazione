@@ -301,7 +301,7 @@ export class ProfessionalsController {
     if (!file) {
       throw new BadRequestException("Nessuna immagine caricata.");
     }
-    const imageUrl = await this.cloudinaryService.uploadImage(file, "professionisti");
+    const imageUrl = await this.cloudinaryService.uploadImage(file, "professionisti", req.user.userId);
     await this.professionalsService.updateMyImage(req.user.userId, imageUrl);
     return { imageUrl };
   }
@@ -325,7 +325,7 @@ export class ProfessionalsController {
     await this.professionalsService.assertHasProfile(req.user.userId);
     const verdict = await this.coverCheck.check(file.buffer, mediaType);
     if (verdict !== "ok") throw new BadRequestException(coverRejectedMessage(verdict));
-    const coverImageUrl = await this.cloudinaryService.uploadImage(file, "professionisti-copertine", { width: COVER_WIDTH, height: COVER_HEIGHT, crop: "fill" });
+    const coverImageUrl = await this.cloudinaryService.uploadImage(file, "professionisti-copertine", req.user.userId, { width: COVER_WIDTH, height: COVER_HEIGHT, crop: "fill" });
     await this.professionalsService.updateMyCover(req.user.userId, { coverImageUrl, coverPreset: null });
     return { coverImageUrl, coverPreset: null };
   }
@@ -363,11 +363,11 @@ export class ProfessionalsController {
       },
     }),
   )
-  async uploadPortfolioPhoto(@UploadedFile() file?: Express.Multer.File) {
+  async uploadPortfolioPhoto(@Req() req: AuthenticatedRequest, @UploadedFile() file?: Express.Multer.File) {
     if (!file) {
       throw new BadRequestException("Nessuna immagine o video caricato.");
     }
-    const imageUrl = await this.cloudinaryService.uploadMedia(file, "professionisti-portfolio");
+    const imageUrl = await this.cloudinaryService.uploadMedia(file, "professionisti-portfolio", req.user.userId);
     return { imageUrl };
   }
 

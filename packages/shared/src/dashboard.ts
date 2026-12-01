@@ -37,6 +37,8 @@ export type MyProfessionalProfile = {
   categorySlugs: string[];
   city: string;
   address: string | null;
+  /** Sede aperta al pubblico: indirizzo e posizione esatti nel profilo pubblico (docs/changelog/2026-12-01-correzioni-security-review.md). */
+  publicOffice: boolean;
   /** Posizione reale (geocodificata dal comune scelto, o dall'indirizzo preciso): usata per centrare la mappa del raggio di ingaggio. */
   latitude: number;
   longitude: number;
