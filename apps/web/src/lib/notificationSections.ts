@@ -7,7 +7,7 @@ import { BOARD_FROM_PARAM, isProfessionalCategorySlug } from "@professionisti/sh
  * esplicita dell'utente: "indica anche in quale sezione c'è stato
  * l'aggiornamento"), non solo il totale nell'header.
  */
-const PROFESSIONAL_RICHIESTE_TYPES = new Set(["NEW_LEAD", "QUOTE_DATE_PROPOSED", "BOOKING_DATE_CHANGE_UNANSWERED", "QUOTE_REJECTED", "QUOTE_NOT_CHOSEN", "REQUEST_WITHDRAWN", "BOARD_CLAIM_ARRIVED", "BOARD_NEARBY", "TIMELINE_MESSAGE_FROM_CLIENT"]);
+const PROFESSIONAL_RICHIESTE_TYPES = new Set(["NEW_LEAD", "QUOTE_DATE_PROPOSED", "BOOKING_DATE_CHANGE_UNANSWERED", "QUOTE_REJECTED", "QUOTE_NOT_CHOSEN", "REQUEST_WITHDRAWN", "REQUEST_SLOT_CHANGED", "REQUEST_EDITED", "BOARD_CLAIM_ARRIVED", "BOARD_NEARBY", "TIMELINE_MESSAGE_FROM_CLIENT"]);
 const PROFESSIONAL_LAVORI_TYPES = new Set(["QUOTE_ACCEPTED", "JOB_INVOICE_REQUESTED", "BOOKING_NO_SHOW_REPORTED", "BOOKING_CANCELED_BY_CLIENT", "BOOKING_REOPENED_BY_CLIENT", "BOOKING_CLIENT_CONFIRMED", "BOOKING_CLIENT_CANT_COME", "BOOKING_CLIENT_CANT_COME_UNDONE", "QUOTE_DATE_CONFIRMED_BY_CLIENT", "QUOTE_DATE_REJECTED_BY_CLIENT", "JOB_ISSUE_REPORTED", "JOB_ISSUE_SETTLED", "JOB_ISSUE_ESCALATED", "JOB_ISSUE_AUTO_ESCALATED", "JOB_ISSUE_INFO_REQUESTED", "JOB_ISSUE_UNRESOLVED", "JOB_DEPOSIT_PAID", "JOB_BALANCE_PAID", "JOB_PAYOUT_SENT", "NEW_REVIEW", "JOB_CLOSE_REMINDER", "JOB_CLOSE_EXPIRED", "JOB_TO_CLOSE", "RECURRING_VISIT_SKIPPED", "RECURRING_JOB_STOPPED"]);
 const CLIENT_RICHIESTE_TYPES = new Set([
   "NEW_QUOTE",
@@ -116,6 +116,12 @@ export function notificationDeepLink(type: string, payload: unknown): string | n
     const trade = getPayloadValue(payload, "boardTrade");
     // `da=avviso` serve solo a contare da dove parte "Rispondi" (docs/changelog/2026-11-20-migliorie-lavori-cercati.md).
     return `/rispondi?richiesta=${encodeURIComponent(id)}${trade && isProfessionalCategorySlug(trade) ? `&categoria=${trade}` : ""}&${BOARD_FROM_PARAM}=avviso`;
+  }
+  // Richiesta cambiata dal cliente: si apre proprio quella (scelta di Luca,
+  // docs/changelog/2026-12-01-cambiare-orario-richiesta.md).
+  if (type === "REQUEST_SLOT_CHANGED" || type === "REQUEST_EDITED") {
+    const guidedRequestId = getPayloadValue(payload, "guidedRequestId");
+    return guidedRequestId ? `/dashboard/richieste?open=${guidedRequestId}` : "/dashboard/richieste";
   }
   // Promemoria (docs/CHANGELOG.md §130): stesso tipo per entrambi i ruoli,
   // il lato è nel payload (`audience`), non deducibile dal solo `type`.

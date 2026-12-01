@@ -21,7 +21,6 @@ import {
   normalizePhoneNumber,
   profileRequestSourceOf,
   type ProblemMatchResult,
-  type ProfessionalAgenda,
   type ProfessionalCategorySlug,
   type ProfessionalDetail,
   type GuidedRequestReach,
@@ -59,7 +58,7 @@ import { TurnstileWidget, isTurnstileEnabled } from "@/components/TurnstileWidge
 import { GuidedRequestSkeleton } from "@/components/PageLoading";
 import { ButtonWaitBar } from "@/components/WaitBar";
 import { CategoryChoice, WaitingTradeChoice } from "@/components/CategoryChoice";
-import { WeekSlotPicker, shortDayLabel } from "@/components/WeekSlotPicker";
+import { RequestSlotChoice, flattenFullSlots, flattenPickableSlots, pickableSlotLabel, pickableSlotValue, type PickableAgendaSlot } from "@/components/RequestSlotChoice";
 import { SafetyNotice } from "@/components/ProblemBand";
 import { AddressAutocompleteInput } from "@/components/AddressAutocompleteInput";
 import { useComuni } from "@/lib/comuniLazy";
@@ -92,54 +91,6 @@ const MAX_PHOTOS = 5;
  * dell'agenda, prima che il fetch dell'agenda completa sia tornato) — solo
  * un'etichetta provvisoria, sostituita dal dato reale appena disponibile.
  */
-type PickableAgendaSlot = { date: string; startTime: string; endTime: string; remaining?: number };
-
-/**
- * Ogni fascia libera che offre la modalità scelta (o entrambe le modalità
- * se non ancora scelta) — richiesta esplicita dell'utente: "differenzia
- * sempre se si è partiti con una consulenza online". Nessuna distinzione
- * più tra fasce "esatte" e "generiche": da quando la prenotazione diretta è
- * stata rimossa (CLAUDE.md §20, "ogni fascia apre sempre una richiesta di
- * preventivo") entrambe passano da qui, il backend le rivalida comunque
- * (resolveGenericSlot/resolveFreeExactSlot non escludono più maxBookings=1).
- */
-function flattenPickableSlots(agenda: ProfessionalAgenda, mode: "HOME" | "ONLINE" | null): PickableAgendaSlot[] {
-  const result: PickableAgendaSlot[] = [];
-  for (const day of agenda.days) {
-    for (const slot of day.slots) {
-      const modeInfo = mode === "ONLINE" ? slot.online : mode === "HOME" ? slot.home : (slot.home ?? slot.online);
-      if (modeInfo && modeInfo.bookedCount < modeInfo.maxBookings) {
-        result.push({ date: day.date, startTime: slot.startTime, endTime: slot.endTime, remaining: modeInfo.maxBookings - modeInfo.bookedCount });
-      }
-    }
-  }
-  return result;
-}
-
-/** Fasce al completo nella modalità scelta: in grigio nell'elenco, come nel profilo pubblico. */
-function flattenFullSlots(agenda: ProfessionalAgenda, mode: "HOME" | "ONLINE"): PickableAgendaSlot[] {
-  const result: PickableAgendaSlot[] = [];
-  for (const day of agenda.days) {
-    for (const slot of day.slots) {
-      const modeInfo = mode === "ONLINE" ? slot.online : slot.home;
-      if (modeInfo && modeInfo.bookedCount >= modeInfo.maxBookings) result.push({ date: day.date, startTime: slot.startTime, endTime: slot.endTime });
-    }
-  }
-  return result;
-}
-
-function pickableSlotValue(slot: Pick<PickableAgendaSlot, "date" | "startTime" | "endTime">): string {
-  return `${slot.date}|${slot.startTime}-${slot.endTime}`;
-}
-
-function pickableSlotLabel(slot: PickableAgendaSlot): string {
-  const date = new Date(`${slot.date}T00:00:00Z`);
-  const dateLabel = date.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-  if (slot.remaining === undefined) return `${dateLabel} · ${slot.startTime}–${slot.endTime}`;
-  const seatsLabel = slot.remaining === 1 ? "1 posto libero" : `${slot.remaining} posti liberi`;
-  return `${dateLabel} · ${slot.startTime}–${slot.endTime} (${seatsLabel})`;
-}
-
 /** Campi del passo "Dove" che possono avere un errore sotto (docs/CHANGELOG.md §349). */
 type StepField = "citta" | "indirizzo" | "nome" | "telefono" | "civico" | "cap" | "provincia";
 /**
@@ -372,11 +323,6 @@ export function GuidedRequestForm({
   // Aperto da "Cambia": l'elenco entra con un'animazione leggera (come il pannello
   // di "Chi ti serve") e il fuoco va sull'orario scelto, non si perde con la scheda.
   const [slotListFromChange, setSlotListFromChange] = useState(false);
-  const slotListRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!slotListFromChange) return;
-    slotListRef.current?.querySelector<HTMLElement>('.week-slots [aria-checked="true"]')?.focus({ preventScroll: true });
-  }, [slotListFromChange]);
   // "Altri orari": quanti giorni dell'agenda sono aperti sotto i primi tre
   // orari liberi (0 = chiusi, docs/CHANGELOG.md §349).
   // Tipo di intervento (richiesta esplicita dell'utente: "in modo che il
@@ -2065,37 +2011,20 @@ export function GuidedRequestForm({
                 ? "Scegli un orario libero o lascia senza preferenza: non è ancora un appuntamento."
                 : "Non è ancora un appuntamento: il professionista ti risponde con il preventivo."}
             </Text>
-            {!slotListOpen && selectedSlotValue && finalPreferredDate && finalPreferredTimeSlot ? (
-              <div className="cat-choice-card" role="group" aria-label="Data e orario scelti">
-                <div className="cat-choice-row">
-                  <span className="cat-choice-icon slot-choice-icon" aria-hidden="true">
-                    <Icon name="calendar" size={22} color="currentColor" strokeWidth={1.8} />
-                  </span>
-                  <span className="cat-choice-text">
-                    <span className="cat-choice-name">{`${shortDayLabel(finalPreferredDate)} · ${finalPreferredTimeSlot.replace("-", "–")}`}</span>
-                    <span className="cat-choice-note">{serviceMode === "HOME" ? "A domicilio" : "Online"} · scelto dall&apos;agenda</span>
-                  </span>
-                  <button type="button" className="cat-choice-change" aria-expanded={false} onClick={() => {
-                      setSlotListOpen(true);
-                      setSlotListFromChange(true);
-                    }}>
-                    Cambia
-                  </button>
-                </div>
-              </div>
-            ) : (
-              /* Stesso elenco del preventivo, con l'aspetto dell'agenda del
-                 profilo: sette giorni alla volta da oggi, un giorno per riga
-                 (docs/changelog/2026-11-18-scelta-data-come-profilo.md). */
-              <div ref={slotListRef} className={`slot-picker${slotListFromChange ? " slot-picker-in" : ""}`}>
-                <div className="slot-pills" role="radiogroup" aria-label="Preferenza di orario">
-                  <button type="button" role="radio" aria-checked={selectedSlotValue === ""} className={`slot-pill${selectedSlotValue === "" ? " is-on" : ""}`} onClick={() => setSelectedSlotValue("")}>
-                    Nessuna preferenza
-                  </button>
-                </div>
-                <WeekSlotPicker slots={displaySlots} fullSlots={fullSlots} selectedKey={selectedSlotValue} keyOf={pickableSlotValue} onSelect={setSelectedSlotValue} label="Data e orario dell'appuntamento" />
-              </div>
-            )}
+            <RequestSlotChoice
+              slots={displaySlots}
+              fullSlots={fullSlots}
+              value={selectedSlotValue}
+              onChange={setSelectedSlotValue}
+              serviceMode={serviceMode}
+              open={slotListOpen}
+              onOpen={() => {
+                setSlotListOpen(true);
+                setSlotListFromChange(true);
+              }}
+              animateIn={slotListFromChange}
+              cardNote="scelto dall'agenda"
+            />
           </YStack>
         ) : professionalProfileId && agendaLoadedFor === serviceMode ? (
           /* Nessun orario libero in questa modalità: la casella non sparisce

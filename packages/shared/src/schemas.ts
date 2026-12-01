@@ -550,6 +550,18 @@ export const guidedRequestUpdateSchema = z
     postalCode: z.string().max(10).optional(),
     province: z.string().max(50).optional(),
     photoUrls: z.array(z.string().url()).max(5).optional(),
+    /**
+     * Data e fascia dall'agenda del professionista scelto, cambiabili finché
+     * non arriva il preventivo (docs/changelog/2026-12-01-cambiare-orario-richiesta.md):
+     * assenti = invariate, `null` = "Nessuna preferenza". Il server le rivalida
+     * come all'invio (fascia vera, non passata, ancora libera).
+     */
+    preferredDate: isoDateSchema.nullable().optional(),
+    preferredTimeSlot: timeRangeSchema.nullable().optional(),
+  })
+  .refine((data) => (data.preferredDate === undefined) === (data.preferredTimeSlot === undefined) && (data.preferredDate === null) === (data.preferredTimeSlot === null), {
+    message: "Data e orario vanno scelti insieme.",
+    path: ["preferredTimeSlot"],
   })
   .superRefine((data, ctx) => {
     // serviceMode è opzionale qui (modifica: la modalità potrebbe non

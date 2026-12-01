@@ -235,6 +235,21 @@ export function RequestCard({
       : null;
   const requestedSlot = gr.preferredDate && gr.preferredTimeSlot ? modeAvailableSlots.find((sl) => sl.date === gr.preferredDate && `${sl.startTime}-${sl.endTime}` === gr.preferredTimeSlot) : undefined;
   const [selectedSlotKey, setSelectedSlotKey] = useState(requestedSlot ? slotKey(requestedSlot) : "");
+  // Il cliente cambia l'orario mentre il modulo del preventivo è aperto
+  // (docs/changelog/2026-12-01-cambiare-orario-richiesta.md, scelta di Luca):
+  // la richiesta si ricarica da sola, qui si dice e il pallino "chiesto dal
+  // cliente" passa sull'orario nuovo, anche la scelta se era su quello vecchio.
+  const requestedKey = gr.preferredDate && gr.preferredTimeSlot ? `${gr.preferredDate}|${gr.preferredTimeSlot}` : "";
+  const [seenRequested, setSeenRequested] = useState({ key: requestedKey, slot: requestedSlot ? slotKey(requestedSlot) : "" });
+  const [slotChangedWhileOpen, setSlotChangedWhileOpen] = useState(false);
+  if (seenRequested.key !== requestedKey) {
+    const newSlotKey = requestedSlot ? slotKey(requestedSlot) : "";
+    setSeenRequested({ key: requestedKey, slot: newSlotKey });
+    if (showQuoteForm) {
+      setSlotChangedWhileOpen(true);
+      if (selectedSlotKey === seenRequested.slot) setSelectedSlotKey(newSlotKey);
+    }
+  }
   // Data/orario inserita a mano (richiesta esplicita dell'utente: "dai la
   // possibilità di inserire una data orario manualmente"), non solo come
   // ripiego quando l'agenda non ha fasce — sempre disponibile tramite il
@@ -882,6 +897,7 @@ export function RequestCard({
 
   /** Nuovo preventivo: l'orario del cliente già scelto, se è libero; altrimenti nessuno. */
   function openNewQuoteForm() {
+    setSlotChangedWhileOpen(false);
     setSelectedSlotKey(requestedSlot ? slotKey(requestedSlot) : "");
     setQuoteFormOpenings((n) => n + 1);
     setShowQuoteForm(true);
@@ -1960,6 +1976,14 @@ export function RequestCard({
           {/* Form invio/modifica preventivo */}
           {showQuoteForm && !identityBlocked && !limitBlocked ? (
             <YStack gap="3" padding="3" borderRadius={radiusDoc} backgroundColor={brand.gesso} borderWidth={1} borderColor={brand.filetto}>
+              {slotChangedWhileOpen ? (
+                <XStack gap="2" alignItems="flex-start" padding="2" borderRadius={10} backgroundColor={brand.ottoneVelo} role="status">
+                  <Icon name="calendar" size={18} color={brand.ottoneScuro} strokeWidth={2} />
+                  <Text flex={1} fontSize={15} fontWeight="600" color={brand.ottoneScuro}>
+                    {requestedSlotText ? `Il cliente ha appena cambiato l'orario: ora chiede ${requestedSlotText}.` : "Il cliente ha appena tolto l'orario che aveva scelto: ora non ha preferenze."}
+                  </Text>
+                </XStack>
+              ) : null}
               {/* Etichette scritte (docs/CHANGELOG.md §349): da telefono la voce
                   sta su una riga e "Da" / "A" affiancati sotto, prima "A €"
                   scendeva da solo a capo. */}
