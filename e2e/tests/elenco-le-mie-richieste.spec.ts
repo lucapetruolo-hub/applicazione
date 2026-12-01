@@ -57,6 +57,15 @@ for (const [device, size] of [
     await expect(group(page, "Fissati")).toContainText("Elenco Cliente A");
     await page.screenshot({ path: `test-results/elenco-cliente-${device}.png`, fullPage: true });
 
+    if (device === "computer") {
+      // "Documenti": il preventivo del lavoro fissato si scarica dalla riga.
+      await page.locator(`#request-${fixed.request.id}`).getByRole("button", { name: "Documenti" }).click();
+      const docs = page.getByRole("group", { name: "Documenti da scaricare" });
+      await expect(docs.getByRole("button", { name: /Preventivo per/ })).toBeVisible();
+      await page.screenshot({ path: `test-results/elenco-cliente-${device}-documenti.png` });
+      await page.keyboard.press("Escape");
+    }
+
     await finishedHead.click();
     await expect(group(page, "Terminati")).toContainText(/120/);
 

@@ -605,7 +605,8 @@ function LeMieRichiesteContent() {
     <YStack width="100%" alignItems="center" backgroundColor="transparent" paddingVertical="8" paddingHorizontal="4">
       {/* Come "Richieste e lavori" del professionista (richiesta dell'utente,
           docs/CHANGELOG.md §334): stessa larghezza, titolo e riga sotto. */}
-      <YStack width="100%" maxWidth={1180} gap="5">
+      {/* In Elenco la tabella usa più spazio sugli schermi larghi (Luca, 01/12/2026). */}
+      <YStack width="100%" maxWidth={view === "elenco" ? 1600 : 1180} gap="5">
         <YStack gap="1">
           <Text render="h1" margin={0} fontFamily="heading" fontWeight="800" fontSize="7" color={brand.inchiostro}>
             Le mie richieste

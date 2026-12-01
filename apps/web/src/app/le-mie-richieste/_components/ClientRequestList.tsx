@@ -6,6 +6,9 @@ import { formatAppointmentDate, formatAppointmentTimeRange, formatEur, formatEur
 import type { ClientBooking, ClientGuidedRequest } from "@professionisti/api-client";
 import { CLIENT_STAGE_LABEL, REQUEST_STAGE_STYLE, type RequestStage } from "@/lib/requestStage";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { DocumentsMenu } from "@/components/DocumentsMenu";
+import { formatQuoteDateRange } from "./QuoteCard";
+import type { DocumentsQuote } from "@/components/JobDocumentsModal";
 import styles from "@/app/dashboard/richieste/_components/RequestOverview.module.css";
 
 /**
@@ -43,6 +46,9 @@ type Row = {
   tag: { label: string; fg: string; bg: string; plain: boolean };
   price: string | null;
   priceSort: number;
+  /** Per la colonna "Documenti": il lavoro e i preventivi da scaricare, come nella scheda. */
+  bookingId: string | null;
+  documentQuotes: DocumentsQuote[];
 };
 
 const URGENT_TAG = { label: "Urgente", fg: "#B42318", bg: "#FDE8E6" };
@@ -116,6 +122,13 @@ function rowOf(request: ClientGuidedRequest, stage: RequestStage, booking: Clien
     tag,
     price,
     priceSort,
+    bookingId: booking?.id ?? null,
+    // Con un lavoro accettato conta il suo preventivo; prima tutti quelli ricevuti (come GuidedRequestCard).
+    documentQuotes: (request.quotes.some((q) => q.status === "ACCEPTED") ? request.quotes.filter((q) => q.status === "ACCEPTED") : request.quotes.filter((q) => q.status !== "WITHDRAWN")).map((quote) => ({
+      id: quote.id,
+      businessName: quote.businessName,
+      label: `Preventivo per ${formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate).split(" · ")[0]}`,
+    })),
   };
 }
 
@@ -147,12 +160,13 @@ function sortRows(rows: Row[], group: GroupKey, sort: ColumnSort): Row[] {
   return list;
 }
 
-const COLUMNS: { key: "richiesta" | "chi" | "dove" | "quando" | "stato" | "prezzo"; label: string; weight: number; sort: SortColumn | null; right?: boolean }[] = [
+const COLUMNS: { key: "richiesta" | "chi" | "dove" | "quando" | "stato" | "documenti" | "prezzo"; label: string; weight: number; sort: SortColumn | null; right?: boolean }[] = [
   { key: "richiesta", label: "Richiesta", weight: 25, sort: "richiesta" },
   { key: "chi", label: "Professionista", weight: 18, sort: null },
   { key: "dove", label: "Dove", weight: 13, sort: null },
   { key: "quando", label: "Quando", weight: 18, sort: "quando" },
   { key: "stato", label: "Stato", weight: 19, sort: "stato" },
+  { key: "documenti", label: "Documenti", weight: 16, sort: null },
   { key: "prezzo", label: "Prezzo", weight: 12, sort: "prezzo", right: true },
 ];
 
@@ -388,6 +402,9 @@ function RowsTable({
                 <span className={styles.tag} style={{ color: row.tag.fg, background: row.tag.bg }} title={row.tag.label}>
                   {row.tag.label}
                 </span>
+              </td>
+              <td>
+                <DocumentsMenu bookingId={row.bookingId} quotes={row.documentQuotes} />
               </td>
               <td className={styles.cellPrice}>{row.price ?? "—"}</td>
             </tr>,
