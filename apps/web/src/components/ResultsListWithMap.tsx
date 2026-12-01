@@ -94,14 +94,16 @@ function sameFilters(a: ResultFilters, b: ResultFilters): boolean {
 const REFRESH_DELAY_MS = 350;
 
 /**
- * Ricerca senza città per i puntini della mappa (stessi filtri della pagina):
+ * Ricerca per i puntini della mappa (stessi filtri della pagina; con la città
+ * l'API dà tutti quelli entro 100 km, non solo il raggio della lista,
+ * docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md):
  * la fa il browser quando la mappa si apre, non il server prima di mandare
  * la pagina, che così arriva prima (collaudo N-02,
  * docs/changelog/2026-10-30-velocita-telefono.md). Da telefono la mappa parte
  * chiusa: chi non la apre non la scarica. Arrivano solo puntini leggeri, tutti
  * i trovati (scelta di Luca, docs/changelog/2026-11-16-pagine-da-20.md).
  */
-export type MapPoolQuery = Omit<ProfessionalSearchQuery, "city" | "track">;
+export type MapPoolQuery = Omit<ProfessionalSearchQuery, "track">;
 
 /**
  * Pagina mostrata: quella del server, oppure quella chiesta dal browser per
@@ -315,10 +317,11 @@ export function ResultsListWithMap({
     setStartBounds((prev) => prev ?? bounds);
   }
 
-  // Da computer la lista segue la mappa appena la si sposta (l'inquadratura
-  // d'apertura mostra la pagina del server, senza una seconda richiesta); da
-  // telefono solo l'ultima zona cercata con "Cerca in quest'area".
-  const bounds = wideScreen ? (liveBounds && !sameBounds(liveBounds, startBounds) ? liveBounds : null) : areaBounds;
+  // La lista cambia solo con "Cerca in quest'area", da telefono e da
+  // computer: prima da computer seguiva la mappa a ogni spostamento e sotto
+  // "Idraulico a Roma" finiva anche chi lavora a Milano
+  // (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md).
+  const bounds = areaBounds;
   const phoneMapOpen = mobileMapOpen && !wideScreen;
   // "Cerca in quest'area" compare solo dopo aver spostato o zoomato la mappa.
   const areaMoved = liveBounds !== null && !sameBounds(liveBounds, areaBounds ?? startBounds);
@@ -986,32 +989,34 @@ export function ResultsListWithMap({
           {...(phoneMapOpen ? { role: "dialog", "aria-modal": true, "aria-label": "Mappa dei professionisti" } : {})}
         >
           <div className="results-map-sticky">
+            {phoneMapOpen || wideScreen ? (
+              <div className="map-top-bar">
+                {areaMoved ? (
+                  <button
+                    type="button"
+                    className="map-search-area"
+                    onClick={() => {
+                      setAreaBounds(liveBounds);
+                      setAreaSweep((n) => n + 1);
+                    }}
+                  >
+                    <RotateCw size={16} strokeWidth={2} aria-hidden />
+                    Cerca in quest&apos;area
+                  </button>
+                ) : areaBounds ? (
+                  <span className="map-search-area map-area-count" role="status">
+                    {areaLoading
+                      ? "Cerco in quest'area…"
+                      : shown.total === 0
+                        ? "Nessun professionista qui"
+                        : `${shown.total} professionist${shown.total === 1 ? "a" : "i"} qui`}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+            {areaSweep > 0 ? <div key={areaSweep} className="flow-bar flow-bar-once map-area-sweep" aria-hidden="true" /> : null}
             {phoneMapOpen ? (
               <>
-                <div className="map-top-bar">
-                  {areaMoved ? (
-                    <button
-                      type="button"
-                      className="map-search-area"
-                      onClick={() => {
-                        setAreaBounds(liveBounds);
-                        setAreaSweep((n) => n + 1);
-                      }}
-                    >
-                      <RotateCw size={16} strokeWidth={2} aria-hidden />
-                      Cerca in quest&apos;area
-                    </button>
-                  ) : areaBounds ? (
-                    <span className="map-search-area map-area-count" role="status">
-                      {areaLoading
-                        ? "Cerco in quest'area…"
-                        : shown.total === 0
-                          ? "Nessun professionista qui"
-                          : `${shown.total} professionist${shown.total === 1 ? "a" : "i"} qui`}
-                    </span>
-                  ) : null}
-                </div>
-                {areaSweep > 0 ? <div key={areaSweep} className="flow-bar flow-bar-once map-area-sweep" aria-hidden="true" /> : null}
                 <button type="button" ref={mapCloseRef} className="map-fullscreen-close" onClick={closePhoneMap} aria-label="Chiudi la mappa">
                   <X size={22} strokeWidth={2} aria-hidden />
                 </button>
@@ -1119,9 +1124,9 @@ export function ResultsListWithMap({
               </Text>
             </YStack>
           ) : null}
-          {/* Da telefono, dopo "Cerca in quest'area": la lista mostra solo la
-              zona cercata, e si torna a tutti i risultati con un tocco. */}
-          {showMap && !wideScreen && areaBounds ? (
+          {/* Dopo "Cerca in quest'area": la lista mostra solo la zona
+              cercata, e si torna a tutti i risultati con un tocco. */}
+          {showMap && areaBounds ? (
             <div className="map-area-notice">
               <span>
                 {!areaLoading && shown.total === 0 ? "Nessuno nella zona cercata sulla mappa." : "Solo la zona cercata sulla mappa."}
@@ -1662,6 +1667,12 @@ export function ResultsListWithMap({
             height: calc(100vh - 96px);
             height: calc(100dvh - 96px);
             min-height: 420px;
+          }
+          /* Sotto "Espandi mappa", al centro: con la mappa stretta non si sovrappongono. */
+          .map-top-bar {
+            top: 60px;
+            left: 12px;
+            right: 12px;
           }
           .map-expand-toggle {
             display: flex;
