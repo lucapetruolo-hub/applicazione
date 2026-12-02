@@ -53,6 +53,13 @@ la sua scelta sui giorni.
   in chat aveva solo il testo, le foto erano solo nella scheda del lavoro.
   Ora le passa a `timelineService.log` come già la segnalazione del
   professionista (§197). Le segnalazioni già fatte restano senza.
+- **Pagine informative allineate** (Luca: "c'è segnato tutto bene nei
+  termini o nelle varie pagine informative?"): in /problemi-e-rimborsi la
+  decisione entro 2 giorni lavorativi e le 72 ore per le informazioni chieste
+  al cliente; nelle domande frequenti del professionista ("E se il cliente
+  contesta?") tolto "avete 48 ore per accordarvi", che non era vero (48 ore
+  sono per la sua risposta), con il promemoria, le 72 ore per la versione e
+  i 2 giorni lavorativi.
 - Non fatte per scelta di Luca ("per ora nessuna delle due"): scadenza della
   chat dopo la risposta del professionista e pulsante "Mi serve più tempo".
 
