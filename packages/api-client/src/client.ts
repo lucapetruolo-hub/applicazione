@@ -3374,11 +3374,11 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       }),
 
     /** Il cliente risponde alla richiesta di informazioni del nostro team (72 ore). */
-    answerJobIssueClientInfo: (token: string, bookingId: string, response: string) =>
+    answerJobIssueClientInfo: (token: string, bookingId: string, response: string, photoUrls: string[] = []) =>
       request<{ bookingId: string }>(`/bookings/${bookingId}/issue/client-info`, {
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ response }),
+        body: JSON.stringify({ response, photoUrls }),
       }),
 
     /** Ricorso del professionista entro 30 giorni da una decisione accolta. */

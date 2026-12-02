@@ -38,7 +38,10 @@ la sua scelta sui giorni.
   `clientInfoRequestText`, `clientInfoRequestedAt`, `clientInfoResponse`,
   `clientInfoRespondedAt` (migrazione additiva `20261202170000_job_issue_tempi`).
   Una risposta nuova del cliente chiede una proposta nuova all'IA dell'Admin
-  (`jobIssueAdviceId`).
+  (`jobIssueAdviceId`). Con la risposta il cliente può aggiungere fino a 5
+  foto o video (ok di Luca, `clientInfoPhotoUrls`, solo file caricati da lui
+  con `OwnMediaUrlsPipe`), che l'Admin vede sotto la versione del cliente e
+  l'IA conta nella proposta.
 - Termini punto 6 aggiornati (2 giorni lavorativi, scadenze di notte,
   domande al cliente), versione `2026-12-02` in `termsChanges.ts` senza avviso
   (prima del lancio). Domanda A47 all'avvocato sui 7 giorni rispetto

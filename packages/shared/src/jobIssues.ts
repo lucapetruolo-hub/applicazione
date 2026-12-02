@@ -554,6 +554,7 @@ export type JobIssueSummary = {
   clientInfoRequestedAt: string | null;
   clientInfoResponse: string | null;
   clientInfoRespondedAt: string | null;
+  clientInfoPhotoUrls: string[];
   /** Il cliente deve ancora rispondere, ed entro quando. */
   clientInfoDueAt: string | null;
   autoDecision: JobIssueAutoDecision | null;
@@ -694,6 +695,7 @@ type IssueRow = {
   clientInfoRequestedAt?: Date | null;
   clientInfoResponse?: string | null;
   clientInfoRespondedAt?: Date | null;
+  clientInfoPhotoUrls?: string[];
   autoDecision: string | null;
   sanction: string | null;
   /** Assente nelle letture che non lo selezionano: vale 100%. */
@@ -758,6 +760,7 @@ export function toJobIssueSummary(
     clientInfoRequestedAt: issue.clientInfoRequestedAt?.toISOString() ?? null,
     clientInfoResponse: issue.clientInfoResponse ?? null,
     clientInfoRespondedAt: issue.clientInfoRespondedAt?.toISOString() ?? null,
+    clientInfoPhotoUrls: issue.clientInfoPhotoUrls ?? [],
     clientInfoDueAt: clientInfoDue && clientInfoDue.getTime() > now.getTime() ? clientInfoDue.toISOString() : null,
     autoDecision: (issue.autoDecision as JobIssueAutoDecision | null) ?? null,
     paidOnline: !!extra.paidOnline,

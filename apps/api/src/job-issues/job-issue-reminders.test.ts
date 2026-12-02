@@ -83,8 +83,10 @@ describe("informazioni chieste al cliente", () => {
   it("risponde solo il cliente di quel lavoro, e solo se c'è una domanda", async () => {
     const asked = build({ status: "OPEN", escalatedAt: created, clientInfoRequestedAt: created });
     await expect(asked.service.answerClientInfo("altro-utente", "bk-1", "Ecco la foto")).rejects.toThrow("Questo lavoro non è tuo.");
-    await asked.service.answerClientInfo("client-1", "bk-1", "Ecco la foto");
-    expect(asked.prisma.jobIssue.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ clientInfoResponse: "Ecco la foto" }) }));
+    await asked.service.answerClientInfo("client-1", "bk-1", "Ecco la foto", ["https://res.cloudinary.com/x/difetto.jpg"]);
+    expect(asked.prisma.jobIssue.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ clientInfoResponse: "Ecco la foto", clientInfoPhotoUrls: ["https://res.cloudinary.com/x/difetto.jpg"] }) }),
+    );
     const notAsked = build({ status: "OPEN", escalatedAt: created });
     await expect(notAsked.service.answerClientInfo("client-1", "bk-1", "Ecco")).rejects.toThrow("Non ci sono informazioni da inviare.");
   });

@@ -290,7 +290,7 @@ export class JobIssueOutcomeService {
       where: { id: issueId },
       data:
         to === "CLIENT"
-          ? { clientInfoRequestText: text, clientInfoRequestedAt: now, clientInfoResponse: null, clientInfoRespondedAt: null }
+          ? { clientInfoRequestText: text, clientInfoRequestedAt: now, clientInfoResponse: null, clientInfoPhotoUrls: [], clientInfoRespondedAt: null }
           : { infoRequestText: text, infoRequestedAt: now, infoResponse: null, infoRespondedAt: null },
     });
     await this.auditLogService.record({
@@ -319,11 +319,11 @@ export class JobIssueOutcomeService {
   }
 
   /** Il cliente risponde alla richiesta di informazioni del nostro team. */
-  async answerClientInfo(clientUserId: string, bookingId: string, response: string): Promise<{ bookingId: string }> {
+  async answerClientInfo(clientUserId: string, bookingId: string, response: string, photoUrls: string[] = []): Promise<{ bookingId: string }> {
     const issue = await this.prisma.jobIssue.findUnique({ where: { bookingId }, include: issueInclude });
     if (!issue || issue.booking.clientId !== clientUserId) throw new ForbiddenException("Questo lavoro non è tuo.");
     if (issue.status !== "OPEN" || !issue.clientInfoRequestedAt) throw new BadRequestException("Non ci sono informazioni da inviare.");
-    await this.prisma.jobIssue.update({ where: { id: issue.id }, data: { clientInfoResponse: response, clientInfoRespondedAt: new Date() } });
+    await this.prisma.jobIssue.update({ where: { id: issue.id }, data: { clientInfoResponse: response, clientInfoPhotoUrls: photoUrls, clientInfoRespondedAt: new Date() } });
     return { bookingId };
   }
 

@@ -615,7 +615,7 @@ export class CaseAdviceService {
         kind: "JOB_ISSUE",
         caseId,
         allowed: paidOnline ? (issue.type === "NO_SHOW" ? ["UPHELD_100", "REJECTED", "ASK_INFO"] : ["UPHELD_100", "UPHELD_50", "UPHELD_20", "REJECTED", "ASK_INFO"]) : ["UPHELD", "REJECTED", "ASK_INFO"],
-        text: `${await this.jobText(issue.booking)}\nProblema segnalato dal cliente: ${JOB_ISSUE_LABEL[issue.type]}\nCosa scrive il cliente: ${short(issue.description, 1000)}\nFoto del cliente: ${issue.photoUrls.length}\nVersione del professionista: ${short(issue.professionalResponse, 1000) || "(nessuna)"}${issue.infoRequestText ? `\nInformazioni chieste al professionista: ${short(issue.infoRequestText, 500)}\nRisposta: ${short(issue.infoResponse, 1000) || "(nessuna)"}` : ""}${issue.refundOfferEurCents ? `\nIl professionista ha offerto un rimborso di ${euro(issue.refundOfferEurCents)}` : ""}`,
+        text: `${await this.jobText(issue.booking)}\nProblema segnalato dal cliente: ${JOB_ISSUE_LABEL[issue.type]}\nCosa scrive il cliente: ${short(issue.description, 1000)}\nFoto del cliente: ${issue.photoUrls.length}\nVersione del professionista: ${short(issue.professionalResponse, 1000) || "(nessuna)"}${issue.infoRequestText ? `\nInformazioni chieste al professionista: ${short(issue.infoRequestText, 500)}\nRisposta: ${short(issue.infoResponse, 1000) || "(nessuna)"}` : ""}${issue.clientInfoRequestText ? `\nInformazioni chieste al cliente: ${short(issue.clientInfoRequestText, 500)}\nRisposta: ${short(issue.clientInfoResponse, 1000) || "(nessuna)"}\nFoto aggiunte dal cliente: ${issue.clientInfoPhotoUrls.length}` : ""}${issue.refundOfferEurCents ? `\nIl professionista ha offerto un rimborso di ${euro(issue.refundOfferEurCents)}` : ""}`,
       });
     }
 

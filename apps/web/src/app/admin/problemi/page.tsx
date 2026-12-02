@@ -214,6 +214,7 @@ function ProblemiContent() {
                       {row.issue.clientInfoResponse ? ` · Risposta: “${row.issue.clientInfoResponse}”` : " · nessuna risposta ancora"}
                     </Text>
                   ) : null}
+                  {row.issue.clientInfoPhotoUrls.length > 0 ? <Photos urls={row.issue.clientInfoPhotoUrls} /> : null}
                 </Block>
                 <Block title="Versione del professionista">
                   {row.issue.professionalResponse ? (

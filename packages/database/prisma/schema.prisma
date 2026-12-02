@@ -3520,6 +3520,7 @@ model JobIssue {
   clientInfoRequestedAt       DateTime?
   clientInfoResponse          String?
   clientInfoRespondedAt       DateTime?
+  clientInfoPhotoUrls         String[]       @default([])
   // Ultimo promemoria di scadenza mandato al professionista (24 o 4 ore
   // prima), es. "CHAT-24": lo stesso parte una volta sola.
   proReminderKey              String?

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { X } from "lucide-react";
 import Link from "next/link";
 import type { ClientBooking } from "@professionisti/api-client";
 import { formatEurCents, jobIssueOutcomeText } from "@professionisti/shared";
@@ -8,6 +9,12 @@ import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { CardButton } from "@/components/CardButton";
 import { CancelBookingModal } from "@/components/CancelBookingModal";
 import { formatIssueDeadline } from "@/lib/leadDeadline";
+import { MediaPreview } from "@/components/MediaPreview";
+import { PhotoPicker } from "@/components/PhotoPicker";
+import { UploadingDots } from "@/components/UploadingDots";
+
+/** Foto o video nella risposta al nostro team, come nella segnalazione. */
+const MAX_INFO_PHOTOS = 5;
 
 /**
  * Stato di una segnalazione dal lato del cliente, con le scadenze del
@@ -24,6 +31,7 @@ export function ClientIssueStatus({
   onCloseChat,
   onAcceptRefund,
   onAnswerInfo,
+  uploadPhoto,
   onRedispatch,
 }: {
   booking: ClientBooking;
@@ -34,11 +42,28 @@ export function ClientIssueStatus({
   /** Accetta il rimborso proposto dal professionista (collaudo F-03). */
   onAcceptRefund: () => void;
   /** Risposta alle informazioni chieste dal nostro team; true se è partita. */
-  onAnswerInfo: (response: string) => Promise<boolean>;
+  onAnswerInfo: (response: string, photoUrls: string[]) => Promise<boolean>;
+  uploadPhoto: (file: File) => Promise<string>;
   onRedispatch: () => void;
 }) {
   const [confirm, setConfirm] = useState<"resolved" | "refund" | null>(null);
   const [infoAnswer, setInfoAnswer] = useState("");
+  const [infoPhotos, setInfoPhotos] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  async function addInfoPhoto(file: File) {
+    setUploadError(null);
+    setUploading(true);
+    try {
+      const url = await uploadPhoto(file);
+      setInfoPhotos((prev) => [...prev, url].slice(0, MAX_INFO_PHOTOS));
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Errore durante il caricamento.");
+    } finally {
+      setUploading(false);
+    }
+  }
   const issue = booking.issue;
   if (!issue) return null;
   const pro = booking.businessName;
@@ -188,12 +213,82 @@ export function ClientIssueStatus({
             fontFamily: "inherit",
           }}
         />
+        <YStack gap="1">
+          <Text fontSize={13} color={brand.grafite70}>
+            {`Foto o video (facoltativi, fino a ${MAX_INFO_PHOTOS})`}
+          </Text>
+          <XStack flexWrap="wrap" gap="2">
+            {infoPhotos.map((url) => (
+              <YStack key={url} width={64} height={64} borderRadius="3" overflow="hidden" position="relative" borderWidth={1} borderColor={brand.filetto}>
+                <MediaPreview url={url} />
+                <YStack
+                  position="absolute"
+                  top={2}
+                  right={2}
+                  width={18}
+                  height={18}
+                  borderRadius={9}
+                  backgroundColor="rgba(20,24,30,0.7)"
+                  alignItems="center"
+                  justifyContent="center"
+                  cursor="pointer"
+                  onPress={() => setInfoPhotos((prev) => prev.filter((u) => u !== url))}
+                  role="button"
+                  aria-label="Rimuovi foto"
+                >
+                  <X size={11} strokeWidth={2} color="white" />
+                </YStack>
+              </YStack>
+            ))}
+            {infoPhotos.length < MAX_INFO_PHOTOS ? (
+              <PhotoPicker
+                accept="image/*,video/*"
+                allowVideo
+                disabled={uploading}
+                onFile={(file) => void addInfoPhoto(file)}
+                trigger={(open) => (
+                  <YStack
+                    width={64}
+                    height={64}
+                    borderRadius="3"
+                    borderWidth={1}
+                    borderColor={brand.filetto}
+                    borderStyle="dashed"
+                    alignItems="center"
+                    justifyContent="center"
+                    cursor="pointer"
+                    opacity={uploading ? 0.6 : 1}
+                    onPress={open}
+                    role="button"
+                    aria-label="Aggiungi foto"
+                  >
+                    {uploading ? (
+                      <UploadingDots dotSize={6} />
+                    ) : (
+                      <Text fontSize="6" color={brand.grafite70}>
+                        +
+                      </Text>
+                    )}
+                  </YStack>
+                )}
+              />
+            ) : null}
+          </XStack>
+          {uploadError ? (
+            <Text fontSize={13} color={brand.urgenza}>
+              {uploadError}
+            </Text>
+          ) : null}
+        </YStack>
         <CardButton
           tone="primary"
           alignSelf="flex-start"
-          disabled={busy || tooShort}
+          disabled={busy || uploading || tooShort}
           onPress={async () => {
-            if (await onAnswerInfo(infoAnswer.trim())) setInfoAnswer("");
+            if (await onAnswerInfo(infoAnswer.trim(), infoPhotos)) {
+              setInfoAnswer("");
+              setInfoPhotos([]);
+            }
           }}
         >
           {busy ? "Invio..." : "Invia la risposta"}
