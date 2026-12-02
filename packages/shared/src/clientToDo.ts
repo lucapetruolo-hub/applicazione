@@ -6,7 +6,8 @@ import type { BookingDateChange } from "./dashboard";
 /**
  * Riquadro "Tocca a te" in cima a Le mie richieste
  * (docs/changelog/2026-12-01-tocca-a-te-cliente.md, scelta A di Luca): le cose
- * che il cliente deve fare, una per richiesta, dalla più urgente. Un solo
+ * che il cliente deve fare, una per richiesta (più una per ogni professionista
+ * che aspetta una risposta in chat), dalla più urgente. Un solo
  * calcolo per il riquadro, per il pallino su "Richieste" nel menu e per
  * l'app, come "Ti stanno aspettando" in Oggi del professionista.
  */
@@ -190,11 +191,17 @@ function bookingToDo(request: ClientToDoRequest, booking: ClientToDoBooking, now
 }
 
 /**
- * Una voce per richiesta, la più urgente, dalle più urgenti. `jobs` è il
+ * Una voce per richiesta, la più urgente, più una per ogni professionista che
+ * aspetta una risposta in chat; dalle più urgenti. `jobs` è il
  * lavoro di ogni richiesta (per un lavoro ricorrente la visita che chiede
  * ancora qualcosa, `jobByRequest`). Le richieste archiviate non contano: chi
  * archivia ha deciso di non pensarci.
  */
+/** Chiave unica di una voce: una richiesta può averne più d'una (la principale e i messaggi di più professionisti). */
+export function clientToDoKey(todo: ClientToDo): string {
+  return `${todo.guidedRequestId}:${todo.kind}:${todo.professionalProfileId ?? ""}`;
+}
+
 export function clientToDos(input: {
   requests: readonly ClientToDoRequest[];
   jobs: ReadonlyMap<string, ClientToDoBooking>;
@@ -202,8 +209,14 @@ export function clientToDos(input: {
   now?: Date;
 }): ClientToDo[] {
   const now = input.now ?? new Date();
-  const chatsByRequest = new Map<string, ClientChatToDo>();
-  for (const chat of input.chats ?? []) if (!chatsByRequest.has(chat.guidedRequestId)) chatsByRequest.set(chat.guidedRequestId, chat);
+  // Più professionisti possono aspettare una risposta sulla stessa richiesta: una voce per ciascuno
+  // (scelta di Luca del 2/12/2026, versione profonda di "Tocca a te").
+  const chatsByRequest = new Map<string, ClientChatToDo[]>();
+  for (const chat of input.chats ?? []) {
+    const chats = chatsByRequest.get(chat.guidedRequestId) ?? [];
+    if (!chats.some((other) => other.professionalProfileId === chat.professionalProfileId)) chats.push(chat);
+    chatsByRequest.set(chat.guidedRequestId, chats);
+  }
 
   const list: ClientToDo[] = [];
   for (const request of input.requests) {
@@ -231,9 +244,11 @@ export function clientToDos(input: {
       }
     }
 
-    const chat = chatsByRequest.get(request.id);
-    if (!todo && chat) {
-      todo = {
+    if (todo) list.push(todo);
+    for (const chat of chatsByRequest.get(request.id) ?? []) {
+      // Lo stesso professionista ha già la voce principale (es. "Ti ha risposto in chat" sul problema).
+      if (todo && todo.professionalProfileId === chat.professionalProfileId) continue;
+      list.push({
         kind: "CHAT",
         guidedRequestId: request.id,
         bookingId: booking?.id ?? null,
@@ -244,9 +259,8 @@ export function clientToDos(input: {
         text: chat.messageCount > 1 ? `Ti ha scritto ${chat.messageCount} messaggi e aspetta una risposta.` : "Ti ha scritto e aspetta una risposta.",
         action: "chat",
         actionLabel: "Rispondi",
-      };
+      });
     }
-    if (todo) list.push(todo);
   }
   return list.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }

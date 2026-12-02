@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { CalendarDays, Check, ChevronRight } from "lucide-react";
-import type { ClientToDo } from "@professionisti/shared";
+import { clientToDoKey, type ClientToDo } from "@professionisti/shared";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { apiClient } from "@/lib/apiClient";
@@ -33,7 +33,8 @@ export function clientToDoHref(todo: ClientToDo, problem = false): string {
 /**
  * "Tocca a te" in cima a Le mie richieste
  * (docs/changelog/2026-12-01-tocca-a-te-cliente.md, scelta A di Luca): le
- * cose da fare, una per richiesta, con le stesse righe di "Ti stanno
+ * cose da fare (una per richiesta, più una per ogni professionista che aspetta
+ * una risposta), con le stesse righe di "Ti stanno
  * aspettando" in Oggi del professionista; sotto il prossimo appuntamento.
  * Senza niente da fare una riga verde. Il pulsante fa l'azione: apre la
  * scheda con la finestra già aperta, o il pagamento di Stripe.
@@ -59,7 +60,7 @@ export function ClientToDoBox({
   async function pay(todo: ClientToDo) {
     if (!todo.bookingId) return;
     setError(null);
-    setBusy(todo.guidedRequestId);
+    setBusy(clientToDoKey(todo));
     startExternalRedirectProgress(PAYMENT_PAGE_LABEL);
     try {
       const { url } = await apiClient.jobPaymentCheckout(token, todo.bookingId, todo.action === "pay-deposit" ? "deposit" : "balance");
@@ -75,7 +76,7 @@ export function ClientToDoBox({
 
   async function dismiss(todo: ClientToDo) {
     setError(null);
-    setBusy(todo.guidedRequestId);
+    setBusy(clientToDoKey(todo));
     try {
       await onDismissChat(todo);
     } catch (err) {
@@ -132,11 +133,11 @@ export function ClientToDoBox({
           );
           const paying = todo.action === "pay-balance" || todo.action === "pay-deposit";
           return (
-            <div key={todo.guidedRequestId} className={`today-item${hidden}`}>
+            <div key={clientToDoKey(todo)} className={`today-item${hidden}`}>
               {paying ? (
-                <button type="button" className="today-row client-todo-button" disabled={busy === todo.guidedRequestId} onClick={() => void pay(todo)}>
+                <button type="button" className="today-row client-todo-button" disabled={busy === clientToDoKey(todo)} onClick={() => void pay(todo)}>
                   {main}
-                  <span className="today-row-cta">{busy === todo.guidedRequestId ? "Apertura..." : todo.actionLabel}</span>
+                  <span className="today-row-cta">{busy === clientToDoKey(todo) ? "Apertura..." : todo.actionLabel}</span>
                 </button>
               ) : todo.action === "chat" ? (
                 <div className="today-appt">
@@ -146,7 +147,7 @@ export function ClientToDoBox({
                   </Link>
                   {/* Per un "Grazie, a domani": la riga sparisce finché il professionista non riscrive. */}
                   <div className="today-appt-actions">
-                    <button type="button" className="today-quiet" disabled={busy === todo.guidedRequestId} onClick={() => void dismiss(todo)}>
+                    <button type="button" className="today-quiet" disabled={busy === clientToDoKey(todo)} onClick={() => void dismiss(todo)}>
                       Non serve risposta
                     </button>
                   </div>

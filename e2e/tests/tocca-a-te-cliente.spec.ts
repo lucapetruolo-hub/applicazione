@@ -48,12 +48,15 @@ for (const [device, size] of [
     const chat = await createRequestWithQuotes(prisma, client.id, [], { start: wallDay(7, "10:00"), description: "Doccia che gocciola" });
     await prisma.lead.create({ data: { guidedRequestId: chat.request.id, professionalProfileId: proC.id, priceEurCents: 0 } });
     await prisma.conversationEvent.create({ data: { guidedRequestId: chat.request.id, professionalProfileId: proC.id, actor: "PROFESSIONAL", message: "A che piano abita?", automatic: false } });
+    // Un secondo professionista sulla stessa richiesta: ha la sua voce.
+    await prisma.lead.create({ data: { guidedRequestId: chat.request.id, professionalProfileId: proB.id, priceEurCents: 0 } });
+    await prisma.conversationEvent.create({ data: { guidedRequestId: chat.request.id, professionalProfileId: proB.id, actor: "PROFESSIONAL", message: "Posso passare a vedere?", automatic: false } });
 
     const page = await pageAsClient(browser, client.id, size);
     await page.goto("/le-mie-richieste");
     const todo = box(page);
     await expect(todo.getByRole("heading", { name: "Tocca a te" })).toBeVisible();
-    await expect(todo.getByLabel("4 da fare")).toBeVisible();
+    await expect(todo.getByLabel("5 da fare")).toBeVisible();
     // Dalla più urgente: nuova data, preventivi, lavoro da confermare, messaggio.
     const rows = todo.locator(".today-item");
     await expect(rows.nth(0)).toContainText("Nuova data proposta");
@@ -61,11 +64,13 @@ for (const [device, size] of [
     await expect(rows.nth(1)).toContainText("Il primo è arrivato oggi");
     await expect(rows.nth(2)).toContainText("Lavoro da confermare");
     await expect(rows.nth(3)).toContainText("Messaggio");
+    await expect(rows.nth(4)).toContainText("Messaggio");
+    await expect(todo).toContainText(`Tocca B ${device}`);
     if (device === "telefono") {
       await expect(rows.nth(3)).toBeHidden();
-      await todo.getByRole("button", { name: "Mostra l'altra" }).click();
+      await todo.getByRole("button", { name: "Mostra le altre 2" }).click();
     }
-    await expect(rows.nth(3)).toBeVisible();
+    await expect(rows.nth(4)).toBeVisible();
     await expect(todo).toContainText("Prossimo appuntamento");
     await expect(todo).toContainText(`Tocca C ${device}`);
     // Un solo numero rosso: "Da rispondere" mostra il suo numero come le altre schede.
@@ -76,8 +81,8 @@ for (const [device, size] of [
     expect(axe.violations.map((v) => v.id)).toEqual([]);
 
     // "Non serve risposta": la chat esce da Tocca a te.
-    await todo.getByRole("button", { name: "Non serve risposta" }).click();
-    await expect(todo.getByLabel("3 da fare")).toBeVisible();
+    await todo.getByRole("button", { name: "Non serve risposta" }).first().click();
+    await expect(todo.getByLabel("4 da fare")).toBeVisible();
 
     // "Com'è andata?": "Tutto bene" apre subito la conferma nella scheda.
     await todo.getByRole("link", { name: /Tutto bene/ }).click();
@@ -91,10 +96,10 @@ for (const [device, size] of [
     await expect(page.getByRole("dialog", { name: "Segnala un problema" })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // Sulla home la barra "Hai 3 cose da fare", che si può nascondere.
+    // Sulla home la barra "Hai 4 cose da fare", che si può nascondere.
     await page.goto("/");
     const homeBar = page.getByRole("region", { name: "Le tue cose da fare" });
-    await expect(homeBar).toContainText("Hai 3 cose da fare");
+    await expect(homeBar).toContainText("Hai 4 cose da fare");
     await page.screenshot({ path: `test-results/tocca-a-te-${device}-home.png` });
     await homeBar.getByRole("button", { name: "Nascondi" }).click();
     await expect(homeBar).toBeHidden();

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clientToDos, nextClientAppointment, type ClientToDoBooking, type ClientToDoRequest } from "./clientToDo";
+import { clientToDoKey, clientToDos, nextClientAppointment, type ClientToDoBooking, type ClientToDoRequest } from "./clientToDo";
 
 const NOW = new Date("2026-12-01T10:00:00Z"); // 11:00 a Roma
 
@@ -103,6 +103,22 @@ describe("clientToDos", () => {
     const [todo] = clientToDos({ requests: [request("r1")], jobs: new Map(), chats, now: NOW });
     assert.equal(todo?.action, "chat");
     assert.equal(todo?.professionalProfileId, "p1");
+  });
+
+  it("una voce per ogni professionista che aspetta una risposta, anche sulla stessa richiesta", () => {
+    const chats = [
+      { guidedRequestId: "r1", professionalProfileId: "p2", businessName: "Luigi Bianchi", messageCount: 1 },
+      { guidedRequestId: "r1", professionalProfileId: "p3", businessName: "Anna Verdi", messageCount: 2 },
+      // Doppione dello stesso professionista: una voce sola.
+      { guidedRequestId: "r1", professionalProfileId: "p3", businessName: "Anna Verdi", messageCount: 2 },
+    ];
+    const list = clientToDos({ requests: [request("r1", { quotes: [quote("SENT", 8000, "p2")] })], jobs: new Map(), chats, now: NOW });
+    // p2 ha già la voce del preventivo: niente seconda voce per lui; p3 ha la sua.
+    assert.deepEqual(list.map((t) => t.kind), ["QUOTES", "CHAT"]);
+    assert.equal(list[1]!.professionalProfileId, "p3");
+    const two = clientToDos({ requests: [request("r1")], jobs: new Map(), chats, now: NOW });
+    assert.deepEqual(two.map((t) => t.professionalProfileId), ["p2", "p3"]);
+    assert.equal(new Set(two.map(clientToDoKey)).size, 2);
   });
 
   it("problema: rimborso proposto dal professionista", () => {
