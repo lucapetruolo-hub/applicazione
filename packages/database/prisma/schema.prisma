@@ -2452,6 +2452,10 @@ model IdentityVerification {
   documentExpiresAt       DateTime?
   // Avviso "il documento sta per scadere" già mandato.
   expiryRemindedAt        DateTime?
+  // Immagini e dati della sessione cancellati dal fornitore: 30 giorni dopo
+  // l'esito, o subito dopo la chiusura dell'account
+  // (docs/changelog/2026-12-02-dati-didit-e-ia.md).
+  providerDeletedAt       DateTime?
   createdAt               DateTime                   @default(now())
   updatedAt               DateTime                   @updatedAt
 

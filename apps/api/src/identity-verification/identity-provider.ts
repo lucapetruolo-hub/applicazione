@@ -39,6 +39,14 @@ export interface IdentityProvider {
   consoleUrl(sessionId: string): string | null;
   createSession(input: { reference: string; callbackUrl: string; expected?: ExpectedDocumentPerson }): Promise<{ sessionId: string; url: string }>;
   getDecision(sessionId: string): Promise<IdentityDecision>;
+  /**
+   * Cancella dal fornitore immagini, selfie e dati della sessione
+   * (docs/changelog/2026-12-02-dati-didit-e-ia.md). `erasure` = richiesta
+   * di cancellazione della persona (account chiuso): toglie anche
+   * l'eventuale impronta del volto tenuta a parte. Una sessione già
+   * cancellata non è un errore.
+   */
+  deleteSession(sessionId: string, erasure: boolean): Promise<void>;
   /** Firma del webhook valida: torna l'id della sessione, altrimenti null. */
   verifyWebhook(rawBody: Buffer, headers: Record<string, string | string[] | undefined>, now?: Date): string | null;
 }

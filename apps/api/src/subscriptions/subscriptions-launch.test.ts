@@ -277,6 +277,8 @@ describe("avviso del primo addebito dopo i mesi gratis (regole Visa e Mastercard
 /** Posti numerati dell'offerta di lancio (§363): restano per la scritta "100 posti". */
 describe("SubscriptionsService e primi 100 professionisti", () => {
   const trialing = { id: "s-1", status: "TRIALING", stripeSubscriptionId: null, founderNumber: null, trialEndsAt: new Date("2026-12-01T23:00:00Z") };
+  // Data fissa: con l'orologio vero la prova (fine 01/12/2026) risulta finita e i test cambiano esito.
+  const NOW = new Date("2026-10-02T10:00:00Z");
   const profile = (overrides: Record<string, unknown> = {}) => ({ isDemo: false, deletedAt: null, invitePendingAt: null, subscription: trialing, user: { testAccountAt: null }, ...overrides });
 
   it("dà il posto successivo senza toccare i mesi gratis (li dà l'offerta)", async () => {
@@ -295,7 +297,7 @@ describe("SubscriptionsService e primi 100 professionisti", () => {
     prisma.subscription.count.mockResolvedValue(100);
     prisma.subscription.aggregate.mockResolvedValue({ _max: { founderNumber: 100 } });
 
-    await expect(service.claimFounderSpot("pro-1")).resolves.toBe(false);
+    await expect(service.claimFounderSpot("pro-1", NOW)).resolves.toBe(false);
     expect(prisma.subscription.update).not.toHaveBeenCalled();
   });
 
@@ -303,7 +305,7 @@ describe("SubscriptionsService e primi 100 professionisti", () => {
     const { service, prisma } = buildService();
     for (const p of [profile({ isDemo: true }), profile({ user: { testAccountAt: new Date() } }), profile({ invitePendingAt: new Date() }), profile({ subscription: { ...trialing, status: "CANCELED" } })]) {
       prisma.professionalProfile.findUnique.mockResolvedValueOnce(p);
-      await expect(service.claimFounderSpot("pro-1")).resolves.toBe(false);
+      await expect(service.claimFounderSpot("pro-1", NOW)).resolves.toBe(false);
     }
     expect(prisma.subscription.update).not.toHaveBeenCalled();
   });
@@ -312,7 +314,7 @@ describe("SubscriptionsService e primi 100 professionisti", () => {
     const { service, prisma } = buildService();
     prisma.professionalProfile.findUnique.mockResolvedValue(profile({ subscription: { ...trialing, founderNumber: 7 } }));
 
-    await expect(service.claimFounderSpot("pro-1")).resolves.toBe(true);
+    await expect(service.claimFounderSpot("pro-1", NOW)).resolves.toBe(true);
     expect(prisma.subscription.update).not.toHaveBeenCalled();
   });
 
@@ -322,7 +324,7 @@ describe("SubscriptionsService e primi 100 professionisti", () => {
     prisma.subscription.aggregate.mockResolvedValueOnce({ _max: { founderNumber: 9 } }).mockResolvedValueOnce({ _max: { founderNumber: 10 } });
     prisma.subscription.update.mockRejectedValueOnce(Object.assign(new Error("unique"), { code: "P2002" })).mockResolvedValueOnce({});
 
-    await expect(service.claimFounderSpot("pro-1")).resolves.toBe(true);
+    await expect(service.claimFounderSpot("pro-1", NOW)).resolves.toBe(true);
     expect(prisma.subscription.update.mock.calls[1]![0].data.founderNumber).toBe(11);
   });
 
@@ -340,7 +342,7 @@ describe("SubscriptionsService e primi 100 professionisti", () => {
     prisma.subscription.count.mockResolvedValue(99);
     prisma.subscription.aggregate.mockResolvedValue({ _max: { founderNumber: 100 } });
 
-    await expect(service.claimFounderSpot("pro-1")).resolves.toBe(true);
+    await expect(service.claimFounderSpot("pro-1", NOW)).resolves.toBe(true);
     expect(prisma.subscription.update.mock.calls[0]![0].data.founderNumber).toBe(101);
   });
 

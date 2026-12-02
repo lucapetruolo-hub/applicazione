@@ -80,6 +80,23 @@ export class DiditIdentityProvider implements IdentityProvider {
     return diditDecision(body);
   }
 
+  /** `DELETE /v3/session/{id}/delete/` (docs.didit.me/console/data-retention): 404 = già cancellata. */
+  async deleteSession(sessionId: string, erasure: boolean): Promise<void> {
+    const path = `/session/${encodeURIComponent(sessionId)}/delete/`;
+    let response: Response;
+    try {
+      response = await fetch(`${API}${path}`, {
+        method: "DELETE",
+        headers: { "x-api-key": this.apiKey, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ deletion_instruction: erasure ? "privacy_erasure" : "operational_session_delete" }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw new IdentityProviderError(`Didit non raggiungibile: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (!response.ok && response.status !== 404) throw new IdentityProviderError(`Didit ${path}: risposta ${response.status}`);
+  }
+
   verifyWebhook(rawBody: Buffer, headers: Record<string, string | string[] | undefined>, now: Date = new Date()): string | null {
     if (!this.webhookSecret) return null;
     const header = (name: string) => {

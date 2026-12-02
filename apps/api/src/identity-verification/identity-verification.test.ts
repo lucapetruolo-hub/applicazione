@@ -451,3 +451,61 @@ describe("link del legale rappresentante (collaudo E-03, M-07)", () => {
     expect(parseRepresentativeLinkToken("non-un-link")).toBeNull();
   });
 });
+
+describe("foto e selfie cancellati da Didit (docs/changelog/2026-12-02-dati-didit-e-ia.md)", () => {
+  it("chiama la cancellazione di Didit, con la richiesta della persona solo per l'account chiuso, e accetta una sessione già cancellata", async () => {
+    const provider = new DiditIdentityProvider("key", "workflow", null);
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}", { status: 200 }));
+    await provider.deleteSession("s/1", true);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toBe("https://verification.didit.me/v3/session/s%2F1/delete/");
+    expect(init?.method).toBe("DELETE");
+    expect(JSON.parse(String(init?.body))).toEqual({ deletion_instruction: "privacy_erasure" });
+    await provider.deleteSession("s2", false);
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ deletion_instruction: "operational_session_delete" });
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 404 }));
+    await expect(provider.deleteSession("s3", false)).resolves.toBeUndefined();
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 500 }));
+    await expect(provider.deleteSession("s4", false)).rejects.toThrow();
+    fetchMock.mockRestore();
+  });
+
+  function build(rows: { id: string; providerSessionId: string; professionalProfile: { deletedAt: Date | null; user: { deletedAt: Date | null } } }[], fail = false) {
+    const update = vi.fn(async () => ({}));
+    const findMany = vi.fn(async () => rows);
+    const prisma = { identityVerification: { findMany, update } };
+    const service = new IdentityVerificationService(prisma as never, { record: vi.fn() } as never, { notify: vi.fn() } as never, {} as never);
+    const deleteSession = vi.fn(async () => {
+      if (fail) throw new Error("down");
+    });
+    (service as unknown as { provider: unknown }).provider = { name: "didit", sandbox: false, deleteSession };
+    return { service, deleteSession, update, findMany };
+  }
+
+  it("cancella le sessioni finite da più di 30 giorni e subito quelle degli account chiusi, poi lo segna", async () => {
+    const now = new Date("2026-12-02T03:30:00Z");
+    const { service, deleteSession, update, findMany } = build([
+      { id: "a", providerSessionId: "s-a", professionalProfile: { deletedAt: null, user: { deletedAt: null } } },
+      { id: "b", providerSessionId: "s-b", professionalProfile: { deletedAt: new Date(), user: { deletedAt: null } } },
+      { id: "c", providerSessionId: "standby-x", professionalProfile: { deletedAt: null, user: { deletedAt: null } } },
+    ]);
+    expect(await service.deleteFromProvider(now)).toBe(3);
+    expect(deleteSession).toHaveBeenCalledWith("s-a", false);
+    expect(deleteSession).toHaveBeenCalledWith("s-b", true);
+    // Mai nata da Didit: si segna e basta.
+    expect(deleteSession).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenCalledWith({ where: { id: "c" }, data: { providerDeletedAt: now } });
+    // Solo sessioni non ancora cancellate, e non quelle da controllare dell'admin.
+    const where = (findMany.mock.calls[0] as unknown as [{ where: { providerDeletedAt: null; OR: { status?: unknown }[] } }])[0].where;
+    expect(where.providerDeletedAt).toBeNull();
+    expect(JSON.stringify(where.OR)).not.toContain("REVIEW");
+    const decided = where.OR.find((o) => JSON.stringify(o.status)?.includes("APPROVED")) as { OR: { decidedAt?: { lte: Date } }[] };
+    expect(decided.OR[0]?.decidedAt?.lte).toEqual(new Date("2026-11-02T03:30:00Z"));
+  });
+
+  it("con Didit fermo non segna nulla e riprova il giorno dopo", async () => {
+    const { service, update } = build([{ id: "a", providerSessionId: "s-a", professionalProfile: { deletedAt: null, user: { deletedAt: null } } }], true);
+    expect(await service.deleteFromProvider(new Date())).toBe(0);
+    expect(update).not.toHaveBeenCalled();
+  });
+});
