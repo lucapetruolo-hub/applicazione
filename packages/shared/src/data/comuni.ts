@@ -54,16 +54,29 @@ export function findComuneByName(name: string): Comune | undefined {
     return index.byBase.get(slug) ?? index.bySlug.get(slug);
   };
   // "Roma (RM)", "Roma, RM", "Roma - RM", "Castro LE": la sigla vale solo se è quella del comune.
-  const withProvince = /^(.+?)[\s,(-]+([A-Za-z]{2})\)?$/.exec(text);
+  const withProvince = splitProvince(text);
   if (withProvince) {
-    const [, base = "", sigla = ""] = withProvince;
-    const province = sigla.toUpperCase();
+    const { base, province } = withProvince;
     const twin = comuniByName.get(`${base.toLowerCase()} (${province.toLowerCase()})`) ?? bySlug(`${base} ${province}`);
     if (twin?.province === province) return twin;
     const comune = bySlug(base);
     if (comune?.province === province) return comune;
   }
   return bySlug(text);
+}
+
+/**
+ * "Roma (RM)" → Roma + RM. Senza espressioni regolari con ripetizioni: il
+ * testo arriva da chiunque e non deve poter rallentare il server.
+ */
+function splitProvince(text: string): { base: string; province: string } | null {
+  const end = text.endsWith(")") ? text.length - 1 : text.length;
+  const sigla = text.slice(end - 2, end);
+  if (end < 4 || !/^[A-Za-z]{2}$/.test(sigla)) return null;
+  let cut = end - 2;
+  if (!" ,(-".includes(text[cut - 1] ?? "")) return null;
+  while (cut > 0 && " ,(-".includes(text[cut - 1] ?? "")) cut -= 1;
+  return cut > 0 ? { base: text.slice(0, cut), province: sigla.toUpperCase() } : null;
 }
 
 /**
