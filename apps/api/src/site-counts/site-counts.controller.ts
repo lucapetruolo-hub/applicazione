@@ -2,6 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Post } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import {
   boardUseEventSchema,
+  clientToDoUseEventSchema,
   faqFeedbackEventSchema,
   isBotUserAgent,
   priceToolStepEventSchema,
@@ -9,6 +10,7 @@ import {
   siteProfileViewEventSchema,
   siteStepEventSchema,
   type BoardUseEvent,
+  type ClientToDoUseEvent,
   type FaqFeedbackEvent,
   type PriceToolStepEvent,
   type SiteFailureEvent,
@@ -57,6 +59,15 @@ export class SiteCountsController {
   async board(@Body(new ZodValidationPipe(boardUseEventSchema)) body: BoardUseEvent, @Headers("user-agent") userAgent?: string): Promise<void> {
     if (isBotUserAgent(userAgent)) return;
     await this.siteCounts.recordBoardUse(body.action).catch(() => undefined);
+  }
+
+  /** Una voce di "Tocca a te" mostrata, toccata o fatta (docs/changelog/2026-12-02-tocca-a-te-piu-professionisti.md). */
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Post("todo")
+  @HttpCode(204)
+  async clientToDo(@Body(new ZodValidationPipe(clientToDoUseEventSchema)) body: ClientToDoUseEvent, @Headers("user-agent") userAgent?: string): Promise<void> {
+    if (isBotUserAgent(userAgent)) return;
+    await this.siteCounts.recordClientToDoUse(body.kind, body.event).catch(() => undefined);
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })

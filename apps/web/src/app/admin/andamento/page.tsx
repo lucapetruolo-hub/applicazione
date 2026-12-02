@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   CHURN_KIND_LABEL,
   CHURN_REASON_LABEL,
+  CLIENT_TODO_KIND_LABEL,
   CLIENT_FUNNEL_LABEL,
   DEVICE_KINDS,
   DEVICE_KIND_LABEL,
@@ -205,6 +206,7 @@ export default function AdminAndamentoPage() {
             <SourcesCard data={data} />
             <PartnerLinksCard token={token} isSuper={isSuper} />
             <ChurnReasonsCard data={data} />
+            <ClientToDoUseCard data={data} />
             <FaqFeedbackCard data={data} token={token} onChanged={load} />
             <LaunchCard data={data} />
             <ReconciliationCard data={data} />
@@ -977,6 +979,49 @@ function ChurnReasonsCard({ data }: { data: AdminSiteStats }) {
           }))}
           total={total}
         />
+      )}
+    </AdminCard>
+  );
+}
+
+/**
+ * "Tocca a te" del cliente (docs/changelog/2026-12-02-tocca-a-te-piu-professionisti.md):
+ * quante voci si sono viste, toccate e portate a termine, per tipo. Una voce
+ * molto vista e poco toccata è da riscrivere; toccata ma non fatta vuol dire
+ * che dopo il tocco qualcosa blocca.
+ */
+function ClientToDoUseCard({ data }: { data: AdminSiteStats }) {
+  return (
+    <AdminCard>
+      <CardTitle
+        title="Riquadro «Tocca a te» del cliente"
+        note="Per ogni tipo di voce: quante volte si è vista, quante è stata toccata e quante è stata fatta (dopo il tocco è sparita dall'elenco). Ultimi 28 giorni, senza sapere chi è il cliente."
+      />
+      {data.clientToDoUse.length === 0 ? (
+        <Text color={brand.grafite70}>Ancora nessun dato.</Text>
+      ) : (
+        <div className="admin-table-wrap">
+          <table className="admin-table admin-table-numbers">
+            <thead>
+              <tr>
+                <th>Voce</th>
+                <th>Viste</th>
+                <th>Toccate</th>
+                <th>Fatte</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.clientToDoUse.map((row) => (
+                <tr key={row.kind}>
+                  <td className="admin-cell-main">{CLIENT_TODO_KIND_LABEL[row.kind]}</td>
+                  <td data-label="Viste">{row.shown}</td>
+                  <td data-label="Toccate">{countWithShare(row.tapped, row.shown)}</td>
+                  <td data-label="Fatte">{countWithShare(row.done, row.tapped)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </AdminCard>
   );

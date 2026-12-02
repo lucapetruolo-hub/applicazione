@@ -231,6 +231,8 @@ export type ClientBooking = {
   issueTypesAllowed: JobIssueType[];
   /** Passato il termine: "Segnala un problema" resta, senza rimborso né decisione nostra. */
   issueLate: boolean;
+  /** Ultimo giorno per segnalare un problema con rimborso (ora di parete); null se non serve. Facoltativo solo per un'API non ancora aggiornata. */
+  issueRefundDeadline?: string | null;
   /** Pagamento del lavoro (§168): online con acconto e saldo, o diretto. Null per prenotazioni senza scelta. */
   payment: JobPaymentSummary | null;
   /** Può lasciare la recensione (anche dopo la decisione su una segnalazione). */

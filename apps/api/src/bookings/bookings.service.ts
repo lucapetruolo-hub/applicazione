@@ -12,6 +12,7 @@ import {
   BAD_WORK_REPORT_DAYS,
   jobIssueTypesAllowed,
   jobIssueLateAllowed,
+  jobIssueRefundDeadline,
   clientCanUpdateReview,
   jobIssueAssisted,
   JOB_ISSUE_LATE_NOTE,
@@ -2125,6 +2126,7 @@ export class BookingsService implements OnModuleInit {
         ? ["BAD_WORK" as const]
         : jobIssueTypesAllowed({ ...booking, hasIssue: booking.issue !== null, balanceAwaitingClient: !!booking.jobPayment?.balanceAutoChargeAt }, wallClockNow(now)),
       // Dopo il termine si segnala ancora un lavoro non andato bene, senza rimborso.
+      issueRefundDeadline: jobIssueRefundDeadline({ ...booking, hasIssue: booking.issue !== null })?.toISOString() ?? null,
       issueLate: jobIssueLateAllowed({ ...booking, hasIssue: booking.issue !== null, balanceAwaitingClient: !!booking.jobPayment?.balanceAutoChargeAt }, wallClockNow(now)),
       canReview:
         !(booking.recurringJobId && reviewedSeries.has(booking.recurringJobId) && !booking.review) &&

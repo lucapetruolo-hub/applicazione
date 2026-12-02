@@ -112,6 +112,7 @@ const publicRoutes = [
   // Passi dalle voci di "Quanto costa" (§399), senza account.
   "POST /site/price-tool",
   "POST /site/board",
+  "POST /site/todo",
   // "Ti è stata utile?" sotto le domande frequenti (docs/changelog/2026-11-16-domande-frequenti.md), senza account.
   "POST /site/faq-feedback",
   // Le tre domande frequenti mostrate in Contatti, uguali per tutti.
