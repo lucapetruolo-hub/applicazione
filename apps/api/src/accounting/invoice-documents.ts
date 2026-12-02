@@ -277,9 +277,27 @@ export function feeEntriesForInvoice(entries: FeeEntryRow[]): FeeEntryForInvoice
       paymentEurCents: e.paymentEurCents,
       dayLabel: romeDayLabel(e.occurredAt),
       // Col codice del lavoro, lo stesso di estratto, scheda e preventivo (docs/changelog/2026-12-01-estratto-chiaro.md).
-      jobLabel: booking ? `Lavoro ${jobCode(booking.id)} del ${romeDayLabel(booking.scheduledAt)}${what ? ` (${what})` : ""}` : "Altri movimenti",
+      jobLabel: booking ? `Lavoro ${jobCode(booking.id)}, appuntamento del ${romeDayLabel(booking.scheduledAt)}${what ? ` (${what})` : ""}` : "Altri movimenti",
     };
   });
+}
+
+/**
+ * Percentuale scritta in cima alla fattura delle trattenute ("il 7% + IVA"),
+ * calcolata solo sulle trattenute dei pagamenti online: le trattenute
+ * restituite e i costi delle contestazioni la falsavano ("il 2,3%" in un mese
+ * con un rimborso, prova con persone simulate del 02/12/2026,
+ * docs/changelog/2026-12-02-documenti-quadratura.md). Se nel mese le
+ * percentuali sono diverse (trattenuta personalizzata cambiata) non si scrive.
+ */
+export function feePercentOf(entries: { taxableEurCents: number; paymentEurCents: number }[]): { onlinePaidEurCents: number; percent: number | null } {
+  const holds = entries.filter((e) => e.paymentEurCents > 0 && e.taxableEurCents > 0);
+  const onlinePaidEurCents = holds.reduce((sum, e) => sum + e.paymentEurCents, 0);
+  if (onlinePaidEurCents === 0) return { onlinePaidEurCents, percent: null };
+  const percent = Math.round((holds.reduce((sum, e) => sum + e.taxableEurCents, 0) / onlinePaidEurCents) * 1000) / 10;
+  // Mezzo centesimo di arrotondamento per riga: sotto i 10 € pagati la percentuale della riga non conta.
+  const uniform = holds.every((e) => e.paymentEurCents < 1000 || Math.abs((e.taxableEurCents / e.paymentEurCents) * 100 - percent) < 0.15);
+  return { onlinePaidEurCents, percent: uniform ? percent : null };
 }
 
 /**
@@ -287,7 +305,7 @@ export function feeEntriesForInvoice(entries: FeeEntryRow[]): FeeEntryForInvoice
  * lavoro. Totale negativo (più restituito che trattenuto) = nota di credito,
  * con le righe di segno opposto; totale zero = nessun documento.
  */
-export function monthlyFeeInvoiceDraft(entries: FeeEntryForInvoice[]): { creditNote: boolean; grossEurCents: number; lines: PlatformInvoiceLine[]; onlinePaidEurCents: number } | null {
+export function monthlyFeeInvoiceDraft(entries: FeeEntryForInvoice[]): { creditNote: boolean; grossEurCents: number; lines: PlatformInvoiceLine[]; onlinePaidEurCents: number; feePercent: number | null } | null {
   const gross = entries.reduce((sum, e) => sum + e.grossEurCents, 0);
   if (gross === 0) return null;
   const sign = gross < 0 ? -1 : 1;
@@ -302,7 +320,8 @@ export function monthlyFeeInvoiceDraft(entries: FeeEntryForInvoice[]): { creditN
     group: e.jobLabel,
     taxableEurCents: sign * e.taxableEurCents,
   }));
-  return { creditNote: gross < 0, grossEurCents: Math.abs(gross), lines, onlinePaidEurCents: entries.reduce((sum, e) => sum + e.paymentEurCents, 0) };
+  const fee = feePercentOf(entries);
+  return { creditNote: gross < 0, grossEurCents: Math.abs(gross), lines, onlinePaidEurCents: fee.onlinePaidEurCents, feePercent: fee.percent };
 }
 
 /** Descrizione di una riga per la fattura elettronica: lavoro, movimento e importo pagato. */

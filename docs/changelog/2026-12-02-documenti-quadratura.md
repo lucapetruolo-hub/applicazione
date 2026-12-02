@@ -54,3 +54,35 @@ cartella del progetto)
 `npx tsc --noEmit -p .` in `apps/api`, `pnpm lint` in `apps/web`, foto dei
 PDF provata in locale (un documento cambiato apposta viene segnalato, gli
 altri risultano uguali).
+
+## Secondo giro: correzioni approvate da Luca (02/12/2026, sera)
+
+Luca ha approvato le correzioni 1-9 e 11 e ha chiesto di rifare la prova con
+le persone simulate ("12 simula tu"). Fatte:
+1. Percentuale in cima alla fattura delle trattenute solo sulle trattenute dei
+   pagamenti online, e solo se è la stessa per tutto il mese
+   (`feePercentOf`, campo `feePercent` della fattura): prima con un rimborso
+   usciva "il 2,3% + IVA".
+2. Sotto "In tutto incassi" (PDF e pagina) la riga "Online + diretto −
+   trattenute" (`STATEMENT_NET_NOTE`). "Già senza le trattenute", provata
+   prima, faceva venir voglia di togliere le trattenute un'altra volta.
+3. Mese col segno meno: la nota dell'estratto lo spiega (`statementOnlineNote`).
+4. "In attesa": "arrivano quando il cliente conferma che il lavoro è fatto, o
+   da soli 7 giorni dopo che hai segnato Lavoro terminato" (colonna Bonifico
+   più corta: "o dopo 7 giorni").
+5. In fattura "Lavoro L-…, appuntamento del …": la data accanto al codice
+   sembrava quella del pagamento.
+6. Riquadro "In tutto incassi" con bordo e cifra scura, per la stampa in
+   bianco e nero.
+7. Preventivo e conferme: "se annulli prima dell'appuntamento l'acconto ti
+   torna sulla carta, anche se avvisi più tardi" al posto di "sempre".
+8. Colonna "Aliquota IVA" al posto di "IVA".
+9. Tabella con `keepWithNext`: l'ultima riga resta con i totali, che non
+   finiscono mai da soli sull'ultima pagina.
+11. Ricerca ⌘K dell'Admin: un codice L-XXXXXX trova il lavoro e apre i suoi
+    documenti (`AdminService.search`, gruppo "Lavori").
+
+Prova con le persone simulate, prima → dopo: percentuale in fattura 0/5 → 5/5;
+facilità di "quanto hai incassato" 4,2 → 5,4 e del mese in negativo 3,2 → 4,0;
+tutte le altre risposte giuste (le 3 "sbagliate" dell'ultimo giro erano giuste
+scritte in un altro modo, "9 ottobre" per "09/10/2026").

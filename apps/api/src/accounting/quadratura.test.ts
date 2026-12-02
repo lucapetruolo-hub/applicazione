@@ -119,7 +119,7 @@ async function writePdfs(s: Scenario, dir: string) {
   const view = {
     id: slug, number: "COM/2026/0001", source: "JOB_FEES", creditNote: draft.creditNote, periodMonth: "2026-10", issuedAt: "2026-10-31T12:00:00Z",
     totalEurCents: draft.grossEurCents, sdiStatus: "SENT", lines: draft.lines, ...totals, vatRatePercent: 22, issuer: party, recipient: party,
-    relatedNumber: draft.creditNote ? "COM/2026/0000" : null, vatRecoverable: true, onlinePaidEurCents: draft.onlinePaidEurCents,
+    relatedNumber: draft.creditNote ? "COM/2026/0000" : null, vatRecoverable: true, onlinePaidEurCents: draft.onlinePaidEurCents, feePercent: draft.feePercent,
   };
   writeFileSync(`${dir}/${slug}-fattura.pdf`, await renderDocumentPdf(invoicePdfModel(view as never)));
 }
