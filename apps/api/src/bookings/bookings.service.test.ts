@@ -639,6 +639,34 @@ describe("BookingsService.reportIssue — orario dell'appuntamento in ora italia
       .then(() => null, (e: unknown) => e);
     expect(early instanceof Error ? early.message : "").toMatch(/si può segnalare dall'inizio/);
   });
+
+  it("le foto della segnalazione compaiono anche nella chat col professionista", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-06T10:00:00Z"));
+    const { service, prisma, timelineService } = buildService({
+      jobIssue: { create: vi.fn().mockResolvedValue({ id: "is-1", status: "CHAT" }) },
+      jobPayment: { updateMany: vi.fn() },
+    });
+    (prisma.booking.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: "b-1",
+      clientId: "client-1",
+      status: "COMPLETED",
+      scheduledAt: new Date("2026-11-05T09:00:00Z"),
+      scheduledEndAt: new Date("2026-11-05T11:00:00Z"),
+      clientConfirmedCompletedAt: null,
+      professionalCompletedAt: null,
+      professionalProfileId: "pro-1",
+      professionalProfile: { userId: "pro-user-1" },
+      quote: { guidedRequestId: "gr-1" },
+      issue: null,
+      jobPayment: null,
+    });
+    await service.reportIssue("client-1", "b-1", { type: "BAD_WORK", description: "Perde ancora acqua.", photoUrls: ["https://example.com/a.jpg", "https://example.com/b.mp4"] });
+    expect(timelineService.log).toHaveBeenCalledWith("gr-1", "pro-1", "CLIENT", expect.stringContaining("Perde ancora acqua."), [
+      "https://example.com/a.jpg",
+      "https://example.com/b.mp4",
+    ]);
+  });
 });
 
 describe("Acconto pagato senza webhook (collaudo 08/11, E3-06)", () => {

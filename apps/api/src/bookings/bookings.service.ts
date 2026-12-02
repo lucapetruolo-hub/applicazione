@@ -1838,6 +1838,10 @@ export class BookingsService implements OnModuleInit {
           : assisted
           ? `Il cliente ha segnalato un problema: ${JOB_ISSUE_LABEL[input.type].toLowerCase()}. «${input.description.trim()}» Il professionista ha 48 ore per rispondere qui in chat e provare a trovare una soluzione; se non risponde la segnalazione passa da sola al nostro team, se non trovate un accordo il cliente può chiedere al nostro team di decidere.`
           : `Il cliente ha segnalato un problema: ${JOB_ISSUE_LABEL[input.type].toLowerCase()}. «${input.description.trim()}» Il lavoro è pagato direttamente al professionista: scrivetevi qui in chat per trovare insieme una soluzione. Il cliente potrà poi lasciare la recensione.`,
+        // Le foto della segnalazione anche in chat, come per la segnalazione del
+        // professionista (§197): prima si vedevano solo nella scheda del lavoro
+        // (docs/changelog/2026-12-02-tempi-segnalazioni.md).
+        input.photoUrls,
       );
     }
     return { id: issue.id, status: issue.status };

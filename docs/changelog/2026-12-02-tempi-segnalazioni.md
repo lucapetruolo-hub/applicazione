@@ -47,6 +47,14 @@ la sua scelta sui giorni.
   (prima del lancio). Domanda A47 all'avvocato sui 7 giorni rispetto
   all'art. 2226 c.c.
 - Commento vecchio corretto: il ricorso è entro 30 giorni, non 14.
+- **Foto della segnalazione anche in chat** (Luca: "quando un cliente segnala
+  un problema e carica una foto, questa non compare nella chat del
+  professionista, come mai?"): il messaggio automatico della segnalazione
+  in chat aveva solo il testo, le foto erano solo nella scheda del lavoro.
+  Ora le passa a `timelineService.log` come già la segnalazione del
+  professionista (§197). Le segnalazioni già fatte restano senza.
+- Non fatte per scelta di Luca ("per ora nessuna delle due"): scadenza della
+  chat dopo la risposta del professionista e pulsante "Mi serve più tempo".
 
 **Verifica.** Test nuovi in `job-issue-disputes.test.ts` (notte e cambio
 d'ora, chat che scade al mattino, giorni lavorativi con Immacolata e
