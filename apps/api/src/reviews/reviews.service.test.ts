@@ -125,12 +125,12 @@ describe("ReviewsService — ok a \"Lavori fatti\"", () => {
 });
 
 /**
- * Recensioni in home (docs/CHANGELOG.md §232): solo da 3 stelle in su, con
+ * Recensioni in home (docs/CHANGELOG.md §232, 2026-12-02): solo da 4 stelle in su, con
  * un testo, di professionisti attivi (non in pausa, non in attesa di
  * conferma), al massimo 6.
  */
 describe("ReviewsService.getRecentPublic — filtri della home", () => {
-  it("chiede solo recensioni da 3 stelle, con testo, di profili attivi", async () => {
+  it("chiede solo recensioni da 4 stelle, con testo, di profili attivi", async () => {
     const { service, prisma } = buildService({});
     await service.getRecentPublic();
     const args = prisma.review.findMany.mock.calls[0]?.[0];
@@ -138,7 +138,7 @@ describe("ReviewsService.getRecentPublic — filtri della home", () => {
     expect(args.take).toBe(20);
     expect(args.where).toMatchObject({
       hiddenAt: null,
-      rating: { gte: 3 },
+      rating: { gte: 4 },
       comment: { not: null },
       NOT: { comment: "" },
       booking: {

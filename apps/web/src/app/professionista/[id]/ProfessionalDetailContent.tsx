@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "r
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BRAND, COVER_DESKTOP_SPACE, COVER_PHONE_SPACE, COVER_WIDE_MIN_WIDTH, COVER_WIDE_SPACE, MAX_CHOSEN_PROFESSIONALS, profileCover, PROFILE_REQUEST_SOURCE_PARAM, formatAppointmentDate, STRIPE_VERIFIED_BADGE, TRADER_STATUS_COPY, shownServicePriceUnit, formatServicePriceRange, serviceCategoryOf, subTagLabel, installerQualificationsText, FGAS_REGISTRY_SEARCH_URL, type ProfessionalAgenda, type ProfessionalCategorySlug, type ProfessionalDetail } from "@professionisti/shared";
-import { Badge, BadgeInfo, Button, ProfessionalKindBadge, Chip, EmptyState, Icon, PriceLine, Rating, brand } from "@professionisti/ui";
+import { Badge, BadgeInfo, Button, ProfessionalKindBadge, Chip, EmptyState, Icon, PriceLine, Rating, SERVICE_PRICE_NOTE, brand } from "@professionisti/ui";
 import { IconActionButton } from "@/components/IconActionButton";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
 import { ProfessionalAvatar } from "@/components/ProfessionalAvatar";
@@ -1003,6 +1003,7 @@ export function ProfessionalDetailContent({
                 </div>
               </div>
             ))}
+            <span className={`is_Text ${styles.small}`}>{SERVICE_PRICE_NOTE}</span>
           </div>
         ) : null}
 

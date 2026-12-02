@@ -43,6 +43,7 @@ function setup(options: { entityType?: string; invoices?: unknown[]; pending?: b
     subscription: {
       findUnique: vi.fn().mockResolvedValue({ id: "s1", stripeSubscriptionId: "sub_1", status: "ACTIVE", tier: "BASE" }),
       update: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     subscriptionWithdrawal: {
       findFirst: vi.fn(({ where }: { where: { status?: string; stripeInvoiceId?: string } }) => {
@@ -103,8 +104,8 @@ describe("recesso dall'abbonamento", () => {
     await expect(setup({ decidedForInvoice: true }).service.request("u1", undefined, NOW)).rejects.toThrow(/entro 14 giorni/);
   });
 
-  it("la richiesta salva il rimborso calcolato e avvisa professionista e Finanza", async () => {
-    const { service, prisma, notifications, invoices } = setup();
+  it("il recesso salva il rimborso calcolato, chiude subito l'abbonamento e avvisa professionista e Finanza", async () => {
+    const { service, prisma, notifications, invoices, stripe } = setup();
     expect(await service.request("u1", "  Non mi serve  ", NOW)).toEqual({ state: "REQUESTED", requestedAt: NOW.toISOString() });
     expect(prisma.subscriptionWithdrawal.create.mock.calls[0]![0].data).toMatchObject({
       professionalProfileId: "p1",
@@ -116,11 +117,29 @@ describe("recesso dall'abbonamento", () => {
       periodDays: 30,
       proposedRefundEurCents: 2086,
     });
-    expect(notifications.notify).toHaveBeenCalledWith("u1", "SUBSCRIPTION_WITHDRAWAL_RECEIVED", expect.objectContaining({ refundEurCents: 2086 }));
+    // Art. 54-bis, comma 7: il recesso vale dall'invio, l'abbonamento si chiude adesso.
+    expect(stripe.subscriptions.cancel).toHaveBeenCalledWith("sub_1", { prorate: false, invoice_now: false }, { idempotencyKey: "recesso-w1" });
+    expect(prisma.subscription.updateMany.mock.calls[0]![0]).toMatchObject({ where: { stripeSubscriptionId: "sub_1" }, data: { status: "CANCELED" } });
+    // Comma 6: la ricevuta ha contenuto, data e ora dell'invio; rimborso entro 14 giorni (art. 56).
+    expect(notifications.notify).toHaveBeenCalledWith("u1", "SUBSCRIPTION_WITHDRAWAL_RECEIVED", {
+      tierLabel: "Abbonamento",
+      refundEurCents: 2086,
+      sentAt: NOW.toISOString(),
+      refundBy: new Date(NOW.getTime() + 14 * 86_400_000).toISOString(),
+      reason: "Non mi serve",
+    });
     expect(invoices.notifyFinanceAdmins).toHaveBeenCalledWith("ADMIN_SUBSCRIPTION_WITHDRAWAL", { businessName: "Mario Idraulico", refundEurCents: 2086 });
   });
 
-  it("approvando chiude l'abbonamento e rimborsa, mai oltre quanto pagato", async () => {
+  it("se Stripe non chiude l'abbonamento il recesso resta valido e salvato", async () => {
+    const { service, prisma, stripe, notifications } = setup();
+    stripe.subscriptions.cancel.mockRejectedValue(new Error("Stripe non risponde"));
+    expect(await service.request("u1", undefined, NOW)).toEqual({ state: "REQUESTED", requestedAt: NOW.toISOString() });
+    expect(prisma.subscriptionWithdrawal.create).toHaveBeenCalled();
+    expect(notifications.notify).toHaveBeenCalledWith("u1", "SUBSCRIPTION_WITHDRAWAL_RECEIVED", expect.anything());
+  });
+
+  it("approvando rimborsa, mai oltre quanto pagato, e chiude l'abbonamento se era rimasto aperto", async () => {
     const { service, prisma, stripe, notifications } = setup();
     prisma.subscriptionWithdrawal.findUnique.mockResolvedValue({
       id: "w1",
@@ -134,7 +153,7 @@ describe("recesso dall'abbonamento", () => {
     await service.approve("admin1", "w1", 9999, undefined);
     expect(prisma.subscriptionWithdrawal.updateMany.mock.calls[0]![0]).toMatchObject({ where: { id: "w1", status: "PENDING" }, data: { status: "APPROVED", refundEurCents: 2318 } });
     expect(stripe.subscriptions.cancel).toHaveBeenCalledWith("sub_1", { prorate: false, invoice_now: false }, { idempotencyKey: "recesso-w1" });
-    expect(prisma.subscription.update.mock.calls[0]![0].data).toMatchObject({ status: "CANCELED" });
+    expect(prisma.subscription.updateMany.mock.calls[0]![0].data).toMatchObject({ status: "CANCELED" });
     expect(stripe.refunds.create.mock.calls[0]![0]).toMatchObject({ payment_intent: "pi_1", amount: 2318 });
     expect(stripe.refunds.create.mock.calls[0]![1]).toEqual({ idempotencyKey: "rimborso-recesso-w1" });
     expect(notifications.notify).toHaveBeenCalledWith("u1", "SUBSCRIPTION_WITHDRAWAL_DONE", { tierLabel: "Base mensile", refundEurCents: 2318 });
@@ -148,10 +167,24 @@ describe("recesso dall'abbonamento", () => {
     expect(stripe.refunds.create).not.toHaveBeenCalled();
   });
 
-  it("rifiutando manda il motivo al professionista", async () => {
-    const { service, prisma, notifications } = setup();
-    prisma.subscriptionWithdrawal.findUniqueOrThrow.mockResolvedValue({ id: "w1", professionalProfileId: "p1", tierLabel: "Base mensile" });
-    await service.reject("admin1", "w1", " Oltre i 14 giorni ");
-    expect(notifications.notify).toHaveBeenCalledWith("u1", "SUBSCRIPTION_WITHDRAWAL_REJECTED", { tierLabel: "Base mensile", reason: "Oltre i 14 giorni" });
+  it("approvando non richiude un abbonamento già chiuso al recesso", async () => {
+    const { service, prisma, stripe } = setup();
+    prisma.subscription.findUnique.mockResolvedValue({ id: "s1", stripeSubscriptionId: "sub_1", status: "CANCELED", tier: "BASE" });
+    prisma.subscriptionWithdrawal.findUnique.mockResolvedValue({ id: "w1", status: "PENDING", professionalProfileId: "p1", paidEurCents: 2318, proposedRefundEurCents: 0, stripePaymentIntentId: "pi_1" });
+    await service.approve("admin1", "w1", 0, undefined);
+    expect(stripe.subscriptions.cancel).not.toHaveBeenCalled();
+    expect(stripe.refunds.create).not.toHaveBeenCalled();
+  });
+
+  it("dal 10° giorno senza rimborso approvato la Finanza riceve il promemoria con la scadenza", async () => {
+    const { service, prisma, invoices } = setup();
+    prisma.subscriptionWithdrawal.findMany.mockResolvedValue([{ professionalProfileId: "p1", createdAt: new Date("2026-11-29T10:00:00Z"), proposedRefundEurCents: 2086 }]);
+    expect(await service.remindLateRefunds(NOW)).toBe(1);
+    expect(prisma.subscriptionWithdrawal.findMany.mock.calls[0]![0].where).toEqual({ status: "PENDING", createdAt: { lte: new Date(NOW.getTime() - 10 * 86_400_000) } });
+    expect(invoices.notifyFinanceAdmins).toHaveBeenCalledWith("ADMIN_SUBSCRIPTION_WITHDRAWAL", {
+      businessName: "Mario Idraulico",
+      refundEurCents: 2086,
+      refundBy: "2026-12-13T10:00:00.000Z",
+    });
   });
 });

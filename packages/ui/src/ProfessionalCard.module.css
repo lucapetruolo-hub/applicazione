@@ -654,6 +654,13 @@
   cursor: pointer;
 }
 
+.priceNote {
+  padding-top: var(--t-space-1);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-grafite70);
+}
+
 .moreServicesText {
   font-size: 16px;
   font-weight: 600;

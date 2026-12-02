@@ -133,12 +133,15 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     notify: false,
   },
   {
+    // Pulsante di recesso, art. 54-bis del Codice del consumo (docs/changelog/2026-12-02-recesso-54-bis.md),
+    // e tempi delle segnalazioni (docs/changelog/2026-12-02-tempi-segnalazioni.md).
     version: "2026-12-02",
     publishedAt: "2026-12-02",
     effectiveAt: "2026-12-02",
     summary: [
       "Sulle segnalazioni decidiamo entro 2 giorni lavorativi, e una scadenza che cade tra le 21 e le 8 si sposta alle 9 del mattino.",
       "Il nostro team può chiedere informazioni anche al cliente: se non risponde entro 72 ore, decide con quello che ha.",
+      "Il recesso dall'abbonamento di chi lavora senza partita IVA si fa con \"Recedi dal contratto qui\" nella pagina Abbonamento: vale subito, l'abbonamento si chiude e il rimborso arriva entro 14 giorni.",
     ],
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,

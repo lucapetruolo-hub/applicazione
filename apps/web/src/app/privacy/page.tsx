@@ -74,6 +74,7 @@ export default function PrivacyPage() {
                 { title: "Esito della verifica dell'identità e dei dati fiscali", rows: [["Per quanto", "finché l'account è aperto, poi quanto chiede la legge per la DAC7"]] },
                 { title: "Immagini del documento e selfie (presso Didit)", rows: [["Per quanto", "30 giorni dall'esito della verifica, poi Didit le cancella su nostra richiesta; alla chiusura dell'account, entro il giorno dopo"]] },
                 { title: "Esempi per provare l'intelligenza artificiale", rows: [["Per quanto", "1 anno, solo testi già senza email, numeri di telefono, indirizzi e link (punto 4)"]] },
+                { title: "Proposte dell'intelligenza artificiale per il nostro team", rows: [["Per quanto", "1 anno dalla decisione del nostro team, con il testo del caso già senza email, numeri di telefono, indirizzi e link (punto 4)"]] },
                 { title: "Dati fiscali dei professionisti e comunicazioni DAC7", rows: [["Per quanto", "10 anni dalla fine dell'anno a cui si riferiscono (D.Lgs. 32/2023)"]] },
                 { title: "Fatture, pagamenti online e documenti contabili", rows: [["Per quanto", "10 anni (art. 2220 del codice civile)"]] },
                 { title: "Conteggi per migliorare il sito", rows: [["Per quanto", "25 mesi, solo numeri per giorno (punto 9)"]] },

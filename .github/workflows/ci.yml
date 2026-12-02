@@ -53,6 +53,13 @@ jobs:
       # non scende (docs/changelog/2026-11-27-il-sito-impara.md, docs/banco-ia/README.md).
       - name: Banco di prova dell'IA rifatto
         run: node scripts/controlla-banco-ia.mjs
+      # Ogni servizio esterno nel codice sta nel registro dei trattamenti e
+      # nella Privacy; ogni data dei testi legali ha la sua copia
+      # (docs/changelog/2026-12-02-registro-e-fornitori.md).
+      - name: Fornitori nel registro e nella Privacy
+        run: node scripts/controlla-fornitori.mjs
+      - name: Copia dei testi legali per la data attuale
+        run: node apps/web/scripts/archivia-testi-legali.mjs
       # CLAUDE.md si rilegge a ogni messaggio di Claude Code: avvisa se torna
       # sopra i 25 KB (docs/changelog/2026-11-10-riordino-file.md). I dettagli
       # vanno in docs/ o nei CLAUDE.md delle cartelle.

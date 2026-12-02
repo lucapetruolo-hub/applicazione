@@ -14,7 +14,7 @@ import { aiBudgetOpen, recordAiUsage } from "../common/ai-usage";
  * home però è la pagina più vista, quindi lì va solo una foto che Claude
  * Haiku ha guardato: niente contatti (CLAUDE.md §5 punto 9), niente volti
  * riconoscibili, targhe o documenti. Si controllano solo le recensioni che
- * possono andare in home (3 stelle in su, con un testo) e solo le foto, mai
+ * possono andare in home (4 stelle in su, con un testo) e solo le foto, mai
  * i video. Il risultato resta nel database (`homePhotoUrls`): una foto si
  * guarda una volta sola, anche con più copie dell'API.
  */
