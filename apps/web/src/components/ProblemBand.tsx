@@ -6,7 +6,6 @@ import {
   OUT_OF_SERVICE_LABELS,
   PROBLEM_SAFETY_TEXTS,
   PROFESSIONAL_CATEGORIES,
-  SEARCH_RADIUS_KM,
   type ProblemMatchResult,
   type ProfessionalCategorySlug,
 } from "@professionisti/shared";
@@ -315,12 +314,19 @@ export function ProblemBand({
               {/* Il numero della ricerca, non quello della lista: spostando la
                   mappa la lista cambia, la richiesta no
                   (docs/changelog/2026-11-04-esempi-cercano-subito.md). */}
+              {/* Nessuno lavora fin qui: la richiesta oggi non arriverebbe a
+                  nessuno dei mostrati, quindi non si dice "a tutti"
+                  (docs/changelog/2026-12-02-zona-di-lavoro-nella-ricerca.md). */}
               {count === 0
                 ? "Per ora nessuno vicino: invia lo stesso la richiesta, ti avvisiamo appena c'è qualcuno."
-                : `${count === 1 ? "1 professionista" : `${count} professionisti`} ${city ? `${nearestOutsideKm !== null ? "vicino a" : "a"} ${city}` : "trovati"}. La richiesta arriva a tutti quelli che lavorano nella tua zona.`}
+                : nearestOutsideKm !== null && city
+                  ? `Per ora nessuno lavora fino a ${city}: questi sono i più vicini. Manda la richiesta, ti avvisiamo appena arriva qualcuno della tua zona.`
+                  : `${count === 1 ? "1 professionista" : `${count} professionisti`} ${city ? `a ${city}` : "trovati"}. La richiesta arriva a tutti quelli che lavorano nella tua zona.`}
             </Text>
             <Link href={quoteHref} style={{ textDecoration: "none" }}>
-              <Button tabIndex={-1} variant="primary">{count > 1 ? "Chiedi preventivo a tutti" : "Chiedi un preventivo"}</Button>
+              <Button tabIndex={-1} variant="primary">
+                {nearestOutsideKm !== null && city ? "Manda la richiesta" : count > 1 ? "Chiedi preventivo a tutti" : "Chiedi un preventivo"}
+              </Button>
             </Link>
           </XStack>
           {emptyTrades.length > 0 ? <EmptyTradesNote slugs={emptyTrades} /> : null}
@@ -733,7 +739,7 @@ function WaitingRequestCard({
         </Text>
         {nearestKm !== null ? (
           <Text fontSize={16} color={brand.grafite}>
-            Nessuno lo fa entro {SEARCH_RADIUS_KM} km{city ? ` da ${city}` : ""}. Il più vicino è a circa {nearestKm} km
+            {city ? `Per ora nessuno lo fa fino a ${city}.` : "Per ora nessuno lo fa nella tua zona."} Il più vicino è a circa {nearestKm} km
             {count > 1 ? `: qui sotto trovi tutti i ${count}, dal più vicino. Puoi chiedere a loro un preventivo.` : ": lo trovi qui sotto e puoi chiedergli un preventivo."}
           </Text>
         ) : null}

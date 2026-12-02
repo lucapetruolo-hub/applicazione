@@ -9,7 +9,6 @@ import {
   PROFILE_REQUEST_SOURCE_PARAM,
   PUBLIC_AGENDA_DAYS,
   RESULT_FILTER_PARAMS,
-  SEARCH_RADIUS_KM,
   activeResultFilterCount,
   agendaToPreviewDays,
   resultFilterEntries,
@@ -1119,8 +1118,8 @@ export function ResultsListWithMap({
             <YStack backgroundColor={brand.calce} borderWidth={1} borderColor={brand.filetto} borderRadius="4" padding="3">
               <Text color={brand.grafite} fontSize={16}>
                 {page.total > 1
-                  ? `Nessun professionista entro ${SEARCH_RADIUS_KM} km da ${city}: ti mostriamo i più vicini, il primo a circa ${page.nearestOutsideKm} km.`
-                  : `Nessun professionista entro ${SEARCH_RADIUS_KM} km da ${city}: ti mostriamo il più vicino, a circa ${page.nearestOutsideKm} km.`}
+                  ? `Per ora nessuno lavora fino a ${city}: ti mostriamo i più vicini, il primo a circa ${page.nearestOutsideKm} km.`
+                  : `Per ora nessuno lavora fino a ${city}: ti mostriamo il più vicino, a circa ${page.nearestOutsideKm} km.`}
               </Text>
             </YStack>
           ) : null}
