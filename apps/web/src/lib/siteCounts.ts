@@ -1,6 +1,8 @@
 import {
   NO_COUNT_COOKIE,
   type BoardUseAction,
+  type ClientToDoEvent,
+  type ClientToDoKind,
   type DeviceKind,
   type PriceToolStepKey,
   type ProfileRequestSource,
@@ -67,7 +69,7 @@ export function chooseCountingDisabled(disabled: boolean): void {
   setCountingDisabled(disabled);
 }
 
-function send(path: "step" | "failure" | "profile-view" | "price-tool" | "faq-feedback" | "board", body: object): void {
+function send(path: "step" | "failure" | "profile-view" | "price-tool" | "faq-feedback" | "board" | "todo", body: object): void {
   if (isCountingDisabled()) return;
   // `keepalive`: parte anche se la pagina cambia subito dopo (invio riuscito).
   void fetch(`${API_URL}/site/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true }).catch(
@@ -180,6 +182,11 @@ export function countFaqFeedback(faqId: string, helpful: boolean): void {
  */
 export function countBoardUse(action: BoardUseAction): void {
   send("board", { action });
+}
+
+/** Riquadro "Tocca a te" del cliente: una voce mostrata, toccata, fatta. Solo il tipo di voce. */
+export function countClientToDo(kind: ClientToDoKind, event: ClientToDoEvent): void {
+  send("todo", { kind, event });
 }
 
 /**

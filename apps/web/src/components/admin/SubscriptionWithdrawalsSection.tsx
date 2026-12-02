@@ -8,8 +8,9 @@ import { AdminCard, AdminPill, errorMessage, formatAdminDate } from "@/component
 import { useAdminOverview } from "@/components/admin/AdminOverviewContext";
 
 const STATUS: Record<AdminSubscriptionWithdrawal["status"], { label: string; tone: "warn" | "ok" | "neutral" }> = {
-  PENDING: { label: "Da decidere", tone: "warn" },
+  PENDING: { label: "Rimborso da approvare", tone: "warn" },
   APPROVED: { label: "Rimborsato", tone: "ok" },
+  // Solo richieste di prima del 2/12/2026: oggi il recesso non si rifiuta (art. 54-bis).
   REJECTED: { label: "Rifiutato", tone: "neutral" },
 };
 
@@ -23,8 +24,12 @@ function parseEuro(text: string): number | null {
 /**
  * Recessi dall'abbonamento entro 14 giorni (docs/changelog/2026-11-26-recesso-abbonamento.md):
  * il sito propone il rimborso (pagato meno giorni o lavori usati, la parte più alta),
- * la Finanza approva, cambia la cifra o rifiuta con il motivo.
+ * la Finanza lo approva o cambia la cifra. Il recesso non si rifiuta: vale da
+ * quando il professionista lo manda e l'abbonamento è già chiuso (art. 54-bis,
+ * docs/changelog/2026-12-02-recesso-54-bis.md). Rimborso entro 14 giorni.
  */
+const REFUND_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
 export function SubscriptionWithdrawalsSection({ token }: { token: string }) {
   const [rows, setRows] = useState<AdminSubscriptionWithdrawal[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,11 +57,11 @@ export function SubscriptionWithdrawalsSection({ token }: { token: string }) {
         Recessi dall&apos;abbonamento
       </Text>
       <Text fontSize={13} color={brand.grafite70}>
-        Chi lavora senza partita IVA può recedere per 14 giorni dopo aver pagato. Il rimborso proposto è quanto pagato meno la parte usata (giorni o
-        lavori, la più alta). Approvando si chiude l&apos;abbonamento e parte il rimborso sulla carta.
+        Chi non ha partita IVA può recedere entro 14 giorni dal pagamento. Il recesso vale subito: l&apos;abbonamento è già chiuso. Il rimborso è il
+        pagato meno la parte usata. Approvalo entro 14 giorni. Va bene anche 0 € se ha già usato tutto.
       </Text>
       {error ? <Text color={brand.urgenza}>{error}</Text> : null}
-      {rows && rows.length === 0 ? <Text color={brand.grafite70}>Nessuna richiesta di recesso.</Text> : null}
+      {rows && rows.length === 0 ? <Text color={brand.grafite70}>Nessun recesso.</Text> : null}
       {rows?.map((row) => <WithdrawalCard key={row.id} row={row} token={token} onChanged={changed} />)}
     </YStack>
   );
@@ -87,22 +92,6 @@ function WithdrawalCard({ row, token, onChanged }: { row: AdminSubscriptionWithd
     }
   }
 
-  async function reject() {
-    if (note.trim().length < 3) {
-      setError("Scrivi il motivo per il professionista.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      onChanged(await apiClient.adminRejectSubscriptionWithdrawal(token, row.id, note.trim()));
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <AdminCard highlight={pending}>
       <XStack gap="2" alignItems="center" flexWrap="wrap">
@@ -112,14 +101,15 @@ function WithdrawalCard({ row, token, onChanged }: { row: AdminSubscriptionWithd
         </Text>
       </XStack>
       <Text fontSize={13} color={brand.grafite70}>
-        Pagato {formatEurCents(row.paidEurCents)} il {formatAdminDate(row.paidAt)} · richiesta del {formatAdminDate(row.requestedAt)} · usati {row.daysUsed} giorni
+        Pagato {formatEurCents(row.paidEurCents)} il {formatAdminDate(row.paidAt)} · recesso del {formatAdminDate(row.requestedAt, true)} · usati {row.daysUsed} giorni
         su {row.periodDays} e {row.jobsUsed} lavori{row.jobsLimit === null ? " (senza limite)" : ` su ${row.jobsLimit}`}
       </Text>
       {row.reason ? <Text color={brand.grafite}>Motivo: {row.reason}</Text> : null}
       {pending ? (
         <YStack gap="2">
           <Text fontSize={13} color={brand.grafite70}>
-            Rimborso proposto: {formatEurCents(row.proposedRefundEurCents)}
+            Rimborso proposto: {formatEurCents(row.proposedRefundEurCents)} · da approvare entro il{" "}
+            {formatAdminDate(new Date(new Date(row.requestedAt).getTime() + REFUND_DAYS * DAY_MS).toISOString())}
           </Text>
           <XStack gap="2" alignItems="center" flexWrap="wrap">
             <label htmlFor={`refund-${row.id}`}>
@@ -135,14 +125,11 @@ function WithdrawalCard({ row, token, onChanged }: { row: AdminSubscriptionWithd
             maxLength={500}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Nota per il professionista (obbligatoria se rifiuti)"
+            placeholder="Nota per il professionista (facoltativa)"
           />
           <XStack gap="2" flexWrap="wrap">
             <Button variant="primary" size="3" disabled={busy} onPress={() => void approve()}>
               {busy ? "…" : "Approva e rimborsa"}
-            </Button>
-            <Button variant="secondary" size="3" disabled={busy} onPress={() => void reject()}>
-              Rifiuta
             </Button>
           </XStack>
         </YStack>

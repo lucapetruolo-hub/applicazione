@@ -21,6 +21,9 @@ const buttonStyle = {
   fontFamily: "inherit",
 } as const;
 
+/** Stesso aspetto per "Rifiuta" e "Accetta": verde di marca pieno, nessuno dei due spinto più dell'altro. */
+const choiceStyle = { ...buttonStyle, backgroundColor: "#1e6b6e", color: "#ffffff", border: "1.5px solid #1e6b6e" } as const;
+
 export function CookieBanner() {
   // Fuori da React Compiler: usa `<style jsx>` (docs/CHANGELOG.md §345).
   "use no memo";
@@ -155,12 +158,14 @@ export function CookieBanner() {
         .
       </p>
       <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
-        {/* Stesso peso visivo per i due bottoni: rifiutare dev'essere facile
-            quanto accettare (Garante privacy, linee guida cookie 2021). */}
-        <button type="button" onClick={deny} style={{ ...buttonStyle, backgroundColor: "#ffffff", color: "#186163", border: "1.5px solid #186163" }}>
+        {/* Due bottoni identici: rifiutare dev'essere facile quanto accettare
+            (Garante privacy, linee guida cookie 2021; EDPB 03/2022). Prima
+            "Accetta" era pieno e "Rifiuta" solo bordato (ispezione del 2/12/2026,
+            docs/changelog/2026-12-02-recesso-54-bis.md). */}
+        <button type="button" onClick={deny} style={choiceStyle}>
           Rifiuta
         </button>
-        <button type="button" onClick={accept} style={{ ...buttonStyle, backgroundColor: "#1e6b6e", color: "#ffffff", border: "1.5px solid #1e6b6e" }}>
+        <button type="button" onClick={accept} style={choiceStyle}>
           Accetta
         </button>
       </div>

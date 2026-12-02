@@ -231,6 +231,8 @@ export type ClientBooking = {
   issueTypesAllowed: JobIssueType[];
   /** Passato il termine: "Segnala un problema" resta, senza rimborso né decisione nostra. */
   issueLate: boolean;
+  /** Ultimo giorno per segnalare un problema con rimborso (ora di parete); null se non serve. Facoltativo solo per un'API non ancora aggiornata. */
+  issueRefundDeadline?: string | null;
   /** Pagamento del lavoro (§168): online con acconto e saldo, o diretto. Null per prenotazioni senza scelta. */
   payment: JobPaymentSummary | null;
   /** Può lasciare la recensione (anche dopo la decisione su una segnalazione). */
@@ -2903,8 +2905,6 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       request<AdminSubscriptionWithdrawal[]>("/admin/subscription-withdrawals", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
     adminApproveSubscriptionWithdrawal: (token: string, id: string, input: { refundEurCents?: number; note?: string }) =>
       request<AdminSubscriptionWithdrawal[]>(`/admin/subscription-withdrawals/${encodeURIComponent(id)}/approve`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(input) }),
-    adminRejectSubscriptionWithdrawal: (token: string, id: string, note: string) =>
-      request<AdminSubscriptionWithdrawal[]>(`/admin/subscription-withdrawals/${encodeURIComponent(id)}/reject`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ note }) }),
 
     /** Offerta dei mesi gratis (docs/changelog/2026-10-29-offerta-mesi-gratis.md): la cambia solo il super admin. */
     /** Profili senza la carta per i mesi gratis (docs/changelog/2026-10-30-iscrizione-carta-solida.md). */

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CLIENT_TODO_EVENTS, CLIENT_TODO_KINDS } from "./clientToDo";
 import "./zod";
 import {
   BOARD_USE_ACTIONS,
@@ -35,6 +36,10 @@ export type SiteStepEvent = z.infer<typeof siteStepEventSchema>;
 
 export const priceToolStepEventSchema = z.object({ step: z.enum(PRICE_TOOL_STEP_KEYS) });
 export type PriceToolStepEvent = z.infer<typeof priceToolStepEventSchema>;
+
+/** Una voce di "Tocca a te" mostrata, toccata o fatta (docs/changelog/2026-12-02-tocca-a-te-piu-professionisti.md). */
+export const clientToDoUseEventSchema = z.object({ kind: z.enum(CLIENT_TODO_KINDS), event: z.enum(CLIENT_TODO_EVENTS) });
+export type ClientToDoUseEvent = z.infer<typeof clientToDoUseEventSchema>;
 
 /** Un'azione in "Lavori cercati" (docs/changelog/2026-11-20-misure-lavori-cercati.md). */
 export const boardUseEventSchema = z.object({ action: z.enum(BOARD_USE_ACTIONS) });

@@ -4,10 +4,12 @@
 > sito. Redatto seguendo il piano d'azione del "Verbale di Conformità"
 > (audit legale/privacy della piattaforma). Descrive i trattamenti di dati
 > personali effettuati da Professionisti così come risultano dal codice
-> reale a oggi (settembre 2026), non un modello generico: va aggiornato
-> ogni volta che cambia un trattamento, un fornitore terzo, o quando
-> vengono attivati Stripe/Resend/Twilio (oggi non ancora configurati in
-> produzione, vedi CLAUDE.md §9).
+> reale (scritto a settembre 2026, ricontrollato con il codice il 2
+> dicembre 2026 dopo l'ispezione simulata,
+> docs/changelog/2026-12-02-registro-e-fornitori.md): va aggiornato ogni
+> volta che cambia un trattamento o un fornitore. La CI controlla che ogni
+> servizio esterno trovato nel codice sia nell'elenco dei responsabili qui
+> sotto e nella Privacy (`scripts/controlla-fornitori.mjs`).
 >
 > **Titolare del trattamento**: [DA COMPILARE: ragione sociale, sede
 > legale, P.IVA] — stesso segnaposto già presente in `/privacy`, da
@@ -220,9 +222,108 @@
 - **Decisione automatizzata**: l'esito Didit sblocca l'invio dei preventivi;
   il professionista riceve il motivo e la rifà da solo; su sua richiesta scritta una persona la rivede (art. 22 GDPR, §255).
 - **Conservazione**: esiti finché l'account esiste; immagini presso Didit
-  secondo i tempi concordati nel DPA [DA VERIFICARE].
+  cancellate su nostra richiesta 30 giorni dopo l'esito, o il giorno dopo la
+  chiusura dell'account (`deleteFromProvider`, ogni notte alle 4:30,
+  docs/changelog/2026-12-02-dati-didit-e-ia.md); nella console Didit
+  conservazione a 1 mese e "miglioramento dei modelli" spento (2/12/2026).
 - **Prima del lancio**: valutazione d'impatto (DPIA, art. 35) per il dato
-  biometrico, DPA con Didit e Openapi.
+  biometrico (bozza in analisi/mappa-dati-e-dpia-selfie.md), DPA con Didit e
+  Openapi firmati dalla società (checklist del lancio, punto 51).
+
+## 9-ter. Intelligenza artificiale (Anthropic, OpenRouter)
+
+- **Finalità**: (a) proporre il mestiere giusto quando il cliente descrive il
+  problema con parole sue o con una foto (`apps/api/src/problem-match/`);
+  (b) scrivere titolo e riassunto senza dati personali per "Lavori cercati";
+  (c) controllare copertine dei profili e foto delle recensioni mostrate in
+  home (niente contatti, volti, targhe, documenti); (d) preparare per il team
+  una proposta su segnalazioni, messaggi da Contatti e problemi sui lavori,
+  che non decide nulla (`apps/api/src/admin/case-advice.service.ts`).
+- **Base giuridica**: legittimo interesse (trovare la persona giusta,
+  sicurezza e qualità della piattaforma).
+- **Interessati**: clienti, professionisti, chi scrive da Contatti.
+- **Dati**: testo della richiesta o del caso **già senza email, telefoni,
+  indirizzi e link**; foto rimpicciolite e senza posizione; copertine e foto
+  delle recensioni.
+- **Decisioni automatizzate**: nessuna con effetti giuridici. Il mestiere
+  proposto si cambia sempre ("Suggerimento dell'intelligenza artificiale:
+  può sbagliare"); in Admin decide sempre una persona.
+- **Destinatari esterni**: Anthropic (responsabile, DPA nelle Commercial
+  Terms, niente addestramento, cancellazione entro 30 giorni); prima del
+  lancio OpenRouter per la sola proposta del mestiere, con un modello
+  gratuito i cui fornitori possono usare i testi (detto nella Privacy).
+- **Conservazione**: foto della ricerca non conservate; esempi per il banco
+  di prova 1 anno (`BANK_RETENTION_DAYS`); proposte all'Admin 1 anno dalla
+  decisione (`removeOldCases`).
+
+## 9-quater. Chat tra cliente e professionista
+
+- **Finalità**: accordarsi sul lavoro; gestire segnalazioni, contestazioni e
+  abusi.
+- **Base giuridica**: esecuzione del contratto; legittimo interesse per la
+  lettura da parte del personale autorizzato (ogni lettura è registrata) e
+  per il blocco di telefono, email e link prima dell'accettazione (CLAUDE.md
+  §5 punto 9).
+- **Dati**: testo dei messaggi, foto e video allegati.
+- **Destinatari esterni**: Cloudinary per gli allegati; Anthropic solo per
+  gli ultimi messaggi di un caso in Admin, già senza contatti (§9-ter).
+- **Conservazione**: finché l'account è aperto; dopo la chiusura restano
+  senza nome ("Account eliminato") per l'altra parte. Durata dopo la fine del
+  lavoro: domanda A40 per l'avvocato.
+
+## 9-quinquies. Pagamenti online, contestazioni e rimborsi (Stripe)
+
+- **Finalità**: acconto e saldo del lavoro sul conto Stripe del
+  professionista, abbonamenti, rimborsi, contestazioni bancarie, recesso
+  dall'abbonamento.
+- **Base giuridica**: esecuzione del contratto; obblighi di legge
+  (antiriciclaggio e verifica dei conti collegati, a carico di Stripe).
+- **Dati**: importi, stato dei pagamenti, identificativi Stripe; i dati della
+  carta li tiene solo Stripe.
+- **Destinatari esterni**: Stripe (titolare autonomo per la verifica dei
+  conti Connect, responsabile per il resto).
+- **Conservazione**: 10 anni per i documenti contabili (art. 2220 c.c.).
+
+## 9-sexies. Fatture della piattaforma, SdI e DAC7
+
+- **Finalità**: fatture COM (trattenute) e ABB (abbonamento) ai
+  professionisti, invio al Sistema di Interscambio, estratto mensile;
+  comunicazione annuale DAC7 all'Agenzia delle Entrate.
+- **Base giuridica**: obbligo di legge (D.P.R. 633/1972, D.Lgs. 32/2023).
+- **Dati**: nome o ragione sociale, codice fiscale (cifrato), partita IVA,
+  indirizzo, IBAN, importi incassati tramite la piattaforma.
+- **Destinatari esterni**: Openapi (invio allo SdI), Agenzia delle Entrate.
+- **Conservazione**: fatture 10 anni (art. 2220 c.c.); dati DAC7 10 anni
+  dalla fine dell'anno a cui si riferiscono.
+
+## 9-septies. Agenda, calendario collegato, entrate e uscite
+
+- **Finalità**: strumenti del professionista inclusi nell'abbonamento.
+- **Base giuridica**: esecuzione del contratto.
+- **Dati**: appuntamenti con indirizzo (solo dopo l'accettazione), lavori
+  esterni segnati dal professionista, spese con l'eventuale foto dello
+  scontrino (le vede solo lui).
+- **Destinatari esterni**: Google (tempi di strada del giro: indirizzi delle
+  tappe del giorno), Open-Meteo quando il meteo è acceso (solo coordinate
+  della zona, oggi spento con `WEATHER_ENABLED`); il feed del calendario lo
+  legge l'app di calendario scelta dal professionista.
+- **Conservazione**: finché l'account è aperto; le spese si cancellano con
+  la chiusura dell'account.
+
+## 9-octies. Sicurezza, conteggi e copie del database
+
+- **Finalità**: proteggere account e moduli dai bot, tenere traccia delle
+  azioni degli admin, capire dove il sito funziona male, ripartire dopo un
+  guasto.
+- **Base giuridica**: legittimo interesse.
+- **Dati**: esito del controllo anti-bot (Cloudflare Turnstile, senza cookie
+  di profilazione); registro azioni degli admin; conteggi solo per giorno,
+  senza persone (Privacy punto 9); copie del database cifrate.
+- **Destinatari esterni**: Cloudflare (Turnstile); Render (copie
+  automatiche); Backblaze B2 a Amsterdam per la copia settimanale esterna,
+  **solo quando viene accesa** (docs/ops/copia-esterna.md: allora va
+  aggiunta anche alla Privacy).
+- **Conservazione**: conteggi 25 mesi; copie del database fino a 30 giorni.
 
 ## 10. Diritto di accesso e portabilità (art. 15/20 GDPR)
 
@@ -240,18 +341,23 @@
 
 | Fornitore | Ruolo | Dati coinvolti | Paese / garanzia trasferimento | Accordo (DPA) |
 |---|---|---|---|---|
-| **Render** | Hosting backend (`apps/api`) e database Postgres | Tutti i dati applicativi (l'intero database) | USA (regione predefinita, nessuna `region` in `render.yaml`) — DPF o SCC [DA VERIFICARE] | [DA VERIFICARE: DPA standard di Render] |
+| **Render** | Hosting backend (`apps/api`) e database Postgres, copie automatiche | Tutti i dati applicativi (l'intero database) | Germania (Francoforte, `region: frankfurt` in `render.yaml`); società USA — DPF o SCC [DA VERIFICARE] | [DA VERIFICARE: DPA standard di Render] |
 | **Vercel** | Hosting frontend (`apps/web`) e Web Analytics | Richieste HTTP in transito, log infrastrutturali; statistiche di visita aggregate senza cookie né identificativi personali | USA — DPF o SCC [DA VERIFICARE] | [DA VERIFICARE: DPA standard di Vercel] |
 | **Cloudinary** | Hosting immagini/video (foto profilo, portfolio, foto richieste/recensioni/lavori) | File multimediali caricati dagli utenti | USA — DPF o SCC [DA VERIFICARE] | [DA VERIFICARE: accettazione dei termini/DPA standard di Cloudinary sull'account usato] |
 | **Resend** | Email transazionali (promemoria, notifiche, inviti, moderazione) | Email, nome, testo del messaggio | USA — DPF o SCC [DA VERIFICARE] | **Attivo** (`RESEND_API_KEY` su Render) — [DA VERIFICARE: DPA standard di Resend] |
 | **Google** (Identity Services) | Autenticazione "Accedi con Google" | Token OAuth, email/nome associati all'account Google dell'utente | USA — DPF | Regolato dai Termini di servizio di Google Cloud/Identity, non un DPA su misura |
-| **Google** (Maps JavaScript, Places, Geocoding) | Mappa dei risultati, suggerimenti di indirizzo, geocodifica server | Indirizzo testuale; nel browser dati tecnici di navigazione (IP), solo dopo consenso cookie | USA — DPF | [DA VERIFICARE: Google Maps Platform Data Processing Terms accettati sul progetto Google Cloud] |
+| **Google** (Maps JavaScript, Places, Geocoding, Routes) | Mappa dei risultati, suggerimenti di indirizzo, geocodifica server, tempi di strada del giro nell'agenda | Indirizzo testuale; nel browser dati tecnici di navigazione (IP), solo dopo consenso cookie | USA — DPF | [DA VERIFICARE: Google Maps Platform Data Processing Terms accettati sul progetto Google Cloud] |
 | **Sentry** | Error tracking di `apps/api` | Stack trace e contesto tecnico dell'errore; `dataCollection` restrittivo in `apps/api/src/instrument.ts` (niente IP, header con IP, cookie, corpo delle richieste, query al database; da Sentry 11, prima `sendDefaultPii: false`) — un messaggio d'errore può comunque contenere un identificativo | USA — DPF o SCC [DA VERIFICARE] | [DA VERIFICARE: DPA standard di Sentry] |
 | **Stripe** | Pagamenti (abbonamenti, boost, pagamenti online dei lavori, Connect) | **Non ancora attivo** — codice pronto, nessuna chiave reale in produzione (CLAUDE.md §9). Una volta attivo: dati di pagamento, nome, email, importi | USA/Irlanda — DPF o SCC [DA VERIFICARE] | Da stipulare/verificare prima dell'attivazione |
 | **VIES** (Commissione europea) | Verifica gratuita della partita IVA, prima di Openapi | Partita IVA | UE — nessun trasferimento | Servizio pubblico, nessun DPA |
-| **Openapi** | Controllo CF (Agenzia delle Entrate) e partita IVA (Registro Imprese) | CF, partita IVA | Italia — nessun trasferimento | [DA VERIFICARE: DPA di Openapi] |
-| **Didit** | Verifica identità con documento e selfie (dato biometrico) | Immagini del documento, selfie, dati letti dal documento; al sito torna solo l'esito | UE (Spagna) [DA VERIFICARE] | **Da stipulare prima del lancio** (DPA + DPIA) |
+| **Openapi** | Controllo CF (Agenzia delle Entrate) e partita IVA (Registro Imprese); invio delle fatture della piattaforma allo SdI | CF, partita IVA; dati delle fatture COM e ABB | Italia — nessun trasferimento | [DA VERIFICARE: DPA di Openapi] |
+| **Didit** | Verifica identità con documento e selfie (dato biometrico) | Immagini del documento, selfie, dati letti dal documento; al sito torna solo l'esito | UE (Spagna) | DPA = allegato A2 dei termini business di Didit, da accettare con l'account della società; immagini cancellate dopo 30 giorni; DPIA in bozza |
 | **Meta** (WhatsApp Business, Cloud API) | Promemoria degli appuntamenti e codice di conferma del numero su WhatsApp (docs/changelog/2026-10-28-promemoria-whatsapp.md) | Numero di cellulare, testo del messaggio (orario, nome dell'attività o nome e iniziale del cliente, categoria e città), stato di consegna | Irlanda (Meta Platforms Ireland), con possibili trasferimenti USA — DPF o SCC [DA VERIFICARE] | **Codice pronto, spento** (senza `WHATSAPP_ACCESS_TOKEN` non parte nulla). Termini WhatsApp Business e Data Processing Terms di Meta da accettare all'attivazione; domanda 69 per l'avvocato |
+| **Anthropic** | Intelligenza artificiale (Claude Haiku): proposta del mestiere, foto della ricerca, copertine, foto delle recensioni in home, testi di "Lavori cercati", proposte all'Admin (§9-ter) | Testi già senza contatti, foto rimpicciolite senza posizione | USA — DPF o SCC | DPA compreso nelle Commercial Terms (niente addestramento, cancellazione entro 30 giorni); da riaccettare con l'account della società |
+| **OpenRouter** | Proposta del mestiere con un modello gratuito, solo fino al lancio (§9-ter) | Testo della richiesta già senza contatti | USA — SCC [DA VERIFICARE] | Termini di OpenRouter; i fornitori dei modelli gratuiti possono usare i testi (scritto nella Privacy); si spegne al lancio |
+| **Cloudflare** (Turnstile) | Controllo anti-bot su registrazione, password dimenticata e Contatti | Dati tecnici del browser per il controllo, senza cookie di profilazione | USA — DPF | Termini Turnstile / DPA standard di Cloudflare [DA VERIFICARE] |
+| **Open-Meteo** | Meteo nell'agenda, **oggi spento** (`WEATHER_ENABLED`) | Solo coordinate della zona, nessun dato personale | Europa [DA VERIFICARE] | Nessun DPA necessario finché riceve solo coordinate di zona |
+| **Backblaze B2** | Copia settimanale esterna e cifrata del database, **non ancora accesa** | L'intero database, cifrato prima dell'invio | UE (Amsterdam) | Da accettare all'accensione (docs/ops/copia-esterna.md), insieme alla riga nella Privacy |
 
 Nominatim/OpenStreetMap non è più usato (sostituito da Google Geocoding,
 docs/CHANGELOG.md §133).

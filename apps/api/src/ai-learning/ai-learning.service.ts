@@ -154,7 +154,13 @@ export class AiLearningService {
   }
 
   private async removeOldCases(now: Date): Promise<void> {
-    await this.prisma.aiBankCase.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - BANK_RETENTION_DAYS * DAY_MS) } } });
+    const yearAgo = new Date(now.getTime() - BANK_RETENTION_DAYS * DAY_MS);
+    await this.prisma.aiBankCase.deleteMany({ where: { createdAt: { lt: yearAgo } } });
+    // Proposte dell'IA nell'Admin, con il testo del caso: un anno dopo la
+    // decisione dell'admin si cancellano, come dice la Privacy (punto 5,
+    // docs/changelog/2026-12-02-casi-ia-un-anno.md). Quelle ancora da decidere restano.
+    await this.prisma.adminCaseAdvice.deleteMany({ where: { adminDecidedAt: { lt: yearAgo } } });
+    await this.prisma.adminCaseAdviceAttempt.deleteMany({ where: { updatedAt: { lt: yearAgo } } });
     // Le parole senza risultato che l'IA non sapeva dire si riprovano dopo 30 giorni.
     await this.prisma.adminProposal.deleteMany({ where: { kind: "NO_RESULT_WORD", status: "TRIED", createdAt: { lt: new Date(now.getTime() - 30 * DAY_MS) } } });
   }

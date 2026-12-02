@@ -1,17 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, Check, ChevronRight } from "lucide-react";
-import { clientToDoPath, type ClientToDo } from "@professionisti/shared";
+import { clientToDoKey, clientToDoPath, type ClientToDo, type ClientToDoKind } from "@professionisti/shared";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { apiClient } from "@/lib/apiClient";
+import { countClientToDo } from "@/lib/siteCounts";
 import { PAYMENT_PAGE_LABEL, startExternalRedirectProgress, stopProgress } from "@/lib/navigationProgress";
 
 /** Come "Ti stanno aspettando" in Oggi del professionista: da telefono le prime 3, dal computer 5. */
 const SHOWN_PHONE = 3;
 const SHOWN_COMPUTER = 5;
+
+/** Stessa soglia di `.today-item.is-phone-hidden` in globals.css. */
+const PHONE_QUERY = "(max-width: 759px)";
+/** Voci toccate in questa visita: quando spariscono dall'elenco contano come fatte. */
+const TAPPED_STORAGE = "tocca-a-te-toccate";
+
+function readTapped(): Record<string, ClientToDoKind> {
+  try {
+    const raw = window.sessionStorage.getItem(TAPPED_STORAGE);
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, ClientToDoKind>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeTapped(tapped: Record<string, ClientToDoKind>): void {
+  try {
+    window.sessionStorage.setItem(TAPPED_STORAGE, JSON.stringify(tapped));
+  } catch {
+    // Navigazione privata o spazio pieno: si perde solo il conteggio "fatta".
+  }
+}
 
 function moreText(hidden: number): string {
   return hidden === 1 ? "Mostra l'altra" : `Mostra le altre ${hidden}`;
@@ -25,7 +49,8 @@ export function clientToDoHref(todo: ClientToDo, problem = false): string {
 /**
  * "Tocca a te" in cima a Le mie richieste
  * (docs/changelog/2026-12-01-tocca-a-te-cliente.md, scelta A di Luca): le
- * cose da fare, una per richiesta, con le stesse righe di "Ti stanno
+ * cose da fare (una per richiesta, più una per ogni professionista che aspetta
+ * una risposta), con le stesse righe di "Ti stanno
  * aspettando" in Oggi del professionista; sotto il prossimo appuntamento.
  * Senza niente da fare una riga verde. Il pulsante fa l'azione: apre la
  * scheda con la finestra già aperta, o il pagamento di Stripe.
@@ -47,11 +72,47 @@ export function ClientToDoBox({
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const shown = useRef(new Set<string>());
+
+  // Contatori anonimi (docs/changelog/2026-12-02-tocca-a-te-piu-professionisti.md):
+  // solo il tipo di voce, mai chi è il cliente. "Mostrata" una volta per voce
+  // finché la pagina resta aperta, e solo se la riga si vede davvero.
+  useEffect(() => {
+    const phone = window.matchMedia(PHONE_QUERY).matches;
+    const visible = expanded ? todos.length : phone ? SHOWN_PHONE : SHOWN_COMPUTER;
+    todos.slice(0, visible).forEach((todo) => {
+      const key = clientToDoKey(todo);
+      if (shown.current.has(key)) return;
+      shown.current.add(key);
+      countClientToDo(todo.kind, "MOSTRATA");
+    });
+    // "Fatta": una voce toccata in questa visita che non è più nell'elenco.
+    const tapped = readTapped();
+    const keys = new Set(todos.map(clientToDoKey));
+    const gone = Object.keys(tapped).filter((key) => !keys.has(key));
+    if (gone.length === 0) return;
+    gone.forEach((key) => {
+      countClientToDo(tapped[key]!, "FATTA");
+      delete tapped[key];
+    });
+    writeTapped(tapped);
+  }, [todos, expanded]);
+
+  function tap(todo: ClientToDo) {
+    countClientToDo(todo.kind, "TOCCATA");
+    writeTapped({ ...readTapped(), [clientToDoKey(todo)]: todo.kind });
+  }
+
+  function follow(todo: ClientToDo) {
+    tap(todo);
+    onNavigate();
+  }
 
   async function pay(todo: ClientToDo) {
     if (!todo.bookingId) return;
+    tap(todo);
     setError(null);
-    setBusy(todo.guidedRequestId);
+    setBusy(clientToDoKey(todo));
     startExternalRedirectProgress(PAYMENT_PAGE_LABEL);
     try {
       const { url } = await apiClient.jobPaymentCheckout(token, todo.bookingId, todo.action === "pay-deposit" ? "deposit" : "balance");
@@ -66,8 +127,9 @@ export function ClientToDoBox({
   }
 
   async function dismiss(todo: ClientToDo) {
+    tap(todo);
     setError(null);
-    setBusy(todo.guidedRequestId);
+    setBusy(clientToDoKey(todo));
     try {
       await onDismissChat(todo);
     } catch (err) {
@@ -124,21 +186,21 @@ export function ClientToDoBox({
           );
           const paying = todo.action === "pay-balance" || todo.action === "pay-deposit";
           return (
-            <div key={todo.guidedRequestId} className={`today-item${hidden}`}>
+            <div key={clientToDoKey(todo)} className={`today-item${hidden}`}>
               {paying ? (
-                <button type="button" className="today-row client-todo-button" disabled={busy === todo.guidedRequestId} onClick={() => void pay(todo)}>
+                <button type="button" className="today-row client-todo-button" disabled={busy === clientToDoKey(todo)} onClick={() => void pay(todo)}>
                   {main}
-                  <span className="today-row-cta">{busy === todo.guidedRequestId ? "Apertura..." : todo.actionLabel}</span>
+                  <span className="today-row-cta">{busy === clientToDoKey(todo) ? "Apertura..." : todo.actionLabel}</span>
                 </button>
               ) : todo.action === "chat" ? (
                 <div className="today-appt">
-                  <Link href={clientToDoHref(todo)} className="today-row" onClick={onNavigate}>
+                  <Link href={clientToDoHref(todo)} className="today-row" onClick={() => follow(todo)}>
                     {main}
                     <span className="today-row-cta">{todo.actionLabel}</span>
                   </Link>
                   {/* Per un "Grazie, a domani": la riga sparisce finché il professionista non riscrive. */}
                   <div className="today-appt-actions">
-                    <button type="button" className="today-quiet" disabled={busy === todo.guidedRequestId} onClick={() => void dismiss(todo)}>
+                    <button type="button" className="today-quiet" disabled={busy === clientToDoKey(todo)} onClick={() => void dismiss(todo)}>
                       Non serve risposta
                     </button>
                   </div>
@@ -146,18 +208,18 @@ export function ClientToDoBox({
               ) : todo.problemLabel ? (
                 // "Com'è andata?": "Tutto bene" conferma il lavoro, sotto la strada per segnalare un problema.
                 <div className="today-appt">
-                  <Link href={clientToDoHref(todo)} className="today-row" onClick={onNavigate}>
+                  <Link href={clientToDoHref(todo)} className="today-row" onClick={() => follow(todo)}>
                     {main}
                     <span className="today-row-cta">{todo.actionLabel}</span>
                   </Link>
                   <div className="today-appt-actions">
-                    <Link href={clientToDoHref(todo, true)} className="today-quiet" onClick={onNavigate}>
+                    <Link href={clientToDoHref(todo, true)} className="today-quiet" onClick={() => follow(todo)}>
                       {todo.problemLabel}
                     </Link>
                   </div>
                 </div>
               ) : (
-                <Link href={clientToDoHref(todo)} className="today-row" onClick={onNavigate}>
+                <Link href={clientToDoHref(todo)} className="today-row" onClick={() => follow(todo)}>
                   {main}
                   <span className="today-row-cta">{todo.actionLabel}</span>
                 </Link>

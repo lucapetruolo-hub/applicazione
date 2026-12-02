@@ -1,3 +1,4 @@
+import type { ClientToDoKind } from "./clientToDo";
 import type { TrafficSource } from "./trafficSources";
 
 /**
@@ -330,6 +331,8 @@ export type AdminSiteStats = {
   churnReasons: { kind: ChurnKind; reason: ChurnReason; count: number }[];
   /** "Ti è stata utile?" sulle domande frequenti negli ultimi 90 giorni, prima quelle con più "No". */
   faqFeedback: { faqId: string; question: string; answer: string; audience: "cliente" | "professionista"; yes: number; no: number }[];
+  /** "Tocca a te" del cliente negli ultimi SITE_STATS_WINDOW_DAYS giorni: per tipo di voce mostrate, toccate e fatte dopo il tocco. */
+  clientToDoUse: { kind: ClientToDoKind; shown: number; tapped: number; done: number }[];
   /** Le tre domande in Contatti oggi, per pubblico, e se sono ancora quelle di partenza. */
   contactFaq: { audience: "cliente" | "professionista"; questions: string[]; changed: boolean }[];
   notes: { id: string | null; day: string; text: string }[];

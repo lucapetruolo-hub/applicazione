@@ -247,4 +247,17 @@ describe("servizio", () => {
     expect(problemMatch.classifyFresh).toHaveBeenCalledWith("serranda");
     expect(created[0]).toMatchObject({ key: "NO_RESULT_WORD:serrand", kind: "NO_RESULT_WORD", payload: { title: "Con «serranda» suggerisci Fabbro", data: { word: "serrand", categorySlug: "fabbro" } } });
   });
+
+  it("cancella i casi del banco e le proposte dell'Admin decise da più di un anno, mai quelle da decidere", async () => {
+    const { service, prisma } = setup();
+    const deleteMany = vi.fn().mockResolvedValue({ count: 0 });
+    Object.assign(prisma.aiBankCase, { deleteMany });
+    Object.assign(prisma.adminCaseAdvice, { deleteMany });
+    Object.assign(prisma, { adminProposal: { ...prisma.adminProposal, deleteMany }, adminCaseAdviceAttempt: { deleteMany } });
+    await (service as unknown as { removeOldCases: (now: Date) => Promise<void> }).removeOldCases(new Date("2026-12-02T03:50:00Z"));
+    const yearAgo = new Date("2025-12-02T03:50:00Z");
+    expect(deleteMany).toHaveBeenCalledWith({ where: { createdAt: { lt: yearAgo } } });
+    expect(deleteMany).toHaveBeenCalledWith({ where: { adminDecidedAt: { lt: yearAgo } } });
+    expect(deleteMany).toHaveBeenCalledWith({ where: { updatedAt: { lt: yearAgo } } });
+  });
 });

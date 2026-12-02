@@ -15,8 +15,13 @@ import { AuditLogService } from "../audit-log/audit-log.service";
 import { SubscriptionsService } from "../subscriptions/subscriptions.service";
 import { monthlyLimit } from "../subscriptions/subscription-rules";
 import { subscriptionPriceOf } from "./billing.service";
+import { ScheduledJob } from "../common/scheduled-job";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Rimborso entro 14 giorni dal recesso (art. 56 Codice del consumo): dal 10° giorno la Finanza riceve un promemoria ogni mattina. */
+export const WITHDRAWAL_REFUND_DAYS = 14;
+export const WITHDRAWAL_REMINDER_FROM_DAY = 10;
 
 /** Primo pagamento di un livello ancora dentro i 14 giorni, letto da Stripe. */
 type EligiblePayment = {
@@ -38,10 +43,14 @@ function stripeId(ref: string | { id: string } | null | undefined): string | nul
  * docs/changelog/2026-11-26-recesso-abbonamento.md, come fa Anthropic con
  * Claude): solo chi lavora senza partita IVA (consumatore), su richiesta dal
  * sito, entro 14 giorni dal primo pagamento di un livello (dopo i mesi gratis
- * o passando a un livello superiore); i rinnovi dello stesso livello no. Il
- * rimborso è calcolato alla richiesta (giorni o lavori usati, la parte più
- * alta) e l'admin lo approva: allora l'abbonamento si chiude subito e parte il
- * rimborso sulla carta. La nota di credito nasce dal rimborso (webhook
+ * o passando a un livello superiore); i rinnovi dello stesso livello no.
+ *
+ * Art. 54-bis del Codice del consumo (docs/changelog/2026-12-02-recesso-54-bis.md):
+ * il recesso vale da quando il professionista lo invia. L'abbonamento si chiude
+ * subito su Stripe e l'email di ricevuta riporta il contenuto, la data e l'ora.
+ * La Finanza decide solo la cifra del rimborso, calcolata all'invio (giorni o
+ * lavori usati, la parte più alta), entro 14 giorni (art. 56), con un
+ * promemoria dal 10° giorno. La nota di credito nasce dal rimborso (webhook
  * `charge.refunded`), come per ogni rimborso dell'abbonamento.
  */
 @Injectable()
@@ -142,7 +151,7 @@ export class SubscriptionWithdrawalService {
       throw new BadRequestException("Il recesso entro 14 giorni vale per chi lavora senza partita IVA. Puoi annullare il rinnovo quando vuoi.");
     }
     if (await this.prisma.subscriptionWithdrawal.findFirst({ where: { professionalProfileId: profile.id, status: "PENDING" }, select: { id: true } })) {
-      throw new ConflictException("Hai già chiesto il recesso: ti scriviamo appena lo guardiamo.");
+      throw new ConflictException("Hai già receduto dall'abbonamento: il rimborso arriva entro 14 giorni.");
     }
     const sub = await this.prisma.subscription.findUnique({ where: { professionalProfileId: profile.id }, select: { stripeSubscriptionId: true, status: true } });
     const payment = sub?.stripeSubscriptionId && sub.status !== "CANCELED" ? await this.eligiblePayment(sub.stripeSubscriptionId, now) : null;
@@ -163,9 +172,22 @@ export class SubscriptionWithdrawalService {
         ...use,
       },
     });
+    // Il recesso vale da adesso (art. 54-bis, comma 7): l'abbonamento si chiude
+    // subito. Se Stripe non risponde resta la riga: la Finanza, approvando il
+    // rimborso, chiude l'abbonamento (stessa chiave, mai due volte).
+    if (sub?.stripeSubscriptionId) {
+      try {
+        await this.cancelNow(sub.stripeSubscriptionId, row.id);
+      } catch (error) {
+        this.logger.error(`Abbonamento non chiuso su Stripe dopo il recesso ${row.id}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
     await this.notificationsService.notify(userId, "SUBSCRIPTION_WITHDRAWAL_RECEIVED", {
       tierLabel: payment.tierLabel,
       refundEurCents: use.proposedRefundEurCents,
+      sentAt: row.createdAt.toISOString(),
+      refundBy: new Date(row.createdAt.getTime() + WITHDRAWAL_REFUND_DAYS * DAY_MS).toISOString(),
+      reason: row.reason,
     });
     await this.invoicesService?.notifyFinanceAdmins("ADMIN_SUBSCRIPTION_WITHDRAWAL", { businessName: profile.businessName, refundEurCents: use.proposedRefundEurCents });
     return { state: "REQUESTED", requestedAt: row.createdAt.toISOString() };
@@ -196,10 +218,24 @@ export class SubscriptionWithdrawalService {
     }));
   }
 
+  /** Chiude subito l'abbonamento su Stripe e nel database, senza riaddebiti; già chiuso va bene. */
+  private async cancelNow(stripeSubscriptionId: string, withdrawalId: string): Promise<void> {
+    if (!this.stripe) throw new BadRequestException("Pagamenti non attivi su questo ambiente.");
+    try {
+      await this.stripe.subscriptions.cancel(stripeSubscriptionId, { prorate: false, invoice_now: false }, { idempotencyKey: `recesso-${withdrawalId}` });
+    } catch (error) {
+      if (!(error instanceof Stripe.errors.StripeInvalidRequestError && (error.code === "resource_missing" || /canceled/i.test(error.message)))) throw error;
+    }
+    await this.prisma.subscription.updateMany({
+      where: { stripeSubscriptionId },
+      data: { status: "CANCELED", canceledAt: new Date(), cancelAtPeriodEnd: false, returnToBaseAt: null, pastDueSince: null },
+    });
+  }
+
   /**
-   * L'admin approva: abbonamento chiuso subito su Stripe e rimborso sulla
-   * carta (l'importo proposto, o un altro scritto dall'admin, mai oltre
-   * quanto pagato). La nota di credito la fa il webhook del rimborso.
+   * La Finanza approva il rimborso sulla carta: l'importo proposto, o un altro
+   * scritto dall'admin (anche 0 € se il periodo era già tutto usato), mai oltre
+   * quanto pagato. La nota di credito la fa il webhook del rimborso.
    */
   async approve(adminUserId: string, id: string, refundEurCents: number | undefined, note: string | undefined): Promise<AdminSubscriptionWithdrawal[]> {
     const row = await this.prisma.subscriptionWithdrawal.findUnique({ where: { id } });
@@ -215,18 +251,9 @@ export class SubscriptionWithdrawalService {
     });
     if (claimed.count === 0) throw new ConflictException("Questa richiesta è già stata decisa.");
     await this.auditLogService.record({ entityType: "SubscriptionWithdrawal", entityId: id, fieldName: "status", oldValue: "PENDING", newValue: { status: "APPROVED", refundEurCents: amount }, changedByUserId: adminUserId, reason: note?.trim() || null });
-    const sub = await this.prisma.subscription.findUnique({ where: { professionalProfileId: row.professionalProfileId } });
-    if (sub?.stripeSubscriptionId) {
-      try {
-        await stripe.subscriptions.cancel(sub.stripeSubscriptionId, { prorate: false, invoice_now: false }, { idempotencyKey: `recesso-${row.id}` });
-      } catch (error) {
-        if (!(error instanceof Stripe.errors.StripeInvalidRequestError && (error.code === "resource_missing" || /canceled/i.test(error.message)))) throw error;
-      }
-      await this.prisma.subscription.update({
-        where: { id: sub.id },
-        data: { status: "CANCELED", canceledAt: new Date(), cancelAtPeriodEnd: false, returnToBaseAt: null, pastDueSince: null },
-      });
-    }
+    // Di solito già chiuso all'invio del recesso; se allora Stripe non aveva risposto, si chiude qui.
+    const sub = await this.prisma.subscription.findUnique({ where: { professionalProfileId: row.professionalProfileId }, select: { stripeSubscriptionId: true, status: true } });
+    if (sub?.stripeSubscriptionId && sub.status !== "CANCELED") await this.cancelNow(sub.stripeSubscriptionId, row.id);
     if (amount > 0 && row.stripePaymentIntentId) {
       await stripe.refunds.create(
         { payment_intent: row.stripePaymentIntentId, amount, reason: "requested_by_customer", metadata: { kind: "subscription_withdrawal", withdrawalId: row.id } },
@@ -238,17 +265,28 @@ export class SubscriptionWithdrawalService {
     return this.adminList();
   }
 
-  /** L'admin rifiuta (per esempio oltre i 14 giorni o già usato tutto): il motivo va al professionista. */
-  async reject(adminUserId: string, id: string, note: string): Promise<AdminSubscriptionWithdrawal[]> {
-    const claimed = await this.prisma.subscriptionWithdrawal.updateMany({
-      where: { id, status: "PENDING" },
-      data: { status: "REJECTED", decidedAt: new Date(), decidedByUserId: adminUserId, decisionNote: note.trim() },
+  /**
+   * Ogni mattina alle 9: recessi con il rimborso ancora da approvare dal 10°
+   * giorno in poi. La legge dà 14 giorni (art. 56): la Finanza riceve un
+   * promemoria con la data entro cui rimborsare.
+   */
+  @ScheduledJob("0 9 * * *")
+  async remindLateRefunds(now = new Date()): Promise<number> {
+    const late = await this.prisma.subscriptionWithdrawal.findMany({
+      where: { status: "PENDING", createdAt: { lte: new Date(now.getTime() - WITHDRAWAL_REMINDER_FROM_DAY * DAY_MS) } },
+      orderBy: { createdAt: "asc" },
+      select: { professionalProfileId: true, createdAt: true, proposedRefundEurCents: true },
     });
-    if (claimed.count === 0) throw new ConflictException("Questa richiesta non c'è o è già stata decisa.");
-    await this.auditLogService.record({ entityType: "SubscriptionWithdrawal", entityId: id, fieldName: "status", oldValue: "PENDING", newValue: "REJECTED", changedByUserId: adminUserId, reason: note.trim() });
-    const row = await this.prisma.subscriptionWithdrawal.findUniqueOrThrow({ where: { id } });
-    const pro = await this.prisma.professionalProfile.findUnique({ where: { id: row.professionalProfileId }, select: { userId: true } });
-    if (pro) await this.notificationsService.notify(pro.userId, "SUBSCRIPTION_WITHDRAWAL_REJECTED", { tierLabel: row.tierLabel, reason: note.trim() });
-    return this.adminList();
+    if (late.length === 0) return 0;
+    const profiles = await this.prisma.professionalProfile.findMany({ where: { id: { in: late.map((row) => row.professionalProfileId) } }, select: { id: true, businessName: true } });
+    const names = new Map(profiles.map((p) => [p.id, p.businessName]));
+    for (const row of late) {
+      await this.invoicesService?.notifyFinanceAdmins("ADMIN_SUBSCRIPTION_WITHDRAWAL", {
+        businessName: names.get(row.professionalProfileId) ?? "Account chiuso",
+        refundEurCents: row.proposedRefundEurCents,
+        refundBy: new Date(row.createdAt.getTime() + WITHDRAWAL_REFUND_DAYS * DAY_MS).toISOString(),
+      });
+    }
+    return late.length;
   }
 }

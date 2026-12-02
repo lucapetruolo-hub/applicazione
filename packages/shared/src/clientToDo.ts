@@ -1,4 +1,4 @@
-import { appointmentMoment, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays } from "./appointmentTime";
+import { appointmentMoment, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays, wallClockNow } from "./appointmentTime";
 import type { JobIssueSummary } from "./jobIssues";
 import type { JobPaymentSummary } from "./onlinePayments";
 import type { BookingDateChange } from "./dashboard";
@@ -6,7 +6,8 @@ import type { BookingDateChange } from "./dashboard";
 /**
  * Riquadro "Tocca a te" in cima a Le mie richieste
  * (docs/changelog/2026-12-01-tocca-a-te-cliente.md, scelta A di Luca): le cose
- * che il cliente deve fare, una per richiesta, dalla più urgente. Un solo
+ * che il cliente deve fare, una per richiesta (più una per ogni professionista
+ * che aspetta una risposta in chat), dalla più urgente. Un solo
  * calcolo per il riquadro, per il pallino su "Richieste" nel menu e per
  * l'app, come "Ti stanno aspettando" in Oggi del professionista.
  */
@@ -49,6 +50,8 @@ export type ClientToDoBooking = {
   payment: Pick<JobPaymentSummary, "method" | "stage" | "balanceDueEurCents" | "balanceAutoChargeAt" | "balanceDirect" | "depositEurCents"> | null;
   dateChange: Pick<BookingDateChange, "proposedBy" | "start" | "end"> | null;
   serviceMode?: "HOME" | "ONLINE" | null;
+  /** Ultimo giorno per segnalare un problema con rimborso (ora di parete), dall'API. */
+  issueRefundDeadline?: string | null;
   /** Segnalazioni ancora possibili: senza, "Com'è andata?" non offre "C'è stato un problema". */
   issueTypesAllowed?: readonly string[];
 };
@@ -63,18 +66,32 @@ export type ClientChatToDo = { guidedRequestId: string; professionalProfileId: s
  */
 export type ClientToDoAction = "open" | "complete" | "review" | "pay-balance" | "pay-deposit" | "chat";
 
-export type ClientToDoKind =
-  | "ISSUE"
-  | "DATE_CHANGE"
-  | "EARLY_DONE"
-  | "DEPOSIT"
-  | "BALANCE"
-  | "REOPEN"
-  | "QUOTES"
-  | "CONFIRM_DONE"
-  | "REVIEW"
-  | "REVIEW_UPDATE"
-  | "CHAT";
+/** Tipi di voce, dalla più urgente (anche l'ordine del riquadro). */
+export const CLIENT_TODO_KINDS = ["ISSUE", "DATE_CHANGE", "EARLY_DONE", "DEPOSIT", "BALANCE", "REOPEN", "QUOTES", "CONFIRM_DONE", "REVIEW", "REVIEW_UPDATE", "CHAT"] as const;
+export type ClientToDoKind = (typeof CLIENT_TODO_KINDS)[number];
+
+/** Nome di ogni tipo di voce per l'Admin (Andamento del sito, contatori di "Tocca a te"). */
+export const CLIENT_TODO_KIND_LABEL: Record<ClientToDoKind, string> = {
+  ISSUE: "Problema segnalato",
+  DATE_CHANGE: "Nuova data proposta",
+  EARLY_DONE: "Lavoro finito prima del giorno",
+  DEPOSIT: "Acconto da pagare",
+  BALANCE: "Saldo da pagare",
+  REOPEN: "Lavoro da riaprire",
+  QUOTES: "Preventivi arrivati",
+  CONFIRM_DONE: "Com'è andata? (lavoro da confermare)",
+  REVIEW: "Recensione",
+  REVIEW_UPDATE: "Recensione da correggere",
+  CHAT: "Messaggio senza risposta",
+};
+
+/**
+ * Contatori anonimi di "Tocca a te" (scelta di Luca del 2/12/2026): una voce
+ * mostrata, toccata, e fatta dopo averla toccata (non c'è più alla volta
+ * dopo). Solo tipo di voce e giorno, mai chi.
+ */
+export const CLIENT_TODO_EVENTS = ["MOSTRATA", "TOCCATA", "FATTA"] as const;
+export type ClientToDoEvent = (typeof CLIENT_TODO_EVENTS)[number];
 
 export type ClientToDo = {
   kind: ClientToDoKind;
@@ -94,7 +111,7 @@ export type ClientToDo = {
 };
 
 /** Dalla più urgente: un problema o una data da confermare prima di un preventivo da guardare. */
-const ORDER: ClientToDoKind[] = ["ISSUE", "DATE_CHANGE", "EARLY_DONE", "DEPOSIT", "BALANCE", "REOPEN", "QUOTES", "CONFIRM_DONE", "REVIEW", "REVIEW_UPDATE", "CHAT"];
+const ORDER: readonly ClientToDoKind[] = CLIENT_TODO_KINDS;
 
 /**
  * Le parole che riquadro ed email usano per la stessa cosa: un pulsante
@@ -240,7 +257,17 @@ export function clientBookingToDos(request: ClientToDoRequest, booking: ClientTo
 
   if (over && canConfirmDone) {
     // "Com'è andata?" con due risposte: la segnalazione si trova proprio quando serve.
-    const text = booking.status === "COMPLETED" ? `Ha segnato il lavoro come terminato. ${CLIENT_TO_DO_WORDS.question}` : `${CLIENT_TO_DO_WORDS.question} Se è tutto a posto conferma il lavoro.`;
+    // Con la data vera e la conseguenza, come Vinted e Amazon (scelta di Luca del 2/12/2026).
+    const deadline = booking.issueRefundDeadline ? new Date(booking.issueRefundDeadline) : null;
+    const day = deadline && deadline.getTime() > wallClockNow(now).getTime() ? formatAppointmentDate(deadline, { weekday: "long", day: "numeric", month: "long" }) : null;
+    const text =
+      booking.status === "COMPLETED"
+        ? day
+          ? `Ha segnato il lavoro come terminato. ${CLIENT_TO_DO_WORDS.question} Se non rispondi entro ${day} il lavoro si considera confermato e non potrai più chiedere un rimborso.`
+          : `Ha segnato il lavoro come terminato. ${CLIENT_TO_DO_WORDS.question}`
+        : day
+          ? `${CLIENT_TO_DO_WORDS.question} Se è tutto a posto conferma il lavoro; per un problema puoi chiedere un rimborso fino a ${day}.`
+          : `${CLIENT_TO_DO_WORDS.question} Se è tutto a posto conferma il lavoro.`;
     const problemLabel = (booking.issueTypesAllowed?.length ?? 0) > 0 ? CLIENT_TO_DO_WORDS.problem : undefined;
     list.push({ ...base, kind: "CONFIRM_DONE", tag: "Lavoro da confermare", tone: "plain", text, action: "complete", actionLabel: CLIENT_TO_DO_WORDS.allGood, problemLabel });
   }
@@ -258,11 +285,17 @@ function bookingToDo(request: ClientToDoRequest, booking: ClientToDoBooking, now
 }
 
 /**
- * Una voce per richiesta, la più urgente, dalle più urgenti. `jobs` è il
+ * Una voce per richiesta, la più urgente, più una per ogni professionista che
+ * aspetta una risposta in chat; dalle più urgenti. `jobs` è il
  * lavoro di ogni richiesta (per un lavoro ricorrente la visita che chiede
  * ancora qualcosa, `jobByRequest`). Le richieste archiviate non contano: chi
  * archivia ha deciso di non pensarci.
  */
+/** Chiave unica di una voce: una richiesta può averne più d'una (la principale e i messaggi di più professionisti). */
+export function clientToDoKey(todo: ClientToDo): string {
+  return `${todo.guidedRequestId}:${todo.kind}:${todo.professionalProfileId ?? ""}`;
+}
+
 export function clientToDos(input: {
   requests: readonly ClientToDoRequest[];
   jobs: ReadonlyMap<string, ClientToDoBooking>;
@@ -270,8 +303,14 @@ export function clientToDos(input: {
   now?: Date;
 }): ClientToDo[] {
   const now = input.now ?? new Date();
-  const chatsByRequest = new Map<string, ClientChatToDo>();
-  for (const chat of input.chats ?? []) if (!chatsByRequest.has(chat.guidedRequestId)) chatsByRequest.set(chat.guidedRequestId, chat);
+  // Più professionisti possono aspettare una risposta sulla stessa richiesta: una voce per ciascuno
+  // (scelta di Luca del 2/12/2026, versione profonda di "Tocca a te").
+  const chatsByRequest = new Map<string, ClientChatToDo[]>();
+  for (const chat of input.chats ?? []) {
+    const chats = chatsByRequest.get(chat.guidedRequestId) ?? [];
+    if (!chats.some((other) => other.professionalProfileId === chat.professionalProfileId)) chats.push(chat);
+    chatsByRequest.set(chat.guidedRequestId, chats);
+  }
 
   const list: ClientToDo[] = [];
   for (const request of input.requests) {
@@ -299,9 +338,11 @@ export function clientToDos(input: {
       }
     }
 
-    const chat = chatsByRequest.get(request.id);
-    if (!todo && chat) {
-      todo = {
+    if (todo) list.push(todo);
+    for (const chat of chatsByRequest.get(request.id) ?? []) {
+      // Lo stesso professionista ha già la voce principale (es. "Ti ha risposto in chat" sul problema).
+      if (todo && todo.professionalProfileId === chat.professionalProfileId) continue;
+      list.push({
         kind: "CHAT",
         guidedRequestId: request.id,
         bookingId: booking?.id ?? null,
@@ -312,9 +353,8 @@ export function clientToDos(input: {
         text: chat.messageCount > 1 ? `Ti ha scritto ${chat.messageCount} messaggi e aspetta una risposta.` : "Ti ha scritto e aspetta una risposta.",
         action: "chat",
         actionLabel: "Rispondi",
-      };
+      });
     }
-    if (todo) list.push(todo);
   }
   return list.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }
