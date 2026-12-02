@@ -873,6 +873,18 @@ Città, pagine vuote fuori da Google.
     (Consumer Terms: niente uso automatico, analisi in
     analisi/admin-costi-ia-versione-profonda.md della cartella del progetto).
 
+51. **Accordi sui dati (DPA) e impostazioni privacy con gli account della
+    società** (aggiunto il 02/12/2026, scelta di Luca,
+    docs/changelog/2026-12-02-dati-didit-e-ia.md): quando Didit e Anthropic
+    passano agli account della società (punti 6ter e 50), il DPA si accetta di
+    nuovo con quegli account (Didit: allegato A2 dei termini business;
+    Anthropic: dentro le Commercial Terms) e si salva una copia. Nella console
+    Didit dell'account nuovo rifare le due impostazioni fatte da Luca il
+    02/12/2026, altrimenti la Privacy (punti 5 e 8) non è più vera:
+    spegnere "Allow Didit to use my organization's verification data to
+    improve models" (Organization Settings → General → Privacy and data use)
+    e mettere la conservazione a 1 mese (App Settings → Data retention).
+
 ## Da fare dopo il lancio
 
 Cose decise con Luca da non fare prima del lancio, ma da non dimenticare:

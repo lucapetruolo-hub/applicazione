@@ -7,7 +7,6 @@ import { SubscriptionWithdrawalService } from "./subscription-withdrawal.service
 
 const requestSchema = z.object({ reason: z.string().trim().max(500).optional() });
 const approveSchema = z.object({ refundEurCents: z.number().int().min(0).optional(), note: z.string().trim().max(500).optional() });
-const rejectSchema = z.object({ note: z.string().trim().min(3, "Scrivi il motivo per il professionista.").max(500) });
 
 /** Recesso entro 14 giorni, dalla pagina Abbonamento (docs/changelog/2026-11-26-recesso-abbonamento.md). */
 @UseGuards(JwtAuthGuard)
@@ -42,11 +41,5 @@ export class AdminSubscriptionWithdrawalController {
   @Post(":id/approve")
   approve(@Req() req: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string, @Body(new ZodValidationPipe(approveSchema)) body: z.infer<typeof approveSchema>) {
     return this.withdrawals.approve(req.user.userId, id, body.refundEurCents, body.note);
-  }
-
-  @RequireAdminScope("FINANCE")
-  @Post(":id/reject")
-  reject(@Req() req: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string, @Body(new ZodValidationPipe(rejectSchema)) body: z.infer<typeof rejectSchema>) {
-    return this.withdrawals.reject(req.user.userId, id, body.note);
   }
 }

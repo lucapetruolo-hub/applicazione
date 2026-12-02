@@ -162,6 +162,8 @@ function SectionTitle({ children, lead }: { children: ReactNode; lead?: string }
  * contatto (i siti simili fanno pagare ogni richiesta), il prezzo vero dopo i
  * mesi gratis, nessun vincolo.
  */
+const CARD_NOTE = "Serve una carta, nessun addebito nei mesi gratis";
+
 function heroPoints(offerMonths: number | null): string[] {
   const base = SUBSCRIPTION_TIERS.find((tier) => tier.tier === "BASE");
   // Con il totale IVA inclusa (decisione di Luca del 26/11/2026, docs/changelog/2026-11-26-recesso-abbonamento.md).
@@ -170,6 +172,8 @@ function heroPoints(offerMonths: number | null): string[] {
   return [
     "Nessun costo per contatto",
     ...(price ? [offerMonths ? `${months}, poi ${price}` : `Da ${price}`] : []),
+    // Prova gratuita con carta: si dice subito, accanto a "gratis" (ispezione del 2/12/2026, docs/changelog/2026-12-02-recesso-54-bis.md).
+    ...(offerMonths ? [CARD_NOTE] : []),
     "Annulli quando vuoi",
   ];
 }
@@ -572,7 +576,8 @@ function FounderBand({ spots, months }: { spots: FounderSpots; months: number })
           {months === 1 ? "GRATIS PER 1 MESE" : `GRATIS PER ${months} MESI`}
         </Text>
         <Text color="white" fontSize={15} lineHeight="21px">
-          Per i primi {spots.total} professionisti che si iscrivono. Poi decidi tu se continuare.
+          Per i primi {spots.total} professionisti che si iscrivono. {CARD_NOTE}; poi Base a {formatEur(SUBSCRIPTION_TIERS.find((tier) => tier.tier === "BASE")?.priceEurCents ?? 0)} + IVA al mese, in
+          automatico se non annulli.
         </Text>
       </YStack>
       {/* Riquadro più scuro della banda, non più chiaro: il bianco sopra resta oltre 4,5:1 (collaudo L-09). */}
@@ -689,7 +694,7 @@ function ProPricing({ isProfessional, founders }: { isProfessional: boolean; fou
                     <Text color={brand.grafite70}>{offerMonths === 1 ? "per 1 mese" : `per ${offerMonths} mesi`}</Text>
                   </XStack>
                   <Text color={brand.grafite70} fontSize={13}>
-                    poi {formatEur(periodPrice)} {per} + IVA ({formatEur(withVatEurCents(periodPrice))} IVA inclusa), in automatico
+                    poi {formatEur(periodPrice)} {per} + IVA ({formatEur(withVatEurCents(periodPrice))} IVA inclusa), in automatico. {CARD_NOTE}.
                   </Text>
                 </YStack>
               ) : (

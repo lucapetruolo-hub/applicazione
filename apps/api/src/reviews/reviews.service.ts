@@ -14,8 +14,11 @@ import { ReviewPhotoCheckService } from "./review-photo-check";
 // recensisce più il cliente e il "doppio cieco" non esiste più
 // (docs/CHANGELOG.md §215).
 
-// Stelle minime di una recensione mostrata in home (getRecentPublic).
-const HOME_MIN_RATING = 3;
+// Stelle minime di una recensione mostrata in home e nelle pagine città
+// (getRecentPublic): la sezione si chiama "Cosa dicono i clienti soddisfatti",
+// e una recensione da 3 stelle non è di un cliente soddisfatto
+// (docs/changelog/2026-12-02-casi-ia-un-anno.md, decisione di Luca; prima 3, §232).
+export const HOME_MIN_RATING = 4;
 // Recensioni da cui scegliere le 6 della home: a parità di stelle prima
 // quelle con le foto del cliente (docs/changelog/2026-11-19-foto-recensioni-in-home.md).
 const HOME_POOL = 20;
@@ -111,9 +114,11 @@ export class ReviewsService {
    * in home). Demo esclusi
    * (come le statistiche pubbliche, StatsService). Nessun dato inventato:
    * se non ce ne sono, la home non mostra proprio la sezione.
-   * Solo da 3 stelle in su, con un testo e di professionisti non in pausa
-   * (decisioni dell'utente, docs/CHANGELOG.md §232): le altre restano sul
-   * profilo, non in home.
+   * Solo da 4 stelle in su (HOME_MIN_RATING), con un testo e di
+   * professionisti non in pausa (decisioni dell'utente, docs/CHANGELOG.md
+   * §232 e docs/changelog/2026-12-02-casi-ia-un-anno.md): le altre restano sul
+   * profilo. Il titolo della sezione lo dice ("clienti soddisfatti") e
+   * accanto c'è la media di tutte le recensioni (linee guida AGCM n. 32067).
    */
   async getRecentPublic(limit = HOME_LIMIT, place?: { category: string; city: string }) {
     const reviews = await this.prisma.review.findMany({

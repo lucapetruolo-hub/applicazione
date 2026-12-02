@@ -98,6 +98,7 @@ Ogni giorno a ora fissa (ora italiana):
 | 8:00 | `AdminQueueService.morningClaimedDue` | Casi presi in carico e scaduti all'admin |
 | 9:00 | `SubscriptionsService.runPeriodNotices`, `runTrialCheck` | Avvisi di rinnovo e di fine mesi gratis |
 | 9:00 | `IdentityVerificationService.checkBadgesOverTime` | Ricontrolla i badge "Verificato" |
+| 9:00 | `SubscriptionWithdrawalService.remindLateRefunds` | Promemoria alla Finanza per i rimborsi di recesso non approvati dal 10° giorno (la legge dà 14 giorni) |
 | 10:00 | `AwayService.remindEnding`, `ReviewReplyRemindersService.remindReplies`, `AgendaRemindersService.remindAgenda`, `IdentityVerificationService.remindUnverified` | Promemoria ai professionisti (fine pausa, recensioni da rispondere, agenda, verifica) |
 | 11:00 | `IdentityVerificationService.remindProfileSetup` | Promemoria del profilo da completare |
 | 11:00 | `ReviewReminderService.run` | Un solo promemoria della recensione a chi ha confermato il lavoro senza recensire (3-14 giorni dopo) |

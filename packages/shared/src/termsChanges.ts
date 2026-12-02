@@ -132,6 +132,17 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,
   },
+  {
+    // Pulsante di recesso, art. 54-bis del Codice del consumo (docs/changelog/2026-12-02-recesso-54-bis.md).
+    version: "2026-12-02",
+    publishedAt: "2026-12-02",
+    effectiveAt: "2026-12-02",
+    summary: [
+      "Il recesso dall'abbonamento di chi lavora senza partita IVA si fa con \"Recedi dal contratto qui\" nella pagina Abbonamento: vale subito, l'abbonamento si chiude e il rimborso arriva entro 14 giorni.",
+    ],
+    // Prima del lancio: nessun avviso agli account di prova.
+    notify: false,
+  },
 ];
 
 export function findTermsChange(version: string): TermsChange | undefined {
