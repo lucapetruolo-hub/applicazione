@@ -13,7 +13,6 @@ import {
   isAccountingMonth,
   monthInvoicesCsv,
   monthlyInvoiceLate,
-  jobCode,
   notificationJobLabel,
   subscriptionTierInfo,
   type BillingInterval,
@@ -45,6 +44,7 @@ import {
   invoiceTotals,
   issuerParty,
   issuerSnapshot,
+  feeEntriesForInvoice,
   monthlyFeeInvoiceDraft,
   recipientComplete,
   recipientFromFiscal,
@@ -414,22 +414,7 @@ export class InvoicesService {
         result.abroad.push(professionalProfileId);
         continue;
       }
-      const draft = monthlyFeeInvoiceDraft(
-        own.map((e) => {
-          const booking = e.jobPayment?.booking;
-          const request = booking?.quote?.guidedRequest;
-          const what = [request?.category.label, notificationJobLabel(request?.description)].filter(Boolean).join(", ");
-          return {
-            description: e.description,
-            grossEurCents: e.grossEurCents,
-            taxableEurCents: e.taxableEurCents,
-            paymentEurCents: e.paymentEurCents,
-            dayLabel: romeDayLabel(e.occurredAt),
-            // Col codice del lavoro, lo stesso di estratto, scheda e preventivo (docs/changelog/2026-12-01-estratto-chiaro.md).
-            jobLabel: booking ? `Lavoro ${jobCode(booking.id)} del ${romeDayLabel(booking.scheduledAt)}${what ? ` (${what})` : ""}` : "Altri movimenti",
-          };
-        }),
-      );
+      const draft = monthlyFeeInvoiceDraft(feeEntriesForInvoice(own));
       if (!draft) continue;
       const related = draft.creditNote
         ? await this.prisma.invoice.findFirst({ where: { professionalProfileId, source: "JOB_FEES", creditNote: false }, orderBy: { issuedAt: "desc" }, select: { id: true } })

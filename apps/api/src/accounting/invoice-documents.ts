@@ -1,6 +1,8 @@
 import {
   PLATFORM_VAT_RATE_BASIS_POINTS,
   formatEurCents,
+  jobCode,
+  notificationJobLabel,
   professionalChargesVat,
   vatOnEurCents,
   type InvoiceParty,
@@ -8,7 +10,7 @@ import {
 } from "@professionisti/shared";
 import { buildFatturaPaXml, xmlAmount, type FatturaPaIssuer, type FatturaPaParty } from "./invoice-xml";
 import type { SdiCompany } from "./sdi-provider";
-import { romeDayIso } from "./accounting-dates";
+import { romeDayIso, romeDayLabel } from "./accounting-dates";
 import { EMAIL_BRAND } from "../email/email-brand";
 
 /** I nostri dati fotografati sulla fattura. */
@@ -246,6 +248,39 @@ export type FeeEntryForInvoice = {
   /** Quando il cliente ha pagato (o la trattenuta è tornata): scritto accanto alla riga (docs/changelog/2026-12-01-estratto-chiaro.md). */
   dayLabel?: string | null;
 };
+
+/** Un movimento della trattenuta come arriva dal database (`platform_fee_entries` col suo lavoro). */
+export type FeeEntryRow = {
+  description: string;
+  grossEurCents: number;
+  taxableEurCents: number;
+  paymentEurCents: number;
+  occurredAt: Date;
+  jobPayment: { booking: { id: string; scheduledAt: Date; quote: { guidedRequest: { description: string; category: { label: string } } | null } | null } | null } | null;
+};
+
+/**
+ * Dai movimenti del database alle righe della fattura delle trattenute: il
+ * gruppo col codice del lavoro e la data del pagamento accanto. Una sola
+ * funzione per il giro del mese e per la prova di quadratura con l'estratto
+ * (docs/changelog/2026-12-02-documenti-quadratura.md).
+ */
+export function feeEntriesForInvoice(entries: FeeEntryRow[]): FeeEntryForInvoice[] {
+  return entries.map((e) => {
+    const booking = e.jobPayment?.booking;
+    const request = booking?.quote?.guidedRequest;
+    const what = [request?.category.label, notificationJobLabel(request?.description)].filter(Boolean).join(", ");
+    return {
+      description: e.description,
+      grossEurCents: e.grossEurCents,
+      taxableEurCents: e.taxableEurCents,
+      paymentEurCents: e.paymentEurCents,
+      dayLabel: romeDayLabel(e.occurredAt),
+      // Col codice del lavoro, lo stesso di estratto, scheda e preventivo (docs/changelog/2026-12-01-estratto-chiaro.md).
+      jobLabel: booking ? `Lavoro ${jobCode(booking.id)} del ${romeDayLabel(booking.scheduledAt)}${what ? ` (${what})` : ""}` : "Altri movimenti",
+    };
+  });
+}
 
 /**
  * Fattura delle trattenute del mese: una riga per movimento, raggruppate per
