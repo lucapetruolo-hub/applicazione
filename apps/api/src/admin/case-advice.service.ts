@@ -268,8 +268,10 @@ export function adviceAgrees(advice: string, admin: string): boolean {
 }
 
 /** Chiave della proposta per un problema sul lavoro: dopo una richiesta di informazioni ne serve una nuova. */
-export function jobIssueAdviceId(issue: { id: string; infoRespondedAt: Date | null }): string {
-  return issue.infoRespondedAt ? `${issue.id}#${issue.infoRespondedAt.getTime()}` : issue.id;
+export function jobIssueAdviceId(issue: { id: string; infoRespondedAt: Date | null; clientInfoRespondedAt?: Date | null }): string {
+  // Anche la risposta del cliente alle informazioni chieste (docs/changelog/2026-12-02-tempi-segnalazioni.md).
+  const last = Math.max(issue.infoRespondedAt?.getTime() ?? 0, issue.clientInfoRespondedAt?.getTime() ?? 0);
+  return last ? `${issue.id}#${last}` : issue.id;
 }
 
 /** Chiave della proposta per un saldo non pagato: un pagamento può restare scoperto più di una volta. */
@@ -603,7 +605,7 @@ export class CaseAdviceService {
       new Set((await this.prisma.adminCaseAdvice.findMany({ where: { kind, caseId: { in: ids } }, select: { caseId: true } })).map((r) => r.caseId));
 
     const issues = await this.prisma.jobIssue.findMany({ where: { status: "OPEN", escalatedAt: { not: null } }, orderBy: { escalatedAt: "asc" }, take: PER_RUN * 2, include: { booking: { include: bookingForAdvice } } });
-    const toDecide = issues.filter((i) => jobIssueReviewPhase(i)?.phase === "TO_DECIDE");
+    const toDecide = issues.filter((i) => jobIssueReviewPhase(i, new Date())?.phase === "TO_DECIDE");
     const seenIssues = await decided("JOB_ISSUE", toDecide.map(jobIssueAdviceId));
     for (const issue of toDecide) {
       const caseId = jobIssueAdviceId(issue);
@@ -613,7 +615,7 @@ export class CaseAdviceService {
         kind: "JOB_ISSUE",
         caseId,
         allowed: paidOnline ? (issue.type === "NO_SHOW" ? ["UPHELD_100", "REJECTED", "ASK_INFO"] : ["UPHELD_100", "UPHELD_50", "UPHELD_20", "REJECTED", "ASK_INFO"]) : ["UPHELD", "REJECTED", "ASK_INFO"],
-        text: `${await this.jobText(issue.booking)}\nProblema segnalato dal cliente: ${JOB_ISSUE_LABEL[issue.type]}\nCosa scrive il cliente: ${short(issue.description, 1000)}\nFoto del cliente: ${issue.photoUrls.length}\nVersione del professionista: ${short(issue.professionalResponse, 1000) || "(nessuna)"}${issue.infoRequestText ? `\nInformazioni chieste al professionista: ${short(issue.infoRequestText, 500)}\nRisposta: ${short(issue.infoResponse, 1000) || "(nessuna)"}` : ""}${issue.refundOfferEurCents ? `\nIl professionista ha offerto un rimborso di ${euro(issue.refundOfferEurCents)}` : ""}`,
+        text: `${await this.jobText(issue.booking)}\nProblema segnalato dal cliente: ${JOB_ISSUE_LABEL[issue.type]}\nCosa scrive il cliente: ${short(issue.description, 1000)}\nFoto del cliente: ${issue.photoUrls.length}\nVersione del professionista: ${short(issue.professionalResponse, 1000) || "(nessuna)"}${issue.infoRequestText ? `\nInformazioni chieste al professionista: ${short(issue.infoRequestText, 500)}\nRisposta: ${short(issue.infoResponse, 1000) || "(nessuna)"}` : ""}${issue.clientInfoRequestText ? `\nInformazioni chieste al cliente: ${short(issue.clientInfoRequestText, 500)}\nRisposta: ${short(issue.clientInfoResponse, 1000) || "(nessuna)"}\nFoto aggiunte dal cliente: ${issue.clientInfoPhotoUrls.length}` : ""}${issue.refundOfferEurCents ? `\nIl professionista ha offerto un rimborso di ${euro(issue.refundOfferEurCents)}` : ""}`,
       });
     }
 

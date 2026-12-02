@@ -1235,18 +1235,44 @@ const BUILDERS: Record<string, Builder> = {
     ],
     cta: clientRequests(),
   }),
-  JOB_ISSUE_INFO_REQUESTED: (_payload, ctx) => ({
-    kind: "notification",
-    tone: "urgent",
-    subject: "Il nostro team ti chiede altre informazioni",
-    greeting: ctx.name,
-    title: "Ci servono altre informazioni",
-    paragraphs: [
-      `Ci serve qualche informazione in più sulla segnalazione per **${job(ctx)}**. Poi decidiamo.`,
-      `Rispondi **entro ${JOB_ISSUE_INFO_HOURS} ore** dalla richiesta: trovi la domanda nella scheda del lavoro.`,
-    ],
-    cta: proRequests("Rispondi"),
-  }),
+  JOB_ISSUE_INFO_REQUESTED: (payload, ctx) => {
+    // Anche al cliente (docs/changelog/2026-12-02-tempi-segnalazioni.md): per lui niente decisione automatica.
+    const client = payload.audience === "CLIENT";
+    const until = str(payload.dueAt) ? `**entro ${formatDeadline(str(payload.dueAt))}**` : `**entro ${JOB_ISSUE_INFO_HOURS} ore** dalla richiesta`;
+    return {
+      kind: "notification",
+      tone: "urgent",
+      subject: "Il nostro team ti chiede altre informazioni",
+      greeting: ctx.name,
+      title: "Ci servono altre informazioni",
+      paragraphs: [
+        `Ci serve qualche informazione in più sulla segnalazione per **${job(ctx)}**. Poi decidiamo.`,
+        client
+          ? `Rispondi ${until}: trovi la domanda nella scheda del lavoro. Se non rispondi, decidiamo con quello che abbiamo.`
+          : `Rispondi ${until}: trovi la domanda nella scheda del lavoro. Se non rispondi, la segnalazione è accolta.`,
+      ],
+      cta: client ? clientRequests() : proRequests("Rispondi"),
+    };
+  },
+  JOB_ISSUE_DEADLINE_REMINDER: (payload, ctx) => {
+    const kind = str(payload.reminderKind);
+    const until = str(payload.dueAt) ? `**entro ${formatDeadline(str(payload.dueAt))}**` : "a breve";
+    return {
+      kind: "notification",
+      tone: "urgent",
+      subject: kind === "CHAT" ? "Promemoria: rispondi al cliente in chat" : kind === "INFO" ? "Promemoria: il nostro team aspetta le tue informazioni" : "Promemoria: invia la tua versione",
+      greeting: ctx.name,
+      title: "Tra poco scade il tempo per rispondere",
+      paragraphs: [
+        kind === "CHAT"
+          ? `Il cliente ha segnalato un problema sul lavoro per **${job(ctx)}** e aspetta una tua risposta in chat ${until}. Se non rispondi, la segnalazione passa al nostro team.`
+          : kind === "INFO"
+            ? `Il nostro team aspetta le informazioni che ti ha chiesto sulla segnalazione per **${job(ctx)}**, ${until}. Se non rispondi, la segnalazione è accolta.`
+            : `Il nostro team aspetta la tua versione sulla segnalazione per **${job(ctx)}**, ${until}. Se non rispondi, la segnalazione è accolta.`,
+      ],
+      cta: proRequests(kind === "CHAT" ? "Rispondi in chat" : "Rispondi"),
+    };
+  },
   JOB_ISSUE_RESOLVED: (payload, ctx) => {
     const client = payload.audience === "CLIENT";
     return {
@@ -1787,7 +1813,7 @@ const BUILDERS: Record<string, Builder> = {
     ],
     cta: { label: "Apri l'area admin", url: `${frontendUrl()}/admin/pagamenti` },
   }),
-  // Segnalazione da decidere o ricorso: i Termini promettono una decisione entro 2 giorni.
+  // Segnalazione da decidere o ricorso: i Termini promettono una decisione entro 2 giorni lavorativi.
   ADMIN_JOB_ISSUE_TO_REVIEW: (payload) => ({
     kind: "notification",
     tone: "urgent",
@@ -1797,7 +1823,7 @@ const BUILDERS: Record<string, Builder> = {
       payload.stage === "VERSION"
         ? "Il professionista ha mandato la sua versione: la segnalazione è pronta per la decisione."
         : "Una segnalazione su un lavoro è passata al nostro team. Il professionista ha 72 ore per mandare la sua versione, poi si decide.",
-      "Ai clienti diciamo che decidiamo entro 2 giorni.",
+      "Ai clienti diciamo che decidiamo entro 2 giorni lavorativi.",
     ],
     cta: { label: "Apri Problemi segnalati", url: `${frontendUrl()}/admin/problemi` },
   }),

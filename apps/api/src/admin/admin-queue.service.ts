@@ -156,7 +156,7 @@ export class AdminQueueService {
       });
     }
     for (const i of issues) {
-      const phase = jobIssueReviewPhase({ ...i, escalatedAt: i.escalatedAt ?? i.createdAt });
+      const phase = jobIssueReviewPhase({ ...i, escalatedAt: i.escalatedAt ?? i.createdAt }, now);
       items.push({
         key: `JOB_ISSUE:${i.id}`,
         kind: "JOB_ISSUE",
@@ -166,9 +166,21 @@ export class AdminQueueService {
         who: between(i.booking.client, i.booking.professionalProfile),
         amountEurCents: i.booking.jobPayment?.paidEurCents || null,
         dueAt: phase?.dueAt.toISOString() ?? null,
-        dueNote: phase?.phase === "TO_DECIDE" ? "Da decidere entro 2 giorni" : phase?.phase === "AWAITING_INFO" ? "Aspetta le risposte alle domande" : "Aspetta la versione del professionista",
+        dueNote:
+          phase?.phase === "TO_DECIDE"
+            ? "Da decidere entro 2 giorni lavorativi"
+            : phase?.phase === "AWAITING_INFO"
+              ? "Aspetta le risposte alle domande"
+              : phase?.phase === "AWAITING_CLIENT_INFO"
+                ? "Aspetta le risposte del cliente"
+                : "Aspetta la versione del professionista",
         createdAt: i.createdAt.toISOString(),
-        status: phase?.phase === "TO_DECIDE" ? "Da decidere" : phase?.phase === "AWAITING_INFO" ? "Informazioni chieste" : "Al team",
+        status:
+          phase?.phase === "TO_DECIDE"
+            ? "Da decidere"
+            : phase?.phase === "AWAITING_INFO" || phase?.phase === "AWAITING_CLIENT_INFO"
+              ? "Informazioni chieste"
+              : "Al team",
         danger: false,
       });
     }

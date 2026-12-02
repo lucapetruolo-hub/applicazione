@@ -54,7 +54,9 @@ export function PhaseDeadline({ row }: { row: AdminJobIssue }) {
       ? `Aspetta la versione del professionista fino a ${formatIssueDeadline(issue.phaseDueAt)}. Poi è accolta da sola.`
       : issue.reviewPhase === "AWAITING_INFO"
         ? `Aspetta le risposte fino a ${formatIssueDeadline(issue.phaseDueAt)}. Poi è accolta da sola.`
-        : late
+        : issue.reviewPhase === "AWAITING_CLIENT_INFO"
+          ? `Aspetta le risposte del cliente fino a ${formatIssueDeadline(issue.phaseDueAt)}. Poi decidi con quello che c'è.`
+          : late
           ? `Decisione in ritardo: andava presa entro ${formatIssueDeadline(issue.phaseDueAt)}.`
           : `Da decidere entro ${formatIssueDeadline(issue.phaseDueAt)}.`;
   return (
@@ -76,6 +78,8 @@ export function DecisionForm({ row, token, onDone, advice }: { row: AdminJobIssu
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [question, setQuestion] = useState("");
+  // A chi chiedere: al professionista (72 ore, poi accolta) o al cliente (72 ore, poi si decide con quello che c'è).
+  const [askTo, setAskTo] = useState<"PROFESSIONAL" | "CLIENT">("PROFESSIONAL");
   // Rimborso a livelli (§267): solo per il lavoro fatto male pagato online; la mancata presentazione rimborsa sempre tutto.
   const [refundPercent, setRefundPercent] = useState<JobIssueRefundPercent>(100);
   const choosesRefund = row.issue.paidOnline && row.issue.type !== "NO_SHOW";
@@ -132,7 +136,7 @@ export function DecisionForm({ row, token, onDone, advice }: { row: AdminJobIssu
     }
     setSaving("INFO");
     try {
-      await apiClient.adminRequestJobIssueInfo(token, row.issue.id, question.trim());
+      await apiClient.adminRequestJobIssueInfo(token, row.issue.id, question.trim(), askTo);
       onDone();
     } catch (err) {
       setError(errorMessage(err));
@@ -211,8 +215,12 @@ export function DecisionForm({ row, token, onDone, advice }: { row: AdminJobIssu
         <Button variant="secondary" size="3" height={40} disabled={saving !== null} opacity={saving ? 0.6 : 1} onPress={() => askConfirm("REJECTED")}>
           Respingi
         </Button>
-        {row.issue.reviewPhase !== "AWAITING_INFO" ? (
-          <Button variant="ghost" size="3" height={40} disabled={saving !== null} onPress={() => setAsking((v) => !v)}>
+        {row.issue.reviewPhase !== "AWAITING_INFO" || !row.issue.clientInfoDueAt ? (
+          <Button variant="ghost" size="3" height={40} disabled={saving !== null} onPress={() => {
+              setAskTo(row.issue.reviewPhase === "AWAITING_INFO" ? "CLIENT" : "PROFESSIONAL");
+              setAsking((v) => !v);
+            }}
+          >
             Chiedi altre informazioni
           </Button>
         ) : null}
@@ -239,15 +247,43 @@ export function DecisionForm({ row, token, onDone, advice }: { row: AdminJobIssu
       ) : null}
       {asking ? (
         <YStack gap="2">
+          <XStack gap="2" flexWrap="wrap" role="radiogroup" aria-label="A chi chiedere">
+            {(
+              [
+                ["PROFESSIONAL", "Al professionista", row.issue.reviewPhase === "AWAITING_INFO"],
+                ["CLIENT", "Al cliente", Boolean(row.issue.clientInfoDueAt)],
+              ] as const
+            )
+              .filter(([, , waiting]) => !waiting)
+              .map(([value, label]) => (
+                <Button
+                  key={value}
+                  role="radio"
+                  aria-checked={askTo === value}
+                  variant={askTo === value ? "primary" : "secondary"}
+                  size="2"
+                  height={32}
+                  onPress={() => setAskTo(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+          </XStack>
           <textarea
             value={question}
             onChange={(e) => setQuestion(e.target.value.slice(0, 1000))}
-            placeholder="Cosa serve al professionista (es. foto del lavoro finito, messaggi con il cliente)"
-            aria-label="Informazioni da chiedere al professionista"
+            placeholder={
+              askTo === "CLIENT"
+                ? "Cosa serve al cliente (es. una foto del difetto, quando l'ha notato)"
+                : "Cosa serve al professionista (es. foto del lavoro finito, messaggi con il cliente)"
+            }
+            aria-label={askTo === "CLIENT" ? "Informazioni da chiedere al cliente" : "Informazioni da chiedere al professionista"}
             style={textareaStyle}
           />
           <Text fontSize={13} color={brand.grafite70}>
-            Il professionista ha 72 ore per rispondere. Se non lo fa, la segnalazione è accolta.
+            {askTo === "CLIENT"
+              ? "Il cliente ha 72 ore per rispondere. Se non lo fa, decidi con quello che c'è."
+              : "Il professionista ha 72 ore per rispondere. Se non lo fa, la segnalazione è accolta."}
           </Text>
           <Button variant="secondary" size="3" height={40} alignSelf="flex-start" disabled={saving !== null} opacity={saving ? 0.6 : 1} onPress={askInfo}>
             {saving === "INFO" ? "Invio..." : "Invia la richiesta"}

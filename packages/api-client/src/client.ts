@@ -3348,11 +3348,12 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
         body: JSON.stringify(input),
       }),
 
-    adminRequestJobIssueInfo: (token: string, id: string, text: string) =>
+    /** Domanda del nostro team al professionista (di serie) o al cliente: 72 ore per rispondere. */
+    adminRequestJobIssueInfo: (token: string, id: string, text: string, to: "PROFESSIONAL" | "CLIENT" = "PROFESSIONAL") =>
       request<{ id: string }>(`/admin/job-issues/${id}/request-info`, {
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, to }),
       }),
 
     adminDecideJobIssueAppeal: (token: string, id: string, input: ResolveJobIssueAppealInput) =>
@@ -3368,6 +3369,14 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify({ response }),
+      }),
+
+    /** Il cliente risponde alla richiesta di informazioni del nostro team (72 ore). */
+    answerJobIssueClientInfo: (token: string, bookingId: string, response: string, photoUrls: string[] = []) =>
+      request<{ bookingId: string }>(`/bookings/${bookingId}/issue/client-info`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ response, photoUrls }),
       }),
 
     /** Ricorso del professionista entro 30 giorni da una decisione accolta. */

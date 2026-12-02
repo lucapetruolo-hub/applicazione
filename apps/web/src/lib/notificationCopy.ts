@@ -1,4 +1,4 @@
-import { asScheduleChange, requestEditPartsText, requestSlotText, type RequestEditPart, formatAppointmentDate, formatEur, formatAppointmentTimeRange, jobPlaceLabel, scheduleChangeAlternative, scheduleChangeObject } from "@professionisti/shared";
+import { asScheduleChange, requestEditPartsText, requestSlotText, type RequestEditPart, formatAppointmentDate, formatClockDeadline, formatEur, formatAppointmentTimeRange, jobPlaceLabel, scheduleChangeAlternative, scheduleChangeObject } from "@professionisti/shared";
 
 /**
  * Testo simpatico per il popup "toast" quando arriva una nuova notifica
@@ -121,6 +121,7 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   JOB_ISSUE_AUTO_ESCALATED: { icon: "⚖️", message: "Non hai risposto in chat entro 48 ore: la segnalazione è passata al nostro team. Invia la tua versione entro 72 ore." },
   JOB_ISSUE_TEAM_REVIEW: { icon: "⚖️", message: "Il professionista non ti ha risposto entro 48 ore: la tua segnalazione è passata al nostro team." },
   JOB_ISSUE_INFO_REQUESTED: { icon: "📝", message: "Il nostro team ti chiede altre informazioni su una segnalazione: rispondi entro 72 ore." },
+  JOB_ISSUE_DEADLINE_REMINDER: { icon: "⏰", message: "Promemoria: c'è una segnalazione a cui rispondere, tra poco scade il tempo." },
   JOB_ISSUE_APPEAL_DECIDED: { icon: "⚖️", message: "C'è una decisione sul ricorso contro una segnalazione: tocca per leggerla." },
   JOB_ISSUE_UNRESOLVED: { icon: "🤝", message: "Il cliente ha indicato che non avete trovato un accordo sulla segnalazione (pagamento diretto)." },
   // Pagamenti online dei lavori (docs/CHANGELOG.md §168).
@@ -251,6 +252,17 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
   const job = text(data.jobLabel) ?? text(data.category);
   const jobSuffix = job ? ` · ${job}` : "";
+  // Promemoria prima delle scadenze di una segnalazione (docs/changelog/2026-12-02-tempi-segnalazioni.md).
+  if (type === "JOB_ISSUE_DEADLINE_REMINDER" && text(data.dueAt)) {
+    const until = formatClockDeadline(text(data.dueAt)!);
+    const what =
+      data.reminderKind === "CHAT"
+        ? `Rispondi in chat al cliente entro ${until}: se non rispondi, la segnalazione passa al nostro team.`
+        : data.reminderKind === "INFO"
+          ? `Invia le informazioni chieste dal nostro team entro ${until}: se non rispondi, la segnalazione è accolta.`
+          : `Invia la tua versione al nostro team entro ${until}: se non rispondi, la segnalazione è accolta.`;
+    return { icon: "⏰", message: `${what}${jobSuffix ? ` (${job})` : ""}` };
+  }
   // Cambi del cliente prima del preventivo, con l'orario nuovo
   // (docs/changelog/2026-12-01-cambiare-orario-richiesta.md).
   if (type === "REQUEST_SLOT_CHANGED" || type === "REQUEST_EDITED") {

@@ -223,6 +223,7 @@ notification("JOB_ISSUE_ESCALATED", "Professionista", "Segnalazioni sul lavoro",
 notification("JOB_ISSUE_AUTO_ESCALATED", "Professionista", "Segnalazioni sul lavoro", { evidenceDueAt: inThreeDays });
 notification("JOB_ISSUE_TEAM_REVIEW", "Cliente", "Segnalazioni sul lavoro");
 notification("JOB_ISSUE_INFO_REQUESTED", "Professionista", "Segnalazioni sul lavoro");
+notification("JOB_ISSUE_DEADLINE_REMINDER", "Professionista", "Segnalazioni sul lavoro");
 notification("JOB_ISSUE_RESOLVED", "Cliente", "Segnalazioni sul lavoro", {
   audience: "CLIENT",
   text: 'La segnalazione "il lavoro non è andato bene" è stata accolta. Motivazione: le foto mostrano la perdita ancora presente. La nostra decisione non impedisce di rivolgersi a un organismo di mediazione o al giudice.',
