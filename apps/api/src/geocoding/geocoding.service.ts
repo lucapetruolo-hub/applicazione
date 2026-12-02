@@ -84,8 +84,9 @@ export class GeocodingService {
   // Google Geocoding API (docs/CHANGELOG.md §133, al posto di Nominatim):
   // stessa scelta di provider della mappa, indirizzi e numeri civici
   // trovati meglio. Usata solo al salvataggio del profilo professionista
-  // (poche richieste al giorno, dentro la quota gratuita), mai in un
-  // percorso di ricerca. Chiave server `GOOGLE_MAPS_API_KEY`, distinta da
+  // (poche richieste al giorno, dentro la quota gratuita). Nella ricerca
+  // solo i quartieri scritti nel campo città, salvati e con un tetto
+  // (`PlaceLookupService`, docs/changelog/2026-12-02-nomi-dei-comuni.md). Chiave server `GOOGLE_MAPS_API_KEY`, distinta da
   // quella del browser (limitata per sito web): senza chiave non geocodifica
   // e il profilo resta al centro del comune, come per ogni altro errore.
   /**

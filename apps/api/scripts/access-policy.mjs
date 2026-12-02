@@ -68,6 +68,7 @@ const publicRoutes = [
   "GET /whatsapp/webhook",
   "POST /whatsapp/webhook",
   "GET /maps/static",
+  "GET /places/comune",
   "POST /notifications/email-off",
   // Dal problema scritto ai mestieri (§392): dizionario, poi IA nei casi dubbi, con tetto giornaliero.
   "POST /problem-match",
