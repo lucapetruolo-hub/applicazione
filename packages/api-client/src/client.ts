@@ -656,6 +656,8 @@ export type AdminAuditLogPage = {
 export type AdminSearchResult = {
   users: AdminUserRow[];
   reports: { id: string; reason: string; targetType: AdminReportRow["targetType"]; status: AdminReportRow["status"]; createdAt: string }[];
+  /** Lavori trovati col codice L-XXXXXX (docs/changelog/2026-12-02-documenti-quadratura.md). */
+  jobs?: { bookingId: string; code: string; category: string | null; client: string | null; professional: string; scheduledAt: string }[];
 };
 
 export type AdminTrends = {

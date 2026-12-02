@@ -183,6 +183,60 @@ jobs:
       - name: Controllo SEO (sito privato)
         run: node apps/web/scripts/seo-check/run.mjs private
 
+  # Foto dei PDF contro i passi indietro (docs/changelog/2026-12-02-documenti-quadratura.md):
+  # il pacchetto di esempio si fa due volte sulla stessa macchina, col codice
+  # del ramo di destinazione e con quello della PR, e si confronta pagina per
+  # pagina in bianco e nero. Non blocca: dice quali documenti sono cambiati.
+  foto-pdf:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.33.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: poppler per le foto dei PDF
+        run: command -v pdftoppm || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+
+      - name: PDF della PR
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+        run: |
+          pnpm turbo run build --filter=@professionisti/api^...
+          cd apps/api && npx tsx scripts/pacchetto-commercialista.ts /tmp/pdf-dopo
+
+      - name: PDF del ramo di destinazione
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --depth=1 origin "$BASE_REF"
+          git checkout FETCH_HEAD -- apps/api/src apps/api/scripts/pacchetto-commercialista.ts packages/shared/src
+          pnpm --filter @professionisti/shared build
+          cd apps/api && npx tsx scripts/pacchetto-commercialista.ts /tmp/pdf-prima
+          cd ../.. && git checkout HEAD -- apps/api/src apps/api/scripts/pacchetto-commercialista.ts packages/shared/src
+
+      - name: Confronto
+        run: node apps/api/scripts/foto-pdf.mjs /tmp/pdf-prima /tmp/pdf-dopo /tmp/foto-pdf
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: foto-pdf
+          path: /tmp/foto-pdf/*-differenze.png
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Controllo SEO col sito aperto (docs/CHANGELOG.md §296): un H1, canonical,
   # titolo, nessun noindex per sbaglio, dati strutturati, redirect dei
   # profili, 404, sitemap. Serve una build diversa del sito, per questo ha un
