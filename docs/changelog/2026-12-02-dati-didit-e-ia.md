@@ -60,3 +60,7 @@ tocca). Aggiunte in `pnpm-workspace.yaml` solo le versioni di correzione
 (minimatch 11.0.8, node-forge 1.4.4, terser 5.51.3, ws 7.5.14 e 8.23.0):
 node-forge e terser hanno meno di due settimane, ma servono solo agli
 strumenti di Expo per l'app.
+
+Corretti anche due test degli abbonamenti (`subscriptions-launch.test.ts`)
+che usavano l'orologio vero con una prova che finiva il 01/12/2026: dal 2
+dicembre fallivano su tutte le PR. Ora usano una data fissa.
