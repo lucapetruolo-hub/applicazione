@@ -47,6 +47,8 @@ export type ResolveJobIssueInput = z.infer<typeof resolveJobIssueSchema>;
 
 export const jobIssueInfoRequestSchema = z.object({
   text: z.string().trim().min(5, "Scrivi quali informazioni servono.").max(1000),
+  /** A chi: al professionista (di serie) o al cliente (docs/changelog/2026-12-02-tempi-segnalazioni.md). */
+  to: z.enum(["PROFESSIONAL", "CLIENT"]).default("PROFESSIONAL"),
 });
 export type JobIssueInfoRequestInput = z.infer<typeof jobIssueInfoRequestSchema>;
 

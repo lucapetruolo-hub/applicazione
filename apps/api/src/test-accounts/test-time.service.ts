@@ -52,7 +52,7 @@ const PAYMENT_DATES = [
   "directConfirmedAt",
   "createdAt",
 ] as const;
-const ISSUE_DATES = ["professionalRespondedAt", "resolvedAt", "escalatedAt", "infoRequestedAt", "infoRespondedAt", "appealedAt", "appealResolvedAt", "createdAt"] as const;
+const ISSUE_DATES = ["professionalRespondedAt", "resolvedAt", "escalatedAt", "infoRequestedAt", "infoRespondedAt", "clientInfoRequestedAt", "clientInfoRespondedAt", "appealedAt", "appealResolvedAt", "createdAt"] as const;
 const REQUEST_DATES = ["createdAt", "preferredDate", "expiresAt", "hiddenAt", "deletedByClientAt", "forwardedAt", "forwardAt"] as const;
 const QUOTE_DATES = ["estimatedStartDate", "estimatedEndDate", "clientProposedDate", "clientProposedEndDate", "resentAt", "previousStartDate", "previousEndDate", "createdAt"] as const;
 const LEAD_DATES = ["expiresAt", "hiddenByProfessionalAt", "createdAt"] as const;

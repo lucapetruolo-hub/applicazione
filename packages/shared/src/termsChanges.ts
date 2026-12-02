@@ -132,6 +132,17 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,
   },
+  {
+    version: "2026-12-02",
+    publishedAt: "2026-12-02",
+    effectiveAt: "2026-12-02",
+    summary: [
+      "Sulle segnalazioni decidiamo entro 2 giorni lavorativi, e una scadenza che cade tra le 21 e le 8 si sposta alle 9 del mattino.",
+      "Il nostro team può chiedere informazioni anche al cliente: se non risponde entro 72 ore, decide con quello che ha.",
+    ],
+    // Prima del lancio: nessun avviso agli account di prova.
+    notify: false,
+  },
 ];
 
 export function findTermsChange(version: string): TermsChange | undefined {

@@ -23,6 +23,7 @@ export function ClientIssueStatus({
   onOpenChat,
   onCloseChat,
   onAcceptRefund,
+  onAnswerInfo,
   onRedispatch,
 }: {
   booking: ClientBooking;
@@ -32,9 +33,12 @@ export function ClientIssueStatus({
   onCloseChat: (outcome: "RESOLVED" | "ESCALATE") => void;
   /** Accetta il rimborso proposto dal professionista (collaudo F-03). */
   onAcceptRefund: () => void;
+  /** Risposta alle informazioni chieste dal nostro team; true se è partita. */
+  onAnswerInfo: (response: string) => Promise<boolean>;
   onRedispatch: () => void;
 }) {
   const [confirm, setConfirm] = useState<"resolved" | "refund" | null>(null);
+  const [infoAnswer, setInfoAnswer] = useState("");
   const issue = booking.issue;
   if (!issue) return null;
   const pro = booking.businessName;
@@ -54,7 +58,7 @@ export function ClientIssueStatus({
             ? `Hai scelto il pagamento diretto: scrivi a ${pro} in chat per trovare insieme una soluzione. In questo caso non possiamo rimborsarti né decidere noi, ma potrai sempre lasciare la recensione.`
             : issue.proRepliedInChat
             ? `${pro} ti ha risposto in chat. Se non trovate un accordo, chiedi al nostro team di decidere.`
-            : `${pro} ha tempo fino a ${formatIssueDeadline(issue.chatReplyDueAt)} per risponderti in chat e proporti una soluzione. Se non risponde, la segnalazione passa da sola al nostro team.`}
+            : `${pro} ha tempo fino a ${formatIssueDeadline(issue.chatReplyDueAt)} per risponderti in chat e proporti una soluzione. Se non risponde, la segnalazione passa da sola al nostro team. Se risponde ma non vi accordate, potrai chiederci subito di decidere.`}
         </Text>
         {issue.refundOfferEurCents !== null ? (
           <YStack gap="2" padding="2" borderRadius="3" backgroundColor={brand.calce} borderWidth={1} borderColor={brand.filetto}>
@@ -152,12 +156,61 @@ export function ClientIssueStatus({
     );
   }
 
+  if (issue.status === "OPEN" && issue.clientInfoDueAt && issue.clientInfoRequestText) {
+    // Il nostro team chiede qualcosa al cliente: 72 ore, poi decide con quello che c'è.
+    const tooShort = infoAnswer.trim().length < 3;
+    return (
+      <YStack gap="2">
+        <Text fontSize={13} color={brand.grafite70}>
+          {`Il nostro team ti chiede qualche informazione in più. Rispondi entro ${formatIssueDeadline(issue.clientInfoDueAt)}: se non rispondi, decidiamo con quello che abbiamo.`}
+        </Text>
+        <YStack gap="1" padding="2" borderRadius="3" backgroundColor={brand.calce} borderWidth={1} borderColor={brand.filetto}>
+          <Text fontSize={13} fontWeight="700" color={brand.grafite}>
+            La domanda del nostro team
+          </Text>
+          <Text fontSize={14} color={brand.grafite}>
+            {issue.clientInfoRequestText}
+          </Text>
+        </YStack>
+        <textarea
+          value={infoAnswer}
+          onChange={(e) => setInfoAnswer(e.target.value.slice(0, 2000))}
+          placeholder="Scrivi la tua risposta"
+          aria-label="La tua risposta al nostro team"
+          style={{
+            width: "100%",
+            boxSizing: "border-box",
+            minHeight: 80,
+            padding: 10,
+            borderRadius: 10,
+            border: `1px solid ${brand.bordoCampo}`,
+            fontSize: 16,
+            fontFamily: "inherit",
+          }}
+        />
+        <CardButton
+          tone="primary"
+          alignSelf="flex-start"
+          disabled={busy || tooShort}
+          onPress={async () => {
+            if (await onAnswerInfo(infoAnswer.trim())) setInfoAnswer("");
+          }}
+        >
+          {busy ? "Invio..." : "Invia la risposta"}
+        </CardButton>
+        {errorText}
+      </YStack>
+    );
+  }
+
   if (issue.status === "OPEN") {
     const due = formatIssueDeadline(issue.phaseDueAt);
     const text =
       issue.reviewPhase === "AWAITING_INFO"
         ? `Il nostro team ha chiesto altre informazioni a ${pro}, che ha tempo fino a ${due} per rispondere. Se non risponde, la segnalazione è accolta.`
-        : issue.reviewPhase === "TO_DECIDE"
+        : issue.reviewPhase === "AWAITING_CLIENT_INFO"
+          ? "Il nostro team la sta esaminando. Ti comunichiamo la decisione qui e per notifica."
+          : issue.reviewPhase === "TO_DECIDE"
           ? `Il nostro team la sta esaminando e decide entro ${due}. Ti comunichiamo la decisione qui e per notifica.`
           : `Il nostro team la sta esaminando. ${pro} ha tempo fino a ${due} per inviare la sua versione: se non risponde, la segnalazione è accolta.`;
     return (

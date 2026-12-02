@@ -196,6 +196,22 @@ export function BookingSection({
     }
   }
 
+  // Risposta alle informazioni chieste dal nostro team (docs/changelog/2026-12-02-tempi-segnalazioni.md).
+  async function answerIssueInfo(response: string): Promise<boolean> {
+    setIssueError(null);
+    setIssueBusy(true);
+    try {
+      await apiClient.answerJobIssueClientInfo(token, booking.id, response);
+      onChanged();
+      return true;
+    } catch (err) {
+      setIssueError(err instanceof Error ? err.message : "Errore imprevisto, riprova.");
+      return false;
+    } finally {
+      setIssueBusy(false);
+    }
+  }
+
   // Mancata presentazione accolta: stessa richiesta ad altri professionisti (§167).
   async function redispatch() {
     setIssueError(null);
@@ -521,6 +537,7 @@ export function BookingSection({
             onOpenChat={booking.guidedRequestId ? () => setShowTimeline(true) : null}
             onCloseChat={closeIssueChat}
             onAcceptRefund={() => void acceptIssueRefund()}
+            onAnswerInfo={answerIssueInfo}
             onRedispatch={redispatch}
           />
         </YStack>

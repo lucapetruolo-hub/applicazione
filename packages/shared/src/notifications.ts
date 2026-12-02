@@ -116,6 +116,8 @@ export const NOTIFICATION_TOPIC_INFO: Record<NotificationTopic, NotificationTopi
       "JOB_ISSUE_INFO_REQUESTED",
       "JOB_ISSUE_APPEAL_DECIDED",
       "JOB_ISSUE_UNRESOLVED",
+      // Promemoria al professionista 24 e 4 ore prima delle scadenze (docs/changelog/2026-12-02-tempi-segnalazioni.md).
+      "JOB_ISSUE_DEADLINE_REMINDER",
       // Pagamenti online dei lavori (docs/CHANGELOG.md §168).
       "JOB_DEPOSIT_PAID",
       "JOB_BALANCE_PAID",
@@ -536,6 +538,7 @@ export const NOTIFICATION_ITEMS: NotificationItem[] = [
       "JOB_ISSUE_INFO_REQUESTED",
       "JOB_ISSUE_APPEAL_DECIDED",
       "JOB_ISSUE_UNRESOLVED",
+      "JOB_ISSUE_DEADLINE_REMINDER",
       "JOB_STRIPE_DISPUTE",
       "JOB_STRIPE_DISPUTE_NOTE_DUE",
     ],

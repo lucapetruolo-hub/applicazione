@@ -197,7 +197,7 @@ export function ReportIssueModal({
               <>
                 <Text color={brand.grafite70}>
                   Abbiamo avvisato {businessName}, che ha 72 ore per inviare la sua versione: se non risponde, la segnalazione è accolta. Poi il
-                  nostro team decide entro 2 giorni e ti comunica l&apos;esito. Dopo la decisione potrai lasciare la recensione.
+                  nostro team decide entro 2 giorni lavorativi e ti comunica l&apos;esito. Dopo la decisione potrai lasciare la recensione.
                 </Text>
                 <Button variant="primary" size="3" height={44} alignSelf="flex-start" onPress={onClose}>
                   Chiudi

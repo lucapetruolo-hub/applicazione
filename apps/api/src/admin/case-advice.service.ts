@@ -268,8 +268,10 @@ export function adviceAgrees(advice: string, admin: string): boolean {
 }
 
 /** Chiave della proposta per un problema sul lavoro: dopo una richiesta di informazioni ne serve una nuova. */
-export function jobIssueAdviceId(issue: { id: string; infoRespondedAt: Date | null }): string {
-  return issue.infoRespondedAt ? `${issue.id}#${issue.infoRespondedAt.getTime()}` : issue.id;
+export function jobIssueAdviceId(issue: { id: string; infoRespondedAt: Date | null; clientInfoRespondedAt?: Date | null }): string {
+  // Anche la risposta del cliente alle informazioni chieste (docs/changelog/2026-12-02-tempi-segnalazioni.md).
+  const last = Math.max(issue.infoRespondedAt?.getTime() ?? 0, issue.clientInfoRespondedAt?.getTime() ?? 0);
+  return last ? `${issue.id}#${last}` : issue.id;
 }
 
 /** Chiave della proposta per un saldo non pagato: un pagamento può restare scoperto più di una volta. */
@@ -603,7 +605,7 @@ export class CaseAdviceService {
       new Set((await this.prisma.adminCaseAdvice.findMany({ where: { kind, caseId: { in: ids } }, select: { caseId: true } })).map((r) => r.caseId));
 
     const issues = await this.prisma.jobIssue.findMany({ where: { status: "OPEN", escalatedAt: { not: null } }, orderBy: { escalatedAt: "asc" }, take: PER_RUN * 2, include: { booking: { include: bookingForAdvice } } });
-    const toDecide = issues.filter((i) => jobIssueReviewPhase(i)?.phase === "TO_DECIDE");
+    const toDecide = issues.filter((i) => jobIssueReviewPhase(i, new Date())?.phase === "TO_DECIDE");
     const seenIssues = await decided("JOB_ISSUE", toDecide.map(jobIssueAdviceId));
     for (const issue of toDecide) {
       const caseId = jobIssueAdviceId(issue);

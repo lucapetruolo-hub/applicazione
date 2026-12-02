@@ -319,6 +319,13 @@ export class BookingsController {
     return this.jobIssueOutcomeService.answerInfo(req.user.userId, id, body.response.trim());
   }
 
+  /** Il cliente risponde alla richiesta di informazioni del nostro team (docs/changelog/2026-12-02-tempi-segnalazioni.md). */
+  @UseGuards(JwtAuthGuard)
+  @Patch(":id/issue/client-info")
+  answerIssueClientInfo(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(jobIssueResponseSchema)) body: JobIssueResponseInput) {
+    return this.jobIssueOutcomeService.answerClientInfo(req.user.userId, id, body.response.trim());
+  }
+
   /** Ricorso del professionista entro 30 giorni da una decisione accolta (§167). */
   @UseGuards(JwtAuthGuard)
   @Post(":id/issue/appeal")
