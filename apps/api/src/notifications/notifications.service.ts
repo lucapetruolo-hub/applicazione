@@ -19,6 +19,8 @@ import {
   type NotificationPreferences,
   wallClockNow,
   withNotificationItemChannel,
+  clientReminderKind,
+  type ClientToDo,
 } from "@professionisti/shared";
 import { renderEmail, type EmailContent } from "../email/email-layout";
 import { BOOKING_CALENDAR_INCLUDE, bookingCalendar, withCalendar, type BookingCalendar } from "../email/booking-calendar";
@@ -112,6 +114,36 @@ export class NotificationsService {
   ) {}
 
   /**
+   * Le voci di "Tocca a te" di un lavoro del cliente: le dà BookingsService
+   * (che dipende da questo servizio, quindi si registra lui all'avvio).
+   */
+  private clientToDos: ((clientId: string, bookingId: string, now: Date) => Promise<readonly ClientToDo[]>) | null = null;
+  useClientToDos(check: (clientId: string, bookingId: string, now: Date) => Promise<readonly ClientToDo[]>): void {
+    this.clientToDos = check;
+  }
+
+  /**
+   * Un promemoria al cliente ("Conferma il lavoro", "Lascia una recensione",
+   * nuova data, lavoro finito prima) parte solo se il riquadro "Tocca a te"
+   * chiede ancora la stessa cosa: un solo calcolo, mai un'email per una cosa
+   * già fatta, anche quando l'email era rimandata alla sera o al mattino
+   * (docs/changelog/2026-12-02-email-e-tocca-a-te.md). Se il controllo non
+   * riesce il promemoria parte: perderlo costa più di un doppione.
+   */
+  async clientReminderStillDue(userId: string, type: string, payload: unknown, now: Date = new Date()): Promise<boolean> {
+    const kind = clientReminderKind(type, payload);
+    if (!kind || !this.clientToDos) return true;
+    const bookingId = String((payload as Record<string, unknown>).bookingId);
+    try {
+      const todos = await this.clientToDos(userId, bookingId, now);
+      return todos.some((todo) => todo.kind === kind && todo.bookingId === bookingId);
+    } catch (err) {
+      this.logger.error(`Controllo di "Tocca a te" non riuscito per ${type}: ${err instanceof Error ? err.message : String(err)}`);
+      return true;
+    }
+  }
+
+  /**
    * Punto unico di creazione di una notifica in-app (badge nell'header,
    * CLAUDE.md §13) — usato sia dal fan-out lead (NEW_LEAD) sia dagli eventi
    * del ciclo di vita del preventivo (NEW_QUOTE, QUOTE_DATE_PROPOSED,
@@ -130,6 +162,10 @@ export class NotificationsService {
    */
   async notify(userId: string, type: string, rawPayload: Prisma.InputJsonValue, options: { emailInSummary?: boolean; noEmail?: boolean } = {}): Promise<void> {
     const payload = await this.withJobContext(userId, rawPayload);
+    if (!(await this.clientReminderStillDue(userId, type, payload))) {
+      this.logger.log(`Promemoria ${type} non mandato: "Tocca a te" non lo chiede più.`);
+      return;
+    }
     // Richiesta silenziata dall'utente (menu hamburger della scheda,
     // docs/CHANGELOG.md §130): la notifica resta nella cronologia della
     // campanella ma nasce già letta, niente badge/toast/push SSE. Mai per
@@ -462,7 +498,13 @@ export class NotificationsService {
    */
   async sendHeldEmails(userId: string, rows: HeldEmailRow[], now: Date = new Date()): Promise<void> {
     const prefs = await this.preferencesOf(userId);
-    const wanted = rows.filter((row) => notificationChannelEnabled(prefs, row.type, "email"));
+    const wanted: HeldEmailRow[] = [];
+    for (const row of rows) {
+      if (!notificationChannelEnabled(prefs, row.type, "email")) continue;
+      // Rimandata alla sera o al mattino: nel frattempo il cliente può aver già fatto la cosa.
+      if (!(await this.clientReminderStillDue(userId, row.type, row.payload, now))) continue;
+      wanted.push(row);
+    }
     if (wanted.length === 0) return;
     const [row] = wanted;
     if (row && wanted.length === 1) {

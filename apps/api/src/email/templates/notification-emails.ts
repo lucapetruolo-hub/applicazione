@@ -40,6 +40,9 @@ import {
   requestSlotText,
   type RequestEditPart,
   type RequestSlot,
+  CLIENT_TO_DO_WORDS,
+  clientToDoPath,
+  type ClientToDoAction,
 } from "@professionisti/shared";
 import { EMAIL_BRAND, frontendUrl } from "../email-brand";
 import type { EmailContent, EmailDetail } from "../email-layout";
@@ -96,6 +99,17 @@ function noteChange(payload: Payload, previousLabel = "Nota di prima", newLabel 
 function unchangedSlot(payload: Payload): { label: string; value: string }[] {
   const slot = slotText(payload.to);
   return slot ? [{ label: "Appuntamento (invariato)", value: slot }] : [];
+}
+
+/**
+ * Pulsante di un promemoria al cliente: stessa parola e stesso indirizzo della
+ * voce di "Tocca a te", che apre la scheda con la finestra giusta
+ * (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
+ */
+function toDoLink(payload: Payload, action: ClientToDoAction, label: string, problem = false): { label: string; url: string } {
+  const guidedRequestId = str(payload.guidedRequestId);
+  if (!guidedRequestId) return { label, url: `${frontendUrl()}/le-mie-richieste` };
+  return { label, url: `${frontendUrl()}${clientToDoPath({ guidedRequestId, bookingId: str(payload.bookingId), professionalProfileId: null, action }, problem)}` };
 }
 
 function str(value: unknown): string | null {
@@ -713,7 +727,8 @@ const BUILDERS: Record<string, Builder> = {
         tone: "urgent",
         subject: reminder ? `${pro(ctx)} aspetta la tua risposta sulla nuova data` : `${pro(ctx)} propone un'altra data per l'appuntamento`,
         greeting: ctx.name,
-        title: reminder ? `${pro(ctx)} aspetta la tua risposta` : "Nuova data proposta",
+        // Stessa etichetta della voce di "Tocca a te" (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
+        title: "Nuova data proposta",
         paragraphs: [
           reminder
             ? `**${pro(ctx)}** ti ha proposto un'altra data per l'appuntamento per **${job(ctx)}** e aspetta ancora la tua risposta.`
@@ -727,7 +742,7 @@ const BUILDERS: Record<string, Builder> = {
           ...(payload.fromProfessional === true ? ["Se nessuna data ti va bene, finché non rispondi puoi annullare il lavoro senza perdere l'acconto."] : []),
         ],
         details: changeDetails(ctx, payload, "Appuntamento di adesso", "Nuova proposta", true),
-        cta: clientRequests(),
+        cta: toDoLink(payload, "open", CLIENT_TO_DO_WORDS.answer),
       };
     }
     // Stessa data e stesso orario: il professionista ha solo aggiunto una
@@ -1469,17 +1484,21 @@ const BUILDERS: Record<string, Builder> = {
     cta: { label: "Attiva i pagamenti", url: `${frontendUrl()}/dashboard/fiscale/pagamenti` },
   }),
   // Solo una parte ha chiuso il lavoro (docs/CHANGELOG.md §190).
-  JOB_CONFIRM_REMINDER: (payload, ctx) => ({
-    kind: "notification",
-    subject: `Confermi che il lavoro con ${pro(ctx)} è terminato?`,
-    greeting: ctx.name,
-    title: "Il lavoro è terminato?",
-    paragraphs: [
-      `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**.`,
-      `Confermalo e lascia una recensione, oppure segnala un problema${str(payload.deadline) ? ` **entro ${formatDeadline(str(payload.deadline))}**` : ""}. Dopo quella data il lavoro sarà considerato terminato e non potrai più segnalare problemi.`,
-    ],
-    cta: { label: "Apri il lavoro", url: `${frontendUrl()}/le-mie-richieste` },
-  }),
+  JOB_CONFIRM_REMINDER: (payload, ctx) => {
+    const deadline = str(payload.deadline);
+    return {
+      kind: "notification",
+      subject: `${CLIENT_TO_DO_WORDS.question} Conferma il lavoro con ${pro(ctx)}`,
+      greeting: ctx.name,
+      title: CLIENT_TO_DO_WORDS.question,
+      paragraphs: [
+        `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**.`,
+        `Se è tutto a posto tocca **${CLIENT_TO_DO_WORDS.allGood}**, se qualcosa non va tocca **${CLIENT_TO_DO_WORDS.problem}**${deadline ? ` **entro ${formatDeadline(deadline)}**` : ""}. Dopo quella data il lavoro sarà considerato terminato e non potrai più segnalare problemi.`,
+      ],
+      cta: toDoLink(payload, "complete", CLIENT_TO_DO_WORDS.allGood),
+      secondaryLink: toDoLink(payload, "complete", CLIENT_TO_DO_WORDS.problem, true),
+    };
+  },
   // Proposta di un'altra data ancora senza risposta a poche ore
   // dall'appuntamento: a tutti e due, vale l'orario di adesso
   // (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
@@ -1516,7 +1535,7 @@ const BUILDERS: Record<string, Builder> = {
       title: toAnswer ? "Manca poco all'appuntamento" : "Vale l'appuntamento di adesso",
       paragraphs,
       details: changeDetails(ctx, payload, "Appuntamento di adesso", "Data proposta", forClient),
-      cta: forClient ? clientRequests() : proRequests(),
+      cta: forClient ? (toAnswer ? toDoLink(payload, "open", CLIENT_TO_DO_WORDS.answer) : clientRequests()) : proRequests(),
     };
   },
   // "Lavoro terminato" del professionista prima del giorno fissato
@@ -1528,9 +1547,9 @@ const BUILDERS: Record<string, Builder> = {
     title: "Il lavoro è già finito?",
     paragraphs: [
       `**${pro(ctx)}** dice di aver già finito il lavoro per **${job(ctx)}**${str(payload.scheduledAt) ? `, fissato per ${new Date(str(payload.scheduledAt) ?? "").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}` : ""}.`,
-      "Se è così, confermalo: poi il professionista scrive l'importo finale e puoi lasciare una recensione. Se non è ancora finito, non fare niente: l'appuntamento resta com'è.",
+      `Se è così, tocca **${CLIENT_TO_DO_WORDS.earlyDone}**: poi il professionista scrive l'importo finale e puoi lasciare una recensione. Se non è ancora finito, non fare niente: l'appuntamento resta com'è.`,
     ],
-    cta: { label: "Apri il lavoro", url: `${frontendUrl()}/le-mie-richieste` },
+    cta: toDoLink(payload, "complete", CLIENT_TO_DO_WORDS.earlyDone),
   }),
   JOB_AUTO_CONFIRMED: (_payload, ctx) => ({
     kind: "notification",
@@ -1546,16 +1565,16 @@ const BUILDERS: Record<string, Builder> = {
   // Un solo promemoria, uguale per tutti, a chi ha confermato il lavoro senza
   // recensire (docs/changelog/2026-11-09-passaparola.md): mai premi, mai
   // "lascia 5 stelle" (regole di Google e Trustpilot, skill referrals).
-  REVIEW_REMINDER: (_payload, ctx) => ({
+  REVIEW_REMINDER: (payload, ctx) => ({
     kind: "notification",
     subject: ctx.businessName ? `Com'è andata con ${ctx.businessName}?` : "Com'è andato il lavoro?",
     greeting: ctx.name,
-    title: "Com'è andata?",
+    title: CLIENT_TO_DO_WORDS.question,
     paragraphs: [
       `Qualche giorno fa hai confermato il lavoro per **${job(ctx)}** con **${pro(ctx)}**.`,
       "Se vuoi, racconta com'è andata: bastano un voto e due righe, positive o negative. Aiuta gli altri clienti a scegliere. Non te lo chiederemo di nuovo.",
     ],
-    cta: { label: "Lascia una recensione", url: `${frontendUrl()}/le-mie-richieste` },
+    cta: toDoLink(payload, "review", CLIENT_TO_DO_WORDS.review),
   }),
   JOB_CLOSE_REMINDER: (payload, ctx) => ({
     kind: "notification",

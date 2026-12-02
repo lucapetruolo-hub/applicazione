@@ -96,6 +96,62 @@ export type ClientToDo = {
 /** Dalla più urgente: un problema o una data da confermare prima di un preventivo da guardare. */
 const ORDER: ClientToDoKind[] = ["ISSUE", "DATE_CHANGE", "EARLY_DONE", "DEPOSIT", "BALANCE", "REOPEN", "QUOTES", "CONFIRM_DONE", "REVIEW", "REVIEW_UPDATE", "CHAT"];
 
+/**
+ * Le parole che riquadro ed email usano per la stessa cosa: un pulsante
+ * "Tutto bene" nel riquadro è "Tutto bene" anche nell'email
+ * (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
+ */
+export const CLIENT_TO_DO_WORDS = {
+  question: "Com'è andata?",
+  allGood: "Tutto bene",
+  problem: "C'è stato un problema",
+  review: "Lascia una recensione",
+  earlyDone: "Lavoro terminato",
+  answer: "Rispondi",
+} as const;
+
+/**
+ * Indirizzo (senza dominio) che apre la scheda giusta di Le mie richieste e,
+ * se serve, la finestra o la chat. Lo usano il riquadro e le email, così il
+ * pulsante dell'email porta allo stesso punto. `problem`: la segnalazione di
+ * "Com'è andata?".
+ */
+export function clientToDoPath(todo: Pick<ClientToDo, "guidedRequestId" | "bookingId" | "professionalProfileId" | "action">, problem = false): string {
+  const params = new URLSearchParams({ open: todo.guidedRequestId });
+  if (problem && todo.bookingId) {
+    params.set("problema", todo.bookingId);
+    return `/le-mie-richieste?${params.toString()}`;
+  }
+  if (todo.action === "complete" && todo.bookingId) params.set("terminato", todo.bookingId);
+  if (todo.action === "review" && todo.bookingId) params.set("recensione", todo.bookingId);
+  if (todo.action === "chat" && todo.professionalProfileId) params.set("chat", todo.professionalProfileId);
+  return `/le-mie-richieste?${params.toString()}`;
+}
+
+/**
+ * La voce di "Tocca a te" che un promemoria al cliente ricorda, o `null` se
+ * non è un promemoria di una cosa da fare. Il promemoria parte (anche quello
+ * rimandato alla sera o al mattino) solo se quella voce c'è ancora.
+ */
+export function clientReminderKind(type: string, payload: unknown): ClientToDoKind | null {
+  const data = payload && typeof payload === "object" && !Array.isArray(payload) ? (payload as Record<string, unknown>) : {};
+  if (typeof data.bookingId !== "string") return null;
+  switch (type) {
+    case "JOB_CONFIRM_REMINDER":
+      return "CONFIRM_DONE";
+    case "REVIEW_REMINDER":
+      return "REVIEW";
+    case "JOB_EARLY_DONE_ASKED":
+      return data.reminder === true ? "EARLY_DONE" : null;
+    case "QUOTE_DATE_CHANGED":
+      return data.booked === true && data.reminder === true && data.extraDay !== true ? "DATE_CHANGE" : null;
+    case "BOOKING_DATE_CHANGE_UNANSWERED":
+      return data.audience === "client" && data.proposedBy === "PROFESSIONAL" ? "DATE_CHANGE" : null;
+    default:
+      return null;
+  }
+}
+
 const ROME_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" });
 
 /** Da quando aspettano i preventivi, contando i giorni di calendario in Italia. */
@@ -125,31 +181,39 @@ function slotText(start: string, end: string | null): string {
   return days ? `${days}, ${time}` : `${formatAppointmentDate(start, { weekday: "long", day: "numeric", month: "long" })}, ${time}`;
 }
 
-function bookingToDo(request: ClientToDoRequest, booking: ClientToDoBooking, now: Date): ClientToDo | null {
+/**
+ * Tutte le cose che un lavoro chiede adesso al cliente, dalla più urgente. Il
+ * riquadro ne mostra la prima; le email di promemoria partono solo se la loro
+ * voce è in questo elenco (`clientReminderKind`), così email e riquadro
+ * dicono la stessa cosa nello stesso momento
+ * (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
+ */
+export function clientBookingToDos(request: ClientToDoRequest, booking: ClientToDoBooking, now: Date = new Date()): ClientToDo[] {
   const who = `${booking.businessName} · ${request.categoryLabel}`;
   const base = { guidedRequestId: request.id, bookingId: booking.id, professionalProfileId: booking.professionalProfileId, title: who };
-  if (booking.professionalAccountDeleted) return null;
+  if (booking.professionalAccountDeleted) return [];
+  const list: ClientToDo[] = [];
   const live = booking.status === "CONFIRMED" || booking.status === "COMPLETED";
 
   const issue = booking.issue;
   const issueOpen = issue?.status === "OPEN" || issue?.status === "CHAT";
   if (issue?.status === "CHAT" && issue.refundOfferEurCents !== null) {
-    return { ...base, kind: "ISSUE", tag: "Rimborso proposto", tone: "danger", text: `Per il problema segnalato ti propone un rimborso di ${eur(issue.refundOfferEurCents)}.`, action: "open", actionLabel: "Rispondi" };
+    list.push({ ...base, kind: "ISSUE", tag: "Rimborso proposto", tone: "danger", text: `Per il problema segnalato ti propone un rimborso di ${eur(issue.refundOfferEurCents)}.`, action: "open", actionLabel: "Rispondi" });
   }
   if (issue?.status === "CHAT" && issue.proRepliedInChat) {
-    return { ...base, kind: "ISSUE", tag: "Problema segnalato", tone: "danger", text: "Ti ha risposto in chat: dite se avete risolto o chiedi al nostro team di decidere.", action: "open", actionLabel: "Rispondi" };
+    list.push({ ...base, kind: "ISSUE", tag: "Problema segnalato", tone: "danger", text: "Ti ha risposto in chat: dite se avete risolto o chiedi al nostro team di decidere.", action: "open", actionLabel: "Rispondi" });
   }
 
   if (booking.status === "CONFIRMED" && booking.dateChange?.proposedBy === "PROFESSIONAL") {
-    return {
+    list.push({
       ...base,
       kind: "DATE_CHANGE",
       tag: "Nuova data proposta",
       tone: "warn",
       text: `Chiede di spostare a ${slotText(booking.dateChange.start, booking.dateChange.end)}. Se non rispondi resta la data di prima.`,
       action: "open",
-      actionLabel: "Rispondi",
-    };
+      actionLabel: CLIENT_TO_DO_WORDS.answer,
+    });
   }
 
   const moment = live ? appointmentMoment(booking.scheduledAt, booking.scheduledEndAt, booking.onTheWayAt, now) : null;
@@ -157,36 +221,40 @@ function bookingToDo(request: ClientToDoRequest, booking: ClientToDoBooking, now
   const earlyDoneAsked = booking.status === "CONFIRMED" && !over && moment?.kind !== "inProgress" && !!booking.earlyCompletionAskedAt;
   const canConfirmDone = live && !booking.hasReview && !booking.canReview && !issueOpen && !booking.clientConfirmedCompletedAt;
   if (earlyDoneAsked && canConfirmDone) {
-    return { ...base, kind: "EARLY_DONE", tag: "Lavoro finito prima", tone: "warn", text: "Dice di aver già finito il lavoro: confermalo se è così.", action: "complete", actionLabel: "Lavoro terminato" };
+    list.push({ ...base, kind: "EARLY_DONE", tag: "Lavoro finito prima", tone: "warn", text: "Dice di aver già finito il lavoro: confermalo se è così.", action: "complete", actionLabel: CLIENT_TO_DO_WORDS.earlyDone });
   }
 
   const payment = booking.payment;
   if (payment && payment.method === "ONLINE") {
     if (payment.stage === "AWAITING_DEPOSIT" && booking.status !== "CANCELED") {
-      return { ...base, kind: "DEPOSIT", tag: "Acconto da pagare", tone: "danger", text: "Il lavoro si conferma quando paghi l'acconto online.", action: "pay-deposit", actionLabel: `Paga ${eur(payment.depositEurCents ?? 0)}` };
+      list.push({ ...base, kind: "DEPOSIT", tag: "Acconto da pagare", tone: "danger", text: "Il lavoro si conferma quando paghi l'acconto online.", action: "pay-deposit", actionLabel: `Paga ${eur(payment.depositEurCents ?? 0)}` });
     }
     if (payment.balanceDueEurCents > 0 && !payment.balanceDirect && !payment.balanceAutoChargeAt && !issueOpen) {
-      return { ...base, kind: "BALANCE", tag: "Saldo da pagare", tone: "danger", text: `Il lavoro è chiuso: restano ${eur(payment.balanceDueEurCents)} da pagare online.`, action: "pay-balance", actionLabel: `Paga ${eur(payment.balanceDueEurCents)}` };
+      list.push({ ...base, kind: "BALANCE", tag: "Saldo da pagare", tone: "danger", text: `Il lavoro è chiuso: restano ${eur(payment.balanceDueEurCents)} da pagare online.`, action: "pay-balance", actionLabel: `Paga ${eur(payment.balanceDueEurCents)}` });
     }
   }
 
   if (booking.status === "CANCELED" && booking.reopenRequestedBy === "PROFESSIONAL") {
-    return { ...base, kind: "REOPEN", tag: "Lavoro da riaprire?", tone: "warn", text: "Ti chiede di riaprire il lavoro annullato.", action: "open", actionLabel: "Rispondi" };
+    list.push({ ...base, kind: "REOPEN", tag: "Lavoro da riaprire?", tone: "warn", text: "Ti chiede di riaprire il lavoro annullato.", action: "open", actionLabel: "Rispondi" });
   }
 
   if (over && canConfirmDone) {
     // "Com'è andata?" con due risposte: la segnalazione si trova proprio quando serve.
-    const text = booking.status === "COMPLETED" ? "Ha segnato il lavoro come terminato. Com'è andata?" : "Com'è andata? Se è tutto a posto conferma il lavoro.";
-    const problemLabel = (booking.issueTypesAllowed?.length ?? 0) > 0 ? "C'è stato un problema" : undefined;
-    return { ...base, kind: "CONFIRM_DONE", tag: "Lavoro da confermare", tone: "plain", text, action: "complete", actionLabel: "Tutto bene", problemLabel };
+    const text = booking.status === "COMPLETED" ? `Ha segnato il lavoro come terminato. ${CLIENT_TO_DO_WORDS.question}` : `${CLIENT_TO_DO_WORDS.question} Se è tutto a posto conferma il lavoro.`;
+    const problemLabel = (booking.issueTypesAllowed?.length ?? 0) > 0 ? CLIENT_TO_DO_WORDS.problem : undefined;
+    list.push({ ...base, kind: "CONFIRM_DONE", tag: "Lavoro da confermare", tone: "plain", text, action: "complete", actionLabel: CLIENT_TO_DO_WORDS.allGood, problemLabel });
   }
   if (live && booking.canReview && !booking.hasReview) {
-    return { ...base, kind: "REVIEW", tag: "Recensione", tone: "plain", text: "Com'è andata? La tua recensione aiuta gli altri a scegliere.", action: "review", actionLabel: "Lascia una recensione" };
+    list.push({ ...base, kind: "REVIEW", tag: "Recensione", tone: "plain", text: `${CLIENT_TO_DO_WORDS.question} La tua recensione aiuta gli altri a scegliere.`, action: "review", actionLabel: CLIENT_TO_DO_WORDS.review });
   }
   if (live && booking.hasReview && booking.canUpdateReview && booking.reviewCorrectionRequested) {
-    return { ...base, kind: "REVIEW_UPDATE", tag: "Recensione da correggere", tone: "warn", text: "Ti abbiamo chiesto di correggere la recensione: puoi cambiarla una volta.", action: "open", actionLabel: "Correggi la recensione" };
+    list.push({ ...base, kind: "REVIEW_UPDATE", tag: "Recensione da correggere", tone: "warn", text: "Ti abbiamo chiesto di correggere la recensione: puoi cambiarla una volta.", action: "open", actionLabel: "Correggi la recensione" });
   }
-  return null;
+  return list;
+}
+
+function bookingToDo(request: ClientToDoRequest, booking: ClientToDoBooking, now: Date): ClientToDo | null {
+  return clientBookingToDos(request, booking, now)[0] ?? null;
 }
 
 /**
