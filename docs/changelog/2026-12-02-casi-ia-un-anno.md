@@ -27,3 +27,26 @@ coerenza con quanto scritto nella Privacy
 
 **Verifica**: test in `apps/api/src/ai-learning/ai-learning.test.ts`;
 typecheck dell'API e lint del sito.
+
+## Recensioni scelte in home e nelle pagine città
+
+**Richiesta** (Luca, 2/12/2026): dopo lo studio sulle linee guida AGCM
+(delibera n. 32067 del 13/10/2026, par. 18 e 25) e il confronto con altri
+siti (TaskRabbit: "happy customers"; Trustpilot dopo la multa: anche 1
+stella; MioDottore: solo numeri), "vetrina ovunque" con un titolo che dica
+che sono recensioni scelte. Studio in `analisi/sentenze-versione-profonda.md`.
+
+**Decisione**:
+- Titolo "Cosa dicono i clienti soddisfatti" in home (`RecentReviews.tsx`,
+  prima "Chi ha già trovato il professionista giusto") e "Cosa dicono i
+  clienti soddisfatti a {città}" nelle pagine mestiere + città
+  (`CityFacts.tsx`, prima "Le ultime recensioni a {città}", che non erano le
+  ultime perché mancavano quelle sotto le 3 stelle).
+- Solo da **4 stelle** in su (`HOME_MIN_RATING` in
+  `apps/api/src/reviews/reviews.service.ts`, prima 3 stelle, §232): una da 3
+  stelle non è di un cliente soddisfatto.
+- Accanto resta la media di tutte le recensioni: in home da 10 recensioni in
+  su (§232), nelle pagine città sempre.
+
+**Perché**: il criterio di scelta si legge subito nel titolo, senza aprire un
+fumetto o un link (AGCM Trustpilot PS12962, par. 66).

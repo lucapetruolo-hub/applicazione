@@ -154,7 +154,7 @@ export function RecentReviews({
 
   return (
     <Section
-      title="Chi ha già trovato il professionista giusto"
+      title="Cosa dicono i clienti soddisfatti"
       lead={
         summary && summary.count >= MIN_REVIEWS_FOR_AVERAGE
           ? `★ ${summary.average.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} su 5 · ${summary.count} recensioni, solo di lavori fatti tramite il sito`

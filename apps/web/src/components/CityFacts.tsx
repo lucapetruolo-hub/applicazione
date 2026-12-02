@@ -49,7 +49,7 @@ export function CityFacts({
   pricePageHref?: string | null;
   /** Pagina per servizio: i dati sono già dei soli professionisti con questa specializzazione. */
   subTag?: string;
-  /** Ultime recensioni del mestiere in questa città (collaudo N-04). */
+  /** Recensioni da 4 stelle in su del mestiere in questa città (collaudo N-04, docs/changelog/2026-12-02-casi-ia-un-anno.md). */
   reviews?: CityReview[];
   /** Richieste del mese nella provincia, solo da 10 in su (docs/changelog/2026-11-18-bacheca-cliente.md). */
   monthRequests?: { count: number; provinceName: string } | null;
@@ -162,7 +162,7 @@ export function CityFacts({
       {intro ? <p className="city-facts-intro">{intro}</p> : null}
       {reviews.length > 0 ? (
         <>
-          <h3 className="city-facts-subtitle">Le ultime recensioni a {city}</h3>
+          <h3 className="city-facts-subtitle">Cosa dicono i clienti soddisfatti a {city}</h3>
           <ul className="city-facts-reviews">
             {reviews.map((review) => (
               <li key={review.id} className="city-facts-review">
