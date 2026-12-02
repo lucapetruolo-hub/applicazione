@@ -45,6 +45,15 @@ const REMINDER_FIRST_AFTER_DAYS = 3;
 const REMINDER_AGAIN_AFTER_DAYS = 7;
 const MAX_REMINDERS = 2;
 const DAY_MS = 24 * 60 * 60_000;
+/**
+ * Giorni dopo l'esito in cui foto, selfie e dati della sessione si
+ * cancellano da Didit (docs/changelog/2026-12-02-dati-didit-e-ia.md): il
+ * tempo per un ricontrollo dell'admin o una contestazione. Lo dice la
+ * Privacy al punto 8: cambiarli insieme.
+ */
+export const PROVIDER_RETENTION_DAYS = 30;
+/** Sessioni cancellate al massimo per giro: le verifiche vere sono poche. */
+const PROVIDER_DELETE_PER_RUN = 100;
 /** Email "Completa il profilo": il giorno dopo la creazione del profilo, poi dopo una settimana (finestre di 2 giorni). */
 const SETUP_REMINDER_WINDOWS: [number, number][] = [
   [1, 3],
@@ -486,6 +495,49 @@ export class IdentityVerificationService {
     for (const row of [...processing, ...started]) {
       await this.refresh(row).catch((error) => this.logger.warn(`Esito della verifica non ancora disponibile: ${String(error)}`));
     }
+  }
+
+  /**
+   * Cancella da Didit foto, selfie e dati delle sessioni finite da più di
+   * 30 giorni (PROVIDER_RETENTION_DAYS), e subito quelle degli account chiusi
+   * (come richiesta di cancellazione della persona). Da noi resta solo
+   * l'esito. Una sessione non cancellata (Didit fermo) si riprova il giorno dopo.
+   */
+  @ScheduledJob("30 4 * * *", { timeZone: "Europe/Rome" })
+  async deleteFromProvider(now: Date = new Date()): Promise<number> {
+    if (!this.provider) return 0;
+    const before = new Date(now.getTime() - PROVIDER_RETENTION_DAYS * DAY_MS);
+    const rows = await this.prisma.identityVerification.findMany({
+      where: {
+        providerDeletedAt: null,
+        provider: this.provider.name,
+        OR: [
+          { professionalProfile: { OR: [{ deletedAt: { not: null } }, { user: { deletedAt: { not: null } } }] } },
+          { status: { in: ["APPROVED", "DECLINED"] }, OR: [{ decidedAt: { lte: before } }, { decidedAt: null, updatedAt: { lte: before } }] },
+          { status: "EXPIRED", updatedAt: { lte: before } },
+          // Iniziata e mai finita: dopo il doppio del tempo nessuno la riprende.
+          { status: { in: ["STARTED", "PROCESSING"] }, updatedAt: { lte: new Date(before.getTime() - PROVIDER_RETENTION_DAYS * DAY_MS) } },
+        ],
+      },
+      orderBy: { createdAt: "asc" },
+      take: PROVIDER_DELETE_PER_RUN,
+      select: { id: true, providerSessionId: true, professionalProfile: { select: { deletedAt: true, user: { select: { deletedAt: true } } } } },
+    });
+    let deleted = 0;
+    for (const row of rows) {
+      const closed = !!row.professionalProfile.deletedAt || !!row.professionalProfile.user.deletedAt;
+      try {
+        // In attesa del servizio: la sessione da Didit non è mai nata.
+        if (!row.providerSessionId.startsWith("standby-")) await this.provider.deleteSession(row.providerSessionId, closed);
+      } catch (error) {
+        this.logger.warn(`Verifica ${row.id} non cancellata dal fornitore: ${String(error)}`);
+        // Il fornitore non risponde: inutile insistere con le altre.
+        break;
+      }
+      await this.prisma.identityVerification.update({ where: { id: row.id }, data: { providerDeletedAt: now } });
+      deleted += 1;
+    }
+    return deleted;
   }
 
   /** Promemoria a chi non ha ancora fatto la verifica (§256): notifica ed email, al massimo due. */

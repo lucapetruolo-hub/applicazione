@@ -24,6 +24,7 @@ import { formatResponseTime, respondsRightAway } from "@/lib/responseTime";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { rememberPersonalLink } from "@/lib/personalLink";
 import { countPriceToolProfile, countProfileView, isCountingDisabled } from "@/lib/siteCounts";
+import { ReviewsHowItWorks } from "@/components/ReviewsHowItWorks";
 import styles from "./ProfessionalDetailContent.module.css";
 
 // Colonne fisse Oggi + 3 giorni (stessa griglia della mini-agenda di ricerca,
@@ -1057,6 +1058,7 @@ export function ProfessionalDetailContent({
             </div>
             {professional.rating !== null ? <Rating value={professional.rating} count={professional.reviewCount} /> : null}
           </div>
+          {professional.reviews.length > 0 ? <ReviewsHowItWorks /> : null}
           {professional.reviews.length === 0 ? (
             <EmptyState icon="star" title="Nessuna recensione ancora" description="Le recensioni arrivano solo da lavori fatti tramite il sito." />
           ) : (
