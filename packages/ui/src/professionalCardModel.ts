@@ -59,6 +59,13 @@ export type ProfessionalCardAvailabilityDay = {
 
 export const AGENDA_VISIBLE_DAYS = 4;
 /**
+ * Sotto i prezzi delle prestazioni (scheda e profilo): sono prezzi indicativi,
+ * quello che conta è il preventivo (ispezione del 2/12/2026, prezzi chiari al
+ * consumatore, docs/changelog/2026-12-02-recesso-54-bis.md).
+ */
+export const SERVICE_PRICE_NOTE = "Prezzi indicativi: il prezzo finale è quello del preventivo.";
+
+/**
  * Sul telefono (fino a 660px) 3 giorni: con gli orari a 14px le fasce andavano
  * su due righe e la scheda diventava alta (Luca, 08/11/2026,
  * docs/changelog/2026-11-08-prova-persone-simulate.md).

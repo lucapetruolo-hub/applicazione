@@ -1735,11 +1735,11 @@ const BUILDERS: Record<string, Builder> = {
   // Richiesta di recesso da approvare (docs/changelog/2026-11-26-recesso-abbonamento.md).
   ADMIN_SUBSCRIPTION_WITHDRAWAL: (payload) => ({
     kind: "notification",
-    subject: "Richiesta di recesso dall'abbonamento",
-    title: "Recesso da approvare",
+    subject: payload.refundBy ? "Rimborso di un recesso da approvare" : "Recesso dall'abbonamento",
+    title: "Rimborso del recesso da approvare",
     paragraphs: [
-      `${str(payload.businessName) ?? "Un professionista"} ha chiesto il recesso dall'abbonamento entro 14 giorni.`,
-      typeof payload.refundEurCents === "number" ? `Rimborso calcolato: **${formatEur(payload.refundEurCents)}**. Approvalo o rifiutalo in Pagamenti.` : "Approvalo o rifiutalo in Pagamenti.",
+      `${str(payload.businessName) ?? "Un professionista"} ha receduto dall'abbonamento entro 14 giorni: l'abbonamento è già chiuso.`,
+      `${typeof payload.refundEurCents === "number" ? `Rimborso calcolato: **${formatEur(payload.refundEurCents)}**. ` : ""}Approva il rimborso in Pagamenti${str(payload.refundBy) ? ` entro il ${formatLongDate(String(payload.refundBy))}` : ""}: la legge dà 14 giorni dal recesso.`,
     ],
     cta: { label: "Apri Pagamenti", url: `${frontendUrl()}/admin/pagamenti` },
   }),
@@ -2950,27 +2950,34 @@ const BUILDERS: Record<string, Builder> = {
     };
   },
   // Recesso entro 14 giorni (docs/changelog/2026-11-26-recesso-abbonamento.md).
-  SUBSCRIPTION_WITHDRAWAL_RECEIVED: (payload, ctx) => ({
-    kind: "account",
-    subject: "Abbiamo ricevuto la tua richiesta di recesso",
-    greeting: ctx.name,
-    title: "Richiesta di recesso ricevuta",
-    paragraphs: [
-      `Abbiamo ricevuto la tua richiesta di recesso dall'abbonamento ${str(payload.tierLabel) ?? ""}. La guardiamo entro 2 giorni lavorativi e ti scriviamo.`.replace(/\s+/g, " "),
-      typeof payload.refundEurCents === "number" && payload.refundEurCents > 0
-        ? `Il rimborso previsto è di **${formatEur(payload.refundEurCents)}**, IVA compresa: quanto hai pagato meno la parte già usata.`
-        : "Hai già usato tutto il periodo pagato: l'abbonamento si chiude senza rimborso.",
-      "Fino alla nostra risposta l'abbonamento resta attivo.",
-    ],
-    cta: subscriptionPage(),
-  }),
+  // Ricevuta del recesso su supporto durevole (art. 54-bis, comma 6): contenuto, data e ora dell'invio.
+  SUBSCRIPTION_WITHDRAWAL_RECEIVED: (payload, ctx) => {
+    const sentAt = str(payload.sentAt);
+    const when = sentAt ? `il ${formatLongDate(sentAt)} alle ${new Date(sentAt).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })}` : "oggi";
+    const refundBy = str(payload.refundBy);
+    return {
+      kind: "account",
+      subject: "Recesso ricevuto: abbonamento chiuso",
+      greeting: ctx.name,
+      title: "Recesso ricevuto",
+      paragraphs: [
+        `Abbiamo ricevuto ${when} il tuo recesso dal contratto di abbonamento ${str(payload.tierLabel) ?? ""}. Il recesso vale da quel momento: l'abbonamento è chiuso e il tuo profilo non compare più nelle ricerche.`.replace(/\s+/g, " "),
+        ...(str(payload.reason) ? [`Motivo che hai scritto: ${str(payload.reason)}`] : []),
+        typeof payload.refundEurCents === "number" && payload.refundEurCents > 0
+          ? `Il rimborso previsto è di **${formatEur(payload.refundEurCents)}**, IVA compresa: quanto hai pagato meno la parte già usata. Arriva sulla carta usata per pagare${refundBy ? ` entro il ${formatLongDate(refundBy)}` : " entro 14 giorni"}.`
+          : "Hai già usato tutto il periodo pagato: non c'è nulla da rimborsare.",
+        "Tieni questa email come ricevuta del recesso. Puoi scegliere di nuovo un livello quando vuoi dalla pagina Abbonamento.",
+      ],
+      cta: subscriptionPage(),
+    };
+  },
   SUBSCRIPTION_WITHDRAWAL_DONE: (payload, ctx) => ({
     kind: "account",
-    subject: "Recesso fatto: abbonamento chiuso",
+    subject: "Rimborso del recesso approvato",
     greeting: ctx.name,
-    title: "Recesso fatto",
+    title: "Rimborso approvato",
     paragraphs: [
-      `Il recesso dall'abbonamento ${str(payload.tierLabel) ?? ""} è fatto: l'abbonamento è chiuso e il tuo profilo non compare più nelle ricerche.`.replace(/\s+/g, " "),
+      `Abbiamo chiuso il tuo recesso dall'abbonamento ${str(payload.tierLabel) ?? ""}: l'abbonamento è chiuso e il tuo profilo non compare nelle ricerche.`.replace(/\s+/g, " "),
       typeof payload.refundEurCents === "number" && payload.refundEurCents > 0
         ? `Ti rimborsiamo **${formatEur(payload.refundEurCents)}** sulla carta: arrivano in 5-10 giorni lavorativi. La nota di credito la trovi in Fatture e documenti.`
         : "Non c'è nulla da rimborsare: il periodo pagato era già stato usato.",
@@ -2978,6 +2985,8 @@ const BUILDERS: Record<string, Builder> = {
     ],
     cta: subscriptionPage(),
   }),
+  // Non parte più dal 2/12/2026: il recesso non si rifiuta (art. 54-bis,
+  // docs/changelog/2026-12-02-recesso-54-bis.md). Resta per gli avvisi già inviati.
   SUBSCRIPTION_WITHDRAWAL_REJECTED: (payload, ctx) => ({
     kind: "account",
     subject: "La tua richiesta di recesso non è stata accolta",

@@ -10,6 +10,7 @@ import { PriceLine } from "./PriceLine";
 import { brand, radiusDoc } from "./tokens";
 import { formatDistanceKm } from "./cardText";
 import {
+  SERVICE_PRICE_NOTE,
   AGENDA_VISIBLE_DAYS_PHONE,
   formatServicePrice,
   priceUnitLabel,
@@ -617,6 +618,9 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
                   <Icon name={showAllServices ? "chevron-up" : "chevron-down"} size={14} color={brand.cianografiaScuro} strokeWidth={2} />
                 </XStack>
               ) : null}
+              <Text fontSize={13} lineHeight="18px" color={brand.grafite70} paddingTop="1">
+                {SERVICE_PRICE_NOTE}
+              </Text>
             </YStack>
           ) : null}
         </YStack>

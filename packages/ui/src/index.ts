@@ -4,6 +4,7 @@ export { Button, BUTTON_HEIGHT } from "./Button";
 export { ButtonArrow } from "./ButtonArrow";
 export type { ButtonArrowProps } from "./ButtonArrow";
 export { ProfessionalCard, formatDistanceKm, priceUnitSuffix } from "./ProfessionalCard";
+export { SERVICE_PRICE_NOTE } from "./professionalCardModel";
 export { PriceLine } from "./PriceLine";
 export { CategoryCard } from "./CategoryCard";
 export { SearchBar } from "./SearchBar";
