@@ -35,7 +35,15 @@ overrides:
   # glob: GHSA-qxr8-q827-836c corretto dalla 14.0.6 (docs/changelog/2026-12-01-correzioni-security-review.md).
   "glob@>=9 <14.0.6": "14.0.6"
   "joi@>=17.1.1 <17.13.9": "^17.13.9"
-  "minimatch@>=10 <11.0.1": "^11.0.1"
+  # minimatch, node-forge, terser e ws: avvisi pubblicati il 01/12/2026 (GHSA-cf2h-pxjq-68xw,
+  # GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75, GHSA-w73w-hhm4-q25p, GHSA-6jpm-p5cq-9q44,
+  # GHSA-37g9-w4hg-h9qr), solo versioni di correzione (docs/changelog/2026-12-02-dati-didit-e-ia.md).
+  # node-forge 1.4.4 (9 giorni) e terser 5.51.3 (12 giorni) servono solo agli strumenti di Expo.
+  "minimatch@>=10 <11.0.8": "11.0.8"
+  "node-forge@<1.4.4": "1.4.4"
+  "terser@>=5 <5.51.3": "5.51.3"
+  "ws@>=7 <7.5.14": "7.5.14"
+  "ws@>=8 <8.23.0": "8.23.0"
   multer: "^2.3.0"
   "postcss@<8.5.23": "^8.5.31"
   proxy-addr: "^2.0.8"

@@ -53,3 +53,10 @@ l'account, da riaccettare con gli account della società.
 `apps/api/src/identity-verification/identity-verification.test.ts`
 (chiamata a Didit, 404 accettato, quali sessioni si cancellano, Didit fermo);
 typecheck di API e sito, lint del sito.
+
+**In più**: osv-scanner ha bloccato la PR per sei avvisi pubblicati il
+01/12/2026 su minimatch, node-forge, terser e ws (librerie che la PR non
+tocca). Aggiunte in `pnpm-workspace.yaml` solo le versioni di correzione
+(minimatch 11.0.8, node-forge 1.4.4, terser 5.51.3, ws 7.5.14 e 8.23.0):
+node-forge e terser hanno meno di due settimane, ma servono solo agli
+strumenti di Expo per l'app.
