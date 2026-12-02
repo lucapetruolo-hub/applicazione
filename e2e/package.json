@@ -12,9 +12,9 @@
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "1.64.1",
     "@professionisti/database": "workspace:*",
-    "@types/bcryptjs": "^2.4.6",
+    "@types/bcryptjs": "^3.0.0",
     "@types/node": "^22.20.1",
-    "bcryptjs": "^2.4.3",
+    "bcryptjs": "^3.0.3",
     "ical.js": "^2.2.1",
     "lighthouse": "^13.6.0",
     "typescript": "^5.9.3"
