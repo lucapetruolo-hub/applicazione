@@ -3275,6 +3275,21 @@ model PriceToolStepDay {
 // Uso di "Lavori cercati" (docs/changelog/2026-11-20-misure-lavori-cercati.md):
 // mappa, filtri, "Cerca in quest'area", "Vicino a me" e "Rispondi" per punto
 // di partenza. Solo l'azione e il giorno, mai chi è la persona.
+/// Contatori anonimi di "Tocca a te" del cliente: voce mostrata, toccata, fatta
+/// (docs/changelog/2026-12-02-tocca-a-te-piu-professionisti.md). Solo tipo e giorno.
+model ClientToDoUseDay {
+  /// CLIENT_TODO_KINDS in packages/shared.
+  kind  String
+  /// CLIENT_TODO_EVENTS in packages/shared.
+  event String
+  day   DateTime @db.Date
+  count Int      @default(0)
+
+  @@id([kind, event, day])
+  @@index([day])
+  @@map("client_todo_use_days")
+}
+
 model BoardUseDay {
   /// BOARD_USE_ACTIONS in packages/shared.
   action String

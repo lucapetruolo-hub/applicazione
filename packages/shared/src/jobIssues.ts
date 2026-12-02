@@ -472,6 +472,23 @@ export function jobIssueLateAllowed(b: JobIssueWindowInput, now: Date): boolean 
   return t >= b.scheduledAt.getTime() && t <= lastEvent + JOB_ISSUE_LATE_DAYS * DAY_MS;
 }
 
+/**
+ * Fino a quando il cliente può segnalare un problema chiedendo un rimborso
+ * (le stesse regole di `jobIssueTypesAllowed` per "Lavoro non andato bene"):
+ * 7 giorni dalla fine dell'appuntamento o da "Lavoro terminato" del
+ * professionista, se viene dopo. È anche il giorno della conferma d'ufficio
+ * quando il professionista ha già chiuso. Null se non serve più: segnalazione
+ * aperta, lavoro già confermato dal cliente o non in corso. Ora di parete come
+ * gli appuntamenti ("Tocca a te", docs/changelog/2026-12-02-tocca-a-te-piu-professionisti.md).
+ */
+export function jobIssueRefundDeadline(b: JobIssueWindowInput): Date | null {
+  if (b.hasIssue || b.clientConfirmedCompletedAt) return null;
+  if (b.status !== "CONFIRMED" && b.status !== "COMPLETED") return null;
+  const end = (b.scheduledEndAt ?? b.scheduledAt).getTime();
+  const lastEvent = Math.max(end, b.professionalCompletedAt?.getTime() ?? 0);
+  return new Date(lastEvent + BAD_WORK_REPORT_DAYS * DAY_MS);
+}
+
 /** Quali problemi il cliente può segnalare adesso su questo lavoro (vuoto = nessuno). */
 export function jobIssueTypesAllowed(b: JobIssueWindowInput, now: Date): JobIssueType[] {
   if (b.hasIssue) return [];

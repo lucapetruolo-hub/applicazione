@@ -57,6 +57,16 @@ describe("clientToDos", () => {
     assert.match(two, /^Il primo aspetta da 2 giorni\. Da 80,00 €/);
   });
 
+  it("Com'è andata?: la data entro cui chiedere un rimborso e la conseguenza", () => {
+    const past = { scheduledAt: "2026-11-30T09:00:00.000Z", scheduledEndAt: "2026-11-30T10:00:00.000Z", issueRefundDeadline: "2026-12-07T10:00:00.000Z" };
+    const text = (extra: Partial<ClientToDoBooking>) => clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { ...past, ...extra })]]), now: NOW })[0]!.text;
+    assert.match(text({}), /per un problema puoi chiedere un rimborso fino a lunedì 7 dicembre\.$/);
+    assert.match(text({ status: "COMPLETED" }), /Se non rispondi entro lunedì 7 dicembre il lavoro si considera confermato e non potrai più chiedere un rimborso\.$/);
+    // Data passata o assente: niente frase sulla scadenza.
+    assert.equal(text({ issueRefundDeadline: "2026-11-30T10:00:00.000Z" }), "Com'è andata? Se è tutto a posto conferma il lavoro.");
+    assert.equal(text({ issueRefundDeadline: null }), "Com'è andata? Se è tutto a posto conferma il lavoro.");
+  });
+
   it("Com'è andata?: Tutto bene, e C'è stato un problema solo se si può ancora segnalare", () => {
     const past = { scheduledAt: "2026-11-30T09:00:00.000Z", scheduledEndAt: "2026-11-30T10:00:00.000Z" };
     const [withIssue] = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { ...past, issueTypesAllowed: ["NOT_DONE_WELL"] })]]), now: NOW });

@@ -1,4 +1,7 @@
 import {
+  CLIENT_TODO_KINDS,
+  type ClientToDoEvent,
+  type ClientToDoKind,
   SITE_STATS_WINDOW_DAYS,
   GOOGLE_OPENING_TARGETS,
   GUIDE_GREEN_SHARE,
@@ -717,4 +720,10 @@ export function boardUncoveredAdvice(rows: { tradeLabel: string; provinceName: s
     todo: `Cerca professionisti qui: ${shown.join("; ")}${more > 0 ? `; e altri ${more}` : ""}.`,
     link: { label: "Richieste da seguire", href: "/admin/richieste-da-seguire" },
   };
+}
+
+/** "Tocca a te" del cliente: per tipo di voce quante mostrate, toccate e fatte (solo i tipi visti). */
+export function clientToDoUseRows(days: { kind: string; event: string; _sum: { count: number | null } }[]): AdminSiteStats["clientToDoUse"] {
+  const count = (kind: ClientToDoKind, event: ClientToDoEvent) => days.find((d) => d.kind === kind && d.event === event)?._sum.count ?? 0;
+  return CLIENT_TODO_KINDS.map((kind) => ({ kind, shown: count(kind, "MOSTRATA"), tapped: count(kind, "TOCCATA"), done: count(kind, "FATTA") })).filter((row) => row.shown + row.tapped + row.done > 0);
 }

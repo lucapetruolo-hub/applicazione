@@ -1,4 +1,4 @@
-import { appointmentMoment, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays } from "./appointmentTime";
+import { appointmentMoment, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays, wallClockNow } from "./appointmentTime";
 import type { JobIssueSummary } from "./jobIssues";
 import type { JobPaymentSummary } from "./onlinePayments";
 import type { BookingDateChange } from "./dashboard";
@@ -50,6 +50,8 @@ export type ClientToDoBooking = {
   payment: Pick<JobPaymentSummary, "method" | "stage" | "balanceDueEurCents" | "balanceAutoChargeAt" | "balanceDirect" | "depositEurCents"> | null;
   dateChange: Pick<BookingDateChange, "proposedBy" | "start" | "end"> | null;
   serviceMode?: "HOME" | "ONLINE" | null;
+  /** Ultimo giorno per segnalare un problema con rimborso (ora di parete), dall'API. */
+  issueRefundDeadline?: string | null;
   /** Segnalazioni ancora possibili: senza, "Com'è andata?" non offre "C'è stato un problema". */
   issueTypesAllowed?: readonly string[];
 };
@@ -64,18 +66,32 @@ export type ClientChatToDo = { guidedRequestId: string; professionalProfileId: s
  */
 export type ClientToDoAction = "open" | "complete" | "review" | "pay-balance" | "pay-deposit" | "chat";
 
-export type ClientToDoKind =
-  | "ISSUE"
-  | "DATE_CHANGE"
-  | "EARLY_DONE"
-  | "DEPOSIT"
-  | "BALANCE"
-  | "REOPEN"
-  | "QUOTES"
-  | "CONFIRM_DONE"
-  | "REVIEW"
-  | "REVIEW_UPDATE"
-  | "CHAT";
+/** Tipi di voce, dalla più urgente (anche l'ordine del riquadro). */
+export const CLIENT_TODO_KINDS = ["ISSUE", "DATE_CHANGE", "EARLY_DONE", "DEPOSIT", "BALANCE", "REOPEN", "QUOTES", "CONFIRM_DONE", "REVIEW", "REVIEW_UPDATE", "CHAT"] as const;
+export type ClientToDoKind = (typeof CLIENT_TODO_KINDS)[number];
+
+/** Nome di ogni tipo di voce per l'Admin (Andamento del sito, contatori di "Tocca a te"). */
+export const CLIENT_TODO_KIND_LABEL: Record<ClientToDoKind, string> = {
+  ISSUE: "Problema segnalato",
+  DATE_CHANGE: "Nuova data proposta",
+  EARLY_DONE: "Lavoro finito prima del giorno",
+  DEPOSIT: "Acconto da pagare",
+  BALANCE: "Saldo da pagare",
+  REOPEN: "Lavoro da riaprire",
+  QUOTES: "Preventivi arrivati",
+  CONFIRM_DONE: "Com'è andata? (lavoro da confermare)",
+  REVIEW: "Recensione",
+  REVIEW_UPDATE: "Recensione da correggere",
+  CHAT: "Messaggio senza risposta",
+};
+
+/**
+ * Contatori anonimi di "Tocca a te" (scelta di Luca del 2/12/2026): una voce
+ * mostrata, toccata, e fatta dopo averla toccata (non c'è più alla volta
+ * dopo). Solo tipo di voce e giorno, mai chi.
+ */
+export const CLIENT_TODO_EVENTS = ["MOSTRATA", "TOCCATA", "FATTA"] as const;
+export type ClientToDoEvent = (typeof CLIENT_TODO_EVENTS)[number];
 
 export type ClientToDo = {
   kind: ClientToDoKind;
@@ -95,7 +111,7 @@ export type ClientToDo = {
 };
 
 /** Dalla più urgente: un problema o una data da confermare prima di un preventivo da guardare. */
-const ORDER: ClientToDoKind[] = ["ISSUE", "DATE_CHANGE", "EARLY_DONE", "DEPOSIT", "BALANCE", "REOPEN", "QUOTES", "CONFIRM_DONE", "REVIEW", "REVIEW_UPDATE", "CHAT"];
+const ORDER: readonly ClientToDoKind[] = CLIENT_TODO_KINDS;
 
 const ROME_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" });
 
@@ -177,7 +193,17 @@ function bookingToDo(request: ClientToDoRequest, booking: ClientToDoBooking, now
 
   if (over && canConfirmDone) {
     // "Com'è andata?" con due risposte: la segnalazione si trova proprio quando serve.
-    const text = booking.status === "COMPLETED" ? "Ha segnato il lavoro come terminato. Com'è andata?" : "Com'è andata? Se è tutto a posto conferma il lavoro.";
+    // Con la data vera e la conseguenza, come Vinted e Amazon (scelta di Luca del 2/12/2026).
+    const deadline = booking.issueRefundDeadline ? new Date(booking.issueRefundDeadline) : null;
+    const day = deadline && deadline.getTime() > wallClockNow(now).getTime() ? formatAppointmentDate(deadline, { weekday: "long", day: "numeric", month: "long" }) : null;
+    const text =
+      booking.status === "COMPLETED"
+        ? day
+          ? `Ha segnato il lavoro come terminato. Com'è andata? Se non rispondi entro ${day} il lavoro si considera confermato e non potrai più chiedere un rimborso.`
+          : "Ha segnato il lavoro come terminato. Com'è andata?"
+        : day
+          ? `Com'è andata? Se è tutto a posto conferma il lavoro; per un problema puoi chiedere un rimborso fino a ${day}.`
+          : "Com'è andata? Se è tutto a posto conferma il lavoro.";
     const problemLabel = (booking.issueTypesAllowed?.length ?? 0) > 0 ? "C'è stato un problema" : undefined;
     return { ...base, kind: "CONFIRM_DONE", tag: "Lavoro da confermare", tone: "plain", text, action: "complete", actionLabel: "Tutto bene", problemLabel };
   }

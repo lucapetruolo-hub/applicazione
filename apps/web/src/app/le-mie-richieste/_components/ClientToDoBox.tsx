@@ -1,17 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, Check, ChevronRight } from "lucide-react";
-import { clientToDoKey, type ClientToDo } from "@professionisti/shared";
+import { clientToDoKey, type ClientToDo, type ClientToDoKind } from "@professionisti/shared";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { apiClient } from "@/lib/apiClient";
+import { countClientToDo } from "@/lib/siteCounts";
 import { PAYMENT_PAGE_LABEL, startExternalRedirectProgress, stopProgress } from "@/lib/navigationProgress";
 
 /** Come "Ti stanno aspettando" in Oggi del professionista: da telefono le prime 3, dal computer 5. */
 const SHOWN_PHONE = 3;
 const SHOWN_COMPUTER = 5;
+
+/** Stessa soglia di `.today-item.is-phone-hidden` in globals.css. */
+const PHONE_QUERY = "(max-width: 759px)";
+/** Voci toccate in questa visita: quando spariscono dall'elenco contano come fatte. */
+const TAPPED_STORAGE = "tocca-a-te-toccate";
+
+function readTapped(): Record<string, ClientToDoKind> {
+  try {
+    const raw = window.sessionStorage.getItem(TAPPED_STORAGE);
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, ClientToDoKind>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeTapped(tapped: Record<string, ClientToDoKind>): void {
+  try {
+    window.sessionStorage.setItem(TAPPED_STORAGE, JSON.stringify(tapped));
+  } catch {
+    // Navigazione privata o spazio pieno: si perde solo il conteggio "fatta".
+  }
+}
 
 function moreText(hidden: number): string {
   return hidden === 1 ? "Mostra l'altra" : `Mostra le altre ${hidden}`;
@@ -56,9 +80,45 @@ export function ClientToDoBox({
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const shown = useRef(new Set<string>());
+
+  // Contatori anonimi (docs/changelog/2026-12-02-tocca-a-te-piu-professionisti.md):
+  // solo il tipo di voce, mai chi è il cliente. "Mostrata" una volta per voce
+  // finché la pagina resta aperta, e solo se la riga si vede davvero.
+  useEffect(() => {
+    const phone = window.matchMedia(PHONE_QUERY).matches;
+    const visible = expanded ? todos.length : phone ? SHOWN_PHONE : SHOWN_COMPUTER;
+    todos.slice(0, visible).forEach((todo) => {
+      const key = clientToDoKey(todo);
+      if (shown.current.has(key)) return;
+      shown.current.add(key);
+      countClientToDo(todo.kind, "MOSTRATA");
+    });
+    // "Fatta": una voce toccata in questa visita che non è più nell'elenco.
+    const tapped = readTapped();
+    const keys = new Set(todos.map(clientToDoKey));
+    const gone = Object.keys(tapped).filter((key) => !keys.has(key));
+    if (gone.length === 0) return;
+    gone.forEach((key) => {
+      countClientToDo(tapped[key]!, "FATTA");
+      delete tapped[key];
+    });
+    writeTapped(tapped);
+  }, [todos, expanded]);
+
+  function tap(todo: ClientToDo) {
+    countClientToDo(todo.kind, "TOCCATA");
+    writeTapped({ ...readTapped(), [clientToDoKey(todo)]: todo.kind });
+  }
+
+  function follow(todo: ClientToDo) {
+    tap(todo);
+    onNavigate();
+  }
 
   async function pay(todo: ClientToDo) {
     if (!todo.bookingId) return;
+    tap(todo);
     setError(null);
     setBusy(clientToDoKey(todo));
     startExternalRedirectProgress(PAYMENT_PAGE_LABEL);
@@ -75,6 +135,7 @@ export function ClientToDoBox({
   }
 
   async function dismiss(todo: ClientToDo) {
+    tap(todo);
     setError(null);
     setBusy(clientToDoKey(todo));
     try {
@@ -141,7 +202,7 @@ export function ClientToDoBox({
                 </button>
               ) : todo.action === "chat" ? (
                 <div className="today-appt">
-                  <Link href={clientToDoHref(todo)} className="today-row" onClick={onNavigate}>
+                  <Link href={clientToDoHref(todo)} className="today-row" onClick={() => follow(todo)}>
                     {main}
                     <span className="today-row-cta">{todo.actionLabel}</span>
                   </Link>
@@ -155,18 +216,18 @@ export function ClientToDoBox({
               ) : todo.problemLabel ? (
                 // "Com'è andata?": "Tutto bene" conferma il lavoro, sotto la strada per segnalare un problema.
                 <div className="today-appt">
-                  <Link href={clientToDoHref(todo)} className="today-row" onClick={onNavigate}>
+                  <Link href={clientToDoHref(todo)} className="today-row" onClick={() => follow(todo)}>
                     {main}
                     <span className="today-row-cta">{todo.actionLabel}</span>
                   </Link>
                   <div className="today-appt-actions">
-                    <Link href={clientToDoHref(todo, true)} className="today-quiet" onClick={onNavigate}>
+                    <Link href={clientToDoHref(todo, true)} className="today-quiet" onClick={() => follow(todo)}>
                       {todo.problemLabel}
                     </Link>
                   </div>
                 </div>
               ) : (
-                <Link href={clientToDoHref(todo)} className="today-row" onClick={onNavigate}>
+                <Link href={clientToDoHref(todo)} className="today-row" onClick={() => follow(todo)}>
                   {main}
                   <span className="today-row-cta">{todo.actionLabel}</span>
                 </Link>

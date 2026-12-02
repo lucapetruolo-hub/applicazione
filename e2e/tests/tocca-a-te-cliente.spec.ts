@@ -53,6 +53,14 @@ for (const [device, size] of [
     await prisma.conversationEvent.create({ data: { guidedRequestId: chat.request.id, professionalProfileId: proB.id, actor: "PROFESSIONAL", message: "Posso passare a vedere?", automatic: false } });
 
     const page = await pageAsClient(browser, client.id, size);
+    // Contatori anonimi: solo tipo di voce ed evento.
+    const counted: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().endsWith("/site/todo")) {
+        const body = req.postDataJSON() as { kind: string; event: string };
+        counted.push(`${body.kind}:${body.event}`);
+      }
+    });
     await page.goto("/le-mie-richieste");
     const todo = box(page);
     await expect(todo.getByRole("heading", { name: "Tocca a te" })).toBeVisible();
@@ -83,6 +91,7 @@ for (const [device, size] of [
     // "Non serve risposta": la chat esce da Tocca a te.
     await todo.getByRole("button", { name: "Non serve risposta" }).first().click();
     await expect(todo.getByLabel("4 da fare")).toBeVisible();
+    await expect.poll(() => counted).toEqual(expect.arrayContaining(["DATE_CHANGE:MOSTRATA", "CHAT:MOSTRATA", "CHAT:TOCCATA", "CHAT:FATTA"]));
 
     // "Com'è andata?": "Tutto bene" apre subito la conferma nella scheda.
     await todo.getByRole("link", { name: /Tutto bene/ }).click();

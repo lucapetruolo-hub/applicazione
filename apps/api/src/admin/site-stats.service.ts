@@ -44,7 +44,7 @@ import {
 import { aiLearningWeekly } from "../ai-learning/ai-learning-summary";
 import { PRISMA } from "../prisma/prisma.module";
 import { uncoveredBoardRequests } from "../request-board/board-coverage";
-import { boardUncoveredAdvice } from "./site-stats";
+import { boardUncoveredAdvice, clientToDoUseRows } from "./site-stats";
 import { NotificationsService } from "../notifications/notifications.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { identityVerificationRequired } from "../identity-verification/identity-provider-env";
@@ -88,6 +88,7 @@ const romeDay = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Eu
  * lancio l'attività (richieste, ricerche, visite, preventivi) conta solo da
  * quel giorno (§395); chi è iscritto resta contato da quando si è iscritto.
  */
+
 @Injectable()
 export class SiteStatsService {
   private readonly logger = new Logger(SiteStatsService.name);
@@ -117,7 +118,7 @@ export class SiteStatsService {
     const launchOn = from ? { createdAt: { gte: from } } : {};
     const proCounted: Prisma.ProfessionalProfileWhereInput = { deletedAt: null, user: { deletedAt: null, ...COUNTED_USER }, isDemo: false };
 
-    const [requestRows, searchDays, freeSearches, profileViews, stepDays, proRows, failureDays, terms, termDays, signups, churnDays, notes, serviceSearches, serviceRows, priceToolDays, faqDays, contactFaqRows] = await Promise.all([
+    const [requestRows, searchDays, freeSearches, profileViews, stepDays, proRows, failureDays, terms, termDays, signups, churnDays, notes, serviceSearches, serviceRows, priceToolDays, faqDays, contactFaqRows, clientToDoDays] = await Promise.all([
       this.prisma.guidedRequest.findMany({
         where: { createdAt: { gte: fromLaunch(weeksStart < windowStart ? weeksStart : windowStart) }, hiddenAt: null, ...notAdmin },
         select: {
@@ -160,6 +161,7 @@ export class SiteStatsService {
       this.prisma.priceToolStepDay.groupBy({ by: ["step"], where: { day: { gte: windowDay } }, _sum: { count: true } }),
       this.prisma.faqFeedbackDay.groupBy({ by: ["faqId"], where: { day: { gte: dayFromLaunch(dayStart(since90)) } }, _sum: { yes: true, no: true } }),
       this.prisma.contactFaqPick.findMany(),
+      this.prisma.clientToDoUseDay.groupBy({ by: ["kind", "event"], where: { day: { gte: windowDay } }, _sum: { count: true } }),
     ]);
 
     const requests: SiteRequestRow[] = requestRows.map((r) => {
@@ -482,6 +484,7 @@ export class SiteStatsService {
       signupSources,
       churnReasons,
       faqFeedback,
+      clientToDoUse: clientToDoUseRows(clientToDoDays),
       contactFaq,
       notes: [...automaticNotes, ...notes.map((n) => ({ id: n.id, day: isoDay(n.day), text: n.text }))].sort((a, b) => a.day.localeCompare(b.day)),
       reconciliation,
