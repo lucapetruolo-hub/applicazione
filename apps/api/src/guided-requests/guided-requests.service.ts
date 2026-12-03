@@ -9,6 +9,7 @@ import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summar
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
 import { NOT_ACCEPTING_REQUESTS } from "../subscriptions/subscription-rules";
 import { calculateDistanceKm } from "../common/geo.util";
+import { workAreaMatch } from "../common/work-area";
 import { boardReplyProblem } from "../request-board/board-rules";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ProfessionalMetricsService } from "../professional-metrics/professional-metrics.service";
@@ -1546,11 +1547,9 @@ export class GuidedRequestsService {
     }
     const matched: MatchedCandidate[] = [];
     for (const profile of candidates) {
-      // Senza coordinate reali (0,0 placeholder) mai dentro un raggio.
-      if (profile.latitude === 0 && profile.longitude === 0) continue;
-      const radiusKm = isUrgent ? profile.urgentEngagementRadiusKm : profile.engagementRadiusKm;
-      const distanceKm = calculateDistanceKm(requestComune.lat, requestComune.lon, profile.latitude, profile.longitude);
-      if (distanceKm <= radiusKm) matched.push({ profile, distanceKm, radiusKm });
+      // Stessa regola della ricerca (workAreaMatch); senza coordinate mai dentro.
+      const match = workAreaMatch(profile, requestComune, isUrgent);
+      if (match?.covers) matched.push({ profile, distanceKm: match.distanceKm, radiusKm: match.radiusKm });
     }
     return matched;
   }
@@ -1616,9 +1615,7 @@ export class GuidedRequestsService {
 
       const requestComune = findComuneByName(request.city);
       if (!requestComune) continue;
-      const radiusKm = request.isUrgent ? profile.urgentEngagementRadiusKm : profile.engagementRadiusKm;
-      const distanceKm = calculateDistanceKm(requestComune.lat, requestComune.lon, profile.latitude, profile.longitude);
-      if (distanceKm > radiusKm) continue;
+      if (!workAreaMatch(profile, requestComune, request.isUrgent)?.covers) continue;
 
       await this.prisma.lead.create({
         data: {
@@ -1739,8 +1736,7 @@ export class GuidedRequestsService {
       if (request.serviceMode === "ONLINE" && !profile.remoteAvailable) continue;
       const requestComune = findComuneByName(request.city);
       if (!requestComune) continue;
-      const distanceKm = calculateDistanceKm(requestComune.lat, requestComune.lon, profile.latitude, profile.longitude);
-      if (distanceKm > profile.engagementRadiusKm) continue;
+      if (!workAreaMatch(profile, requestComune)?.covers) continue;
 
       const isFirstRecipient = (await this.prisma.lead.count({ where: { guidedRequestId: request.id } })) === 0;
       // Al primo che la riceve la richiesta prende il suo mestiere: quello della

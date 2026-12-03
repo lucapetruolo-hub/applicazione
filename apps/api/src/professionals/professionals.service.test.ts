@@ -321,8 +321,8 @@ describe("Metti in pausa (collaudo C-16)", () => {
 
 describe("getCategoryProfessionalCounts", () => {
   // Latina (41.47, 12.90), Roma (41.90, 12.50) a ~60 km, Milano lontanissima.
-  const LATINA = { latitude: 41.4676, longitude: 12.9037 };
-  const ROMA = { latitude: 41.9028, longitude: 12.4964 };
+  const LATINA = { latitude: 41.4676, longitude: 12.9037, engagementRadiusKm: 25 };
+  const ROMA = { latitude: 41.9028, longitude: 12.4964, engagementRadiusKm: 25 };
   function build(profiles: unknown[]) {
     const prisma = { professionalProfile: { findMany: vi.fn().mockResolvedValue(profiles) } };
     const service = new ProfessionalsService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
@@ -361,6 +361,14 @@ describe("getCategoryProfessionalCounts", () => {
     });
     // Nessuno vicino a Milano: si torna a tutta Italia.
     await expect(build(profiles).service.getCategoryProfessionalCounts("Milano")).resolves.toMatchObject({ scope: "ALL" });
+  });
+
+  it("conta la zona di lavoro di ognuno (docs/changelog/2026-12-02-zona-di-lavoro-nella-ricerca.md)", async () => {
+    // Latina-Aprilia circa 25 km: con 10 km di raggio non lavora ad Aprilia, con 30 sì.
+    const small = [{ ...LATINA, engagementRadiusKm: 10, category: { slug: "idraulico" }, extraCategories: [] }];
+    await expect(build(small).service.getCategoryProfessionalCounts("Aprilia")).resolves.toMatchObject({ scope: "ALL" });
+    const wide = [{ ...LATINA, engagementRadiusKm: 30, category: { slug: "idraulico" }, extraCategories: [] }];
+    await expect(build(wide).service.getCategoryProfessionalCounts("Aprilia")).resolves.toMatchObject({ scope: "CITY" });
   });
 
   it("dal lancio non conta gli account di prova, prima sì", async () => {
@@ -432,12 +440,18 @@ describe("ricerca a pagine e puntini della mappa (docs/changelog/2026-11-16-pagi
     const service = new ProfessionalsService({} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
     const inner = service as unknown as {
       rankedSearch: (params: { city?: string }) => Promise<Pro[]>;
+      rankedSearchWithArea: (params: { city?: string }) => Promise<{ rows: Pro[]; outsideArea: boolean }>;
       searchDetails: (rows: Pro[]) => Promise<Pro[]>;
       firstServiceNames: () => Promise<string[]>;
       sortsInDatabase: () => boolean;
       buildAvailabilityPreviews: (ids: string[], options: { days?: number; completeDays?: number }) => Promise<Map<string, { days: unknown[] }>>;
     };
     const ranked = vi.spyOn(inner, "rankedSearch").mockImplementation(async (params) => (params.city ? byCity : withoutCity).map((item) => ({ ...item })));
+    // "Nessuno lavora qui" nella prova: tutti oltre i 25 km di serie.
+    vi.spyOn(inner, "rankedSearchWithArea").mockImplementation(async (params) => {
+      const rows = await inner.rankedSearch(params);
+      return { rows, outsideArea: Boolean(params.city) && rows.length > 0 && rows.every((row) => typeof row.distanceKm === "number" && row.distanceKm > 25) };
+    });
     // Le schede intere solo per quelle della pagina (docs/changelog/2026-11-16-ricerca-leggera.md).
     vi.spyOn(inner, "firstServiceNames").mockResolvedValue([]);
     // Qui la ricerca nel codice; quella ordinata dal database ha le sue prove più sotto.
@@ -834,5 +848,32 @@ describe("distanza pubblica nella ricerca per luogo", () => {
     ]);
     expect(home.distanceById.get("casa")).toBe(roundedHome.distanceById.get("casa"));
     expect(office.distanceById.get("negozio")).not.toBe(home.distanceById.get("casa"));
+  });});
+
+// Lista e richieste con la stessa regola (docs/changelog/2026-12-02-zona-di-lavoro-nella-ricerca.md).
+describe("ricerca per luogo con la zona di lavoro del professionista", () => {
+  const latina = { latitude: 41.4676, longitude: 12.9037, publicOffice: false };
+  const scopeAt = (city: string, candidates: object[]) => {
+    const prisma = { professionalProfile: { findMany: vi.fn().mockResolvedValue(candidates) } };
+    const service = new ProfessionalsService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+    return (service as unknown as { searchScope: (p: { city: string }) => Promise<{ distanceById: Map<string, number>; outsideArea: boolean }> }).searchScope({ city });
+  };
+
+  it("lavora qui chi ha la zona che arriva, anche oltre 25 km", async () => {
+    // Latina-Aprilia circa 25 km.
+    const scope = await scopeAt("Aprilia", [{ id: "largo", ...latina, engagementRadiusKm: 30 }, { id: "stretto", ...latina, engagementRadiusKm: 10 }]);
+    expect(scope.outsideArea).toBe(false);
+    expect([...scope.distanceById.keys()]).toEqual(["largo"]);
+  });
+
+  it("chi abita vicino ma non lavora fin qui non è \"in zona\": resta solo come il più vicino", async () => {
+    const scope = await scopeAt("Aprilia", [{ id: "stretto", ...latina, engagementRadiusKm: 10 }]);
+    expect(scope.outsideArea).toBe(true);
+    expect([...scope.distanceById.keys()]).toEqual(["stretto"]);
+  });
+
+  it("a Roma nessuno di Latina lavora (circa 58 km): i più vicini, fuori zona", async () => {
+    const scope = await scopeAt("Roma", [{ id: "a", ...latina, engagementRadiusKm: 35 }]);
+    expect(scope.outsideArea).toBe(true);
   });
 });

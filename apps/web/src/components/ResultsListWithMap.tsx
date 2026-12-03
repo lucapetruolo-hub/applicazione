@@ -9,7 +9,6 @@ import {
   PROFILE_REQUEST_SOURCE_PARAM,
   PUBLIC_AGENDA_DAYS,
   RESULT_FILTER_PARAMS,
-  SEARCH_RADIUS_KM,
   activeResultFilterCount,
   agendaToPreviewDays,
   resultFilterEntries,
@@ -125,6 +124,9 @@ export type OtherResultsSection = { title: string; subtitle: string; professiona
 
 type AreaPage = { key: string; data: ProfessionalSearchPage };
 
+/** Nome di quartiere o frazione accettato in `?luogo=` (docs/changelog/2026-12-02-nomi-dei-comuni.md). */
+const PLACE_NAME = /^[\p{L}' .-]{2,40}$/u;
+
 export function ResultsListWithMap({
   page,
   search,
@@ -209,6 +211,9 @@ export function ResultsListWithMap({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  // Solo un nome di luogo vero (lettere, spazi, apostrofi): il testo arriva dall'indirizzo della pagina.
+  const placeParam = searchParams.get("luogo")?.trim() ?? "";
+  const placeName = PLACE_NAME.test(placeParam) ? placeParam : null;
   // Con "Scegli" il profilo sa di arrivare da qui: mostra "Torna ai risultati"
   // e lo stesso "Scegli" (docs/changelog/2026-11-03-scelti-restano.md).
   const fromChoice: Record<string, string> = selection ? { [CHOICE_PROFILE_PARAM]: "1" } : {};
@@ -1115,12 +1120,21 @@ export function ResultsListWithMap({
           </XStack>
           )}
           {header}
+          {/* Quartiere o frazione scritti nel campo città (Ostia → Roma,
+              docs/changelog/2026-12-02-nomi-dei-comuni.md): si dice dove si cerca. */}
+          {placeName && city ? (
+            <YStack backgroundColor={brand.calce} borderWidth={1} borderColor={brand.filetto} borderRadius="4" padding="3">
+              <Text color={brand.grafite} fontSize={16}>
+                {`${placeName} è nel comune di ${city}: ti mostriamo chi lavora a ${city}.`}
+              </Text>
+            </YStack>
+          ) : null}
           {page.nearestOutsideKm !== null && !nearestInHeader ? (
             <YStack backgroundColor={brand.calce} borderWidth={1} borderColor={brand.filetto} borderRadius="4" padding="3">
               <Text color={brand.grafite} fontSize={16}>
                 {page.total > 1
-                  ? `Nessun professionista entro ${SEARCH_RADIUS_KM} km da ${city}: ti mostriamo i più vicini, il primo a circa ${page.nearestOutsideKm} km.`
-                  : `Nessun professionista entro ${SEARCH_RADIUS_KM} km da ${city}: ti mostriamo il più vicino, a circa ${page.nearestOutsideKm} km.`}
+                  ? `Per ora nessuno lavora fino a ${city}: ti mostriamo i più vicini, il primo a circa ${page.nearestOutsideKm} km.`
+                  : `Per ora nessuno lavora fino a ${city}: ti mostriamo il più vicino, a circa ${page.nearestOutsideKm} km.`}
               </Text>
             </YStack>
           ) : null}

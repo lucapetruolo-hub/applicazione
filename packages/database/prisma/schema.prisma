@@ -4075,6 +4075,17 @@ model DailyBudgetUsage {
   @@map("daily_budget_usage")
 }
 
+// Quartieri e frazioni scritti nel campo città, con il comune trovato da
+// Google (docs/changelog/2026-12-02-nomi-dei-comuni.md): ogni nome si chiede
+// una volta sola. `comune` vuoto = nessun comune trovato.
+model PlaceLookup {
+  key       String   @id
+  comune    String?
+  createdAt DateTime @default(now())
+
+  @@map("place_lookups")
+}
+
 // Biglietti monouso per collegarsi al tempo reale (POST /realtime/ticket):
 // nel database perché il biglietto chiesto a una copia dell'API possa essere
 // usato su un'altra. Si tiene solo l'impronta del codice

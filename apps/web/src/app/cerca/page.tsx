@@ -17,7 +17,9 @@ import {
   type ProfessionalSearchResult,
   type ResultFilters,
 } from "@professionisti/shared";
+import { redirect } from "next/navigation";
 import { apiClient } from "../../lib/apiClient";
+import { queryWithout, searchCityFix } from "@/lib/searchPlace";
 import { SearchHeader } from "@/components/SearchHeader";
 
 import { shouldCountVisit } from "@/lib/serverCounting";
@@ -169,6 +171,15 @@ export default async function CercaPage(props: { searchParams: Promise<PageSearc
   // in una zona specifica, invece di scartarla del tutto — richiesta esplicita
   // dell'utente ("dai la possibilità di selezionare un luogo" anche online).
   const city = searchParams.citta;
+  // "Forli", "Roma (RM)", "Ostia": si cerca nel comune giusto, col suo nome
+  // (docs/changelog/2026-12-02-nomi-dei-comuni.md).
+  const cityFix = await searchCityFix(city);
+  if (cityFix) {
+    const query = queryWithout(searchParams, ["citta", "luogo"]);
+    query.set("citta", cityFix.comune);
+    if (cityFix.place) query.set("luogo", cityFix.place);
+    redirect(`/cerca?${query.toString()}`);
+  }
   // Voce di "Quanto costa in media" in homepage (docs/CHANGELOG.md §398).
   const service = searchParams.servizio?.trim() || undefined;
 

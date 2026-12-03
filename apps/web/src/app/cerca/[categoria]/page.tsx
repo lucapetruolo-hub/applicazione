@@ -1,6 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { isProfessionalCategorySlug } from "@professionisti/shared";
+import { comuneSlug, isProfessionalCategorySlug } from "@professionisti/shared";
+import { queryWithout, searchCityFix } from "@/lib/searchPlace";
 import { CategoryResults, categoryMetadata, findCategory, type CategorySearchParams } from "./CategoryResults";
 
 type PageParams = { categoria: string };
@@ -32,6 +33,15 @@ export default async function CategoryPage(props: PageProps) {
   const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
   if (!isProfessionalCategorySlug(params.categoria)) {
     notFound();
+  }
+  // Un comune scritto in un altro modo o un quartiere ("Forli", "Ostia"): la
+  // pagina del comune (docs/changelog/2026-12-02-nomi-dei-comuni.md).
+  const cityFix = await searchCityFix(searchParams.citta);
+  const citySlug = cityFix ? comuneSlug(cityFix.comune) : undefined;
+  if (cityFix && citySlug) {
+    const query = queryWithout(searchParams, ["citta", "luogo"]);
+    if (cityFix.place) query.set("luogo", cityFix.place);
+    redirect(`/cerca/${params.categoria}/${citySlug}${query.size > 0 ? `?${query.toString()}` : ""}`);
   }
   return <CategoryResults category={findCategory(params.categoria)} city={searchParams.citta} searchParams={searchParams} />;
 }

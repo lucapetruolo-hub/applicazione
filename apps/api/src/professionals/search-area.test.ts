@@ -46,6 +46,15 @@ describe("selectSearchArea (ricerca per luogo con raggio)", () => {
     expect([...selectSearchArea(milano, [at("monza", monza), at("bergamo", bergamo)], 25, 200, "all").keys()]).toEqual(["monza"]);
   });
 
+  it("con la zona di lavoro decide chi lavora qui, non la distanza fissa", () => {
+    // Bergamo è a circa 42 km da Milano: fuori dai 25 km, ma "lavora qui" se la sua zona arriva.
+    const result = selectSearchArea(milano, [{ ...at("bergamo", bergamo), covers: true }, { ...at("monza", monza), covers: false }], 25);
+    expect([...result.keys()]).toEqual(["bergamo"]);
+    // Nessuno lavora qui: il più vicino, anche se abita a pochi km ma non ci lavora.
+    const nobody = selectSearchArea(milano, [{ ...at("monza", monza), covers: false }, { ...at("bergamo", bergamo), covers: false }], 25, 100);
+    expect([...nobody.keys()]).toEqual(["monza"]);
+  });
+
   it("ignora chi non ha coordinate", () => {
     expect(selectSearchArea(milano, [{ id: "x", latitude: 0, longitude: 0 }], 25).size).toBe(0);
   });
@@ -65,17 +74,24 @@ describe("coveredComuni (città con professionisti vicini, §383)", () => {
   const sabaudia = findComuneByName("Sabaudia")!;
 
   it("tiene i comuni entro il raggio, prima i più serviti", () => {
-    const names = coveredComuni(italianComuni(), [{ latitude: latina.lat, longitude: latina.lon }, { latitude: sabaudia.lat, longitude: sabaudia.lon }], 25).map((c) => c.name);
+    const names = coveredComuni(italianComuni(), [{ latitude: latina.lat, longitude: latina.lon, radiusKm: 25 }, { latitude: sabaudia.lat, longitude: sabaudia.lon, radiusKm: 25 }]).map((c) => c.name);
     expect(names).toContain("Latina");
     expect(names).toContain("Sabaudia");
     expect(names).not.toContain("Milano");
     // Latina è vicina a tutti e due, Sabaudia anche: entrambe prima di un comune servito da uno solo.
-    const served = coveredComuni(italianComuni(), [{ latitude: latina.lat, longitude: latina.lon }], 25).map((c) => c.name);
+    const served = coveredComuni(italianComuni(), [{ latitude: latina.lat, longitude: latina.lon, radiusKm: 25 }]).map((c) => c.name);
     expect(served.length).toBeLessThan(names.length);
   });
 
+  it("conta la zona di lavoro di ognuno, non 25 km fissi", () => {
+    const aprilia = findComuneByName("Aprilia")!;
+    // Latina-Aprilia circa 25 km: con 10 km di raggio Aprilia non è servita, con 30 sì.
+    expect(coveredComuni(italianComuni(), [{ latitude: latina.lat, longitude: latina.lon, radiusKm: 10 }]).map((c) => c.name)).not.toContain("Aprilia");
+    expect(coveredComuni(italianComuni(), [{ latitude: latina.lat, longitude: latina.lon, radiusKm: 30 }]).map((c) => c.name)).toContain(aprilia.name);
+  });
+
   it("senza posizione (0,0) nessun comune", () => {
-    expect(coveredComuni(italianComuni(), [{ latitude: 0, longitude: 0 }], 25)).toEqual([]);
+    expect(coveredComuni(italianComuni(), [{ latitude: 0, longitude: 0, radiusKm: 25 }])).toEqual([]);
   });
 });
 
