@@ -131,11 +131,9 @@ describe("OnlineMoneyService.handleStripeDispute", () => {
       where: { id: "jp-1" },
       data: expect.objectContaining({ stripeDisputeStatus: "lost", refundedEurCents: { increment: 8000 }, status: "PENDING" }),
     });
-    // Il tetto ai pagamenti online torna, anche se l'admin l'aveva tolto (docs/changelog/2026-10-28-tetto-pagamenti-online.md).
-    expect(prisma.professionalProfile.update).toHaveBeenCalledWith({
-      where: { id: "pro-1" },
-      data: { onlineLimitRemovedAt: null, onlineLimitLiftNotifiedAt: null },
-    });
+    // Il tetto ai pagamenti online non c'è più: nessun profilo da toccare
+    // (docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md).
+    expect(prisma.professionalProfile.update).not.toHaveBeenCalled();
 
     prisma.jobPayment.update.mockClear();
     prisma.jobPayment.findFirst.mockResolvedValue(paidJob({ stripeDisputeId: "dp_1", stripeDisputeStatus: "lost", refundedEurCents: 8000 }));

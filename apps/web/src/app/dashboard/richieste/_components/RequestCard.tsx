@@ -19,10 +19,8 @@ import {
   ONLINE_DEPOSIT_PERCENT,
   QUOTE_PAYMENT_OPTION_LABEL,
   jobPaymentChoices,
-  onlineLimitHint,
   onlineDepositTooLowProblem,
   depositPreviewLine,
-  onlineLimitProblem,
   paymentChoiceIsOnline,
   type JobPaymentChoice,
   buildWhatsAppLink,
@@ -50,7 +48,6 @@ import {
   isCancellationNoticeHours,
   type CancellationNoticeHours,
   type MySubscription,
-  type MyProfessionalProfile,
   wallClockToday,
   wallClockNow,
   appointmentStillAhead,
@@ -124,8 +121,6 @@ export function RequestCard({
   defaultCancellationNoticeHours,
   defaultLateCancelKeepsDeposit = false,
   stripeVerified = true,
-  onlineLimitEurCents = null,
-  onlineLimitProgress = null,
   identityVerificationNeeded = false,
   subscription = null,
   onSubscriptionChanged,
@@ -160,10 +155,6 @@ export function RequestCard({
   defaultLateCancelKeepsDeposit?: boolean;
   /** Verifica su Stripe completata: senza, l'acconto online non si può offrire (docs/CHANGELOG.md §241). */
   stripeVerified?: boolean;
-  /** Tetto a lavoro per i pagamenti online, null = nessuno (docs/changelog/2026-10-28-tetto-pagamenti-online.md). */
-  onlineLimitEurCents?: number | null;
-  /** Lavori pagati online e primo lavoro, per dire quanto manca a togliere il tetto. */
-  onlineLimitProgress?: MyProfessionalProfile["onlineLimitProgress"] | null;
   /** Documento e selfie ancora da fare: il primo preventivo è bloccato (docs/CHANGELOG.md §253). */
   identityVerificationNeeded?: boolean;
   /** Abbonamento: con i lavori esauriti un preventivo nuovo apre la finestra del livello superiore (docs/CHANGELOG.md §362). */
@@ -215,8 +206,6 @@ export function RequestCard({
       : priceRange && (priceRange.totalMinEurCents > 0 || priceRange.totalMaxEurCents > 0)
         ? formatEurRange(priceRange.totalMinEurCents, priceRange.totalMaxEurCents)
         : null;
-
-  const limitHint = onlineLimitHint({ limitEurCents: onlineLimitEurCents, cleanJobs: onlineLimitProgress?.cleanJobs ?? 0, firstCleanJobAt: onlineLimitProgress?.firstCleanJobAt ?? null });
 
   const [showQuoteForm, setShowQuoteForm] = useState(false);
   const startingItem: QuoteItemDraft = {
@@ -561,12 +550,7 @@ export function RequestCard({
       return { priceMinEurCents: cents(item.priceMin), priceMaxEurCents: cents(item.priceMax) };
     }),
   );
-  const liveOffered = paymentOptions.filter((choice) => !(repeatChosen && choice === "MIXED"));
   const liveDepositPercent = Number(depositPercentDraft.trim() || "x");
-  const liveLimitProblem =
-    onlinePayments && Number.isInteger(liveDepositPercent) && liveDepositPercent >= MIN_DEPOSIT_PERCENT && liveDepositPercent <= MAX_DEPOSIT_PERCENT
-      ? onlineLimitProblem({ paymentOptions: liveOffered, depositPercent: liveDepositPercent, totalMinEurCents: draftTotals.totalMinEurCents, totalMaxEurCents: draftTotals.totalMaxEurCents, limitEurCents: onlineLimitEurCents })
-      : null;
   const depositPreview = depositPreviewLine(draftTotals, liveDepositPercent, { perVisit: repeatChosen });
 
   function updateItem(index: number, field: "name" | "priceMin" | "priceMax", value: string) {
@@ -633,11 +617,9 @@ export function RequestCard({
     if (offered.some(paymentChoiceIsOnline) && (!Number.isInteger(depositPercent) || depositPercent < MIN_DEPOSIT_PERCENT || depositPercent > MAX_DEPOSIT_PERCENT)) {
       return setQuoteError(`L'acconto online va da ${MIN_DEPOSIT_PERCENT} a ${MAX_DEPOSIT_PERCENT}%, senza decimali.`);
     }
-    // Tetto ai pagamenti online: stesso controllo dell'API, detto prima di inviare.
+    // Acconto online troppo basso: stesso controllo dell'API, detto prima di inviare.
     if (offered.some(paymentChoiceIsOnline)) {
-      const { totalMinEurCents, totalMaxEurCents } = quotePriceTotals(parsed.map((item) => ({ priceMinEurCents: item.priceMinEurCents ?? null, priceMaxEurCents: item.priceMaxEurCents ?? null })));
-      const limitProblem = onlineLimitProblem({ paymentOptions: offered, depositPercent, totalMinEurCents, totalMaxEurCents, limitEurCents: onlineLimitEurCents });
-      if (limitProblem) return setQuoteError(limitProblem);
+      const { totalMinEurCents } = quotePriceTotals(parsed.map((item) => ({ priceMinEurCents: item.priceMinEurCents ?? null, priceMaxEurCents: item.priceMaxEurCents ?? null })));
       const lowProblem = onlineDepositTooLowProblem({ paymentOptions: offered, depositPercent, totalMinEurCents });
       if (lowProblem) return setQuoteError(lowProblem);
     }
@@ -2275,12 +2257,6 @@ export function RequestCard({
                         {depositPreview.text}
                       </Text>
                     ) : null}
-                    {/* Tetto dei pagamenti online detto mentre si scrive, non solo a Invia. */}
-                    {liveLimitProblem ? (
-                      <Text fontSize={14} fontWeight="600" color={brand.ottoneScuro} aria-live="polite">
-                        {liveLimitProblem}
-                      </Text>
-                    ) : null}
                     {/* Al 100% "acconto e saldo diretto" coincide con "tutto online": al cliente si mostra solo quello
                         (docs/changelog/2026-11-13-annullare-data-passata.md). */}
                     {paymentOptions.includes("MIXED") && Number(depositPercentDraft) >= 100 && draftTotals.totalMaxEurCents > 0 && draftTotals.totalMinEurCents >= draftTotals.totalMaxEurCents ? (
@@ -2292,12 +2268,6 @@ export function RequestCard({
                     {paymentOptions.some(paymentChoiceIsOnline) && Number(depositPercentDraft) >= 100 && draftTotals.totalMaxEurCents <= 0 ? (
                       <Text fontSize={13} color={brand.grafite70}>
                         Con una forbice di prezzo il cliente paga subito il minimo e il resto, se serve, a lavoro finito con la stessa carta.
-                      </Text>
-                    ) : null}
-                    {/* Con l'avviso del tetto in vista la riga grigia lo ripeterebbe. */}
-                    {paymentOptions.some(paymentChoiceIsOnline) && limitHint && !liveLimitProblem ? (
-                      <Text fontSize={13} color={brand.grafite70}>
-                        {limitHint}
                       </Text>
                     ) : null}
                   </>

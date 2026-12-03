@@ -31,7 +31,7 @@ import { assertPasswordWithoutEmail } from "./password-checks";
 import { loginDeviceHash, loginDeviceLabel, type LoginDeviceInfo } from "./login-device";
 import { emailFingerprint } from "../common/email-fingerprint";
 import { isEmailVerificationRequired } from "./verified-email.guard";
-import { professionalHeldEurCents } from "../job-payments/online-limit";
+import { professionalHeldEurCents } from "../job-payments/held-money";
 
 const BCRYPT_SALT_ROUNDS = 10;
 /** Validità del link di conferma email (docs/CHANGELOG.md §178). */

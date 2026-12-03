@@ -14,7 +14,6 @@ import {
   quoteChangeWhat,
   quotePaymentOffer,
   onlineDepositTooLowProblem,
-  onlineLimitProblem,
   quotePriceTotals,
   scheduleChangeAlternative,
   scheduleChangeBetween,
@@ -49,7 +48,6 @@ import { ProfessionalMetricsService } from "../professional-metrics/professional
 import { TimelineService } from "../timeline/timeline.service";
 import { quoteResendWindow } from "./quote-resend";
 import { onlinePaymentsEnabled } from "../job-payments/online-payments-enabled";
-import { professionalOnlineLimit } from "../job-payments/online-limit";
 import { stripeVerified } from "../professional-fiscal/public-visibility";
 import { identityVerificationNeeded } from "../identity-verification/identity-provider-env";
 import { countBookingsInSlot, countOverlapping, loadCommitments, lockProfessionalAgenda } from "../agenda/commitments";
@@ -228,15 +226,11 @@ export class QuotesService {
       throw new BadRequestException("Per offrire l'acconto online completa prima la verifica su Stripe in Fisco e pagamenti, scheda Pagamenti online.");
     }
 
-    // Tetto ai pagamenti online (decisione di Luca,
-    // docs/changelog/2026-10-28-tetto-pagamenti-online.md): solo la parte
-    // chiesta online, il diretto resta libero.
+    // Acconto online troppo basso. Il tetto di 2.000 € non c'è più
+    // (docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md).
     if (onlinePaymentsEnabled() && offer.paymentOptions.some(paymentChoiceIsOnline)) {
-      const { totalMinEurCents, totalMaxEurCents } = quotePriceTotals(input.items.map((item) => ({ priceMinEurCents: item.priceMinEurCents ?? null, priceMaxEurCents: item.priceMaxEurCents ?? null })));
-      const { limitEurCents } = await professionalOnlineLimit(this.prisma, professionalProfile.id);
-      const problem =
-        onlineLimitProblem({ paymentOptions: offer.paymentOptions, depositPercent: offer.depositPercent, totalMinEurCents, totalMaxEurCents, limitEurCents }) ??
-        onlineDepositTooLowProblem({ paymentOptions: offer.paymentOptions, depositPercent: offer.depositPercent, totalMinEurCents });
+      const { totalMinEurCents } = quotePriceTotals(input.items.map((item) => ({ priceMinEurCents: item.priceMinEurCents ?? null, priceMaxEurCents: item.priceMaxEurCents ?? null })));
+      const problem = onlineDepositTooLowProblem({ paymentOptions: offer.paymentOptions, depositPercent: offer.depositPercent, totalMinEurCents });
       if (problem) throw new BadRequestException(problem);
     }
 

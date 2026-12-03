@@ -166,7 +166,6 @@ export function notificationDeepLink(type: string, payload: unknown): string | n
     const guidedRequestId = getPayloadValue(payload, "guidedRequestId");
     return guidedRequestId ? `/dashboard/richieste?open=${guidedRequestId}` : "/dashboard/richieste";
   }
-  if (type === "ONLINE_LIMIT_LIFTED") return "/dashboard/richieste";
   // Pagamenti online dei lavori (§168).
   // Pagamenti online: la loro scheda (docs/changelog/2026-10-28-fisco-e-pagamenti-schede.md).
   if (type === "JOB_PAYOUT_ACCOUNT_NEEDED" || type === "JOB_PAYOUT_FAILED" || type === "PAYOUT_IBAN_MISMATCH" || type === "PAYOUT_IBAN_MATCHED") return "/dashboard/fiscale/pagamenti";

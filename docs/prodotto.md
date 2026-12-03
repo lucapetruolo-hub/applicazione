@@ -130,11 +130,12 @@ prezzi Stripe nelle variabili `STRIPE_PRICE_<LIVELLO>` e
   oppure **diretto** (nessun rimborso né decisione nostra: le segnalazioni
   restano tra le parti, il cliente può comunque recensire). Il pagamento
   diretto non paga commissione.
-  **Tetto online** (decisione di Luca, docs/changelog/2026-10-28-tetto-pagamenti-online.md):
-  al massimo 2.000 € a lavoro chiesti online finché il professionista non ha
-  10 lavori pagati online senza contestazioni e 120 giorni dal primo
-  (`packages/shared/src/onlineLimit.ts`); l'admin lo può togliere, una
-  contestazione persa lo rimette.
+  **Nessun tetto online** (decisione di Luca del 23/11/2026,
+  docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md): i conti Stripe
+  nuovi nascono con le perdite a carico di Stripe ("Managed Risk"), quindi il
+  tetto di 2.000 € a lavoro e di 3.000 € non sbloccati dei professionisti nuovi
+  (docs/changelog/2026-10-28-tetto-pagamenti-online.md) è stato tolto per
+  tutti. Non rimetterlo senza discuterne con Luca.
 - **Documenti contabili** (decisioni dell'utente del 27/10/2026,
   docs/CHANGELOG.md §378): una fattura al mese delle trattenute (serie `COM`,
   nota di credito se il mese è negativo) e una per ogni pagamento

@@ -5,10 +5,6 @@ import type { ReactNode } from "react";
 import {
   formatEurCents,
   ONLINE_APP_FEE_PERCENT,
-  ONLINE_HELD_LIMIT_EUR_CENTS,
-  ONLINE_LIMIT_EUR_CENTS,
-  ONLINE_LIMIT_FREE_JOBS,
-  ONLINE_LIMIT_FREE_MONTHS,
   onlineFeeExample,
   faqByIds,
 } from "@professionisti/shared";
@@ -178,12 +174,10 @@ export function PagamentiContent() {
             fattura delle trattenute. Il cliente non paga costi in più.
           </Point>
           <FeeExample />
-          {/* Il tetto dei professionisti nuovi, prima solo nei Termini (collaudo D-06). */}
-          <Point n={5} id="limite" title="Limite per i primi lavori">
-            All&apos;inizio online puoi chiedere al massimo {formatEurCents(ONLINE_LIMIT_EUR_CENTS)} a lavoro, e avere al massimo{" "}
-            {formatEurCents(ONLINE_HELD_LIMIT_EUR_CENTS)} bloccati in tutto. Il limite si toglie da solo dopo {ONLINE_LIMIT_FREE_JOBS} lavori
-            pagati online senza contestazioni e {ONLINE_LIMIT_FREE_MONTHS} mesi dal primo: è il tempo in cui un cliente può ancora
-            contestare il pagamento con la sua banca. Il pagamento diretto non ha limiti.
+          {/* Il limite per i primi lavori non c'è più (docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md). */}
+          <Point n={5} id="limite" title="Nessun limite di importo">
+            Online puoi chiedere qualsiasi importo, anche dai primi lavori, come con il pagamento diretto. Stripe controlla i
+            pagamenti e il tuo conto e, se serve, ti chiede direttamente qualche documento in più.
           </Point>
           <P>
             Per offrire l&apos;acconto online attiva i pagamenti in Fisco e pagamenti, nella tua area: Stripe ti chiede i dati e
