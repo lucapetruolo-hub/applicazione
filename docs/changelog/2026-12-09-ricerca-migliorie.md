@@ -53,3 +53,12 @@ Durante la PR la CI (osv-scanner) ha segnalato GHSA-3924-r96c-gp9w su minimatch
 CodeQL ha segnalato `.replace(/^-+|-+$/g, "")` in `baseSlug` (comuni.ts), ora
 raggiunto anche dal nome del quartiere: dopo `[^a-z0-9]+ → "-"` i trattini non
 sono mai di seguito, quindi basta `/^-|-$/g`, lineare. Stessi slug, test verdi.
+
+## Mappa che parte dal quartiere
+
+Richiesta di Luca (9/12, "si" alla miglioria proposta): cercando "Idraulico a
+Roma" con il luogo "Ostia", la mappa parte da Ostia e non dal centro di Roma.
+`GET /professionals/search-page` aggiunge `center` (il punto pubblico del
+quartiere, da `place_lookups`) solo quando lo conosce; le pagine `/cerca` e
+`/cerca/[categoria]` lo passano alla mappa con `mapStartCenter`, altrimenti
+resta il centro del comune.

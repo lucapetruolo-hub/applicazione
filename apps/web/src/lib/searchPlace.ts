@@ -36,3 +36,16 @@ export function placeParam(value: unknown): string | undefined {
   const text = typeof value === "string" ? value.trim() : "";
   return PLACE_NAME.test(text) ? text : undefined;
 }
+
+/**
+ * Centro di partenza della mappa: il quartiere cercato quando l'API lo
+ * conosce ("Ostia"), altrimenti il centro del comune
+ * (docs/changelog/2026-12-09-ricerca-migliorie.md).
+ */
+export function mapStartCenter(
+  center: { lat: number; lon: number } | undefined,
+  comune: { lat: number; lon: number } | undefined,
+): [number, number] | undefined {
+  if (center) return [center.lat, center.lon];
+  return comune ? [comune.lat, comune.lon] : undefined;
+}

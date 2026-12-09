@@ -55,6 +55,13 @@ export type ProfessionalSearchPage = {
   nearestOutsideKm: number | null;
   /** Numeri di tutti i trovati senza i filtri del pannello, per "in breve" e i link alle città. */
   facts: ResultsFacts;
+  /**
+   * Punto del quartiere cercato ("Ostia" in "Idraulico a Roma"), quando il
+   * sito lo conosce: la mappa parte da qui e non dal centro del comune
+   * (docs/changelog/2026-12-09-ricerca-migliorie.md). È il punto pubblico del
+   * luogo, mai l'indirizzo di qualcuno.
+   */
+  center?: { lat: number; lon: number };
 };
 
 /**

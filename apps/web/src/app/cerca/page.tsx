@@ -19,7 +19,7 @@ import {
 } from "@professionisti/shared";
 import { redirect } from "next/navigation";
 import { apiClient } from "../../lib/apiClient";
-import { placeParam, queryWithout, searchCityFix } from "@/lib/searchPlace";
+import { mapStartCenter, placeParam, queryWithout, searchCityFix } from "@/lib/searchPlace";
 import { SearchHeader } from "@/components/SearchHeader";
 
 import { shouldCountVisit } from "@/lib/serverCounting";
@@ -233,7 +233,7 @@ export default async function CercaPage(props: { searchParams: Promise<PageSearc
       <CercaContent
         key={`${isOnline}-${city ?? ""}-${searchParams.q ?? ""}-${service ?? ""}`}
         city={city}
-        cityCenter={comune ? [comune.lat, comune.lon] : undefined}
+        cityCenter={mapStartCenter(page.center, comune)}
         online={isOnline}
         q={searchParams.q}
         service={service}
@@ -333,7 +333,7 @@ async function ProblemResults({
       <CercaContent
         key={`${isOnline}-${city ?? ""}-${description}-${chosen ?? ""}-${searchParams.domanda ?? ""}`}
         city={city}
-        cityCenter={comune ? [comune.lat, comune.lon] : undefined}
+        cityCenter={mapStartCenter(page.center, comune)}
         online={isOnline}
         page={page}
         search={search}

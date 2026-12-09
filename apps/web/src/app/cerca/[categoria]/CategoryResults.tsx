@@ -19,7 +19,7 @@ import {
   PROVINCE_NAMES,
   provinceOfCity,
 } from "@professionisti/shared";
-import { placeParam } from "@/lib/searchPlace";
+import { mapStartCenter, placeParam } from "@/lib/searchPlace";
 import { apiClient } from "@/lib/apiClient";
 import { SITE_INDEXABLE } from "@/lib/siteIndexing";
 import { shouldCountVisit } from "@/lib/serverCounting";
@@ -284,7 +284,7 @@ export async function CategoryResults({
         key={`${category.slug}-${isOnline}-${city ?? ""}-${subTag ?? ""}`}
         category={category}
         city={city}
-        cityCenter={comune ? [comune.lat, comune.lon] : undefined}
+        cityCenter={mapStartCenter(page.center, comune)}
         online={isOnline}
         page={page}
         search={search}

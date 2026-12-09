@@ -157,14 +157,16 @@ export class ProfessionalsController {
   @Get("search-page")
   async searchPage(@Query() query: SearchQuery) {
     const bounds = parseBounds(query);
-    const page = await this.professionalsService.searchPage(await this.searchParams(query), {
+    const params = await this.searchParams(query);
+    const page = await this.professionalsService.searchPage(params, {
       page: parseResultsPage(query[RESULT_FILTER_PARAMS.page]),
       pageSize: RESULTS_PAGE_SIZE,
       filters: parseResultFilters((name) => query[name]),
       ...(bounds ? { bounds } : {}),
     });
     if (query.track === "1") this.recordSearch(query, page.total === 0 || page.nearestOutsideKm !== null, page.total);
-    return page;
+    // La mappa parte dal quartiere cercato, non dal centro del comune.
+    return "point" in params && params.point ? { ...page, center: params.point } : page;
   }
 
   /** Tutti i trovati come puntini leggeri per la mappa, con gli stessi filtri della pagina. */
