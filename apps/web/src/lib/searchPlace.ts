@@ -27,3 +27,25 @@ export function queryWithout(searchParams: Record<string, string | string[] | un
   }
   return query;
 }
+
+/** Nome di quartiere o frazione accettato in `?luogo=` (docs/changelog/2026-12-02-nomi-dei-comuni.md). */
+export const PLACE_NAME = /^[\p{L}' .-]{2,40}$/u;
+
+/** Il quartiere di `?luogo=`, solo se è un nome di luogo: la ricerca misura da lì (docs/changelog/2026-12-09-ricerca-migliorie.md). */
+export function placeParam(value: unknown): string | undefined {
+  const text = typeof value === "string" ? value.trim() : "";
+  return PLACE_NAME.test(text) ? text : undefined;
+}
+
+/**
+ * Centro di partenza della mappa: il quartiere cercato quando l'API lo
+ * conosce ("Ostia"), altrimenti il centro del comune
+ * (docs/changelog/2026-12-09-ricerca-migliorie.md).
+ */
+export function mapStartCenter(
+  center: { lat: number; lon: number } | undefined,
+  comune: { lat: number; lon: number } | undefined,
+): [number, number] | undefined {
+  if (center) return [center.lat, center.lon];
+  return comune ? [comune.lat, comune.lon] : undefined;
+}

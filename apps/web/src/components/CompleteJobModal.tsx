@@ -112,6 +112,8 @@ export function CompleteJobModal({
   paidOnline = false,
   days,
   onDayDone,
+  interrupt = false,
+  interruptRequestNote,
   onClose,
   onComplete,
   uploadPhoto,
@@ -131,6 +133,14 @@ export function CompleteJobModal({
   days?: { start: string; end: string | null };
   /** "No, solo per oggi": avvisa il cliente che si continua domani. */
   onDayDone?: () => Promise<void>;
+  /**
+   * "Interrompi il lavoro" di un lavoro su più giorni già cominciato
+   * (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md): niente
+   * domanda, si scrive quanto vale il lavoro fatto e il motivo è obbligatorio.
+   */
+  interrupt?: boolean;
+  /** Cosa ha scritto il cliente chiedendo di interrompere, se l'ha chiesto. */
+  interruptRequestNote?: string | null;
   onClose: () => void;
   onComplete: (input: CompleteBookingInput) => Promise<void>;
   /** Upload di una foto/video del lavoro terminato (richiesta esplicita dell'utente), restituisce l'URL. */
@@ -141,7 +151,7 @@ export function CompleteJobModal({
   const [today] = useState(() => wallClockToday().toISOString().slice(0, 10));
   const jobDay = days ? jobDayOf(days.start, days.end, today) : null;
   const midJob = jobDay && !jobDay.isLast ? jobDay : null;
-  const [step, setStep] = useState<"ask" | "form" | "dayDone">(midJob && onDayDone ? "ask" : "form");
+  const [step, setStep] = useState<"ask" | "form" | "dayDone">(midJob && onDayDone && !interrupt ? "ask" : "form");
   const [dayDoneBusy, setDayDoneBusy] = useState(false);
   const [dayDoneError, setDayDoneError] = useState<string | null>(null);
   const nextTime = days ? formatAppointmentTime(days.start) : null;
@@ -273,6 +283,8 @@ export function CompleteJobModal({
       )
     : null;
   const needsReason = Boolean(deviation?.needsReason);
+  // Interrotto: il motivo serve sempre, anche dentro il preventivo.
+  const reasonRequired = interrupt || needsReason;
 
   async function handleSubmit() {
     setError(null);
@@ -302,8 +314,12 @@ export function CompleteJobModal({
       fail("Aggiungi almeno una voce con il suo importo.", extraRows.length > 0 ? "complete-x-0-name" : null);
       return;
     }
+    if (interrupt && !changeReason.trim()) {
+      fail("Scrivi perché il lavoro si ferma: lo legge il cliente.", "complete-reason");
+      return;
+    }
     if (needsReason && !changeReason.trim()) {
-      fail("Spiega il motivo delle differenze rispetto al preventivo.", null);
+      fail("Spiega il motivo delle differenze rispetto al preventivo.", "complete-reason");
       return;
     }
     if (!declaration) return;
@@ -314,7 +330,8 @@ export function CompleteJobModal({
         items,
         photoUrls,
         note: note.trim() || undefined,
-        changeReason: needsReason ? changeReason.trim() : undefined,
+        changeReason: reasonRequired ? changeReason.trim() : undefined,
+        ...(interrupt ? { interrupted: true } : {}),
         declarationVersion: declaration.version,
       });
     } catch (err) {
@@ -367,7 +384,7 @@ export function CompleteJobModal({
       <YStack
         ref={dialogRef as never} role="dialog"
         aria-modal
-        aria-label={step === "ask" ? "Hai finito tutto il lavoro?" : step === "dayDone" ? "A domani" : "Segnala lavoro terminato"}
+        aria-label={step === "ask" ? "Hai finito tutto il lavoro?" : step === "dayDone" ? "A domani" : interrupt ? "Interrompi il lavoro" : "Segnala lavoro terminato"}
         width="100%"
         maxWidth={520}
         backgroundColor={brand.calce}
@@ -446,7 +463,7 @@ export function CompleteJobModal({
             (docs/changelog/2026-11-30-lavoro-terminato-chiaro.md). */}
         <YStack gap="1">
           <Text fontFamily="heading" fontWeight="800" fontSize="6" color={brand.grafite}>
-            Lavoro terminato
+            {interrupt ? "Interrompi il lavoro" : "Lavoro terminato"}
           </Text>
           {jobSummary ? (
             <Text fontSize={16} fontWeight="600" color={brand.grafite}>
@@ -454,11 +471,18 @@ export function CompleteJobModal({
             </Text>
           ) : null}
           <Text fontSize={16} color={brand.grafite70}>
-            Scrivi quanto ti paga il cliente per ogni voce. Dopo gli chiediamo una recensione.
+            {interrupt
+              ? "Scrivi quanto vale il lavoro fatto finora, voce per voce. Anche 0 se non è dovuto nulla."
+              : "Scrivi quanto ti paga il cliente per ogni voce. Dopo gli chiediamo una recensione."}
           </Text>
+          {interrupt && interruptRequestNote ? (
+            <Text fontSize={13} color={brand.grafite70} data-testid="complete-interrupt-note">
+              Il cliente ha scritto: «{interruptRequestNote}»
+            </Text>
+          ) : null}
           {freedDays ? (
             <Text fontSize={13} color={brand.grafite70} data-testid="complete-freed-days">
-              Il lavoro finisce oggi: {freedDays} si liberano in agenda.
+              {interrupt ? `Il lavoro si ferma oggi: ${freedDays} si liberano in agenda.` : `Il lavoro finisce oggi: ${freedDays} si liberano in agenda.`}
             </Text>
           ) : null}
         </YStack>
@@ -578,7 +602,32 @@ export function CompleteJobModal({
           </Text>
         </XStack>
 
-        {needsReason && deviation ? (
+        {interrupt ? (
+          <YStack gap="1">
+            <Text fontSize={16} fontWeight="700" color={brand.grafite}>
+              Perché il lavoro si ferma? *
+            </Text>
+            <Text fontSize={13} color={brand.grafite70}>
+              Lo legge il cliente, insieme all&apos;importo. Se ha pagato un acconto online, quello in più gli torna da solo.
+            </Text>
+            <textarea
+              id="complete-reason"
+              value={changeReason}
+              onChange={(e) => {
+                setChangeReason(e.target.value.slice(0, MAX_NOTE_LENGTH));
+                // Scritto il motivo, l'errore sotto non serve più.
+                if (invalidField === "complete-reason") {
+                  setError(null);
+                  setInvalidField(null);
+                }
+              }}
+              placeholder="Es. d'accordo con il cliente ci fermiamo dopo la prima stanza"
+              aria-label="Perché il lavoro si ferma"
+              aria-invalid={invalidField === "complete-reason" || undefined}
+              style={fieldStyle("complete-reason", textareaStyle)}
+            />
+          </YStack>
+        ) : needsReason && deviation ? (
           <YStack gap="1" padding="3" borderRadius="3" backgroundColor={brand.urgenzaVelo}>
             <Text fontSize={16} fontWeight="700" color={brand.grafite}>
               {completionDeviationText(deviation)}: spiega il motivo *
@@ -587,6 +636,7 @@ export function CompleteJobModal({
               Preventivo: {formatServicePriceRange(deviation.quoteMinEurCents, deviation.quoteMaxEurCents)}. Lo legge anche il cliente.
             </Text>
             <textarea
+              id="complete-reason"
               value={changeReason}
               onChange={(e) => setChangeReason(e.target.value.slice(0, MAX_NOTE_LENGTH))}
               placeholder="Es. il tubo era da sostituire per intero, non solo il raccordo"

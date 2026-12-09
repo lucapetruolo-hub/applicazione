@@ -88,7 +88,7 @@ function formatRomeTime(date: Date): string {
 }
 
 /** Notifiche che aggiungono o tolgono l'appuntamento dal calendario (docs/CHANGELOG.md §235). */
-const CALENDAR_NOTIFICATION_TYPES: Record<string, "add" | "cancel"> = {
+const CALENDAR_NOTIFICATION_TYPES: Record<string, "add" | "cancel" | "update"> = {
   QUOTE_ACCEPTED: "add",
   BOOKING_CONFIRMED: "add",
   // Il professionista conferma la data proposta dal cliente: nasce il lavoro (§346).
@@ -99,6 +99,11 @@ const CALENDAR_NOTIFICATION_TYPES: Record<string, "add" | "cancel"> = {
   BOOKING_REOPENED_BY_PROFESSIONAL: "add",
   BOOKING_CANCELED_BY_PROFESSIONAL: "cancel",
   BOOKING_CANCELED_BY_CLIENT: "cancel",
+  // Lavoro su più giorni allungato: il cliente riceve l'evento con la fine nuova
+  // (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+  JOB_DATES_UPDATED: "add",
+  // Finito prima dell'ultimo giorno: l'evento si accorcia ai giorni fatti.
+  JOB_COMPLETED: "update",
 };
 
 @Injectable()
@@ -396,6 +401,8 @@ export class NotificationsService {
     const role = booking.clientId === userId ? "client" : booking.professionalProfile.userId === userId ? "professional" : null;
     if (!role) return null;
     if (action === "add" && booking.status !== "CONFIRMED" && booking.status !== "PENDING") return null;
+    // "update": solo un lavoro su più giorni chiuso prima, con i giorni liberati.
+    if (action === "update" && (booking.status !== "COMPLETED" || typeof payload.freedDays !== "string")) return null;
     return bookingCalendar(booking, role, { canceled: action === "cancel" });
   }
 

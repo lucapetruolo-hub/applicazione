@@ -66,20 +66,20 @@ function invoice(file: string, base: Omit<PlatformInvoiceView, "issuer" | "recip
 
 // Ottobre 2026: tre pagamenti online (7% + IVA ciascuno, arrotondato al centesimo sul lordo).
 const octoberLines: PlatformInvoiceLine[] = [
-  { description: "Trattenuta sull'acconto", detail: "su 40,00 € pagati online il 05/10/2026", group: "Lavoro L-7B21E0 del 12/10/2026 (Idraulico, perdita sotto il lavello)", taxableEurCents: 280 },
-  { description: "Trattenuta sul saldo", detail: "su 160,00 € pagati online il 09/10/2026", group: "Lavoro L-7B21E0 del 12/10/2026 (Idraulico, perdita sotto il lavello)", taxableEurCents: 1120 },
-  { description: "Trattenuta sul pagamento", detail: "su 300,00 € pagati online il 21/10/2026", group: "Lavoro L-C4D9F3 del 22/10/2026 (Idraulico, sostituzione rubinetti)", taxableEurCents: 2100 },
+  { description: "Trattenuta sull'acconto", detail: "su 40,00 € pagati online il 05/10/2026", group: "Lavoro L-7B21E0, appuntamento del 12/10/2026 (Idraulico, perdita sotto il lavello)", taxableEurCents: 280 },
+  { description: "Trattenuta sul saldo", detail: "su 160,00 € pagati online il 09/10/2026", group: "Lavoro L-7B21E0, appuntamento del 12/10/2026 (Idraulico, perdita sotto il lavello)", taxableEurCents: 1120 },
+  { description: "Trattenuta sul pagamento", detail: "su 300,00 € pagati online il 21/10/2026", group: "Lavoro L-C4D9F3, appuntamento del 22/10/2026 (Idraulico, sostituzione rubinetti)", taxableEurCents: 2100 },
 ];
 
 const invoices: Invoice[] = [
   invoice(
     "01-fattura-trattenute-del-mese-COM",
-    { number: "COM/2026/0001", source: "JOB_FEES", creditNote: false, periodMonth: "2026-10", issuedAt: "2026-10-31T12:00:00Z", totalEurCents: 342 + 1366 + 2562, lines: octoberLines, relatedNumber: null, vatRecoverable: true, onlinePaidEurCents: 50000 },
+    { number: "COM/2026/0001", source: "JOB_FEES", creditNote: false, periodMonth: "2026-10", issuedAt: "2026-10-31T12:00:00Z", totalEurCents: 342 + 1366 + 2562, lines: octoberLines, relatedNumber: null, vatRecoverable: true, onlinePaidEurCents: 50000, feePercent: 7 },
     { xmlType: "TD24", payment: "MP22", related: null, causale: ["Trattenute del servizio sui pagamenti online di ottobre 2026, già trattenute dalle somme incassate."] },
   ),
   invoice(
     "02-nota-di-credito-trattenute-COM",
-    { number: "COM/2026/0002", source: "JOB_FEES", creditNote: true, periodMonth: "2026-11", issuedAt: "2026-11-30T12:00:00Z", totalEurCents: 342, lines: [{ description: "Trattenuta restituita: acconto rimborsato al cliente", detail: "il 12/11/2026", group: "Lavoro L-7B21E0 del 12/10/2026 (Idraulico, perdita sotto il lavello)", taxableEurCents: 280 }], relatedNumber: "COM/2026/0001", vatRecoverable: true, onlinePaidEurCents: 0 },
+    { number: "COM/2026/0002", source: "JOB_FEES", creditNote: true, periodMonth: "2026-11", issuedAt: "2026-11-30T12:00:00Z", totalEurCents: 342, lines: [{ description: "Trattenuta restituita: acconto rimborsato al cliente", detail: "il 12/11/2026", group: "Lavoro L-7B21E0, appuntamento del 12/10/2026 (Idraulico, perdita sotto il lavello)", taxableEurCents: 280 }], relatedNumber: "COM/2026/0001", vatRecoverable: true, onlinePaidEurCents: 0 },
     { xmlType: "TD04", payment: "MP22", related: { number: "COM/2026/0001", date: "2026-10-31" }, causale: ["Nota di credito: trattenuta restituita per un rimborso al cliente."] },
   ),
   invoice(

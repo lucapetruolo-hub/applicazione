@@ -757,6 +757,12 @@ export const completeBookingSchema = z.object({
   /** Motivo di voci aggiunte o totale fuori dal preventivo: obbligatorio in quel caso (`completionDeviation`). */
   changeReason: z.string().trim().max(1000).optional(),
   /**
+   * "Interrompi il lavoro" di un lavoro su più giorni già cominciato
+   * (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md): l'importo
+   * vale per il lavoro fatto finora e il motivo è obbligatorio.
+   */
+  interrupted: z.boolean().optional(),
+  /**
    * Versione della dichiarazione sull'importo accettata con la spunta
    * (`completionDeclaration` in dac7.ts, docs/CHANGELOG.md §246): il server
    * la confronta con quella del tipo fiscale del professionista.
@@ -764,6 +770,12 @@ export const completeBookingSchema = z.object({
   declarationVersion: z.string({ error: (issue) => (issue.input === undefined ? "Conferma la dichiarazione sull'importo." : undefined) }).trim().min(1, "Conferma la dichiarazione sull'importo.").max(60),
 });
 export type CompleteBookingInput = z.infer<typeof completeBookingSchema>;
+
+/** Il cliente chiede di interrompere un lavoro su più giorni, con una riga facoltativa per il professionista. */
+export const interruptRequestSchema = z.object({
+  note: z.string().trim().max(500).optional(),
+});
+export type InterruptRequestInput = z.infer<typeof interruptRequestSchema>;
 
 /**
  * Il cliente conferma dal proprio lato che il lavoro è davvero terminato

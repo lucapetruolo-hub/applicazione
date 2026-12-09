@@ -12,8 +12,8 @@ type Item = { key: string; title: string; subtitle?: string; href: string; group
 
 /**
  * Ricerca globale del pannello (⌘K / Ctrl+K, docs/CHANGELOG.md §145), come
- * in Linear o Stripe: sezioni del pannello, utenti (email, nome, attività)
- * e segnalazioni (motivo), navigabili con frecce e Invio.
+ * in Linear o Stripe: sezioni del pannello, utenti (email, nome, attività),
+ * lavori (codice L-XXXXXX) e segnalazioni (motivo), navigabili con frecce e Invio.
  */
 export function AdminCommandPalette({
   open,
@@ -84,7 +84,15 @@ export function AdminCommandPalette({
           group: "Segnalazioni",
         }))
       : [];
-    return [...pages, ...users, ...reports];
+    // Codice lavoro di estratto e fatture (L-XXXXXX): si apre coi suoi documenti.
+    const jobs = (results?.jobs ?? []).map((j) => ({
+      key: `job-${j.bookingId}`,
+      title: `Lavoro ${j.code}`,
+      subtitle: [j.category, j.client, j.professional, new Date(j.scheduledAt).toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "numeric", month: "short", year: "numeric" })].filter(Boolean).join(" · "),
+      href: `/admin/documenti-clienti?lavoro=${j.bookingId}`,
+      group: "Lavori",
+    }));
+    return [...pages, ...jobs, ...users, ...reports];
   }, [q, results, adminRoles]);
 
   // Elenco cambiato: si riparte dalla prima voce.
@@ -113,7 +121,7 @@ export function AdminCommandPalette({
           className="admin-palette-input"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Cerca utenti, segnalazioni, sezioni…"
+          placeholder="Cerca utenti, codice lavoro, segnalazioni, sezioni…"
           onKeyDown={(e) => {
             if (e.key === "Escape") onClose();
             if (e.key === "ArrowDown") {
@@ -129,7 +137,7 @@ export function AdminCommandPalette({
         />
         <div className="admin-palette-list" role="listbox">
           {items.length === 0 ? (
-            <div className="admin-palette-empty">{q.trim().length < 2 ? "Scrivi almeno 2 lettere per cercare utenti e segnalazioni." : "Nessun risultato."}</div>
+            <div className="admin-palette-empty">{q.trim().length < 2 ? "Scrivi almeno 2 lettere per cercare utenti, lavori (L-XXXXXX) e segnalazioni." : "Nessun risultato."}</div>
           ) : (
             items.map((item, index) => (
               <div key={item.key}>
