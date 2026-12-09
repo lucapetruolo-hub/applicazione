@@ -31,7 +31,7 @@ const MOMENT_TEXT: Partial<Record<AppointmentMoment["kind"], string>> = {
 /** Foglietto del calendario, data e fascia oraria in grande, quanto manca. */
 export function AppointmentWhen({ booking, moment }: { booking: ClientBooking; moment: AppointmentMoment | null }) {
   // Lavoro su più giorni (docs/CHANGELOG.md §310): "Dal 4 al 6 novembre · ogni giorno 08:00–17:00".
-  const jobDays = formatJobDays(booking.scheduledAt, booking.scheduledEndAt);
+  const jobDays = formatJobDays(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays);
   const time = formatAppointmentTimeRange(booking.scheduledAt, booking.scheduledEndAt);
   const title = jobDays
     ? `${jobDays.charAt(0).toUpperCase()}${jobDays.slice(1)}`

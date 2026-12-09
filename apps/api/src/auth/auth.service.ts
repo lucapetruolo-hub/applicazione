@@ -31,7 +31,7 @@ import { assertPasswordWithoutEmail } from "./password-checks";
 import { loginDeviceHash, loginDeviceLabel, type LoginDeviceInfo } from "./login-device";
 import { emailFingerprint } from "../common/email-fingerprint";
 import { isEmailVerificationRequired } from "./verified-email.guard";
-import { professionalHeldEurCents } from "../job-payments/online-limit";
+import { professionalHeldEurCents } from "../job-payments/held-money";
 
 const GOOGLE_EXPIRED_MESSAGE = "Accesso con Google scaduto. Riprova.";
 

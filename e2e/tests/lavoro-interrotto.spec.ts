@@ -85,7 +85,25 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     expect(closed.scheduledEndAt?.toISOString()).toBe(wallDay(0, "23:59").toISOString());
     const completed = await prisma.notification.findFirstOrThrow({ where: { userId: client.id, type: "JOB_COMPLETED" } });
     expect(completed.payload).toMatchObject({ interrupted: true, freedDays: expect.stringContaining("giorni") });
+    // Anche il professionista legge "Interrotto", in Agenda e in Richieste.
+    await page.goto(`/dashboard/agenda?booking=${booking.id}`);
+    await expect(page.getByRole("dialog", { name: /^Appuntamento con/ }).getByText("Interrotto", { exact: true })).toBeVisible();
+    await page.waitForTimeout(600); // finestre e schede finiscono di comparire
+    await page.screenshot({ path: `test-results/interrompi-pro-agenda-${device}.png` });
+    await page.goto("/dashboard/richieste");
+    await expect(page.getByText("Interrotto", { exact: true }).first()).toBeVisible();
     await page.context().close();
+
+    // La scheda chiusa dice "Interrotto", non "Terminato" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+    await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
+    await expect(clientPage.getByText("Interrotto", { exact: true }).first()).toBeVisible();
+    await expect(clientPage.getByText("Terminato", { exact: true })).toHaveCount(0);
+    // Il riquadro per confermare dice che è stato interrotto.
+    await expect(clientPage.getByText("Lavoro interrotto", { exact: true })).toBeVisible();
+    await expect(clientPage.getByRole("button", { name: "Conferma", exact: true })).toBeVisible();
+    await clientPage.getByText("Interrotto", { exact: true }).first().scrollIntoViewIfNeeded();
+    await clientPage.waitForTimeout(600); // finestre e schede finiscono di comparire
+    await clientPage.screenshot({ path: `test-results/interrompi-cliente-scheda-chiusa-${device}.png` });
     await clientPage.context().close();
   });
 }

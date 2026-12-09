@@ -79,8 +79,8 @@ function parseEuroToCents(value: string): number | null {
 }
 
 /** Riga "Cliente · Mestiere · giorno" in cima alla finestra, uguale da Agenda e da Richieste. */
-export function completeJobSummary(clientName: string | null | undefined, jobName: string | null | undefined, scheduledAt: string, scheduledEndAt?: string | null, now: Date = new Date()): string {
-  const day = formatAppointmentDate(summaryDay(scheduledAt, scheduledEndAt, now), { weekday: "long", day: "numeric", month: "long" });
+export function completeJobSummary(clientName: string | null | undefined, jobName: string | null | undefined, scheduledAt: string, scheduledEndAt?: string | null, now: Date = new Date(), skipped?: string[]): string {
+  const day = formatAppointmentDate(summaryDay(scheduledAt, scheduledEndAt, now, skipped), { weekday: "long", day: "numeric", month: "long" });
   return [clientName || "Cliente", jobName, day].filter(Boolean).join(" · ");
 }
 
@@ -89,8 +89,8 @@ export function completeJobSummary(clientName: string | null | undefined, jobNam
  * di oggi (o l'ultimo, se si chiude dopo), non il primo
  * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
  */
-function summaryDay(scheduledAt: string, scheduledEndAt: string | null | undefined, now: Date): string {
-  const dates = multiDayDates(scheduledAt, scheduledEndAt);
+function summaryDay(scheduledAt: string, scheduledEndAt: string | null | undefined, now: Date, skipped?: string[]): string {
+  const dates = multiDayDates(scheduledAt, scheduledEndAt, skipped);
   if (dates.length < 2) return scheduledAt;
   const today = wallClockToday(now).toISOString().slice(0, 10);
   const day = dates.includes(today) ? today : today > dates.at(-1)! ? dates.at(-1)! : dates[0]!;
@@ -130,7 +130,7 @@ export function CompleteJobModal({
    * si chiede prima se è finito tutto o solo per oggi
    * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
    */
-  days?: { start: string; end: string | null };
+  days?: { start: string; end: string | null; skipped?: string[] };
   /** "No, solo per oggi": avvisa il cliente che si continua domani. */
   onDayDone?: () => Promise<void>;
   /**
@@ -149,14 +149,14 @@ export function CompleteJobModal({
   const { token } = useAuth();
   // Giorno a metà di un lavoro su più giorni: prima la domanda, poi la cifra.
   const [today] = useState(() => wallClockToday().toISOString().slice(0, 10));
-  const jobDay = days ? jobDayOf(days.start, days.end, today) : null;
+  const jobDay = days ? jobDayOf(days.start, days.end, today, days.skipped) : null;
   const midJob = jobDay && !jobDay.isLast ? jobDay : null;
   const [step, setStep] = useState<"ask" | "form" | "dayDone">(midJob && onDayDone && !interrupt ? "ask" : "form");
   const [dayDoneBusy, setDayDoneBusy] = useState(false);
   const [dayDoneError, setDayDoneError] = useState<string | null>(null);
   const nextTime = days ? formatAppointmentTime(days.start) : null;
   const freedDays = midJob ? jobDaysText(midJob.daysAfter) : null;
-  const jobDaysLine = days ? formatJobDays(days.start, days.end) : null;
+  const jobDaysLine = days ? formatJobDays(days.start, days.end, days.skipped) : null;
   const [quotedRows, setQuotedRows] = useState<QuotedRow[]>(
     quotedItems.length > 0
       ? quotedItems.map((item) => ({

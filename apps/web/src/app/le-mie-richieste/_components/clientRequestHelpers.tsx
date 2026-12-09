@@ -4,7 +4,7 @@ import type { ClientBooking, ClientGuidedRequest } from "@professionisti/api-cli
 import { REQUEST_TIMING_LABEL } from "@professionisti/shared";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { formatBookingAddress } from "@professionisti/shared";
-import { CLIENT_STAGE_LABEL, REQUEST_STAGE_STYLE, type RequestStage } from "@/lib/requestStage";
+import { REQUEST_STAGE_STYLE, clientStageLabel, type RequestStage } from "@/lib/requestStage";
 import { Info } from "lucide-react";
 
 // Foto E video (richiesta esplicita dell'utente), fino a 5 elementi
@@ -48,7 +48,7 @@ export function clientRequestSearchText(request: ClientGuidedRequest, stage: Req
     request.serviceMode === "ONLINE" ? "consulenza online" : "a domicilio",
     request.isUrgent ? "urgente" : null,
     request.timing ? REQUEST_TIMING_LABEL[request.timing] : null,
-    stage ? CLIENT_STAGE_LABEL[stage] : null,
+    stage ? clientStageLabel(stage, booking) : null,
     request.recipientName,
     request.recipientSurname,
     ...request.sentTo.map((p) => p.businessName),
@@ -66,13 +66,13 @@ export function clientRequestSearchText(request: ClientGuidedRequest, stage: Req
 }
 
 /** Stessa pillola colorata di /dashboard/richieste, testo lato cliente (`CLIENT_STAGE_LABEL`). */
-export function ClientStagePill({ stage, moreInfo }: { stage: RequestStage; moreInfo?: boolean }) {
+export function ClientStagePill({ stage, moreInfo, label }: { stage: RequestStage; moreInfo?: boolean; label?: string }) {
   const s = STAGE_STYLE[stage];
   return (
     <XStack alignItems="center" gap={6} paddingHorizontal="3" paddingVertical={8} borderRadius={999} backgroundColor={s.bg}>
       <Icon name={s.icon} size={15} strokeWidth={2} color={s.fg} />
       <Text fontFamily="body" fontSize={16} fontWeight="700" color={s.fg}>
-        {CLIENT_STAGE_LABEL[stage]}
+        {label ?? clientStageLabel(stage)}
       </Text>
       {/* Si tocca per sapere chi ha annullato e quando (docs/changelog/2026-11-24-chi-ha-annullato-e-quando.md). */}
       {moreInfo ? <Info size={15} strokeWidth={2} color={s.fg} aria-hidden /> : null}

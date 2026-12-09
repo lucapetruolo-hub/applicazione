@@ -147,7 +147,6 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   ADMIN_SUBSCRIPTION_WITHDRAWAL: { icon: "↩️", message: "Un professionista ha receduto dall'abbonamento: approva il rimborso in Pagamenti entro 14 giorni." },
   ADMIN_SUBSCRIPTION_DUPLICATE: { icon: "⚠️", message: "Un professionista ha pagato l'abbonamento due volte: il secondo è annullato. Controlla in Finanza rimborso e nota di credito." },
   ADMIN_STRIPE_UNKNOWN_PAYMENT: { icon: "⚠️", message: "Su Stripe è arrivato un pagamento per un preventivo che il sito non conosce: non l'abbiamo rimborsato, controllalo." },
-  ONLINE_LIMIT_LIFTED: { icon: "✅", message: "Limite tolto: nei preventivi puoi chiedere online qualsiasi importo." },
   ADMIN_STRIPE_ACCOUNT_UNREADABLE: { icon: "⚠️", message: "Il sito non riesce a leggere su Stripe lo stato del conto di un professionista." },
   JOB_PAYMENT_DEBT: { icon: "💳", message: "Hai un importo da restituire su un lavoro: lo tratteniamo dai tuoi prossimi pagamenti online." },
   ADMIN_JOB_PAYMENT_LONG_HOLD: { icon: "⏳", message: "Un pagamento online è bloccato da quasi 90 giorni: decidi se sbloccarlo o rimborsare." },
@@ -364,6 +363,10 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     const reason = text(data.changeReason) ? ` Motivo: "${text(data.changeReason)}"` : "";
     return { icon: "✋", message: `${who ?? "Il professionista"} ha interrotto il lavoro${jobSuffix}${amount}.${reason}` };
   }
+  // Promemoria dopo 24 ore senza risposta.
+  if (type === "JOB_INTERRUPT_REQUESTED" && data.reminder === true) {
+    return { icon: "✋", message: `Promemoria: ${who ?? "il cliente"} aspetta una risposta da ieri, chiede di interrompere il lavoro${jobSuffix}. Se siete d'accordo, premi "Interrompi il lavoro" in Agenda, altrimenti scrivigli in chat.` };
+  }
   if (type === "JOB_INTERRUPT_REQUESTED" && text(data.note)) {
     return { icon: "✋", message: `${who ?? "Il cliente"} chiede di interrompere il lavoro${jobSuffix}: "${text(data.note)}". Se siete d'accordo, premi "Interrompi il lavoro" in Agenda.` };
   }
@@ -416,7 +419,8 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   }
   // "Serve un giorno in più" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
   if (data.booked === true && data.extraDay === true && type === "QUOTE_DATE_CHANGED") {
-    return { icon: "🗓️", message: `Il professionista chiede un giorno in più per finire il lavoro${newSlot ? `: ${newSlot}` : ""}. Rispondi dalla richiesta.` };
+    const more = typeof data.extraDays === "number" && data.extraDays > 1 ? `${data.extraDays} giorni in più` : "un giorno in più";
+    return { icon: "🗓️", message: `Il professionista chiede ${more} per finire il lavoro${newSlot ? `: ${newSlot}` : ""}. Rispondi dalla richiesta.` };
   }
   if (data.extraDay === true && type === "QUOTE_DATE_CONFIRMED_BY_CLIENT") {
     return { icon: "✅", message: `Il cliente ha accettato il giorno in più: è già in agenda${newSlot ? ` (${newSlot})` : ""}.` };

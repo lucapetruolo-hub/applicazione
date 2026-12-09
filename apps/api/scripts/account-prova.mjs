@@ -6,6 +6,12 @@
 //   node apps/api/scripts/account-prova.mjs togli   -> li elimina tutti, prima del lancio
 //   node apps/api/scripts/account-prova.mjs elenco  -> mostra cosa c'è adesso
 //
+// I due account della prova notturna (NOTTE, più sotto) non si tolgono mai
+// con "crea" né con "togli": il professionista ha i pagamenti online di Stripe
+// di prova collegati a mano, e rifarlo a ogni giro vorrebbe dire ricollegarli
+// (docs/changelog/2026-12-09-account-prova-notturna.md). "crea" li fa solo se
+// mancano, anche su un database nuovo.
+//
 // Serve DATABASE_URL e il build di @professionisti/database e
 // @professionisti/shared. Tocca SOLO gli
 // account con email `@prova.example.com` segnati "Account di prova"
@@ -48,6 +54,8 @@ const CITTA = {
   Napoli: { lat: 40.8518, lng: 14.2681, prov: "NA", cap: "80127", belfiore: "F839" },
   Bari: { lat: 41.1171, lng: 16.8719, prov: "BA", cap: "70126", belfiore: "A662" },
   Palermo: { lat: 38.1157, lng: 13.3615, prov: "PA", cap: "90144", belfiore: "G273" },
+  // Solo per la prova notturna, che manda la richiesta a Latina (e2e/notte/percorso.spec.ts).
+  Latina: { lat: 41.4676, lng: 12.9037, prov: "LT", cap: "04100", belfiore: "E472" },
 };
 
 // --- Professionisti ---------------------------------------------------------
@@ -174,6 +182,24 @@ const PASSATI = {
   lorusso: [["Trasloco da Bari a Lecce, trilocale al secondo piano senza ascensore.", 1], ["Trasloco di un monolocale nello stesso quartiere, ho solo pochi mobili.", 0]],
 };
 
+// --- Prova notturna (.github/workflows/notte.yml) -----------------------------
+// Un professionista idraulico a Latina, completo e verificato, e un cliente a
+// Latina. Segreti di GitHub: NOTTE_PRO_EMAIL = email del professionista,
+// NOTTE_CLIENT_EMAIL = email del cliente, NOTTE_PASSWORD = PROVA_PASSWORD.
+// Resta da fare a mano una volta: entrare come professionista e collegare
+// "Pagamenti online" con Stripe di prova (docs/ops/avvisi.md).
+const NOTTE_PRO = {
+  chiave: "notte-pro", nome: "Nino", cognome: "Notturno", sesso: "M", nato: "1986-02-14", citta: "Latina", via: "Via Isonzo", civico: "40",
+  attivita: "Idraulica Prova Notturna", categoria: "idraulico", altre: [], tipo: "SOLE_PROPRIETOR", stato: "completo",
+  anni: 12, assicurazione: true, raggio: 30, lingue: ["Italiano"], copertina: "idraulico", pagamentiOnline: true,
+  bio: "Account della prova automatica di ogni notte: riceve una richiesta, manda un preventivo con acconto e la richiesta si toglie da sola. Non è un professionista vero.",
+  certificazioni: null,
+  prestazioni: [["Riparazione perdita rubinetto o sifone", 60, 120, "JOB"], ["Intervento a ore", 35, 45, "HOUR"]],
+  orari: [[1, "08:00", "18:00"], [2, "08:00", "18:00"], [3, "08:00", "18:00"], [4, "08:00", "18:00"], [5, "08:00", "18:00"]],
+};
+const NOTTE_CLIENTE = { chiave: "notte-cliente", nome: "Nora", cognome: "Notturna", citta: "Latina", via: "Via Emanuele Filiberto", civico: "10", tel: "+39 3000000199" };
+const NOTTE_EMAILS = [NOTTE_PRO, NOTTE_CLIENTE].map((a) => `${a.nome}.${a.cognome}`.toLowerCase() + "@prova.example.com");
+
 async function main() {
   const azione = process.argv[2];
   if (!["crea", "togli", "elenco"].includes(azione ?? "")) {
@@ -191,6 +217,20 @@ async function main() {
   }
   await togli();
   await crea();
+  await assicuraNotte();
+}
+
+/** I due account della prova notturna: si creano solo se mancano, mai rifatti (Stripe collegato a mano). */
+async function assicuraNotte() {
+  const passwordHash = await bcrypt.hash(PASSWORD, 10);
+  const categorie = await categorieDb();
+  const presenti = await prisma.user.findMany({ where: { email: { in: NOTTE_EMAILS } }, select: { email: true } });
+  const ci = new Set(presenti.map((u) => u.email));
+  if (!ci.has(email(NOTTE_PRO.nome, NOTTE_PRO.cognome))) await creaProfessionista(NOTTE_PRO, passwordHash, categorie);
+  if (!ci.has(email(NOTTE_CLIENTE.nome, NOTTE_CLIENTE.cognome))) await creaCliente(NOTTE_CLIENTE, passwordHash);
+  // La password segue sempre PROVA_PASSWORD, così NOTTE_PASSWORD resta uguale agli altri account.
+  await prisma.user.updateMany({ where: { email: { in: NOTTE_EMAILS } }, data: { passwordHash } });
+  console.log(`\nProva notturna: NOTTE_PRO_EMAIL = ${email(NOTTE_PRO.nome, NOTTE_PRO.cognome)}, NOTTE_CLIENT_EMAIL = ${email(NOTTE_CLIENTE.nome, NOTTE_CLIENTE.cognome)}${ci.size === 2 ? " (già presenti, lasciati come erano)" : " (creati ora: collega i pagamenti online con Stripe di prova)"}.`);
 }
 
 /** Stessa regola di apps/api/src/subscriptions/subscription-rules.ts (launchDate). */
@@ -201,7 +241,7 @@ function launchDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-const PROVA_WHERE = { email: { endsWith: DOMINIO_PROVA }, testAccountAt: { not: null } };
+const PROVA_WHERE = { email: { endsWith: DOMINIO_PROVA, notIn: NOTTE_EMAILS }, testAccountAt: { not: null } };
 
 async function togli() {
   const utenti = await prisma.user.findMany({ where: PROVA_WHERE, select: { id: true, email: true, professionalProfile: { select: { id: true } } } });
@@ -233,7 +273,7 @@ async function togli() {
 
 async function elenco() {
   const utenti = await prisma.user.findMany({
-    where: PROVA_WHERE,
+    where: { OR: [PROVA_WHERE, { email: { in: NOTTE_EMAILS } }] },
     orderBy: [{ role: "desc" }, { email: "asc" }],
     select: { email: true, role: true, city: true, professionalProfile: { select: { businessName: true, pausedAt: true, verified: true } } },
   });
@@ -376,7 +416,7 @@ async function creaProfessionista(p, passwordHash, categorie) {
       yearsOfExperience: p.anni,
       certifications: p.certificazioni,
       hasLiabilityInsurance: p.assicurazione,
-      defaultPaymentOptions: nuovo ? [] : ["DIRECT"],
+      defaultPaymentOptions: nuovo ? [] : p.pagamentiOnline ? ["ONLINE", "DIRECT"] : ["DIRECT"],
       profileDeclarationAcceptedAt: nuovo ? null : user.createdAt,
       profileDeclarationVersion: nuovo ? null : shared.PROFILE_DECLARATION_VERSION,
       verified: !nuovo,
