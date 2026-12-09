@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthService } from "./auth.service";
 import { googleNameFields, googleNameRepair } from "./google-name";
 import { issueGoogleNonce } from "./google-nonce";
+import { fakeGoogleNonceStore } from "./google-nonce-store.fake";
 
 const mario = { name: "Mario De Luca", given_name: "Mario", family_name: "De Luca" };
 
@@ -58,6 +59,7 @@ describe("AuthService.verifyGoogleToken — campi del nuovo account", () => {
         update: vi.fn().mockResolvedValue({}),
       },
       professionalProfile: { findUnique: vi.fn().mockResolvedValue(null) },
+      usedGoogleNonce: fakeGoogleNonceStore().usedGoogleNonce,
     };
     const jwt = { sign: vi.fn().mockReturnValue("jwt") };
     const cloudinary = { uploadImageFromUrl: vi.fn().mockResolvedValue("https://res.cloudinary.com/demo/foto.jpg") };

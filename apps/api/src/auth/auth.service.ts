@@ -346,7 +346,7 @@ export class AuthService {
     // indietro solo per il consenso (finestra "Prima di continuare", stesso
     // token) dava "Accesso con Google scaduto"
     // (docs/changelog/2026-12-09-database-free-scaduto.md).
-    if (!checkGoogleNonce(payload.nonce)) {
+    if (!(await checkGoogleNonce(this.prisma, payload.nonce))) {
       throw new UnauthorizedException(GOOGLE_EXPIRED_MESSAGE);
     }
     // Email in minuscolo come nei moduli del sito (§330).
@@ -380,7 +380,7 @@ export class AuthService {
     }
 
     // Da qui l'accesso o la creazione partono davvero: il `nonce` vale una volta sola.
-    if (!redeemGoogleNonce(payload.nonce)) {
+    if (!(await redeemGoogleNonce(this.prisma, payload.nonce))) {
       throw new UnauthorizedException(GOOGLE_EXPIRED_MESSAGE);
     }
 

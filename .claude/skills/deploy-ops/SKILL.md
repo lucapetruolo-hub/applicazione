@@ -91,9 +91,14 @@ migrazioni restano anche in `CLAUDE.md`.
   `sync: false` vanno valorizzate una sola volta dalla dashboard.
   **Piani Render** (dal 05/11/2026, docs/changelog/2026-11-05-render-francoforte.md):
   API `professionisti-api-eu` su Starter (sempre acceso, i cron di
-  `@nestjs/schedule` girano davvero) e Postgres `professionisti-db-eu`
-  Basic-256mb, entrambi a Frankfurt; il database a pagamento non scade e si
-  alza di piano senza perdere dati. Su un database nuovo e vuoto lo script
+  `@nestjs/schedule` girano davvero) e Postgres `professionisti-db-eu` sul
+  piano **Free**, entrambi a Frankfurt (decisione di Luca del 16/11, confermata
+  il 09/12/2026: Basic solo con la società). Il Free **scade dopo 30 giorni**
+  e non ha backup: il 09/12 il sito è rimasto senza dati per 4 giorni
+  (docs/changelog/2026-12-09-database-free-scaduto.md). Sintomo: sito e
+  `/health` verdi, `/health/db` 503 "non risponde". Passi per rifarlo
+  (versione 18) e prossima scadenza in `docs/ops/protezione-account.md`. Il
+  piano Basic non scade e si alza di piano senza perdere dati. Su un database nuovo e vuoto lo script
   `start` di `apps/api` applica da solo le migrazioni e le categorie si
   ripopolano via `CategoriesSeedService`; il seed dei dati demo, se
   servisse, si rilancia a mano puntando `DATABASE_URL` locale

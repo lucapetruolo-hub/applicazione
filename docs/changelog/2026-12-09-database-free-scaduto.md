@@ -44,3 +44,23 @@ volta sola.
 **Verifica**: test nuovo in `apps/api/src/auth/google-name.test.ts` (consenso
 mancante → stesso token crea l'account → terzo uso rifiutato); 107 test di
 `src/auth/` verdi.
+
+## Migliorie approvate da Luca (09/12/2026, pomeriggio)
+
+**Richiesta**: "sì" alle tre migliorie proposte nel thread.
+
+1. **`nonce` di Google già usati nel database**: tabella `used_google_nonces`
+   (migrazione `20261209120000_nonce_google_usati`, solo additiva). Prima
+   stavano in memoria: si perdevano a ogni riavvio dell'API e non valevano tra
+   più copie (regola "niente stato solo in memoria" di CLAUDE.md §2). L'uso è
+   un solo `INSERT` sulla chiave: due richieste con lo stesso `nonce` non
+   passano entrambe. Quelli scaduti si tolgono a ogni nuovo uso.
+2. **Note su Render corrette**: `render.yaml`, skill `deploy-ops` e
+   `checklist-lancio` dicevano "Basic-256mb, non scade"; il database è Free
+   dal 16/11, con scadenza e sintomi scritti.
+3. **Prova notturna**: primo passo "Database del sito" su `/health/db`, con
+   un errore che dice cosa fare (`.github/workflows/notte.yml`).
+
+**Verifica**: `src/auth/` 109 test verdi (nuovi: già usato resta usato per
+un'altra copia, il controllo non consuma, gli scaduti si tolgono); tsc dell'API
+pulito.
