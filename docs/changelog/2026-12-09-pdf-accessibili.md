@@ -54,5 +54,12 @@ modifica, 3si" e "no" alla 4 sulle quattro proposte nate dal lavoro su
   e controlla tutti i PDF del pacchetto con i profili PDF/A-2a e PDF/UA-1; un
   file che non passa fa rossa la PR.
 
+- **Riepilogo DAC7, colonna "Compensi" per trimestre** (diretto + online
+  netto, `dac7QuarterCompensation`), nel PDF e nella pagina Dati DAC7: è il
+  dato che va al fisco per ogni trimestre ("Consideration" nell'XML), così il
+  professionista non fa la somma. Il totale dell'anno in alto resta una
+  comodità, mai chiamato reddito o guadagno (Luca, 09/12/2026, sulla norma:
+  il dato DAC7 è trimestrale).
+
 **Non fatto**
 - Proposta 4, "(lo segni tu nella scheda del lavoro)": Luca ha detto no.
