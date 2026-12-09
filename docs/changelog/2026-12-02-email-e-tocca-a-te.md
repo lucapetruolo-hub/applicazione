@@ -51,3 +51,12 @@ promemoria-voce, indirizzi), `apps/api/src/notifications/client-reminder-gate.te
 (promemoria fermato, promemoria dietro una voce più urgente, controllo in
 errore, email rimandata fermata o partita con il pulsante giusto); tutte le
 prove dell'API verdi.
+
+**Aggiunta del 09/12/2026** (sì di Luca, thread "Creare una pagina Oggi per il
+cliente"): l'email "Com'è andata?" che parte quando il professionista segna il
+lavoro come terminato (`JOB_COMPLETED`) dice, solo per i lavori pagati online,
+la stessa data della riga di "Tocca a te": "puoi chiedere un rimborso fino a
+martedì 15 dicembre: tocca «C'è stato un problema» nella richiesta". La data
+(`refundDeadline` nel payload) viene da `jobIssueRefundDeadline`, calcolata
+dopo la chiusura; col pagamento diretto resta la riga di prima ("entro 7
+giorni"), perché il sito non rimborsa. Prova in `email-templates.test.ts`.

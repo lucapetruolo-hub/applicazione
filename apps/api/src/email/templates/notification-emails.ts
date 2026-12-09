@@ -40,6 +40,7 @@ import {
   type RequestEditPart,
   type RequestSlot,
   CLIENT_TO_DO_WORDS,
+  formatAppointmentDate,
   clientToDoPath,
   type ClientToDoAction,
 } from "@professionisti/shared";
@@ -883,6 +884,9 @@ const BUILDERS: Record<string, Builder> = {
   JOB_COMPLETED: (payload, ctx) => {
     // Importo diverso dal preventivo: il motivo scritto dal professionista (docs/CHANGELOG.md §228).
     const reason = str(payload.changeReason);
+    // Solo pagato online: la stessa data della riga di "Com'è andata?" (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
+    const refundAt = str(payload.refundDeadline);
+    const refundDay = refundAt ? formatAppointmentDate(new Date(refundAt), { weekday: "long", day: "numeric", month: "long" }) : null;
     const details = [
       ...(typeof payload.finalAmountEurCents === "number" ? [{ label: "Importo finale", value: formatEur(payload.finalAmountEurCents) }] : []),
       ...(reason ? [{ label: "Diverso dal preventivo perché", value: reason }] : []),
@@ -900,7 +904,11 @@ const BUILDERS: Record<string, Builder> = {
       ],
       details: details.length > 0 ? details : undefined,
       cta: { label: "Lascia una recensione", url: `${frontendUrl()}/le-mie-richieste` },
-      after: [`Se qualcosa non è andato bene, puoi segnalarlo dalla richiesta entro ${BAD_WORK_REPORT_DAYS} giorni.`],
+      after: [
+        refundDay
+          ? `Se qualcosa non è andato bene, puoi chiedere un rimborso fino a **${refundDay}**: tocca "${CLIENT_TO_DO_WORDS.problem}" nella richiesta.`
+          : `Se qualcosa non è andato bene, puoi segnalarlo dalla richiesta entro ${BAD_WORK_REPORT_DAYS} giorni.`,
+      ],
     };
   },
   BOOKING_CANCELED_BY_PROFESSIONAL: (payload, ctx) => {

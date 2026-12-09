@@ -1159,7 +1159,18 @@ export class BookingsService implements OnModuleInit {
     // Importo diverso dal preventivo: il motivo arriva al cliente nella
     // notifica, nell'email e in chat (richiesta esplicita dell'utente, docs/CHANGELOG.md §228).
     const clientReason = deviation?.needsReason ? changeReason : null;
+    // Pagato online: nell'email la stessa data per il rimborso di "Com'è andata?" in Tocca a te
+    // (docs/changelog/2026-12-02-email-e-tocca-a-te.md, sì di Luca del 9/12). Col pagamento diretto il sito non rimborsa.
+    let refundDeadline: string | null = null;
+    if (onlinePayment?.paymentMethod === "MANOVIA") {
+      const closed = await this.prisma.booking.findUnique({
+        where: { id: bookingId },
+        select: { status: true, scheduledAt: true, scheduledEndAt: true, professionalCompletedAt: true, clientConfirmedCompletedAt: true, issue: { select: { id: true } } },
+      });
+      refundDeadline = closed ? (jobIssueRefundDeadline({ ...closed, hasIssue: closed.issue !== null })?.toISOString() ?? null) : null;
+    }
     await this.notificationsService.notify(booking.clientId, "JOB_COMPLETED", {
+      ...(refundDeadline ? { refundDeadline } : {}),
       bookingId,
       finalAmountEurCents,
       guidedRequestId: booking.quote?.guidedRequestId,
