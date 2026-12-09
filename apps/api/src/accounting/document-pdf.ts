@@ -156,9 +156,32 @@ class Writer {
     this.doc.registerFont(FONT, join(FONT_DIR, "LiberationSans-Regular.ttf"));
     this.doc.registerFont(BOLD, join(FONT_DIR, "LiberationSans-Bold.ttf"));
     // Anche PDF/UA (accessibile), oltre a PDF/A-2a: pdfkit ne scrive uno solo.
+    // PDF/A-2 vuole descritto ogni schema che non conosce (regola 6.6.2.3.1,
+    // trovata da veraPDF): da qui la descrizione di "pdfuaid".
     this.doc.appendXML(`
         <rdf:Description xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/" rdf:about="">
             <pdfuaid:part>1</pdfuaid:part>
+        </rdf:Description>
+        <rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">
+            <pdfaExtension:schemas>
+                <rdf:Bag>
+                    <rdf:li rdf:parseType="Resource">
+                        <pdfaSchema:namespaceURI>http://www.aiim.org/pdfua/ns/id/</pdfaSchema:namespaceURI>
+                        <pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix>
+                        <pdfaSchema:schema>PDF/UA identification schema</pdfaSchema:schema>
+                        <pdfaSchema:property>
+                            <rdf:Seq>
+                                <rdf:li rdf:parseType="Resource">
+                                    <pdfaProperty:name>part</pdfaProperty:name>
+                                    <pdfaProperty:valueType>Integer</pdfaProperty:valueType>
+                                    <pdfaProperty:category>internal</pdfaProperty:category>
+                                    <pdfaProperty:description>PDF/UA version identifier</pdfaProperty:description>
+                                </rdf:li>
+                            </rdf:Seq>
+                        </pdfaSchema:property>
+                    </rdf:li>
+                </rdf:Bag>
+            </pdfaExtension:schemas>
         </rdf:Description>
         `);
     const root = this.doc.struct("Document");

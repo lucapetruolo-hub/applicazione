@@ -65,6 +65,8 @@ describe("PDF accessibili e da conservare", () => {
     expect(xmp).toContain("<pdfaid:part>2</pdfaid:part>");
     expect(xmp).toContain("<pdfaid:conformance>A</pdfaid:conformance>");
     expect(xmp).toContain("<pdfuaid:part>1</pdfuaid:part>");
+    // PDF/A-2 vuole descritto lo schema pdfuaid (regola 6.6.2.3.1 di veraPDF).
+    expect(xmp).toContain("<pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix>");
     // Il "&" e i "<>" del titolo non rompono i metadati.
     expect(xmp).not.toMatch(/<di>|& prova/);
     expect(text).toContain("/Lang (it-IT)");
