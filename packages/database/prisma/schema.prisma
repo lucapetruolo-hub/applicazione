@@ -4381,3 +4381,15 @@ model AiRule {
   @@index([removedAt])
   @@map("ai_rules")
 }
+
+/// `nonce` dell'accesso con Google già usati (apps/api/src/auth/google-nonce.ts).
+/// Nel database e non in memoria (docs/changelog/2026-12-09-database-free-scaduto.md):
+/// valgono anche dopo un riavvio e tra più copie dell'API. Si tolgono da soli
+/// dopo la scadenza, senza attività a orario.
+model UsedGoogleNonce {
+  random    String   @id
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("used_google_nonces")
+}

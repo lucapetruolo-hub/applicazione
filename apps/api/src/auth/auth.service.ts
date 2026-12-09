@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, HttpExcepti
 import { JwtService } from "@nestjs/jwt";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import * as bcrypt from "bcryptjs";
-import { redeemGoogleNonce } from "./google-nonce";
+import { checkGoogleNonce, redeemGoogleNonce } from "./google-nonce";
 import { OAuth2Client } from "google-auth-library";
 import { CronExpression } from "@nestjs/schedule";
 import { ScheduledJob } from "../common/scheduled-job";
@@ -32,6 +32,8 @@ import { loginDeviceHash, loginDeviceLabel, type LoginDeviceInfo } from "./login
 import { emailFingerprint } from "../common/email-fingerprint";
 import { isEmailVerificationRequired } from "./verified-email.guard";
 import { professionalHeldEurCents } from "../job-payments/online-limit";
+
+const GOOGLE_EXPIRED_MESSAGE = "Accesso con Google scaduto. Riprova.";
 
 const BCRYPT_SALT_ROUNDS = 10;
 /** Validità del link di conferma email (docs/CHANGELOG.md §178). */
@@ -338,9 +340,14 @@ export class AuthService {
       throw new UnauthorizedException("Token Google non valido.");
     }
     // Il `nonce` deve essere uno dei nostri e mai usato (google-nonce.ts):
-    // un token rubato e portato qui direttamente non entra.
-    if (!redeemGoogleNonce(payload.nonce)) {
-      throw new UnauthorizedException("Accesso con Google scaduto. Riprova.");
+    // un token rubato e portato qui direttamente non entra. Qui si controlla
+    // soltanto: si consuma più sotto, quando l'accesso o la creazione partono
+    // davvero. Il 09/12/2026 si consumava subito, e la richiesta che tornava
+    // indietro solo per il consenso (finestra "Prima di continuare", stesso
+    // token) dava "Accesso con Google scaduto"
+    // (docs/changelog/2026-12-09-database-free-scaduto.md).
+    if (!(await checkGoogleNonce(this.prisma, payload.nonce))) {
+      throw new UnauthorizedException(GOOGLE_EXPIRED_MESSAGE);
     }
     // Email in minuscolo come nei moduli del sito (§330).
     const googleEmail = payload.email.trim().toLowerCase();
@@ -370,6 +377,11 @@ export class AuthService {
     }
     if (!existingUser && role === "PROFESSIONAL" && categorySlugs.length === 0) {
       throw new BadRequestException(NO_CATEGORY_MESSAGE);
+    }
+
+    // Da qui l'accesso o la creazione partono davvero: il `nonce` vale una volta sola.
+    if (!(await redeemGoogleNonce(this.prisma, payload.nonce))) {
+      throw new UnauthorizedException(GOOGLE_EXPIRED_MESSAGE);
     }
 
     // Foto dell'account Google come immagine profilo, se l'account non ne

@@ -711,6 +711,12 @@ function RegistratiForm() {
   function handleCancelGoogleConsent() {
     setPendingGoogleIdToken(null);
     setGoogleConsentError(null);
+    // La finestra si apre solo se la casella era vuota: "Annulla" la riporta
+    // vuota, anche se nella finestra era stata spuntata. Prima restava
+    // spuntata e il tocco successivo su Google creava l'account senza
+    // chiedere più nulla (segnalato da Luca il 09/12/2026,
+    // docs/changelog/2026-12-09-database-free-scaduto.md).
+    setLegalConsent(false);
   }
 
   if (codeStep) {
