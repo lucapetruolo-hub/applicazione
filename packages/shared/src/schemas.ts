@@ -777,6 +777,17 @@ export const interruptRequestSchema = z.object({
 });
 export type InterruptRequestInput = z.infer<typeof interruptRequestSchema>;
 
+/** "Domani non ci sono": il giorno da saltare e una riga facoltativa (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md). */
+export const skipDayRequestSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  note: z.string().trim().max(500).optional(),
+});
+export type SkipDayRequestInput = z.infer<typeof skipDayRequestSchema>;
+
+/** Risposta del professionista: sposta il giorno in fondo o gli serve. */
+export const skipDayAnswerSchema = z.object({ accept: z.boolean() });
+export type SkipDayAnswerInput = z.infer<typeof skipDayAnswerSchema>;
+
 /**
  * Il cliente conferma dal proprio lato che il lavoro è davvero terminato
  * (richiesta esplicita dell'utente: "servono i completed da entrambi") —

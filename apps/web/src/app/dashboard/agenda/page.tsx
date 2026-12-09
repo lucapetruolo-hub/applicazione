@@ -25,6 +25,7 @@ import {
   type ProfessionalLead,
   type WeatherDayAlert,
   onTheWaySentToday,
+  addWorkDays,
 } from "@professionisti/shared";
 import { Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -692,6 +693,19 @@ function DashboardAgendaContent() {
   }
 
   /** "Serve un giorno in più": la proposta aspetta il cliente come "Proponi un'altra data" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
+  // "Un giorno non ci sei?" del cliente (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md).
+  async function handleSkipDayAnswer(booking: ProfessionalBooking, accept: boolean) {
+    if (!token || !booking.skipDayRequestedFor) return;
+    const date = booking.skipDayRequestedFor;
+    const result = await apiClient.answerBookingSkipDay(token, booking.id, accept);
+    const moved = accept && booking.scheduledEndAt && result.scheduledEndAt !== booking.scheduledEndAt;
+    patchBooking(booking.id, {
+      skipDayRequestedFor: null,
+      skipDayRequestNote: null,
+      ...(moved ? { scheduledEndAt: result.scheduledEndAt, skippedDays: addWorkDays(booking.scheduledAt, booking.scheduledEndAt!, [...(booking.skippedDays ?? []), date], 1).skipped } : {}),
+    });
+  }
+
   async function handleExtraDay(booking: ProfessionalBooking, days = 1) {
     if (!token) return;
     const result = await apiClient.proposeExtraDay(token, booking.id, days);
@@ -2544,6 +2558,7 @@ function DashboardAgendaContent() {
           onCancel={() => setCancelingBooking(selectedBooking)}
           onOnTheWay={() => handleOnTheWay(selectedBooking)}
           onExtraDay={(days) => handleExtraDay(selectedBooking, days)}
+          onSkipDayAnswer={(accept) => handleSkipDayAnswer(selectedBooking, accept)}
           onInterrupt={() => {
             setInterrupting(true);
             setCompletingBooking(selectedBooking);

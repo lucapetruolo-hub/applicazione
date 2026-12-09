@@ -111,6 +111,9 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   JOB_DAY_DONE: { icon: "🌙", message: "Il professionista ha finito per oggi: si continua domani." },
   // Lavori su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
   JOB_DATES_UPDATED: { icon: "📅", message: "Il calendario del lavoro è aggiornato." },
+  JOB_NEXT_DAY_REMINDER: { icon: "📅", message: "Domani si continua il lavoro." },
+  JOB_DAY_SKIP_REQUESTED: { icon: "📅", message: "Il cliente non c'è un giorno e chiede di spostarlo in fondo: rispondi in Agenda." },
+  JOB_DAY_SKIP_ANSWERED: { icon: "📅", message: "Il professionista ha risposto sul giorno da saltare." },
   JOB_INTERRUPT_REQUESTED: { icon: "✋", message: "Il cliente chiede di interrompere il lavoro: se siete d'accordo, premi \"Interrompi il lavoro\" in Agenda." },
   BOOKING_ARRIVAL_TIME: { icon: "🕙", message: "Il professionista ti ha detto verso che ora arriva: guarda l'appuntamento." },
   AGENDA_TOMORROW_SUMMARY: { icon: "📅", message: "Ecco i tuoi lavori di domani." },
@@ -356,6 +359,22 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   // "No, solo per oggi" in un lavoro su più giorni (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
   if (type === "JOB_DAY_DONE" && text(data.nextTime)) {
     return { icon: "🌙", message: `${who ?? "Il professionista"} ha finito per oggi${jobSuffix}: ${data.serviceMode === "ONLINE" ? "si continua" : "torna"} domani alle ${text(data.nextTime)}.` };
+  }
+  // Lavori su più giorni: promemoria ogni sera e "Domani non ci sono"
+  // (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md).
+  if (type === "JOB_NEXT_DAY_REMINDER" && text(data.time)) {
+    const day = typeof data.day === "number" && typeof data.total === "number" ? `, giorno ${data.day} di ${data.total}` : "";
+    return { icon: "📅", message: `Domani alle ${text(data.time)} ${data.serviceMode === "ONLINE" ? "si continua" : `torna ${who ?? "il professionista"}`}${jobSuffix}${day}.` };
+  }
+  if ((type === "JOB_DAY_SKIP_REQUESTED" || type === "JOB_DAY_SKIP_ANSWERED") && text(data.date)) {
+    const day = formatAppointmentDate(`${text(data.date)}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" });
+    if (type === "JOB_DAY_SKIP_REQUESTED") {
+      const note = text(data.note) ? `: "${text(data.note)}"` : "";
+      return { icon: "📅", message: `${who ?? "Il cliente"} non c'è ${day}${jobSuffix}${note}. Rispondi in Agenda: puoi spostare quel giorno in fondo.` };
+    }
+    return data.accepted === true
+      ? { icon: "📅", message: `${who ?? "Il professionista"} ha spostato in fondo ${day}${jobSuffix}: il lavoro finisce un giorno dopo, stesso orario.` }
+      : { icon: "📅", message: `${who ? `A ${who}` : "Al professionista"} serve ${day}${jobSuffix}: il lavoro resta com'è. Se non puoi esserci, scrivigli in chat.` };
   }
   // Interrotto a metà, con il motivo (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
   if (type === "JOB_COMPLETED" && data.interrupted === true) {

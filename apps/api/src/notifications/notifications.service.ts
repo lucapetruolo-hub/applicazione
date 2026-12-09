@@ -102,6 +102,9 @@ const CALENDAR_NOTIFICATION_TYPES: Record<string, "add" | "cancel" | "update"> =
   // Lavoro su più giorni allungato: il cliente riceve l'evento con la fine nuova
   // (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
   JOB_DATES_UPDATED: "add",
+  // "Domani non ci sono" accettato: l'evento con i giorni nuovi
+  // (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md).
+  JOB_DAY_SKIP_ANSWERED: "add",
   // Finito prima dell'ultimo giorno: l'evento si accorcia ai giorni fatti.
   JOB_COMPLETED: "update",
 };
@@ -401,6 +404,8 @@ export class NotificationsService {
     const role = booking.clientId === userId ? "client" : booking.professionalProfile.userId === userId ? "professional" : null;
     if (!role) return null;
     if (action === "add" && booking.status !== "CONFIRMED" && booking.status !== "PENDING") return null;
+    // Al professionista serve quel giorno: nulla cambia, niente calendario.
+    if (type === "JOB_DAY_SKIP_ANSWERED" && payload.accepted !== true) return null;
     // "update": solo un lavoro su più giorni chiuso prima, con i giorni liberati.
     if (action === "update" && (booking.status !== "COMPLETED" || typeof payload.freedDays !== "string")) return null;
     return bookingCalendar(booking, role, { canceled: action === "cancel" });

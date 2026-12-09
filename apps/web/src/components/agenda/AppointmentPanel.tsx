@@ -51,6 +51,7 @@ export function AppointmentPanel({
   onOnTheWay,
   onExtraDay,
   onInterrupt,
+  onSkipDayAnswer,
   onSaveNote,
   onSaveMeetingLink,
   onOpenMessages,
@@ -66,6 +67,8 @@ export function AppointmentPanel({
   onExtraDay?: (days: number) => Promise<void>;
   /** "Interrompi il lavoro" in un lavoro su più giorni già cominciato (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
   onInterrupt?: () => void;
+  /** "Un giorno non ci sei?" del cliente: sposta il giorno in fondo o serve (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md). */
+  onSkipDayAnswer?: (accept: boolean) => Promise<void>;
   onSaveNote: (note: string) => Promise<void>;
   onSaveMeetingLink: (link: string) => Promise<void>;
   onOpenMessages?: () => void;
@@ -78,6 +81,7 @@ export function AppointmentPanel({
   const [sendingOnTheWay, setSendingOnTheWay] = useState(false);
   const [askingExtraDay, setAskingExtraDay] = useState(false);
   const [sendingExtraDay, setSendingExtraDay] = useState(false);
+  const [answeringSkip, setAnsweringSkip] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
@@ -148,6 +152,10 @@ export function AppointmentPanel({
     ? formatAppointmentDate(`${longer.lastDate}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" })
     : formatAppointmentDate(new Date(jobEndPlusOneDay(booking.scheduledAt, booking.scheduledEndAt).getTime() - 1), { weekday: "long", day: "numeric", month: "long" });
   const weekendSkipped = longer ? longer.skipped.some((date) => !(booking.skippedDays ?? []).includes(date)) : false;
+  // Il cliente non c'è un giorno: dove finirebbe il lavoro spostandolo in fondo.
+  const skipDay = booking.status === "CONFIRMED" ? (booking.skipDayRequestedFor ?? null) : null;
+  const skipEnd = skipDay && booking.scheduledEndAt ? addWorkDays(booking.scheduledAt, booking.scheduledEndAt, [...(booking.skippedDays ?? []), skipDay], 1).lastDate : null;
+  const dayLong = (date: string) => formatAppointmentDate(`${date}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" });
   const canceledInfo = booking.status === "CANCELED" ? canceledInfoForProfessional(booking, "Annullato") : null;
 
   return (
@@ -328,6 +336,26 @@ export function AppointmentPanel({
               <button type="button" className="ag-btn sm primary" disabled={isBusy} onClick={onInterrupt}>
                 Interrompi il lavoro
               </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {skipDay ? (
+          <div className="ag-sec" data-testid="skip-day-requested">
+            <h3>Il cliente non c&apos;è {dayLong(skipDay)}</h3>
+            {booking.skipDayRequestNote ? <p style={{ fontSize: 14, marginBottom: 6 }}>«{booking.skipDayRequestNote}»</p> : null}
+            <p className="ag-muted" style={{ fontSize: 14, marginBottom: onSkipDayAnswer ? 10 : 0 }}>
+              {skipEnd ? <>Spostando quel giorno in fondo il lavoro finisce <strong>{dayLong(skipEnd)}</strong>, stesso orario.</> : "Spostando quel giorno in fondo il lavoro finisce un giorno dopo, stesso orario."}
+            </p>
+            {onSkipDayAnswer ? (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button type="button" className="ag-btn sm primary" disabled={answeringSkip} onClick={() => run(() => onSkipDayAnswer(true), setAnsweringSkip)}>
+                  {answeringSkip ? "Invio..." : "Va bene, sposto il giorno"}
+                </button>
+                <button type="button" className="ag-btn sm" disabled={answeringSkip} onClick={() => run(() => onSkipDayAnswer(false), setAnsweringSkip)}>
+                  Mi serve quel giorno
+                </button>
+              </div>
             ) : null}
           </div>
         ) : null}
