@@ -194,8 +194,7 @@ function bookingToDo(request: ClientToDoRequest, booking: ClientToDoBooking, now
   if (over && canConfirmDone) {
     // "Com'è andata?" con due risposte: la segnalazione si trova proprio quando serve.
     // Con la data vera e la conseguenza, come Vinted e Amazon (scelta di Luca del 2/12/2026).
-    const deadline = booking.issueRefundDeadline ? new Date(booking.issueRefundDeadline) : null;
-    const day = deadline && deadline.getTime() > wallClockNow(now).getTime() ? formatAppointmentDate(deadline, { weekday: "long", day: "numeric", month: "long" }) : null;
+    const day = refundDeadlineDay(booking.issueRefundDeadline, now);
     const text =
       booking.status === "COMPLETED"
         ? day
@@ -224,6 +223,18 @@ function bookingToDo(request: ClientToDoRequest, booking: ClientToDoBooking, now
  * archivia ha deciso di non pensarci.
  */
 /** Chiave unica di una voce: una richiesta può averne più d'una (la principale e i messaggi di più professionisti). */
+/**
+ * Il giorno entro cui chiedere un rimborso, scritto per il cliente ("martedì 8
+ * dicembre"), o null se manca o è già passato. Lo usano "Com'è andata?" e la
+ * finestra "Segnala un problema", così dicono la stessa data.
+ */
+export function refundDeadlineDay(deadline: string | null | undefined, now: Date = new Date()): string | null {
+  if (!deadline) return null;
+  const date = new Date(deadline);
+  if (date.getTime() <= wallClockNow(now).getTime()) return null;
+  return formatAppointmentDate(date, { weekday: "long", day: "numeric", month: "long" });
+}
+
 export function clientToDoKey(todo: ClientToDo): string {
   return `${todo.guidedRequestId}:${todo.kind}:${todo.professionalProfileId ?? ""}`;
 }

@@ -65,3 +65,21 @@ per tipo di voce negli ultimi 28 giorni dal lancio.
 assente), `apps/api/src/bookings/job-issues.test.ts` (calcolo della data),
 `apps/api/src/admin/site-stats.test.ts` (righe della scheda Admin), matrice
 degli accessi con `POST /site/todo`.
+
+## La stessa data in "Segnala un problema" (09/12/2026)
+
+**Richiesta** (Luca, 09/12/2026): sì alla miglioria "mettere la stessa data
+anche nella finestra Segnala un problema".
+
+**Decisione**: sotto la frase iniziale della finestra, in grassetto, "Puoi
+chiedere un rimborso fino a martedì 15 dicembre". Una sola funzione per
+riquadro e finestra: `refundDeadlineDay` (`packages/shared/src/clientToDo.ts`).
+Correzione trovata nel farlo: con il pagamento diretto il sito non rimborsa
+(§168), ma "Com'è andata?" diceva lo stesso "puoi chiedere un rimborso fino
+a…". Ora l'API manda `issueRefundDeadline` solo con il pagamento online
+(`jobIssueAssisted`), così con il pagamento diretto la data non compare da
+nessuna parte.
+
+**Verifica**: `clientToDo.test.ts` (`refundDeadlineDay`),
+`e2e/tests/tocca-a-te-cliente.spec.ts` (lavoro pagato online: data nella voce
+e nella finestra).

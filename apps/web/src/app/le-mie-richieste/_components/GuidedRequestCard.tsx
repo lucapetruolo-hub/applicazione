@@ -1653,6 +1653,7 @@ export function GuidedRequestCard({
           assisted={booking.payment?.method !== "DIRECT" && !booking.issueLate}
           late={booking.issueLate}
           hasReview={booking.hasReview}
+          refundDeadline={booking.issueRefundDeadline}
           onClose={() => {
             setShowReportModal(false);
             onChanged();

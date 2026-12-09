@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 import { X } from "lucide-react";
-import { BAD_WORK_REPORT_DAYS, JOB_ISSUE_LABEL, NO_SHOW_REPORT_DAYS, type JobIssueType, type ReportJobIssueInput } from "@professionisti/shared";
+import { BAD_WORK_REPORT_DAYS, JOB_ISSUE_LABEL, NO_SHOW_REPORT_DAYS, refundDeadlineDay, type JobIssueType, type ReportJobIssueInput } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { MediaPreview } from "@/components/MediaPreview";
 import { UploadingDots } from "@/components/UploadingDots";
@@ -56,6 +56,7 @@ export function ReportIssueModal({
   assisted = true,
   late = false,
   hasReview = false,
+  refundDeadline = null,
 }: {
   businessName: string;
   phone: string | null;
@@ -72,7 +73,10 @@ export function ReportIssueModal({
   late?: boolean;
   /** Recensione già lasciata (di solito subito dopo "Lavoro terminato"): non la proponiamo di nuovo. */
   hasReview?: boolean;
+  /** Fino a quando si può chiedere un rimborso (`issueRefundDeadline`): la stessa data di "Com'è andata?" in Tocca a te. */
+  refundDeadline?: string | null;
 }) {
+  const refundDay = assisted && !late ? refundDeadlineDay(refundDeadline) : null;
   const [type, setType] = useState<JobIssueType | null>(allowedTypes.length === 1 ? (allowedTypes[0] ?? null) : null);
   const [description, setDescription] = useState("");
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
@@ -222,6 +226,11 @@ export function ReportIssueModal({
                   : `Il nostro team esamina ogni segnalazione e sente anche ${businessName} prima di decidere.`}
                 </Text>
               )}
+              {refundDay ? (
+                <Text fontSize={16} fontWeight="700" color={brand.grafite}>
+                  Puoi chiedere un rimborso fino a {refundDay}.
+                </Text>
+              ) : null}
             </YStack>
 
             <YStack gap="2" role="radiogroup" aria-label="Cosa è successo">
