@@ -16,3 +16,7 @@ dell'08/01/2027; passi aggiornati in `docs/ops/protezione-account.md`.
 
 **Verifica**: alle 10:55 UTC `/health/db` → `{"status":"ok","database":"ok"}`,
 `/professionals/category-counts` 200, home e `/cerca` 200.
+
+**In più**: osv-scanner era rosso anche su `main` dal 07/12 per un avviso nuovo
+su minimatch (GHSA-3924-r96c-gp9w, corretto in 11.0.10): override in
+`pnpm-workspace.yaml` portato da 11.0.8 a 11.0.10, solo versione di correzione.
