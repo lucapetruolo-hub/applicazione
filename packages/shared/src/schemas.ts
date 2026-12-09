@@ -107,22 +107,11 @@ export const googleVerifySchema = z.object({
 });
 export type GoogleVerifyInput = z.infer<typeof googleVerifySchema>;
 
-/** Iscrizione alla waitlist "in costruzione" della homepage (redesign "Scheda Intervento" §4.6). */
-export const waitlistSignupSchema = z.object({
-  email: z.string().email("Email non valida"),
-  // Honeypot anti-spam (Fase 6): campo tenuto vuoto e nascosto in UI per un
-  // utente reale, ma visibile ai bot che compilano ogni campo del form —
-  // se arriva valorizzato, il controller finge un successo senza salvare
-  // nulla (apps/api/src/waitlist/waitlist.controller.ts).
-  website: z.string().max(200).optional(),
-});
-export type WaitlistSignupInput = z.infer<typeof waitlistSignupSchema>;
-
 /**
  * Messaggio di contatto (footer, colonna "Contatti" al posto dell'elenco
  * categorie "Servizi" — richiesta esplicita dell'utente, ispirata a un
  * riferimento screenshot). Nessun account richiesto per inviarlo, stesso
- * principio già seguito per `waitlistSignupSchema` sopra.
+ * principio già seguito dalla vecchia lista d'attesa, chiusa il 09/12/2026.
  */
 export const contactMessageRoleSchema = z.enum(["CLIENT", "PROFESSIONAL", "OTHER", "REPORT_ILLEGAL"]);
 /**
@@ -143,7 +132,7 @@ export const contactMessageSchema = z
     // 16 c. 2 lett. b-c; collaudo del 29/10/2026, M-09).
     reporterName: z.string().trim().max(120).optional(),
     contentUrl: z.string().trim().max(1000).optional(),
-    // Honeypot anti-spam, stesso pattern di waitlistSignupSchema.
+    // Honeypot anti-spam, campo nascosto che solo i bot compilano.
     website: z.string().max(200).optional(),
     turnstileToken: turnstileTokenSchema,
   })
@@ -180,7 +169,7 @@ export const boardAlertSchema = z.object({
   email: z.string().trim().toLowerCase().email("Email non valida").max(254),
   trade: z.string().min(1).max(40),
   province: z.string().length(2),
-  // Honeypot anti-spam, stesso pattern di waitlistSignupSchema.
+  // Honeypot anti-spam, campo nascosto che solo i bot compilano.
   website: z.string().max(200).optional(),
   turnstileToken: turnstileTokenSchema,
 });

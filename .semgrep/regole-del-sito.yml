@@ -1,0 +1,66 @@
+# Regole Semgrep proprie del sito (revisione di sicurezza del 02/12/2026, ok di
+# Luca del 09/12, docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
+# Ogni regola ferma il ritorno di un tipo di falla già trovato. Le usa la CI
+# (.github/workflows/security.yml) insieme a quelle del registro di Semgrep.
+rules:
+  - id: cancellazione-cloudinary-fuori-dal-servizio
+    message: >-
+      Le foto si cancellano da Cloudinary solo da CloudinaryService
+      (deleteOwnMedia / deleteImageByUrl), che controlla chi le ha caricate
+      (falla 1 della Security Review del 30/11, media-owner.ts).
+    severity: ERROR
+    languages: [typescript]
+    paths:
+      exclude: ["apps/api/src/cloudinary/cloudinary.service.ts", "*.test.ts"]
+    pattern-either:
+      - pattern: $X.uploader.destroy(...)
+      - pattern: $X.api.delete_resources(...)
+      - pattern: $X.uploader.destroy
+  - id: query-sql-non-sicura
+    message: >-
+      $queryRawUnsafe / $executeRawUnsafe aprono la porta alla SQL injection:
+      usare $queryRaw con il template di Prisma.
+    severity: ERROR
+    languages: [typescript]
+    pattern-either:
+      - pattern: $P.$queryRawUnsafe(...)
+      - pattern: $P.$executeRawUnsafe(...)
+  - id: rimando-senza-controllo
+    message: >-
+      Un indirizzo preso dalla barra o dalla memoria del browser va passato da
+      safeInternalPath prima di aprirlo (falla 6 della Security Review del 30/11).
+    severity: ERROR
+    languages: [typescript]
+    paths:
+      include: ["apps/web/src/**"]
+    patterns:
+      - pattern-either:
+          - pattern: window.location.assign($URL)
+          - pattern: window.location.replace($URL)
+          - pattern: window.location.href = $URL
+          - pattern: $ROUTER.push($URL)
+          - pattern: $ROUTER.replace($URL)
+      - pattern-either:
+          - pattern-inside: |
+              $URL = $SP.get(...)
+              ...
+          - pattern-inside: |
+              const $URL = $SP.get(...)
+              ...
+          - pattern-inside: |
+              const $URL = sessionStorage.getItem(...)
+              ...
+      - pattern-not-inside: |
+          const $URL = safeInternalPath(...)
+          ...
+  - id: testo-utente-nel-prompt-senza-pulizia
+    message: >-
+      Testo dentro un tag del prompt dell'IA (<caso>, <problema>, <richiesta>...)
+      senza promptSafe(): chi lo scrive potrebbe chiudere il tag e dare
+      istruzioni all'IA (apps/api/src/common/prompt-safe.ts).
+    severity: ERROR
+    languages: [typescript]
+    paths:
+      include: ["apps/api/src/**"]
+      exclude: ["*.test.ts", "apps/api/src/email/**"]
+    pattern-regex: '<[a-z]+>(\\n)?\$\{(?!promptSafe\()'

@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
 import { LegalList, LegalPage, LegalSummary } from "@/components/LegalPage";
-import { BRAND, CLIENT_DELETED_REQUEST_RETENTION_DAYS, COMPANY, DELETED_EMAIL_HASH_RETENTION_YEARS } from "@professionisti/shared";
+import {
+  BRAND,
+  CLIENT_CONTACT_RETENTION_MONTHS,
+  CLIENT_DELETED_REQUEST_RETENTION_DAYS,
+  COMPANY,
+  CONTACT_MESSAGE_RETENTION_MONTHS,
+  DELETED_EMAIL_HASH_RETENTION_YEARS,
+} from "@professionisti/shared";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -66,6 +73,17 @@ export default function PrivacyPage() {
                     ["Richiesta eliminata da te", `cancellata dopo ${CLIENT_DELETED_REQUEST_RETENTION_DAYS} giorni, salvo una segnalazione aperta`],
                   ],
                 },
+                {
+                  // docs/changelog/2026-12-09-contatti-bloccati-ovunque.md: AccountClosuresService.clearOldClientContacts
+                  title: "Indirizzo preciso, telefono e nome di chi apre la porta per un lavoro",
+                  rows: [
+                    [
+                      "Per quanto",
+                      `${CLIENT_CONTACT_RETENTION_MONTHS} mesi dalla fine del lavoro (o dall'ultima modifica della richiesta, se non è diventata un lavoro), poi si cancellano anche con l'account aperto; resta solo la città. Il tempo copre la garanzia di legge sui lavori (2 anni) e qualche mese per una contestazione; con una segnalazione aperta restano finché non si chiude`,
+                    ],
+                  ],
+                },
+                { title: "Messaggi del modulo \"Contatti\"", rows: [["Per quanto", `${CONTACT_MESSAGE_RETENTION_MONTHS} mesi dall'invio`]] },
                 { title: "Descrizioni del problema per proporre il mestiere", rows: [["Per quanto", "1 anno"]] },
                 { title: "Email di \"Avvisami alla prima richiesta\"", rows: [["Per quanto", "fino all'unica email di avviso, al massimo 180 giorni"]] },
                 // docs/changelog/2026-11-19-entrate-e-uscite.md

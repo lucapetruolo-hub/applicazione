@@ -71,7 +71,7 @@ test("richiesta di preventivo con la risposta persa: una sola richiesta salvata 
     await route.fetch();
     return route.abort("connectionreset");
   });
-  const description = encodeURIComponent(`Perdita sotto il lavandino, prova rete ${Date.now()}.`);
+  const description = encodeURIComponent(`Perdita sotto il lavandino, prova rete ${String(Date.now()).slice(-6)}.`);
   await page.goto(`/preventivo?categoria=idraulico&citta=Latina&modalita=ONLINE&descrizione=${description}`);
   await page.getByRole("group", { name: "Quando ti serve?" }).getByRole("radio", { name: "Con calma" }).check();
   await page.getByText("Avanti", { exact: true }).click();
@@ -135,7 +135,7 @@ test("stessa richiesta mandata di nuovo apposta: avviso, poi \"Invia comunque\" 
   test.skip(testInfo.project.name !== "telefono-italia", "Basta un progetto.");
   const client = await createClient(prisma);
   await page.addInitScript((value) => window.localStorage.setItem("professionisti_token", value), testToken(client.id));
-  const text = `Scarico del lavandino lento, prova doppione ${Date.now()}.`;
+  const text = `Scarico del lavandino lento, prova doppione ${String(Date.now()).slice(-6)}.`;
   const sendOnce = async () => {
     await page.goto(`/preventivo?categoria=idraulico&citta=Latina&modalita=ONLINE&descrizione=${encodeURIComponent(text)}`);
     await page.getByRole("group", { name: "Quando ti serve?" }).getByRole("radio", { name: "Con calma" }).check();

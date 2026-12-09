@@ -8,3 +8,19 @@
  * (domanda 85): cambiandolo, cambia anche la Privacy, che lo legge da qui.
  */
 export const DELETED_EMAIL_HASH_RETENTION_YEARS = 10;
+
+/**
+ * Mesi dopo la fine di un lavoro (o l'ultima modifica di una richiesta senza
+ * lavoro) in cui restano indirizzo esatto, telefono e nome di chi apre la
+ * porta (decisione di Luca del 09/12/2026, revisione di sicurezza del 02/12,
+ * docs/changelog/2026-12-09-contatti-bloccati-ovunque.md). 26 mesi = i 2 anni
+ * della garanzia sui lavori (art. 1667 c.c.; art. 133 Codice del consumo)
+ * più il tempo per l'azione; poi restano città, CAP, descrizione, date e
+ * importi, che servono a fatture e statistiche. Mai con una segnalazione
+ * aperta sul lavoro. Lo conferma l'avvocato (domanda nel file delle domande);
+ * cambiandolo cambia anche la Privacy, che lo legge da qui.
+ */
+export const CLIENT_CONTACT_RETENTION_MONTHS = 26;
+
+/** Mesi per cui restano i messaggi arrivati da Contatti (stessa decisione). */
+export const CONTACT_MESSAGE_RETENTION_MONTHS = 24;

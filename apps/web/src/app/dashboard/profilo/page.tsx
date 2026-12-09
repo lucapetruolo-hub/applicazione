@@ -31,7 +31,8 @@ import {
   type MyProfessionalProfile,
   type MyProfilePreview,
   type MyVerificationStatus,
-  type ProfessionalCategorySlug, professionalPath, validInstallerQualifications, qualificationServicesFor, hasFgasCategory, validFgasNumber, FGAS_NUMBER_MAX_LENGTH, parseSubscriptionTier, subscriptionTierInfo, type SubscriptionTier } from "@professionisti/shared";
+  type ProfessionalCategorySlug, professionalPath, validInstallerQualifications, qualificationServicesFor, hasFgasCategory, validFgasNumber, FGAS_NUMBER_MAX_LENGTH, parseSubscriptionTier, subscriptionTierInfo, type SubscriptionTier, profileTextContactMessage
+} from "@professionisti/shared";
 import { Autocomplete, Button, Chip, Icon, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
@@ -745,6 +746,18 @@ export default function DashboardProfiloPage() {
         categorySlug: serviceCategory(service),
       }))
       .filter((service) => service.name.length > 0);
+    // Stesso controllo del server: niente contatti prima del preventivo accettato.
+    const contactProblem = profileTextContactMessage([
+      { label: "Nome dell'attività", value: businessName },
+      { label: "Descrizione", value: bio },
+      { label: "Certificazioni", value: certifications },
+      ...cleanedServices.map((service) => ({ label: `Prestazione: ${service.name}`, value: service.name })),
+      ...spokenLanguages.map((language) => ({ label: "Lingue parlate", value: language })),
+    ]);
+    if (contactProblem) {
+      setError(contactProblem);
+      return false;
+    }
 
     setIsSubmitting(true);
     try {

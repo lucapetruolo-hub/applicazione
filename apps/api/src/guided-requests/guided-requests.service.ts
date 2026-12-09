@@ -3,7 +3,7 @@ import { GeocodingService } from "../geocoding/geocoding.service";
 import { CronExpression } from "@nestjs/schedule";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient, type ProfessionalProfile } from "@professionisti/database";
-import { DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf } from "@professionisti/shared";
+import { requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summary";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
@@ -63,6 +63,16 @@ function addDays(date: Date, days: number): Date {
  * dicitura di prima, decisione dell'utente §221).
  */
 /** Con la scelta dei tempi (§344) è "Oggi" a rendere urgente la richiesta. */
+/**
+ * La descrizione arriva a tutti i professionisti della zona prima di ogni
+ * accettazione: niente telefono, email o social (§5 punto 9 di CLAUDE.md,
+ * docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
+ */
+function assertNoContactsInDescription(description: string | null | undefined): void {
+  const problem = requestTextContactMessage(description);
+  if (problem) throw new BadRequestException(problem);
+}
+
 function withTimingUrgency<T extends { isUrgent: boolean; timing?: GuidedRequestInput["timing"] }>(input: T): T {
   return input.timing ? { ...input, isUrgent: input.timing === "TODAY" } : input;
 }
@@ -166,6 +176,7 @@ export class GuidedRequestsService {
    * crearne una, così non resta mai una parte delle richieste a metà.
    */
   async createForCategories(clientId: string, rawInput: GuidedRequestInput) {
+    assertNoContactsInDescription(rawInput.description);
     const input = withTimingUrgency(rawInput);
     const { extraCategorySlugs, ...rest } = input;
     const slugs = [input.categorySlug, ...(extraCategorySlugs ?? [])];
@@ -408,6 +419,7 @@ export class GuidedRequestsService {
       matchPoint?: { matchLatitude: number; matchLongitude: number } | null;
     } = {},
   ) {
+    assertNoContactsInDescription(rawInput.description);
     // Richiesta in attesa di un mestiere che nessuno fa ancora vicino al
     // cliente (docs/changelog/2026-11-17-richieste-in-attesa.md, decisioni di
     // Luca): una richiesta generale salvata con una categoria di comodo, che
@@ -1062,6 +1074,7 @@ export class GuidedRequestsService {
    * intatto, coerente con `photoUrls` opzionale nello schema.
    */
   async update(clientId: string, id: string, input: GuidedRequestUpdateInput) {
+    assertNoContactsInDescription(input.description);
     const request = await this.requireOwnEditableRequest(clientId, id, "modificare");
     // Una volta che un professionista ha già inviato un preventivo basato
     // su descrizione/città/indirizzo/foto della richiesta, cambiarli

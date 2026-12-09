@@ -138,7 +138,6 @@ const publicRoutes = [
   "GET /stats/platform",
   // Posti rimasti dell'offerta di lancio, solo due numeri (§363).
   "GET /subscriptions/founders",
-  "POST /waitlist",
 ];
 
 const selfAny = [

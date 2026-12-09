@@ -52,6 +52,11 @@ describe("bacheca: testo", () => {
     expect(boardTextIsClean("Perdita in [indirizzo]")).toBe(false);
     expect(boardTextIsClean("Contattami su WhatsApp")).toBe(false);
     expect(boardTextIsClean("  ")).toBe(false);
+    // Come la chat (docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
+    expect(boardTextIsClean("Numero 333.123.45.67 per info")).toBe(false);
+    expect(boardTextIsClean("Scrivere a mario chiocciola gmail punto com")).toBe(false);
+    expect(boardTextIsClean("Mi trovi su insta")).toBe(false);
+    expect(boardTextIsClean("Tinteggiare 3 stanze, 45 mq, entro il 15/12")).toBe(true);
   });
 });
 
