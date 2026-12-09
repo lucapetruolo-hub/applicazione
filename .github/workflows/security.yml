@@ -24,16 +24,22 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Permessi minimi: tutti solo lettura; scrivere gli avvisi nella scheda
+# Security serve solo ai job che li caricano (sotto).
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   codeql:
+    permissions:
+      contents: read
+      security-events: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: github/codeql-action/init@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: javascript-typescript
           build-mode: none
@@ -45,7 +51,7 @@ jobs:
               - "**/*.test.ts"
               - "apps/*/scripts"
               - "e2e"
-      - uses: github/codeql-action/analyze@v4
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: codeql
           output: codeql-results
@@ -72,9 +78,14 @@ jobs:
           PY
 
   semgrep:
+    permissions:
+      contents: read
+      security-events: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Semgrep
         run: |
           pip install --quiet semgrep==1.182.1
@@ -87,16 +98,21 @@ jobs:
           semgrep scan --metrics=off --exclude "*.test.ts" --exclude "apps/*/scripts" --error \
             --config p/default --config p/nodejs --config p/typescript --config p/secrets --config .semgrep/regole-del-sito.yml \
             apps packages
-      - uses: github/codeql-action/upload-sarif@v4
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         if: always()
         with:
           sarif_file: semgrep.sarif
           category: semgrep
 
   osv-scanner:
+    permissions:
+      contents: read
+      security-events: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Librerie con vulnerabilità note
         run: |
           curl -sSfL --retry 4 --retry-all-errors -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.0.2/osv-scanner_linux_amd64
@@ -105,7 +121,7 @@ jobs:
           chmod +x osv-scanner
           ./osv-scanner scan source --lockfile pnpm-lock.yaml --format sarif --output osv.sarif || true
           ./osv-scanner scan source --lockfile pnpm-lock.yaml --format markdown >> "$GITHUB_STEP_SUMMARY" || true
-      - uses: github/codeql-action/upload-sarif@v4
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: osv.sarif
           category: osv-scanner
@@ -116,8 +132,9 @@ jobs:
   gitleaks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: Chiavi e password nel codice (tutta la cronologia)
         # --redact: il registro del job è pubblico, mai stampare il segreto.

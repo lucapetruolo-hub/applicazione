@@ -1,5 +1,6 @@
 import {
   BOARD_DELAY_HOURS,
+  chatContactKind,
   BOARD_LISTING_DAYS,
   BOARD_MAX_QUOTES,
   BOARD_REPLY_RADIUS_KM,
@@ -85,7 +86,10 @@ export function boardTextIsClean(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
   if (/\[(email|link|numero|indirizzo)\]/i.test(trimmed)) return false;
-  return anonymizeProblemText(trimmed) === trimmed && !/\b(whatsapp|telegram|instagram|facebook)\b/i.test(trimmed);
+  if (anonymizeProblemText(trimmed) !== trimmed || /\b(whatsapp|telegram|instagram|facebook)\b/i.test(trimmed)) return false;
+  // Stesso controllo della chat: numeri spezzati, email a parole, social
+  // (docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
+  return chatContactKind(trimmed) === null;
 }
 
 export type BoardRow = {

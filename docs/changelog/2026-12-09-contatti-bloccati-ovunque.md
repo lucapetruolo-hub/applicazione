@@ -34,8 +34,14 @@ abusi"): dopo il rapporto della Security Review profonda
    descrizione della richiesta (`requestTextContactMessage`), nel server e
    già nel modulo, con un messaggio che dice cosa togliere e perché.
 3. Segnale "stessa rete" sulle recensioni: NO di Luca, non riproporlo.
-4. Azioni di GitHub fissate per impronta e permessi minimi della CI: da
-   rispiegare a Luca, non fatto.
+4. Azioni di GitHub fissate per impronta (Luca "si" dopo la spiegazione):
+   ogni `uses:` dei workflow punta al commit esatto, con la versione in
+   commento; Dependabot (`github-actions`, una volta al mese) le aggiorna.
+   Permessi minimi: `contents: read` anche in `ci.yml` e `zod.yml`,
+   `security-events: write` solo nei job che caricano gli avvisi,
+   `persist-credentials: false` in ogni checkout. zizmor: resta solo
+   `workflow_run` in `ramo-principale.yml`, voluto (non scarica il codice,
+   `permissions: {}` in cima).
 5. `promptSafe` (`apps/api/src/common/prompt-safe.ts`) toglie `<` e `>` dai
    testi degli utenti prima di metterli fra i segni dell'IA (Admin, mestieri,
    bacheca, il sito impara). Attacchi: 9 su 9 respinti
@@ -58,6 +64,8 @@ abusi"): dopo il rapporto della Security Review profonda
    `packages/shared/src/accountRetention.ts`, righe nuove in Privacy punto 5,
    domanda A56 per l'avvocato. Alla chiusura dell'account si cancella anche
    l'indirizzo di casa salvato nell'account (la Privacy lo prometteva già).
+9. Bacheca "Lavori cercati" (miglioria, "1si" di Luca): titolo e riassunto
+   scritti dall'IA passano anche da `chatContactKind` (`boardTextIsClean`).
 
 **Verifica**: prove di shared (371) e dell'API verdi, nuove prove per
 `media-owner` e per la scadenza dei contatti, `node
