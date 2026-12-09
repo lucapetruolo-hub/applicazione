@@ -7,7 +7,7 @@ import { isExtraDayProposal, type BookingDateChange } from "@professionisti/shar
  */
 export function bookingDateChange(
   booking: { status: string; scheduledAt?: Date; scheduledEndAt?: Date | null; rescheduleRequestedAt: Date | null; rescheduleProposedBy: string | null; clientCantComeAt: Date | null; rescheduleRounds?: number },
-  quote: { clientProposedDate: Date | null; clientProposedEndDate: Date | null; clientProposedNote: string | null; professionalCounterNote: string | null } | null,
+  quote: { clientProposedDate: Date | null; clientProposedEndDate: Date | null; clientProposedNote: string | null; professionalCounterNote: string | null; clientProposedSkippedDays?: string[] } | null,
 ): BookingDateChange | null {
   if (booking.status !== "CONFIRMED" || !booking.rescheduleRequestedAt || !quote?.clientProposedDate) return null;
   const proposedBy = booking.rescheduleProposedBy === "PROFESSIONAL" ? "PROFESSIONAL" : "CLIENT";
@@ -22,6 +22,8 @@ export function bookingDateChange(
     requestedAt: booking.rescheduleRequestedAt.toISOString(),
     clientCancelsFree: !extraDay && proposedByProfessionalFirst(booking),
     ...(extraDay ? { extraDay: true } : {}),
+    // Giorni saltati con la data proposta (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+    ...(quote.clientProposedSkippedDays?.length ? { skippedDays: quote.clientProposedSkippedDays } : {}),
     rounds: booking.rescheduleRounds ?? 1,
   };
 }

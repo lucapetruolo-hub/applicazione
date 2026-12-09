@@ -363,6 +363,10 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     const reason = text(data.changeReason) ? ` Motivo: "${text(data.changeReason)}"` : "";
     return { icon: "✋", message: `${who ?? "Il professionista"} ha interrotto il lavoro${jobSuffix}${amount}.${reason}` };
   }
+  // Promemoria dopo 24 ore senza risposta.
+  if (type === "JOB_INTERRUPT_REQUESTED" && data.reminder === true) {
+    return { icon: "✋", message: `Promemoria: ${who ?? "il cliente"} aspetta una risposta da ieri, chiede di interrompere il lavoro${jobSuffix}. Se siete d'accordo, premi "Interrompi il lavoro" in Agenda, altrimenti scrivigli in chat.` };
+  }
   if (type === "JOB_INTERRUPT_REQUESTED" && text(data.note)) {
     return { icon: "✋", message: `${who ?? "Il cliente"} chiede di interrompere il lavoro${jobSuffix}: "${text(data.note)}". Se siete d'accordo, premi "Interrompi il lavoro" in Agenda.` };
   }
@@ -415,7 +419,8 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   }
   // "Serve un giorno in più" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
   if (data.booked === true && data.extraDay === true && type === "QUOTE_DATE_CHANGED") {
-    return { icon: "🗓️", message: `Il professionista chiede un giorno in più per finire il lavoro${newSlot ? `: ${newSlot}` : ""}. Rispondi dalla richiesta.` };
+    const more = typeof data.extraDays === "number" && data.extraDays > 1 ? `${data.extraDays} giorni in più` : "un giorno in più";
+    return { icon: "🗓️", message: `Il professionista chiede ${more} per finire il lavoro${newSlot ? `: ${newSlot}` : ""}. Rispondi dalla richiesta.` };
   }
   if (data.extraDay === true && type === "QUOTE_DATE_CONFIRMED_BY_CLIENT") {
     return { icon: "✅", message: `Il cliente ha accettato il giorno in più: è già in agenda${newSlot ? ` (${newSlot})` : ""}.` };

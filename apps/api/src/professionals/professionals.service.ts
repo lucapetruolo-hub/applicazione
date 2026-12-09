@@ -2229,6 +2229,7 @@ export class ProfessionalsService {
               // Fine della fascia (richiesta esplicita dell'utente: mostrare
               // tutta la fascia oraria, non solo l'inizio) — null se non nota.
               estimatedEndDate: quote.estimatedEndDate?.toISOString() ?? null,
+              skippedDays: quote.skippedDays,
               arrivalTime: quote.arrivalTime,
               clientProposedDate: quote.clientProposedDate?.toISOString() ?? null,
               clientProposedEndDate: quote.clientProposedEndDate?.toISOString() ?? null,
@@ -2598,6 +2599,8 @@ export class ProfessionalsService {
         // Fine della fascia (richiesta esplicita dell'utente: mostrare tutta
         // la fascia oraria, non solo l'inizio) — null se non nota.
         scheduledEndAt: booking.scheduledEndAt?.toISOString() ?? null,
+        // Giorni saltati (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+        skippedDays: booking.skippedDays,
         arrivalTime: booking.arrivalTime,
         // Con il testo letto dal cliente (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
         depositKeptOnLateCancel: depositKeptOnLateCancel(booking.ownQuote?.lateCancelKeepsDeposit, booking.acceptedTerms),
@@ -2682,6 +2685,7 @@ export class ProfessionalsService {
         // Il cliente chiede di interrompere un lavoro su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
         interruptRequestedAt: booking.interruptRequestedAt?.toISOString() ?? null,
         interruptRequestNote: booking.interruptRequestNote,
+        interruptedAt: booking.interruptedAt?.toISOString() ?? null,
         clientConfirmedCompletedAt: booking.clientConfirmedCompletedAt?.toISOString() ?? null,
         earlyCompletionAskedAt: booking.earlyCompletionAskedAt?.toISOString() ?? null,
         professionalCompletionPhotoUrls: booking.professionalCompletionPhotoUrls,

@@ -174,6 +174,8 @@ export type ProfessionalLead = {
     estimatedStartDate: string;
     /** Fine della fascia (richiesta esplicita dell'utente: mostrare tutta la fascia oraria, non solo l'inizio), null se non nota. */
     estimatedEndDate: string | null;
+    /** Giorni in mezzo senza lavoro (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
+    skippedDays?: string[];
     /** Ora indicativa di arrivo dentro la fascia, "HH:MM" (docs/changelog/2026-11-11-fasce-ampie.md). */
     arrivalTime: string | null;
     clientProposedDate: string | null;
@@ -313,6 +315,8 @@ export type ProfessionalBooking = {
   scheduledAt: string;
   /** Fine della fascia (richiesta esplicita dell'utente: mostrare tutta la fascia oraria, non solo l'inizio), null se non nota. */
   scheduledEndAt: string | null;
+  /** Giorni in mezzo senza lavoro (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
+  skippedDays?: string[];
   /** Ora indicativa di arrivo dentro la fascia, "HH:MM" (docs/changelog/2026-11-11-fasce-ampie.md). */
   arrivalTime: string | null;
   /**
@@ -420,6 +424,8 @@ export type ProfessionalBooking = {
   /** Il cliente chiede di interrompere il lavoro su più giorni, con una riga facoltativa (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
   interruptRequestedAt?: string | null;
   interruptRequestNote?: string | null;
+  /** Chiuso con "Interrompi il lavoro": si mostra "Interrotto" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
+  interruptedAt?: string | null;
   /**
    * Conferma del cliente che il lavoro è davvero terminato dal suo lato
    * (richiesta esplicita dell'utente: "servono i completed da entrambi") —
@@ -672,6 +678,8 @@ export type BookingDateChange = {
    * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
    */
   extraDay?: boolean;
+  /** Giorni in mezzo senza lavoro con la data proposta (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
+  skippedDays?: string[];
   /**
    * Proposte di fila senza accordo, questa compresa: dal terzo giro si invita
    * a scriversi in chat (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).

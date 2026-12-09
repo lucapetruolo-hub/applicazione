@@ -1,5 +1,5 @@
 import { csvCell, bookingToClose, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays, formatEur, formatEurRange, quotePriceTotals, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
-import { REQUEST_STAGE_STYLE, closedStageLabel, leadTabBucket, type RequestStage } from "@/lib/requestStage";
+import { REQUEST_STAGE_STYLE, closedStageLabel, professionalStageLabel, leadTabBucket, type RequestStage } from "@/lib/requestStage";
 import { leadDeadlines } from "@/lib/leadDeadline";
 import { professionalPaymentLabel } from "@/components/JobPaymentStatus";
 import { formatDateTime } from "./requestHelpers";
@@ -79,8 +79,8 @@ export function dateAndTime(iso: string): { date: string; time: string } {
 }
 
 /** Appuntamento corto per la riga ("sab 28 nov · 09:00–11:00"); lavoro su più giorni come nella scheda. */
-function shortSlot(start: string, end: string | null): string {
-  const days = formatJobDays(start, end);
+function shortSlot(start: string, end: string | null, skipped?: string[]): string {
+  const days = formatJobDays(start, end, skipped);
   if (days && end) return `${days} · ${formatAppointmentTimeRange(start, end)}`;
   return `${formatAppointmentDate(start, { weekday: "short", day: "numeric", month: "short" })} · ${formatAppointmentTimeRange(start, end)}`;
 }
@@ -107,7 +107,7 @@ export function listRow(lead: ProfessionalLead, stage: RequestStage, booking: Pr
   } else if (stage === "accettata" || stage === "completata" || stage === "annullata") {
     const start = booking?.scheduledAt ?? quote?.estimatedStartDate ?? null;
     if (start) {
-      when = shortSlot(start, booking ? booking.scheduledEndAt : (quote?.estimatedEndDate ?? null));
+      when = shortSlot(start, booking ? booking.scheduledEndAt : (quote?.estimatedEndDate ?? null), booking ? booking.skippedDays : quote?.skippedDays);
       whenSort = start;
     }
   } else if (stage === "scaduta" || stage === "chiusa") {
@@ -115,7 +115,7 @@ export function listRow(lead: ProfessionalLead, stage: RequestStage, booking: Pr
     whenSort = lead.updatedAt;
   }
 
-  let tag: ListRow["tag"] = { label: style.label, fg: style.fg, bg: style.bg, plain: true };
+  let tag: ListRow["tag"] = { label: professionalStageLabel(stage, booking), fg: style.fg, bg: style.bg, plain: true };
   if (stage === "da_quotare" && gr.isUrgent) tag = { ...URGENT_TAG, plain: false };
   else if (stage === "modifica_richiesta") tag = { ...tag, plain: false };
   else if (stage === "accettata" && isToClose(booking, wallNow)) {

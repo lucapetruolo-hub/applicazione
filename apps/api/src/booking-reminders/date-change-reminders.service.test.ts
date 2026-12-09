@@ -166,3 +166,54 @@ describe("Ultimo avviso sulla proposta senza risposta e scadenza", () => {
     expect(lastCallHorizon(new Date("2026-11-20T20:00:00.000Z")).toISOString()).toBe("2026-11-21T11:00:00.000Z");
   });
 });
+
+// Richiesta di interrompere senza risposta da 24 ore: un promemoria al
+// professionista (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+describe("Promemoria dopo 24 ore senza risposta alla richiesta di interrompere", () => {
+  function setupInterrupt() {
+    const booking = {
+      id: "b2",
+      interruptRequestNote: "Mi trasferisco",
+      interruptReminderAt: null as Date | null,
+      professionalProfile: { userId: "pro1" },
+      quote: { guidedRequestId: "r2" },
+    };
+    const findMany = vi.fn(async (args: { where: Record<string, unknown> }) => {
+      expect(args.where).toMatchObject({ status: "CONFIRMED", interruptReminderAt: null });
+      return booking.interruptReminderAt ? [] : [booking];
+    });
+    const prisma = {
+      booking: {
+        findMany,
+        updateMany: vi.fn(async () => {
+          if (booking.interruptReminderAt) return { count: 0 };
+          booking.interruptReminderAt = new Date();
+          return { count: 1 };
+        }),
+      },
+    };
+    const notify = vi.fn(async () => undefined);
+    const service = new DateChangeRemindersService(
+      prisma as unknown as PrismaClient,
+      { notify } as unknown as NotificationsService,
+      { log: vi.fn() } as unknown as TimelineService,
+    );
+    return { service, notify, findMany };
+  }
+
+  it("una volta sola, con la riga del cliente", async () => {
+    const { service, notify, findMany } = setupInterrupt();
+    expect(await service.remindInterruptUnanswered(DAY)).toBe(1);
+    expect(notify).toHaveBeenCalledWith("pro1", "JOB_INTERRUPT_REQUESTED", { bookingId: "b2", guidedRequestId: "r2", reminder: true, note: "Mi trasferisco" });
+    const where = (findMany.mock.calls[0]![0] as { where: { interruptRequestedAt: { lte: Date } } }).where;
+    expect(where.interruptRequestedAt.lte.toISOString()).toBe("2026-10-28T10:00:00.000Z");
+    expect(await service.remindInterruptUnanswered(DAY)).toBe(0);
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it("mai di notte", async () => {
+    const { service, notify } = setupInterrupt();
+    expect(await service.remindInterruptUnanswered(new Date("2026-10-29T22:00:00.000Z"))).toBe(0);
+    expect(notify).not.toHaveBeenCalled();
+  });
+});

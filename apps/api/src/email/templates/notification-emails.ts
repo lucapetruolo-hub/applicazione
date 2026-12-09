@@ -705,17 +705,20 @@ const BUILDERS: Record<string, Builder> = {
     // (docs/changelog/2026-10-28-promemoria-whatsapp.md).
     // "Serve un giorno in più" dall'ultimo giorno del lavoro (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
     if (payload.booked === true && payload.extraDay === true) {
+      // Più giorni in una volta (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+      const n = typeof payload.extraDays === "number" && payload.extraDays > 1 ? payload.extraDays : 1;
+      const more = n === 1 ? "un giorno in più" : `${n} giorni in più`;
       return {
         kind: "notification",
         tone: "urgent",
-        subject: `${pro(ctx)} chiede un giorno in più`,
+        subject: `${pro(ctx)} chiede ${more}`,
         greeting: ctx.name,
-        title: "Serve un giorno in più",
+        title: n === 1 ? "Serve un giorno in più" : `Servono ${n} giorni in più`,
         paragraphs: [
-          `**${pro(ctx)}** ha bisogno di un giorno in più per finire **${job(ctx)}**, con lo stesso orario.`,
-          "Se lo accetti il lavoro finisce un giorno dopo. Se lo rifiuti resta com'è: potete parlarne in chat.",
+          `**${pro(ctx)}** ha bisogno di ${more} per finire **${job(ctx)}**, con lo stesso orario.`,
+          `Se ${n === 1 ? "lo accetti" : "li accetti"} il lavoro finisce più tardi. Se ${n === 1 ? "lo rifiuti" : "li rifiuti"} resta com'è: potete parlarne in chat.`,
         ],
-        details: changeDetails(ctx, payload, "Adesso", "Con il giorno in più", true),
+        details: changeDetails(ctx, payload, "Adesso", n === 1 ? "Con il giorno in più" : "Con i giorni in più", true),
         cta: clientRequests(),
       };
     }
@@ -2681,11 +2684,13 @@ const BUILDERS: Record<string, Builder> = {
   JOB_INTERRUPT_REQUESTED: (payload, ctx) => ({
     kind: "notification",
     tone: "urgent",
-    subject: "Il cliente chiede di interrompere il lavoro",
+    subject: payload.reminder === true ? "Promemoria: il cliente aspetta una risposta" : "Il cliente chiede di interrompere il lavoro",
     greeting: ctx.name,
-    title: "Il cliente chiede di fermarsi",
+    title: payload.reminder === true ? "Il cliente aspetta da ieri" : "Il cliente chiede di fermarsi",
     paragraphs: [
-      `Il cliente chiede di interrompere il lavoro per **${job(ctx)}**.`,
+      payload.reminder === true
+        ? `Ieri il cliente ha chiesto di interrompere il lavoro per **${job(ctx)}** e aspetta ancora una risposta.`
+        : `Il cliente chiede di interrompere il lavoro per **${job(ctx)}**.`,
       "Se siete d'accordo, apri l'appuntamento in Agenda e premi **Interrompi il lavoro**: scrivi quanto vale il lavoro fatto finora e il motivo. Se serve, prima scrivigli in chat.",
     ],
     details: str(payload.note) ? [{ label: "Il cliente scrive", value: str(payload.note)!, long: true }] : undefined,

@@ -242,10 +242,12 @@ export function BookingSection({
   const earlyDoneAsked = booking.status === "CONFIRMED" && !started && !!booking.earlyCompletionAskedAt;
   // Lavoro su più giorni: "Lavoro terminato" solo dall'ultimo giorno, perché con
   // il pagamento diretto vale anche come "ho pagato" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
-  const jobDay = booking.status === "CONFIRMED" ? jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10)) : null;
+  const jobDay = booking.status === "CONFIRMED" ? jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10), booking.skippedDays) : null;
   const midJob = jobDay && !jobDay.isLast && moment?.kind !== "over" ? jobDay : null;
   const canConfirmDone =
     (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && (started || earlyDoneAsked) && !midJob && !booking.hasReview && !booking.canReview && !issueOpen && !booking.clientConfirmedCompletedAt;
+  // Chiuso con "Interrompi il lavoro" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+  const interrupted = booking.status === "COMPLETED" && Boolean(booking.interruptedAt);
   const canWriteReview = (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && booking.canReview && !booking.hasReview;
   // Dai pulsanti di "Tocca a te" (docs/changelog/2026-12-01-tocca-a-te-cliente.md):
   // ?terminato=<id> apre subito "Lavoro terminato", ?recensione=<id> la recensione,
@@ -387,10 +389,12 @@ export function BookingSection({
         <YStack gap="3" backgroundColor={brand.cianografiaVelo} borderRadius={radiusDoc} padding="4">
           <YStack gap={2}>
             <Text fontFamily="heading" fontWeight="800" fontSize={20} color={brand.grafite}>
-              {canConfirmDone && earlyDoneAsked ? "Il lavoro è già finito?" : canConfirmDone && moment?.kind === "inProgress" ? (jobDay?.isLast ? `Lavoro in corso · giorno ${jobDay.day} di ${jobDay.total}` : "Lavoro in corso") : "Com'è andata?"}
+              {canConfirmDone && interrupted ? "Lavoro interrotto" : canConfirmDone && earlyDoneAsked ? "Il lavoro è già finito?" : canConfirmDone && moment?.kind === "inProgress" ? (jobDay?.isLast ? `Lavoro in corso · giorno ${jobDay.day} di ${jobDay.total}` : "Lavoro in corso") : "Com'è andata?"}
             </Text>
             <Text fontSize={16} color={brand.grafite70}>
-              {canConfirmDone && earlyDoneAsked
+              {canConfirmDone && interrupted
+                ? `${booking.businessName} ha interrotto il lavoro, come vi siete detti. Se è così, confermalo qui.`
+                : canConfirmDone && earlyDoneAsked
                 ? `${booking.businessName} dice di averlo già finito. Se è così, confermalo; se no, l'appuntamento resta com'è.`
                 : canConfirmDone
                   ? "Quando ha finito, confermalo qui."
@@ -401,7 +405,7 @@ export function BookingSection({
             {canConfirmDone ? (
               // Turchese come dal lato del professionista (richiesta esplicita dell'utente).
               <CardButton fill="#0E7F7A" flex="xs:1" onPress={() => setShowClientCompleteModal(true)}>
-                Lavoro terminato
+                {interrupted ? "Conferma" : "Lavoro terminato"}
               </CardButton>
             ) : (
               <CardButton tone="primary" flex="xs:1" onPress={() => setShowReviewModal(true)}>
