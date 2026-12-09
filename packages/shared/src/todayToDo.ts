@@ -98,6 +98,8 @@ type BookingForToDo = {
   scheduledEndAt: string | null;
   issue: JobIssueSummary | null;
   refundRequested: boolean;
+  /** "Serve un giorno in più" in attesa del cliente: il lavoro non è ancora da chiudere. */
+  dateChange?: { extraDay?: boolean } | null;
 };
 
 /**
@@ -108,6 +110,8 @@ type BookingForToDo = {
  */
 export function bookingToClose(booking: BookingForToDo, wallNow: Date): boolean {
   if (booking.status !== "CONFIRMED" || booking.issue || booking.refundRequested) return false;
+  // Giorno in più chiesto e senza risposta (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+  if (booking.dateChange?.extraDay) return false;
   const end = new Date(booking.scheduledEndAt ?? booking.scheduledAt);
   return end.getTime() <= wallNow.getTime();
 }

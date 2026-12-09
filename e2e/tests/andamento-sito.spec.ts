@@ -30,6 +30,18 @@ test.beforeAll(async () => {
     },
   });
   adminId = admin.id;
+  const day = new Date(new Date().toISOString().slice(0, 10));
+  await prisma.clientToDoUseDay.deleteMany({ where: { day } });
+  await prisma.clientToDoUseDay.createMany({
+    data: [
+      { kind: "QUOTES", event: "MOSTRATA", day, count: 40 },
+      { kind: "QUOTES", event: "TOCCATA", day, count: 22 },
+      { kind: "QUOTES", event: "FATTA", day, count: 15 },
+      { kind: "CONFIRM_DONE", event: "MOSTRATA", day, count: 12 },
+      { kind: "CONFIRM_DONE", event: "TOCCATA", day, count: 9 },
+      { kind: "CONFIRM_DONE", event: "FATTA", day, count: 8 },
+    ],
+  });
 });
 
 test.afterAll(() => prisma.$disconnect());
@@ -76,6 +88,11 @@ for (const device of [
     // Senza data del lancio le richieste per pulsante non si contano ancora (§402).
     await expect(page.getByRole("heading", { name: "Richieste dai profili: da dove partono" })).toBeVisible();
     await expect(page.getByText("Si comincia a contare dal giorno del lancio")).toBeVisible();
+    // "Tocca a te" del cliente: viste, toccate e fatte per tipo di voce.
+    const todoCard = page.getByRole("heading", { name: "Riquadro «Tocca a te» del cliente" }).locator("xpath=../..");
+    await expect(todoCard).toContainText("Com'è andata? (lavoro da confermare)");
+    await todoCard.scrollIntoViewIfNeeded();
+    await todoCard.screenshot({ path: `test-results/andamento-tocca-a-te-${device.name}.png` });
     // Nessuna riga più larga dello schermo.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     // Chi entra in admin non viene più contato.

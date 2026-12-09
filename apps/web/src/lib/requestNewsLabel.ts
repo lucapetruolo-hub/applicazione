@@ -62,6 +62,8 @@ const CLIENT_NEWS: Record<string, Entry> = {
   WAITING_REQUEST_STILL_NEEDED: ["Ti serve ancora?", true],
   PROFESSIONAL_ON_THE_WAY: ["In arrivo"],
   JOB_DAY_DONE: ["Si continua domani"],
+  JOB_DATES_UPDATED: ["Calendario aggiornato"],
+  JOB_INTERRUPT_REQUESTED: ["Chiede di interrompere", true],
   BOOKING_ARRIVAL_TIME: ["Orario di arrivo"],
   JOB_COMPLETED: ["Lavoro terminato"],
   JOB_EARLY_DONE_ASKED: ["Conferma richiesta", true],

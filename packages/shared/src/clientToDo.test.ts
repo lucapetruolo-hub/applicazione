@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clientToDos, nextClientAppointment, type ClientToDoBooking, type ClientToDoRequest } from "./clientToDo";
+import { clientToDoKey, clientToDos, nextClientAppointment, type ClientToDoBooking, type ClientToDoRequest } from "./clientToDo";
 
 const NOW = new Date("2026-12-01T10:00:00Z"); // 11:00 a Roma
 
@@ -57,6 +57,16 @@ describe("clientToDos", () => {
     assert.match(two, /^Il primo aspetta da 2 giorni\. Da 80,00 €/);
   });
 
+  it("Com'è andata?: la data entro cui chiedere un rimborso e la conseguenza", () => {
+    const past = { scheduledAt: "2026-11-30T09:00:00.000Z", scheduledEndAt: "2026-11-30T10:00:00.000Z", issueRefundDeadline: "2026-12-07T10:00:00.000Z" };
+    const text = (extra: Partial<ClientToDoBooking>) => clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { ...past, ...extra })]]), now: NOW })[0]!.text;
+    assert.match(text({}), /per un problema puoi chiedere un rimborso fino a lunedì 7 dicembre\.$/);
+    assert.match(text({ status: "COMPLETED" }), /Se non rispondi entro lunedì 7 dicembre il lavoro si considera confermato e non potrai più chiedere un rimborso\.$/);
+    // Data passata o assente: niente frase sulla scadenza.
+    assert.equal(text({ issueRefundDeadline: "2026-11-30T10:00:00.000Z" }), "Com'è andata? Se è tutto a posto conferma il lavoro.");
+    assert.equal(text({ issueRefundDeadline: null }), "Com'è andata? Se è tutto a posto conferma il lavoro.");
+  });
+
   it("Com'è andata?: Tutto bene, e C'è stato un problema solo se si può ancora segnalare", () => {
     const past = { scheduledAt: "2026-11-30T09:00:00.000Z", scheduledEndAt: "2026-11-30T10:00:00.000Z" };
     const [withIssue] = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { ...past, issueTypesAllowed: ["NOT_DONE_WELL"] })]]), now: NOW });
@@ -103,6 +113,22 @@ describe("clientToDos", () => {
     const [todo] = clientToDos({ requests: [request("r1")], jobs: new Map(), chats, now: NOW });
     assert.equal(todo?.action, "chat");
     assert.equal(todo?.professionalProfileId, "p1");
+  });
+
+  it("una voce per ogni professionista che aspetta una risposta, anche sulla stessa richiesta", () => {
+    const chats = [
+      { guidedRequestId: "r1", professionalProfileId: "p2", businessName: "Luigi Bianchi", messageCount: 1 },
+      { guidedRequestId: "r1", professionalProfileId: "p3", businessName: "Anna Verdi", messageCount: 2 },
+      // Doppione dello stesso professionista: una voce sola.
+      { guidedRequestId: "r1", professionalProfileId: "p3", businessName: "Anna Verdi", messageCount: 2 },
+    ];
+    const list = clientToDos({ requests: [request("r1", { quotes: [quote("SENT", 8000, "p2")] })], jobs: new Map(), chats, now: NOW });
+    // p2 ha già la voce del preventivo: niente seconda voce per lui; p3 ha la sua.
+    assert.deepEqual(list.map((t) => t.kind), ["QUOTES", "CHAT"]);
+    assert.equal(list[1]!.professionalProfileId, "p3");
+    const two = clientToDos({ requests: [request("r1")], jobs: new Map(), chats, now: NOW });
+    assert.deepEqual(two.map((t) => t.professionalProfileId), ["p2", "p3"]);
+    assert.equal(new Set(two.map(clientToDoKey)).size, 2);
   });
 
   it("problema: rimborso proposto dal professionista", () => {

@@ -27,6 +27,10 @@ const BOOKING_DATES = [
   "completionAutoClosedAt",
   "refundRequestedAt",
   "onTheWayAt",
+  // Lavori su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+  "dayDoneAt",
+  "interruptRequestedAt",
+  "interruptedAt",
 ] as const;
 const PAYMENT_DATES = [
   "depositPaidAt",

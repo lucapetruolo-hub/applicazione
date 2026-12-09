@@ -8,6 +8,7 @@ import {
   buildPopularServices,
   buildProfessionalCohorts,
   buildSiteAdvice,
+  clientToDoUseRows,
   greenWeeksInARow,
   guideOutcome,
   launchReady,
@@ -404,5 +405,21 @@ describe("prestazioni più cercate", () => {
     const none = buildSiteAdvice(baseInput({ popularServices: gap(0) })).find((a) => a.key.startsWith("service-gap:"));
     expect(none?.items).toBeUndefined();
     expect(none?.link?.href).toBe("/admin/professionisti");
+  });
+});
+
+describe("Tocca a te del cliente", () => {
+  it("righe per tipo di voce nell'ordine del riquadro, senza i tipi mai visti", () => {
+    const rows = clientToDoUseRows([
+      { kind: "CHAT", event: "MOSTRATA", _sum: { count: 4 } },
+      { kind: "QUOTES", event: "MOSTRATA", _sum: { count: 10 } },
+      { kind: "QUOTES", event: "TOCCATA", _sum: { count: 6 } },
+      { kind: "QUOTES", event: "FATTA", _sum: { count: 5 } },
+      { kind: "VECCHIO", event: "MOSTRATA", _sum: { count: 3 } },
+    ]);
+    expect(rows).toEqual([
+      { kind: "QUOTES", shown: 10, tapped: 6, done: 5 },
+      { kind: "CHAT", shown: 4, tapped: 0, done: 0 },
+    ]);
   });
 });

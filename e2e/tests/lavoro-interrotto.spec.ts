@@ -1,0 +1,91 @@
+import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@professionisti/database";
+import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, wallDay } from "../fixtures/preventivi";
+
+/**
+ * Lavoro su più giorni interrotto a metà
+ * (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md): il cliente
+ * chiede di interrompere, il professionista vede la richiesta e chiude con
+ * "Interrompi il lavoro" scrivendo quanto vale il lavoro fatto e il motivo.
+ * Dal secondo giorno "Annulla" non c'è più.
+ */
+const prisma = new PrismaClient();
+
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name !== "telefono-italia", "Basta un progetto: telefono e computer si provano qui dentro.");
+});
+
+test.afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+/** Lavoro di 4 giorni iniziato ieri (oggi è il giorno 2), tutto il giorno, così è in corso a qualunque ora. */
+async function runningJob(name: string, description: string) {
+  const pro = await createProfessional(prisma, name);
+  const client = await createClient(prisma);
+  const { quotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallDay(5, "08:00"), end: wallDay(8, "17:00"), description });
+  expect((await acceptQuote(client.id, quotes[0]!.id)).status).toBe(201);
+  const accepted = await prisma.booking.findFirstOrThrow({ where: { quoteId: quotes[0]!.id } });
+  const booking = await prisma.booking.update({ where: { id: accepted.id }, data: { scheduledAt: wallDay(-1, "00:01"), scheduledEndAt: wallDay(2, "23:59") } });
+  await prisma.quote.update({ where: { id: quotes[0]!.id }, data: { estimatedStartDate: booking.scheduledAt, estimatedEndDate: booking.scheduledEndAt } });
+  const owner = await prisma.professionalProfile.findUniqueOrThrow({ where: { id: pro.id } });
+  return { owner, client, booking };
+}
+
+for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
+  test(`il cliente chiede di interrompere e il professionista chiude con il lavoro fatto (${device})`, async ({ browser }) => {
+    const { owner, client, booking } = await runningJob(`Interrompi ${device}`, `Tinteggiatura di tre stanze (${device}).`);
+
+    // Cliente: link sotto "Lavoro in corso", una riga facoltativa, poi l'attesa.
+    const clientPage = await pageAsClient(browser, client.id, size);
+    await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
+    await expect(clientPage.getByTestId("client-mid-job")).toContainText("giorno 2 di 4");
+    await clientPage.getByTestId("client-interrupt-open").click();
+    await clientPage.getByLabel("Perché vuoi interrompere il lavoro").fill("Le altre due stanze le faremo più avanti");
+    await clientPage.getByTestId("client-mid-job").scrollIntoViewIfNeeded();
+    await clientPage.waitForTimeout(600); // finestre e schede finiscono di comparire
+    await clientPage.screenshot({ path: `test-results/interrompi-cliente-chiede-${device}.png` });
+    await clientPage.getByRole("button", { name: "Chiedi di interrompere" }).click();
+    await expect(clientPage.getByTestId("client-interrupt-pending")).toBeVisible();
+    await clientPage.waitForTimeout(600);
+    await clientPage.screenshot({ path: `test-results/interrompi-cliente-in-attesa-${device}.png` });
+    const notice = await prisma.notification.findFirstOrThrow({ where: { userId: owner.userId, type: "JOB_INTERRUPT_REQUESTED" } });
+    expect(notice.payload).toMatchObject({ note: "Le altre due stanze le faremo più avanti" });
+
+    // Professionista: la richiesta in Agenda, niente "Annulla" dal secondo giorno.
+    const page = await pageAsClient(browser, owner.userId, size);
+    await page.goto(`/dashboard/agenda?booking=${booking.id}`);
+    const sheet = page.getByRole("dialog", { name: /^Appuntamento con/ });
+    await expect(sheet.getByTestId("interrupt-requested")).toContainText("Le altre due stanze le faremo più avanti");
+    await expect(sheet.getByRole("button", { name: "Annulla", exact: true })).toHaveCount(0);
+    await sheet.getByTestId("interrupt-requested").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `test-results/interrompi-agenda-richiesta-${device}.png` });
+    await sheet.getByTestId("interrupt-requested").getByRole("button", { name: "Interrompi il lavoro" }).click();
+
+    const dialog = page.getByRole("dialog", { name: "Interrompi il lavoro" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId("complete-interrupt-note")).toContainText("Le altre due stanze");
+    await expect(dialog.getByTestId("complete-freed-days")).toContainText("si ferma oggi");
+    const items = await prisma.quoteItem.findMany({ where: { quoteId: booking.quoteId! }, orderBy: { position: "asc" } });
+    for (const item of items) await dialog.getByLabel(`Importo di ${item.name} in euro`).fill("50");
+    // Senza motivo non parte.
+    await dialog.getByRole("button", { name: /^Conferma/ }).click();
+    await expect(dialog.getByRole("alert")).toContainText("perché il lavoro si ferma");
+    await dialog.getByLabel("Perché il lavoro si ferma").fill("D'accordo con il cliente, fatta una stanza su tre.");
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `test-results/interrompi-cifra-${device}.png` });
+    await dialog.getByRole("button", { name: /^Conferma/ }).click();
+
+    await expect.poll(async () => (await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe("COMPLETED");
+    const closed = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+    expect(closed.interruptedAt).not.toBeNull();
+    expect(closed.completionChangeReason).toBe("D'accordo con il cliente, fatta una stanza su tre.");
+    expect(closed.scheduledEndAt?.toISOString()).toBe(wallDay(0, "23:59").toISOString());
+    const completed = await prisma.notification.findFirstOrThrow({ where: { userId: client.id, type: "JOB_COMPLETED" } });
+    expect(completed.payload).toMatchObject({ interrupted: true, freedDays: expect.stringContaining("giorni") });
+    await page.context().close();
+    await clientPage.context().close();
+  });
+}

@@ -13,9 +13,18 @@ nasce la società (gennaio 2027), perché non ci sono dati veri. Fino ad allora
 **non ci sono backup**: va bene solo finché nel database ci sono soltanto
 account di prova.
 
-- [ ] Entro il **05/12/2026** (scadenza del Free): creare un nuovo database
-      Free e cambiare `DATABASE_URL` su Render. Il database nuovo parte vuoto:
-      account di prova e primo admin vanno rifatti.
+- [x] 09/12/2026: il Free del 05/11 è scaduto e il sito si è fermato (API su,
+      database no). Rifatto un Free nuovo (docs/changelog/2026-12-09-database-free-scaduto.md).
+- [ ] Entro l'**08/01/2027** (30 giorni dal Free del 09/12): passare a Basic se
+      la società c'è, altrimenti rifare il Free. Passi: Render →
+      `professionisti-db-eu` → Settings → **Delete Database** (un solo Free per
+      account) → **New → Postgres**, stesso nome, **Frankfurt**, versione
+      **18** (l'ultima supportata da Prisma 6), piano **Free** → copiare la
+      **Internal Database URL** in `DATABASE_URL` di `professionisti-api-eu` →
+      **Save, rebuild and deploy**. Le tabelle si creano da sole all'avvio.
+      Controllo: `/health/db` risponde `{"status":"ok"}`. Il database nuovo
+      parte vuoto: primo admin (`/admin/promuovi`) e account di prova vanno
+      rifatti, e anche i secret `UPTIME_EMAIL`/`UPTIME_PASSWORD` dello stream.
 - [ ] Prima del lancio (con la società): Render → database → **Info → Plan**
       → **Basic**. Solo dal piano Basic ci sono i backup automatici.
 - [ ] Dopo il cambio: Render → database → **Recovery**. Deve comparire il

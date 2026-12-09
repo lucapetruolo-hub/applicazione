@@ -17,7 +17,9 @@ import {
   type ProfessionalSearchResult,
   type ResultFilters,
 } from "@professionisti/shared";
+import { redirect } from "next/navigation";
 import { apiClient } from "../../lib/apiClient";
+import { mapStartCenter, placeParam, queryWithout, searchCityFix } from "@/lib/searchPlace";
 import { SearchHeader } from "@/components/SearchHeader";
 
 import { shouldCountVisit } from "@/lib/serverCounting";
@@ -169,6 +171,15 @@ export default async function CercaPage(props: { searchParams: Promise<PageSearc
   // in una zona specifica, invece di scartarla del tutto — richiesta esplicita
   // dell'utente ("dai la possibilità di selezionare un luogo" anche online).
   const city = searchParams.citta;
+  // "Forli", "Roma (RM)", "Ostia": si cerca nel comune giusto, col suo nome
+  // (docs/changelog/2026-12-02-nomi-dei-comuni.md).
+  const cityFix = await searchCityFix(city);
+  if (cityFix) {
+    const query = queryWithout(searchParams, ["citta", "luogo"]);
+    query.set("citta", cityFix.comune);
+    if (cityFix.place) query.set("luogo", cityFix.place);
+    redirect(`/cerca?${query.toString()}`);
+  }
   // Voce di "Quanto costa in media" in homepage (docs/CHANGELOG.md §398).
   const service = searchParams.servizio?.trim() || undefined;
 
@@ -178,7 +189,8 @@ export default async function CercaPage(props: { searchParams: Promise<PageSearc
   }
 
   // Una pagina da 20 schede con filtri e ordine dell'API (docs/changelog/2026-11-16-pagine-da-20.md).
-  const search = { city, q: searchParams.q, remote: isOnline, service };
+  const place = placeParam(searchParams.luogo);
+  const search = { city, place, q: searchParams.q, remote: isOnline, service };
   const { filters, pageNumber } = pageOptions(searchParams);
   let page: ProfessionalSearchPage = emptyResultsPage();
   // API non raggiungibile ≠ nessun risultato: si mostra "Riprova", non
@@ -210,7 +222,7 @@ export default async function CercaPage(props: { searchParams: Promise<PageSearc
   }
 
   const comune = city ? findComuneByName(city) : undefined;
-  const mapPool: MapPoolQuery | undefined = city?.trim() ? { q: searchParams.q, remote: isOnline, service, city } : undefined;
+  const mapPool: MapPoolQuery | undefined = city?.trim() ? { q: searchParams.q, remote: isOnline, service, city, place } : undefined;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%" }}>
@@ -221,7 +233,7 @@ export default async function CercaPage(props: { searchParams: Promise<PageSearc
       <CercaContent
         key={`${isOnline}-${city ?? ""}-${searchParams.q ?? ""}-${service ?? ""}`}
         city={city}
-        cityCenter={comune ? [comune.lat, comune.lon] : undefined}
+        cityCenter={mapStartCenter(page.center, comune)}
         online={isOnline}
         q={searchParams.q}
         service={service}
@@ -276,7 +288,8 @@ async function ProblemResults({
   // La prestazione scelta dall'IA vale solo per il suo mestiere (docs/changelog/2026-11-06-ia-conosce-i-servizi.md).
   const problemService = chosen && chosen === result.categories[0] ? (result.service ?? undefined) : undefined;
   const base = { category: chosen ?? undefined, offers, remote: isOnline, merit: true };
-  const search = { ...base, problem: description, problemService, city };
+  const place = placeParam(searchParams.luogo);
+  const search = { ...base, problem: description, problemService, city, place };
   if (chosen || offers) {
     try {
       const firstLook = pageNumber === 1 && activeResultFilterCount(filters) === 0;
@@ -286,7 +299,7 @@ async function ProblemResults({
       loadFailed = true;
     }
     // Puntini della mappa entro 100 km dalla città: li chiede il browser (vedi sopra).
-    if (city?.trim()) mapPool = { ...base, city };
+    if (city?.trim()) mapPool = { ...base, city, place };
   }
   // Una sola ricerca per i mestieri proposti con quanti professionisti
   // (docs/changelog/2026-11-09-mestieri-proposti-pulsanti.md) e per
@@ -320,7 +333,7 @@ async function ProblemResults({
       <CercaContent
         key={`${isOnline}-${city ?? ""}-${description}-${chosen ?? ""}-${searchParams.domanda ?? ""}`}
         city={city}
-        cityCenter={comune ? [comune.lat, comune.lon] : undefined}
+        cityCenter={mapStartCenter(page.center, comune)}
         online={isOnline}
         page={page}
         search={search}

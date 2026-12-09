@@ -68,6 +68,7 @@ const publicRoutes = [
   "GET /whatsapp/webhook",
   "POST /whatsapp/webhook",
   "GET /maps/static",
+  "GET /places/comune",
   "POST /notifications/email-off",
   // Dal problema scritto ai mestieri (§392): dizionario, poi IA nei casi dubbi, con tetto giornaliero.
   "POST /problem-match",
@@ -112,6 +113,7 @@ const publicRoutes = [
   // Passi dalle voci di "Quanto costa" (§399), senza account.
   "POST /site/price-tool",
   "POST /site/board",
+  "POST /site/todo",
   // "Ti è stata utile?" sotto le domande frequenti (docs/changelog/2026-11-16-domande-frequenti.md), senza account.
   "POST /site/faq-feedback",
   // Le tre domande frequenti mostrate in Contatti, uguali per tutti.
@@ -329,6 +331,7 @@ const owned = {
   "POST /bookings/:id/on-the-way": booking(),
   // "No, solo per oggi" in un lavoro su più giorni (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
   "POST /bookings/:id/day-done": booking(),
+  "POST /bookings/:id/interrupt-request": booking({ owners: ["clientA"] }),
   "POST /bookings/:id/professional-problem": booking({ body: () => ({ type: "CLIENT_ABSENT", description: "Il cliente non era in casa." }) }),
   "PATCH /bookings/:id/reopen": booking(),
   "POST /bookings/:id/reopen/accept": booking(),

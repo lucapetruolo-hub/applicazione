@@ -10,6 +10,7 @@ import {
   publicProfessionalKindOf,
   publicTraderStatusOf,
   findComuneByName,
+  type Comune,
   italianComuni,
   PROFILE_DECLARATION_VERSION,
   PUBLIC_AGENDA_DAYS,
@@ -92,6 +93,7 @@ import { COUNTED_USER, countingFrom, daySinceLaunch } from "../site-counts/count
 import { recurringVisitInfo } from "../bookings/recurring-jobs.service";
 import { searchableProfileConditions, searchableProfileWhere } from "./searchable-profiles";
 import { calculateDistanceKm } from "../common/geo.util";
+import { workAreaMatch } from "../common/work-area";
 import { PRISMA } from "../prisma/prisma.module";
 import { invoiceRequestView } from "../client-invoice-requests/client-invoice-requests.service";
 import { COURTESY_DOCUMENT_FIELDS, courtesyDocumentSummary } from "../accounting/courtesy-documents";
@@ -266,9 +268,24 @@ function roundedKm(km: number): number {
   return Math.round(km * 10) / 10;
 }
 
+/**
+ * Il comune cercato, con il punto del quartiere al posto del centro quando
+ * c'è (docs/changelog/2026-12-09-ricerca-migliorie.md).
+ */
+function searchOrigin(params: { city?: string; point?: { lat: number; lon: number } }): Comune | undefined {
+  const comune = params.city ? findComuneByName(params.city) : undefined;
+  return comune && params.point ? { ...comune, lat: params.point.lat, lon: params.point.lon } : comune;
+}
+
 export type ProfessionalSearchParams = {
   category?: string;
   city?: string;
+  /**
+   * Punto del quartiere scritto nel campo città, già salvato e dentro il
+   * comune (`PlaceLookupService.savedPoint`): lista e puntini misurano da qui
+   * invece che dal centro del comune (docs/changelog/2026-12-09-ricerca-migliorie.md).
+   */
+  point?: { lat: number; lon: number };
   q?: string;
   remote?: boolean;
   /**
@@ -424,9 +441,13 @@ export class ProfessionalsService {
 
     const candidates = await this.prisma.professionalProfile.findMany({
       where: this.publicSearchWhere(category, true),
-      select: { latitude: true, longitude: true },
+      select: { latitude: true, longitude: true, engagementRadiusKm: true },
     });
-    const covered = coveredComuni(italianComuni(), candidates, SEARCH_RADIUS_KM).map((comune) => comune.name);
+    // I comuni dove lavora almeno uno, con la sua zona di lavoro.
+    const covered = coveredComuni(
+      italianComuni(),
+      candidates.map((p) => ({ latitude: p.latitude, longitude: p.longitude, radiusKm: p.engagementRadiusKm })),
+    ).map((comune) => comune.name);
 
     const since = new Date(Date.now() - CITY_HINTS_WINDOW_DAYS * 24 * 60 * 60 * 1000);
     const categoryRow = category ? await this.prisma.category.findUnique({ where: { slug: category }, select: { id: true } }) : null;
@@ -493,12 +514,22 @@ export class ProfessionalsService {
   }
 
   async search(params: ProfessionalSearchParams): Promise<ProfessionalSearchResult[]> {
+    return (await this.searchWithArea(params)).results;
+  }
+
+  /**
+   * Come `search`, con `outsideArea`: nessuno dei trovati lavora fino al luogo
+   * cercato (zona di lavoro, docs/changelog/2026-12-09-ricerca-migliorie.md),
+   * per contare la ricerca tra quelle senza nessuno vicino.
+   */
+  async searchWithArea(params: ProfessionalSearchParams): Promise<{ results: ProfessionalSearchResult[]; outsideArea: boolean }> {
     // Al massimo SEARCH_MAX_RESULTS schede, i primi nell'ordine, e l'agenda
     // dei prossimi giorni solo per loro: è la parte più pesante della
     // risposta (docs/changelog/2026-11-16-traffico-elevato.md).
-    const shown = await this.searchDetails((await this.rankedSearch(params)).slice(0, SEARCH_MAX_RESULTS), params.category);
+    const { rows, outsideArea } = await this.rankedSearchWithArea(params);
+    const shown = await this.searchDetails(rows.slice(0, SEARCH_MAX_RESULTS), params.category);
     await this.fillSearchAgenda(shown);
-    return shown;
+    return { results: shown, outsideArea };
   }
 
   /**
@@ -519,7 +550,7 @@ export class ProfessionalsService {
     // cercati (la prestazione in evidenza si trova nel codice), zona della mappa
     // e filtri sull'agenda passano dalla ricerca nel codice.
     if (this.sortsInDatabase(params, options)) return this.searchPageInDatabase(params, options, now);
-    const main = await this.rankedSearch(params);
+    const { rows: main, outsideArea } = await this.rankedSearchWithArea(params);
     let candidates = main;
     if (options.bounds) {
       // Con una città, "Cerca in quest'area" guarda solo entro
@@ -544,10 +575,9 @@ export class ProfessionalsService {
     const results = await this.searchDetails(filtered.slice((page - 1) * pageSize, page * pageSize), params.category);
     await this.fillSearchAgenda(results);
     const languages = [...new Set(main.flatMap((pro) => pro.spokenLanguages))].sort((a, b) => a.localeCompare(b, "it"));
-    // Nessuno entro il raggio: l'API ha allargato fino al più vicino (selectSearchArea).
-    const distances = main.map((pro) => pro.distanceKm);
-    const nearestOutsideKm =
-      params.city && main.length > 0 && distances.every((d) => d !== undefined && d > SEARCH_RADIUS_KM) ? Math.round(Math.min(...(distances as number[]))) : null;
+    // Nessuno lavora nel comune cercato: l'API ha allargato fino al più vicino (selectSearchArea).
+    const distances = main.map((pro) => pro.distanceKm).filter((d): d is number => d !== undefined);
+    const nearestOutsideKm = outsideArea && distances.length > 0 ? Math.round(Math.min(...distances)) : null;
     const factsOf = options.filters.subTag ? main.filter((pro) => pro.subTags.includes(options.filters.subTag!)) : main;
     const facts = { ...resultsFacts(factsOf), services: await this.firstServiceNames(factsOf, params.category) };
     return { results, total: filtered.length, page, pageSize, pageCount, languages, nearestOutsideKm, facts };
@@ -597,7 +627,7 @@ export class ProfessionalsService {
    * non è un comune riconosciuto.
    */
   private async aroundSearchedCity(params: ProfessionalSearchParams): Promise<SearchRow[] | null> {
-    const comune = params.city ? findComuneByName(params.city) : undefined;
+    const comune = searchOrigin(params);
     if (!comune) return null;
     const all = await this.rankedSearch({ ...params, city: undefined });
     return all.flatMap((pro) => {
@@ -636,7 +666,7 @@ export class ProfessionalsService {
    * (rankedSearch) e a quella ordinata dal database (searchPageInDatabase).
    * null = nessuno da cercare.
    */
-  private async searchScope({ category, city, q, remote, service, excludeDemo, offers, offersTrade, problem, problemService }: ProfessionalSearchParams) {
+  private async searchScope({ category, city, q, remote, service, excludeDemo, offers, offersTrade, problem, problemService, point }: ProfessionalSearchParams) {
     // Sinonimi compresi (docs/changelog/2026-10-28-quanto-costa-sinonimi.md): "perdite" trova chi ha scritto "Riparazione perdita d'acqua".
     const canonicalize = service || (problem && problemService) ? await this.serviceNamesService.canonicalizer() : null;
     const problemServiceKey = problem && problemService && canonicalize ? serviceGroupKey(problemService, canonicalize) : "";
@@ -680,19 +710,28 @@ export class ProfessionalsService {
     // prima query leggera solo sulle coordinate, poi il dettaglio completo
     // solo per i profili scelti. Un nome che non è un comune ISTAT resta un
     // confronto esatto sulla città, come prima.
-    const comune = city ? findComuneByName(city) : undefined;
+    const comune = searchOrigin({ city, point });
     let distanceById: Map<string, number> | null = null;
+    // Nessuno lavora nel comune cercato: i risultati sono i più vicini.
+    let outsideArea = false;
     let where: Prisma.ProfessionalProfileWhereInput = baseWhere;
     if (comune) {
       const box = searchAreaBox(comune, SEARCH_FALLBACK_MAX_KM);
       const candidates = await this.prisma.professionalProfile.findMany({
         where: { AND: [baseWhere, { latitude: { gte: box.south, lte: box.north }, longitude: { gte: box.west, lte: box.east } }] },
-        select: { id: true, latitude: true, longitude: true, publicOffice: true },
+        select: { id: true, latitude: true, longitude: true, publicOffice: true, engagementRadiusKm: true },
       });
       // Distanze dalla posizione pubblica, non da quella esatta: la distanza si
       // vede nei risultati e al decimale permetteva di ritrovare la casa del
-      // professionista (Security Review del 30/11, publicPosition).
-      const publicCandidates = candidates.map((candidate) => ({ id: candidate.id, ...publicPosition(candidate) }));
+      // professionista (Security Review del 30/11, publicPosition). "Lavora
+      // qui" invece con la zona di lavoro e la posizione esatta, la stessa
+      // regola dello smistamento delle richieste (workAreaMatch).
+      const publicCandidates = candidates.map((candidate) => ({
+        id: candidate.id,
+        ...publicPosition(candidate),
+        covers: workAreaMatch(candidate, comune)?.covers ?? false,
+      }));
+      outsideArea = !publicCandidates.some((candidate) => candidate.covers);
       // Un mestiere che quasi nessuno fa: fuori zona tutti quelli entro
       // SEARCH_FALLBACK_MAX_KM, dal più vicino (docs/changelog/2026-11-17-mestiere-piu-vicino.md).
       distanceById = selectSearchArea(comune, publicCandidates, SEARCH_RADIUS_KM, SEARCH_FALLBACK_MAX_KM, offerKeywords.length > 0 ? "all" : "nearest");
@@ -701,7 +740,7 @@ export class ProfessionalsService {
       where = { ...baseWhere, city: { equals: city, mode: "insensitive" } };
     }
 
-    return { where, distanceById, unfiltered, serviceKey, canonicalize, problemServiceKey };
+    return { where, distanceById, outsideArea, unfiltered, serviceKey, canonicalize, problemServiceKey };
   }
 
   /** Quando la pagina la può ordinare il database (searchPageInDatabase). */
@@ -806,9 +845,7 @@ export class ProfessionalsService {
       this.firstServiceNames(rowsOf(factsIds), params.category),
     ]);
     const nearestOutsideKm =
-      params.city && distanceById && ids.every((id) => (distanceById.get(id) ?? 0) > SEARCH_RADIUS_KM)
-        ? Math.round(Math.min(...ids.map((id) => roundedKm(distanceById.get(id)!))))
-        : null;
+      scope?.outsideArea && distanceById ? Math.round(Math.min(...ids.map((id) => roundedKm(distanceById.get(id)!)))) : null;
     const facts: ResultsFacts = {
       count: totals?.count ?? 0,
       verified: totals?.verified ?? 0,
@@ -824,10 +861,15 @@ export class ProfessionalsService {
 
   /** Tutti i trovati, nell'ordine della ricerca, in forma leggera (SearchRow): le schede intere le dà searchDetails. */
   private async rankedSearch(params: ProfessionalSearchParams): Promise<SearchRow[]> {
+    return (await this.rankedSearchWithArea(params)).rows;
+  }
+
+  /** Come rankedSearch, e dice se nessuno lavora nel comune cercato (i trovati sono i più vicini). */
+  private async rankedSearchWithArea(params: ProfessionalSearchParams): Promise<{ rows: SearchRow[]; outsideArea: boolean }> {
     const { category, merit, problem } = params;
     const scope = await this.searchScope(params);
-    if (!scope) return [];
-    const { where, distanceById, unfiltered, serviceKey, canonicalize, problemServiceKey } = scope;
+    if (!scope) return { rows: [], outsideArea: false };
+    const { where, distanceById, outsideArea, unfiltered, serviceKey, canonicalize, problemServiceKey } = scope;
     // Le prestazioni di tutti i trovati servono solo per trovare quella che
     // corrisponde alla voce o al problema cercato: altrimenti non si leggono.
     const needServices = Boolean(serviceKey || problem);
@@ -853,9 +895,9 @@ export class ProfessionalsService {
     // (decisione §253) ma dopo chi può già mandare un preventivo (collaudo
     // C-13): un cliente non deve scegliere per primo chi non può rispondergli.
     const notReadyIds = new Set(profiles.filter((p) => identityVerificationNeeded(p)).map((p) => p.id));
-    // Nessuno nel raggio: tutti fuori zona, e conta prima la distanza
+    // Nessuno lavora qui: tutti fuori zona, e conta prima la distanza
     // (docs/changelog/2026-11-17-mestiere-piu-vicino.md).
-    const allOutside = results.length > 0 && results.every((row) => row.distanceKm !== undefined && row.distanceKm > SEARCH_RADIUS_KM);
+    const allOutside = outsideArea && results.length > 0;
     results.sort((a, b) => {
       const demotedDiff = Number(demotedIds.has(a.id)) - Number(demotedIds.has(b.id));
       if (demotedDiff !== 0) return demotedDiff;
@@ -877,7 +919,7 @@ export class ProfessionalsService {
       return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
     });
 
-    return results;
+    return { rows: results, outsideArea };
   }
 
   /**
@@ -1145,14 +1187,14 @@ export class ProfessionalsService {
    * categorie della home e della scelta dei lavori, con le più scelte prima.
    * Stessi filtri della ricerca pubblica, senza i profili demo; un
    * professionista conta in ognuna delle sue categorie. Con una città
-   * riconosciuta contano solo quelli entro `SEARCH_RADIUS_KM` dal suo centro
-   * (lo stesso raggio della ricerca); se lì non c'è nessuno, tutta Italia.
+   * riconosciuta contano solo quelli che ci lavorano (zona di lavoro di
+   * ognuno, come la ricerca); se lì non c'è nessuno, tutta Italia.
    * Solo numeri, mai chi né dove.
    */
   async getCategoryProfessionalCounts(city?: string): Promise<{ scope: "CITY" | "ALL"; counts: { slug: string; count: number }[] }> {
     const profiles = await this.prisma.professionalProfile.findMany({
       where: this.publicSearchWhere(undefined, true),
-      select: { latitude: true, longitude: true, category: { select: { slug: true } }, extraCategories: { select: { slug: true } } },
+      select: { latitude: true, longitude: true, engagementRadiusKm: true, category: { select: { slug: true } }, extraCategories: { select: { slug: true } } },
     });
     const tally = (list: typeof profiles) => {
       const counts = new Map<string, number>();
@@ -1164,9 +1206,8 @@ export class ProfessionalsService {
     };
     const comune = city?.trim() ? findComuneByName(city.trim()) : undefined;
     if (comune) {
-      const near = profiles.filter(
-        (p) => (p.latitude !== 0 || p.longitude !== 0) && calculateDistanceKm(comune.lat, comune.lon, p.latitude, p.longitude) <= SEARCH_RADIUS_KM,
-      );
+      // Chi lavora nel comune, con la sua zona di lavoro (workAreaMatch).
+      const near = profiles.filter((p) => workAreaMatch(p, comune)?.covers);
       if (near.length > 0) return { scope: "CITY", counts: tally(near) };
     }
     return { scope: "ALL", counts: tally(profiles) };
@@ -2630,6 +2671,9 @@ export class ProfessionalsService {
         // professionista stesso — richiesta esplicita dell'utente.
         meetingLink: booking.meetingLink,
         onTheWayAt: booking.onTheWayAt?.toISOString() ?? null,
+        // Il cliente chiede di interrompere un lavoro su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+        interruptRequestedAt: booking.interruptRequestedAt?.toISOString() ?? null,
+        interruptRequestNote: booking.interruptRequestNote,
         clientConfirmedCompletedAt: booking.clientConfirmedCompletedAt?.toISOString() ?? null,
         earlyCompletionAskedAt: booking.earlyCompletionAskedAt?.toISOString() ?? null,
         professionalCompletionPhotoUrls: booking.professionalCompletionPhotoUrls,

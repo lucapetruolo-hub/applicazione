@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { JOB_ISSUE_LATE_DAYS, clientCanReview, jobIssueAssisted, jobIssueLateAllowed, jobIssueTypesAllowed, toJobIssueSummary } from "@professionisti/shared";
+import { JOB_ISSUE_LATE_DAYS, clientCanReview, jobIssueAssisted, jobIssueLateAllowed, jobIssueRefundDeadline, jobIssueTypesAllowed, toJobIssueSummary } from "@professionisti/shared";
 
 const DAY = 24 * 60 * 60 * 1000;
 const start = new Date("2026-09-20T09:00:00Z");
@@ -33,6 +33,17 @@ describe("finestre per segnalare un problema (§164)", () => {
   it("la conferma d'ufficio allo scadere del termine chiude le segnalazioni (§190)", () => {
     const autoClosed = { ...base, status: "COMPLETED", professionalCompletedAt: at(DAY), clientConfirmedCompletedAt: at(8 * DAY), completionAutoClosedAt: at(8 * DAY) };
     expect(jobIssueTypesAllowed(autoClosed, at(8.5 * DAY))).toEqual([]);
+  });
+  it("data per chiedere un rimborso: la stessa fine della finestra, mostrata in Tocca a te", () => {
+    expect(jobIssueRefundDeadline(base)).toEqual(at(7 * DAY));
+    const closed = { ...base, status: "COMPLETED", professionalCompletedAt: at(3 * DAY) };
+    expect(jobIssueRefundDeadline(closed)).toEqual(at(10 * DAY));
+    // Il giorno prima della data si può ancora, il giorno dopo no: stessa regola di jobIssueTypesAllowed.
+    expect(jobIssueTypesAllowed(closed, at(9.9 * DAY))).toContain("BAD_WORK");
+    expect(jobIssueTypesAllowed(closed, at(10.1 * DAY))).toEqual([]);
+    expect(jobIssueRefundDeadline({ ...base, clientConfirmedCompletedAt: at(DAY) })).toBeNull();
+    expect(jobIssueRefundDeadline({ ...base, hasIssue: true })).toBeNull();
+    expect(jobIssueRefundDeadline({ ...base, status: "CANCELED" })).toBeNull();
   });
   it("una sola segnalazione per lavoro, niente su lavori annullati", () => {
     expect(jobIssueTypesAllowed({ ...base, hasIssue: true }, at(DAY))).toEqual([]);

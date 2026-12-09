@@ -1,4 +1,7 @@
 import {
+  CLIENT_TODO_KINDS,
+  type ClientToDoEvent,
+  type ClientToDoKind,
   SITE_STATS_WINDOW_DAYS,
   GOOGLE_OPENING_TARGETS,
   GUIDE_GREEN_SHARE,
@@ -10,7 +13,6 @@ import {
   PRICE_ADVICE_MIN_PAYING,
   PROFESSIONAL_CATEGORIES,
   REQUEST_STEP_SHORT,
-  SEARCH_RADIUS_KM,
   SERVICE_GAP_MAX_OFFERED,
   SERVICE_GAP_MIN_SEARCHES,
   SUBMIT_FORM_LABEL,
@@ -425,7 +427,7 @@ export function buildSiteAdvice(input: SiteAdviceInput): SiteAdvice[] {
       key: `search:${slug}:${norm(zone.city)}`,
       level: "IMPORTANT",
       title: `${zone.categoryLabel} a ${zone.city}: cercano e non trovano nessuno`,
-      why: `Negli ultimi 7 giorni ${plural(zone.empty, "ricerca", "ricerche")} senza nessun professionista entro ${SEARCH_RADIUS_KM} km.`,
+      why: `Negli ultimi 7 giorni ${plural(zone.empty, "ricerca", "ricerche")} senza nessun professionista che lavori fin lì.`,
       todo: `Lì c'è domanda: cerca professionisti (${zone.categoryLabel.toLowerCase()}) a ${zone.city}.`,
       link: RECRUIT_LINK,
     });
@@ -717,4 +719,10 @@ export function boardUncoveredAdvice(rows: { tradeLabel: string; provinceName: s
     todo: `Cerca professionisti qui: ${shown.join("; ")}${more > 0 ? `; e altri ${more}` : ""}.`,
     link: { label: "Richieste da seguire", href: "/admin/richieste-da-seguire" },
   };
+}
+
+/** "Tocca a te" del cliente: per tipo di voce quante mostrate, toccate e fatte (solo i tipi visti). */
+export function clientToDoUseRows(days: { kind: string; event: string; _sum: { count: number | null } }[]): AdminSiteStats["clientToDoUse"] {
+  const count = (kind: ClientToDoKind, event: ClientToDoEvent) => days.find((d) => d.kind === kind && d.event === event)?._sum.count ?? 0;
+  return CLIENT_TODO_KINDS.map((kind) => ({ kind, shown: count(kind, "MOSTRATA"), tapped: count(kind, "TOCCATA"), done: count(kind, "FATTA") })).filter((row) => row.shown + row.tapped + row.done > 0);
 }

@@ -62,9 +62,9 @@ import { CategoriesService } from "../categories/categories.service";
 import { SiteCountsService } from "../site-counts/site-counts.service";
 import { ProfessionalsService } from "./professionals.service";
 import { PersonalLinkService } from "./personal-link.service";
+import { PlaceLookupService } from "../geocoding/place-lookup.service";
 import { CoverImageCheckService, coverRejectedMessage } from "./cover-image-check";
 import { photoMediaType } from "../problem-match/problem-match.service";
-import { hasNearbyResult } from "./search-area";
 import { MEDIA_UPLOAD_DIR } from "../common/media-upload";
 import { ShortCache, SUMMARY_CACHE_MS } from "../common/short-cache";
 
@@ -117,7 +117,20 @@ export class ProfessionalsController {
     private readonly siteCounts: SiteCountsService,
     private readonly personalLink: PersonalLinkService,
     private readonly coverCheck: CoverImageCheckService,
+    private readonly placeLookup: PlaceLookupService,
   ) {}
+
+  /**
+   * Parametri della ricerca con il punto del quartiere scritto (`luogo`), se
+   * già salvato e nel comune cercato: si misura da lì e non dal centro del
+   * comune (docs/changelog/2026-12-09-ricerca-migliorie.md).
+   */
+  private async searchParams(query: SearchQuery) {
+    const params = parseSearchQuery(query);
+    const place = typeof query.luogo === "string" ? query.luogo : undefined;
+    const point = place && params.city ? await this.placeLookup.savedPoint(place, params.city) : null;
+    return point ? { ...params, point } : params;
+  }
 
   // Numeri di riepilogo pubblici, un minuto di memoria breve (docs/changelog/2026-11-16-traffico-elevato.md):
   // prezzi medi, conteggi per mestiere, lingue. Mai la ricerca né i profili.
@@ -130,8 +143,8 @@ export class ProfessionalsController {
 
   @Get("search")
   async search(@Query() query: SearchQuery) {
-    const results = await this.professionalsService.search(parseSearchQuery(query));
-    if (query.track === "1") this.recordSearch(query, !hasNearbyResult(results), results.length);
+    const { results, outsideArea } = await this.professionalsService.searchWithArea(await this.searchParams(query));
+    if (query.track === "1") this.recordSearch(query, results.length === 0 || outsideArea, results.length);
     return results;
   }
 
@@ -144,20 +157,22 @@ export class ProfessionalsController {
   @Get("search-page")
   async searchPage(@Query() query: SearchQuery) {
     const bounds = parseBounds(query);
-    const page = await this.professionalsService.searchPage(parseSearchQuery(query), {
+    const params = await this.searchParams(query);
+    const page = await this.professionalsService.searchPage(params, {
       page: parseResultsPage(query[RESULT_FILTER_PARAMS.page]),
       pageSize: RESULTS_PAGE_SIZE,
       filters: parseResultFilters((name) => query[name]),
       ...(bounds ? { bounds } : {}),
     });
     if (query.track === "1") this.recordSearch(query, page.total === 0 || page.nearestOutsideKm !== null, page.total);
-    return page;
+    // La mappa parte dal quartiere cercato, non dal centro del comune.
+    return "point" in params && params.point ? { ...page, center: params.point } : page;
   }
 
   /** Tutti i trovati come puntini leggeri per la mappa, con gli stessi filtri della pagina. */
   @Get("pins")
-  pins(@Query() query: SearchQuery) {
-    return this.professionalsService.pins(parseSearchQuery(query), parseResultFilters((name) => query[name]));
+  async pins(@Query() query: SearchQuery) {
+    return this.professionalsService.pins(await this.searchParams(query), parseResultFilters((name) => query[name]));
   }
 
   /**

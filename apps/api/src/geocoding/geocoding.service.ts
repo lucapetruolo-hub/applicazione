@@ -84,8 +84,9 @@ export class GeocodingService {
   // Google Geocoding API (docs/CHANGELOG.md §133, al posto di Nominatim):
   // stessa scelta di provider della mappa, indirizzi e numeri civici
   // trovati meglio. Usata solo al salvataggio del profilo professionista
-  // (poche richieste al giorno, dentro la quota gratuita), mai in un
-  // percorso di ricerca. Chiave server `GOOGLE_MAPS_API_KEY`, distinta da
+  // (poche richieste al giorno, dentro la quota gratuita). Nella ricerca
+  // solo i quartieri scritti nel campo città, salvati e con un tetto
+  // (`PlaceLookupService`, docs/changelog/2026-12-02-nomi-dei-comuni.md). Chiave server `GOOGLE_MAPS_API_KEY`, distinta da
   // quella del browser (limitata per sito web): senza chiave non geocodifica
   // e il profilo resta al centro del comune, come per ogni altro errore.
   /**
@@ -96,30 +97,49 @@ export class GeocodingService {
    * comune indicato, anche per chi chiama l'API direttamente.
    */
   async checkAddressInCity(input: { street: string; houseNumber?: string | null; postalCode?: string | null; city: string }): Promise<AddressCheck> {
-    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
-    if (!apiKey || !input.street.trim() || !input.city.trim()) return "unavailable";
-    const query = [`${input.street.trim()} ${input.houseNumber?.trim() ?? ""}`.trim(), `${input.postalCode?.trim() ?? ""} ${input.city.trim()}`.trim()].join(", ");
-    const data = await this.fetchGeocode(query, apiKey);
-    if (!data) return "unavailable";
-    if (data.status === "ZERO_RESULTS") return "not-found";
-    if (data.status !== "OK") return "unavailable";
-    const result = data.results[0];
-    if (!result || !result.types?.some((t) => STREET_LEVEL_TYPES.includes(t))) return "not-found";
-    const component = (type: string) => result.address_components?.find((c) => c.types.includes(type))?.long_name;
-    const comune = component("administrative_area_level_3") ?? component("locality");
-    if (!comune) return "not-found";
-    return normalizePlaceName(comune) === normalizePlaceName(input.city) ? "ok" : "wrong-city";
+    return (await this.locateAddressInCity(input)).check;
   }
 
-  /** Come `checkAddressInCity`, ma rifiuta il salvataggio con un messaggio chiaro. Google non disponibile → si salva. */
-  async assertAddressInCity(input: { street: string; houseNumber?: string | null; postalCode?: string | null; city: string }): Promise<void> {
-    const check = await this.checkAddressInCity(input);
+  /**
+   * Come `checkAddressInCity`, con la posizione dell'indirizzo quando è
+   * giusto: serve a decidere chi riceve la richiesta misurando da casa del
+   * cliente e non dal centro del comune
+   * (docs/changelog/2026-12-09-ricerca-migliorie.md). Mai mostrata a nessuno.
+   */
+  async locateAddressInCity(input: { street: string; houseNumber?: string | null; postalCode?: string | null; city: string }): Promise<{ check: AddressCheck; point: GeocodedPoint | null }> {
+    const none = (check: AddressCheck) => ({ check, point: null });
+    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+    if (!apiKey || !input.street.trim() || !input.city.trim()) return none("unavailable");
+    const query = [`${input.street.trim()} ${input.houseNumber?.trim() ?? ""}`.trim(), `${input.postalCode?.trim() ?? ""} ${input.city.trim()}`.trim()].join(", ");
+    const data = await this.fetchGeocode(query, apiKey);
+    if (!data) return none("unavailable");
+    if (data.status === "ZERO_RESULTS") return none("not-found");
+    if (data.status !== "OK") return none("unavailable");
+    const result = data.results[0];
+    if (!result || !result.types?.some((t) => STREET_LEVEL_TYPES.includes(t))) return none("not-found");
+    const component = (type: string) => result.address_components?.find((c) => c.types.includes(type))?.long_name;
+    const comune = component("administrative_area_level_3") ?? component("locality");
+    if (!comune) return none("not-found");
+    if (normalizePlaceName(comune) !== normalizePlaceName(input.city)) return none("wrong-city");
+    const location = result.geometry?.location;
+    const point = location && Number.isFinite(location.lat) && Number.isFinite(location.lng) ? { latitude: location.lat, longitude: location.lng } : null;
+    return { check: "ok", point };
+  }
+
+  /**
+   * Come `checkAddressInCity`, ma rifiuta il salvataggio con un messaggio
+   * chiaro. Google non disponibile → si salva. Restituisce la posizione
+   * dell'indirizzo, se Google l'ha data.
+   */
+  async assertAddressInCity(input: { street: string; houseNumber?: string | null; postalCode?: string | null; city: string }): Promise<GeocodedPoint | null> {
+    const { check, point } = await this.locateAddressInCity(input);
     if (check === "wrong-city") {
       throw new BadRequestException(`L'indirizzo non risulta a ${input.city.trim()}: sceglilo dall'elenco dei suggerimenti.`);
     }
     if (check === "not-found") {
       throw new BadRequestException("Indirizzo non trovato: sceglilo dall'elenco dei suggerimenti.");
     }
+    return point;
   }
 
   private async fetchGeocode(query: string, apiKey: string, components = "country:IT"): Promise<GoogleGeocodeResponse | null> {

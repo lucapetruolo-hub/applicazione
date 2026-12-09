@@ -12,6 +12,7 @@ import {
   BAD_WORK_REPORT_DAYS,
   jobIssueTypesAllowed,
   jobIssueLateAllowed,
+  jobIssueRefundDeadline,
   clientCanUpdateReview,
   jobIssueAssisted,
   JOB_ISSUE_LATE_NOTE,
@@ -45,7 +46,7 @@ import {
   type ReportProfessionalJobProblemInput,
   notificationJobLabel,
   CLIENT_ACCOUNT_CLOSED_NOTE,
-  type CancelBookingByProfessionalInput, type ClientConfirmCompleteInput, type CompleteBookingInput,
+  type CancelBookingByProfessionalInput, type ClientConfirmCompleteInput, type CompleteBookingInput, type InterruptRequestInput,
   cancellationNoticeLabel,
   cancellationPhase,
   cancellationTerms,
@@ -155,6 +156,17 @@ export function laterJobDays(scheduledAt: Date, scheduledEndAt: Date | null, now
   const today = wallClockNow(now).toISOString().slice(0, 10);
   const day = jobDayOf(scheduledAt, scheduledEndAt, today);
   return day && !day.isLast ? { today, days: day.daysAfter } : null;
+}
+
+export const INTERRUPT_ONLY_STARTED = "Si può interrompere solo un lavoro di più giorni già cominciato.";
+
+export const CANCEL_STARTED_MULTI_DAY =
+  "Il lavoro è già cominciato da qualche giorno: premi \"Interrompi il lavoro\" e scrivi quanto vale il lavoro fatto finora.";
+
+/** Giorno del lavoro su più giorni dopo il primo (ora italiana): non si annulla più, si interrompe. */
+export function pastFirstJobDay(scheduledAt: Date, scheduledEndAt: Date | null, now: Date = new Date()): boolean {
+  const day = jobDayOf(scheduledAt, scheduledEndAt, wallClockNow(now).toISOString().slice(0, 10));
+  return day !== null && day.day > 1;
 }
 
 export const EARLY_COMPLETION_NEEDS_CLIENT =
@@ -941,6 +953,44 @@ export class BookingsService implements OnModuleInit {
   }
 
   /**
+   * Il cliente chiede di interrompere un lavoro su più giorni già cominciato
+   * (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md): non chiude
+   * nulla da solo, avvisa il professionista, che chiude con "Interrompi il
+   * lavoro" scrivendo quanto vale il lavoro fatto. Una richiesta sola.
+   */
+  async requestInterrupt(clientId: string, bookingId: string, input: InterruptRequestInput, now: Date = new Date()) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { quote: { select: { guidedRequestId: true } }, professionalProfile: { select: { userId: true } } },
+    });
+    if (!booking || booking.clientId !== clientId) throw new ForbiddenException("Questo lavoro non è tuo.");
+    if (booking.status !== "CONFIRMED") throw new BadRequestException("Questo lavoro non è in corso.");
+    const day = jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockNow(now).toISOString().slice(0, 10));
+    if (!day || day.isLast) throw new BadRequestException("Si può chiedere di interrompere solo un lavoro di più giorni in corso, prima dell'ultimo giorno.");
+    if (booking.interruptRequestedAt) return { bookingId, interruptRequestedAt: booking.interruptRequestedAt.toISOString() };
+    const note = input.note?.trim() || null;
+    const claimed = await this.prisma.booking.updateMany({
+      where: { id: bookingId, status: "CONFIRMED", interruptRequestedAt: null },
+      data: { interruptRequestedAt: now, interruptRequestNote: note },
+    });
+    if (claimed.count === 0) return { bookingId, interruptRequestedAt: now.toISOString() };
+    await this.notificationsService.notify(booking.professionalProfile.userId, "JOB_INTERRUPT_REQUESTED", {
+      bookingId,
+      guidedRequestId: booking.quote?.guidedRequestId ?? null,
+      ...(note ? { note } : {}),
+    });
+    if (booking.quote) {
+      await this.timelineService.log(
+        booking.quote.guidedRequestId,
+        booking.professionalProfileId,
+        "CLIENT",
+        `Il cliente ha chiesto di interrompere il lavoro.${note ? ` Nota: "${note}"` : ""}`,
+      );
+    }
+    return { bookingId, interruptRequestedAt: now.toISOString() };
+  }
+
+  /**
    * "Sto arrivando" dall'agenda (docs/CHANGELOG.md §288): avvisa il cliente
    * che il professionista è in viaggio. Solo per un lavoro confermato di
    * oggi, una volta sola: un secondo tocco non manda un altro avviso.
@@ -1085,6 +1135,12 @@ export class BookingsService implements OnModuleInit {
     // Finito prima dell'ultimo giorno di un lavoro su più giorni: i giorni
     // dopo si liberano e il cliente lo sa (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
     const later = early ? null : laterJobDays(booking.scheduledAt, booking.scheduledEndAt);
+    // "Interrompi il lavoro" (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md):
+    // solo un lavoro su più giorni già cominciato, sempre con il motivo.
+    const interrupted = input.interrupted === true;
+    if (interrupted && (early || !jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10)))) {
+      throw new BadRequestException(INTERRUPT_ONLY_STARTED);
+    }
 
     // Dichiarazione sull'importo (DAC7, docs/CHANGELOG.md §246): il testo
     // dipende dal tipo fiscale; se nel frattempo è cambiato il professionista
@@ -1100,9 +1156,13 @@ export class BookingsService implements OnModuleInit {
     // (docs/CHANGELOG.md §163): stessa regola del modulo, mai fidarsi del client.
     const deviation = completionDeviation(booking.quote?.items ?? [], input.items);
     const changeReason = input.changeReason?.trim() || null;
+    if (interrupted && !changeReason) {
+      throw new BadRequestException("Scrivi perché il lavoro si ferma: lo legge il cliente.");
+    }
     if (deviation?.needsReason && !changeReason) {
       throw new BadRequestException(`${completionDeviationText(deviation)}: spiega il motivo prima di confermare.`);
     }
+    const reasonKept = interrupted || deviation?.needsReason ? changeReason : null;
 
     // Tetto ai pagamenti online (docs/changelog/2026-10-28-tetto-pagamenti-online.md):
     // un lavoro pagato tutto online non si chiude sopra il tetto, il resto si
@@ -1128,7 +1188,8 @@ export class BookingsService implements OnModuleInit {
           professionalCompletionPhotoUrls: input.photoUrls,
           professionalCompletionNote: input.note?.trim() || null,
           professionalCompletedAt: new Date(),
-          completionChangeReason: deviation?.needsReason ? changeReason : null,
+          completionChangeReason: reasonKept,
+          ...(interrupted ? { interruptedAt: new Date() } : {}),
           completionDeclarationAcceptedAt: new Date(),
           completionDeclarationVersion: declaration.version,
           // Fatto prima del giorno fissato: in agenda, fatture e conteggi vale oggi.
@@ -1145,13 +1206,14 @@ export class BookingsService implements OnModuleInit {
 
     // Importo diverso dal preventivo: il motivo arriva al cliente nella
     // notifica, nell'email e in chat (richiesta esplicita dell'utente, docs/CHANGELOG.md §228).
-    const clientReason = deviation?.needsReason ? changeReason : null;
+    const clientReason = reasonKept;
     await this.notificationsService.notify(booking.clientId, "JOB_COMPLETED", {
       bookingId,
       finalAmountEurCents,
       guidedRequestId: booking.quote?.guidedRequestId,
       ...(clientReason ? { changeReason: clientReason } : {}),
       ...(later ? { freedDays: jobDaysText(later.days) } : {}),
+      ...(interrupted ? { interrupted: true } : {}),
     });
 
     if (booking.quote && early) {
@@ -1167,7 +1229,9 @@ export class BookingsService implements OnModuleInit {
         booking.quote.guidedRequestId,
         professionalProfile.id,
         "PROFESSIONAL",
-        `Il lavoro è finito prima del previsto: ${jobDaysText(later.days)} non servono più.`,
+        interrupted
+          ? `Il professionista ha interrotto il lavoro: ${jobDaysText(later.days)} non servono più. Motivo: "${changeReason}"`
+          : `Il lavoro è finito prima del previsto: ${jobDaysText(later.days)} non servono più.`,
       );
     }
     if (booking.quote) {
@@ -1201,7 +1265,8 @@ export class BookingsService implements OnModuleInit {
         !!deviation && deviation.addedItemNames.length === 0 && deviation.direction !== "ABOVE" && deviation.quoteMaxEurCents !== null,
       // Sopra il minimo del preventivo: 48 ore al cliente prima della carta (decisione di Luca del 13/11).
       // Anche se il cliente aveva già confermato "Lavoro terminato": il prezzo lo vede ora.
-      waitForClient: !!deviation && balanceChargeWaitsForClient(deviation.totalEurCents, deviation.quoteMinEurCents),
+      // Interrotto a metà: il cliente ha sempre 48 ore per dire se l'importo va bene.
+      waitForClient: interrupted || (!!deviation && balanceChargeWaitsForClient(deviation.totalEurCents, deviation.quoteMinEurCents)),
     });
     // Pagamento online (§168): il cliente paga il saldo sull'importo finale.
     if (online && online.balanceDueEurCents > 0) {
@@ -1356,6 +1421,12 @@ export class BookingsService implements OnModuleInit {
       throw new ForbiddenException("Questo lavoro è già chiuso.");
     }
 
+    // Dal secondo giorno di un lavoro su più giorni non si annulla più (con
+    // l'acconto tutto rimborsato): si interrompe scrivendo il lavoro fatto
+    // (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+    if (booking.status === "CONFIRMED" && pastFirstJobDay(booking.scheduledAt, booking.scheduledEndAt)) {
+      throw new BadRequestException(CANCEL_STARTED_MULTI_DAY);
+    }
     const cancellationNote = input.note?.trim() || null;
     // Visita di un lavoro ricorrente: "Salta questa volta", la serie continua
     // (docs/changelog/2026-11-09-lavori-ricorrenti.md).
@@ -2129,6 +2200,7 @@ export class BookingsService implements OnModuleInit {
         ? ["BAD_WORK" as const]
         : jobIssueTypesAllowed({ ...booking, hasIssue: booking.issue !== null, balanceAwaitingClient: !!booking.jobPayment?.balanceAutoChargeAt }, wallClockNow(now)),
       // Dopo il termine si segnala ancora un lavoro non andato bene, senza rimborso.
+      issueRefundDeadline: jobIssueRefundDeadline({ ...booking, hasIssue: booking.issue !== null })?.toISOString() ?? null,
       issueLate: jobIssueLateAllowed({ ...booking, hasIssue: booking.issue !== null, balanceAwaitingClient: !!booking.jobPayment?.balanceAutoChargeAt }, wallClockNow(now)),
       canReview:
         !(booking.recurringJobId && reviewedSeries.has(booking.recurringJobId) && !booking.review) &&
@@ -2229,6 +2301,9 @@ export class BookingsService implements OnModuleInit {
       earlyCompletionAskedAt: booking.earlyCompletionAskedAt?.toISOString() ?? null,
       // "Sto arrivando" del professionista, mostrato in cima alla scheda (docs/CHANGELOG.md §346).
       onTheWayAt: booking.onTheWayAt?.toISOString() ?? null,
+      // Lavoro su più giorni: richiesta di interrompere e lavoro interrotto (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+      interruptRequestedAt: booking.interruptRequestedAt?.toISOString() ?? null,
+      interruptedAt: booking.interruptedAt?.toISOString() ?? null,
       // Preavviso per annullare valido per questo lavoro (docs/CHANGELOG.md §347): 24 ore per i lavori di prima.
       cancellationNoticeHours: booking.cancellationNoticeHours ?? DEFAULT_CANCELLATION_NOTICE_HOURS,
       // Solo la prima visita di un lavoro ricorrente ha un acconto e una data da cambiare sul preventivo.

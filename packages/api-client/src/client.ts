@@ -231,6 +231,8 @@ export type ClientBooking = {
   issueTypesAllowed: JobIssueType[];
   /** Passato il termine: "Segnala un problema" resta, senza rimborso né decisione nostra. */
   issueLate: boolean;
+  /** Ultimo giorno per segnalare un problema con rimborso (ora di parete); null se non serve. Facoltativo solo per un'API non ancora aggiornata. */
+  issueRefundDeadline?: string | null;
   /** Pagamento del lavoro (§168): online con acconto e saldo, o diretto. Null per prenotazioni senza scelta. */
   payment: JobPaymentSummary | null;
   /** Può lasciare la recensione (anche dopo la decisione su una segnalazione). */
@@ -301,6 +303,9 @@ export type ClientBooking = {
   refundRequested: boolean;
   /** Quando il professionista ha premuto "Sto arrivando" (docs/CHANGELOG.md §346), null se non ancora. */
   onTheWayAt: string | null;
+  /** Ha chiesto di interrompere il lavoro su più giorni / il professionista l'ha interrotto (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
+  interruptRequestedAt?: string | null;
+  interruptedAt?: string | null;
   /** Preavviso per annullare valido per questo lavoro, in ore: 24, 48 o 72 (docs/CHANGELOG.md §347). */
   cancellationNoticeHours: number;
   /** Annullando dentro il preavviso l'acconto online resta al professionista (docs/CHANGELOG.md §348). */
@@ -656,6 +661,8 @@ export type AdminAuditLogPage = {
 export type AdminSearchResult = {
   users: AdminUserRow[];
   reports: { id: string; reason: string; targetType: AdminReportRow["targetType"]; status: AdminReportRow["status"]; createdAt: string }[];
+  /** Lavori trovati col codice L-XXXXXX (docs/changelog/2026-12-02-documenti-quadratura.md). */
+  jobs?: { bookingId: string; code: string; category: string | null; client: string | null; professional: string; scheduledAt: string }[];
 };
 
 export type AdminTrends = {
@@ -1335,6 +1342,8 @@ export async function retryOnNetworkError<T>(action: () => Promise<T>, delayMs =
 export type ProfessionalSearchQuery = {
   category?: string;
   city?: string;
+  /** Quartiere o frazione scritti nel campo città: si misura da lì (docs/changelog/2026-12-09-ricerca-migliorie.md). */
+  place?: string;
   q?: string;
   remote?: boolean;
   service?: string;
@@ -1358,6 +1367,7 @@ function searchQueryParams(params: ProfessionalSearchQuery): URLSearchParams {
   if (params.problem && params.problemService) query.set("prestazione", params.problemService);
   if (params.category) query.set("category", params.category);
   if (params.city) query.set("city", params.city);
+  if (params.city && params.place) query.set("luogo", params.place);
   if (params.q) query.set("q", params.q);
   // Nome di una prestazione, dalle voci di "Quanto costa in media" (docs/CHANGELOG.md §398).
   if (params.service) query.set("service", params.service);
@@ -2544,6 +2554,14 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
         headers: { Authorization: `Bearer ${token}` },
       }),
 
+    /** Il cliente chiede di interrompere un lavoro su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
+    requestBookingInterrupt: (token: string, bookingId: string, note?: string) =>
+      request<{ bookingId: string; interruptRequestedAt: string }>(`/bookings/${bookingId}/interrupt-request`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(note ? { note } : {}),
+      }),
+
     /** "Serve un giorno in più" dall'ultimo giorno del lavoro: il cliente accetta o rifiuta (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
     proposeExtraDay: (token: string, bookingId: string) =>
       request<{ bookingId: string; end: string }>(`/quotes/bookings/${bookingId}/extra-day`, {
@@ -3180,6 +3198,8 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
     /** Il CAP è della città? `null` se non si sa (§357). */
     addressPostalCodeCheck: (params: { postalCode: string; city: string }) =>
       request<{ matches: boolean | null }>(`/address/postal-code/check?${new URLSearchParams(params).toString()}`, { cache: "no-store" }),
+    /** Comune di un quartiere o di una frazione scritti nel campo città, `null` se non si sa (docs/changelog/2026-12-02-nomi-dei-comuni.md). */
+    placeComune: (q: string) => request<{ comune: string | null }>(`/places/comune?${new URLSearchParams({ q }).toString()}`, { cache: "no-store" }),
     addressPlace: (id: string, session: string) =>
       request<AddressPlace>(`/address/place/${encodeURIComponent(id)}?session=${encodeURIComponent(session)}`, { cache: "no-store" }),
     /** Stato dei tre passi: dati fiscali, controllo Agenzia delle Entrate, documento e selfie (docs/CHANGELOG.md §253). */

@@ -13,6 +13,8 @@ import {
   type ProfileRequestEvent,
   type ProfileRequestSource,
   type BoardUseAction,
+  type ClientToDoEvent,
+  type ClientToDoKind,
   type PriceToolStepKey,
   type RequestOrigin,
   type RequestStepKey,
@@ -114,6 +116,15 @@ export class SiteCountsService {
     });
   }
 
+  async recordClientToDoUse(kind: ClientToDoKind, event: ClientToDoEvent): Promise<void> {
+    const day = today();
+    await this.prisma.clientToDoUseDay.upsert({
+      where: { kind_event_day: { kind, event, day } },
+      create: { kind, event, day, count: 1 },
+      update: { count: { increment: 1 } },
+    });
+  }
+
   async recordFailure(form: SubmitFormKey, kind: SubmitFailureKind): Promise<void> {
     const day = today();
     await this.prisma.submitFailureDay.upsert({
@@ -202,6 +213,7 @@ export class SiteCountsService {
       this.prisma.profileRequestSourceDay.deleteMany({ where: before }),
       this.prisma.priceToolStepDay.deleteMany({ where: before }),
       this.prisma.boardUseDay.deleteMany({ where: before }),
+      this.prisma.clientToDoUseDay.deleteMany({ where: before }),
       this.prisma.submitFailureDay.deleteMany({ where: before }),
       this.prisma.unknownJobSearchDay.deleteMany({ where: before }),
       this.prisma.serviceSearchDay.deleteMany({ where: before }),

@@ -35,10 +35,66 @@ export function italianComuni(): Comune[] {
   return comuni;
 }
 
+/**
+ * Il comune scritto, anche come lo scrive la gente
+ * (docs/changelog/2026-12-02-nomi-dei-comuni.md): senza accenti ("Forli"),
+ * con la provincia ("Roma (RM)", "Roma, RM", "Castro LE"), con un trattino o
+ * un apostrofo in meno, con il nome in uso invece di quello ISTAT ("Reggio
+ * Calabria") o con un nome cambiato da poco ("Ionadi"). Prima il nome esatto,
+ * che resta quello salvato ovunque.
+ */
 export function findComuneByName(name: string): Comune | undefined {
   comuniByName ??= new Map(italianComuni().map((c) => [c.name.toLowerCase(), c]));
-  return comuniByName.get(name.trim().toLowerCase());
+  const text = name.trim().replace(/\s+/g, " ");
+  const exact = comuniByName.get(text.toLowerCase());
+  if (exact || !text) return exact;
+  const index = getSlugIndex();
+  const bySlug = (value: string) => {
+    const slug = NAME_ALIASES[baseSlug(value)] ?? baseSlug(value);
+    return index.byBase.get(slug) ?? index.bySlug.get(slug);
+  };
+  // "Roma (RM)", "Roma, RM", "Roma - RM", "Castro LE": la sigla vale solo se è quella del comune.
+  const withProvince = splitProvince(text);
+  if (withProvince) {
+    const { base, province } = withProvince;
+    const twin = comuniByName.get(`${base.toLowerCase()} (${province.toLowerCase()})`) ?? bySlug(`${base} ${province}`);
+    if (twin?.province === province) return twin;
+    const comune = bySlug(base);
+    if (comune?.province === province) return comune;
+  }
+  return bySlug(text);
 }
+
+/**
+ * "Roma (RM)" → Roma + RM. Senza espressioni regolari con ripetizioni: il
+ * testo arriva da chiunque e non deve poter rallentare il server.
+ */
+function splitProvince(text: string): { base: string; province: string } | null {
+  const end = text.endsWith(")") ? text.length - 1 : text.length;
+  const sigla = text.slice(end - 2, end);
+  if (end < 4 || !/^[A-Za-z]{2}$/.test(sigla)) return null;
+  let cut = end - 2;
+  if (!" ,(-".includes(text[cut - 1] ?? "")) return null;
+  while (cut > 0 && " ,(-".includes(text[cut - 1] ?? "")) cut -= 1;
+  return cut > 0 ? { base: text.slice(0, cut), province: sigla.toUpperCase() } : null;
+}
+
+/**
+ * Nomi in uso diversi da quelli ISTAT, come slug: nome scritto → slug del
+ * comune. Solo quelli che la gente scrive davvero, non ogni variante.
+ */
+const NAME_ALIASES: Record<string, string> = {
+  "reggio-calabria": "reggio-di-calabria",
+  "reggio-emilia": "reggio-nell-emilia",
+  bozen: "bolzano",
+  meran: "merano",
+  brixen: "bressanone",
+  aoste: "aosta",
+  // Nomi cambiati di recente (il vecchio resta nei codici catastali).
+  ionadi: "jonadi",
+  tripi: "tripi-abakainon",
+  murisengo: "murisengo-monferrato",
+};
 
 /** Nomi di tutti i comuni, per popolare autocomplete testuali semplici. */
 export function allItalianCityNames(): string[] {
@@ -59,29 +115,37 @@ function baseSlug(name: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    // Dopo la riga sopra i trattini non sono mai di seguito: basta toglierne
+    // uno per lato (con "-+$" CodeQL segnala un'espressione lenta, ReDoS).
+    .replace(/^-|-$/g, "");
 }
 
-let slugIndex: { bySlug: Map<string, Comune>; byName: Map<string, string> } | null = null;
+let slugIndex: { bySlug: Map<string, Comune>; byName: Map<string, string>; byBase: Map<string, Comune> } | null = null;
 
 function getSlugIndex() {
   if (!slugIndex) {
     const bySlug = new Map<string, Comune>();
     const byName = new Map<string, string>();
+    // Slug senza la sigla aggiunta: per riconoscere un nome scritto senza
+    // accenti o con la punteggiatura diversa (il primo comune vince).
+    const byBase = new Map<string, Comune>();
     for (const comune of italianComuni()) {
-      let slug = baseSlug(comune.name);
+      const base = baseSlug(comune.name);
+      if (!byBase.has(base)) byBase.set(base, comune);
+      let slug = base;
       if (bySlug.has(slug)) slug = `${slug}-${comune.province.toLowerCase()}`;
       bySlug.set(slug, comune);
       byName.set(comune.name.toLowerCase(), slug);
     }
-    slugIndex = { bySlug, byName };
+    slugIndex = { bySlug, byName, byBase };
   }
   return slugIndex;
 }
 
 /** Slug del comune, o `undefined` se il nome non è un comune italiano. */
 export function comuneSlug(name: string): string | undefined {
-  return getSlugIndex().byName.get(name.trim().toLowerCase());
+  const comune = findComuneByName(name);
+  return comune ? getSlugIndex().byName.get(comune.name.toLowerCase()) : undefined;
 }
 
 export function findComuneBySlug(slug: string): Comune | undefined {

@@ -29,3 +29,29 @@ Decisione di Luca del 03/11/2026 (docs/changelog/2026-11-03-piattaforma-di-inter
 | Termini, privacy, fatture | **piattaforma di intermediazione online**, **servizio di intermediazione** | software (da solo) |
 | La trattenuta del 7% | **commissione** (Termini e fatture), **trattenuta** (pagine del professionista) | provvigione, finché il commercialista non risponde (domanda 87) |
 | Chi fa il lavoro | **il professionista**, **i professionisti iscritti** | i nostri professionisti, il nostro idraulico |
+
+## I soldi
+
+Decisione di Luca del 01/12/2026 ("Bloccati" non si capiva, docs/changelog/2026-12-01-estratto-chiaro.md)
+e prova di quadratura del 02/12/2026 (docs/changelog/2026-12-02-documenti-quadratura.md).
+Vale per estratto, fatture, ricevute, foglio di calcolo, email, notifiche e
+pagine. Le parole vietate le ferma `pnpm lint` (`apps/web/scripts/controlla-glossario.mjs`);
+le pagine e le email che legge solo l'Admin possono usare "bloccato" con il
+commento `glossario: ok`.
+
+| Momento | Parola da usare | Da non usare |
+|---|---|---|
+| Il cliente paga con la carta sul sito | **pagamento online**, **pagato online** | pagato con Stripe, incasso elettronico |
+| Il cliente paga in contanti, bonifico o POS | **pagamento diretto**, **pagato direttamente** | pagato a mano, fuori piattaforma |
+| Pagato online, il lavoro non è ancora confermato | **In attesa** ("arrivano sul tuo conto quando il cliente conferma il lavoro") | Bloccati, congelati, trattenuti |
+| Il cliente conferma (o passano 7 giorni) | **Sbloccato**, "parte il bonifico" | liberato, accreditato, Pagato a te |
+| I soldi arrivano in banca | **In banca**, **Arrivati sul tuo conto** | payout, versamento |
+| Prima parte e resto del prezzo | **acconto** e **saldo** | anticipo, caparra (ha un altro significato legale) |
+| Acconto online e resto in contanti | **acconto online con saldo diretto** | pagamento misto |
+| La nostra parte, 7% + IVA | **trattenuta** (pagine e estratto), **commissione** (Termini e fatture) | provvigione, fee |
+| La trattenuta torna indietro | **trattenuta restituita**, documento **nota di credito** | storno, rimborso della commissione |
+| Soldi resi al cliente | **Rimborso al cliente** | refund, restituzione |
+| Il cliente contesta l'addebito con la banca | **contestazione in banca** (aperta, vinta, persa) | chargeback, disputa |
+| Riferimento di un lavoro su ogni documento | **Codice lavoro** `L-XXXXXX` | ID, numero pratica |
+| Totale del mese | **In tutto incassi** (online + diretti, meno le trattenute) | utile, guadagno ("netto" solo per ritenuta d'acconto e DAC7) |
+| Abbonamento restituito | **Rimborso dell'abbonamento** | storno |

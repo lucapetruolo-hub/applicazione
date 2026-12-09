@@ -135,7 +135,7 @@ for (const [name, device] of [
     const page = await pageAsClient(browser, ids.client, device);
     await page.goto(`/cerca?problema=${encodeURIComponent("l'antenna non prende i canali")}&citta=Lecce`);
     await expect(page.getByText("Nessuno fa ancora questo lavoro vicino a te")).toBeVisible();
-    await expect(page.getByText(/Nessuno lo fa entro \d+ km da Lecce\. Il più vicino è a circa 3\d km: qui sotto trovi tutti i 2, dal più vicino/)).toBeVisible();
+    await expect(page.getByText(/Per ora nessuno lo fa fino a Lecce\. Il più vicino è a circa 3\d km: qui sotto trovi tutti i 2, dal più vicino/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Lascia la richiesta" })).toHaveAttribute("href", /attesaChiave=antennista/);
     // La riga generica della lista non si ripete.
     await expect(page.getByText(/ti mostriamo i? ?più vicin/)).toHaveCount(0);
