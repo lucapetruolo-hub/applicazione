@@ -109,6 +109,7 @@ export class AgendaTomorrowSummaryService {
           select: {
             scheduledAt: true,
             scheduledEndAt: true,
+            skippedDays: true,
             arrivalTime: true,
             city: true,
             serviceMode: true,
@@ -127,10 +128,10 @@ export class AgendaTomorrowSummaryService {
     for (const profile of profiles) {
       if (notificationDigestHour(resolveNotificationPreferences(profile.user.notificationPrefs)) !== hour) continue;
       // Un lavoro su più giorni compare ogni sera, con l'orario di quel giorno (§310).
-      const onDate = <T extends { scheduledAt: Date; scheduledEndAt: Date | null }>(jobs: T[]): T[] =>
+      const onDate = <T extends { scheduledAt: Date; scheduledEndAt: Date | null; skippedDays?: string[] }>(jobs: T[]): T[] =>
         jobs.flatMap((job) => {
-          const occurrence = jobOccurrenceOn(job.scheduledAt, job.scheduledEndAt, date);
-          const day = jobDayOf(job.scheduledAt, job.scheduledEndAt, date);
+          const occurrence = jobOccurrenceOn(job.scheduledAt, job.scheduledEndAt, date, job.skippedDays);
+          const day = jobDayOf(job.scheduledAt, job.scheduledEndAt, date, job.skippedDays);
           return occurrence ? [{ ...job, scheduledAt: occurrence.start, scheduledEndAt: occurrence.end, jobDay: day ? `giorno ${day.day} di ${day.total}` : null }] : [];
         });
       const items = tomorrowSummaryItems(onDate(profile.bookings), onDate(profile.externalJobs));

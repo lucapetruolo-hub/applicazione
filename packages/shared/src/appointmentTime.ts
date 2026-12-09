@@ -63,7 +63,30 @@ const DAY_ONLY = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", day: "numer
  * Giorni di un lavoro su più giorni (docs/CHANGELOG.md §310): "dal 4 al 6
  * novembre", "dal 30 ottobre al 2 novembre"; `null` se dura un giorno solo.
  */
-export function formatJobDays(start: DateLike, end?: DateLike | null): string | null {
+export function formatJobDays(start: DateLike, end?: DateLike | null, skipped?: readonly string[] | null): string | null {
+  const range = formatJobDayRange(start, end);
+  if (!range || !skipped || skipped.length === 0) return range;
+  // Giorni saltati (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md):
+  // "dal 4 al 12 dicembre, sabato e domenica esclusi" o "..., tranne il 9".
+  const isWeekend = (date: string) => {
+    const day = new Date(`${date}T12:00:00.000Z`).getUTCDay();
+    return day === 0 || day === 6;
+  };
+  // Tutti i sabati e le domeniche del lavoro saltati: si dice in breve, e a parte gli altri giorni.
+  const first = toDate(start).toISOString().slice(0, 10);
+  const last = new Date(toDate(end!).getTime() - 1).toISOString().slice(0, 10);
+  const weekends: string[] = [];
+  for (let day = first; day <= last; day = new Date(Date.parse(`${day}T12:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10)) {
+    if (isWeekend(day)) weekends.push(day);
+  }
+  const allWeekends = weekends.length > 0 && weekends.every((day) => skipped.includes(day));
+  const others = allWeekends ? skipped.filter((date) => !isWeekend(date)) : [...skipped];
+  const days = others.map((date) => DAY_ONLY.format(new Date(`${date}T12:00:00.000Z`)));
+  const except = days.length === 0 ? "" : `, tranne ${days.length === 1 ? `${/^(8|11)\b/.test(days[0]!) ? "l'" : "il "}${days[0]}` : `i giorni ${days.slice(0, -1).join(", ")} e ${days.at(-1)}`}`;
+  return `${range}${except}${allWeekends ? ", sabato e domenica esclusi" : ""}`;
+}
+
+function formatJobDayRange(start: DateLike, end?: DateLike | null): string | null {
   if (!end) return null;
   const startDate = toDate(start);
   const endDate = toDate(end);
@@ -76,7 +99,13 @@ export function formatJobDays(start: DateLike, end?: DateLike | null): string | 
 }
 
 /** Quanti giorni dura un lavoro (1 se finisce lo stesso giorno). */
-export function jobDayCount(start: DateLike, end?: DateLike | null): number {
+export function jobDayCount(start: DateLike, end?: DateLike | null, skipped?: readonly string[] | null): number {
+  const span = jobSpanDays(start, end);
+  return span > 2 && skipped ? Math.max(2, span - new Set(skipped).size) : span;
+}
+
+/** Giorni di calendario dal primo all'ultimo, saltati compresi. */
+export function jobSpanDays(start: DateLike, end?: DateLike | null): number {
   if (!end) return 1;
   const startDay = Date.parse(toDate(start).toISOString().slice(0, 10));
   const endDate = toDate(end);

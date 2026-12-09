@@ -36,10 +36,16 @@ indirizzi, percorso fino a Stripe).
 - Segreto `E2E_STRIPE_SECRET_KEY`: senza, la prova della carta sul ramo
   principale fallisce apposta.
 - Segreti `NOTTE_CLIENT_EMAIL`, `NOTTE_PRO_EMAIL`, `NOTTE_PASSWORD`: un cliente e
-  un professionista di prova con i pagamenti online accesi. Poi Actions →
-  Prova notturna → **Run workflow**. Quando si tolgono gli account di prova
-  per il lancio, questi due restano (o si rifanno) e sono segnati come account
-  di prova, così non entrano nei numeri.
+  un professionista di prova con i pagamenti online accesi. Dal 09/12/2026 li
+  crea Actions → **Account di prova** → `crea`, solo se mancano
+  (docs/changelog/2026-12-09-account-prova-notturna.md):
+  `NOTTE_PRO_EMAIL` = `nino.notturno@prova.example.com` (idraulico a Latina),
+  `NOTTE_CLIENT_EMAIL` = `nora.notturna@prova.example.com`, `NOTTE_PASSWORD` =
+  lo stesso valore di `PROVA_PASSWORD`. A mano, una volta per database: entrare
+  sul sito come professionista → **Pagamenti online** → collegare Stripe di
+  prova. Poi Actions → Prova notturna → **Run workflow**. "crea" e "togli" non
+  li toccano mai, così il collegamento a Stripe resta; sono segnati come
+  account di prova, così non entrano nei numeri.
 - Facoltativo: in Render → servizio → **Notifications**, un avviso se la
   memoria supera 400 MB.
 

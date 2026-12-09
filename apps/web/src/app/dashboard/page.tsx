@@ -270,7 +270,7 @@ export default function DashboardTodayPage() {
     ...(bookings ?? [])
       .filter((b) => b.status === "CONFIRMED" || b.status === "PENDING")
       .flatMap((booking) =>
-        jobOccurrences(booking.scheduledAt, booking.scheduledEndAt)
+        jobOccurrences(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays)
           .filter((occurrence) => inWindow(occurrence.start))
           .map((occurrence) => ({
             key: `booking-${booking.id}-${occurrence.start.toISOString()}`,

@@ -4,11 +4,9 @@ import {
   closeUnpaidBalanceSchema,
   decideRefundSchema,
   resolveDisputeSchema,
-  setOnlineLimitSchema,
   type BankDisputeEvidenceInput,
   type DecideRefundInput,
   type ResolveDisputeInput,
-  type SetOnlineLimitInput,
 } from "@professionisti/shared";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { JwtAuthGuard, type AuthenticatedRequest } from "../auth/jwt-auth.guard";
@@ -52,17 +50,6 @@ export class AdminJobPaymentsController {
   @Patch("unpaid-balances/:id")
   closeUnpaidBalance(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(closeUnpaidBalanceSchema)) body: { note: string }) {
     return this.onlineMoneyService.closeUnpaidBalance(req.user.userId, id, body.note.trim());
-  }
-
-  /** Tetto ai pagamenti online (docs/changelog/2026-10-28-tetto-pagamenti-online.md). */
-  @Get("online-limits")
-  listOnlineLimits() {
-    return this.jobPaymentsService.listOnlineLimits();
-  }
-
-  @Patch("online-limits/:professionalProfileId")
-  setOnlineLimit(@Req() req: AuthenticatedRequest, @Param("professionalProfileId") id: string, @Body(new ZodValidationPipe(setOnlineLimitSchema)) body: SetOnlineLimitInput) {
-    return this.jobPaymentsService.setOnlineLimitRemoved(req.user.userId, id, body.removed, body.reason);
   }
 
   /** Contestazioni in banca: prove mandate dal sito (docs/changelog/2026-10-28-stripe-prova.md). */

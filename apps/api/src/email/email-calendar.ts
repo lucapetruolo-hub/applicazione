@@ -19,6 +19,8 @@ export type CalendarEvent = {
   description?: string | null;
   /** Annullato: il calendario toglie l'evento con lo stesso `uid`. */
   canceled?: boolean;
+  /** Giorni in mezzo senza lavoro (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
+  skipped?: readonly string[];
 };
 
 const DEFAULT_DURATION_MS = 60 * 60 * 1000;
@@ -86,14 +88,17 @@ const ROME_TIMEZONE = [
  * giorno ripetuto ogni giorno: nel calendario compare un appuntamento per
  * giorno con lo stesso orario, non un blocco unico notte compresa.
  */
-function dailyRepeat(event: CalendarEvent): { event: CalendarEvent; days: number } {
+function dailyRepeat(event: CalendarEvent): { event: CalendarEvent; days: number; except: string[] } {
   const occurrences = jobOccurrences(event.start, event.end);
-  if (occurrences.length === 1) return { event, days: 1 };
-  return { event: { ...event, start: occurrences[0]!.start, end: occurrences[0]!.end }, days: occurrences.length };
+  if (occurrences.length === 1) return { event, days: 1, except: [] };
+  // Giorni saltati: la ripetizione copre tutti i giorni di fila e quelli senza lavoro si tolgono (EXDATE).
+  const worked = new Set(jobOccurrences(event.start, event.end, event.skipped).map((occurrence) => occurrence.date));
+  const except = occurrences.filter((occurrence) => !worked.has(occurrence.date)).map((occurrence) => wallClock(occurrence.start));
+  return { event: { ...event, start: occurrences[0]!.start, end: occurrences[0]!.end }, days: occurrences.length, except };
 }
 
 function eventLines(original: CalendarEvent, withOrganizer: boolean): string[] {
-  const { event, days } = dailyRepeat(original);
+  const { event, days, except } = dailyRepeat(original);
   return [
     "BEGIN:VEVENT",
     `UID:${event.uid}`,
@@ -105,6 +110,7 @@ function eventLines(original: CalendarEvent, withOrganizer: boolean): string[] {
     `DTSTART;TZID=Europe/Rome:${wallClock(event.start)}`,
     `DTEND;TZID=Europe/Rome:${wallClock(endOf(event))}`,
     ...(days > 1 ? [`RRULE:FREQ=DAILY;COUNT=${days}`] : []),
+    ...(except.length > 0 ? [`EXDATE;TZID=Europe/Rome:${except.join(",")}`] : []),
     `SUMMARY:${icsText(event.title)}`,
     ...(event.location?.trim() ? [`LOCATION:${icsText(event.location.trim())}`] : []),
     ...(event.description?.trim() ? [`DESCRIPTION:${icsText(event.description.trim())}`] : []),
@@ -152,7 +158,7 @@ export function calendarFeedIcs(name: string, events: CalendarEvent[]): string {
 
 /** Link "Aggiungi a Google Calendar" con lo stesso evento. */
 export function googleCalendarUrl(original: CalendarEvent): string {
-  const { event, days } = dailyRepeat(original);
+  const { event, days, except } = dailyRepeat(original);
   const params = new URLSearchParams({
     action: "TEMPLATE",
     text: event.title,
@@ -162,5 +168,6 @@ export function googleCalendarUrl(original: CalendarEvent): string {
   if (event.location?.trim()) params.set("location", event.location.trim());
   if (event.description?.trim()) params.set("details", event.description.trim());
   if (days > 1) params.set("recur", `RRULE:FREQ=DAILY;COUNT=${days}`);
+  for (const day of except) params.append("recur", `EXDATE;TZID=Europe/Rome:${day}`);
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }

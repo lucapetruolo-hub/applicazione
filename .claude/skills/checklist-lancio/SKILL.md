@@ -144,20 +144,30 @@ produzione):
    (charges, per i prelievi dal conto del professionista) sugli account
    collegati (§268), e scrittura su contestazioni (disputes) e file degli
    account collegati, per mandare le prove da Admin → Pagamenti
-   (docs/changelog/2026-10-28-stripe-prova.md). In Dashboard Stripe prima del primo
-   professionista: accettare la responsabilità delle perdite (Impostazioni
-   Connect → profilo piattaforma) e attivare Radar for Platforms. Per i
-   conti collegati scegliere Radar Lite, gratis: con le perdite a carico di
+   (docs/changelog/2026-10-28-stripe-prova.md). Dal 3/12/2026 i conti nuovi
+   nascono con le perdite a carico di Stripe (`losses_collector: "stripe"`,
+   docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md): non serve più
+   accettare noi la responsabilità delle perdite. In Dashboard Stripe prima
+   del primo professionista: in Impostazioni → Radar → "Controlli della
+   piattaforma per gli addebiti diretti" lasciare "Solo account connessi"
+   ("Solo la mia piattaforma" applica le tariffe di Radar Pro) e scegliere
+   Radar Lite per i conti collegati, gratis: con le perdite a carico di
    Stripe serve Radar acceso, e Radar Standard per le piattaforme costa
    0,05 € a pagamento più 1 € al mese per conto attivo. Chiedere al supporto
    di Stripe se Lite basta per la protezione dalle perdite
-   (docs/changelog/2026-11-26-conti-cose-tralasciate.md). In
+   (docs/changelog/2026-11-26-conti-cose-tralasciate.md). Webhook (prova e
+   Live) sulla versione API `2026-11-18.endive`, quella di stripe 23.2.0. In
    Impostazioni Connect → Dashboard Express → Funzionalità spegnere la
    modifica della pianificazione dei bonifici e i bonifici manuali/istantanei
    da parte dei professionisti: altrimenti potrebbero mandarsi in banca i
    soldi ancora bloccati (§267). Nella stessa pagina lasciare spenti
    "Rimborsi" e "Gestione contestazioni": rimborsi e contestazioni li
    gestisce il sito, altrimenti i conti del sito non tornerebbero (§268).
+   Attenzione: con le perdite a carico di Stripe la documentazione dice che
+   dalla Dashboard Express non si può togliere la gestione delle
+   contestazioni; se Stripe non la lascia spegnere, controllare che una
+   prova mandata dal professionista su Stripe non si scontri con quella
+   mandata da Admin → Pagamenti.
    Dal 28/10/2026 su Render ci sono le chiavi **di prova** della sandbox
    (docs/changelog/2026-10-28-stripe-prova.md, guida in
    `/mnt/project-files/analisi/stripe-prova/guida-chiavi-prova.md`). Al

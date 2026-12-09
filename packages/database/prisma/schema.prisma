@@ -307,12 +307,11 @@ model ProfessionalProfile {
   // §239). Vuoto = diretto + online con acconto del 20%.
   defaultPaymentOptions        String[]  @default([])
   defaultDepositPercent        Int?
-  // Tetto ai pagamenti online tolto a mano dall'admin (packages/shared/src/onlineLimit.ts,
-  // docs/changelog/2026-10-28-tetto-pagamenti-online.md). Una contestazione
-  // in banca persa lo azzera: il tetto torna.
+  // Non più usate: il tetto ai pagamenti online non c'è più
+  // (docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md). Restano
+  // perché le migrazioni sono solo additive. Erano: tetto tolto a mano
+  // dall'admin e email "limite tolto" già mandata.
   onlineLimitRemovedAt         DateTime?
-  // Email "limite tolto" già mandata (null = tetto ancora attivo o email da
-  // mandare): si azzera quando il tetto torna.
   onlineLimitLiftNotifiedAt    DateTime?
   // Agenda (docs/CHANGELOG.md §288): link segreto del calendario da
   // collegare a Google/iPhone (null = collegamento spento) e settimana tipo
@@ -1251,6 +1250,10 @@ model Quote {
   // i preventivi creati prima di questa funzionalità, casi in cui non
   // esiste una fascia con fine nota.
   estimatedEndDate         DateTime?
+  // Giorni in mezzo in cui non si lavora (AAAA-MM-GG, per esempio sabato e
+  // domenica), vuoto = tutti i giorni di fila
+  // (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+  skippedDays              String[]    @default([])
   // Ora indicativa di arrivo dentro una fascia lunga, "HH:MM" ora italiana
   // (per esempio "10:00" nella fascia 08:00-19:00), facoltativa
   // (docs/changelog/2026-11-11-fasce-ampie.md). Si azzera se cambia la data.
@@ -1276,6 +1279,8 @@ model Quote {
   clientProposedDate       DateTime?
   // Fine della fascia proposta dal cliente, stesso motivo di estimatedEndDate.
   clientProposedEndDate    DateTime?
+  // Giorni saltati della proposta in sospeso ("Servono altri giorni").
+  clientProposedSkippedDays String[]   @default([])
   // Dettagli facoltativi scritti dal cliente insieme alla data proposta
   // (es. "posso solo dopo le 17" o "meglio se venite con il furgone"),
   // mostrati al professionista quando deve confermare/rifiutare.
@@ -1492,12 +1497,17 @@ model Booking {
   // (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md): il cliente
   // sa che si continua domani, un avviso solo al giorno.
   dayDoneAt                 DateTime?
+  // Giorni in mezzo in cui non si lavora, copiati dal preventivo
+  // (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+  skippedDays               String[]      @default([])
   // Lavoro su più giorni interrotto a metà
   // (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md): il cliente
   // chiede di fermarsi (con una riga facoltativa), il professionista chiude
   // con "Interrompi il lavoro" scrivendo quanto vale il lavoro fatto.
   interruptRequestedAt      DateTime?
   interruptRequestNote      String?
+  // Promemoria al professionista dopo 24 ore senza risposta, uno solo.
+  interruptReminderAt       DateTime?
   interruptedAt             DateTime?
   // Cosa ha letto il cliente su annullare e acconto accettando il preventivo
   // (docs/changelog/2026-11-13-annullare-pagina-aperta.md): frasi, cifre, ora
