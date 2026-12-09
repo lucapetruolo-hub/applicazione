@@ -7,7 +7,7 @@ import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, createR
  * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md): nei giorni prima
  * dell'ultimo si chiede se è finito tutto o solo per oggi; "No, solo per oggi"
  * avvisa il cliente, "Sì" libera i giorni dopo. Il cliente conferma solo
- * dall'ultimo giorno. L'ultimo giorno il professionista può chiedere un giorno in più.
+ * dall'ultimo giorno. Durante il lavoro il professionista può chiedere altri giorni (da 1 a 5).
  */
 const prisma = new PrismaClient();
 
@@ -18,6 +18,31 @@ test.beforeEach(({}, testInfo) => {
 test.afterAll(async () => {
   await prisma.$disconnect();
 });
+
+/**
+ * Stesso calcolo di `addWorkDays` (packages/shared): giorni in più dopo l'ultimo,
+ * saltando sabato e domenica solo se finora non si è lavorato nel fine settimana.
+ */
+function addWorkDays(start: Date, end: Date, extra: number): { lastDate: string; skipped: string[] } {
+  const day = (iso: string) => new Date(`${iso}T12:00:00.000Z`).getUTCDay();
+  const next = (iso: string) => new Date(Date.parse(`${iso}T12:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10);
+  const weekend = (iso: string) => day(iso) === 0 || day(iso) === 6;
+  let current = start.toISOString().slice(0, 10);
+  const last = new Date(end.getTime() - 1).toISOString().slice(0, 10);
+  let worksWeekend = false;
+  for (; current <= last; current = next(current)) if (weekend(current)) worksWeekend = true;
+  const skipped: string[] = [];
+  let lastDate = last;
+  let added = 0;
+  for (let date = next(last); added < extra; date = next(date)) {
+    if (!worksWeekend && weekend(date)) skipped.push(date);
+    else {
+      lastDate = date;
+      added++;
+    }
+  }
+  return { lastDate, skipped };
+}
 
 /** Lavoro di 4 giorni: da `firstDay` (giorni da oggi) per 4 giorni, 08:00-17:00. */
 async function multiDayJob(name: string, description: string, firstDay: number) {
@@ -101,15 +126,16 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await page.context().close();
   });
 
-  test(`ultimo giorno: niente domanda e "Serve un giorno in più" che il cliente accetta (${device})`, async ({ browser }) => {
+  test(`ultimo giorno: niente domanda e "Servono altri giorni?" che il cliente accetta (${device})`, async ({ browser }) => {
     // Iniziato 3 giorni fa: oggi è l'ultimo giorno.
     const { owner, client, booking } = await multiDayJob(`Giorno Piu ${device}`, `Pavimento del soggiorno (${device}).`, -3);
 
     const page = await pageAsClient(browser, owner.userId, size);
     await page.goto(`/dashboard/agenda?booking=${booking.id}`);
     await expect(page.getByTestId("job-day-of")).toHaveText("Oggi: giorno 4 di 4");
-    await page.getByRole("button", { name: "Serve un giorno in più?" }).click();
+    await page.getByRole("button", { name: "Servono altri giorni?" }).click();
     await expect(page.getByRole("button", { name: "Chiedi al cliente" })).toBeVisible();
+    await page.getByRole("radio", { name: "2 giorni" }).click();
     await page.getByTestId("extra-day").scrollIntoViewIfNeeded();
     await page.waitForTimeout(600); // finestre e schede finiscono di comparire
     await page.screenshot({ path: `test-results/giorno-in-piu-chiedi-${device}.png` });
@@ -126,15 +152,18 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
 
     const clientPage = await pageAsClient(browser, client.id, size);
     await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
-    await expect(clientPage.getByText("Il professionista chiede un giorno in più")).toBeVisible();
+    await expect(clientPage.getByText("Il professionista chiede 2 giorni in più")).toBeVisible();
     await expect(clientPage.getByRole("button", { name: "Proponi un'altra data" })).toHaveCount(0);
-    await clientPage.getByText("Il professionista chiede un giorno in più").scrollIntoViewIfNeeded();
+    await clientPage.getByText("Il professionista chiede 2 giorni in più").scrollIntoViewIfNeeded();
     await clientPage.waitForTimeout(600); // finestre e schede finiscono di comparire
     await clientPage.screenshot({ path: `test-results/giorno-in-piu-cliente-${device}.png` });
-    await clientPage.getByRole("button", { name: "Accetta il giorno in più" }).click();
+    await clientPage.getByRole("button", { name: "Accetta i giorni in più" }).click();
+    // Come calcola il sito: sabato e domenica si saltano solo se finora non si è lavorato nel fine settimana.
+    const longer = addWorkDays(booking.scheduledAt, booking.scheduledEndAt!, 2);
     await expect
       .poll(async () => (await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).scheduledEndAt?.toISOString())
-      .toBe(wallDay(1, "17:00").toISOString());
+      .toBe(`${longer.lastDate}T${booking.scheduledEndAt!.toISOString().slice(11)}`);
+    expect((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).skippedDays).toEqual(longer.skipped);
     const row = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
     expect(row.scheduledAt.toISOString()).toBe(booking.scheduledAt.toISOString());
     expect(row.rescheduleRequestedAt).toBeNull();

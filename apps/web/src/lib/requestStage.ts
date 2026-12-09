@@ -153,6 +153,16 @@ export const CLIENT_STAGE_LABEL: Record<RequestStage, string> = {
 };
 
 /**
+ * Etichetta lato cliente con un caso in più: un lavoro chiuso con
+ * "Interrompi il lavoro" dice "Interrotto", non "Terminato"
+ * (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+ */
+export function clientStageLabel(stage: RequestStage, booking?: { interruptedAt?: string | null } | null): string {
+  if (stage === "completata" && booking?.interruptedAt) return "Interrotto";
+  return CLIENT_STAGE_LABEL[stage];
+}
+
+/**
  * Stessa classificazione a stadi di `classifyLeadStage`, ma lato cliente —
  * richiesta esplicita dell'utente. A differenza di un `Lead` (al più un
  * solo preventivo), una `ClientGuidedRequest` generica può avere più

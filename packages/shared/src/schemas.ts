@@ -652,6 +652,11 @@ export const quoteSchema = z.object({
    */
   estimatedEndDate: z.string().datetime().optional(),
   /**
+   * Giorni in mezzo in cui non si lavora, AAAA-MM-GG (sabato e domenica o
+   * giorni tolti a mano: docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+   */
+  skippedDays: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(40).optional(),
+  /**
    * Ora indicativa di arrivo dentro una fascia lunga, "HH:MM" ora italiana
    * (docs/changelog/2026-11-11-fasce-ampie.md): facoltativa, deve cadere
    * dentro la fascia scelta.
@@ -770,6 +775,12 @@ export const completeBookingSchema = z.object({
   declarationVersion: z.string({ error: (issue) => (issue.input === undefined ? "Conferma la dichiarazione sull'importo." : undefined) }).trim().min(1, "Conferma la dichiarazione sull'importo.").max(60),
 });
 export type CompleteBookingInput = z.infer<typeof completeBookingSchema>;
+
+/** "Servono altri giorni" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md): da 1 a 5, di serie 1. */
+export const extraDaysSchema = z.object({
+  days: z.number().int().min(1).max(5).optional(),
+});
+export type ExtraDaysInput = z.infer<typeof extraDaysSchema>;
 
 /** Il cliente chiede di interrompere un lavoro su più giorni, con una riga facoltativa per il professionista. */
 export const interruptRequestSchema = z.object({

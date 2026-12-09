@@ -255,7 +255,7 @@ function DashboardAgendaContent() {
     if (window.matchMedia("(max-width: 359px)").matches) return;
     const todayStr = toIsoDate(todayUtc());
     const busyToday =
-      loadedBookings.some((b) => b.status !== "CANCELED" && jobOccurrenceOn(b.scheduledAt, b.scheduledEndAt, todayStr) !== null) ||
+      loadedBookings.some((b) => b.status !== "CANCELED" && jobOccurrenceOn(b.scheduledAt, b.scheduledEndAt, todayStr, b.skippedDays) !== null) ||
       loadedJobs.some((j) => j.status !== "CANCELED" && jobOccurrenceOn(j.scheduledAt, j.scheduledEndAt, todayStr) !== null);
     if (busyToday) return;
     setBookingView((view) => (view === "day" ? "week" : view));
@@ -691,9 +691,9 @@ function DashboardAgendaContent() {
   }
 
   /** "Serve un giorno in più": la proposta aspetta il cliente come "Proponi un'altra data" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
-  async function handleExtraDay(booking: ProfessionalBooking) {
+  async function handleExtraDay(booking: ProfessionalBooking, days = 1) {
     if (!token) return;
-    const result = await apiClient.proposeExtraDay(token, booking.id);
+    const result = await apiClient.proposeExtraDay(token, booking.id, days);
     const dateChange = { start: booking.scheduledAt, end: result.end, note: null, proposedBy: "PROFESSIONAL" as const, requestedAt: new Date().toISOString(), clientCancelsFree: false, extraDay: true, rounds: 1 };
     patchBooking(booking.id, { dateChange });
   }
@@ -1406,7 +1406,7 @@ function DashboardAgendaContent() {
   function bookingsOnDate(date: Date): ProfessionalBooking[] {
     const dateStr = toIsoDate(date);
     return (bookings ?? [])
-      .filter((b) => jobOccurrenceOn(b.scheduledAt, b.scheduledEndAt, dateStr) !== null)
+      .filter((b) => jobOccurrenceOn(b.scheduledAt, b.scheduledEndAt, dateStr, b.skippedDays) !== null)
       .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
   }
 
@@ -1440,7 +1440,7 @@ function DashboardAgendaContent() {
           lead.quote.bookingStatus === null &&
           !lead.quote.otherProfessionalChosen &&
           (lead.quote.status === "SENT" || lead.quote.status === "MODIFICATION_REQUESTED") &&
-          jobOccurrenceOn(lead.quote.estimatedStartDate, lead.quote.estimatedEndDate, dateStr) !== null,
+          jobOccurrenceOn(lead.quote.estimatedStartDate, lead.quote.estimatedEndDate, dateStr, lead.quote.skippedDays) !== null,
       )
       .sort((a, b) => a.quote!.estimatedStartDate.localeCompare(b.quote!.estimatedStartDate));
   }
@@ -1457,7 +1457,7 @@ function DashboardAgendaContent() {
     const dateStr = toIsoDate(date);
     // Un giorno in più compare solo nel giorno aggiunto, non sopra i giorni già fissati.
     return proposedMoves.filter(
-      ({ booking, change }) => jobOccurrenceOn(change.start, change.end, dateStr) !== null && !(change.extraDay && jobOccurrenceOn(booking.scheduledAt, booking.scheduledEndAt, dateStr) !== null),
+      ({ booking, change }) => jobOccurrenceOn(change.start, change.end, dateStr) !== null && !(change.extraDay && jobOccurrenceOn(booking.scheduledAt, booking.scheduledEndAt, dateStr, booking.skippedDays) !== null),
     );
   }
 
@@ -1506,7 +1506,7 @@ function DashboardAgendaContent() {
       return {
         key: `booking-${b.id}`,
         date: new Date(b.scheduledAt),
-        timeLabel: formatAgendaTimeRange(b.scheduledAt, b.scheduledEndAt),
+        timeLabel: formatAgendaTimeRange(b.scheduledAt, b.scheduledEndAt, b.skippedDays),
         title: clientName,
         subtitle: [b.categoryLabel ?? "Appuntamento", b.recurring ? RECURRING_FREQUENCY_LABELS[b.recurring.frequency] : null].filter(Boolean).join(" · "),
         statusLabel: AGENDA_BOOKING_STATUS_LABEL[b.status],
@@ -1565,7 +1565,7 @@ function DashboardAgendaContent() {
         return {
           key: `pending-${lead.id}`,
           date: new Date(quote.estimatedStartDate),
-          timeLabel: formatAgendaTimeRange(quote.estimatedStartDate, quote.estimatedEndDate),
+          timeLabel: formatAgendaTimeRange(quote.estimatedStartDate, quote.estimatedEndDate, quote.skippedDays),
           title: clientName,
           subtitle: lead.guidedRequest.categoryLabel,
           statusLabel: "In attesa del cliente",
@@ -1665,8 +1665,8 @@ function DashboardAgendaContent() {
    * più giorni compare ogni giorno con lo stesso orario (docs/CHANGELOG.md
    * §310), con "Giorno 2 di 3".
    */
-  function onEachDay(startIso: string, endIso: string | null, key: string) {
-    const days = jobOccurrences(startIso, endIso);
+  function onEachDay(startIso: string, endIso: string | null, key: string, skipped?: string[]) {
+    const days = jobOccurrences(startIso, endIso, skipped);
     return days.map((occurrence, i) => {
       const start = wallMinutes(occurrence.start.toISOString());
       const end = occurrence.end ? wallMinutes(occurrence.end.toISOString()) || 24 * 60 : null;
@@ -1699,7 +1699,7 @@ function DashboardAgendaContent() {
       ? (bookings ?? [])
           .filter((b) => (b.status === "COMPLETED" ? filters.has("done") : filters.has("conf")))
           .flatMap((b) =>
-            onEachDay(b.scheduledAt, b.scheduledEndAt, `booking-${b.id}`).map((day) => ({
+            onEachDay(b.scheduledAt, b.scheduledEndAt, `booking-${b.id}`, b.skippedDays).map((day) => ({
               ...atArrival(day, b.arrivalTime),
               title: b.clientAccountDeleted ? "Account eliminato" : ([b.recipientName, b.recipientSurname].filter(Boolean).join(" ") || b.clientName || "Cliente"),
               detail: [day.dayOf, b.categoryLabel, b.serviceMode === "ONLINE" ? "online" : b.city].filter(Boolean).join(" · "),
@@ -1737,7 +1737,7 @@ function DashboardAgendaContent() {
           .filter((lead) => lead.quote && lead.quote.bookingStatus === null && !lead.quote.otherProfessionalChosen && (lead.quote.status === "SENT" || lead.quote.status === "MODIFICATION_REQUESTED"))
           .flatMap((lead) => {
             const quote = lead.quote!;
-            return onEachDay(quote.estimatedStartDate, quote.estimatedEndDate, `pending-${lead.id}`).map((day) => ({
+            return onEachDay(quote.estimatedStartDate, quote.estimatedEndDate, `pending-${lead.id}`, quote.skippedDays).map((day) => ({
               ...atArrival(day, quote.arrivalTime),
               title: lead.guidedRequest.clientAccountDeleted ? "Account eliminato" : (lead.guidedRequest.clientName ?? "Cliente"),
               detail: [day.dayOf, "In attesa del cliente"].filter(Boolean).join(" · "),
@@ -1774,7 +1774,7 @@ function DashboardAgendaContent() {
     const occupied: Occupied[] = [
       ...(bookings ?? [])
         .filter((b) => b.status === "CONFIRMED" || b.status === "PENDING" || b.status === "COMPLETED")
-        .flatMap((b) => onEachDay(b.scheduledAt, b.scheduledEndAt, `booking-${b.id}`).filter((day) => day.dayOf === null).map((day) => ({ ...day, mode: b.serviceMode === "ONLINE" ? ("ONLINE" as const) : ("HOME" as const) }))),
+        .flatMap((b) => onEachDay(b.scheduledAt, b.scheduledEndAt, `booking-${b.id}`, b.skippedDays).filter((day) => day.dayOf === null).map((day) => ({ ...day, mode: b.serviceMode === "ONLINE" ? ("ONLINE" as const) : ("HOME" as const) }))),
       ...(externalJobs ?? [])
         .filter((j) => j.status !== "CANCELED")
         .flatMap((j) => onEachDay(j.scheduledAt, j.scheduledEndAt, `external-${j.id}`).filter((day) => day.dayOf === null).map((day) => ({ ...day, mode: "ANY" as const }))),
@@ -1859,7 +1859,7 @@ function DashboardAgendaContent() {
       .filter((b) => b.status === "CONFIRMED")
       .flatMap((b) => {
         // Di un lavoro su più giorni conta l'orario di oggi (§310).
-        const occurrence = jobOccurrenceOn(b.scheduledAt, b.scheduledEndAt, todayStr);
+        const occurrence = jobOccurrenceOn(b.scheduledAt, b.scheduledEndAt, todayStr, b.skippedDays);
         if (!occurrence) return [];
         const start = occurrence.start.toISOString();
         const endMinutes = occurrence.end ? wallMinutes(occurrence.end.toISOString()) || 24 * 60 : wallMinutes(start) + DEFAULT_DURATION_MIN;
@@ -2542,7 +2542,7 @@ function DashboardAgendaContent() {
           onComplete={() => setCompletingBooking(selectedBooking)}
           onCancel={() => setCancelingBooking(selectedBooking)}
           onOnTheWay={() => handleOnTheWay(selectedBooking)}
-          onExtraDay={() => handleExtraDay(selectedBooking)}
+          onExtraDay={(days) => handleExtraDay(selectedBooking, days)}
           onInterrupt={() => {
             setInterrupting(true);
             setCompletingBooking(selectedBooking);
@@ -2563,9 +2563,11 @@ function DashboardAgendaContent() {
             completingBooking.categoryLabel,
             completingBooking.scheduledAt,
             completingBooking.scheduledEndAt,
+            undefined,
+            completingBooking.skippedDays,
           )}
           paidOnline={completingBooking.payment?.method === "ONLINE" && !completingBooking.payment.balanceDirect}
-          days={{ start: completingBooking.scheduledAt, end: completingBooking.scheduledEndAt }}
+          days={{ start: completingBooking.scheduledAt, end: completingBooking.scheduledEndAt, skipped: completingBooking.skippedDays }}
           onDayDone={async () => {
             await apiClient.markBookingDayDone(token, completingBooking.id);
           }}

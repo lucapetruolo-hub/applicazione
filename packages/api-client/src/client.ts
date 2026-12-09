@@ -240,6 +240,8 @@ export type ClientBooking = {
   scheduledAt: string;
   /** Fine della fascia (richiesta esplicita dell'utente), null se non nota (data indicata a mano o prenotazione precedente a questa funzionalità). */
   scheduledEndAt: string | null;
+  /** Giorni in mezzo senza lavoro (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
+  skippedDays?: string[];
   /** Ora indicativa di arrivo dentro la fascia, "HH:MM" (docs/changelog/2026-11-11-fasce-ampie.md). */
   arrivalTime: string | null;
   /** Per l'ordinamento "per data di ricezione"/"per ultimo aggiornamento" nelle liste. */
@@ -454,6 +456,7 @@ export type ClientGuidedRequest = {
     estimatedStartDate: string;
     /** Fine della fascia (richiesta esplicita dell'utente: mostrare tutta la fascia oraria, non solo l'inizio), null se non nota. */
     estimatedEndDate: string | null;
+    skippedDays?: string[];
     /** Ora indicativa di arrivo dentro la fascia, "HH:MM" (docs/changelog/2026-11-11-fasce-ampie.md). */
     arrivalTime: string | null;
     /** Valorizzata solo se il cliente ha proposto una data diversa (status MODIFICATION_REQUESTED), in attesa di conferma del professionista. */
@@ -2563,10 +2566,11 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       }),
 
     /** "Serve un giorno in più" dall'ultimo giorno del lavoro: il cliente accetta o rifiuta (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
-    proposeExtraDay: (token: string, bookingId: string) =>
+    proposeExtraDay: (token: string, bookingId: string, days = 1) =>
       request<{ bookingId: string; end: string }>(`/quotes/bookings/${bookingId}/extra-day`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ days }),
       }),
 
     // Ora indicativa di arrivo dei lavori di domani, da "Oggi" (docs/changelog/2026-11-11-fasce-ampie.md).

@@ -22,9 +22,9 @@ export function formatDateTime(iso: string): string {
   const d = new Date(iso);
   return `${d.toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "Europe/Rome" })} · ${d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })}`;
 }
-export function formatSlotRange(startIso: string, endIso: string | null): string {
+export function formatSlotRange(startIso: string, endIso: string | null, skipped?: string[]): string {
   // Lavoro su più giorni (docs/CHANGELOG.md §310).
-  const days = formatJobDays(startIso, endIso);
+  const days = formatJobDays(startIso, endIso, skipped);
   if (days && endIso) return `${days} · ogni giorno ${formatAppointmentTimeRange(startIso, endIso)}`;
   const start = new Date(startIso);
   const dateLabel = start.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });

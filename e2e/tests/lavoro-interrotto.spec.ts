@@ -86,6 +86,17 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const completed = await prisma.notification.findFirstOrThrow({ where: { userId: client.id, type: "JOB_COMPLETED" } });
     expect(completed.payload).toMatchObject({ interrupted: true, freedDays: expect.stringContaining("giorni") });
     await page.context().close();
+
+    // La scheda chiusa dice "Interrotto", non "Terminato" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+    await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
+    await expect(clientPage.getByText("Interrotto", { exact: true }).first()).toBeVisible();
+    await expect(clientPage.getByText("Terminato", { exact: true })).toHaveCount(0);
+    // Il riquadro per confermare dice che è stato interrotto.
+    await expect(clientPage.getByText("Lavoro interrotto", { exact: true })).toBeVisible();
+    await expect(clientPage.getByRole("button", { name: "Conferma", exact: true })).toBeVisible();
+    await clientPage.getByText("Interrotto", { exact: true }).first().scrollIntoViewIfNeeded();
+    await clientPage.waitForTimeout(600); // finestre e schede finiscono di comparire
+    await clientPage.screenshot({ path: `test-results/interrompi-cliente-scheda-chiusa-${device}.png` });
     await clientPage.context().close();
   });
 }
