@@ -179,22 +179,40 @@ export function chatContactKind(text: string): ChatContactKind | null {
   }
   // L'email detta a parole: "mario punto rossi chiocciola gmail punto com".
   if (atWord && (dotWord || provider)) return "EMAIL";
-  let digits = 0;
+  let run = "";
+  let separated = false;
   let separators = 0;
   for (const char of normalized) {
     if (char >= "0" && char <= "9") {
-      digits += 1;
+      // Spazio o trattino fra due cifre: il numero è spezzato.
+      if (separators > 0 && run.length > 0) separated = true;
+      run += char;
       separators = 0;
-      if (digits >= 9) return "PHONE";
-    } else if ((char === " " || char === "-" || (char === "+" && digits === 0)) && separators === 0) {
-      separators += char === "+" ? 0 : 1;
+    } else if ((char === " " || char === "-" || (char === "+" && run.length === 0)) && separators === 0) {
+      if (char !== "+") separators += 1;
     } else {
-      digits = 0;
+      if (looksLikePhoneRun(run, separated)) return "PHONE";
+      run = "";
+      separated = false;
       separators = 0;
     }
   }
+  if (looksLikePhoneRun(run, separated)) return "PHONE";
   if (phoneShapedRun(withoutDatesAndTimes(normalized))) return "PHONE";
   return spelledDigits(lower) >= 9 ? "PHONE" : null;
+}
+
+/**
+ * Da 9 cifre in su è un telefono, ma un numero tutto attaccato di 13 cifre o
+ * più che non inizia come un telefono italiano (3, 0, 39) è una matricola, un
+ * codice d'ordine o di errore: passa (Luca, 09/12/2026,
+ * docs/changelog/2026-12-09-numeri-lunghi.md). Con spazi o trattini in mezzo
+ * resta un telefono, perché "333 1234567 000" nasconderebbe un cellulare.
+ */
+function looksLikePhoneRun(run: string, separated: boolean): boolean {
+  if (run.length < 9) return false;
+  if (run.length <= 12 || separated) return true;
+  return run.startsWith("3") || run.startsWith("0");
 }
 
 const NUMBER_SEPARATORS = new Set([" ", "-", ".", "/", "_", ",", "(", ")", "+", "\u2013"]);
