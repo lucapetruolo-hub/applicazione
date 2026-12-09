@@ -47,3 +47,9 @@ suo comune, mai oltre 30 km) e di `geocoding` (posizione dell'indirizzo);
 Durante la PR la CI (osv-scanner) ha segnalato GHSA-3924-r96c-gp9w su minimatch
 11.0.8, pubblicato il 04/12/2026: l'override in `pnpm-workspace.yaml` passa alla
 11.0.10 (solo versione di correzione, uscita da più di una settimana).
+
+## Avviso CodeQL
+
+CodeQL ha segnalato `.replace(/^-+|-+$/g, "")` in `baseSlug` (comuni.ts), ora
+raggiunto anche dal nome del quartiere: dopo `[^a-z0-9]+ → "-"` i trattini non
+sono mai di seguito, quindi basta `/^-|-$/g`, lineare. Stessi slug, test verdi.
