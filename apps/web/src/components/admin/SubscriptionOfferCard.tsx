@@ -67,7 +67,7 @@ export function SubscriptionOfferCard({ token, adminRoles }: { token: string; ad
       </XStack>
       <Text color={brand.grafite70}>
         {current
-          ? `Chi si iscrive ora ha ${monthsLabel(current.freeMonths)} Base gratis, poi Base a 19 € + IVA al mese. Sul sito resta scritto "primi 100".`
+          ? `Chi si iscrive ora ha ${monthsLabel(current.freeMonths)} Base gratis, poi Base a 19 € + IVA al mese. Sul sito: "per chi si iscrive ora".`
           : "Chi si iscrive ora non ha mesi gratis. Chi era già iscritto tiene i suoi."}
       </Text>
 

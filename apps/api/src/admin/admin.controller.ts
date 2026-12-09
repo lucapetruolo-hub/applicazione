@@ -340,20 +340,6 @@ export class AdminController {
     return this.adminService.listAuditLog({ page: page ? Number(page) || 1 : 1, entityType: entityType || undefined });
   }
 
-  @RequireAdminScope("MODERATION")
-  @Get("waitlist")
-  listWaitlist() {
-    return this.adminService.listWaitlist();
-  }
-
-  @RequireAdminScope("MODERATION")
-  @Get("waitlist/export.csv")
-  @Header("Content-Type", "text/csv; charset=utf-8")
-  @Header("Content-Disposition", 'attachment; filename="lista-attesa.csv"')
-  exportWaitlist() {
-    return this.adminService.exportWaitlistCsv();
-  }
-
   /** Segnalazioni contenuti (richiesta esplicita dell'utente, "Verbale di Conformità" — DSA art. 16). */
   @RequireAdminScope("MODERATION")
   @Get("reports")
