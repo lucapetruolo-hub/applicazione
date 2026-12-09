@@ -13,8 +13,6 @@ import {
   isAccountingMonth,
   monthInvoicesCsv,
   monthlyInvoiceLate,
-  jobCode,
-  notificationJobLabel,
   subscriptionTierInfo,
   type BillingInterval,
   type DocumentsOverview,
@@ -45,6 +43,8 @@ import {
   invoiceTotals,
   issuerParty,
   issuerSnapshot,
+  feeEntriesForInvoice,
+  feePercentOf,
   monthlyFeeInvoiceDraft,
   recipientComplete,
   recipientFromFiscal,
@@ -414,22 +414,7 @@ export class InvoicesService {
         result.abroad.push(professionalProfileId);
         continue;
       }
-      const draft = monthlyFeeInvoiceDraft(
-        own.map((e) => {
-          const booking = e.jobPayment?.booking;
-          const request = booking?.quote?.guidedRequest;
-          const what = [request?.category.label, notificationJobLabel(request?.description)].filter(Boolean).join(", ");
-          return {
-            description: e.description,
-            grossEurCents: e.grossEurCents,
-            taxableEurCents: e.taxableEurCents,
-            paymentEurCents: e.paymentEurCents,
-            dayLabel: romeDayLabel(e.occurredAt),
-            // Col codice del lavoro, lo stesso di estratto, scheda e preventivo (docs/changelog/2026-12-01-estratto-chiaro.md).
-            jobLabel: booking ? `Lavoro ${jobCode(booking.id)} del ${romeDayLabel(booking.scheduledAt)}${what ? ` (${what})` : ""}` : "Altri movimenti",
-          };
-        }),
-      );
+      const draft = monthlyFeeInvoiceDraft(feeEntriesForInvoice(own));
       if (!draft) continue;
       const related = draft.creditNote
         ? await this.prisma.invoice.findFirst({ where: { professionalProfileId, source: "JOB_FEES", creditNote: false }, orderBy: { issuedAt: "desc" }, select: { id: true } })
@@ -983,8 +968,8 @@ export class InvoicesService {
     const issuer = readIssuer(invoice.issuer);
     const recipient = readRecipient(invoice.recipient);
     const related = invoice.relatedInvoiceId ? await this.prisma.invoice.findUnique({ where: { id: invoice.relatedInvoiceId }, select: { series: true, year: true, number: true } }) : null;
-    const onlinePaid = invoice.source === "JOB_FEES"
-      ? (await this.prisma.platformFeeEntry.aggregate({ where: { invoiceId: invoice.id }, _sum: { paymentEurCents: true } }))._sum.paymentEurCents ?? 0
+    const fee = invoice.source === "JOB_FEES"
+      ? feePercentOf(await this.prisma.platformFeeEntry.findMany({ where: { invoiceId: invoice.id }, select: { taxableEurCents: true, paymentEurCents: true } }))
       : null;
     return {
       ...summaryOf(invoice),
@@ -997,7 +982,8 @@ export class InvoicesService {
       vatRatePercent: invoice.vatRateBasisPoints / 100,
       relatedNumber: related ? invoiceNumberLabel(related.series, related.year, related.number) : null,
       vatRecoverable: recipient?.chargesVat ?? null,
-      onlinePaidEurCents: onlinePaid,
+      onlinePaidEurCents: fee?.onlinePaidEurCents ?? null,
+      feePercent: fee?.percent ?? null,
       paymentCard: invoicePaymentCardLabel(invoice.paymentCardBrand, invoice.paymentCardLast4),
     };
   }

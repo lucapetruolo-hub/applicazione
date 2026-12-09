@@ -80,7 +80,7 @@ describe("PDF del preventivo: annullare", () => {
     const text = textOf((await service.forUser("c1", "q1")).model);
     expect(text).toContain("Avvisa almeno 24 ore prima.");
     expect(text).not.toContain("non è rimborsabile");
-    expect(text).toContain("Pagando online, se annulli prima dell'appuntamento, l'acconto di 16,00 € ti torna sempre sulla carta.");
+    expect(text).toContain("Pagando online, se annulli prima dell'appuntamento l'acconto di 16,00 € ti torna sulla carta, anche se avvisi più tardi.");
   });
 });
 
