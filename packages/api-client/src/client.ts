@@ -1339,6 +1339,8 @@ export async function retryOnNetworkError<T>(action: () => Promise<T>, delayMs =
 export type ProfessionalSearchQuery = {
   category?: string;
   city?: string;
+  /** Quartiere o frazione scritti nel campo città: si misura da lì (docs/changelog/2026-12-09-ricerca-migliorie.md). */
+  place?: string;
   q?: string;
   remote?: boolean;
   service?: string;
@@ -1362,6 +1364,7 @@ function searchQueryParams(params: ProfessionalSearchQuery): URLSearchParams {
   if (params.problem && params.problemService) query.set("prestazione", params.problemService);
   if (params.category) query.set("category", params.category);
   if (params.city) query.set("city", params.city);
+  if (params.city && params.place) query.set("luogo", params.place);
   if (params.q) query.set("q", params.q);
   // Nome di una prestazione, dalle voci di "Quanto costa in media" (docs/CHANGELOG.md §398).
   if (params.service) query.set("service", params.service);
