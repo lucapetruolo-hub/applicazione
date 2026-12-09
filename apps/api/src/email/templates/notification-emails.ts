@@ -868,10 +868,28 @@ const BUILDERS: Record<string, Builder> = {
   JOB_COMPLETED: (payload, ctx) => {
     // Importo diverso dal preventivo: il motivo scritto dal professionista (docs/CHANGELOG.md §228).
     const reason = str(payload.changeReason);
+    const interrupted = payload.interrupted === true;
     const details = [
-      ...(typeof payload.finalAmountEurCents === "number" ? [{ label: "Importo finale", value: formatEur(payload.finalAmountEurCents) }] : []),
-      ...(reason ? [{ label: "Diverso dal preventivo perché", value: reason }] : []),
+      ...(typeof payload.finalAmountEurCents === "number" ? [{ label: interrupted ? "Importo del lavoro fatto" : "Importo finale", value: formatEur(payload.finalAmountEurCents) }] : []),
+      ...(reason ? [{ label: interrupted ? "Motivo" : "Diverso dal preventivo perché", value: reason }] : []),
     ];
+    // Lavoro su più giorni interrotto a metà (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+    if (interrupted) {
+      return {
+        kind: "notification",
+        subject: `${pro(ctx)} ha interrotto il lavoro`,
+        greeting: ctx.name,
+        title: "Lavoro interrotto",
+        paragraphs: [
+          `**${pro(ctx)}** ha interrotto il lavoro per **${job(ctx)}** e ha scritto quanto vale il lavoro fatto finora.`,
+          ...(str(payload.freedDays) ? [`Non servono più ${str(payload.freedDays)}: il calendario è aggiornato.`] : []),
+          "Controlla l'importo nella richiesta. Se non sei d'accordo, segnalalo da lì.",
+        ],
+        details,
+        cta: { label: "Apri la richiesta", url: clientJobUrl(payload) },
+        after: [`Se qualcosa non è andato bene, puoi segnalarlo dalla richiesta entro ${BAD_WORK_REPORT_DAYS} giorni.`],
+      };
+    }
     return {
       kind: "notification",
       subject: `${pro(ctx)} ha terminato il lavoro: com'è andata?`,
@@ -2625,6 +2643,38 @@ const BUILDERS: Record<string, Builder> = {
       after: ["Se serve, scrivigli in chat dalla richiesta."],
     };
   },
+  // Lavori su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md):
+  // calendario aggiornato a chi ha accettato la data nuova, solo email.
+  JOB_DATES_UPDATED: (payload, ctx) => {
+    const client = payload.audience === "CLIENT";
+    return {
+      kind: "notification",
+      subject: payload.extraDay === true ? "Il lavoro ha un giorno in più" : "L'appuntamento è spostato",
+      greeting: ctx.name,
+      title: "Calendario aggiornato",
+      paragraphs: [
+        payload.extraDay === true
+          ? `Hai accettato il giorno in più per **${job(ctx)}**: ecco il calendario con la fine nuova, stesso orario.`
+          : `Hai accettato la data nuova per **${job(ctx)}**: ecco il calendario aggiornato.`,
+      ],
+      details: changeDetails(ctx, payload, "Prima", "Adesso", client),
+      cta: client ? { label: "Apri la richiesta", url: clientJobUrl(payload) } : proRequests("Apri la richiesta"),
+    };
+  },
+  // Il cliente chiede di interrompere un lavoro su più giorni.
+  JOB_INTERRUPT_REQUESTED: (payload, ctx) => ({
+    kind: "notification",
+    tone: "urgent",
+    subject: "Il cliente chiede di interrompere il lavoro",
+    greeting: ctx.name,
+    title: "Il cliente chiede di fermarsi",
+    paragraphs: [
+      `Il cliente chiede di interrompere il lavoro per **${job(ctx)}**.`,
+      "Se siete d'accordo, apri l'appuntamento in Agenda e premi **Interrompi il lavoro**: scrivi quanto vale il lavoro fatto finora e il motivo. Se serve, prima scrivigli in chat.",
+    ],
+    details: str(payload.note) ? [{ label: "Il cliente scrive", value: str(payload.note)!, long: true }] : undefined,
+    cta: { label: "Apri l'agenda", url: `${frontendUrl()}/dashboard/agenda` },
+  }),
   PROFESSIONAL_ON_THE_WAY: (_payload, ctx) => ({
     kind: "notification",
     subject: `${pro(ctx)} sta arrivando`,

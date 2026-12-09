@@ -56,9 +56,20 @@ jobs:
           if [ -z "$NOTTE_CLIENT_EMAIL" ] || [ -z "$NOTTE_PRO_EMAIL" ] || [ -z "$NOTTE_PASSWORD" ]; then echo "::error::Mancano i segreti NOTTE_CLIENT_EMAIL, NOTTE_PRO_EMAIL o NOTTE_PASSWORD (docs/ops/avvisi.md)."; exit 1; fi
           if [ -n "$API_HEALTH_URL" ]; then echo "NOTTE_API_URL=${API_HEALTH_URL%/health}" >> "$GITHUB_ENV"; fi
 
+      # Prima di tutto il database (docs/changelog/2026-12-09-database-free-scaduto.md):
+      # dal 05/12 al 09/12/2026 il database gratuito era scaduto e le prove
+      # sarebbero fallite con errori lunghi da leggere. Così l'email della
+      # notte dice subito cosa fare. Si riprova per due minuti (risveglio di Render).
+      - name: Database del sito
+        run: |
+          api="${NOTTE_API_URL:-https://professionisti-api-eu.onrender.com}"
+          if ! curl --fail --silent --show-error --max-time 90 --retry 5 --retry-all-errors --retry-delay 15 --retry-max-time 120 "$api/health/db"; then
+            echo "::error title=Database del sito giù::$api/health/db non risponde. Se il database è sul piano Free di Render può essere scaduto (30 giorni): passi in docs/ops/protezione-account.md."
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false
           persist-credentials: false
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
