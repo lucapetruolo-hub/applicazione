@@ -4,7 +4,6 @@ import { Prisma, type PrismaClient } from "@professionisti/database";
 import type Stripe from "stripe";
 import {
   balanceChargeWaitsForClient,
-  onlineLimitCompletionProblem,
   JOB_ISSUE_LABEL,
   completionDeviation,
   completionDeviationText,
@@ -81,7 +80,6 @@ import { ProfessionalMetricsService } from "../professional-metrics/professional
 import { TimelineService } from "../timeline/timeline.service";
 import { JobPaymentsService } from "../job-payments/job-payments.service";
 import { onlinePaymentsEnabled } from "../job-payments/online-payments-enabled";
-import { professionalOnlineLimit } from "../job-payments/online-limit";
 import { stripeVerified } from "../professional-fiscal/public-visibility";
 import { JobIssueOutcomeService } from "../job-issues/job-issue-outcome.service";
 import { PROFESSIONAL_BUSY_MESSAGE, capacityAt, countOverlapping, loadCommitments, lockProfessionalAgenda } from "../agenda/commitments";
@@ -152,9 +150,9 @@ function startsAfterToday(scheduledAt: Date): boolean {
  * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md): i giorni dopo
  * oggi non servono più. `null` se oggi è l'ultimo giorno o il lavoro dura un giorno.
  */
-export function laterJobDays(scheduledAt: Date, scheduledEndAt: Date | null, now: Date = new Date()): { today: string; days: string[] } | null {
+export function laterJobDays(scheduledAt: Date, scheduledEndAt: Date | null, now: Date = new Date(), skippedDays?: readonly string[] | null): { today: string; days: string[] } | null {
   const today = wallClockNow(now).toISOString().slice(0, 10);
-  const day = jobDayOf(scheduledAt, scheduledEndAt, today);
+  const day = jobDayOf(scheduledAt, scheduledEndAt, today, skippedDays);
   return day && !day.isLast ? { today, days: day.daysAfter } : null;
 }
 
@@ -164,8 +162,8 @@ export const CANCEL_STARTED_MULTI_DAY =
   "Il lavoro è già cominciato da qualche giorno: premi \"Interrompi il lavoro\" e scrivi quanto vale il lavoro fatto finora.";
 
 /** Giorno del lavoro su più giorni dopo il primo (ora italiana): non si annulla più, si interrompe. */
-export function pastFirstJobDay(scheduledAt: Date, scheduledEndAt: Date | null, now: Date = new Date()): boolean {
-  const day = jobDayOf(scheduledAt, scheduledEndAt, wallClockNow(now).toISOString().slice(0, 10));
+export function pastFirstJobDay(scheduledAt: Date, scheduledEndAt: Date | null, now: Date = new Date(), skippedDays?: readonly string[] | null): boolean {
+  const day = jobDayOf(scheduledAt, scheduledEndAt, wallClockNow(now).toISOString().slice(0, 10), skippedDays);
   return day !== null && day.day > 1;
 }
 
@@ -691,6 +689,7 @@ export class BookingsService implements OnModuleInit {
         scheduledAt: quote.estimatedStartDate,
         cancellationNoticeHours,
         scheduledEndAt: quote.estimatedEndDate,
+        skippedDays: quote.skippedDays,
         arrivalTime: quote.arrivalTime,
         serviceMode: guidedRequest.serviceMode,
         status: "CONFIRMED",
@@ -939,7 +938,7 @@ export class BookingsService implements OnModuleInit {
     const booking = await this.prisma.booking.findUnique({ where: { id: bookingId }, include: { quote: { select: { guidedRequestId: true } } } });
     if (!booking || booking.professionalProfileId !== professionalProfile.id) throw new ForbiddenException("Questo lavoro non è tuo.");
     if (booking.status !== "CONFIRMED") throw new BadRequestException("Solo un lavoro fissato può continuare domani.");
-    const later = laterJobDays(booking.scheduledAt, booking.scheduledEndAt, now);
+    const later = laterJobDays(booking.scheduledAt, booking.scheduledEndAt, now, booking.skippedDays);
     if (!later) throw new BadRequestException("Oggi non è un giorno a metà del lavoro: premi \"Lavoro terminato\" e scrivi l'importo.");
     const nextDay = later.days[0]!;
     const nextTime = formatAppointmentTime(booking.scheduledAt);
@@ -977,7 +976,7 @@ export class BookingsService implements OnModuleInit {
     });
     if (!booking || booking.clientId !== clientId) throw new ForbiddenException("Questo lavoro non è tuo.");
     if (booking.status !== "CONFIRMED") throw new BadRequestException("Questo lavoro non è in corso.");
-    const day = jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockNow(now).toISOString().slice(0, 10));
+    const day = jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockNow(now).toISOString().slice(0, 10), booking.skippedDays);
     if (!day || day.isLast) throw new BadRequestException("Si può chiedere di interrompere solo un lavoro di più giorni in corso, prima dell'ultimo giorno.");
     if (booking.interruptRequestedAt) return { bookingId, interruptRequestedAt: booking.interruptRequestedAt.toISOString() };
     const note = input.note?.trim() || null;
@@ -1022,7 +1021,7 @@ export class BookingsService implements OnModuleInit {
     // In un lavoro su più giorni vale ogni giorno del lavoro, un avviso al giorno
     // (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
     const today = wallClockToday(now).toISOString().slice(0, 10);
-    if (!multiDayDates(booking.scheduledAt, booking.scheduledEndAt).includes(today)) {
+    if (!multiDayDates(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays).includes(today)) {
       throw new BadRequestException("Puoi avvisare il cliente solo il giorno dell'appuntamento.");
     }
     if (onTheWaySentToday(booking.onTheWayAt, now)) {
@@ -1146,11 +1145,11 @@ export class BookingsService implements OnModuleInit {
     }
     // Finito prima dell'ultimo giorno di un lavoro su più giorni: i giorni
     // dopo si liberano e il cliente lo sa (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
-    const later = early ? null : laterJobDays(booking.scheduledAt, booking.scheduledEndAt);
+    const later = early ? null : laterJobDays(booking.scheduledAt, booking.scheduledEndAt, undefined, booking.skippedDays);
     // "Interrompi il lavoro" (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md):
     // solo un lavoro su più giorni già cominciato, sempre con il motivo.
     const interrupted = input.interrupted === true;
-    if (interrupted && (early || !jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10)))) {
+    if (interrupted && (early || !jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10), booking.skippedDays))) {
       throw new BadRequestException(INTERRUPT_ONLY_STARTED);
     }
 
@@ -1175,17 +1174,6 @@ export class BookingsService implements OnModuleInit {
       throw new BadRequestException(`${completionDeviationText(deviation)}: spiega il motivo prima di confermare.`);
     }
     const reasonKept = interrupted || deviation?.needsReason ? changeReason : null;
-
-    // Tetto ai pagamenti online (docs/changelog/2026-10-28-tetto-pagamenti-online.md):
-    // un lavoro pagato tutto online non si chiude sopra il tetto, il resto si
-    // paga in diretto. Con il saldo diretto online passa solo l'acconto.
-    const onlinePayment = await this.prisma.jobPayment.findUnique({ where: { bookingId }, select: { paymentMethod: true, balanceDirect: true } });
-    if (onlinePayment?.paymentMethod === "MANOVIA" && !onlinePayment.balanceDirect) {
-      const { limitEurCents } = await professionalOnlineLimit(this.prisma, professionalProfile.id);
-      if (limitEurCents !== null && finalAmountEurCents > limitEurCents) {
-        throw new BadRequestException(onlineLimitCompletionProblem(limitEurCents));
-      }
-    }
 
     await this.prisma.$transaction([
       this.prisma.bookingFinalItem.deleteMany({ where: { bookingId } }),
@@ -1382,7 +1370,7 @@ export class BookingsService implements OnModuleInit {
     // Lavoro su più giorni: solo dall'ultimo giorno, finché il professionista
     // non l'ha chiuso, perché con il pagamento diretto la conferma vale come
     // "ho pagato" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
-    if (booking.status === "CONFIRMED" && laterJobDays(booking.scheduledAt, booking.scheduledEndAt)) {
+    if (booking.status === "CONFIRMED" && laterJobDays(booking.scheduledAt, booking.scheduledEndAt, undefined, booking.skippedDays)) {
       throw new BadRequestException("Il lavoro dura ancora qualche giorno: potrai confermarlo l'ultimo giorno.");
     }
 
@@ -1447,7 +1435,7 @@ export class BookingsService implements OnModuleInit {
     // Dal secondo giorno di un lavoro su più giorni non si annulla più (con
     // l'acconto tutto rimborsato): si interrompe scrivendo il lavoro fatto
     // (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
-    if (booking.status === "CONFIRMED" && pastFirstJobDay(booking.scheduledAt, booking.scheduledEndAt)) {
+    if (booking.status === "CONFIRMED" && pastFirstJobDay(booking.scheduledAt, booking.scheduledEndAt, undefined, booking.skippedDays)) {
       throw new BadRequestException(CANCEL_STARTED_MULTI_DAY);
     }
     const cancellationNote = input.note?.trim() || null;
@@ -2239,6 +2227,7 @@ export class BookingsService implements OnModuleInit {
       // una fascia con fine nota (data indicata a mano, o create prima di
       // questa funzionalità).
       scheduledEndAt: booking.scheduledEndAt?.toISOString() ?? null,
+      skippedDays: booking.skippedDays,
       arrivalTime: booking.arrivalTime,
       createdAt: booking.createdAt.toISOString(),
       updatedAt: booking.updatedAt.toISOString(),

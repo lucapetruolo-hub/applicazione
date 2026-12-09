@@ -8,13 +8,17 @@ import {
   describePaymentOffer,
   IDENTITY_REQUIRED_FOR_QUOTES_MESSAGE,
   MAX_JOB_DAYS,
+  MAX_JOB_SPAN_DAYS,
+  movedSkippedDays,
+  addWorkDays,
+  cleanSkippedDays,
+  jobSpanDays,
   jobDayCount,
   paymentChoiceIsOnline,
   paymentOfferChanged,
   quoteChangeWhat,
   quotePaymentOffer,
   onlineDepositTooLowProblem,
-  onlineLimitProblem,
   quotePriceTotals,
   scheduleChangeAlternative,
   scheduleChangeBetween,
@@ -23,6 +27,7 @@ import {
   wallClockNow,
   multiDayDates,
   jobEndPlusOneDay,
+  jobEndOn,
   isExtraDayProposal,
   formatAppointmentDate,
   type ProposeQuoteDateInput,
@@ -49,7 +54,6 @@ import { ProfessionalMetricsService } from "../professional-metrics/professional
 import { TimelineService } from "../timeline/timeline.service";
 import { quoteResendWindow } from "./quote-resend";
 import { onlinePaymentsEnabled } from "../job-payments/online-payments-enabled";
-import { professionalOnlineLimit } from "../job-payments/online-limit";
 import { stripeVerified } from "../professional-fiscal/public-visibility";
 import { identityVerificationNeeded } from "../identity-verification/identity-provider-env";
 import { countBookingsInSlot, countOverlapping, loadCommitments, lockProfessionalAgenda } from "../agenda/commitments";
@@ -75,15 +79,19 @@ type BookedDateChange = {
     status: string;
     clientProposedDate: Date;
     clientProposedEndDate: Date | null;
+    clientProposedSkippedDays: string[];
     guidedRequest: { clientId: string; serviceMode: "HOME" | "ONLINE" | null };
   };
-  booking: { id: string; status: string; scheduledAt: Date; scheduledEndAt: Date | null; serviceMode: "HOME" | "ONLINE" | null; quoteId: string | null };
+  booking: { id: string; status: string; scheduledAt: Date; scheduledEndAt: Date | null; skippedDays: string[]; serviceMode: "HOME" | "ONLINE" | null; quoteId: string | null };
   answeredBy: "CLIENT" | "PROFESSIONAL";
   professionalUserId: string;
 };
 
 /** Nessuna proposta di data in sospeso, sul preventivo e sul lavoro. */
-const NO_PROPOSAL = { clientProposedDate: null, clientProposedEndDate: null, clientProposedNote: null, professionalCounterNote: null, proposedDateAcceptedAt: null } as const;
+/** "Servono altri giorni": al massimo tanti giorni in una volta. */
+export const MAX_EXTRA_DAYS = 5;
+
+const NO_PROPOSAL = { clientProposedDate: null, clientProposedEndDate: null, clientProposedSkippedDays: [] as string[], clientProposedNote: null, professionalCounterNote: null, proposedDateAcceptedAt: null };
 const NO_DATE_CHANGE = { rescheduleRequestedAt: null, rescheduleProposedBy: null, rescheduleReminderAt: null, rescheduleLastCallAt: null, rescheduleRounds: 0 } as const;
 
 /**
@@ -228,15 +236,11 @@ export class QuotesService {
       throw new BadRequestException("Per offrire l'acconto online completa prima la verifica su Stripe in Fisco e pagamenti, scheda Pagamenti online.");
     }
 
-    // Tetto ai pagamenti online (decisione di Luca,
-    // docs/changelog/2026-10-28-tetto-pagamenti-online.md): solo la parte
-    // chiesta online, il diretto resta libero.
+    // Acconto online troppo basso. Il tetto di 2.000 € non c'è più
+    // (docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md).
     if (onlinePaymentsEnabled() && offer.paymentOptions.some(paymentChoiceIsOnline)) {
-      const { totalMinEurCents, totalMaxEurCents } = quotePriceTotals(input.items.map((item) => ({ priceMinEurCents: item.priceMinEurCents ?? null, priceMaxEurCents: item.priceMaxEurCents ?? null })));
-      const { limitEurCents } = await professionalOnlineLimit(this.prisma, professionalProfile.id);
-      const problem =
-        onlineLimitProblem({ paymentOptions: offer.paymentOptions, depositPercent: offer.depositPercent, totalMinEurCents, totalMaxEurCents, limitEurCents }) ??
-        onlineDepositTooLowProblem({ paymentOptions: offer.paymentOptions, depositPercent: offer.depositPercent, totalMinEurCents });
+      const { totalMinEurCents } = quotePriceTotals(input.items.map((item) => ({ priceMinEurCents: item.priceMinEurCents ?? null, priceMaxEurCents: item.priceMaxEurCents ?? null })));
+      const problem = onlineDepositTooLowProblem({ paymentOptions: offer.paymentOptions, depositPercent: offer.depositPercent, totalMinEurCents });
       if (problem) throw new BadRequestException(problem);
     }
 
@@ -260,10 +264,17 @@ export class QuotesService {
       if (new Date(input.estimatedEndDate) <= new Date(input.estimatedStartDate)) {
         throw new BadRequestException("L'ora di fine deve essere dopo l'ora di inizio.");
       }
-      if (jobDayCount(input.estimatedStartDate, input.estimatedEndDate) > MAX_JOB_DAYS) {
+      if (jobDayCount(input.estimatedStartDate, input.estimatedEndDate, input.skippedDays) > MAX_JOB_DAYS) {
         throw new BadRequestException(`Un lavoro può durare al massimo ${MAX_JOB_DAYS} giorni.`);
       }
+      if (jobSpanDays(input.estimatedStartDate, input.estimatedEndDate) > MAX_JOB_SPAN_DAYS) {
+        throw new BadRequestException(`Dal primo all'ultimo giorno passano al massimo ${MAX_JOB_SPAN_DAYS} giorni.`);
+      }
     }
+    // Giorni saltati dentro il lavoro, mai il primo né l'ultimo
+    // (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+    const skippedDays = cleanSkippedDays(input.estimatedStartDate, input.estimatedEndDate ?? null, input.skippedDays);
+    if (skippedDays === null) throw new BadRequestException("I giorni da saltare devono stare tra il primo e l'ultimo giorno del lavoro.");
 
     // Ora indicativa di arrivo dentro la fascia (docs/changelog/2026-11-11-fasce-ampie.md).
     const arrivalTime = input.arrivalTime ?? null;
@@ -294,6 +305,7 @@ export class QuotesService {
       lateCancelKeepsDeposit: offer.paymentOptions.some(paymentChoiceIsOnline) ? (input.lateCancelKeepsDeposit ?? existingQuote?.lateCancelKeepsDeposit ?? false) : false,
       estimatedStartDate: new Date(input.estimatedStartDate),
       estimatedEndDate: input.estimatedEndDate ? new Date(input.estimatedEndDate) : null,
+      skippedDays,
       arrivalTime,
       notes: input.notes,
       // Il nuovo preventivo torna "inviato" e perde la nota del rifiuto
@@ -830,6 +842,8 @@ export class QuotesService {
         status: "SENT",
         estimatedStartDate: scheduledAt,
         estimatedEndDate: quote.clientProposedEndDate,
+        // Giorni saltati spostati con le date (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+        skippedDays: movedSkippedDays(quote.estimatedStartDate, quote.skippedDays, scheduledAt, quote.clientProposedEndDate),
         // Nuova fascia: l'ora di arrivo scelta per la vecchia non vale più.
         arrivalTime: null,
         ...NO_PROPOSAL,
@@ -989,6 +1003,13 @@ export class QuotesService {
     // "Serve un giorno in più" si accetta anche a lavoro iniziato: l'inizio resta quello
     // (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
     const extraDay = isExtraDayProposal({ start: booking.scheduledAt, end: booking.scheduledEndAt }, { start: scheduledAt, end: scheduledEndAt });
+    // Giorni saltati: quelli della proposta per i giorni in più, altrimenti spostati
+    // con le date (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+    const skippedDays = extraDay
+      ? quote.clientProposedSkippedDays.length > 0
+        ? quote.clientProposedSkippedDays
+        : booking.skippedDays
+      : movedSkippedDays(booking.scheduledAt, booking.skippedDays, scheduledAt, scheduledEndAt);
     if (booking.status !== "CONFIRMED" || (!extraDay && booking.scheduledAt.getTime() <= wallClockNow(now).getTime())) {
       throw new ForbiddenException("Questo appuntamento non si può più spostare.");
     }
@@ -1012,10 +1033,11 @@ export class QuotesService {
             where: { id: booking.id, status: "CONFIRMED", rescheduleRequestedAt: { not: null } },
             data: extraDay
               ? // Un giorno in più: stesso inizio, promemoria e risposte restano com'erano.
-                { scheduledEndAt, ...NO_DATE_CHANGE }
+                { scheduledEndAt, skippedDays, ...NO_DATE_CHANGE }
               : {
                   scheduledAt,
                   scheduledEndAt,
+                  skippedDays,
                   arrivalTime: null,
                   ...NO_DATE_CHANGE,
                   // Nuova data: promemoria e risposte da capo.
@@ -1033,8 +1055,8 @@ export class QuotesService {
             where: { id: quote.id },
             data: ownBooking
               ? extraDay
-                ? { estimatedEndDate: scheduledEndAt, ...NO_PROPOSAL }
-                : { estimatedStartDate: scheduledAt, estimatedEndDate: scheduledEndAt, arrivalTime: null, ...NO_PROPOSAL }
+                ? { estimatedEndDate: scheduledEndAt, skippedDays, ...NO_PROPOSAL }
+                : { estimatedStartDate: scheduledAt, estimatedEndDate: scheduledEndAt, skippedDays, arrivalTime: null, ...NO_PROPOSAL }
               : NO_PROPOSAL,
           });
         },
@@ -1191,7 +1213,8 @@ export class QuotesService {
    * strada di "Proponi un'altra data": il cliente accetta o rifiuta dalla
    * scheda del lavoro, e finché non risponde vale com'era.
    */
-  async proposeExtraDay(professionalUserId: string, bookingId: string) {
+  async proposeExtraDay(professionalUserId: string, bookingId: string, extraDays = 1, now: Date = new Date()) {
+    if (!Number.isInteger(extraDays) || extraDays < 1 || extraDays > MAX_EXTRA_DAYS) throw new BadRequestException(`Si possono aggiungere da 1 a ${MAX_EXTRA_DAYS} giorni alla volta.`);
     const professionalProfile = await this.prisma.professionalProfile.findUnique({ where: { userId: professionalUserId }, select: { id: true } });
     if (!professionalProfile) throw new NotFoundException("Profilo professionista non trovato.");
     const booking = await this.prisma.booking.findUnique({ where: { id: bookingId }, include: { quote: { include: { guidedRequest: true } } } });
@@ -1199,13 +1222,18 @@ export class QuotesService {
     const quote = booking.quote;
     if (booking.status !== "CONFIRMED" || !quote || quote.status !== "ACCEPTED") throw new BadRequestException("Solo un lavoro fissato può avere un giorno in più.");
     if (booking.recurringJobId) throw new BadRequestException("Per un lavoro ricorrente sposta la visita con \"Proponi un'altra data\".");
-    const dates = multiDayDates(booking.scheduledAt, booking.scheduledEndAt);
-    const today = wallClockNow().toISOString().slice(0, 10);
-    if (dates[dates.length - 1] !== today) throw new BadRequestException("Il giorno in più si chiede l'ultimo giorno del lavoro.");
+    const dates = multiDayDates(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays);
+    const today = wallClockNow(now).toISOString().slice(0, 10);
+    // In un giorno qualsiasi del lavoro, non solo l'ultimo (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+    if (today < dates[0]! || today > dates[dates.length - 1]!) throw new BadRequestException("I giorni in più si chiedono durante il lavoro.");
     if (booking.rescheduleRequestedAt) throw new ConflictException("C'è già un'altra data in sospeso: aspetta la risposta del cliente.");
-    if (dates.length >= MAX_JOB_DAYS) throw new BadRequestException(`Un lavoro dura al massimo ${MAX_JOB_DAYS} giorni.`);
-    const end = jobEndPlusOneDay(booking.scheduledAt, booking.scheduledEndAt);
-    const now = new Date();
+    if (dates.length + extraDays > MAX_JOB_DAYS) {
+      throw new BadRequestException(`Un lavoro dura al massimo ${MAX_JOB_DAYS} giorni: per continuare manda un nuovo preventivo dalla richiesta.`);
+    }
+    // Stesso orario; sabato e domenica si saltano se finora non si è lavorato di sabato o di domenica.
+    const longer = booking.scheduledEndAt ? addWorkDays(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays, extraDays) : null;
+    const end = longer ? jobEndOn(booking.scheduledEndAt!, longer.lastDate) : jobEndPlusOneDay(booking.scheduledAt, booking.scheduledEndAt);
+    const proposedSkipped = longer?.skipped ?? booking.skippedDays;
     const asked = await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.booking.updateMany({
         where: { id: booking.id, status: "CONFIRMED", rescheduleRequestedAt: null },
@@ -1214,7 +1242,7 @@ export class QuotesService {
       if (claimed.count === 0) return false;
       await tx.quote.update({
         where: { id: quote.id },
-        data: { clientProposedDate: booking.scheduledAt, clientProposedEndDate: end, clientProposedNote: null, professionalCounterNote: null },
+        data: { clientProposedDate: booking.scheduledAt, clientProposedEndDate: end, clientProposedSkippedDays: proposedSkipped, clientProposedNote: null, professionalCounterNote: null },
       });
       return true;
     });
@@ -1225,13 +1253,19 @@ export class QuotesService {
       bookingId: booking.id,
       booked: true,
       extraDay: true,
+      ...(extraDays > 1 ? { extraDays } : {}),
       change: "date",
       from: slotPayload(booking.scheduledAt, booking.scheduledEndAt),
       to: slotPayload(booking.scheduledAt, end),
     });
     await this.professionalMetricsService.touchActivity(professionalProfile.id);
     const lastDay = formatAppointmentDate(new Date(end.getTime() - 1), { weekday: "long", day: "numeric", month: "long" });
-    await this.timelineService.log(quote.guidedRequestId, professionalProfile.id, "PROFESSIONAL", `Il professionista chiede un giorno in più: il lavoro finirebbe ${lastDay}.`);
+    await this.timelineService.log(
+      quote.guidedRequestId,
+      professionalProfile.id,
+      "PROFESSIONAL",
+      `Il professionista chiede ${extraDays === 1 ? "un giorno in più" : `${extraDays} giorni in più`}: il lavoro finirebbe ${lastDay}.`,
+    );
     return { bookingId: booking.id, end: end.toISOString() };
   }
 
@@ -1349,6 +1383,7 @@ export class QuotesService {
       data: {
         estimatedStartDate,
         estimatedEndDate,
+        skippedDays: movedSkippedDays(quote.estimatedStartDate, quote.skippedDays, estimatedStartDate, estimatedEndDate),
         // Per il cliente "prima" è la data che aveva proposto lui
         // (docs/CHANGELOG.md §186).
         previousStartDate: quote.clientProposedDate ?? quote.estimatedStartDate,

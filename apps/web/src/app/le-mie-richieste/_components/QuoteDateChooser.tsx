@@ -210,9 +210,9 @@ export function QuoteDateChooser({
               })()
             : null}
           {/* Lavoro su più giorni (docs/CHANGELOG.md §310): la durata resta quella del preventivo. */}
-          {jobDayCount(quote.estimatedStartDate, quote.estimatedEndDate) > 1 ? (
+          {jobDayCount(quote.estimatedStartDate, quote.estimatedEndDate, quote.skippedDays) > 1 ? (
             <Text fontSize={12} color={brand.grafite70}>
-              Il lavoro dura {jobDayCount(quote.estimatedStartDate, quote.estimatedEndDate)} giorni: scegli il primo giorno e l&apos;orario di ogni giorno.
+              Il lavoro dura {jobDayCount(quote.estimatedStartDate, quote.estimatedEndDate, quote.skippedDays)} giorni: scegli il primo giorno e l&apos;orario di ogni giorno.
             </Text>
           ) : null}
           <textarea aria-label="Dettagli aggiuntivi" value={proposeNote} onChange={(e) => setProposeNote(e.target.value)} placeholder="Dettagli aggiuntivi (opzionale): es. posso solo dopo le 17" rows={2} style={textareaStyle} />

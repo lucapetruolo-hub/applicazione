@@ -45,8 +45,8 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 /** "martedì 10 novembre 2026 · 09:00–12:00", o i giorni di un lavoro lungo. */
-function whenLabel(start: Date, end: Date | null): string {
-  const days = end ? formatJobDays(start, end) : null;
+function whenLabel(start: Date, end: Date | null, skipped?: readonly string[] | null): string {
+  const days = end ? formatJobDays(start, end, skipped) : null;
   if (days) return `${days} · ogni giorno ${formatAppointmentTimeRange(start, end)}`;
   return `${formatAppointmentDate(start, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${formatAppointmentTimeRange(start, end)}`;
 }
@@ -137,7 +137,7 @@ export function quotePdfModel(quote: QuoteForPdf): PdfDocumentModel {
         // Il giorno sta qui, non in una sezione sua: così il preventivo sta più spesso in una pagina (Luca, 01/12/2026).
         lines: [
           request.serviceMode === "ONLINE" ? "Online" : `A ${request.city}`,
-          whenLabel(quote.estimatedStartDate, quote.estimatedEndDate),
+          whenLabel(quote.estimatedStartDate, quote.estimatedEndDate, quote.skippedDays),
           // Lavoro che si ripete: senza questa riga sembrava una visita sola (Luca, 01/12/2026).
           ...(isRecurringFrequency(quote.repeatEvery) ? [`${recurringSummary(quote.repeatEvery)}, dalla prima visita`] : []),
         ],
