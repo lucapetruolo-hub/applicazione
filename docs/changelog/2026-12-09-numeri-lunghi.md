@@ -26,3 +26,8 @@ li usasse.
 
 **Verifica**: prove di `chatContacts.test.ts` con 4 numeri lunghi che
 nascondono un cellulare (bloccati) e 3 matricole o codici (passano).
+
+**Seconda PR (stesso giorno, dopo il deploy di #584)**: migrazione
+`20261209200000_lista_attesa_tolta` con `DROP TABLE "waitlist_signups"` e
+modello `WaitlistSignup` tolto dallo schema. La tabella era vuota: database
+rifatto il 9/12 e nessuna pagina la riempiva.
