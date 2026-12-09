@@ -440,7 +440,7 @@ export class AgendaService {
     const [bookings, externalJobs] = await Promise.all([
       this.prisma.booking.findMany({
         where: { professionalProfileId: profile.id, status: { in: ["PENDING", "CONFIRMED"] }, ...touchingWindow(from, to) },
-        select: { scheduledAt: true, scheduledEndAt: true, serviceMode: true, city: true, quote: { select: { guidedRequest: { select: { city: true } } } } },
+        select: { scheduledAt: true, scheduledEndAt: true, skippedDays: true, serviceMode: true, city: true, quote: { select: { guidedRequest: { select: { city: true } } } } },
       }),
       this.prisma.externalJob.findMany({
         where: { professionalProfileId: profile.id, status: "SCHEDULED", ...touchingWindow(from, to) },
@@ -448,15 +448,15 @@ export class AgendaService {
       }),
     ]);
     const jobs = [
-      ...bookings.map((b) => ({ start: b.scheduledAt, end: b.scheduledEndAt, online: b.serviceMode === "ONLINE", city: b.city ?? b.quote?.guidedRequest.city ?? null })),
-      ...externalJobs.map((j) => ({ start: j.scheduledAt, end: j.scheduledEndAt, online: false, city: comuneInAddress(j.address) })),
+      ...bookings.map((b) => ({ start: b.scheduledAt, end: b.scheduledEndAt, skipped: b.skippedDays, online: b.serviceMode === "ONLINE", city: b.city ?? b.quote?.guidedRequest.city ?? null })),
+      ...externalJobs.map((j) => ({ start: j.scheduledAt, end: j.scheduledEndAt, skipped: [] as string[], online: false, city: comuneInAddress(j.address) })),
     ];
     const home = { name: profile.city, lat: profile.latitude, lon: profile.longitude };
     return Array.from({ length: count }, (_, i) => {
       const date = new Date(from.getTime() + i * DAY_MS).toISOString().slice(0, 10);
       // Un lavoro su più giorni conta in ognuno, con l'orario di quel giorno (§310).
       const dayJobs = jobs.flatMap((job) => {
-        const occurrence = jobOccurrenceOn(job.start, job.end, date);
+        const occurrence = jobOccurrenceOn(job.start, job.end, date, job.skipped);
         return occurrence ? [{ ...job, start: occurrence.start }] : [];
       });
       const city = firstHomeCity(dayJobs);

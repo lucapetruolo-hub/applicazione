@@ -12,6 +12,8 @@ import { proposedByProfessionalFirst } from "../quotes/booked-date-change";
 export const DATE_CHANGE_REMINDER_HOURS = 12;
 /** Ore prima dell'appuntamento per l'ultimo avviso a tutti e due. */
 export const DATE_CHANGE_LAST_CALL_HOURS = 3;
+/** Ore senza risposta alla richiesta di interrompere prima del promemoria al professionista. */
+export const INTERRUPT_REMINDER_HOURS = 24;
 /** Alle 20 si avvisa già per gli appuntamenti del mattino dopo fino alle 11. */
 const EVENING_HOUR = 20;
 const MORNING_LIMIT_HOUR = 11;
@@ -225,6 +227,46 @@ export class DateChangeRemindersService {
           },
         },
       );
+      sent++;
+    }
+    return sent;
+  }
+
+  /**
+   * Il cliente ha chiesto di interrompere un lavoro su più giorni e il
+   * professionista non ha risposto in 24 ore: un promemoria, uno solo, mai di
+   * notte (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+   */
+  @ScheduledJob(CronExpression.EVERY_HOUR)
+  async remindInterruptUnanswered(now: Date = new Date()): Promise<number> {
+    const hour = wallClockNow(now).getUTCHours();
+    if (hour < 8 || hour >= 21) return 0;
+    const bookings = await this.prisma.booking.findMany({
+      where: {
+        status: "CONFIRMED",
+        interruptRequestedAt: { not: null, lte: new Date(now.getTime() - INTERRUPT_REMINDER_HOURS * HOUR_MS) },
+        interruptReminderAt: null,
+      },
+      select: {
+        id: true,
+        interruptRequestNote: true,
+        professionalProfile: { select: { userId: true } },
+        quote: { select: { guidedRequestId: true } },
+      },
+    });
+    let sent = 0;
+    for (const booking of bookings) {
+      const claimed = await this.prisma.booking.updateMany({
+        where: { id: booking.id, status: "CONFIRMED", interruptReminderAt: null },
+        data: { interruptReminderAt: now },
+      });
+      if (claimed.count === 0) continue;
+      await this.notificationsService.notify(booking.professionalProfile.userId, "JOB_INTERRUPT_REQUESTED", {
+        bookingId: booking.id,
+        guidedRequestId: booking.quote?.guidedRequestId ?? null,
+        reminder: true,
+        ...(booking.interruptRequestNote ? { note: booking.interruptRequestNote } : {}),
+      });
       sent++;
     }
     return sent;

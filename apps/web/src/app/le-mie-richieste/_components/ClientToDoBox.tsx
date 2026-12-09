@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, Check, ChevronRight } from "lucide-react";
-import { clientToDoKey, type ClientToDo, type ClientToDoKind } from "@professionisti/shared";
+import { clientToDoKey, clientToDoPath, type ClientToDo, type ClientToDoKind } from "@professionisti/shared";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { apiClient } from "@/lib/apiClient";
@@ -41,17 +41,9 @@ function moreText(hidden: number): string {
   return hidden === 1 ? "Mostra l'altra" : `Mostra le altre ${hidden}`;
 }
 
-/** Indirizzo che apre la scheda giusta e, se serve, la finestra o la chat. `problem`: la segnalazione di "Com'è andata?". */
+/** Indirizzo che apre la scheda giusta e, se serve, la finestra o la chat: lo stesso dei pulsanti delle email. */
 export function clientToDoHref(todo: ClientToDo, problem = false): string {
-  const params = new URLSearchParams({ open: todo.guidedRequestId });
-  if (problem && todo.bookingId) {
-    params.set("problema", todo.bookingId);
-    return `/le-mie-richieste?${params.toString()}`;
-  }
-  if (todo.action === "complete" && todo.bookingId) params.set("terminato", todo.bookingId);
-  if (todo.action === "review" && todo.bookingId) params.set("recensione", todo.bookingId);
-  if (todo.action === "chat" && todo.professionalProfileId) params.set("chat", todo.professionalProfileId);
-  return `/le-mie-richieste?${params.toString()}`;
+  return clientToDoPath(todo, problem);
 }
 
 /**

@@ -53,11 +53,11 @@ export function formatAppointmentTime(value: Date | string | null | undefined): 
  * "martedì 14 ottobre, 09:00–13:00", o per un lavoro su più giorni "dal 4
  * al 6 novembre, ogni giorno 08:00–17:00" (docs/CHANGELOG.md §310).
  */
-export function formatAppointmentSpan(start: Date | string | null | undefined, end?: Date | string | null): string {
+export function formatAppointmentSpan(start: Date | string | null | undefined, end?: Date | string | null, skipped?: readonly string[] | null): string {
   const startDate = toDate(start);
   if (!startDate) return "";
   const endDate = toDate(end);
-  const days = endDate ? formatJobDays(startDate, endDate) : null;
+  const days = endDate ? formatJobDays(startDate, endDate, skipped) : null;
   if (days) return `${days}, ogni giorno ${formatAppointmentTime(startDate)}–${formatAppointmentTime(endDate)}`;
   return `${formatAppointment(startDate)}${endDate ? `–${formatAppointmentTime(endDate)}` : ""}`;
 }

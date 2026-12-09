@@ -42,7 +42,7 @@ import { ArchivedRestoreBar, buildPersonalStateActions, RequestStateIndicators }
 import { combineUnreadCounts } from "@/lib/notificationSections";
 import { useInternalLinkClick } from "@/lib/useInternalLinkClick";
 import { clientNextAction } from "@/lib/clientNextAction";
-import { CLIENT_STAGE_LABEL, type RequestStage } from "@/lib/requestStage";
+import { clientStageLabel, type RequestStage } from "@/lib/requestStage";
 import { CanceledInfo } from "@/components/CanceledInfo";
 import { canceledInfoForClient } from "@/lib/canceledInfo";
 import { BookingSection, ChangeLinks } from "./BookingSection";
@@ -602,7 +602,7 @@ export function GuidedRequestCard({
     const lines = [
       `Richiesta di preventivo: ${request.categoryLabel}${request.city ? ` a ${request.city}` : isOnline ? " (consulenza online)" : ""}`,
       request.description,
-      `Stato: ${CLIENT_STAGE_LABEL[stage]}`,
+      `Stato: ${clientStageLabel(stage, booking)}`,
       `Inviata il ${formatDateTime(request.createdAt)}`,
     ];
     const text = lines.join("\n");
@@ -1218,7 +1218,7 @@ export function GuidedRequestCard({
             {/* Chi ha annullato, quando e perché, come nella scheda del professionista
                 (docs/changelog/2026-11-24-chi-ha-annullato-e-quando.md). */}
             <CanceledInfo info={canceledInfo}>
-              <ClientStagePill stage={stage} moreInfo={canceledInfo !== null} />
+              <ClientStagePill stage={stage} moreInfo={canceledInfo !== null} label={clientStageLabel(stage, booking)} />
             </CanceledInfo>
             <ServiceBadge online={isOnline} />
             {/* Quando serve, scelto alla richiesta (§344): "Oggi" è già il badge Urgente. */}
