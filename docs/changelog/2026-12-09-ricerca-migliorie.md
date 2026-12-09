@@ -41,3 +41,9 @@ richiesta uguali, entra Fiumicino, esce chi lavora solo in centro) e un punto
 lontano ignorato; prove di `place-lookup` (posizione salvata, usata solo nel
 suo comune, mai oltre 30 km) e di `geocoding` (posizione dell'indirizzo);
 `comuniNomi.test.ts` con le sigle sarde.
+
+## Avviso minimatch
+
+Durante la PR la CI (osv-scanner) ha segnalato GHSA-3924-r96c-gp9w su minimatch
+11.0.8, pubblicato il 04/12/2026: l'override in `pnpm-workspace.yaml` passa alla
+11.0.10 (solo versione di correzione, uscita da più di una settimana).
