@@ -60,3 +60,20 @@ martedì 15 dicembre: tocca «C'è stato un problema» nella richiesta". La data
 (`refundDeadline` nel payload) viene da `jobIssueRefundDeadline`, calcolata
 dopo la chiusura; col pagamento diretto resta la riga di prima ("entro 7
 giorni"), perché il sito non rimborsa. Prova in `email-templates.test.ts`.
+
+**Migliorie del 09/12/2026** (sì di Luca alle proposte del thread):
+
+- **Email del saldo**: "Paga il saldo" (`JOB_BALANCE_DUE` senza addebito
+  automatico) e "Il saldo non risulta pagato" (`JOB_BALANCE_UNPAID`) partono
+  subito come prima; se invece aspettano la mattina o la sera
+  (`sendHeldEmails`) partono solo se "Tocca a te" ha ancora la voce "Saldo da
+  pagare" (`clientHeldEmailKind`). Al momento dell'invio immediato la cosa è
+  appena successa, quindi non serve il controllo. Non esiste un'email
+  "Acconto da pagare" al cliente: l'acconto si paga mentre accetta.
+- **Scadenza nel riquadro**: già fatta con la #565 ("Se non rispondi entro…").
+- **Tocchi dalle email contati**: i pulsanti dei promemoria hanno
+  `da=email&voce=<tipo>`; Le mie richieste conta `EMAIL` o `EMAIL_PROBLEMA`
+  (`clientToDoEmailTap`, stessa tabella `client_todo_use_days` dei contatori
+  anonimi, solo tipo di voce e giorno) e toglie i due parametri dall'indirizzo.
+  In Admin, Andamento, colonna "Dall'email" (per "Com'è andata?" Tutto bene e
+  Problema separati).
