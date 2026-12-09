@@ -189,9 +189,10 @@ export default function AdminProfessionistiPage() {
       {token ? <SubscriptionOfferCard token={token} adminRoles={user?.adminRoles ?? []} /> : null}
       {token ? <WithoutCardCard token={token} /> : null}
       {founders ? (
-        // Chi recluta al telefono vede subito quanti posti della scritta "primi 100" restano (§363).
+        // Quanti dei primi 100 ci sono già (§363). Sul sito non si scrive più "primi 100":
+        // i mesi gratis valgono per tutti (docs/changelog/2026-12-09-offerta-per-chi-si-iscrive-ora.md).
         <Text color={brand.grafite}>
-          Scritta &quot;primi 100&quot; sul sito: <Text fontWeight="700">{founders.total - founders.taken} posti rimasti</Text> su {founders.total}.{" "}
+          Primi 100 professionisti: <Text fontWeight="700">{founders.taken} su {founders.total}</Text>. Non compare sul sito.{" "}
           <a href="#fondatori" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
             Vedi l&apos;elenco
           </a>
@@ -377,7 +378,7 @@ export default function AdminProfessionistiPage() {
           {founders ? `Offerta di lancio: ${founders.taken} posti presi su ${founders.total}` : "Offerta di lancio"}
         </Text>
         <Text color={brand.grafite70}>
-          I primi {founders?.total ?? 100} professionisti con il profilo completo. Li usa la pagina dei prezzi. I mesi gratis li dà l&apos;offerta qui sopra, a tutti.
+          I primi {founders?.total ?? 100} professionisti con il profilo completo, solo per noi: il sito non lo scrive. I mesi gratis li dà l&apos;offerta qui sopra, a tutti.
         </Text>
         {foundersError ? <Text color={brand.urgenza}>{foundersError}</Text> : null}
         {founders === null && !foundersError ? (
