@@ -222,6 +222,12 @@ jobs:
           pnpm turbo run build --filter=@professionisti/api^...
           cd apps/api && npx tsx scripts/pacchetto-commercialista.ts /tmp/pdf-dopo
 
+      # PDF/A-2a (conservazione) e PDF/UA-1 (accessibili) per ogni documento
+      # del pacchetto, con veraPDF (ok di Luca del 09/12/2026,
+      # docs/changelog/2026-12-09-pdf-accessibili.md).
+      - name: PDF accessibili e da conservare (veraPDF)
+        run: bash apps/api/scripts/controlla-pdf-verapdf.sh /tmp/pdf-dopo
+
       - name: PDF del ramo di destinazione
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci

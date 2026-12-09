@@ -49,9 +49,10 @@ modifica, 3si" e "no" alla 4 sulle quattro proposte nate dal lavoro su
   quando il mese ne ha, nel PDF e nella pagina (`statementOnlineTileNote`).
   La casella si allunga se la nota va su due righe.
 
+- **veraPDF nella CI** (ok di Luca del 09/12/2026): il job `foto-pdf` scarica
+  veraPDF 1.30.4 (impronta SHA-256 controllata, `apps/api/scripts/controlla-pdf-verapdf.sh`)
+  e controlla tutti i PDF del pacchetto con i profili PDF/A-2a e PDF/UA-1; un
+  file che non passa fa rossa la PR.
+
 **Non fatto**
 - Proposta 4, "(lo segni tu nella scheda del lavoro)": Luca ha detto no.
-- Controllo con veraPDF (lo strumento della PDF Association) nella CI:
-  scaricare ed eseguire veraPDF nella CI aspetta l'ok di Luca. Senza, la
-  prova automatica controlla le regole principali ma non tutte quelle di
-  veraPDF.
