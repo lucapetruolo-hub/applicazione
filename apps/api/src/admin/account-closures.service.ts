@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { PrismaClient } from "@professionisti/database";
-import { DELETED_EMAIL_HASH_RETENTION_YEARS } from "@professionisti/shared";
+import { CLIENT_CONTACT_RETENTION_MONTHS, CONTACT_MESSAGE_RETENTION_MONTHS, DELETED_EMAIL_HASH_RETENTION_YEARS } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { NotificationsService } from "../notifications/notifications.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
@@ -12,7 +12,12 @@ import { ScheduledJob } from "../common/scheduled-job";
  *   (E4-03, Termini punto 10, Reg. UE 2019/1150 art. 4 c. 2): l'account si
  *   blocca come una sospensione e la persona riceve l'email "Account chiuso";
  * - cancella l'impronta dell'email degli account chiusi da più di
- *   DELETED_EMAIL_HASH_RETENTION_YEARS anni (E4-06, Privacy punto 5).
+ *   DELETED_EMAIL_HASH_RETENTION_YEARS anni (E4-06, Privacy punto 5);
+ * - toglie indirizzo esatto, telefono e nome di chi apre la porta dai lavori
+ *   finiti e dalle richieste ferme da più di CLIENT_CONTACT_RETENTION_MONTHS
+ *   mesi, e cancella i messaggi di Contatti dopo
+ *   CONTACT_MESSAGE_RETENTION_MONTHS mesi
+ *   (docs/changelog/2026-12-09-contatti-bloccati-ovunque.md, Privacy punto 5).
  */
 @Injectable()
 export class AccountClosuresService {
@@ -25,11 +30,14 @@ export class AccountClosuresService {
   ) {}
 
   @ScheduledJob("30 5 * * *")
-  async nightly(now: Date = new Date()): Promise<{ closed: number; hashesCleared: number }> {
+  async nightly(now: Date = new Date()): Promise<{ closed: number; hashesCleared: number; contactsCleared: number }> {
     const closed = await this.closeDue(now);
     const hashesCleared = await this.clearOldEmailHashes(now);
-    if (closed || hashesCleared) this.logger.log(`Account chiusi: ${closed}; impronte email cancellate: ${hashesCleared}`);
-    return { closed, hashesCleared };
+    const contactsCleared = await this.clearOldClientContacts(now);
+    if (closed || hashesCleared || contactsCleared) {
+      this.logger.log(`Account chiusi: ${closed}; impronte email cancellate: ${hashesCleared}; contatti tolti da lavori, richieste e messaggi vecchi: ${contactsCleared}`);
+    }
+    return { closed, hashesCleared, contactsCleared };
   }
 
   async closeDue(now: Date = new Date()): Promise<number> {
@@ -56,5 +64,39 @@ export class AccountClosuresService {
     limit.setUTCFullYear(limit.getUTCFullYear() - DELETED_EMAIL_HASH_RETENTION_YEARS);
     const result = await this.prisma.user.updateMany({ where: { deletedEmailHash: { not: null }, deletedAt: { lt: limit } }, data: { deletedEmailHash: null } });
     return result.count;
+  }
+
+  /**
+   * Indirizzo esatto, telefono e nome di chi apre la porta tolti dai lavori
+   * finiti da più di CLIENT_CONTACT_RETENTION_MONTHS mesi (mai con una
+   * segnalazione ancora aperta) e dalle richieste ferme da allora, senza un
+   * lavoro più recente. Restano città, CAP, descrizione, date e importi.
+   */
+  async clearOldClientContacts(now: Date = new Date()): Promise<number> {
+    const cutoff = new Date(now);
+    cutoff.setUTCMonth(cutoff.getUTCMonth() - CLIENT_CONTACT_RETENTION_MONTHS);
+    const messagesCutoff = new Date(now);
+    messagesCutoff.setUTCMonth(messagesCutoff.getUTCMonth() - CONTACT_MESSAGE_RETENTION_MONTHS);
+    const ended = { OR: [{ scheduledEndAt: { lt: cutoff } }, { scheduledEndAt: null, scheduledAt: { lt: cutoff } }] };
+    const stillHasData = {
+      OR: [{ street: { not: null } }, { houseNumber: { not: null } }, { addressExtra: { not: null } }, { recipientName: { not: null } }, { recipientSurname: { not: null } }, { recipientPhone: { not: null } }],
+    };
+    const bookings = await this.prisma.booking.updateMany({
+      where: {
+        AND: [ended, stillHasData],
+        OR: [{ issue: null }, { issue: { status: { notIn: ["CHAT", "OPEN"] } } }],
+      },
+      data: { street: null, houseNumber: null, addressExtra: null, recipientName: null, recipientSurname: null, recipientPhone: null },
+    });
+    const requests = await this.prisma.guidedRequest.updateMany({
+      where: {
+        updatedAt: { lt: cutoff },
+        OR: [{ address: { not: null } }, { houseNumber: { not: null } }, { addressExtra: { not: null } }, { recipientName: { not: null } }, { recipientSurname: { not: null } }, { recipientPhone: { not: null } }],
+        quotes: { none: { booking: { OR: [{ scheduledAt: { gte: cutoff } }, { scheduledEndAt: { gte: cutoff } }, { issue: { status: { in: ["CHAT", "OPEN"] } } }] } } },
+      },
+      data: { address: null, houseNumber: null, addressExtra: null, recipientName: null, recipientSurname: null, recipientPhone: null },
+    });
+    const messages = await this.prisma.contactMessage.deleteMany({ where: { createdAt: { lt: messagesCutoff } } });
+    return bookings.count + requests.count + messages.count;
   }
 }

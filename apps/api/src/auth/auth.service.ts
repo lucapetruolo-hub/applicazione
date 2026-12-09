@@ -913,6 +913,12 @@ export class AuthService {
         surname: null,
         birthDate: null,
         imageUrl: null,
+        // Indirizzo di casa salvato nell'account: la Privacy (punto 5) dice che i
+        // dati dell'account si cancellano alla chiusura; resta solo la città
+        // (docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
+        street: null,
+        houseNumber: null,
+        addressExtra: null,
         passwordResetTokenHash: null,
         passwordResetCodeHash: null,
         // Promemoria su WhatsApp (docs/changelog/2026-10-28-promemoria-whatsapp.md).

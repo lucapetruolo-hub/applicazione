@@ -7,6 +7,7 @@ import {
   resolveNotificationPreferences,
   wallClockNow,
   looksLikeCompanyName,
+  profileTextContactMessage,
   publicProfessionalKindOf,
   publicTraderStatusOf,
   findComuneByName,
@@ -1581,6 +1582,16 @@ export class ProfessionalsService {
       input.fgasRegistrationNumber ?? existingProfile?.fgasRegistrationNumber,
       categorySlugs as ProfessionalCategorySlug[],
     );
+    // Niente contatti nei testi del profilo: il cliente li avrebbe prima del
+    // preventivo accettato (docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
+    const contactProblem = profileTextContactMessage([
+      { label: "Nome dell'attività", value: input.businessName },
+      { label: "Descrizione", value: input.bio },
+      { label: "Certificazioni", value: input.certifications },
+      ...input.services.map((service) => ({ label: `Prestazione: ${service.name}`, value: service.name })),
+      ...(input.spokenLanguages ?? []).map((language) => ({ label: "Lingue parlate", value: language })),
+    ]);
+    if (contactProblem) throw new BadRequestException(contactProblem);
     // Un privato senza partita IVA non può avere il nome di una società
     // (collaudo A-11, M-03): ai clienti comparirebbe "Privato" accanto a "S.R.L.".
     if (looksLikeCompanyName(input.businessName)) {

@@ -80,11 +80,12 @@ jobs:
           pip install --quiet semgrep==1.182.1
           # Fuori i test (le chiavi finte le controlla gitleaks) e gli script
           # di controllo della CI in apps/*/scripts, che non arrivano agli utenti.
+          # .semgrep/regole-del-sito.yml: regole proprie del sito (docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
           semgrep scan --metrics=off --exclude "*.test.ts" --exclude "apps/*/scripts" \
-            --config p/default --config p/nodejs --config p/typescript --config p/secrets \
+            --config p/default --config p/nodejs --config p/typescript --config p/secrets --config .semgrep/regole-del-sito.yml \
             --sarif --output semgrep.sarif apps packages
           semgrep scan --metrics=off --exclude "*.test.ts" --exclude "apps/*/scripts" --error \
-            --config p/default --config p/nodejs --config p/typescript --config p/secrets \
+            --config p/default --config p/nodejs --config p/typescript --config p/secrets --config .semgrep/regole-del-sito.yml \
             apps packages
       - uses: github/codeql-action/upload-sarif@v4
         if: always()

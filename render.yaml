@@ -198,7 +198,8 @@ services:
       # un servizio ricreato dal Blueprint le "dimenticava" senza avvisi.
       # Elenco completo con cosa succede se mancano: docs/ops/variabili.md.
 
-      # Chiave dei dati fiscali (IBAN, codici fiscali, impronte email:
+      # Chiave dei dati fiscali (IBAN, codici fiscali, impronte email e impronte
+      # di chi ha caricato le foto, apps/api/src/cloudinary/media-owner.ts:
       # apps/api/src/common/fiscal-crypto.ts). OBBLIGATORIA: senza, l'API cifra
       # con una chiave presa da JWT_SECRET, e cambiando JWT_SECRET i dati
       # diventerebbero illeggibili. Si imposta una volta e non si cambia più.

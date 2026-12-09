@@ -9,6 +9,9 @@ function build(due: { id: string; suspensionNote: string | null; suspensionGroun
       updateMany: vi.fn().mockResolvedValue({ count: updated }),
     },
     professionalProfile: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    booking: { updateMany: vi.fn().mockResolvedValue({ count: 2 }) },
+    guidedRequest: { updateMany: vi.fn().mockResolvedValue({ count: 3 }) },
+    contactMessage: { deleteMany: vi.fn().mockResolvedValue({ count: 4 }) },
   };
   const notifications = { notify: vi.fn() };
   const audit = { record: vi.fn() };
@@ -38,5 +41,24 @@ describe("AccountClosuresService", () => {
       where: { deletedEmailHash: { not: null }, deletedAt: { lt: new Date("2026-11-08T00:00:00Z") } },
       data: { deletedEmailHash: null },
     });
+  });
+
+  // docs/changelog/2026-12-09-contatti-bloccati-ovunque.md
+  it("toglie indirizzo e telefono dai lavori finiti da 26 mesi, mai con una segnalazione aperta", async () => {
+    const { service, prisma } = build([]);
+    const total = await service.clearOldClientContacts(new Date("2029-03-10T05:30:00Z"));
+    const cutoff = new Date("2027-01-10T05:30:00Z");
+    expect(total).toBe(9);
+    const bookingCall = prisma.booking.updateMany.mock.calls[0]![0];
+    expect(bookingCall.where.AND[0]).toEqual({ OR: [{ scheduledEndAt: { lt: cutoff } }, { scheduledEndAt: null, scheduledAt: { lt: cutoff } }] });
+    expect(bookingCall.where.OR).toEqual([{ issue: null }, { issue: { status: { notIn: ["CHAT", "OPEN"] } } }]);
+    expect(bookingCall.data).toEqual({ street: null, houseNumber: null, addressExtra: null, recipientName: null, recipientSurname: null, recipientPhone: null });
+    // La città e il CAP restano: servono a fatture, statistiche e contestazioni.
+    expect(bookingCall.data).not.toHaveProperty("city");
+    const requestCall = prisma.guidedRequest.updateMany.mock.calls[0]![0];
+    expect(requestCall.where.updatedAt).toEqual({ lt: cutoff });
+    expect(requestCall.where.quotes.none.booking.OR).toContainEqual({ issue: { status: { in: ["CHAT", "OPEN"] } } });
+    expect(requestCall.data).not.toHaveProperty("city");
+    expect(prisma.contactMessage.deleteMany).toHaveBeenCalledWith({ where: { createdAt: { lt: new Date("2027-03-10T05:30:00Z") } } });
   });
 });

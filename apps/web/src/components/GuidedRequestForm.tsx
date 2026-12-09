@@ -33,6 +33,7 @@ import {
   isWaitingTradeKey,
   waitingTradeName,
   DUPLICATE_REQUEST_CODE,
+  requestTextContactMessage,
 } from "@professionisti/shared";
 import { Autocomplete, Button, ButtonArrow, Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { MagneticButton } from "./MagneticButton";
@@ -1203,6 +1204,8 @@ export function GuidedRequestForm({
   function validateStep(which: 1 | 2): StepProblem | null {
     if (which === 1) {
       if (description.trim().length < 10) return { message: "Descrivi il lavoro con almeno 10 caratteri.", focus: "descrizione" };
+      const contactProblem = requestTextContactMessage(description);
+      if (contactProblem) return { message: contactProblem, focus: "descrizione" };
       if (!categorySlug && !waitingTrade) return { message: openQuestion ? "Rispondi alla domanda o scegli una categoria." : "Scegli almeno una categoria.", focus: "categorie" };
       // Con un orario scelto in agenda la risposta si ricava dal giorno (vedi goToStep).
       if (!timing && !finalPreferredDate) return { message: "Scegli quando ti serve.", focus: "quando" };
