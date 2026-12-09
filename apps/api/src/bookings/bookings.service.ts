@@ -1209,6 +1209,8 @@ export class BookingsService implements OnModuleInit {
     const clientReason = reasonKept;
     // Pagato online: nell'email la stessa data per il rimborso di "Com'è andata?" in Tocca a te
     // (docs/changelog/2026-12-02-email-e-tocca-a-te.md, sì di Luca del 9/12). Col pagamento diretto il sito non rimborsa.
+    // (la lettura del pagamento stava nel controllo del tetto online, tolto con #570).
+    const onlinePayment = await this.prisma.jobPayment.findUnique({ where: { bookingId }, select: { paymentMethod: true } });
     let refundDeadline: string | null = null;
     const onlinePayment = await this.prisma.jobPayment.findUnique({ where: { bookingId }, select: { paymentMethod: true } });
     if (onlinePayment?.paymentMethod === "MANOVIA") {

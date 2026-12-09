@@ -1050,7 +1050,10 @@ function AbbonamentoContent() {
           </Surface>
         ) : null}
 
-        {paidActive && sub?.pricesWithVat ? <SubscriptionWithdrawalCard token={token} onRequested={load} /> : null}
+        {/* Senza aspettare lo stato "pagato": dopo il recesso l'abbonamento è chiuso e la
+            ricevuta con data e ora deve restare in vista (prova del recesso del 9/12/2026,
+            docs/changelog/2026-12-09-offerta-per-chi-si-iscrive-ora.md). Decide il server. */}
+        {sub?.pricesWithVat ? <SubscriptionWithdrawalCard token={token} onRequested={load} /> : null}
       </YStack>
       <style jsx>{`
         .usage-track {
