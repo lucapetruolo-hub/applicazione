@@ -13,8 +13,6 @@ import {
   addWorkDays,
   cleanSkippedDays,
   jobSpanDays,
-  isWeekendDate,
-  nextDate,
   jobDayCount,
   paymentChoiceIsOnline,
   paymentOfferChanged,
