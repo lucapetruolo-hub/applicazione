@@ -64,3 +64,14 @@ mancante → stesso token crea l'account → terzo uso rifiutato); 107 test di
 **Verifica**: `src/auth/` 109 test verdi (nuovi: già usato resta usato per
 un'altra copia, il controllo non consuma, gli scaduti si tolgono); tsc dell'API
 pulito.
+
+## "Annulla" nella finestra del consenso lasciava la casella spuntata
+
+**Richiesta** (Luca, 09/12/2026): con un account Google non registrato si apre
+la finestra "Prima di continuare"; spuntata la casella e premuto "Annulla", al
+tocco successivo su Google l'account si creava senza chiedere più nulla.
+
+**Causa**: finestra e modulo usano la stessa casella; "Annulla" chiudeva la
+finestra ma la lasciava spuntata. **Correzione**: "Annulla" la riporta vuota
+(la finestra si apre solo quando era vuota), così il tocco successivo chiede di
+nuovo il consenso.
