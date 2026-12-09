@@ -28,7 +28,7 @@ describe("estratto del mese chiaro", () => {
 
   it("i soldi in attesa dicono da quali mesi vengono, senza un bonifico a 0", () => {
     expect(statementPayoutLines(base)).toEqual([
-      `Oggi in attesa: ${e(25609)} pagati online, arrivano sul tuo conto quando i clienti confermano i lavori. Vengono dai lavori di novembre 2026 (${e(22865)}) e dicembre 2026 (${e(2744)}).`,
+      `Oggi in attesa: ${e(25609)} pagati online, arrivano sul tuo conto quando il cliente conferma che il lavoro è fatto, o da soli 7 giorni dopo che hai segnato "Lavoro terminato", se non segnala problemi. Vengono dai lavori di novembre 2026 (${e(22865)}) e dicembre 2026 (${e(2744)}).`,
     ]);
   });
 
@@ -36,7 +36,7 @@ describe("estratto del mese chiaro", () => {
     const lines = statementPayoutLines({ ...base, totals: { ...base.totals, payoutsArrivedEurCents: 15342 }, blockedEurCents: 2744, blockedMonths: [{ month: "2026-12", eurCents: 2744 }] });
     expect(lines).toEqual([
       `Arrivati sul tuo conto questo mese: ${e(15342)} pagati online.`,
-      `Oggi in attesa: ${e(2744)} pagati online, arrivano sul tuo conto quando i clienti confermano i lavori. Sono i lavori di questo mese.`,
+      `Oggi in attesa: ${e(2744)} pagati online, arrivano sul tuo conto quando il cliente conferma che il lavoro è fatto, o da soli 7 giorni dopo che hai segnato "Lavoro terminato", se non segnala problemi. Sono i lavori di questo mese.`,
     ]);
   });
 

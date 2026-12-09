@@ -9,7 +9,7 @@ import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summar
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
 import { NOT_ACCEPTING_REQUESTS } from "../subscriptions/subscription-rules";
 import { calculateDistanceKm } from "../common/geo.util";
-import { workAreaMatch } from "../common/work-area";
+import { requestMatchPoint, workAreaMatch } from "../common/work-area";
 import { boardReplyProblem } from "../request-board/board-rules";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ProfessionalMetricsService } from "../professional-metrics/professional-metrics.service";
@@ -197,7 +197,7 @@ export class GuidedRequestsService {
       if (!chosenBySlug) await this.assertGeneralRequestsOpen(category, input.city ?? null, true);
       await this.assertNotDuplicate(clientId, category.id, input, null);
     }
-    await this.assertAddressInCity(input);
+    const matchPoint = await this.assertAddressInCity(input);
     const submissionGroupId = randomUUID();
     const requests: { guidedRequestId: string; matchedProfessionals: number; categorySlug: string }[] = [];
     for (const slug of slugs) {
@@ -211,7 +211,7 @@ export class GuidedRequestsService {
           suggestedCategorySlug,
           ...(chosenBySlug ? { professionalProfileIds: chosenBySlug.get(slug)! } : {}),
         },
-        { checksDone: true, submissionGroupId },
+        { checksDone: true, submissionGroupId, matchPoint },
       );
       requests.push({ ...created, categorySlug: slug });
     }
@@ -313,15 +313,19 @@ export class GuidedRequestsService {
   }
 
   /** Indirizzo vero e nel comune indicato (docs/CHANGELOG.md §214). */
-  private async assertAddressInCity(input: Pick<GuidedRequestInput, "serviceMode" | "address" | "houseNumber" | "postalCode" | "city">) {
+  private async assertAddressInCity(
+    input: Pick<GuidedRequestInput, "serviceMode" | "address" | "houseNumber" | "postalCode" | "city">,
+  ): Promise<{ matchLatitude: number; matchLongitude: number } | null> {
     if (input.serviceMode === "HOME" && input.address?.trim() && input.city?.trim()) {
-      await this.geocodingService?.assertAddressInCity({
+      const point = await this.geocodingService?.assertAddressInCity({
         street: input.address,
         houseNumber: input.houseNumber,
         postalCode: input.postalCode,
         city: input.city,
       });
+      return point ? { matchLatitude: point.latitude, matchLongitude: point.longitude } : null;
     }
+    return null;
   }
 
   /**
@@ -407,7 +411,13 @@ export class GuidedRequestsService {
   async create(
     clientId: string,
     rawInput: Omit<GuidedRequestInput, "extraCategorySlugs">,
-    opts: { excludeProfileId?: string; checksDone?: boolean; submissionGroupId?: string } = {},
+    opts: {
+      excludeProfileId?: string;
+      checksDone?: boolean;
+      submissionGroupId?: string;
+      /** Posizione dell'indirizzo già trovata con i controlli (`checksDone`). */
+      matchPoint?: { matchLatitude: number; matchLongitude: number } | null;
+    } = {},
   ) {
     assertNoContactsInDescription(rawInput.description);
     // Richiesta in attesa di un mestiere che nessuno fa ancora vicino al
@@ -441,7 +451,7 @@ export class GuidedRequestsService {
     if (!category) {
       throw new BadRequestException("Categoria non valida.");
     }
-    if (!opts.checksDone) await this.assertAddressInCity(input);
+    const matchPoint = opts.checksDone ? (opts.matchPoint ?? null) : await this.assertAddressInCity(input);
     // Non vale per il rinvio fatto dal sistema dopo una mancata
     // presentazione (excludeProfileId, §167).
     // Professionisti scelti dai risultati (§393): come una richiesta diretta,
@@ -617,6 +627,8 @@ export class GuidedRequestsService {
               suggestedCategorySlug: waitingTrade ? null : (input.suggestedCategorySlug ?? null),
               waitingTrade,
               waitingTradeKey,
+              // Solo per lo smistamento, mai in una risposta (docs/changelog/2026-12-09-ricerca-migliorie.md).
+              ...(matchPoint ?? {}),
             },
           });
         },
@@ -651,6 +663,7 @@ export class GuidedRequestsService {
           excludeProfileId: opts.excludeProfileId,
           remoteOnly: input.serviceMode === "ONLINE",
           tradeKeywords,
+          point: matchPoint,
         });
 
     // A tutti i compatibili, senza tetto né coda di riserva (docs/CHANGELOG.md §210).
@@ -1083,18 +1096,20 @@ export class GuidedRequestsService {
     const newAddress = input.address?.trim() || null;
     const newHouseNumber = input.houseNumber !== undefined ? input.houseNumber.trim() || null : request.houseNumber;
     const newCity = input.city?.trim() ?? "";
-    if (
-      (input.serviceMode ?? request.serviceMode) === "HOME" &&
-      newAddress &&
-      newCity &&
-      (newAddress !== request.address || newHouseNumber !== request.houseNumber || newCity !== request.city)
-    ) {
-      await this.geocodingService?.assertAddressInCity({
+    // Nuova posizione per lo smistamento solo se cambiano indirizzo o città
+    // (docs/changelog/2026-12-09-ricerca-migliorie.md): undefined = invariata.
+    let matchPoint: { matchLatitude: number | null; matchLongitude: number | null } | undefined;
+    const placeChanged = newAddress !== request.address || newHouseNumber !== request.houseNumber || newCity !== request.city;
+    if ((input.serviceMode ?? request.serviceMode) === "HOME" && newAddress && newCity && placeChanged) {
+      const point = await this.geocodingService?.assertAddressInCity({
         street: newAddress,
         houseNumber: newHouseNumber,
         postalCode: input.postalCode !== undefined ? input.postalCode : request.postalCode,
         city: newCity,
       });
+      matchPoint = { matchLatitude: point?.latitude ?? null, matchLongitude: point?.longitude ?? null };
+    } else if (placeChanged) {
+      matchPoint = { matchLatitude: null, matchLongitude: null };
     }
     // Data e orario dall'agenda, cambiabili finché non arriva il preventivo
     // (docs/changelog/2026-12-01-cambiare-orario-richiesta.md, scelta di
@@ -1136,6 +1151,7 @@ export class GuidedRequestsService {
       description: input.description,
       city: newCity,
       address: newAddress,
+      ...(matchPoint ?? {}),
       ...(input.recipientName !== undefined ? { recipientName: input.recipientName.trim() || null } : {}),
       ...(input.recipientSurname !== undefined ? { recipientSurname: input.recipientSurname.trim() || null } : {}),
       ...(input.recipientPhone !== undefined ? { recipientPhone: input.recipientPhone.trim() || null } : {}),
@@ -1510,9 +1526,15 @@ export class GuidedRequestsService {
     categoryId: string,
     city: string,
     isUrgent: boolean,
-    opts: { excludeProfileId?: string; remoteOnly?: boolean; tradeKeywords?: string[] } = {},
+    opts: {
+      excludeProfileId?: string;
+      remoteOnly?: boolean;
+      tradeKeywords?: string[];
+      /** Posizione dell'indirizzo della richiesta, se Google l'ha trovata (docs/changelog/2026-12-09-ricerca-migliorie.md). */
+      point?: { matchLatitude: number | null; matchLongitude: number | null } | null;
+    } = {},
   ): Promise<MatchedCandidate[]> {
-    const { excludeProfileId, remoteOnly, tradeKeywords } = opts;
+    const { excludeProfileId, remoteOnly, tradeKeywords, point } = opts;
     // Richiesta in attesa di un mestiere (docs/changelog/2026-11-17-richieste-in-attesa.md):
     // chi lo dichiara nelle prestazioni, nei patentini o nella descrizione, di
     // qualunque categoria, come la ricerca "Chi offre…". Senza parole, nessuno.
@@ -1559,9 +1581,11 @@ export class GuidedRequestsService {
         .map((profile) => ({ profile, distanceKm: null, radiusKm: null }));
     }
     const matched: MatchedCandidate[] = [];
+    // Da casa del cliente quando l'indirizzo c'è, altrimenti dal centro del comune.
+    const origin = requestMatchPoint(requestComune, point);
     for (const profile of candidates) {
       // Stessa regola della ricerca (workAreaMatch); senza coordinate mai dentro.
-      const match = workAreaMatch(profile, requestComune, isUrgent);
+      const match = workAreaMatch(profile, origin, isUrgent);
       if (match?.covers) matched.push({ profile, distanceKm: match.distanceKm, radiusKm: match.radiusKm });
     }
     return matched;
@@ -1628,7 +1652,7 @@ export class GuidedRequestsService {
 
       const requestComune = findComuneByName(request.city);
       if (!requestComune) continue;
-      if (!workAreaMatch(profile, requestComune, request.isUrgent)?.covers) continue;
+      if (!workAreaMatch(profile, requestMatchPoint(requestComune, request), request.isUrgent)?.covers) continue;
 
       await this.prisma.lead.create({
         data: {
@@ -1738,7 +1762,7 @@ export class GuidedRequestsService {
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
         leads: { none: { professionalProfileId: profile.id } },
       },
-      select: { id: true, clientId: true, city: true, serviceMode: true, timing: true, expiresAt: true, createdAt: true, waitingTrade: true, waitingTradeKey: true },
+      select: { id: true, clientId: true, city: true, serviceMode: true, timing: true, expiresAt: true, createdAt: true, waitingTrade: true, waitingTradeKey: true, matchLatitude: true, matchLongitude: true },
     });
 
     for (const request of requests) {
@@ -1749,7 +1773,7 @@ export class GuidedRequestsService {
       if (request.serviceMode === "ONLINE" && !profile.remoteAvailable) continue;
       const requestComune = findComuneByName(request.city);
       if (!requestComune) continue;
-      if (!workAreaMatch(profile, requestComune)?.covers) continue;
+      if (!workAreaMatch(profile, requestMatchPoint(requestComune, request))?.covers) continue;
 
       const isFirstRecipient = (await this.prisma.lead.count({ where: { guidedRequestId: request.id } })) === 0;
       // Al primo che la riceve la richiesta prende il suo mestiere: quello della
@@ -1957,6 +1981,8 @@ export class GuidedRequestsService {
     const matched = await this.matchProfilesForFanOut(request.categoryId, zone, request.isUrgent, {
       excludeProfileId: request.professionalProfileId ?? undefined,
       remoteOnly: request.serviceMode === "ONLINE",
+      // Il punto dell'indirizzo vale solo per la città della richiesta.
+      point: request.city.trim() ? request : null,
     });
     // A tutti i compatibili della zona, come una richiesta generale (§210).
     const selected = matched.map((m) => m.profile);

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { placeParam } from "@/lib/searchPlace";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronDown, ChevronUp, CreditCard, Info, Map as MapIcon, Maximize2, Minimize2, Plus, RotateCw, ShieldCheck, SlidersHorizontal, X, Zap } from "lucide-react";
 import {
@@ -124,9 +125,6 @@ export type OtherResultsSection = { title: string; subtitle: string; professiona
 
 type AreaPage = { key: string; data: ProfessionalSearchPage };
 
-/** Nome di quartiere o frazione accettato in `?luogo=` (docs/changelog/2026-12-02-nomi-dei-comuni.md). */
-const PLACE_NAME = /^[\p{L}' .-]{2,40}$/u;
-
 export function ResultsListWithMap({
   page,
   search,
@@ -212,8 +210,7 @@ export function ResultsListWithMap({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   // Solo un nome di luogo vero (lettere, spazi, apostrofi): il testo arriva dall'indirizzo della pagina.
-  const placeParam = searchParams.get("luogo")?.trim() ?? "";
-  const placeName = PLACE_NAME.test(placeParam) ? placeParam : null;
+  const placeName = placeParam(searchParams.get("luogo")) ?? null;
   // Con "Scegli" il profilo sa di arrivare da qui: mostra "Torna ai risultati"
   // e lo stesso "Scegli" (docs/changelog/2026-11-03-scelti-restano.md).
   const fromChoice: Record<string, string> = selection ? { [CHOICE_PROFILE_PARAM]: "1" } : {};

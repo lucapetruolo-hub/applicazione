@@ -115,7 +115,9 @@ function baseSlug(name: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    // Dopo la riga sopra i trattini non sono mai di seguito: basta toglierne
+    // uno per lato (con "-+$" CodeQL segnala un'espressione lenta, ReDoS).
+    .replace(/^-|-$/g, "");
 }
 
 let slugIndex: { bySlug: Map<string, Comune>; byName: Map<string, string>; byBase: Map<string, Comune> } | null = null;

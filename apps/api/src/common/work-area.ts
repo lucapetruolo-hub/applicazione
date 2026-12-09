@@ -28,3 +28,21 @@ export function workAreaMatch(
   const distanceKm = calculateDistanceKm(point.lat, point.lon, profile.latitude, profile.longitude);
   return { distanceKm, radiusKm, covers: distanceKm <= radiusKm };
 }
+
+/** Un indirizzo più lontano di così dal centro del suo comune è un errore: si misura dal centro. */
+const MATCH_POINT_MAX_KM = 30;
+
+/**
+ * Il punto da cui misurare una richiesta: l'indirizzo del cliente quando
+ * Google l'ha trovato (e non è assurdamente lontano dal comune), altrimenti
+ * il centro del comune (docs/changelog/2026-12-09-ricerca-migliorie.md).
+ */
+export function requestMatchPoint(
+  comune: { lat: number; lon: number },
+  point: { matchLatitude?: number | null; matchLongitude?: number | null } | null | undefined,
+): { lat: number; lon: number } {
+  const lat = point?.matchLatitude;
+  const lon = point?.matchLongitude;
+  if (typeof lat !== "number" || typeof lon !== "number") return comune;
+  return calculateDistanceKm(comune.lat, comune.lon, lat, lon) <= MATCH_POINT_MAX_KM ? { lat, lon } : comune;
+}

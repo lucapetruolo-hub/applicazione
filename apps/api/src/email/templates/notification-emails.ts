@@ -1817,7 +1817,7 @@ const BUILDERS: Record<string, Builder> = {
       `Stato della contestazione: ${DISPUTE_STATUS_LABEL[str(payload.status) ?? ""] ?? "aperta"}. Se serve una risposta, rileggi e manda le prove da Admin → Pagamenti prima della scadenza.`,
       payload.alreadyReleased
         ? "I soldi erano già passati al professionista: quello che non si riprende dal suo conto si trattiene dai suoi prossimi pagamenti."
-        : "Se riguarda un lavoro, la cifra si riprende subito dai soldi bloccati del professionista e l'accredito resta sospeso finché la banca non decide.",
+        : "Se riguarda un lavoro, la cifra si riprende subito dai soldi bloccati del professionista e l'accredito resta sospeso finché la banca non decide.", // glossario: ok (email solo agli admin)
     ],
     cta: { label: "Apri l'area admin", url: `${frontendUrl()}/admin/pagamenti` },
   }),
@@ -1841,7 +1841,7 @@ const BUILDERS: Record<string, Builder> = {
     kind: "notification",
     tone: "urgent",
     subject: "Pagamento online bloccato da quasi 90 giorni",
-    title: "Pagamento bloccato da troppo tempo",
+    title: "Pagamento bloccato da troppo tempo", // glossario: ok (email solo agli admin)
     paragraphs: [
       `Un pagamento online è bloccato da ${typeof payload.days === "number" ? payload.days : ONLINE_LONG_HOLD_ALERT_DAYS} giorni. Dopo ${ONLINE_MAX_HOLD_DAYS} giorni Stripe lo manda comunque in banca al professionista.`,
       "Decidi prima se sbloccarlo o rimborsare il cliente.",
