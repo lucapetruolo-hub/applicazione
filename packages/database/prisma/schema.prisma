@@ -1998,13 +1998,6 @@ model ClientChatReplyDismissal {
 }
 
 // ---------------------------------------------------------------------------
-// Waitlist "in costruzione" — homepage, sezione professionisti in evidenza
-// quando non ci sono ancora abbastanza profili reali (redesign "Scheda
-// Intervento" §4.6): cattura l'email di chi vuole essere avvisato quando la
-// sua zona è coperta, invece di un form decorativo che non fa nulla.
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // Bacheca "Lavori cercati", PR 2 (docs/changelog/2026-11-17-bacheca-rispondi.md)
 // ---------------------------------------------------------------------------
 
@@ -2040,19 +2033,11 @@ model BoardAlert {
   @@map("board_alerts")
 }
 
-model WaitlistSignup {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  createdAt DateTime @default(now())
-
-  @@map("waitlist_signups")
-}
-
 // ---------------------------------------------------------------------------
 // Messaggio di contatto (richiesta esplicita dell'utente: colonna "Contatti"
 // nel footer al posto dell'elenco categorie "Servizi", ispirata a un
 // riferimento screenshot). Nessun account richiesto per inviarlo (stesso
-// principio già seguito per WaitlistSignup, sopra) — l'invio email reale
+// principio della vecchia lista d'attesa, tolta il 09/12/2026) — l'invio email reale
 // (Resend/Twilio) resta rimandato (CLAUDE.md §9): il messaggio viene
 // comunque salvato per davvero e reso visibile in /admin, non un form
 // finto che non fa nulla.
