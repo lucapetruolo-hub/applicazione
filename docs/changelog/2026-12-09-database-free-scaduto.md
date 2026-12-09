@@ -20,3 +20,27 @@ dell'08/01/2027; passi aggiornati in `docs/ops/protezione-account.md`.
 **In più**: osv-scanner era rosso anche su `main` dal 07/12 per un avviso nuovo
 su minimatch (GHSA-3924-r96c-gp9w, corretto in 11.0.10): override in
 `pnpm-workspace.yaml` portato da 11.0.8 a 11.0.10, solo versione di correzione.
+
+## Registrazione con Google: "Accesso con Google scaduto" dopo la casella
+
+**Richiesta** (Luca, 09/12/2026, da iPhone, registrazione da professionista
+con Google sul database nuovo): dopo aver spuntato la casella nella finestra
+"Prima di continuare" e premuto "Accetta e continua" usciva "Accesso con
+Google scaduto. Riprova.".
+
+**Causa**: il `nonce` di Google (vale una volta sola, controllo dell'08/11)
+si consumava all'inizio di `verifyGoogleToken`. La prima chiamata, senza
+consenso, tornava indietro con "Devi accettare..." ma il `nonce` era già
+bruciato; la finestra ripete la chiamata con lo stesso token e veniva
+rifiutata. Succedeva a ogni nuovo iscritto con Google che non aveva spuntato
+la casella del modulo prima di premere il pulsante di Google.
+
+**Correzione**: `checkGoogleNonce` controlla il `nonce` subito (un token
+estraneo resta rifiutato prima di leggere il database), `redeemGoogleNonce`
+lo consuma solo quando l'accesso o la creazione partono davvero, dopo i
+controlli di consenso, tipo e categorie. Lo stesso token resta valido una
+volta sola.
+
+**Verifica**: test nuovo in `apps/api/src/auth/google-name.test.ts` (consenso
+mancante → stesso token crea l'account → terzo uso rifiutato); 107 test di
+`src/auth/` verdi.

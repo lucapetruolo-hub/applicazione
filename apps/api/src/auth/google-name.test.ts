@@ -194,4 +194,16 @@ describe("AuthService.verifyGoogleToken — campi del nuovo account", () => {
     await service.verifyGoogleToken("token", undefined, false);
     await expect(service.verifyGoogleToken("token", undefined, false)).rejects.toThrow("Accesso con Google scaduto. Riprova.");
   });
+
+  // 09/12/2026: la finestra "Prima di continuare" ripete la chiamata con lo
+  // stesso token dopo il consenso; prima dava "Accesso con Google scaduto".
+  it("il consenso mancante non consuma il token: dopo la casella lo stesso token crea l'account", async () => {
+    const nonce = issueGoogleNonce();
+    const { service, prisma } = setup(null, { nonce });
+    await expect(service.verifyGoogleToken("token", "CLIENT", true)).rejects.toThrow("Devi accettare");
+    expect(prisma.user.create).not.toHaveBeenCalled();
+    const result = await service.verifyGoogleToken("token", "CLIENT", true, { acceptedLegalTerms: true, declaredAdult: true });
+    expect(result.isNewUser).toBe(true);
+    await expect(service.verifyGoogleToken("token", "CLIENT", true, { acceptedLegalTerms: true, declaredAdult: true })).rejects.toThrow("Accesso con Google scaduto. Riprova.");
+  });
 });

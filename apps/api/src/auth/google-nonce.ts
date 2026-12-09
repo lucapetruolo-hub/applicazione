@@ -34,19 +34,33 @@ export function issueGoogleNonce(now = Date.now()): string {
   return `${body}.${sign(body)}`;
 }
 
-/** `true` se il `nonce` è nostro, non scaduto e mai usato; da qui in poi non vale più. */
-export function redeemGoogleNonce(nonce: string | undefined, now = Date.now()): boolean {
-  if (!nonce) return false;
+/**
+ * Il `nonce` è nostro, non scaduto e mai usato? Restituisce la parte casuale
+ * (quella che si segna come usata) oppure `null`. Non lo consuma: serve a
+ * rifiutare subito un token estraneo senza bruciare il `nonce` quando la
+ * richiesta torna indietro solo per farsi ripetere con lo stesso token
+ * (consenso mancante: docs/changelog/2026-12-09-database-free-scaduto.md).
+ */
+export function checkGoogleNonce(nonce: string | undefined, now = Date.now()): string | null {
+  if (!nonce) return null;
   const parts = nonce.split(".");
-  if (parts.length !== 3) return false;
+  if (parts.length !== 3) return null;
   const [expires, random, signature] = parts as [string, string, string];
   const expected = Buffer.from(sign(`${expires}.${random}`));
   const given = Buffer.from(signature);
-  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return false;
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
   const expiresAt = parseInt(expires, 36);
-  if (!Number.isFinite(expiresAt) || expiresAt <= now) return false;
+  if (!Number.isFinite(expiresAt) || expiresAt <= now) return null;
   for (const [code, until] of used) if (until <= now) used.delete(code);
-  if (used.has(random)) return false;
+  if (used.has(random)) return null;
+  return random;
+}
+
+/** `true` se il `nonce` è nostro, non scaduto e mai usato; da qui in poi non vale più. */
+export function redeemGoogleNonce(nonce: string | undefined, now = Date.now()): boolean {
+  const random = checkGoogleNonce(nonce, now);
+  if (!random) return false;
+  const expiresAt = parseInt(nonce!.split(".")[0]!, 36);
   used.set(random, expiresAt);
   return true;
 }
