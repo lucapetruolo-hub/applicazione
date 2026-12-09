@@ -103,7 +103,6 @@ import { identityVerificationNeeded, identityVerificationRequired } from "../ide
 import { onlinePaymentsEnabled } from "../job-payments/online-payments-enabled";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
 import { quoteResendWindow } from "../quotes/quote-resend";
-import { onlineLimitFields, professionalOnlineLimit } from "../job-payments/online-limit";
 import { NOT_ACCEPTING_REQUESTS, NOT_BOOKABLE_ONLINE } from "../subscriptions/subscription-rules";
 import { GeocodingService } from "../geocoding/geocoding.service";
 import { coveredComuni, searchAreaBox, selectSearchArea } from "./search-area";
@@ -1532,7 +1531,6 @@ export class ProfessionalsService {
       // Modi di pagamento di serie nei nuovi preventivi (docs/CHANGELOG.md §239).
       defaultPaymentOffer: quotePaymentOffer({ paymentOptions: profile.defaultPaymentOptions, depositPercent: profile.defaultDepositPercent }),
       stripeVerified: stripeVerified(profile.fiscalProfile),
-      ...onlineLimitFields(await professionalOnlineLimit(this.prisma, profile.id)),
       identityVerificationNeeded: identityVerificationNeeded(profile),
     };
   }
@@ -1833,7 +1831,6 @@ export class ProfessionalsService {
       profileDeclarationAccepted: profile.profileDeclarationVersion === PROFILE_DECLARATION_VERSION,
       defaultPaymentOffer: quotePaymentOffer({ paymentOptions: profile.defaultPaymentOptions, depositPercent: profile.defaultDepositPercent }),
       stripeVerified: stripeVerified(await this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId: profile.id }, select: { stripePayoutsEnabled: true } })),
-      ...onlineLimitFields(await professionalOnlineLimit(this.prisma, profile.id)),
       identityVerificationNeeded: identityVerificationNeeded(profile),
     };
   }
