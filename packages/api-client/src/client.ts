@@ -3182,6 +3182,8 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
     /** Il CAP è della città? `null` se non si sa (§357). */
     addressPostalCodeCheck: (params: { postalCode: string; city: string }) =>
       request<{ matches: boolean | null }>(`/address/postal-code/check?${new URLSearchParams(params).toString()}`, { cache: "no-store" }),
+    /** Comune di un quartiere o di una frazione scritti nel campo città, `null` se non si sa (docs/changelog/2026-12-02-nomi-dei-comuni.md). */
+    placeComune: (q: string) => request<{ comune: string | null }>(`/places/comune?${new URLSearchParams({ q }).toString()}`, { cache: "no-store" }),
     addressPlace: (id: string, session: string) =>
       request<AddressPlace>(`/address/place/${encodeURIComponent(id)}?session=${encodeURIComponent(session)}`, { cache: "no-store" }),
     /** Stato dei tre passi: dati fiscali, controllo Agenzia delle Entrate, documento e selfie (docs/CHANGELOG.md §253). */

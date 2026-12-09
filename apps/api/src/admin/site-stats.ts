@@ -13,7 +13,6 @@ import {
   PRICE_ADVICE_MIN_PAYING,
   PROFESSIONAL_CATEGORIES,
   REQUEST_STEP_SHORT,
-  SEARCH_RADIUS_KM,
   SERVICE_GAP_MAX_OFFERED,
   SERVICE_GAP_MIN_SEARCHES,
   SUBMIT_FORM_LABEL,
@@ -428,7 +427,7 @@ export function buildSiteAdvice(input: SiteAdviceInput): SiteAdvice[] {
       key: `search:${slug}:${norm(zone.city)}`,
       level: "IMPORTANT",
       title: `${zone.categoryLabel} a ${zone.city}: cercano e non trovano nessuno`,
-      why: `Negli ultimi 7 giorni ${plural(zone.empty, "ricerca", "ricerche")} senza nessun professionista entro ${SEARCH_RADIUS_KM} km.`,
+      why: `Negli ultimi 7 giorni ${plural(zone.empty, "ricerca", "ricerche")} senza nessun professionista che lavori fin lì.`,
       todo: `Lì c'è domanda: cerca professionisti (${zone.categoryLabel.toLowerCase()}) a ${zone.city}.`,
       link: RECRUIT_LINK,
     });

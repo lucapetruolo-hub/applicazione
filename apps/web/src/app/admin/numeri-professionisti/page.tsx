@@ -6,7 +6,6 @@ import { useSearchParams } from "next/navigation";
 import {
   FOUNDER_SPOTS,
   PROFESSIONAL_ACTIVITY_DAYS,
-  SEARCH_RADIUS_KM,
   PROFESSIONAL_CATEGORIES,
   PROFESSIONAL_COMPLETENESS_LABEL,
   PROFESSIONAL_ENTITY_LABEL,
@@ -327,7 +326,7 @@ function SearchCard({ searches, withCategory, countingFrom }: { searches: AdminP
     <AdminCard>
       <CardTitle
         title="Cosa cercano"
-        note={`Ricerche sul sito ${since}. "Vicino" vuol dire entro ${SEARCH_RADIUS_KM} km. Una pagina ricaricata conta di nuovo.`}
+        note={`Ricerche sul sito ${since}. "Vicino" vuol dire un professionista che lavora fino a quella città (la zona di lavoro scelta da lui). Una pagina ricaricata conta di nuovo.`}
       />
       {searches.total === 0 ? (
         <Text color={brand.grafite70}>Nessuna ricerca {since}.</Text>

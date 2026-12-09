@@ -15,7 +15,6 @@ import {
   SEARCH_DEMAND_ALERT_DAYS,
   SITE_ADVICE_LEVEL_LABEL,
   type SiteAdviceLevel,
-  SEARCH_RADIUS_KM,
   ONLINE_LIMIT_FREE_JOBS,
   asScheduleChange,
   formatClockDeadline,
@@ -1908,7 +1907,7 @@ const BUILDERS: Record<string, Builder> = {
     subject: "Dove cercano e non trovano professionisti",
     title: "Ricerche senza professionisti vicino",
     paragraphs: [
-      `Negli ultimi ${SEARCH_DEMAND_ALERT_DAYS} giorni queste ricerche non hanno trovato nessun professionista entro ${SEARCH_RADIUS_KM} km:`,
+      `Negli ultimi ${SEARCH_DEMAND_ALERT_DAYS} giorni queste ricerche non hanno trovato nessun professionista che lavori fin lì:`,
       ...(Array.isArray(payload.zones)
         ? payload.zones.flatMap((zone) => {
             if (!zone || typeof zone !== "object") return [];
