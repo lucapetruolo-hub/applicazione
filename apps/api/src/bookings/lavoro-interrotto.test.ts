@@ -28,7 +28,7 @@ const BOOKING = {
 
 function buildService(booking: Record<string, unknown> = BOOKING) {
   const prisma = {
-    professionalProfile: { findUnique: vi.fn().mockResolvedValue({ id: "pro-1", userId: "pro-user-1", onlineLimitRemovedAt: null }) },
+    professionalProfile: { findUnique: vi.fn().mockResolvedValue({ id: "pro-1", userId: "pro-user-1" }) },
     booking: { findUnique: vi.fn().mockResolvedValue(booking), update: vi.fn(), updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     quote: { update: vi.fn() },
     professionalFiscalProfile: { findUnique: vi.fn().mockResolvedValue({ entityType: "PRIVATE_INDIVIDUAL" }) },
