@@ -2018,6 +2018,10 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
     guidedRequestStatus: (token: string, id: string) =>
       request<GuidedRequestStatusSummary>(`/guided-requests/${id}/status`, { headers: { Authorization: `Bearer ${token}` } }),
 
+    /** Stato di tutte le richieste del cliente in una sola chiamata, per id. */
+    myGuidedRequestStatuses: (token: string) =>
+      request<Record<string, GuidedRequestStatusSummary>>("/guided-requests/me/statuses", { headers: { Authorization: `Bearer ${token}` } }),
+
     uploadGuidedRequestPhoto: (token: string, file: Blob) =>
       uploadFile<{ imageUrl: string }>("/guided-requests/photos", token, file, "image"),
     /**

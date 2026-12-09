@@ -1448,27 +1448,45 @@ export class GuidedRequestsService {
         where: { guidedRequestId: id, status: "PENDING", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
       }),
     ]);
+    return statusSummaryFor(request, { totalContacted, responded, pending });
+  }
 
-    let statusMessage: string | null = null;
-    if (request.status === "CLOSED") {
-      if (request.closedReason === "EXPIRED") {
-        statusMessage = "Nessun professionista ha risposto in tempo: la richiesta è scaduta.";
-      } else if (request.closedReason === "CANCELED_BY_CLIENT") {
-        statusMessage = "Hai annullato questa richiesta.";
-      } else if (request.closedReason === "COMPLETED") {
-        statusMessage = "Richiesta conclusa: hai accettato un preventivo.";
-      }
-    } else if (request.waitingTrade && totalContacted === 0) {
-      // Decisioni di Luca del 17/11/2026 (docs/changelog/2026-11-17-richieste-in-attesa.md).
-      statusMessage = `Nessuno fa ancora il lavoro di ${request.waitingTrade.toLowerCase()} vicino a te: la mandiamo da sola a chi lo fa appena si iscrive nella tua zona. Il preventivo te lo fa lui, e scegli tu se accettarlo.`;
-    } else if (pending === 0 && responded === 0) {
-      // Coda di riserva esaurita, nessuno ha risposto — richiesta esplicita
-      // dell'utente, testo esatto.
-      statusMessage =
-        "Al momento non ci sono professionisti disponibili nella tua zona per questa richiesta. La lasciamo attiva: appena un professionista compatibile si iscrive, gli arriverà automaticamente e riceverai il suo preventivo.";
+  /**
+   * Lo stesso stato di getStatus per tutte le richieste del cliente in una
+   * sola chiamata: "Le mie richieste" ne faceva una per scheda, e ogni
+   * risposta ridisegnava la pagina (docs/changelog/2026-12-09-le-mie-richieste-leggera.md).
+   * Tre conteggi raggruppati invece di tre per richiesta.
+   */
+  async getStatusesForClient(clientId: string): Promise<Record<string, GuidedRequestStatusSummary>> {
+    const requests = await this.prisma.guidedRequest.findMany({
+      where: { clientId },
+      select: { id: true, status: true, closedReason: true, waitingTrade: true },
+    });
+    if (requests.length === 0) return {};
+    const ids = requests.map((request) => request.id);
+    const [contacted, quoted, pendingLeads] = await Promise.all([
+      this.prisma.lead.groupBy({ by: ["guidedRequestId"], where: { guidedRequestId: { in: ids } }, _count: { _all: true } }),
+      this.prisma.quote.groupBy({ by: ["guidedRequestId"], where: { guidedRequestId: { in: ids } }, _count: { _all: true } }),
+      this.prisma.lead.groupBy({
+        by: ["guidedRequestId"],
+        where: { guidedRequestId: { in: ids }, status: "PENDING", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+        _count: { _all: true },
+      }),
+    ]);
+    const countOf = (rows: { guidedRequestId: string | null; _count: { _all: number } }[]) =>
+      new Map(rows.map((row) => [row.guidedRequestId, row._count._all]));
+    const contactedBy = countOf(contacted);
+    const quotedBy = countOf(quoted);
+    const pendingBy = countOf(pendingLeads);
+    const result: Record<string, GuidedRequestStatusSummary> = {};
+    for (const request of requests) {
+      result[request.id] = statusSummaryFor(request, {
+        totalContacted: contactedBy.get(request.id) ?? 0,
+        responded: quotedBy.get(request.id) ?? 0,
+        pending: pendingBy.get(request.id) ?? 0,
+      });
     }
-
-    return { totalContacted, responded, pending, statusMessage };
+    return result;
   }
 
   /**
@@ -2359,4 +2377,31 @@ export class GuidedRequestsService {
     }
     return { date, maxBookings };
   }
+}
+
+/** Frase sotto la scheda del cliente: una sola fonte per getStatus e getStatusesForClient. */
+export function statusSummaryFor(
+  request: { status: string; closedReason: string | null; waitingTrade: string | null },
+  counts: { totalContacted: number; responded: number; pending: number },
+): GuidedRequestStatusSummary {
+  const { totalContacted, responded, pending } = counts;
+  let statusMessage: string | null = null;
+  if (request.status === "CLOSED") {
+    if (request.closedReason === "EXPIRED") {
+      statusMessage = "Nessun professionista ha risposto in tempo: la richiesta è scaduta.";
+    } else if (request.closedReason === "CANCELED_BY_CLIENT") {
+      statusMessage = "Hai annullato questa richiesta.";
+    } else if (request.closedReason === "COMPLETED") {
+      statusMessage = "Richiesta conclusa: hai accettato un preventivo.";
+    }
+  } else if (request.waitingTrade && totalContacted === 0) {
+    // Decisioni di Luca del 17/11/2026 (docs/changelog/2026-11-17-richieste-in-attesa.md).
+    statusMessage = `Nessuno fa ancora il lavoro di ${request.waitingTrade.toLowerCase()} vicino a te: la mandiamo da sola a chi lo fa appena si iscrive nella tua zona. Il preventivo te lo fa lui, e scegli tu se accettarlo.`;
+  } else if (pending === 0 && responded === 0) {
+    // Coda di riserva esaurita, nessuno ha risposto — richiesta esplicita
+    // dell'utente, testo esatto.
+    statusMessage =
+      "Al momento non ci sono professionisti disponibili nella tua zona per questa richiesta. La lasciamo attiva: appena un professionista compatibile si iscrive, gli arriverà automaticamente e riceverai il suo preventivo.";
+  }
+  return { totalContacted, responded, pending, statusMessage };
 }

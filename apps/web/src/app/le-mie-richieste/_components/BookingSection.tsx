@@ -1,5 +1,6 @@
 "use client";
 
+import { TimelineModal, CancelBookingModal } from "./lazyParts";
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -17,10 +18,8 @@ import { UnreadDot } from "@/components/UnreadDot";
 import { ContactTile } from "@/components/ContactTile";
 import { ClientIssueStatus } from "./ClientIssueStatus";
 import { JobPaymentStatus } from "@/components/JobPaymentStatus";
-import { TimelineModal } from "@/components/TimelineModal";
 import { ConsentCheckbox } from "@/components/ConsentCheckbox";
 import { CardButton } from "@/components/CardButton";
-import { CancelBookingModal } from "@/components/CancelBookingModal";
 import { useDismissableUnreadCount } from "@/lib/useDismissableUnreadCount";
 import { PAYMENT_PAGE_LABEL, startExternalRedirectProgress, stopProgress } from "@/lib/navigationProgress";
 import { RebookReminderBox } from "./RebookReminderBox";
