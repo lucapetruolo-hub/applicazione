@@ -6,7 +6,7 @@ import { checkGoogleNonce, redeemGoogleNonce } from "./google-nonce";
 import { OAuth2Client } from "google-auth-library";
 import { CronExpression } from "@nestjs/schedule";
 import { ScheduledJob } from "../common/scheduled-job";
-import { EMAIL_CODE_LENGTH, LEGAL_CONSENT_VERSION, NO_CATEGORY_MESSAGE, NO_ENTITY_TYPE_MESSAGE, formatEurCents, isInvitePartnerCode, isPersonalLinkCode, wallClockNow, type AccountClosureCheck, type ChurnReason, type EmailStatus, type ProfessionalEntityTypeValue, type TrafficSource } from "@professionisti/shared";
+import { EMAIL_CODE_LENGTH, LEGAL_CONSENT_VERSION, NO_CATEGORY_MESSAGE, NO_ENTITY_TYPE_MESSAGE, formatEurCents, isInvitePartnerCode, isPersonalLinkCode, spansMultipleDays, wallClockNow, type AccountClosureCheck, type ChurnReason, type EmailStatus, type ProfessionalEntityTypeValue, type TrafficSource } from "@professionisti/shared";
 import type { PrismaClient } from "@professionisti/database";
 import { PRISMA } from "../prisma/prisma.module";
 import { ProfessionalMetricsService } from "../professional-metrics/professional-metrics.service";
@@ -834,6 +834,21 @@ export class AuthService {
       if (issues > 0) blockers.push(issues === 1 ? "Hai una segnalazione di un cliente ancora aperta." : `Hai ${issues} segnalazioni di clienti ancora aperte.`);
       const owed = debt._sum.professionalDebtEurCents ?? 0;
       if (owed > 0) blockers.push(`Hai ${formatEurCents(owed)} da restituire per rimborsi già fatti ai clienti.`);
+    }
+    // Un lavoro su più giorni già cominciato non si annulla da solo: va chiuso
+    // o interrotto prima (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+    const running = (
+      await this.prisma.booking.findMany({
+        where: { status: "CONFIRMED", scheduledAt: { lte: now }, scheduledEndAt: { gt: now }, ...(profile ? { professionalProfileId: profile.id } : { clientId: userId }) },
+        select: { scheduledAt: true, scheduledEndAt: true },
+      })
+    ).filter((job) => spansMultipleDays(job.scheduledAt, job.scheduledEndAt));
+    if (running.length > 0) {
+      blockers.push(
+        profile
+          ? `Hai ${running.length === 1 ? "un lavoro di più giorni in corso" : `${running.length} lavori di più giorni in corso`}: chiudilo con "Lavoro terminato" o "Interrompi il lavoro" in Agenda.`
+          : `Hai ${running.length === 1 ? "un lavoro di più giorni in corso" : `${running.length} lavori di più giorni in corso`}: aspetta che finisca, o chiedi al professionista di interromperlo dalla richiesta.`,
+      );
     }
     const jobs = await this.prisma.booking.findMany({
       where: {

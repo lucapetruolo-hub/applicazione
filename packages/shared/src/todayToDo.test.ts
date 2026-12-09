@@ -69,6 +69,10 @@ describe("bookingToClose", () => {
     assert.equal(bookingToClose({ ...base, refundRequested: true }, at(13)), false);
     assert.equal(bookingToClose({ ...base, issue: issue({}) }, at(13)), false);
   });
+  it("giorno in più chiesto e senza risposta: non è ancora da chiudere", () => {
+    assert.equal(bookingToClose({ ...base, dateChange: { extraDay: true } }, at(13)), false);
+    assert.equal(bookingToClose({ ...base, dateChange: { extraDay: false } }, at(13)), true);
+  });
 });
 
 describe("invoiceToDo", () => {

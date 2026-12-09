@@ -96,18 +96,19 @@ function setup(options: { otherBookings?: { scheduledAt: Date; scheduledEndAt: D
     $transaction: vi.fn(async (arg: unknown) => (typeof arg === "function" ? (arg as (tx: unknown) => Promise<unknown>)(prisma) : Promise.all(arg as Promise<unknown>[]))),
   };
   const notify = vi.fn(async () => undefined);
+  const emailOnly = vi.fn();
   const log = vi.fn(async () => undefined);
   const forgetBookingReminders = vi.fn(async () => undefined);
   const afterJobAccepted = vi.fn(async () => undefined);
   const service = new QuotesService(
     prisma as unknown as PrismaClient,
-    { notify } as unknown as NotificationsService,
+    { notify, emailOnly } as unknown as NotificationsService,
     { recordJobAccepted: vi.fn(), touchActivity: vi.fn() } as unknown as ProfessionalMetricsService,
     { log, assertNoContactsInNotes: vi.fn() } as unknown as TimelineService,
     { afterJobAccepted } as unknown as SubscriptionsService,
     { forgetBookingReminders } as unknown as WhatsAppService,
   );
-  return { service, booking, quote, prisma, notify, log, forgetBookingReminders, afterJobAccepted };
+  return { service, booking, quote, prisma, notify, emailOnly, log, forgetBookingReminders, afterJobAccepted };
 }
 
 const PROPOSAL = { date: "2099-03-12", startTime: "15:00", endTime: "17:00", note: "Posso solo il pomeriggio", isManual: true };
@@ -141,10 +142,12 @@ describe("Altra data per un appuntamento già fissato, dalla proposta standard",
   });
 
   it("il professionista accetta: l'appuntamento si sposta e promemoria e risposte ripartono", async () => {
-    const { service, booking, quote, notify, forgetBookingReminders, afterJobAccepted } = setup();
+    const { service, booking, quote, notify, emailOnly, forgetBookingReminders, afterJobAccepted } = setup();
     await service.proposeDate("c1", "q1", PROPOSAL);
     notify.mockClear();
     const result = await service.confirmProposedDate("pro1", "q1");
+    // Chi ha accettato riceve solo l'email con il calendario aggiornato (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+    expect(emailOnly).toHaveBeenCalledWith("pro1", "JOB_DATES_UPDATED", expect.objectContaining({ bookingId: "b1", audience: "PROFESSIONAL" }));
     expect(result).toEqual({ bookingId: "b1" });
     expect((booking.scheduledAt as Date).toISOString()).toBe("2099-03-12T15:00:00.000Z");
     expect((booking.scheduledEndAt as Date).toISOString()).toBe("2099-03-12T17:00:00.000Z");

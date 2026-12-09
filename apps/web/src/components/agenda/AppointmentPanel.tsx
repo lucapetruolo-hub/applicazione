@@ -47,6 +47,7 @@ export function AppointmentPanel({
   onCancel,
   onOnTheWay,
   onExtraDay,
+  onInterrupt,
   onSaveNote,
   onSaveMeetingLink,
   onOpenMessages,
@@ -60,6 +61,8 @@ export function AppointmentPanel({
   onOnTheWay: () => Promise<void>;
   /** "Serve un giorno in più" dall'ultimo giorno del lavoro (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
   onExtraDay?: () => Promise<void>;
+  /** "Interrompi il lavoro" in un lavoro su più giorni già cominciato (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
+  onInterrupt?: () => void;
   onSaveNote: (note: string) => Promise<void>;
   onSaveMeetingLink: (link: string) => Promise<void>;
   onOpenMessages?: () => void;
@@ -125,6 +128,10 @@ export function AppointmentPanel({
   const jobDay = booking.status === "CONFIRMED" ? jobDayOf(booking.scheduledAt, booking.scheduledEndAt, todayIso) : null;
   const lastJobDay = new Date(new Date(booking.scheduledEndAt ?? booking.scheduledAt).getTime() - (booking.scheduledEndAt ? 1 : 0)).toISOString().slice(0, 10);
   const extraDayPending = booking.dateChange?.extraDay === true;
+  // Dal primo giorno all'ultimo escluso si può interrompere; dal secondo non si annulla più.
+  const canInterrupt = Boolean(onInterrupt) && !!jobDay && !jobDay.isLast;
+  const canCancel = !(jobDay && jobDay.day > 1);
+  const interruptAsked = booking.status === "CONFIRMED" && !!booking.interruptRequestedAt;
   const canAskExtraDay = Boolean(onExtraDay) && booking.status === "CONFIRMED" && !booking.recurring && !!booking.guidedRequestId && lastJobDay === todayIso && !booking.dateChange;
   const extraDayLabel = formatAppointmentDate(new Date(jobEndPlusOneDay(booking.scheduledAt, booking.scheduledEndAt).getTime() - 1), { weekday: "long", day: "numeric", month: "long" });
   const canceledInfo = booking.status === "CANCELED" ? canceledInfoForProfessional(booking, "Annullato") : null;
@@ -294,6 +301,23 @@ export function AppointmentPanel({
           </div>
         ) : null}
 
+        {interruptAsked ? (
+          <div className="ag-sec" data-testid="interrupt-requested">
+            <h3>Il cliente chiede di interrompere</h3>
+            {booking.interruptRequestNote ? <p style={{ fontSize: 14, marginBottom: 6 }}>«{booking.interruptRequestNote}»</p> : null}
+            <p className="ag-muted" style={{ fontSize: 14, marginBottom: canInterrupt ? 10 : 0 }}>
+              {canInterrupt
+                ? "Se siete d'accordo, interrompi il lavoro e scrivi quanto vale quello fatto finora. Se serve, prima scrivigli."
+                : "Oggi è l'ultimo giorno: chiudi con \"Lavoro terminato\" e scrivi quanto vale il lavoro fatto."}
+            </p>
+            {canInterrupt ? (
+              <button type="button" className="ag-btn sm primary" disabled={isBusy} onClick={onInterrupt}>
+                Interrompi il lavoro
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
         {extraDayPending ? (
           <div className="ag-sec" data-testid="extra-day-pending">
             <h3>Giorno in più</h3>
@@ -343,9 +367,16 @@ export function AppointmentPanel({
                 Lavoro terminato
               </button>
             )}
-            <button type="button" className="ag-btn danger" disabled={isBusy} onClick={onCancel}>
-              {booking.recurring && !booking.recurring.stoppedAt ? "Salta questa volta" : "Annulla"}
-            </button>
+            {canInterrupt && !interruptAsked ? (
+              <button type="button" className="ag-btn" disabled={isBusy} onClick={onInterrupt}>
+                Interrompi il lavoro
+              </button>
+            ) : null}
+            {canCancel ? (
+              <button type="button" className="ag-btn danger" disabled={isBusy} onClick={onCancel}>
+                {booking.recurring && !booking.recurring.stoppedAt ? "Salta questa volta" : "Annulla"}
+              </button>
+            ) : null}
           </div>
         ) : null}
       </aside>

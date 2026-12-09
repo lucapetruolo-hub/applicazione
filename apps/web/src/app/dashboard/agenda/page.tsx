@@ -384,6 +384,8 @@ function DashboardAgendaContent() {
   const [offlineSavedAt, setOfflineSavedAt] = useState<string | null>(null);
   const [showCalendarLink, setShowCalendarLink] = useState(false);
   const [completingBooking, setCompletingBooking] = useState<ProfessionalBooking | null>(null);
+  // "Interrompi il lavoro": la stessa finestra della cifra, in modo interruzione.
+  const [interrupting, setInterrupting] = useState(false);
   const [cancelingBooking, setCancelingBooking] = useState<ProfessionalBooking | null>(null);
   const [weekTemplate, setWeekTemplate] = useState<AgendaWeekTemplate | null>(null);
   const [weekTemplateActive, setWeekTemplateActive] = useState(false);
@@ -706,6 +708,7 @@ function DashboardAgendaContent() {
     const result = await apiClient.completeBooking(token, completingBooking.id, input);
     patchBooking(completingBooking.id, { status: "COMPLETED", finalAmountEurCents: result.finalAmountEurCents });
     setCompletingBooking(null);
+    setInterrupting(false);
     setSelectedBooking(null);
     personalLinkNudgeAfterJob(myProfileId);
   }
@@ -2540,6 +2543,10 @@ function DashboardAgendaContent() {
           onCancel={() => setCancelingBooking(selectedBooking)}
           onOnTheWay={() => handleOnTheWay(selectedBooking)}
           onExtraDay={() => handleExtraDay(selectedBooking)}
+          onInterrupt={() => {
+            setInterrupting(true);
+            setCompletingBooking(selectedBooking);
+          }}
           onSaveNote={handleSaveBookingNote}
           onSaveMeetingLink={handleSaveMeetingLink}
           onOpenMessages={selectedBooking.guidedRequestId && myProfileId ? () => setShowBookingTimeline(true) : undefined}
@@ -2562,7 +2569,12 @@ function DashboardAgendaContent() {
           onDayDone={async () => {
             await apiClient.markBookingDayDone(token, completingBooking.id);
           }}
-          onClose={() => setCompletingBooking(null)}
+          interrupt={interrupting}
+          interruptRequestNote={completingBooking.interruptRequestNote}
+          onClose={() => {
+            setCompletingBooking(null);
+            setInterrupting(false);
+          }}
           onComplete={handleComplete}
           uploadPhoto={(file) => apiClient.uploadBookingCompletionPhoto(token, file).then((r) => r.imageUrl)}
         />

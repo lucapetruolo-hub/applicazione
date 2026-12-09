@@ -210,6 +210,25 @@ export function BookingSection({
     }
   }
 
+  // Chiedere di interrompere un lavoro su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+  const [interruptOpen, setInterruptOpen] = useState(false);
+  const [interruptNote, setInterruptNote] = useState("");
+  const [interruptBusy, setInterruptBusy] = useState(false);
+  const [interruptError, setInterruptError] = useState<string | null>(null);
+  async function sendInterruptRequest() {
+    setInterruptError(null);
+    setInterruptBusy(true);
+    try {
+      await apiClient.requestBookingInterrupt(token, booking.id, interruptNote.trim() || undefined);
+      setInterruptOpen(false);
+      onChanged();
+    } catch (err) {
+      setInterruptError(err instanceof Error ? err.message : "Non è andata, riprova.");
+    } finally {
+      setInterruptBusy(false);
+    }
+  }
+
   const moment = useAppointmentMoment(booking);
   const live = booking.status === "CONFIRMED" || booking.status === "PENDING";
   const proGone = booking.professionalAccountDeleted;
@@ -303,12 +322,63 @@ export function BookingSection({
               Potrai confermare che è finito l&apos;ultimo giorno.
             </Text>
           </YStack>
+          {booking.interruptRequestedAt ? (
+            <Text fontSize={16} color={brand.grafite} data-testid="client-interrupt-pending" role="status">
+              Hai chiesto di interrompere il lavoro: aspettiamo la risposta del professionista. Se è d&apos;accordo, scrive quanto vale il lavoro fatto finora.
+            </Text>
+          ) : interruptOpen ? (
+            <YStack gap="2" data-testid="client-interrupt-form">
+              <Text fontSize={16} fontWeight="700" color={brand.grafite}>
+                Vuoi interrompere il lavoro?
+              </Text>
+              <Text fontSize={13} color={brand.grafite70}>
+                Lo chiediamo al professionista: se è d&apos;accordo, chiude il lavoro e scrive quanto vale quello fatto finora. Se l&apos;importo non ti torna, potrai segnalarlo.
+              </Text>
+              <textarea
+                value={interruptNote}
+                onChange={(e) => setInterruptNote(e.target.value.slice(0, 500))}
+                placeholder="Perché? (facoltativo)"
+                aria-label="Perché vuoi interrompere il lavoro"
+                style={{ width: "100%", boxSizing: "border-box", minHeight: 64, padding: 10, borderRadius: 10, border: `1px solid ${brand.bordoCampo}`, fontSize: 16, fontFamily: "inherit", color: brand.grafite, background: "#fff" }}
+              />
+              {interruptError ? (
+                <div role="alert">
+                  <Text fontSize={16} color={brand.urgenza}>
+                    {interruptError}
+                  </Text>
+                </div>
+              ) : null}
+              <XStack gap="2" flexWrap="wrap">
+                <CardButton flex="xs:1" fill="#0E7F7A" onPress={() => void sendInterruptRequest()} disabled={interruptBusy}>
+                  {interruptBusy ? "Invio..." : "Chiedi di interrompere"}
+                </CardButton>
+                <CardButton flex="xs:1" onPress={() => setInterruptOpen(false)} disabled={interruptBusy}>
+                  Non ora
+                </CardButton>
+              </XStack>
+            </YStack>
+          ) : null}
           {onReportProblem ? (
             <XStack gap="2" flexWrap="wrap">
               <CardButton flex="xs:1" onPress={onReportProblem}>
                 C&apos;è un problema
               </CardButton>
             </XStack>
+          ) : null}
+          {!booking.interruptRequestedAt && !interruptOpen ? (
+            <Text
+              fontSize={16}
+              fontWeight="600"
+              color={brand.cianografiaScuro}
+              textDecorationLine="underline"
+              cursor="pointer"
+              role="button"
+              alignSelf="flex-start"
+              onPress={() => setInterruptOpen(true)}
+              data-testid="client-interrupt-open"
+            >
+              Vuoi interrompere il lavoro?
+            </Text>
           ) : null}
         </YStack>
       ) : null}
