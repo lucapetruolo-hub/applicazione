@@ -66,6 +66,10 @@ abusi"): dopo il rapporto della Security Review profonda
    l'indirizzo di casa salvato nell'account (la Privacy lo prometteva già).
 9. Bacheca "Lavori cercati" (miglioria, "1si" di Luca): titolo e riassunto
    scritti dall'IA passano anche da `chatContactKind` (`boardTextIsClean`).
+10. Vecchia lista d'attesa "avvisami quando apre" (Luca "si"): nessuna pagina
+    la raccoglieva più, restava aperto `POST /waitlist` senza account. Tolto
+    (modulo, schema e metodo del client); la tabella e la vista in Admin
+    restano finché non c'è una migrazione a parte.
 
 **Verifica**: prove di shared (371) e dell'API verdi, nuove prove per
 `media-owner` e per la scadenza dei contatti, `node

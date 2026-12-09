@@ -3321,13 +3321,6 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
         body: JSON.stringify(input),
       }),
 
-    /** `website`: honeypot anti-spam, va sempre passato vuoto da un form reale (Fase 6). */
-    waitlistSignup: (email: string, website = "") =>
-      request<{ ok: true }>("/waitlist", {
-        method: "POST",
-        body: JSON.stringify({ email, website }),
-      }),
-
     /** Form "Contatti" del footer (richiesta esplicita dell'utente). `website`: honeypot anti-spam. */
     sendContactMessage: (input: ContactMessageInput) =>
       request<{ ok: true }>("/contact", {
