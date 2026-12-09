@@ -428,6 +428,8 @@ export type ProfessionalBooking = {
   /** Il cliente chiede di interrompere il lavoro su più giorni, con una riga facoltativa (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
   interruptRequestedAt?: string | null;
   interruptRequestNote?: string | null;
+  /** Chiuso con "Interrompi il lavoro": si mostra "Interrotto" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
+  interruptedAt?: string | null;
   /**
    * Conferma del cliente che il lavoro è davvero terminato dal suo lato
    * (richiesta esplicita dell'utente: "servono i completed da entrambi") —

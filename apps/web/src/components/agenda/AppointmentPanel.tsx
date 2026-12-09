@@ -109,7 +109,8 @@ export function AppointmentPanel({
   // "Lavoro terminato" dal giorno del lavoro in poi (T11, docs/CHANGELOG.md §311).
   const startsLater = new Date(booking.scheduledAt).toISOString().slice(0, 10) > wallClockToday().toISOString().slice(0, 10);
   const isToday = jobOccurrenceOn(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10), booking.skippedDays) !== null;
-  const pill = STATUS_PILL[booking.status];
+  // Chiuso con "Interrompi il lavoro" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+  const pill = booking.status === "COMPLETED" && booking.interruptedAt ? { ...STATUS_PILL.COMPLETED, label: "Interrotto" } : STATUS_PILL[booking.status];
   const payment = agendaPayment(booking);
   const kindLabel = [online ? "Online" : booking.serviceMode === "HOME" ? "A domicilio" : null, booking.categoryLabel].filter(Boolean).join(" · ");
 

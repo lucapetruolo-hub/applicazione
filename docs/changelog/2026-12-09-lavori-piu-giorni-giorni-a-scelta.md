@@ -32,7 +32,11 @@ professionista dopo 24 ore senza risposta alla richiesta di interrompere.
   in più". Oltre 30 giorni: "manda un nuovo preventivo dalla richiesta".
 - **"Interrotto".** Il cliente vede "Interrotto" al posto di "Terminato" sulla
   pillola e nell'elenco; il riquadro per confermare dice "Lavoro interrotto" con
-  "Conferma".
+  "Conferma". Poi (Luca, "solo la 2 sì") anche il professionista legge
+  "Interrotto" in Richieste (pillola, elenco, ricerca) e in Agenda (riquadro,
+  elenco, ricerca), con `ProfessionalBooking.interruptedAt`.
+- Proposte non scelte da Luca: togliere da soli i giorni di agenda chiusa dal
+  preventivo, "Giorno libero" in agenda dentro il lavoro.
 - **Promemoria dopo 24 ore.** Se il professionista non risponde alla richiesta
   di interrompere, un promemoria (stesso tipo `JOB_INTERRUPT_REQUESTED` con
   `reminder: true`, campanella ed email, mai WhatsApp), uno solo
@@ -40,8 +44,8 @@ professionista dopo 24 ore senza risposta alla richiesta di interrompere.
 
 ## Non fatto
 
-- Giorni di chiusura dell'agenda tolti da soli dal preventivo: il professionista
-  li toglie a mano con le pillole.
+- Giorni di chiusura dell'agenda tolti da soli dal preventivo (NO di Luca): il
+  professionista li toglie a mano con le pillole.
 - I lavori di più giorni non occupano ancora l'agenda: arriva con B4-bis.
 
 ## Verifica

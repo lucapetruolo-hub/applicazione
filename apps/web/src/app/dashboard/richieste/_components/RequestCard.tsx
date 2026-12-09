@@ -83,7 +83,7 @@ import { JobPaymentStatus } from "@/components/JobPaymentStatus";
 import { BankDisputeNotePanel } from "@/components/BankDisputeNotePanel";
 import { CancelBookingModal } from "@/components/CancelBookingModal";
 import { professionalNews } from "@/lib/requestNewsLabel";
-import { closedStageLabel, describeClosedReason, type RequestStage } from "@/lib/requestStage";
+import { closedStageLabel, describeClosedReason, professionalStageLabel, type RequestStage } from "@/lib/requestStage";
 import { UnreadDot } from "@/components/UnreadDot";
 import { useDismissableUnreadCount } from "@/lib/useDismissableUnreadCount";
 import { CardActionsMenu, type CardAction } from "@/components/CardActionsMenu";
@@ -1167,7 +1167,7 @@ export function RequestCard({
             {/* Chi ha annullato, quando e perché, al passaggio del mouse o con un tocco
                 (docs/changelog/2026-11-24-chi-ha-annullato-e-quando.md). */}
             <CanceledInfo info={canceledInfo}>
-              <StagePill stage={stage} label={stage === "chiusa" ? closedStageLabel(lead) : undefined} moreInfo={canceledInfo !== null} />
+              <StagePill stage={stage} label={stage === "chiusa" ? closedStageLabel(lead) : stage === "completata" ? professionalStageLabel(stage, booking) : undefined} moreInfo={canceledInfo !== null} />
             </CanceledInfo>
             <ServiceBadge online={isOnline} />
             {/* Quando serve, scelto dal cliente (§344): "Oggi" è già il badge Urgente. */}

@@ -153,6 +153,22 @@ export const CLIENT_STAGE_LABEL: Record<RequestStage, string> = {
 };
 
 /**
+ * Etichetta lato professionista: "Interrotto" al posto di "Terminato" per un
+ * lavoro chiuso con "Interrompi il lavoro"
+ * (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+ */
+export function professionalStageLabel(stage: RequestStage, booking?: { interruptedAt?: string | null } | null): string {
+  if (stage === "completata" && booking?.interruptedAt) return "Interrotto";
+  return REQUEST_STAGE_STYLE[stage].label;
+}
+
+/** Stato di un lavoro in agenda, con "Interrotto". */
+export function bookingStatusLabel(labels: Record<string, string>, booking: { status: string; interruptedAt?: string | null }): string {
+  if (booking.status === "COMPLETED" && booking.interruptedAt) return "Interrotto";
+  return labels[booking.status] ?? booking.status;
+}
+
+/**
  * Etichetta lato cliente con un caso in più: un lavoro chiuso con
  * "Interrompi il lavoro" dice "Interrotto", non "Terminato"
  * (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).

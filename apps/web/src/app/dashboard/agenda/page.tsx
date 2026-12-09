@@ -71,6 +71,7 @@ import {
 } from "@/lib/calendarDates";
 import { AgendaEventsList } from "./_components/AgendaEventsList";
 import { ExceptionLegend, ExceptionTag, SelectionCheckbox, SlotChip, SlotEditorModal } from "./_components/SlotEditorModal";
+import { bookingStatusLabel } from "@/lib/requestStage";
 import { AGENDA_BOOKING_STATUS_LABEL, AGENDA_EXTERNAL_JOB_STATUS_LABEL, AgendaListItem, BOOKING_STATUS_COLOR, EXTERNAL_JOB_STATUS_COLOR, PENDING_QUOTE_COLOR, SlotDraft, WEEKDAY_FULL_LABELS, formatAgendaTimeRange, slotsOverlap } from "./_components/agendaHelpers";
 import { ItalianDateInput } from "@/components/ItalianDateInput";
 import { PageLoading } from "@/components/PageLoading";
@@ -1509,7 +1510,7 @@ function DashboardAgendaContent() {
         timeLabel: formatAgendaTimeRange(b.scheduledAt, b.scheduledEndAt, b.skippedDays),
         title: clientName,
         subtitle: [b.categoryLabel ?? "Appuntamento", b.recurring ? RECURRING_FREQUENCY_LABELS[b.recurring.frequency] : null].filter(Boolean).join(" · "),
-        statusLabel: AGENDA_BOOKING_STATUS_LABEL[b.status],
+        statusLabel: bookingStatusLabel(AGENDA_BOOKING_STATUS_LABEL, b),
         statusColor: BOOKING_STATUS_COLOR[b.status],
         dashed: false,
         searchText: [
@@ -1523,7 +1524,7 @@ function DashboardAgendaContent() {
           b.description,
           b.professionalNote,
           b.cancellationNote,
-          AGENDA_BOOKING_STATUS_LABEL[b.status],
+          bookingStatusLabel(AGENDA_BOOKING_STATUS_LABEL, b),
           b.recurring ? `ricorrente ${RECURRING_FREQUENCY_LABELS[b.recurring.frequency]}` : null,
           ...b.items.map((i) => i.name),
           ...b.finalItems.map((i) => i.name),
@@ -1704,7 +1705,7 @@ function DashboardAgendaContent() {
               title: b.clientAccountDeleted ? "Account eliminato" : ([b.recipientName, b.recipientSurname].filter(Boolean).join(" ") || b.clientName || "Cliente"),
               detail: [day.dayOf, b.categoryLabel, b.serviceMode === "ONLINE" ? "online" : b.city].filter(Boolean).join(" · "),
               kind: bookingKind(b),
-              label: AGENDA_BOOKING_STATUS_LABEL[b.status],
+              label: bookingStatusLabel(AGENDA_BOOKING_STATUS_LABEL, b),
               // Indirizzo solo a lavoro confermato (CLAUDE.md §5 punto 9): "so dove devo andare" già dal riquadro in basso.
               place:
                 b.status === "CONFIRMED" && b.serviceMode !== "ONLINE"
