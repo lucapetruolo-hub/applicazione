@@ -2645,6 +2645,9 @@ export class ProfessionalsService {
         // professionista stesso — richiesta esplicita dell'utente.
         meetingLink: booking.meetingLink,
         onTheWayAt: booking.onTheWayAt?.toISOString() ?? null,
+        // Il cliente chiede di interrompere un lavoro su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+        interruptRequestedAt: booking.interruptRequestedAt?.toISOString() ?? null,
+        interruptRequestNote: booking.interruptRequestNote,
         clientConfirmedCompletedAt: booking.clientConfirmedCompletedAt?.toISOString() ?? null,
         earlyCompletionAskedAt: booking.earlyCompletionAskedAt?.toISOString() ?? null,
         professionalCompletionPhotoUrls: booking.professionalCompletionPhotoUrls,

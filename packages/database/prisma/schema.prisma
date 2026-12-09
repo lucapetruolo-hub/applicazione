@@ -1486,6 +1486,13 @@ model Booking {
   // (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md): il cliente
   // sa che si continua domani, un avviso solo al giorno.
   dayDoneAt                 DateTime?
+  // Lavoro su più giorni interrotto a metà
+  // (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md): il cliente
+  // chiede di fermarsi (con una riga facoltativa), il professionista chiude
+  // con "Interrompi il lavoro" scrivendo quanto vale il lavoro fatto.
+  interruptRequestedAt      DateTime?
+  interruptRequestNote      String?
+  interruptedAt             DateTime?
   // Cosa ha letto il cliente su annullare e acconto accettando il preventivo
   // (docs/changelog/2026-11-13-annullare-pagina-aperta.md): frasi, cifre, ora
   // di lettura e di accettazione (tipo AcceptedTerms di packages/shared).

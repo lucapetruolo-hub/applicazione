@@ -303,6 +303,9 @@ export type ClientBooking = {
   refundRequested: boolean;
   /** Quando il professionista ha premuto "Sto arrivando" (docs/CHANGELOG.md §346), null se non ancora. */
   onTheWayAt: string | null;
+  /** Ha chiesto di interrompere il lavoro su più giorni / il professionista l'ha interrotto (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
+  interruptRequestedAt?: string | null;
+  interruptedAt?: string | null;
   /** Preavviso per annullare valido per questo lavoro, in ore: 24, 48 o 72 (docs/CHANGELOG.md §347). */
   cancellationNoticeHours: number;
   /** Annullando dentro il preavviso l'acconto online resta al professionista (docs/CHANGELOG.md §348). */
@@ -2544,6 +2547,14 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       request<{ bookingId: string; dayDoneAt: string; nextDay: string; nextTime: string }>(`/bookings/${bookingId}/day-done`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
+      }),
+
+    /** Il cliente chiede di interrompere un lavoro su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
+    requestBookingInterrupt: (token: string, bookingId: string, note?: string) =>
+      request<{ bookingId: string; interruptRequestedAt: string }>(`/bookings/${bookingId}/interrupt-request`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(note ? { note } : {}),
       }),
 
     /** "Serve un giorno in più" dall'ultimo giorno del lavoro: il cliente accetta o rifiuta (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
