@@ -2966,9 +2966,20 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       return request<GeneralRequestAvailability>(`/general-requests/availability?${params.toString()}`, { cache: "no-store" });
     },
     /** A quanti professionisti arriverebbe la richiesta, senza e con "Urgente" (docs/CHANGELOG.md §344). */
-    guidedRequestReach: (input: { categorySlugs: string[]; city?: string; serviceMode?: string; professionalProfileId?: string }) => {
+    guidedRequestReach: (input: {
+      categorySlugs: string[];
+      city?: string;
+      serviceMode?: string;
+      professionalProfileId?: string;
+      /** Punto dell'indirizzo scelto, arrotondato a ~100 m: conta da lì e non dal centro del comune. */
+      point?: { lat: number; lon: number } | null;
+    }) => {
       const params = new URLSearchParams({ categoria: input.categorySlugs.join(",") });
       if (input.city?.trim()) params.set("citta", input.city.trim());
+      if (input.point && input.city?.trim()) {
+        params.set("lat", input.point.lat.toFixed(3));
+        params.set("lon", input.point.lon.toFixed(3));
+      }
       if (input.serviceMode) params.set("modalita", input.serviceMode);
       if (input.professionalProfileId) params.set("professionista", input.professionalProfileId);
       return request<GuidedRequestReach>(`/guided-requests/reach?${params.toString()}`, { cache: "no-store" });

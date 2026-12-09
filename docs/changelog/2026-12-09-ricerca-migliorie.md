@@ -62,3 +62,17 @@ Roma" con il luogo "Ostia", la mappa parte da Ostia e non dal centro di Roma.
 quartiere, da `place_lookups`) solo quando lo conosce; le pagine `/cerca` e
 `/cerca/[categoria]` lo passano alla mappa con `mapStartCenter`, altrimenti
 resta il centro del comune.
+
+## "Arriva a N" dall'indirizzo
+
+Richiesta di Luca (9/12, "si" alla miglioria facoltativa): il numero "Arriva a
+N professionisti" nel riepilogo della richiesta ora conta dall'indirizzo scelto
+dai suggerimenti, come lo smistamento, e non più dal centro del comune. Il
+modulo manda a `GET /guided-requests/reach` `lat`/`lon` dell'indirizzo
+arrotondati a 3 decimali (~100 m), solo a domicilio; l'API li usa solo per
+contare, non li salva, li accetta solo dentro l'Italia larga
+(`parseReachPoint`) e oltre 30 km dal comune vale il centro
+(`requestMatchPoint`). Nessuna chiamata in più a Google: il punto arriva dal
+suggerimento già scelto. Indirizzo scritto a mano o preso dall'account: si
+conta dal centro, come prima. Banco: il conteggio da Ostia è uguale allo
+smistamento da Ostia e diverso da quello dal centro.

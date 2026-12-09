@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { findComuneByName } from "@professionisti/shared";
 import { ProfessionalsService } from "./professionals.service";
 import { GuidedRequestsService } from "../guided-requests/guided-requests.service";
+import { parseReachPoint } from "../guided-requests/guided-requests.controller";
 
 /**
  * Banco di prova della ricerca per città
@@ -125,6 +126,27 @@ describe("banco della ricerca per città: chi lavora qui", () => {
     expect(richiesta).toContain("fiumicino-15");
     expect(richiesta).not.toContain("roma-5");
     expect(richiesta).not.toContain("velletri-35");
+  });
+
+  it("\"Arriva a N\" conta dall'indirizzo scelto, come lo smistamento", async () => {
+    const ostia = { lat: 41.7317, lon: 12.2786 };
+    const prisma = {
+      category: { findMany: vi.fn().mockResolvedValue([{ id: "cat" }]) },
+      professionalProfile: { findMany: vi.fn().mockResolvedValue(profiles) },
+    };
+    const service = new GuidedRequestsService(prisma as never, {} as never, {} as never, {} as never, {} as never);
+    const daOstia = await service.reach({ categorySlugs: ["idraulico"], city: "Roma", point: parseReachPoint("41.732", "12.279") });
+    expect(daOstia.standard).toBe((await richiestaA("Roma", false, ostia)).length);
+    const dalCentro = await service.reach({ categorySlugs: ["idraulico"], city: "Roma" });
+    expect(dalCentro.standard).toBe((await richiestaA("Roma")).length);
+    expect(daOstia.standard).not.toBe(dalCentro.standard);
+  });
+
+  it("i numeri fuori dall'Italia o non numeri non valgono come punto", () => {
+    expect(parseReachPoint("41.732", "12.279")).toEqual({ matchLatitude: 41.732, matchLongitude: 12.279 });
+    expect(parseReachPoint("51.5", "-0.1")).toBeNull();
+    expect(parseReachPoint("abc", "12")).toBeNull();
+    expect(parseReachPoint(undefined, "12")).toBeNull();
   });
 
   it("un punto assurdamente lontano dal comune non conta: si misura dal centro", async () => {
