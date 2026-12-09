@@ -19,6 +19,7 @@ import {
   statementNetEurCents,
   STATEMENT_NET_NOTE,
   statementOnlineNote,
+  statementOnlineTileNote,
   statementPayoutLines,
   type CourtesyCopyView,
   type CourtesyYearRow,
@@ -73,7 +74,7 @@ export function invoicePdfModel(invoice: PlatformInvoiceView): PdfDocumentModel 
   for (const line of invoice.lines) {
     if (line.group && line.group !== group) tableRows.push({ group: line.group });
     group = line.group ?? null;
-    tableRows.push({ cells: [line.description, `${invoice.vatRatePercent}%`, eur(line.taxableEurCents)], details: [line.detail ?? null, null, null] });
+    tableRows.push({ cells: [line.description, eur(line.taxableEurCents)], details: [line.detail ?? null, null] });
   }
 
   const blocks: PdfBlock[] = [
@@ -98,10 +99,12 @@ export function invoicePdfModel(invoice: PlatformInvoiceView): PdfDocumentModel 
     {
       type: "table",
       columns: [
-        { label: "Descrizione", width: 64 },
-        // "Aliquota IVA": "IVA 22%" accanto a ogni riga sembrava da applicare (docs/changelog/2026-12-02-documenti-quadratura.md).
-        { label: "Aliquota IVA", width: 14, align: "right" },
-        { label: "Importo", width: 22, align: "right" },
+        // Niente colonna dell'aliquota: è una sola (22%) e sta già nei totali
+        // ("IVA 22% su ..."); ripetuta su ogni riga sembrava da aggiungere.
+        // Nell'XML per lo SdI resta riga per riga (decisione di Luca del
+        // 09/12/2026, docs/changelog/2026-12-09-pdf-accessibili.md).
+        { label: "Descrizione", width: 74 },
+        { label: "Importo", width: 26, align: "right" },
       ],
       rows: tableRows,
       keepWithNext: 90,
@@ -179,7 +182,7 @@ export function statementPdfModel(statement: MonthlyStatement, who: string | nul
       // professionista (docs/changelog/2026-12-01-estratto-chiaro.md).
       tiles: [
         { label: "In tutto incassi", value: eur(statementNetEurCents(statement)), strong: true, note: STATEMENT_NET_NOTE },
-        { label: "Pagato online", value: eur(statement.totals.onlineEurCents) },
+        { label: "Pagato online", value: eur(statement.totals.onlineEurCents), note: statementOnlineTileNote(statement) ?? undefined },
         { label: "Pagato diretto", value: eur(statement.totals.directEurCents) },
         { label: "Trattenute (con IVA)", value: eur(statement.totals.feesEurCents) },
       ],
