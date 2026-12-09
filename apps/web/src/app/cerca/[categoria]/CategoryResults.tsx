@@ -19,6 +19,7 @@ import {
   PROVINCE_NAMES,
   provinceOfCity,
 } from "@professionisti/shared";
+import { placeParam } from "@/lib/searchPlace";
 import { apiClient } from "@/lib/apiClient";
 import { SITE_INDEXABLE } from "@/lib/siteIndexing";
 import { shouldCountVisit } from "@/lib/serverCounting";
@@ -190,7 +191,8 @@ export async function CategoryResults({
   // già al primo render, non caricato via client-side fetch (CLAUDE.md §5.4).
   // Una pagina da 20 schede con filtri e ordine dell'API
   // (docs/changelog/2026-11-16-pagine-da-20.md).
-  const search = { category: category.slug, city, remote: isOnline };
+  const place = placeParam(searchParams.luogo);
+  const search = { category: category.slug, city, place, remote: isOnline };
   const filters = filtersFrom(searchParams, subTag);
   const pageNumber = parseResultsPage(param(searchParams, "pagina"));
   let page: ProfessionalSearchPage = emptyResultsPage();
@@ -240,7 +242,7 @@ export async function CategoryResults({
   // la lista cambia solo con "Cerca in quest'area"
   // (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md). Li chiede il
   // browser quando apre la mappa; senza città la ricerca è già quella.
-  const mapPool: MapPoolQuery | undefined = city ? { category: category.slug, remote: isOnline, city } : undefined;
+  const mapPool: MapPoolQuery | undefined = city ? { category: category.slug, remote: isOnline, city, place } : undefined;
 
   // Percorso per Google (Home › Idraulico › Latina), senza riquadro visibile:
   // il titolo sopra i risultati era stato tolto (docs/CHANGELOG.md §271, §295).

@@ -28,7 +28,7 @@ const casi: [scritto: string, nome: string, provincia: string][] = [
   ["Paternò", "Paternò", "CT"],
   ["Paterno CT", "Paternò", "CT"],
   ["Montecatini Terme", "Montecatini-Terme", "PT"],
-  ["Sant Antioco", "Sant'Antioco", "CI"],
+  ["Sant Antioco", "Sant'Antioco", "SU"],
   ["Ne", "Ne", "GE"],
 ];
 
@@ -52,4 +52,11 @@ test("gli omonimi hanno ognuno la sua pagina", () => {
   assert.equal(findComuneBySlug("castro-le")?.province, "LE");
   assert.equal(comuneSlug("Forli"), "forli");
   assert.equal(comuneSlug("Reggio Calabria"), "reggio-di-calabria");
+});
+
+test("in Sardegna le sigle sono quelle di oggi", () => {
+  assert.equal(findComuneByName("Olbia")?.province, "SS");
+  assert.equal(findComuneByName("Carbonia")?.province, "SU");
+  assert.equal(findComuneByName("Tortolì")?.province, "NU");
+  assert.equal(findComuneByName("Olbia SS")?.name, "Olbia");
 });
