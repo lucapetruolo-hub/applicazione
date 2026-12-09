@@ -1470,6 +1470,8 @@ export class GuidedRequestsService {
     city?: string;
     serviceMode?: string;
     excludeProfileId?: string;
+    /** Indirizzo scelto nel modulo: si conta da lì come farà lo smistamento (docs/changelog/2026-12-09-ricerca-migliorie.md). */
+    point?: { matchLatitude: number; matchLongitude: number } | null;
   }): Promise<GuidedRequestReach> {
     const categories = input.categorySlugs.length
       ? await this.prisma.category.findMany({ where: { slug: { in: input.categorySlugs.slice(0, 5) } }, select: { id: true } })
@@ -1480,7 +1482,7 @@ export class GuidedRequestsService {
       const chosen = await this.prisma.professionalProfile.findUnique({ where: { id: input.excludeProfileId }, select: { city: true } });
       zone = chosen?.city ?? "";
     }
-    const opts = { excludeProfileId: input.excludeProfileId, remoteOnly: input.serviceMode === "ONLINE" };
+    const opts = { excludeProfileId: input.excludeProfileId, remoteOnly: input.serviceMode === "ONLINE", point: input.point ?? null };
     // Più categorie: professionisti diversi, chi ne fa due conta una volta.
     const count = async (isUrgent: boolean) => {
       const ids = new Set<string>();
