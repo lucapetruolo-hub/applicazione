@@ -88,9 +88,14 @@ export class GuidedRequestsController {
     @Query("citta") citta?: string,
     @Query("modalita") modalita?: string,
     @Query("professionista") professionista?: string,
+    @Query("lat") lat?: string,
+    @Query("lon") lon?: string,
   ) {
     const categorySlugs = (categoria ?? "").split(",").map((slug) => slug.trim()).filter(Boolean);
-    return this.guidedRequestsService.reach({ categorySlugs, city: citta, serviceMode: modalita, excludeProfileId: professionista });
+    // Punto dell'indirizzo scelto dai suggerimenti: serve solo a contare, non
+    // si salva; lontano più di 30 km dal comune vale il centro del comune.
+    const point = parseReachPoint(lat, lon);
+    return this.guidedRequestsService.reach({ categorySlugs, city: citta, serviceMode: modalita, excludeProfileId: professionista, point });
   }
 
   // Autenticato, ma comunque limitato (Fase 6): ogni richiesta fa fan-out di
@@ -387,4 +392,13 @@ export class GuidedRequestsController {
   ) {
     return this.timelineService.addUpdate(req.user.userId, id, body.professionalProfileId, body.message, body.mediaUrls);
   }
+}
+
+/** "lat"/"lon" del conteggio "Arriva a N": numeri dentro l'Italia larga, altrimenti niente. */
+export function parseReachPoint(lat?: string, lon?: string): { matchLatitude: number; matchLongitude: number } | null {
+  const latitude = Number(lat);
+  const longitude = Number(lon);
+  if (!lat || !lon || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (latitude < 35 || latitude > 48 || longitude < 6 || longitude > 19) return null;
+  return { matchLatitude: latitude, matchLongitude: longitude };
 }

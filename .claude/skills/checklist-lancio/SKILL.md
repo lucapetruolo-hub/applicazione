@@ -60,12 +60,14 @@ produzione):
    05/11/2026** (docs/changelog/2026-11-05-render-francoforte.md): il
    database gratuito è scaduto quel giorno e Luca ha spostato tutto a
    Francoforte, a pagamento (punto 4ter). Il nuovo database
-   `professionisti-db-eu` (Basic-256mb) non scade. È partito vuoto: account
+   `professionisti-db-eu` è partito vuoto: account
    di prova e accesso admin vanno rifatti (bootstrap e verifica in due
-   passaggi).
+   passaggi). Dal 16/11 il database è sul piano **Free** (decisione di Luca):
+   scade ogni 30 giorni, rifatto il 09/12/2026, prossima scadenza 08/01/2027
+   (docs/ops/protezione-account.md). Prima del lancio: Basic (punto 28).
 4ter. ~~**Spostare API e database a Francoforte**~~ **Fatto il 05/11/2026**:
    API `professionisti-api-eu` (Starter, `https://professionisti-api-eu.onrender.com`)
-   e Postgres Basic-256mb a Frankfurt, `NEXT_PUBLIC_API_URL` e Function
+   e Postgres a Frankfurt, `NEXT_PUBLIC_API_URL` e Function
    Region `fra1` su Vercel, webhook Stripe di prova e Didit di prova
    spostati, `API_HEALTH_URL` di GitHub aggiornata, `render.yaml`
    aggiornato. Da finire: sospendere il vecchio `professionisti-api`

@@ -17,6 +17,7 @@ import {
   platformInvoiceTechnicalNotes,
   statementFeeInvoiceNote,
   statementNetEurCents,
+  STATEMENT_NET_NOTE,
   statementOnlineNote,
   statementPayoutLines,
   type CourtesyCopyView,
@@ -50,7 +51,8 @@ export function invoicePdfModel(invoice: PlatformInvoiceView): PdfDocumentModel 
   const month = invoice.periodMonth ? accountingMonthLabel(invoice.periodMonth) : null;
   // "7% + IVA" come nel resto del sito, non la percentuale con l'IVA dentro (8,5%), che non si ritrova da nessuna parte
   // (docs/changelog/2026-12-01-estratto-chiaro.md).
-  const percent = jobFees && !invoice.creditNote && invoice.onlinePaidEurCents ? (invoice.taxableEurCents / invoice.onlinePaidEurCents) * 100 : null;
+  // Solo sulle trattenute dei pagamenti online, mai sulle restituite (docs/changelog/2026-12-02-documenti-quadratura.md).
+  const percent = jobFees && !invoice.creditNote && invoice.onlinePaidEurCents ? (invoice.feePercent ?? null) : null;
   const hasRecipientCode = invoice.recipient.lines.some((line) => line.startsWith("Codice destinatario") || line.startsWith("PEC"));
 
   const sentence = invoice.creditNote
@@ -97,10 +99,12 @@ export function invoicePdfModel(invoice: PlatformInvoiceView): PdfDocumentModel 
       type: "table",
       columns: [
         { label: "Descrizione", width: 64 },
-        { label: "IVA", width: 12, align: "right" },
-        { label: "Importo", width: 24, align: "right" },
+        // "Aliquota IVA": "IVA 22%" accanto a ogni riga sembrava da applicare (docs/changelog/2026-12-02-documenti-quadratura.md).
+        { label: "Aliquota IVA", width: 14, align: "right" },
+        { label: "Importo", width: 22, align: "right" },
       ],
       rows: tableRows,
+      keepWithNext: 90,
     },
     {
       type: "totals",
@@ -174,7 +178,7 @@ export function statementPdfModel(statement: MonthlyStatement, who: string | nul
       // Gli stessi nomi in alto e nella tabella, e per primo quanto resta al
       // professionista (docs/changelog/2026-12-01-estratto-chiaro.md).
       tiles: [
-        { label: "In tutto incassi", value: eur(statementNetEurCents(statement)), strong: true },
+        { label: "In tutto incassi", value: eur(statementNetEurCents(statement)), strong: true, note: STATEMENT_NET_NOTE },
         { label: "Pagato online", value: eur(statement.totals.onlineEurCents) },
         { label: "Pagato diretto", value: eur(statement.totals.directEurCents) },
         { label: "Trattenute (con IVA)", value: eur(statement.totals.feesEurCents) },

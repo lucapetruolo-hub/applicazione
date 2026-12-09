@@ -302,6 +302,9 @@ export type ClientBooking = {
   refundRequested: boolean;
   /** Quando il professionista ha premuto "Sto arrivando" (docs/CHANGELOG.md §346), null se non ancora. */
   onTheWayAt: string | null;
+  /** Ha chiesto di interrompere il lavoro su più giorni / il professionista l'ha interrotto (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
+  interruptRequestedAt?: string | null;
+  interruptedAt?: string | null;
   /** Preavviso per annullare valido per questo lavoro, in ore: 24, 48 o 72 (docs/CHANGELOG.md §347). */
   cancellationNoticeHours: number;
   /** Annullando dentro il preavviso l'acconto online resta al professionista (docs/CHANGELOG.md §348). */
@@ -657,6 +660,8 @@ export type AdminAuditLogPage = {
 export type AdminSearchResult = {
   users: AdminUserRow[];
   reports: { id: string; reason: string; targetType: AdminReportRow["targetType"]; status: AdminReportRow["status"]; createdAt: string }[];
+  /** Lavori trovati col codice L-XXXXXX (docs/changelog/2026-12-02-documenti-quadratura.md). */
+  jobs?: { bookingId: string; code: string; category: string | null; client: string | null; professional: string; scheduledAt: string }[];
 };
 
 export type AdminTrends = {
@@ -1336,6 +1341,8 @@ export async function retryOnNetworkError<T>(action: () => Promise<T>, delayMs =
 export type ProfessionalSearchQuery = {
   category?: string;
   city?: string;
+  /** Quartiere o frazione scritti nel campo città: si misura da lì (docs/changelog/2026-12-09-ricerca-migliorie.md). */
+  place?: string;
   q?: string;
   remote?: boolean;
   service?: string;
@@ -1359,6 +1366,7 @@ function searchQueryParams(params: ProfessionalSearchQuery): URLSearchParams {
   if (params.problem && params.problemService) query.set("prestazione", params.problemService);
   if (params.category) query.set("category", params.category);
   if (params.city) query.set("city", params.city);
+  if (params.city && params.place) query.set("luogo", params.place);
   if (params.q) query.set("q", params.q);
   // Nome di una prestazione, dalle voci di "Quanto costa in media" (docs/CHANGELOG.md §398).
   if (params.service) query.set("service", params.service);
@@ -2545,6 +2553,14 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
         headers: { Authorization: `Bearer ${token}` },
       }),
 
+    /** Il cliente chiede di interrompere un lavoro su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
+    requestBookingInterrupt: (token: string, bookingId: string, note?: string) =>
+      request<{ bookingId: string; interruptRequestedAt: string }>(`/bookings/${bookingId}/interrupt-request`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(note ? { note } : {}),
+      }),
+
     /** "Serve un giorno in più" dall'ultimo giorno del lavoro: il cliente accetta o rifiuta (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
     proposeExtraDay: (token: string, bookingId: string) =>
       request<{ bookingId: string; end: string }>(`/quotes/bookings/${bookingId}/extra-day`, {
@@ -2949,9 +2965,20 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       return request<GeneralRequestAvailability>(`/general-requests/availability?${params.toString()}`, { cache: "no-store" });
     },
     /** A quanti professionisti arriverebbe la richiesta, senza e con "Urgente" (docs/CHANGELOG.md §344). */
-    guidedRequestReach: (input: { categorySlugs: string[]; city?: string; serviceMode?: string; professionalProfileId?: string }) => {
+    guidedRequestReach: (input: {
+      categorySlugs: string[];
+      city?: string;
+      serviceMode?: string;
+      professionalProfileId?: string;
+      /** Punto dell'indirizzo scelto, arrotondato a ~100 m: conta da lì e non dal centro del comune. */
+      point?: { lat: number; lon: number } | null;
+    }) => {
       const params = new URLSearchParams({ categoria: input.categorySlugs.join(",") });
       if (input.city?.trim()) params.set("citta", input.city.trim());
+      if (input.point && input.city?.trim()) {
+        params.set("lat", input.point.lat.toFixed(3));
+        params.set("lon", input.point.lon.toFixed(3));
+      }
       if (input.serviceMode) params.set("modalita", input.serviceMode);
       if (input.professionalProfileId) params.set("professionista", input.professionalProfileId);
       return request<GuidedRequestReach>(`/guided-requests/reach?${params.toString()}`, { cache: "no-store" });

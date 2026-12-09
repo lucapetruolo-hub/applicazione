@@ -52,6 +52,14 @@ describe("GeocodingService (Google Geocoding)", () => {
     });
     const input = { street: "Via Sparano da Bari", houseNumber: "10", postalCode: "70121", city: "Bari" };
 
+    it("indirizzo giusto → anche la sua posizione, per decidere chi riceve la richiesta", async () => {
+      vi.stubEnv("GOOGLE_MAPS_API_KEY", "test-key");
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(result(["street_address"], "Bari")));
+      expect(await new GeocodingService().assertAddressInCity(input)).toEqual({ latitude: 41.1, longitude: 16.8 });
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(result(["street_address"], "Modugno")));
+      expect(await new GeocodingService().locateAddressInCity(input)).toEqual({ check: "wrong-city", point: null });
+    });
+
     it("senza chiave non chiama Google e non blocca", async () => {
       vi.stubEnv("GOOGLE_MAPS_API_KEY", "");
       const fetchMock = vi.fn();
@@ -81,7 +89,7 @@ describe("GeocodingService (Google Geocoding)", () => {
       vi.stubEnv("GOOGLE_MAPS_API_KEY", "test-key");
       vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("timeout")));
       expect(await new GeocodingService().checkAddressInCity(input)).toBe("unavailable");
-      await expect(new GeocodingService().assertAddressInCity(input)).resolves.toBeUndefined();
+      await expect(new GeocodingService().assertAddressInCity(input)).resolves.toBeNull();
     });
   });
 

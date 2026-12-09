@@ -109,6 +109,9 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   // Agenda (§288).
   PROFESSIONAL_ON_THE_WAY: { icon: "🚐", message: "Il professionista sta arrivando." },
   JOB_DAY_DONE: { icon: "🌙", message: "Il professionista ha finito per oggi: si continua domani." },
+  // Lavori su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+  JOB_DATES_UPDATED: { icon: "📅", message: "Il calendario del lavoro è aggiornato." },
+  JOB_INTERRUPT_REQUESTED: { icon: "✋", message: "Il cliente chiede di interrompere il lavoro: se siete d'accordo, premi \"Interrompi il lavoro\" in Agenda." },
   BOOKING_ARRIVAL_TIME: { icon: "🕙", message: "Il professionista ti ha detto verso che ora arriva: guarda l'appuntamento." },
   AGENDA_TOMORROW_SUMMARY: { icon: "📅", message: "Ecco i tuoi lavori di domani." },
   TAX_ID_INVALID: { icon: "⚠️", message: "Non riusciamo a verificare il codice fiscale o la partita IVA: controllali nei dati fiscali." },
@@ -352,6 +355,15 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   // "No, solo per oggi" in un lavoro su più giorni (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
   if (type === "JOB_DAY_DONE" && text(data.nextTime)) {
     return { icon: "🌙", message: `${who ?? "Il professionista"} ha finito per oggi${jobSuffix}: ${data.serviceMode === "ONLINE" ? "si continua" : "torna"} domani alle ${text(data.nextTime)}.` };
+  }
+  // Interrotto a metà, con il motivo (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+  if (type === "JOB_COMPLETED" && data.interrupted === true) {
+    const amount = typeof data.finalAmountEurCents === "number" ? `: lavoro fatto ${formatEur(data.finalAmountEurCents)}` : "";
+    const reason = text(data.changeReason) ? ` Motivo: "${text(data.changeReason)}"` : "";
+    return { icon: "✋", message: `${who ?? "Il professionista"} ha interrotto il lavoro${jobSuffix}${amount}.${reason}` };
+  }
+  if (type === "JOB_INTERRUPT_REQUESTED" && text(data.note)) {
+    return { icon: "✋", message: `${who ?? "Il cliente"} chiede di interrompere il lavoro${jobSuffix}: "${text(data.note)}". Se siete d'accordo, premi "Interrompi il lavoro" in Agenda.` };
   }
   // Lavoro su più giorni finito prima: i giorni dopo non servono più.
   if (type === "JOB_COMPLETED" && text(data.freedDays) && !(typeof data.changeReason === "string" && data.changeReason.trim())) {

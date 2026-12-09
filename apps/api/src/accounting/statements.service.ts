@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable, Logger } from "@nestjs/common";
 import { Prisma, type Invoice, type PrismaClient } from "@professionisti/database";
 import {
+  ONLINE_RELEASE_DAYS,
   INVOICE_SOURCE_LABEL,
   accountingMonthLabel,
   clientDocumentHint,
@@ -124,7 +125,7 @@ function payoutNoteOf(jp: PaymentInfo, summary: JobPaymentSummary | null, disput
     case "FAILED":
       return "Bonifico non riuscito: controlla i dati bancari";
     case "BLOCKED":
-      return `In attesa${yours}: arrivano alla conferma del lavoro`;
+      return `In attesa${yours}: arrivano quando il cliente conferma, o dopo ${ONLINE_RELEASE_DAYS} giorni`;
     default:
       return summary?.releasedAt ? "Sbloccato: nessun bonifico da fare" : "In attesa del pagamento del cliente";
   }

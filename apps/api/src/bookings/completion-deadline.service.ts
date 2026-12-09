@@ -65,6 +65,9 @@ export class CompletionDeadlineService {
         clientConfirmedCompletedAt: null,
         refundRequested: false,
         issue: { is: null },
+        // Un'altra data o un giorno in più in attesa di risposta: il lavoro non è finito
+        // (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+        rescheduleRequestedAt: null,
         OR: [{ scheduledEndAt: { gte: oldest, lt: today } }, { scheduledEndAt: null, scheduledAt: { gte: oldest, lt: today } }],
       },
       select: { id: true, quote: { select: { guidedRequestId: true } }, professionalProfile: { select: { userId: true } } },

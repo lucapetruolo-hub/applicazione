@@ -1053,6 +1053,16 @@ export class QuotesService {
       from: slotPayload(booking.scheduledAt, booking.scheduledEndAt),
       to: slotPayload(scheduledAt, scheduledEndAt),
     });
+    // Chi ha accettato vede già la data nuova sullo schermo: gli arriva solo
+    // l'email con il calendario aggiornato, senza notifica nel sito
+    // (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+    this.notificationsService.emailOnly(byClient ? quote.guidedRequest.clientId : professionalUserId, "JOB_DATES_UPDATED", {
+      guidedRequestId: quote.guidedRequestId,
+      bookingId: booking.id,
+      audience: byClient ? "CLIENT" : "PROFESSIONAL",
+      ...(extraDay ? { extraDay: true } : {}),
+      to: slotPayload(scheduledAt, scheduledEndAt),
+    });
     await this.timelineService.log(
       quote.guidedRequestId,
       professionalProfileId,

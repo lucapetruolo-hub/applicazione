@@ -417,6 +417,9 @@ export type ProfessionalBooking = {
   meetingLink: string | null;
   /** Quando il professionista ha premuto "Sto arrivando" (docs/CHANGELOG.md §288), `null` se non l'ha fatto. Facoltativa solo per un'API non ancora aggiornata. */
   onTheWayAt?: string | null;
+  /** Il cliente chiede di interrompere il lavoro su più giorni, con una riga facoltativa (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
+  interruptRequestedAt?: string | null;
+  interruptRequestNote?: string | null;
   /**
    * Conferma del cliente che il lavoro è davvero terminato dal suo lato
    * (richiesta esplicita dell'utente: "servono i completed da entrambi") —

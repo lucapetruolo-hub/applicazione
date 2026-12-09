@@ -164,10 +164,10 @@ export function PagamentiContent() {
             Quando chiudi il lavoro indichi l&apos;importo finale e il cliente paga la differenza, online o direttamente a te secondo il
             modo scelto. Se l&apos;acconto supera l&apos;importo finale, la parte in più torna al cliente.
           </Point>
-          <Point n={3} title="Soldi bloccati, poi il bonifico">
-            Quello che il cliente paga online arriva subito sul tuo conto Stripe, ma resta bloccato: non lo teniamo noi. Lo sblocchiamo
+          <Point n={3} title="In attesa, poi il bonifico">
+            Quello che il cliente paga online arriva subito sul tuo conto Stripe e resta in attesa: non lo teniamo noi. Lo sblocchiamo
             quando il cliente conferma che il lavoro è finito, oppure 7 giorni dopo la chiusura se non conferma e non segnala problemi, e
-            parte il bonifico verso la tua banca. Con una segnalazione aperta resta bloccato finché non si chiude.
+            parte il bonifico verso la tua banca. Con una segnalazione aperta resta in attesa finché non si chiude.
           </Point>
           <Point n={4} title="Costi" list={STRIPE_FEES}>
             Da quanto il cliente paga online tratteniamo il {ONLINE_APP_FEE_PERCENT}% più l&apos;IVA, tutto compreso. Ogni mese ti mandiamo la

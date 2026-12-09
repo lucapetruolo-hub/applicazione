@@ -952,6 +952,12 @@ model GuidedRequest {
   // indirizzi diversi da una richiesta all'altra. Mai mostrato in
   // ricerca/profilo pubblico — solo al professionista che ha in mano un
   // preventivo/prenotazione collegati a questa richiesta.
+  // Posizione dell'indirizzo del cliente data da Google al controllo
+  // dell'indirizzo: decide chi riceve la richiesta misurando da casa sua e
+  // non dal centro del comune (docs/changelog/2026-12-09-ricerca-migliorie.md).
+  // Solo per lo smistamento: MAI in una risposta dell'API né mostrata.
+  matchLatitude         Float?
+  matchLongitude        Float?
   address               String?
   // Destinatario + resto dell'indirizzo strutturato (numero civico,
   // dettagli, CAP, provincia — city esiste già sopra), raccolti insieme al
@@ -1485,6 +1491,13 @@ model Booking {
   // (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md): il cliente
   // sa che si continua domani, un avviso solo al giorno.
   dayDoneAt                 DateTime?
+  // Lavoro su più giorni interrotto a metà
+  // (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md): il cliente
+  // chiede di fermarsi (con una riga facoltativa), il professionista chiude
+  // con "Interrompi il lavoro" scrivendo quanto vale il lavoro fatto.
+  interruptRequestedAt      DateTime?
+  interruptRequestNote      String?
+  interruptedAt             DateTime?
   // Cosa ha letto il cliente su annullare e acconto accettando il preventivo
   // (docs/changelog/2026-11-13-annullare-pagina-aperta.md): frasi, cifre, ora
   // di lettura e di accettazione (tipo AcceptedTerms di packages/shared).
@@ -4080,6 +4093,11 @@ model DailyBudgetUsage {
 model PlaceLookup {
   key       String   @id
   comune    String?
+  // Posizione del quartiere data da Google: la ricerca misura da lì
+  // (docs/changelog/2026-12-09-ricerca-migliorie.md). Vuota per i nomi
+  // salvati prima.
+  latitude  Float?
+  longitude Float?
   createdAt DateTime @default(now())
 
   @@map("place_lookups")
@@ -4368,4 +4386,16 @@ model AiRule {
 
   @@index([removedAt])
   @@map("ai_rules")
+}
+
+/// `nonce` dell'accesso con Google già usati (apps/api/src/auth/google-nonce.ts).
+/// Nel database e non in memoria (docs/changelog/2026-12-09-database-free-scaduto.md):
+/// valgono anche dopo un riavvio e tra più copie dell'API. Si tolgono da soli
+/// dopo la scadenza, senza attività a orario.
+model UsedGoogleNonce {
+  random    String   @id
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("used_google_nonces")
 }

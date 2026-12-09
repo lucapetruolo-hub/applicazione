@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { accountingMonthLabel, isAccountingMonth, statementFeeInvoiceNote, statementNetEurCents, statementOnlineNote, statementPayoutLines, type MonthlyStatement, type MonthlyStatementRow } from "@professionisti/shared";
+import { accountingMonthLabel, isAccountingMonth, STATEMENT_NET_NOTE, statementFeeInvoiceNote, statementNetEurCents, statementOnlineNote, statementPayoutLines, type MonthlyStatement, type MonthlyStatementRow } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { downloadTextFile } from "@/components/admin/adminUi";
 import { apiClient } from "@/lib/apiClient";
@@ -86,6 +86,11 @@ export default function StatementPage() {
             <Text fontSize={22} fontWeight="800" color={tile.strong ? brand.cianografiaScuro : brand.grafite} fontVariant={["tabular-nums"]}>
               {eur(tile.value)}
             </Text>
+            {tile.strong ? (
+              <Text fontSize={12} color={brand.cianografiaScuro}>
+                {STATEMENT_NET_NOTE}
+              </Text>
+            ) : null}
           </YStack>
         ))}
       </div>

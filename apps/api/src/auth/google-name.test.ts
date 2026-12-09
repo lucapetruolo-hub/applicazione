@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthService } from "./auth.service";
 import { googleNameFields, googleNameRepair } from "./google-name";
 import { issueGoogleNonce } from "./google-nonce";
+import { fakeGoogleNonceStore } from "./google-nonce-store.fake";
 
 const mario = { name: "Mario De Luca", given_name: "Mario", family_name: "De Luca" };
 
@@ -58,6 +59,7 @@ describe("AuthService.verifyGoogleToken — campi del nuovo account", () => {
         update: vi.fn().mockResolvedValue({}),
       },
       professionalProfile: { findUnique: vi.fn().mockResolvedValue(null) },
+      usedGoogleNonce: fakeGoogleNonceStore().usedGoogleNonce,
     };
     const jwt = { sign: vi.fn().mockReturnValue("jwt") };
     const cloudinary = { uploadImageFromUrl: vi.fn().mockResolvedValue("https://res.cloudinary.com/demo/foto.jpg") };
@@ -193,5 +195,17 @@ describe("AuthService.verifyGoogleToken — campi del nuovo account", () => {
     const { service } = setup({ id: "u-9", email: "mario@esempio.it", role: "CLIENT", googleId: "g-1" }, { nonce });
     await service.verifyGoogleToken("token", undefined, false);
     await expect(service.verifyGoogleToken("token", undefined, false)).rejects.toThrow("Accesso con Google scaduto. Riprova.");
+  });
+
+  // 09/12/2026: la finestra "Prima di continuare" ripete la chiamata con lo
+  // stesso token dopo il consenso; prima dava "Accesso con Google scaduto".
+  it("il consenso mancante non consuma il token: dopo la casella lo stesso token crea l'account", async () => {
+    const nonce = issueGoogleNonce();
+    const { service, prisma } = setup(null, { nonce });
+    await expect(service.verifyGoogleToken("token", "CLIENT", true)).rejects.toThrow("Devi accettare");
+    expect(prisma.user.create).not.toHaveBeenCalled();
+    const result = await service.verifyGoogleToken("token", "CLIENT", true, { acceptedLegalTerms: true, declaredAdult: true });
+    expect(result.isNewUser).toBe(true);
+    await expect(service.verifyGoogleToken("token", "CLIENT", true, { acceptedLegalTerms: true, declaredAdult: true })).rejects.toThrow("Accesso con Google scaduto. Riprova.");
   });
 });

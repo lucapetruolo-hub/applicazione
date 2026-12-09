@@ -50,6 +50,7 @@ import {
   type MySubscription,
   wallClockToday,
   wallClockNow,
+  jobDayOf,
   appointmentStillAhead,
   RECURRING_FREQUENCIES,
   RECURRING_FREQUENCY_LABELS,
@@ -390,6 +391,8 @@ export function RequestCard({
   // "Lavoro terminato"/"Annulla intervento" —
   // richiesta esplicita dell'utente di implementarli qui identici.
   const [showCompleteModal, setShowCompleteModal] = useState(false);
+  // "Interrompi il lavoro": stessa finestra, in modo interruzione (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+  const [interruptMode, setInterruptMode] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
   // "Lavoro terminato" prima del giorno fissato: si chiede al cliente di
   // confermare (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
@@ -791,6 +794,7 @@ export function RequestCard({
     if (!booking) return;
     await apiClient.completeBooking(token, booking.id, input);
     setShowCompleteModal(false);
+    setInterruptMode(false);
     personalLinkNudgeAfterJob(myProfileId);
     onChanged();
   }
@@ -1016,6 +1020,17 @@ export function RequestCard({
       },
     });
   }
+  // Lavoro su più giorni già cominciato: si può interrompere prima dell'ultimo
+  // giorno, e dal secondo giorno non si annulla più
+  // (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+  const runningDay = booking?.status === "CONFIRMED" ? jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10)) : null;
+  const canInterrupt = !!runningDay && !runningDay.isLast;
+  const canCancelJob = booking?.status === "CONFIRMED" && !(runningDay && runningDay.day > 1);
+  const interruptAsked = booking?.status === "CONFIRMED" && !!booking.interruptRequestedAt;
+  const openInterrupt = () => {
+    setInterruptMode(true);
+    setShowCompleteModal(true);
+  };
   if (canComplete) {
     menuActions.push({ icon: "check", text: "Lavoro terminato", onPress: () => setShowCompleteModal(true) });
   } else if (canAskEarlyDone && !earlyDoneAsked) {
@@ -1033,7 +1048,10 @@ export function RequestCard({
     // (richiesta di Luca, docs/changelog/2026-11-20-lavoro-terminato-in-attesa.md).
     menuActions.push({ icon: "clock", text: "Lavoro terminato", hint: "In attesa del cliente", waiting: true, onPress: () => {} });
   }
-  if (booking?.status === "CONFIRMED") {
+  if (canInterrupt) {
+    menuActions.push({ icon: "x", text: "Interrompi il lavoro", onPress: openInterrupt });
+  }
+  if (booking && canCancelJob) {
     menuActions.push({ icon: "x", text: booking.recurring && !booking.recurring.stoppedAt ? "Salta questa volta" : "Annulla il lavoro", tone: "danger", onPress: () => setShowCancelModal(true) });
   }
   // Regola simmetrica (§197): ognuno riapre solo ciò che ha annullato lui.
@@ -1841,7 +1859,7 @@ export function RequestCard({
                 {/* Annulla sempre per ultimo (richiesta esplicita dell'utente).
                     Il giorno del lavoro resta solo nel menu ≡, lontano da
                     "Lavoro terminato" (collaudo D-07). */}
-                {booking?.status === "CONFIRMED" && !canComplete ? (
+                {canCancelJob && !canComplete ? (
                   <CardButton compactOnPhone tone="danger" onPress={() => setShowCancelModal(true)}>
                     {booking.recurring && !booking.recurring.stoppedAt ? "Salta questa volta" : "Annulla il lavoro"}
                   </CardButton>
@@ -1852,6 +1870,30 @@ export function RequestCard({
                 "Interrompi" (docs/changelog/2026-11-09-lavori-ricorrenti.md). */}
             {booking?.recurring ? (
               <RecurringVisitsBox side="PROFESSIONAL" visits={seriesVisits} token={token} onChanged={onChanged} onMove={lead.quote ? openMoveVisit : undefined} />
+            ) : null}
+            {interruptAsked && booking ? (
+              <YStack gap="2" padding="3" borderRadius={radiusDoc} backgroundColor={brand.gesso} borderWidth={1} borderColor={brand.filetto} data-testid="interrupt-requested-card">
+                <Text fontSize={16} fontWeight="700" color={brand.grafite}>
+                  Il cliente chiede di interrompere il lavoro
+                </Text>
+                {booking.interruptRequestNote ? (
+                  <Text fontSize={16} color={brand.grafite}>
+                    «{booking.interruptRequestNote}»
+                  </Text>
+                ) : null}
+                <Text fontSize={13} color={brand.grafite70}>
+                  {canInterrupt
+                    ? "Se siete d'accordo, interrompi il lavoro e scrivi quanto vale quello fatto finora. Se serve, prima scrivigli."
+                    : "Oggi è l'ultimo giorno: chiudi con \"Lavoro terminato\" e scrivi quanto vale il lavoro fatto."}
+                </Text>
+                {canInterrupt ? (
+                  <XStack>
+                    <CardButton compactOnPhone fill="#0E7F7A" onPress={openInterrupt}>
+                      Interrompi il lavoro
+                    </CardButton>
+                  </XStack>
+                ) : null}
+              </YStack>
             ) : null}
             {/* Chi deve fare ancora cosa (collaudo A-17). */}
             {booking?.status === "CONFIRMED" && booking.clientConfirmedCompletedAt ? (
@@ -2507,7 +2549,12 @@ export function RequestCard({
           onDayDone={async () => {
             await apiClient.markBookingDayDone(token, booking.id);
           }}
-          onClose={() => setShowCompleteModal(false)}
+          interrupt={interruptMode}
+          interruptRequestNote={booking.interruptRequestNote}
+          onClose={() => {
+            setShowCompleteModal(false);
+            setInterruptMode(false);
+          }}
           onComplete={handleComplete}
           uploadPhoto={(file) => apiClient.uploadBookingCompletionPhoto(token, file).then((r) => r.imageUrl)}
         />
