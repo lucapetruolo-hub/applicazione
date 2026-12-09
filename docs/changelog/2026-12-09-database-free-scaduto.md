@@ -1,0 +1,18 @@
+# Database gratuito scaduto: sito fermo dal 05/12 al 09/12/2026
+
+**Richiesta** (Luca, 09/12/2026): "Dobbiamo riportare in piedi il sito".
+
+**Causa**: il Postgres Free di Render (`professionisti-db-eu`) è scaduto dopo
+30 giorni e non era stato rifatto il 05/12. Sito Vercel e `/health` dell'API
+rispondevano, ma `/health/db` dava 503 "non risponde" e ogni pagina che legge
+dati dava 500. Il controllo `.github/workflows/uptime.yml` era rosso dal 05/12
+e ha mandato l'email di GitHub, che però non è stata vista.
+
+**Decisione**: Luca ha rifatto il database Free (versione 18, l'ultima
+supportata da Prisma 6) e ha messo la nuova Internal URL in `DATABASE_URL`.
+Il piano Basic si fa dopo la nascita della società (decisione di Luca del
+09/12: i costi li paga la società). Promemoria il 05/01/2027 per la scadenza
+dell'08/01/2027; passi aggiornati in `docs/ops/protezione-account.md`.
+
+**Verifica**: alle 10:55 UTC `/health/db` → `{"status":"ok","database":"ok"}`,
+`/professionals/category-counts` 200, home e `/cerca` 200.
