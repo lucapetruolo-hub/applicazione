@@ -62,7 +62,7 @@ servizi. Le note tecniche per cartella stanno nei `CLAUDE.md` di `apps/web`,
 | Anti-bot | **Cloudflare Turnstile** su registrazione, password dimenticata e contatti |
 | Codice fiscale e P.IVA | VIES poi **Openapi** (`apps/api/src/tax-id-check/`, dietro `TaxIdProvider`) |
 | Verifica identità | **Didit** (`apps/api/src/identity-verification/`, dietro `IdentityProvider`) |
-| Fatture allo SdI | **Openapi** (`apps/api/src/accounting/sdi-provider.ts`), PDF con **pdfkit** |
+| Fatture allo SdI | **Openapi** (`apps/api/src/accounting/sdi-provider.ts`), PDF con **pdfkit**, PDF/A-2a e PDF/UA con Liberation Sans (`apps/api/assets/fonts`) |
 | Code e attività a orario | Redis/BullMQ nominale; in pratica `@ScheduledJob` (`apps/api/src/common/scheduled-job.ts`); tetti giornalieri condivisi in `daily_budget_usage` (`DailyBudget`) |
 | Monorepo | **Turborepo** + **pnpm workspaces** |
 | Errori, statistiche, uptime | **Sentry** (solo API), **Vercel Web Analytics**, `uptime.yml` + **UptimeRobot** |
