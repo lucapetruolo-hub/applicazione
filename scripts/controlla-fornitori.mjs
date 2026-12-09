@@ -64,6 +64,8 @@ const IGNORATI = [
   /\.test$/,
   /^schema\.org$/,
   /^www\.w3\.org$/,
+  // Nome dello schema PDF/UA nei metadati dei PDF, non un servizio (docs/changelog/2026-12-09-pdf-accessibili.md).
+  /^www\.aiim\.org$/,
   /^wa\.me$/,
   /^(calendar|meet|mail)\.google\.com$/,
   /^www\.google\.[a-z.]+$/,

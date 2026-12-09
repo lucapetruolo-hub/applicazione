@@ -197,6 +197,15 @@ export type Dac7QuarterSummary = {
   jobs: number;
 };
 
+/**
+ * Compensi del trimestre: pagato diretto più online netto, il dato che va al
+ * fisco ("Consideration" nell'XML). Una sola somma per PDF, pagina e prove
+ * (decisione di Luca del 09/12/2026, docs/changelog/2026-12-09-pdf-accessibili.md).
+ */
+export function dac7QuarterCompensation(quarter: Pick<Dac7QuarterSummary, "directEurCents" | "onlineEurCents">): number {
+  return quarter.directEurCents + quarter.onlineEurCents;
+}
+
 export type Dac7YearSummary = {
   year: number;
   quarters: Dac7QuarterSummary[];

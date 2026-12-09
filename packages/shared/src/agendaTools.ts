@@ -408,13 +408,25 @@ export function weekTemplateDatesKept(
  * italiana salvata come UTC (§287); una fine alle 00:00 conta come fine del
  * giorno prima.
  */
-export function spansMultipleDays(start: Date | string, end: Date | string | null | undefined): boolean {
+export function spansMultipleDays(start: Date | string, end: Date | string | null | undefined, skipped?: readonly string[] | null): boolean {
   if (!end) return false;
-  return multiDayDates(start, end).length > 1;
+  return multiDayDates(start, end, skipped).length > 1;
 }
 
-/** I giorni (AAAA-MM-GG) di un lavoro, dal primo all'ultimo; uno solo se non ha una fine in un altro giorno. */
-export function multiDayDates(start: Date | string, end: Date | string | null | undefined): string[] {
+/**
+ * I giorni (AAAA-MM-GG) di un lavoro, dal primo all'ultimo; uno solo se non ha
+ * una fine in un altro giorno. `skipped`: giorni in mezzo in cui non si lavora
+ * (sabato e domenica, un giorno chiuso: docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md);
+ * il primo e l'ultimo restano sempre.
+ */
+export function multiDayDates(start: Date | string, end: Date | string | null | undefined, skipped?: readonly string[] | null): string[] {
+  const all = consecutiveDates(start, end);
+  if (!skipped || skipped.length === 0 || all.length < 3) return all;
+  const skip = new Set(skipped);
+  return all.filter((date, index) => index === 0 || index === all.length - 1 || !skip.has(date));
+}
+
+function consecutiveDates(start: Date | string, end: Date | string | null | undefined): string[] {
   const startMs = new Date(start).getTime();
   const first = new Date(startMs).toISOString().slice(0, 10);
   if (!end) return [first];
@@ -436,10 +448,10 @@ export const MAX_JOB_DAYS = 30;
  * dell'utente, §310: "comparirà il lavoro per *numero* giorni e nell'orario
  * inserito"). Un lavoro di un solo giorno ha una sola giornata, uguale a sé.
  */
-export function jobOccurrences(start: Date | string, end: Date | string | null | undefined): { date: string; start: Date; end: Date | null }[] {
+export function jobOccurrences(start: Date | string, end: Date | string | null | undefined, skipped?: readonly string[] | null): { date: string; start: Date; end: Date | null }[] {
   const startDate = new Date(start);
   const endDate = end ? new Date(end) : null;
-  const dates = multiDayDates(startDate, endDate);
+  const dates = multiDayDates(startDate, endDate, skipped);
   if (dates.length === 1) return [{ date: dates[0]!, start: startDate, end: endDate }];
   const startTime = startDate.toISOString().slice(11, 23);
   // Fine alle 00:00: la giornata finisce a mezzanotte del giorno stesso.
@@ -457,8 +469,13 @@ export function jobOccurrences(start: Date | string, end: Date | string | null |
  * "giorno 2 di 4", se è l'ultimo e quali giorni restano dopo. `null` se il
  * lavoro dura un giorno solo o non tocca quella data (AAAA-MM-GG).
  */
-export function jobDayOf(start: Date | string, end: Date | string | null | undefined, date: string): { day: number; total: number; isLast: boolean; daysAfter: string[] } | null {
-  const dates = multiDayDates(start, end);
+export function jobDayOf(
+  start: Date | string,
+  end: Date | string | null | undefined,
+  date: string,
+  skipped?: readonly string[] | null,
+): { day: number; total: number; isLast: boolean; daysAfter: string[] } | null {
+  const dates = multiDayDates(start, end, skipped);
   const index = dates.indexOf(date);
   if (dates.length < 2 || index < 0) return null;
   return { day: index + 1, total: dates.length, isLast: index === dates.length - 1, daysAfter: dates.slice(index + 1) };
@@ -511,6 +528,116 @@ export function isExtraDayProposal(booking: { start: Date | string; end?: Date |
 }
 
 /** La giornata di un lavoro in quella data (AAAA-MM-GG), se il lavoro la tocca. */
-export function jobOccurrenceOn(start: Date | string, end: Date | string | null | undefined, date: string): { start: Date; end: Date | null } | null {
-  return jobOccurrences(start, end).find((occurrence) => occurrence.date === date) ?? null;
+export function jobOccurrenceOn(start: Date | string, end: Date | string | null | undefined, date: string, skipped?: readonly string[] | null): { start: Date; end: Date | null } | null {
+  return jobOccurrences(start, end, skipped).find((occurrence) => occurrence.date === date) ?? null;
+}
+
+/** Sabato o domenica (AAAA-MM-GG). */
+export function isWeekendDate(date: string): boolean {
+  const day = new Date(`${date}T12:00:00.000Z`).getUTCDay();
+  return day === 0 || day === 6;
+}
+
+/** Il giorno dopo (AAAA-MM-GG). */
+export function nextDate(date: string): string {
+  const day = new Date(`${date}T12:00:00.000Z`);
+  day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
+/** Al massimo tanti giorni di calendario dal primo all'ultimo, saltati compresi. */
+export const MAX_JOB_SPAN_DAYS = 60;
+
+/**
+ * I giorni di lavoro scelti nel preventivo
+ * (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md): `count`
+ * giorni dal primo, saltando sabato e domenica se richiesto e i giorni tolti
+ * a mano (il primo non si salta mai). Si ferma a MAX_JOB_SPAN_DAYS.
+ */
+export function pickWorkDates(first: string, count: number, opts: { skipWeekend?: boolean; removed?: readonly string[] } = {}): string[] {
+  const removed = new Set(opts.removed ?? []);
+  const dates: string[] = [first];
+  let day = first;
+  for (let i = 1; dates.length < count && i < MAX_JOB_SPAN_DAYS; i++) {
+    day = nextDate(day);
+    if (opts.skipWeekend && isWeekendDate(day)) continue;
+    if (removed.has(day)) continue;
+    dates.push(day);
+  }
+  return dates;
+}
+
+/** I giorni saltati tra il primo e l'ultimo giorno di lavoro (in ordine). */
+export function skippedBetween(workDates: readonly string[]): string[] {
+  if (workDates.length < 2) return [];
+  const work = new Set(workDates);
+  const out: string[] = [];
+  for (let day = nextDate(workDates[0]!); day < workDates[workDates.length - 1]!; day = nextDate(day)) {
+    if (!work.has(day)) out.push(day);
+  }
+  return out;
+}
+
+/** Il lavoro di più giorni tocca un sabato o una domenica, giorni saltati esclusi. */
+export function touchesWeekend(first: string, count: number): boolean {
+  return pickWorkDates(first, count).some(isWeekendDate);
+}
+
+/**
+ * Giorni saltati validi per un lavoro: dentro, mai il primo né l'ultimo,
+ * senza doppioni, in ordine. `null` se non vanno bene.
+ */
+export function cleanSkippedDays(start: Date | string, end: Date | string | null | undefined, skipped: readonly string[] | null | undefined): string[] | null {
+  if (!skipped || skipped.length === 0) return [];
+  const all = consecutiveDates(start, end);
+  const inside = new Set(all.slice(1, -1));
+  const unique = [...new Set(skipped)].sort();
+  if (unique.some((date) => !inside.has(date))) return null;
+  return unique;
+}
+
+/**
+ * Giorni saltati dopo uno spostamento del lavoro
+ * (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md): se erano
+ * solo sabati e domeniche restano sabati e domeniche delle date nuove,
+ * altrimenti si spostano degli stessi giorni. Sempre dentro il lavoro.
+ */
+export function movedSkippedDays(oldStart: Date | string, oldSkipped: readonly string[] | null | undefined, newStart: Date | string, newEnd: Date | string | null | undefined): string[] {
+  if (!oldSkipped || oldSkipped.length === 0) return [];
+  const all = consecutiveDates(newStart, newEnd);
+  const inside = all.slice(1, -1);
+  if (oldSkipped.every(isWeekendDate)) return inside.filter(isWeekendDate);
+  const offset = Math.round((Date.parse(new Date(newStart).toISOString().slice(0, 10)) - Date.parse(new Date(oldStart).toISOString().slice(0, 10))) / 86_400_000);
+  const insideSet = new Set(inside);
+  return oldSkipped
+    .map((date) => {
+      const day = new Date(`${date}T12:00:00.000Z`);
+      day.setUTCDate(day.getUTCDate() + offset);
+      return day.toISOString().slice(0, 10);
+    })
+    .filter((date) => insideSet.has(date))
+    .sort();
+}
+
+/**
+ * "Servono altri giorni" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md):
+ * `extra` giorni di lavoro dopo l'ultimo, saltando sabato e domenica se il
+ * lavoro finora non ne ha. Restituisce l'ultimo giorno nuovo e tutti i giorni
+ * saltati del lavoro allungato.
+ */
+export function addWorkDays(start: Date | string, end: Date | string, skipped: readonly string[] | null | undefined, extra: number): { lastDate: string; skipped: string[]; workDays: number } {
+  const current = multiDayDates(start, end, skipped);
+  const skipWeekend = !current.some(isWeekendDate);
+  const out = [...(skipped ?? [])];
+  let day = current[current.length - 1]!;
+  let added = 0;
+  while (added < extra) {
+    day = nextDate(day);
+    if (skipWeekend && isWeekendDate(day)) {
+      out.push(day);
+      continue;
+    }
+    added++;
+  }
+  return { lastDate: day, skipped: [...new Set(out)].sort(), workDays: current.length + extra };
 }

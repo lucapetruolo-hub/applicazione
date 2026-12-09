@@ -107,8 +107,8 @@ export type AgendaListItem = {
   onPress: () => void;
 };
 
-export function formatAgendaTimeRange(startIso: string, endIso: string | null): string {
+export function formatAgendaTimeRange(startIso: string, endIso: string | null, skipped?: string[]): string {
   // Lavoro su più giorni (docs/CHANGELOG.md §310): "dal 4 al 6 novembre · 08:00–17:00".
-  const days = formatJobDays(startIso, endIso);
+  const days = formatJobDays(startIso, endIso, skipped);
   return days ? `${days} · ${formatAppointmentTimeRange(startIso, endIso)}` : formatAppointmentTimeRange(startIso, endIso);
 }

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "@professionisti/ui";
 import { formatAppointmentDate, formatAppointmentTimeRange, formatEur, formatEurRange, formatJobDays, quotePriceTotals } from "@professionisti/shared";
 import type { ClientBooking, ClientGuidedRequest } from "@professionisti/api-client";
-import { CLIENT_STAGE_LABEL, REQUEST_STAGE_STYLE, type RequestStage } from "@/lib/requestStage";
+import { REQUEST_STAGE_STYLE, clientStageLabel, type RequestStage } from "@/lib/requestStage";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { DocumentsMenu } from "@/components/DocumentsMenu";
 import { formatQuoteDateRange } from "./QuoteCard";
@@ -63,8 +63,8 @@ function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "Europe/Rome" });
 }
 
-function shortSlot(start: string, end: string | null): string {
-  const days = formatJobDays(start, end);
+function shortSlot(start: string, end: string | null, skipped?: string[]): string {
+  const days = formatJobDays(start, end, skipped);
   if (days && end) return `${days} · ${formatAppointmentTimeRange(start, end)}`;
   return `${formatAppointmentDate(start, { weekday: "short", day: "numeric", month: "short" })} · ${formatAppointmentTimeRange(start, end)}`;
 }
@@ -77,7 +77,7 @@ function rowOf(request: ClientGuidedRequest, stage: RequestStage, booking: Clien
   let when = `Inviata ${shortDate(request.createdAt)}`;
   let whenSort = request.createdAt;
   if (booking && (stage === "accettata" || stage === "completata" || stage === "annullata")) {
-    when = shortSlot(booking.scheduledAt, booking.scheduledEndAt);
+    when = shortSlot(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays);
     whenSort = booking.scheduledAt;
   } else if (stage === "scaduta" || stage === "chiusa") {
     when = shortDate(request.updatedAt);
@@ -110,7 +110,7 @@ function rowOf(request: ClientGuidedRequest, stage: RequestStage, booking: Clien
     }
   }
 
-  let tag: Row["tag"] = { label: CLIENT_STAGE_LABEL[stage], fg: style.fg, bg: style.bg, plain: true };
+  let tag: Row["tag"] = { label: clientStageLabel(stage, booking), fg: style.fg, bg: style.bg, plain: true };
   if (stage === "da_quotare" && request.isUrgent) tag = { ...URGENT_TAG, plain: false };
   else if (stage === "modifica_richiesta" || group === "altre") tag = { ...tag, plain: false };
 
@@ -136,7 +136,7 @@ function rowOf(request: ClientGuidedRequest, stage: RequestStage, booking: Clien
     documentQuotes: (request.quotes.some((q) => q.status === "ACCEPTED") ? request.quotes.filter((q) => q.status === "ACCEPTED") : request.quotes.filter((q) => q.status !== "WITHDRAWN")).map((quote) => ({
       id: quote.id,
       businessName: quote.businessName,
-      label: `Preventivo per ${formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate).split(" · ")[0]}`,
+      label: `Preventivo per ${formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate, quote.skippedDays).split(" · ")[0]}`,
     })),
   };
 }

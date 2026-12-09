@@ -13,6 +13,9 @@ import {
   formatJobDays,
   jobDayOf,
   jobEndPlusOneDay,
+  multiDayDates,
+  addWorkDays,
+  MAX_JOB_DAYS,
   jobOccurrenceOn,
   navigateUrl,
   wallClockNow,
@@ -60,7 +63,7 @@ export function AppointmentPanel({
   onCancel: () => void;
   onOnTheWay: () => Promise<void>;
   /** "Serve un giorno in più" dall'ultimo giorno del lavoro (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
-  onExtraDay?: () => Promise<void>;
+  onExtraDay?: (days: number) => Promise<void>;
   /** "Interrompi il lavoro" in un lavoro su più giorni già cominciato (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
   onInterrupt?: () => void;
   onSaveNote: (note: string) => Promise<void>;
@@ -105,8 +108,9 @@ export function AppointmentPanel({
   // Anche un giorno in mezzo a un lavoro su più giorni (§310).
   // "Lavoro terminato" dal giorno del lavoro in poi (T11, docs/CHANGELOG.md §311).
   const startsLater = new Date(booking.scheduledAt).toISOString().slice(0, 10) > wallClockToday().toISOString().slice(0, 10);
-  const isToday = jobOccurrenceOn(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10)) !== null;
-  const pill = STATUS_PILL[booking.status];
+  const isToday = jobOccurrenceOn(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10), booking.skippedDays) !== null;
+  // Chiuso con "Interrompi il lavoro" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+  const pill = booking.status === "COMPLETED" && booking.interruptedAt ? { ...STATUS_PILL.COMPLETED, label: "Interrotto" } : STATUS_PILL[booking.status];
   const payment = agendaPayment(booking);
   const kindLabel = [online ? "Online" : booking.serviceMode === "HOME" ? "A domicilio" : null, booking.categoryLabel].filter(Boolean).join(" · ");
 
@@ -122,18 +126,28 @@ export function AppointmentPanel({
     }
   }
 
-  const jobDays = formatJobDays(booking.scheduledAt, booking.scheduledEndAt);
+  const jobDays = formatJobDays(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays);
   // "Giorno 2 di 4" e, l'ultimo giorno, "Serve un giorno in più" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
   const todayIso = wallClockToday().toISOString().slice(0, 10);
-  const jobDay = booking.status === "CONFIRMED" ? jobDayOf(booking.scheduledAt, booking.scheduledEndAt, todayIso) : null;
+  const jobDay = booking.status === "CONFIRMED" ? jobDayOf(booking.scheduledAt, booking.scheduledEndAt, todayIso, booking.skippedDays) : null;
   const lastJobDay = new Date(new Date(booking.scheduledEndAt ?? booking.scheduledAt).getTime() - (booking.scheduledEndAt ? 1 : 0)).toISOString().slice(0, 10);
   const extraDayPending = booking.dateChange?.extraDay === true;
   // Dal primo giorno all'ultimo escluso si può interrompere; dal secondo non si annulla più.
   const canInterrupt = Boolean(onInterrupt) && !!jobDay && !jobDay.isLast;
   const canCancel = !(jobDay && jobDay.day > 1);
   const interruptAsked = booking.status === "CONFIRMED" && !!booking.interruptRequestedAt;
-  const canAskExtraDay = Boolean(onExtraDay) && booking.status === "CONFIRMED" && !booking.recurring && !!booking.guidedRequestId && lastJobDay === todayIso && !booking.dateChange;
-  const extraDayLabel = formatAppointmentDate(new Date(jobEndPlusOneDay(booking.scheduledAt, booking.scheduledEndAt).getTime() - 1), { weekday: "long", day: "numeric", month: "long" });
+  // "Servono altri giorni" in un giorno qualsiasi del lavoro, da 1 a 5
+  // (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+  const jobDates = multiDayDates(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays);
+  const canAskExtraDay =
+    Boolean(onExtraDay) && booking.status === "CONFIRMED" && !booking.recurring && !!booking.guidedRequestId && todayIso >= jobDates[0]! && todayIso <= lastJobDay && !booking.dateChange;
+  const [extraDays, setExtraDays] = useState(1);
+  const tooManyDays = jobDates.length + extraDays > MAX_JOB_DAYS;
+  const longer = booking.scheduledEndAt ? addWorkDays(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays, extraDays) : null;
+  const extraDayLabel = longer
+    ? formatAppointmentDate(`${longer.lastDate}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" })
+    : formatAppointmentDate(new Date(jobEndPlusOneDay(booking.scheduledAt, booking.scheduledEndAt).getTime() - 1), { weekday: "long", day: "numeric", month: "long" });
+  const weekendSkipped = longer ? longer.skipped.some((date) => !(booking.skippedDays ?? []).includes(date)) : false;
   const canceledInfo = booking.status === "CANCELED" ? canceledInfoForProfessional(booking, "Annullato") : null;
 
   return (
@@ -320,21 +334,34 @@ export function AppointmentPanel({
 
         {extraDayPending ? (
           <div className="ag-sec" data-testid="extra-day-pending">
-            <h3>Giorno in più</h3>
+            <h3>Giorni in più</h3>
             <p className="ag-muted" style={{ fontSize: 14 }}>
-              Hai chiesto al cliente di aggiungere {formatAppointmentDate(new Date(new Date(booking.dateChange!.end ?? booking.dateChange!.start).getTime() - 1), { weekday: "long", day: "numeric", month: "long" })}: aspettiamo la sua risposta.
+              Hai chiesto al cliente di finire {formatAppointmentDate(new Date(new Date(booking.dateChange!.end ?? booking.dateChange!.start).getTime() - 1), { weekday: "long", day: "numeric", month: "long" })}: aspettiamo la sua risposta.
             </p>
           </div>
         ) : canAskExtraDay ? (
           <div className="ag-sec" data-testid="extra-day">
             {askingExtraDay ? (
               <>
-                <h3>Serve un giorno in più?</h3>
-                <p style={{ fontSize: 14, marginBottom: 10 }}>
-                  Chiediamo al cliente di aggiungere <strong>{extraDayLabel}</strong>, con lo stesso orario. Finché non risponde il lavoro resta com&apos;è.
-                </p>
+                <h3 id={`extra-days-${booking.id}`}>Quanti giorni in più?</h3>
+                <div className="slot-pills" role="radiogroup" aria-labelledby={`extra-days-${booking.id}`} style={{ marginBottom: 10 }}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button key={n} type="button" role="radio" aria-checked={extraDays === n} className={`slot-pill${extraDays === n ? " is-on" : ""}`} onClick={() => setExtraDays(n)}>
+                      {n === 1 ? "1 giorno" : `${n} giorni`}
+                    </button>
+                  ))}
+                </div>
+                {tooManyDays ? (
+                  <p style={{ fontSize: 14, marginBottom: 10 }} data-testid="extra-days-too-many">
+                    Un lavoro dura al massimo {MAX_JOB_DAYS} giorni: per continuare manda un nuovo preventivo dalla richiesta.
+                  </p>
+                ) : (
+                  <p style={{ fontSize: 14, marginBottom: 10 }}>
+                    Il lavoro finirebbe <strong>{extraDayLabel}</strong>, con lo stesso orario{weekendSkipped ? ", saltando sabato e domenica" : ""}. Chiediamo al cliente: finché non risponde resta com&apos;è.
+                  </p>
+                )}
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <button type="button" className="ag-btn sm primary" disabled={sendingExtraDay} onClick={() => run(async () => { await onExtraDay!(); setAskingExtraDay(false); }, setSendingExtraDay)}>
+                  <button type="button" className="ag-btn sm primary" disabled={sendingExtraDay || tooManyDays} onClick={() => run(async () => { await onExtraDay!(extraDays); setAskingExtraDay(false); }, setSendingExtraDay)}>
                     {sendingExtraDay ? "Invio..." : "Chiedi al cliente"}
                   </button>
                   <button type="button" className="ag-btn sm" disabled={sendingExtraDay} onClick={() => setAskingExtraDay(false)}>
@@ -344,7 +371,7 @@ export function AppointmentPanel({
               </>
             ) : (
               <button type="button" className="ag-link" onClick={() => setAskingExtraDay(true)}>
-                Serve un giorno in più?
+                Servono altri giorni?
               </button>
             )}
           </div>

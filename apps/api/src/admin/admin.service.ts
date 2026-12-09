@@ -58,7 +58,6 @@ export type AdminOverview = {
   professionals: number;
   suspendedUsers: number;
   hiddenLeads: number;
-  waitlist: number;
   /** Professionisti che hanno chiesto la verifica (docs/CHANGELOG.md §201). */
   verificationRequests: number;
   /** Zone con le richieste generali chiuse (docs/CHANGELOG.md §213). */
@@ -397,11 +396,6 @@ export class AdminService {
       u.createdAt.slice(0, 10),
     ]);
     return toCsv(["email", "nome", "cognome", "ruolo", "ruolo_admin", "attivita", "stato", "iscritto_il"], rows);
-  }
-
-  async exportWaitlistCsv(): Promise<string> {
-    const signups = await this.prisma.waitlistSignup.findMany({ orderBy: { createdAt: "desc" } });
-    return toCsv(["email", "iscritto_il"], signups.map((w) => [w.email, w.createdAt.toISOString().slice(0, 10)]));
   }
 
   /**
@@ -1050,7 +1044,7 @@ export class AdminService {
    */
   async getOverview(): Promise<AdminOverview> {
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const [openReports, pendingAppeals, openMessages, pendingRefunds, openDisputes, newUsers7d, clients, professionals, suspendedUsers, hiddenLeads, waitlist, openJobIssues, jobIssueAppeals, unpaidBalances, verificationRequests, closedGeneralRequestZones, openProblemTakeovers] =
+    const [openReports, pendingAppeals, openMessages, pendingRefunds, openDisputes, newUsers7d, clients, professionals, suspendedUsers, hiddenLeads, openJobIssues, jobIssueAppeals, unpaidBalances, verificationRequests, closedGeneralRequestZones, openProblemTakeovers] =
       await Promise.all([
         this.prisma.contentReport.count({ where: { status: "OPEN" } }),
         this.prisma.contentReport.count({ where: { appealedAt: { not: null }, appealRejectedAt: null, revertedAt: null } }),
@@ -1063,7 +1057,6 @@ export class AdminService {
         this.prisma.user.count({ where: { role: "PROFESSIONAL", deletedAt: null, ...COUNTED_USER } }),
         this.prisma.user.count({ where: { suspendedAt: { not: null } } }),
         this.prisma.lead.count({ where: { hiddenByProfessionalAt: { not: null } } }),
-        this.prisma.waitlistSignup.count(),
         this.prisma.jobIssue.count({ where: { status: "OPEN" } }),
         this.prisma.jobIssue.count({ where: { appealedAt: { not: null }, appealDecision: null } }),
         this.prisma.jobPayment.count({ where: { balanceUnpaidAt: { not: null } } }),
@@ -1102,7 +1095,6 @@ export class AdminService {
       professionals,
       suspendedUsers,
       hiddenLeads,
-      waitlist,
       openJobIssues,
       jobIssueAppeals,
       paymentsEnabled: !!process.env.STRIPE_SECRET_KEY,
@@ -1115,19 +1107,6 @@ export class AdminService {
       sdiRejectedInvoices,
       pendingSubscriptionWithdrawals,
     };
-  }
-
-  /**
-   * Email raccolte dal riquadro "Arriviamo presto nella tua zona"
-   * (homepage, sotto la soglia di professionisti reali per mostrare la
-   * vetrina — CLAUDE.md §10 Fase 4) — richiesta esplicita dell'utente:
-   * "salvale in un elenco visualizzabile dai profili admin". Erano già
-   * scritte su `WaitlistSignup` da `WaitlistService.signup`, mai lette da
-   * nessun endpoint prima d'ora.
-   */
-  async listWaitlist(): Promise<{ email: string; createdAt: string }[]> {
-    const signups = await this.prisma.waitlistSignup.findMany({ orderBy: { createdAt: "desc" } });
-    return signups.map((s) => ({ email: s.email, createdAt: s.createdAt.toISOString() }));
   }
 
   async promoteToAdmin(typedEmail: string): Promise<{ email: string; role: string }> {

@@ -14,6 +14,11 @@ const BLOCKED: [string, string][] = [
   ["+39 333 123 4567", "PHONE"],
   ["3️⃣3️⃣3️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣", "PHONE"],
   ["３３３１２３４５６７", "PHONE"],
+  // Numeri lunghi che nascondono un cellulare (docs/changelog/2026-12-09-numeri-lunghi.md).
+  ["33312345670000", "PHONE"],
+  ["333 1234567 000", "PHONE"],
+  ["00393331234567", "PHONE"],
+  ["0612345678901", "PHONE"],
   ["mario.rossi@gmail.com", "EMAIL"],
   ["mario punto rossi chiocciola gmail punto com", "EMAIL"],
   ["mario.rossi at gmail dot com", "EMAIL"],
@@ -53,6 +58,10 @@ const ALLOWED = [
   "è al 3o piano, citofono 12",
   "l'ho visto su un sito di annunci",
   "costo totale 1.250,00 euro più 45,50 di materiali",
+  // Matricole, codici d'ordine e numeri lunghi che non iniziano come un telefono.
+  "matricola caldaia 1796832859088",
+  "ordine Amazon 4071234567890123",
+  "codice errore 8812345678901 sul display",
 ];
 
 describe("chatContactKind", () => {
