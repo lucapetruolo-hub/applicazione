@@ -71,7 +71,7 @@ import {
   type AcceptedTerms,
   acceptedPaymentForPro,
   chatContactKind,
-  cancelNoteContactMessage, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday } from "@professionisti/shared";
+  cancelNoteContactMessage, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday, clientBookingToDos, type ClientToDo, type ClientToDoRequest } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { BOOKING_CALENDAR_INCLUDE, bookingCalendar } from "../email/booking-calendar";
 import { readBookingIcsToken } from "./booking-ics-token";
@@ -211,6 +211,18 @@ export class BookingsService implements OnModuleInit {
     this.authService?.onClientAccountClosed(async (clientId) => {
       await this.cancelFutureJobsOfClosedClient(clientId);
     });
+    // I promemoria al cliente partono solo se "Tocca a te" chiede ancora la stessa cosa
+    // (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
+    this.notificationsService.useClientToDos((clientId, bookingId, now) => this.clientToDosOfBooking(clientId, bookingId, now));
+  }
+
+  /** Le voci di "Tocca a te" di un lavoro, con lo stesso calcolo e gli stessi dati della pagina. */
+  async clientToDosOfBooking(clientId: string, bookingId: string, now: Date = new Date()): Promise<ClientToDo[]> {
+    const rows = await this.listForClient(clientId, bookingId);
+    const booking = rows.find((row) => row.id === bookingId);
+    if (!booking) return [];
+    const request: ClientToDoRequest = { id: booking.guidedRequestId ?? booking.id, categoryLabel: booking.categoryLabel ?? "", status: "MATCHED", myState: { archivedAt: null }, quotes: [] };
+    return clientBookingToDos(request, booking, now);
   }
 
   /**
@@ -1207,7 +1219,18 @@ export class BookingsService implements OnModuleInit {
     // Importo diverso dal preventivo: il motivo arriva al cliente nella
     // notifica, nell'email e in chat (richiesta esplicita dell'utente, docs/CHANGELOG.md §228).
     const clientReason = reasonKept;
+    // Pagato online: nell'email la stessa data per il rimborso di "Com'è andata?" in Tocca a te
+    // (docs/changelog/2026-12-02-email-e-tocca-a-te.md, sì di Luca del 9/12). Col pagamento diretto il sito non rimborsa.
+    let refundDeadline: string | null = null;
+    if (onlinePayment?.paymentMethod === "MANOVIA") {
+      const closed = await this.prisma.booking.findUnique({
+        where: { id: bookingId },
+        select: { status: true, scheduledAt: true, scheduledEndAt: true, professionalCompletedAt: true, clientConfirmedCompletedAt: true, issue: { select: { id: true } } },
+      });
+      refundDeadline = closed ? (jobIssueRefundDeadline({ ...closed, hasIssue: closed.issue !== null })?.toISOString() ?? null) : null;
+    }
     await this.notificationsService.notify(booking.clientId, "JOB_COMPLETED", {
+      ...(refundDeadline ? { refundDeadline } : {}),
       bookingId,
       finalAmountEurCents,
       guidedRequestId: booking.quote?.guidedRequestId,
@@ -2139,9 +2162,14 @@ export class BookingsService implements OnModuleInit {
   }
 
   /** Prenotazioni del cliente autenticato, per proporre la recensione a lavoro completato. */
-  async listForClient(clientId: string) {
+  /**
+   * Lavori del cliente per Le mie richieste. Con `onlyBookingId` solo quel
+   * lavoro (e le altre visite della sua serie, che decidono se si può ancora
+   * recensire): lo usano i promemoria per sapere se "Tocca a te" li chiede.
+   */
+  async listForClient(clientId: string, onlyBookingId?: string) {
     const rows = await this.prisma.booking.findMany({
-      where: { clientId },
+      where: onlyBookingId ? { clientId, OR: [{ id: onlyBookingId }, { recurringJob: { bookings: { some: { id: onlyBookingId } } } }] } : { clientId },
       include: {
         professionalProfile: { include: { user: true } },
         review: true,

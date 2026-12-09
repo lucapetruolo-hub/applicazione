@@ -1,5 +1,5 @@
 import type { UnreadNotification } from "./AuthContext";
-import { BOARD_FROM_PARAM, isProfessionalCategorySlug } from "@professionisti/shared";
+import { BOARD_FROM_PARAM, clientToDoPath, isProfessionalCategorySlug } from "@professionisti/shared";
 
 /**
  * A quale sezione/tab appartiene ogni tipo di notifica — usato per i
@@ -137,6 +137,13 @@ export function notificationDeepLink(type: string, payload: unknown): string | n
     const guidedRequestId = getPayloadValue(payload, "guidedRequestId");
     if (getPayloadValue(payload, "audience") === "PROFESSIONAL") return guidedRequestId ? `/dashboard/richieste?open=${guidedRequestId}` : "/dashboard/agenda";
     return guidedRequestId ? `/le-mie-richieste?tab=lavori&open=${guidedRequestId}` : "/le-mie-richieste?tab=lavori";
+  }
+  // Promemoria di una voce di "Tocca a te": porta allo stesso punto del pulsante del riquadro e dell'email
+  // (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
+  if (type === "JOB_CONFIRM_REMINDER" || type === "JOB_EARLY_DONE_ASKED" || type === "REVIEW_REMINDER") {
+    const guidedRequestId = getPayloadValue(payload, "guidedRequestId");
+    if (!guidedRequestId) return "/le-mie-richieste?tab=lavori";
+    return clientToDoPath({ guidedRequestId, bookingId: getPayloadValue(payload, "bookingId"), professionalProfileId: null, action: type === "REVIEW_REMINDER" ? "review" : "complete" });
   }
   if (type === "REBOOK_REMINDER") {
     const guidedRequestId = getPayloadValue(payload, "guidedRequestId");
