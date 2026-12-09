@@ -2,7 +2,7 @@
 
 import { ModalDialog } from "@/components/ModalDialog";
 import { Suspense, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { clientToDos, jobByRequest, nextClientAppointment, type ClientChatToDo, type ClientToDo, type ClientInvoiceRequestInput, type SeenCancellationTerms, type JobPaymentChoice, type SameTimeBookingCandidate, type GuidedRequestStatusSummary } from "@professionisti/shared";
+import { CLIENT_TODO_FROM_PARAM, CLIENT_TODO_KIND_PARAM, clientToDoEmailTap, clientToDos, jobByRequest, nextClientAppointment, type ClientChatToDo, type ClientToDo, type ClientInvoiceRequestInput, type SeenCancellationTerms, type JobPaymentChoice, type SameTimeBookingCandidate, type GuidedRequestStatusSummary } from "@professionisti/shared";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { ClientBooking, ClientGuidedRequest } from "@professionisti/api-client";
@@ -31,6 +31,7 @@ import { PageLoading } from "@/components/PageLoading";
 import { useLeaveEmptyArchive } from "@/lib/useLeaveEmptyArchive";
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { setClientToDoCount } from "@/lib/clientToDoCount";
+import { countClientToDo } from "@/lib/siteCounts";
 import { subscribeRealtimeEvents } from "@/lib/realtimeBus";
 import { ClientToDoBox, ClientToDoBoxSkeleton } from "./_components/ClientToDoBox";
 
@@ -175,6 +176,22 @@ function LeMieRichiesteContent() {
   // filtro — vedi lo stesso identico commento nel file gemello lato
   // professionista.
   const consumedRequestOpenRef = useRef<string | null>(null);
+
+  // Arrivo dal pulsante di un'email di promemoria: si conta il tocco (solo il tipo di voce,
+  // mai chi) e si tolgono i due parametri, così ricaricando non si conta di nuovo
+  // (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
+  const emailTapCountedRef = useRef(false);
+  useEffect(() => {
+    if (emailTapCountedRef.current) return;
+    const tap = clientToDoEmailTap(searchParams);
+    if (!tap) return;
+    emailTapCountedRef.current = true;
+    countClientToDo(tap.kind, tap.event);
+    const url = new URL(window.location.href);
+    url.searchParams.delete(CLIENT_TODO_FROM_PARAM);
+    url.searchParams.delete(CLIENT_TODO_KIND_PARAM);
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, [searchParams]);
   const [pendingChatOpen, setPendingChatOpen] = useState<{ requestId: string; professionalProfileId: string } | null>(null);
   // "Modifica richiesta" dall'email di conferma (`&modifica=1`, docs/CHANGELOG.md §355).
   const [pendingEditId, setPendingEditId] = useState<string | null>(null);

@@ -20,6 +20,7 @@ import {
   wallClockNow,
   withNotificationItemChannel,
   clientReminderKind,
+  clientHeldEmailKind,
   type ClientToDo,
 } from "@professionisti/shared";
 import { renderEmail, type EmailContent } from "../email/email-layout";
@@ -135,8 +136,9 @@ export class NotificationsService {
    * (docs/changelog/2026-12-02-email-e-tocca-a-te.md). Se il controllo non
    * riesce il promemoria parte: perderlo costa più di un doppione.
    */
-  async clientReminderStillDue(userId: string, type: string, payload: unknown, now: Date = new Date()): Promise<boolean> {
-    const kind = clientReminderKind(type, payload);
+  async clientReminderStillDue(userId: string, type: string, payload: unknown, now: Date = new Date(), held = false): Promise<boolean> {
+    // Rimandata: valgono anche gli avvisi dei soldi da pagare, che nel frattempo il cliente può aver pagato.
+    const kind = held ? clientHeldEmailKind(type, payload) : clientReminderKind(type, payload);
     if (!kind || !this.clientToDos) return true;
     const bookingId = String((payload as Record<string, unknown>).bookingId);
     try {
@@ -509,7 +511,7 @@ export class NotificationsService {
     for (const row of rows) {
       if (!notificationChannelEnabled(prefs, row.type, "email")) continue;
       // Rimandata alla sera o al mattino: nel frattempo il cliente può aver già fatto la cosa.
-      if (!(await this.clientReminderStillDue(userId, row.type, row.payload, now))) continue;
+      if (!(await this.clientReminderStillDue(userId, row.type, row.payload, now, true))) continue;
       wanted.push(row);
     }
     if (wanted.length === 0) return;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clientBookingToDos, clientReminderKind, clientToDoPath, clientToDos, type ClientToDoBooking, type ClientToDoRequest } from "./clientToDo";
+import { clientBookingToDos, clientHeldEmailKind, clientReminderKind, clientToDoEmailTap, clientToDoPath, clientToDos, type ClientToDoBooking, type ClientToDoRequest } from "./clientToDo";
 
 // Email di promemoria e "Tocca a te" dallo stesso calcolo (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
 const NOW = new Date("2026-12-10T10:00:00Z");
@@ -73,5 +73,27 @@ describe("clientToDoPath", () => {
     assert.equal(clientToDoPath(todo, true), "/le-mie-richieste?open=r1&problema=b1");
     assert.equal(clientToDoPath({ ...todo, action: "review" }), "/le-mie-richieste?open=r1&recensione=b1");
     assert.equal(clientToDoPath({ ...todo, action: "open" }), "/le-mie-richieste?open=r1");
+  });
+});
+
+describe("tocchi dalle email", () => {
+  it("il link dell'email porta il tipo di voce e la pagina sa cosa contare", () => {
+    const todo = { guidedRequestId: "r1", bookingId: "b1", professionalProfileId: null, action: "complete" as const };
+    const allGood = new URLSearchParams(clientToDoPath(todo, false, "CONFIRM_DONE").split("?")[1]);
+    assert.deepEqual(clientToDoEmailTap(allGood), { kind: "CONFIRM_DONE", event: "EMAIL" });
+    const problem = new URLSearchParams(clientToDoPath(todo, true, "CONFIRM_DONE").split("?")[1]);
+    assert.deepEqual(clientToDoEmailTap(problem), { kind: "CONFIRM_DONE", event: "EMAIL_PROBLEMA" });
+    assert.equal(clientToDoEmailTap(new URLSearchParams("open=r1&terminato=b1")), null);
+    assert.equal(clientToDoEmailTap(new URLSearchParams("da=email&voce=INVENTATA")), null);
+  });
+});
+
+describe("clientHeldEmailKind", () => {
+  it("le email dei soldi rimandate guardano il saldo, quella col prezzo da controllare no", () => {
+    assert.equal(clientHeldEmailKind("JOB_BALANCE_DUE", { bookingId: "b1", audience: "CLIENT" }), "BALANCE");
+    assert.equal(clientHeldEmailKind("JOB_BALANCE_UNPAID", { bookingId: "b1", audience: "CLIENT" }), "BALANCE");
+    assert.equal(clientHeldEmailKind("JOB_BALANCE_DUE", { bookingId: "b1", audience: "CLIENT", autoChargeAt: "2026-12-10T10:00:00Z" }), null);
+    assert.equal(clientHeldEmailKind("REVIEW_REMINDER", { bookingId: "b1" }), "REVIEW");
+    assert.equal(clientReminderKind("JOB_BALANCE_DUE", { bookingId: "b1", audience: "CLIENT" }), null);
   });
 });

@@ -21,6 +21,20 @@ function build(todos: () => Promise<ClientToDo[]>) {
 const todo = (kind: ClientToDo["kind"], bookingId = "b-1") => ({ kind, bookingId }) as ClientToDo;
 
 describe("promemoria al cliente e Tocca a te", () => {
+  it("email del saldo rimandata: non parte se il saldo non è più da pagare", async () => {
+    const { service, email } = build(async () => []);
+    await service.sendHeldEmails("c-1", [{ id: "n-1", userId: "c-1", type: "JOB_BALANCE_DUE", payload: { bookingId: "b-1", guidedRequestId: "gr-1", audience: "CLIENT", amountEurCents: 5000 }, createdAt: new Date(), readAt: null }]);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(email.send).not.toHaveBeenCalled();
+  });
+
+  it("email del saldo subito: parte senza guardare il riquadro", async () => {
+    const { service, check, prisma } = build(async () => []);
+    await service.notify("c-1", "JOB_BALANCE_DUE", { bookingId: "b-1", guidedRequestId: "gr-1", audience: "CLIENT", amountEurCents: 5000 });
+    expect(check).not.toHaveBeenCalled();
+    expect(prisma.notification.create).toHaveBeenCalledTimes(1);
+  });
+
   it("niente promemoria della recensione se il riquadro non la chiede più", async () => {
     const { service, prisma, check } = build(async () => []);
     await service.notify("c-1", "REVIEW_REMINDER", { bookingId: "b-1", guidedRequestId: "gr-1" });
@@ -59,6 +73,6 @@ describe("promemoria al cliente e Tocca a te", () => {
     const { service, email } = build(async () => [todo("REVIEW")]);
     await service.sendHeldEmails("c-1", [{ id: "n-1", userId: "c-1", type: "REVIEW_REMINDER", payload: { bookingId: "b-1", guidedRequestId: "gr-1" }, createdAt: new Date(), readAt: null }]);
     await vi.waitFor(() => expect(email.send).toHaveBeenCalledTimes(1));
-    expect(email.send).toHaveBeenCalledWith(expect.objectContaining({ html: expect.stringContaining("le-mie-richieste?open=gr-1&amp;recensione=b-1") }));
+    expect(email.send).toHaveBeenCalledWith(expect.objectContaining({ html: expect.stringContaining("le-mie-richieste?open=gr-1&amp;da=email&amp;voce=REVIEW&amp;recensione=b-1") }));
   });
 });
