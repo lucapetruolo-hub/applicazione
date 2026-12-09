@@ -28,10 +28,11 @@ export type PdfBlock =
   | { type: "meta"; items: { label: string; value: string }[] }
   | { type: "parties"; parties: PdfParty[] }
   /** `strong`: il numero principale, su fondo verde chiaro (estratto del mese, "In tutto incassi"). */
-  | { type: "tiles"; tiles: { label: string; value: string; strong?: boolean }[] }
+  | { type: "tiles"; tiles: { label: string; value: string; strong?: boolean; note?: string }[] }
   | { type: "rows"; rows: PdfRow[] }
   | { type: "totals"; rows: { label: string; value: string }[]; total: { label: string; value: string; detail?: string | null } }
-  | { type: "table"; columns: { label: string; width: number; align?: "left" | "right" }[]; rows: ({ cells: string[]; details?: (string | null)[] } | { group: string })[] }
+  /** `keepWithNext`: spazio da tenere dopo l'ultima riga sulla stessa pagina (i totali della fattura). */
+  | { type: "table"; columns: { label: string; width: number; align?: "left" | "right" }[]; rows: ({ cells: string[]; details?: (string | null)[] } | { group: string })[]; keepWithNext?: number }
   | { type: "note"; lines: string[]; tone: "green" | "sand" }
   | { type: "text"; lines: string[]; muted?: boolean }
   /**
@@ -256,13 +257,18 @@ function parties(w: Writer, block: Extract<PdfBlock, { type: "parties" }>): void
 function tiles(w: Writer, block: Extract<PdfBlock, { type: "tiles" }>): void {
   const gap = 10;
   const width = (CONTENT_WIDTH - gap * (block.tiles.length - 1)) / block.tiles.length;
-  const height = 48;
+  const height = block.tiles.some((tile) => tile.note) ? 58 : 48;
   w.ensure(height);
   block.tiles.forEach((tile, index) => {
     const x = MARGIN + (width + gap) * index;
     w.box(x, w.y, width, height, tile.strong ? COLORS.greenTint : COLORS.panel);
+    // Il riquadro principale ha anche il bordo e la cifra scura: stampato in
+    // bianco e nero il verde chiaro sparisce e il verde scuro diventa grigio
+    // (docs/changelog/2026-12-02-documenti-quadratura.md).
+    if (tile.strong) w.doc.roundedRect(x + 0.5, w.y + 0.5, width - 1, height - 1, 8).lineWidth(1).strokeColor(COLORS.green).stroke();
     w.write(tile.label, x + 10, w.y + 9, width - 20, { size: 9, color: tile.strong ? COLORS.green : COLORS.muted });
-    w.write(tile.value, x + 10, w.y + 23, width - 20, { font: BOLD, size: 14, color: tile.strong ? COLORS.green : undefined });
+    w.write(tile.value, x + 10, w.y + 23, width - 20, { font: BOLD, size: 14, color: tile.strong ? COLORS.heading : undefined });
+    if (tile.note) w.write(tile.note, x + 10, w.y + 41, width - 20, { size: 7.5, color: tile.strong ? COLORS.green : COLORS.muted });
   });
   w.y += height + w.gap;
 }
@@ -335,22 +341,27 @@ function table(w: Writer, block: Extract<PdfBlock, { type: "table" }>): void {
     w.line(w.y, COLORS.text, 1);
   };
   head();
-  for (const row of block.rows) {
+  // L'ultima riga (col suo gruppo) resta con quello che segue: mai i totali da
+  // soli sull'ultima pagina (docs/changelog/2026-12-02-documenti-quadratura.md).
+  const keep = block.keepWithNext ?? 0;
+  const last = block.rows.length - 1;
+  block.rows.forEach((row, index) => {
+    const tail = index === last || (index === last - 1 && "group" in row) ? keep : 0;
     if ("group" in row) {
       // Titolo di un gruppo di righe (es. il lavoro nella fattura delle trattenute).
       const height = w.height(row.group, BOLD, 10, CONTENT_WIDTH);
-      if (w.y + height + 40 > BOTTOM) {
+      if (w.y + height + 40 + tail > BOTTOM) {
         w.ensure(height + 40);
         head();
       }
       w.y += 8;
       w.y += w.write(row.group, MARGIN, w.y, CONTENT_WIDTH, { font: BOLD, size: 10 });
-      continue;
+      return;
     }
     const cellHeight = (index: number) => w.height(row.cells[index] ?? "", FONT, 9.5, widths[index]!) + (row.details?.[index] ? w.height(row.details[index]!, FONT, 8.5, widths[index]!) + 1 : 0);
     const height = 6 + Math.max(...block.columns.map((_, index) => cellHeight(index))) + 6;
-    if (w.y + height > BOTTOM) {
-      w.ensure(height + 40);
+    if (w.y + height + tail > BOTTOM) {
+      w.ensure(height + 40 + tail);
       head();
     }
     block.columns.forEach((column, index) => {
@@ -361,7 +372,7 @@ function table(w: Writer, block: Extract<PdfBlock, { type: "table" }>): void {
     });
     w.y += height;
     w.line(w.y, COLORS.border);
-  }
+  });
   w.y += w.gap;
 }
 

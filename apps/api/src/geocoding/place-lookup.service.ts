@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { PrismaClient } from "@professionisti/database";
 import { FRAZIONI, findComuneByName, type Comune } from "@professionisti/shared";
 import { DailyBudget } from "../common/daily-budget";
+import { calculateDistanceKm } from "../common/geo.util";
 import { opsAlert } from "../common/ops-alert";
 import { PRISMA } from "../prisma/prisma.module";
 import { normalizePlaceName } from "./geocoding.service";
@@ -12,6 +13,9 @@ const PLACE_TEXT = /^[\p{L}' .-]{2,40}$/u;
 /** Tetto giornaliero dei nomi nuovi chiesti a Google (rotta aperta a tutti, §293). */
 const PLACE_DAILY_LIMIT = 300;
 
+/** Un quartiere più lontano di così dal centro del suo comune è un errore di Google: si misura dal centro. */
+const PLACE_MAX_KM = 30;
+
 /** Un nome non trovato si richiede dopo 30 giorni (Google può averlo imparato). */
 const MISS_RETRY_DAYS = 30;
 
@@ -21,6 +25,7 @@ const TOO_WIDE = ["country", "administrative_area_level_1", "administrative_area
 type GoogleGeocodeResponse = {
   status: string;
   results: {
+    geometry?: { location?: { lat: number; lng: number } };
     types?: string[];
     partial_match?: boolean;
     address_components?: { long_name: string; short_name: string; types: string[] }[];
@@ -63,20 +68,37 @@ export class PlaceLookupService {
       if (!apiKey || !(await this.budget.take())) return null;
       const found = await this.askGoogle(trimmed, apiKey);
       if (found === undefined) return null;
-      await this.prisma.placeLookup.upsert({
-        where: { key },
-        create: { key, comune: found?.name ?? null },
-        update: { comune: found?.name ?? null, createdAt: new Date() },
-      });
-      return found;
+      const data = { comune: found?.comune.name ?? null, latitude: found?.point?.lat ?? null, longitude: found?.point?.lon ?? null };
+      await this.prisma.placeLookup.upsert({ where: { key }, create: { key, ...data }, update: { ...data, createdAt: new Date() } });
+      return found?.comune ?? null;
     } catch (error) {
       this.logger.warn(`Quartiere non riconosciuto per un errore: ${error instanceof Error ? error.message : error}`);
       return null;
     }
   }
 
+  /**
+   * Posizione già salvata del quartiere scritto, se è nel comune cercato e a
+   * non più di 30 km dal suo centro: la ricerca misura da lì
+   * (docs/changelog/2026-12-09-ricerca-migliorie.md). Mai una domanda a
+   * Google: il nome l'ha già cercato la pagina dei risultati. Non lancia mai errori.
+   */
+  async savedPoint(place: string, city: string): Promise<{ lat: number; lon: number } | null> {
+    const trimmed = place.trim().replace(/\s+/g, " ");
+    const comune = findComuneByName(city);
+    if (!PLACE_TEXT.test(trimmed) || !comune) return null;
+    try {
+      const saved = await this.prisma.placeLookup.findUnique({ where: { key: normalizePlaceName(trimmed) } });
+      if (!saved || saved.comune !== comune.name || saved.latitude === null || saved.longitude === null) return null;
+      if (calculateDistanceKm(comune.lat, comune.lon, saved.latitude, saved.longitude) > PLACE_MAX_KM) return null;
+      return { lat: saved.latitude, lon: saved.longitude };
+    } catch {
+      return null;
+    }
+  }
+
   /** `null` = Google dice che non c'è; `undefined` = Google non ha risposto (non si salva). */
-  private async askGoogle(text: string, apiKey: string): Promise<Comune | null | undefined> {
+  private async askGoogle(text: string, apiKey: string): Promise<{ comune: Comune; point: { lat: number; lon: number } | null } | null | undefined> {
     const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
     url.searchParams.set("address", text);
     url.searchParams.set("components", "country:IT");
@@ -106,7 +128,11 @@ export class PlaceLookupService {
       // Con la sigla prima: due comuni con lo stesso nome (Castro BG e LE).
       // Poi il nome da solo: in Sardegna le sigle del nostro elenco sono
       // quelle vecchie (OT, CI…) e Google dà quelle nuove.
-      return (province ? findComuneByName(`${name} (${province})`) : undefined) ?? findComuneByName(name) ?? null;
+      const comune = (province ? findComuneByName(`${name} (${province})`) : undefined) ?? findComuneByName(name);
+      if (!comune) return null;
+      const location = result.geometry?.location;
+      const point = location && Number.isFinite(location.lat) && Number.isFinite(location.lng) ? { lat: location.lat, lon: location.lng } : null;
+      return { comune, point };
     } catch (error) {
       this.logger.warn(`Quartiere cercato: Google non raggiungibile (${error instanceof Error ? error.message : error})`);
       return undefined;

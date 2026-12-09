@@ -1847,7 +1847,7 @@ export class OnlineMoneyService {
         newValue: { disputeId: dispute.id, recovered },
         reason: jp.stripeDirectCharge
           ? "Contestazione in banca: Stripe ha preso la cifra dal saldo del professionista."
-          : "Contestazione in banca: cifra ripresa subito dai soldi bloccati del professionista.",
+          : "Contestazione in banca: cifra ripresa subito dai soldi bloccati del professionista.", // glossario: ok (registro Admin)
       });
       return true;
     }

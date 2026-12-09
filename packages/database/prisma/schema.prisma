@@ -953,6 +953,12 @@ model GuidedRequest {
   // indirizzi diversi da una richiesta all'altra. Mai mostrato in
   // ricerca/profilo pubblico — solo al professionista che ha in mano un
   // preventivo/prenotazione collegati a questa richiesta.
+  // Posizione dell'indirizzo del cliente data da Google al controllo
+  // dell'indirizzo: decide chi riceve la richiesta misurando da casa sua e
+  // non dal centro del comune (docs/changelog/2026-12-09-ricerca-migliorie.md).
+  // Solo per lo smistamento: MAI in una risposta dell'API né mostrata.
+  matchLatitude         Float?
+  matchLongitude        Float?
   address               String?
   // Destinatario + resto dell'indirizzo strutturato (numero civico,
   // dettagli, CAP, provincia — city esiste già sopra), raccolti insieme al
@@ -4081,6 +4087,11 @@ model DailyBudgetUsage {
 model PlaceLookup {
   key       String   @id
   comune    String?
+  // Posizione del quartiere data da Google: la ricerca misura da lì
+  // (docs/changelog/2026-12-09-ricerca-migliorie.md). Vuota per i nomi
+  // salvati prima.
+  latitude  Float?
+  longitude Float?
   createdAt DateTime @default(now())
 
   @@map("place_lookups")

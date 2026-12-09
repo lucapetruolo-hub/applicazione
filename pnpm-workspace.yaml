@@ -39,7 +39,7 @@ overrides:
   # GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75, GHSA-w73w-hhm4-q25p, GHSA-6jpm-p5cq-9q44,
   # GHSA-37g9-w4hg-h9qr), solo versioni di correzione (docs/changelog/2026-12-02-dati-didit-e-ia.md).
   # node-forge 1.4.4 (9 giorni) e terser 5.51.3 (12 giorni) servono solo agli strumenti di Expo.
-  # minimatch 11.0.10 (09/12/2026): GHSA-3924-r96c-gp9w, osv-scanner rosso anche su main dal 07/12.
+  # minimatch: GHSA-3924-r96c-gp9w (04/12/2026) corretto dalla 11.0.10 (9 giorni, solo correzione).
   "minimatch@>=10 <11.0.10": "11.0.10"
   "node-forge@<1.4.4": "1.4.4"
   "terser@>=5 <5.51.3": "5.51.3"

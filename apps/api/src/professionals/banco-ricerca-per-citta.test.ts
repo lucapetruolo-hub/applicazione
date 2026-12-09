@@ -67,13 +67,25 @@ async function listaA(citta: string): Promise<{ inZona: string[]; outsideArea: b
   return { inZona: scope.outsideArea ? [] : shown, outsideArea: scope.outsideArea, shown };
 }
 
-async function richiestaA(citta: string, urgent = false): Promise<string[]> {
+type Point = { lat: number; lon: number };
+
+async function richiestaA(citta: string, urgent = false, point?: Point): Promise<string[]> {
   const prisma = { professionalProfile: { findMany: vi.fn().mockResolvedValue(profiles) } };
   const service = new GuidedRequestsService(prisma as never, {} as never, {} as never, {} as never, {} as never);
+  type Opts = { point?: { matchLatitude: number; matchLongitude: number } };
   const matches = await (
-    service as unknown as { matchProfilesForFanOut: (categoryId: string, city: string, urgent: boolean) => Promise<{ profile: { id: string } }[]> }
-  ).matchProfilesForFanOut("cat", citta, urgent);
+    service as unknown as { matchProfilesForFanOut: (categoryId: string, city: string, urgent: boolean, opts?: Opts) => Promise<{ profile: { id: string } }[]> }
+  ).matchProfilesForFanOut("cat", citta, urgent, point ? { point: { matchLatitude: point.lat, matchLongitude: point.lon } } : {});
   return matches.map((match) => match.profile.id);
+}
+
+async function listaDa(citta: string, point: Point): Promise<string[]> {
+  const prisma = { professionalProfile: { findMany: vi.fn().mockResolvedValue(profiles) } };
+  const service = new ProfessionalsService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+  const scope = await (
+    service as unknown as { searchScope: (p: { city: string; point: Point }) => Promise<{ distanceById: Map<string, number>; outsideArea: boolean }> }
+  ).searchScope({ city: citta, point });
+  return scope.outsideArea ? [] : [...scope.distanceById.keys()];
 }
 
 describe("banco della ricerca per città: chi lavora qui", () => {
@@ -102,5 +114,21 @@ describe("banco della ricerca per città: chi lavora qui", () => {
   it("urgente: conta il raggio urgente, più stretto", async () => {
     // roma-25 ha 10 km di raggio urgente: Fiumicino (circa 23 km) per le urgenze no.
     expect((await richiestaA("Fiumicino", true)).sort()).toEqual(["fiumicino-15"]);
+  });
+
+  // docs/changelog/2026-12-09-ricerca-migliorie.md
+  it("da Ostia (quartiere di Roma) si misura da Ostia: entra Fiumicino, esce chi lavora solo in centro", async () => {
+    const ostia = { lat: 41.7317, lon: 12.2786 };
+    const lista = await listaDa("Roma", ostia);
+    const richiesta = await richiestaA("Roma", false, ostia);
+    expect(lista.sort()).toEqual(richiesta.sort());
+    expect(richiesta).toContain("fiumicino-15");
+    expect(richiesta).not.toContain("roma-5");
+    expect(richiesta).not.toContain("velletri-35");
+  });
+
+  it("un punto assurdamente lontano dal comune non conta: si misura dal centro", async () => {
+    const milano = findComuneByName("Milano")!;
+    expect((await richiestaA("Roma", false, { lat: milano.lat, lon: milano.lon })).sort()).toEqual((await richiestaA("Roma")).sort());
   });
 });

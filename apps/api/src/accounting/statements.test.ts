@@ -114,7 +114,7 @@ describe("estratto del mese: rimborsi, contestazioni e soldi bloccati", () => {
     // G-14: la cifra bloccata è quella della scheda del lavoro e di "Pagamenti online".
     const summary = toJobPaymentSummary(blocked as never, 38000, true)!;
     expect(statement.blockedEurCents).toBe(summary.payoutEurCents);
-    expect(row("f13").payoutNote).toBe(`In attesa ${formatEurCents(summary.payoutEurCents!)}: arrivano alla conferma del lavoro`);
+    expect(row("f13").payoutNote).toBe(`In attesa ${formatEurCents(summary.payoutEurCents!)}: arrivano quando il cliente conferma, o dopo 7 giorni`);
   });
 
   // Prova di coerenza (docs/changelog/2026-11-19-entrate-e-uscite.md): Entrate

@@ -214,7 +214,9 @@ export function cancellationTerms(input: CancellationTermsInput): CancellationTe
     const what = depositPhrase(money, format, !!input.onlineIsOption, stage);
     return {
       notice: noticeLine,
-      money: { text: `${input.onlineIsOption ? "Pagando online, se" : "Se"} annulli prima dell'appuntamento, ${what} ti torna sempre sulla carta.`, tone: "muted" },
+      // "Sempre" accanto alle 48 ore non si capiva se le due cose fossero legate
+      // (prova con persone simulate del 02/12/2026, docs/changelog/2026-12-02-documenti-quadratura.md).
+      money: { text: `${input.onlineIsOption ? "Pagando online, se" : "Se"} annulli prima dell'appuntamento ${what} ti torna sulla carta, anche se avvisi più tardi.`, tone: "muted" },
     };
   }
   return { notice: noticeLine, money: null };

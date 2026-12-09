@@ -2,7 +2,7 @@ import { ACTION_SHORT_LABEL, auditLabel } from "./audit-label";
 import { AdminSecurityAlertsService } from "./admin-security-alerts.service";
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import type { ContentReportTargetType, ModerationAction, Prisma, PrismaClient } from "@professionisti/database";
-import { ACCOUNT_CLOSURE_NOTICE_DAYS, type AccountMeasure, type ModerationGroundCode, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_WITHDRAW_REASON_CLIENT_LABEL, JOB_ISSUE_SANCTION_WINDOW_DAYS, jobPaidOnline, jobPaymentAdminLabel, toJobPaymentSummary, professionalRestrictions, MODERATION_ACTIONS_BY_TARGET, moderationGround, completionDeviation, courtesyDocumentLabel, normalizeAdminRoles, toJobIssueSummary, jobIssueAssisted, type JobIssueSummary, type ResolveJobIssueInput, type AdminRoleValue, type ResolveContentReportInput, TRAFFIC_SOURCES, type TrafficSource, type AdminProfessionalStats, type AdminSignupFunnel, PROFESSIONAL_ACTIVITY_DAYS, BANK_DISPUTE_OPEN_STATUSES, ADMIN_BOOKING_STATUS_LABEL, ADMIN_REQUEST_STATUS_LABEL, contentReportReason, type AdminModerateInput, type AdminSignalArchiveReason, type AdminSignalRole, type AdminUserSignal, adviseSuspiciousUser, type ProfessionalStatusKey, type ReviewHoldReason, csvCell } from "@professionisti/shared";
+import { ACCOUNT_CLOSURE_NOTICE_DAYS, type AccountMeasure, type ModerationGroundCode, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_WITHDRAW_REASON_CLIENT_LABEL, JOB_ISSUE_SANCTION_WINDOW_DAYS, jobPaidOnline, jobPaymentAdminLabel, toJobPaymentSummary, professionalRestrictions, MODERATION_ACTIONS_BY_TARGET, moderationGround, completionDeviation, courtesyDocumentLabel, normalizeAdminRoles, toJobIssueSummary, jobIssueAssisted, type JobIssueSummary, type ResolveJobIssueInput, type AdminRoleValue, type ResolveContentReportInput, TRAFFIC_SOURCES, type TrafficSource, type AdminProfessionalStats, type AdminSignupFunnel, PROFESSIONAL_ACTIVITY_DAYS, BANK_DISPUTE_OPEN_STATUSES, ADMIN_BOOKING_STATUS_LABEL, ADMIN_REQUEST_STATUS_LABEL, contentReportReason, type AdminModerateInput, type AdminSignalArchiveReason, type AdminSignalRole, type AdminUserSignal, adviseSuspiciousUser, type ProfessionalStatusKey, type ReviewHoldReason, csvCell, jobCode } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { CaseAdviceService } from "./case-advice.service";
 import { contentOwnerUserId, ownerHistory } from "./content-owner";
@@ -877,8 +877,11 @@ export class AdminService {
   /** Ricerca globale del pannello (⌘K, docs/CHANGELOG.md §145): utenti e segnalazioni. */
   async search(q: string) {
     const query = q.trim();
-    if (query.length < 2) return { users: [], reports: [] };
-    const [users, reports] = await Promise.all([
+    if (query.length < 2) return { users: [], reports: [], jobs: [] };
+    // Codice lavoro L-XXXXXX di estratto, fatture e preventivi: le prime 6
+    // cifre dell'id del lavoro (jobCode, docs/changelog/2026-12-02-documenti-quadratura.md).
+    const code = /^l-?([a-z0-9]{6})$/i.exec(query)?.[1]?.toLowerCase();
+    const [users, reports, bookings] = await Promise.all([
       this.prisma.user.findMany({
         where: this.buildUserWhere({ q: query }),
         orderBy: { createdAt: "desc" },
@@ -891,10 +894,32 @@ export class AdminService {
         take: 5,
         select: { id: true, reason: true, targetType: true, status: true, createdAt: true },
       }),
+      code
+        ? this.prisma.booking.findMany({
+            where: { id: { startsWith: code } },
+            orderBy: { scheduledAt: "desc" },
+            take: 5,
+            select: {
+              id: true,
+              scheduledAt: true,
+              client: { select: { name: true, surname: true } },
+              professionalProfile: { select: { businessName: true } },
+              quote: { select: { guidedRequest: { select: { category: { select: { label: true } } } } } },
+            },
+          })
+        : Promise.resolve([]),
     ]);
     return {
       users: users.map(toUserRow),
       reports: reports.map((r) => ({ id: r.id, reason: r.reason, targetType: r.targetType, status: r.status, createdAt: r.createdAt.toISOString() })),
+      jobs: bookings.map((b) => ({
+        bookingId: b.id,
+        code: jobCode(b.id),
+        category: b.quote?.guidedRequest?.category.label ?? null,
+        client: [b.client.name, b.client.surname].filter(Boolean).join(" ") || null,
+        professional: b.professionalProfile.businessName,
+        scheduledAt: b.scheduledAt.toISOString(),
+      })),
     };
   }
 

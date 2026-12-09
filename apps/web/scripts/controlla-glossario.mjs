@@ -1,6 +1,7 @@
 // Una parola per ogni momento del lavoro (docs/glossario.md, collaudo del
 // 29/10 O-03 e dell'8/11 E6-09): nei testi per clienti e professionisti mai
-// "intervento", "prenotazione", "Da quotare", "lavoro completato/ottenuto".
+// "intervento", "prenotazione", "Da quotare", "lavoro completato/ottenuto",
+// e nei soldi mai "Bloccati", "Pagato a te", "pagato a mano", "provvigione".
 // Controlla le pagine del sito, i testi condivisi e tutta l'API (email,
 // notifiche, WhatsApp, errori, e anche le email che partono da un'azione in
 // Admin: le leggono clienti e professionisti); salta test, commenti e le
@@ -16,6 +17,12 @@ const PHRASES = [
   [/\b(la|una|della|alla|nella|le|delle|nuova|nuove|questa|tua|tue) prenotazion[ei]\b/i, "lavoro o appuntamento"],
   [/\blavor[oi] (completat|ottenut|conclus)[oi]\b/i, "lavoro terminato o fissato"],
   [/\bDa quotare\b/, "Da rispondere"],
+  // Le parole dei soldi (docs/glossario.md, "I soldi", docs/changelog/2026-12-02-documenti-quadratura.md):
+  // "Bloccati" non si capiva (domanda di Luca sull'estratto, 01/12/2026).
+  [/\b(soldi|pagament[oi]|import[oi])\s+bloccat[ioe]\b|\bBloccati\s*(:|\d)/i, "In attesa (pagato online, aspetta la conferma del lavoro)"],
+  [/\bPagato a te\b/i, "Arrivati sul tuo conto o Sbloccato"],
+  [/\b(pagat[oi]|pagament[oi]|incassat[oi]|saldat[oi])\s+a mano\b/i, "pagamento diretto"],
+  [/\bprovvigion[ei]\b/i, "trattenuta (pagine) o commissione (Termini e fatture)"],
 ];
 
 const files = [];
