@@ -36,6 +36,8 @@ for (const [device, size] of [
     // Lavoro di ieri da confermare.
     const done = await createRequestWithQuotes(prisma, client.id, [proB.id], { start: wallDay(-1, "09:00"), end: wallDay(-1, "11:00"), description: "Rubinetto della cucina" });
     expect((await acceptQuote(client.id, done.quotes[0]!.id)).ok).toBe(true);
+    // Pagato online (acconto già versato): si può chiedere un rimborso, e la voce dice fino a quando.
+    await prisma.jobPayment.updateMany({ where: { booking: { quoteId: done.quotes[0]!.id } }, data: { paymentMethod: "MANOVIA", onlineStage: "DEPOSIT_PAID", depositEurCents: 2000 } });
     // Lavoro fissato con una nuova data proposta dal professionista.
     const moved = await createRequestWithQuotes(prisma, client.id, [proA.id], { start: wallDay(4, "09:00"), end: wallDay(4, "11:00"), description: "Caldaia da controllare" });
     expect((await acceptQuote(client.id, moved.quotes[0]!.id)).ok).toBe(true);
@@ -71,6 +73,7 @@ for (const [device, size] of [
     await expect(rows.nth(1)).toContainText("2 preventivi");
     await expect(rows.nth(1)).toContainText("Il primo è arrivato oggi");
     await expect(rows.nth(2)).toContainText("Lavoro da confermare");
+    await expect(rows.nth(2)).toContainText(/puoi chiedere un rimborso fino a \S+ \d+ \S+\./);
     await expect(rows.nth(3)).toContainText("Messaggio");
     await expect(rows.nth(4)).toContainText("Messaggio");
     await expect(todo).toContainText(`Tocca B ${device}`);
@@ -102,7 +105,11 @@ for (const [device, size] of [
     // "C'è stato un problema" apre la segnalazione.
     await page.goto("/le-mie-richieste");
     await box(page).getByRole("link", { name: "C'è stato un problema" }).click();
-    await expect(page.getByRole("dialog", { name: "Segnala un problema" })).toBeVisible();
+    const report = page.getByRole("dialog", { name: "Segnala un problema" });
+    await expect(report).toBeVisible();
+    // La stessa data di "Com'è andata?".
+    await expect(report).toContainText(/Puoi chiedere un rimborso fino a \S+ \d+ \S+\./);
+    await page.screenshot({ path: `test-results/tocca-a-te-${device}-segnala.png` });
     await page.keyboard.press("Escape");
 
     // Sulla home la barra "Hai 4 cose da fare", che si può nascondere.
