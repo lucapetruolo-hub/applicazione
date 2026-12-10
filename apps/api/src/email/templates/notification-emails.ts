@@ -891,6 +891,8 @@ const BUILDERS: Record<string, Builder> = {
     const refundAt = str(payload.refundDeadline);
     const refundDay = refundAt ? formatAppointmentDate(new Date(refundAt), { weekday: "long", day: "numeric", month: "long" }) : null;
     const interrupted = payload.interrupted === true;
+    const confirmAsked = payload.confirmAsked === true;
+    const problemAllowed = payload.problemAllowed === true;
     const details = [
       ...(typeof payload.finalAmountEurCents === "number" ? [{ label: interrupted ? "Importo del lavoro fatto" : "Importo finale", value: formatEur(payload.finalAmountEurCents) }] : []),
       ...(reason ? [{ label: interrupted ? "Motivo" : "Diverso dal preventivo perché", value: reason }] : []),
@@ -925,10 +927,16 @@ const BUILDERS: Record<string, Builder> = {
         `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**.`,
         // Lavoro su più giorni finito prima (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
         ...(str(payload.freedDays) ? [`Il lavoro è finito prima del previsto: ${str(payload.freedDays)} non servono più.`] : []),
-        "Lascia una recensione: bastano un voto e due righe. Aiuta gli altri clienti a scegliere e il professionista a farsi conoscere.",
+        confirmAsked
+          ? `Se è tutto a posto tocca **${CLIENT_TO_DO_WORDS.allGood}**: dopo puoi lasciare una recensione, bastano un voto e due righe.`
+          : "Lascia una recensione: bastano un voto e due righe. Aiuta gli altri clienti a scegliere e il professionista a farsi conoscere.",
       ],
       details: details.length > 0 ? details : undefined,
-      cta: { label: "Lascia una recensione", url: `${frontendUrl()}/le-mie-richieste` },
+      // Gli stessi due pulsanti di "Com'è andata?" in Tocca a te (docs/changelog/2026-12-10-email-terminato-pulsanti.md).
+      cta: confirmAsked
+        ? toDoLink(payload, "CONFIRM_DONE", "complete", CLIENT_TO_DO_WORDS.allGood)
+        : { label: "Lascia una recensione", url: `${frontendUrl()}/le-mie-richieste` },
+      ...(confirmAsked && problemAllowed ? { secondaryLink: toDoLink(payload, "CONFIRM_DONE", "complete", CLIENT_TO_DO_WORDS.problem, true) } : {}),
       after: [
         refundDay
           ? `Se qualcosa non è andato bene, puoi chiedere un rimborso fino a **${refundDay}**: tocca "${CLIENT_TO_DO_WORDS.problem}" nella richiesta.`
