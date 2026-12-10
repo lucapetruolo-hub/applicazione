@@ -26,7 +26,10 @@ Rifatti a mano, con il lockfile:
 
 Sono le versioni proposte da Dependabot, tutte uscite da più di due
 settimane. Tamagui resta alla 3.1.10: si aggiorna in un thread dedicato,
-insieme alla correzione in `patches/`.
+insieme alla correzione in `patches/`. Per questo, con il sì di Luca del
+10/12/2026, Tamagui esce dagli aggiornamenti automatici
+(`.github/dependabot.yml`): Dependabot non lo propone più ogni mese in una PR
+che non si può unire.
 
 ## Verifica
 
