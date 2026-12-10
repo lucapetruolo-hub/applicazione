@@ -62,7 +62,7 @@ function setup(over: Record<string, unknown> = {}, items: Record<string, unknown
 describe("Aggiungi al lavoro", () => {
   it("il professionista propone una voce: il cliente è avvisato, nulla cambia da solo", async () => {
     const { service, store, notify, log } = setup();
-    const item = await service.proposeExtraItem("pro1", "b1", { name: "Stuccatura del soffitto", priceEurCents: 12000 }, TUESDAY);
+    const item = await service.proposeExtraItem("pro1", "b1", { name: "Stuccatura del soffitto", priceEurCents: 12000, photoUrls: [] }, TUESDAY);
     expect(item.status).toBe("PROPOSED");
     expect(store).toHaveLength(1);
     expect(notify).toHaveBeenCalledWith("c1", "JOB_EXTRA_PROPOSED", { bookingId: "b1", guidedRequestId: "r1", itemId: item.id, name: "Stuccatura del soffitto", priceEurCents: 12000 });
@@ -70,11 +70,11 @@ describe("Aggiungi al lavoro", () => {
   });
 
   it("solo dal giorno del lavoro, a lavoro aperto e con al massimo 5 voci in attesa", async () => {
-    await expect(setup().service.proposeExtraItem("pro1", "b1", { name: "Voce", priceEurCents: 100 }, new Date("2026-12-05T11:00:00.000Z"))).rejects.toThrow("dal giorno del lavoro");
-    await expect(setup({ status: "COMPLETED" }).service.proposeExtraItem("pro1", "b1", { name: "Voce", priceEurCents: 100 }, TUESDAY)).rejects.toThrow("in corso");
-    await expect(setup({ professionalProfileId: "p2" }).service.proposeExtraItem("pro1", "b1", { name: "Voce", priceEurCents: 100 }, TUESDAY)).rejects.toThrow("non è tuo");
+    await expect(setup().service.proposeExtraItem("pro1", "b1", { name: "Voce", priceEurCents: 100, photoUrls: [] }, new Date("2026-12-05T11:00:00.000Z"))).rejects.toThrow("dal giorno del lavoro");
+    await expect(setup({ status: "COMPLETED" }).service.proposeExtraItem("pro1", "b1", { name: "Voce", priceEurCents: 100, photoUrls: [] }, TUESDAY)).rejects.toThrow("in corso");
+    await expect(setup({ professionalProfileId: "p2" }).service.proposeExtraItem("pro1", "b1", { name: "Voce", priceEurCents: 100, photoUrls: [] }, TUESDAY)).rejects.toThrow("non è tuo");
     const five = [1, 2, 3, 4, 5].map((n) => ({ id: `y${n}`, name: `Voce ${n}`, priceEurCents: 100 }));
-    await expect(setup({}, five).service.proposeExtraItem("pro1", "b1", { name: "Sesta", priceEurCents: 100 }, TUESDAY)).rejects.toThrow("aspetta che risponda");
+    await expect(setup({}, five).service.proposeExtraItem("pro1", "b1", { name: "Sesta", priceEurCents: 100, photoUrls: [] }, TUESDAY)).rejects.toThrow("aspetta che risponda");
   });
 
   it("il cliente accetta: il professionista lo sa, una risposta sola", async () => {

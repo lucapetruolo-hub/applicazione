@@ -97,3 +97,27 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await page.context().close();
   });
 }
+
+test("la data chiesta dal cliente che cade in un lavoro di più giorni avvisa prima di accettarla", async ({ browser }) => {
+  // docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro-migliorie.md
+  const pro = await createProfessional(prisma, "Agenda Occupata Data Cliente");
+  const owner = await prisma.professionalProfile.findUniqueOrThrow({ where: { id: pro.id } });
+  const client = await createClient(prisma);
+  const { quotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallDay(1, "08:00"), end: wallDay(4, "12:00"), description: "Parquet del soggiorno." });
+  expect((await acceptQuote(client.id, quotes[0]!.id)).status).toBe(201);
+  // Un altro cliente chiede di spostare il suo preventivo al secondo giorno, alle 9.
+  const other = await createClient(prisma, "Marco");
+  const description = "Caldaia da controllare, data cambiata.";
+  const second = await createRequestWithQuotes(prisma, other.id, [pro.id], { start: wallDay(8, "09:00"), end: wallDay(8, "10:00"), description });
+  await prisma.quote.update({ where: { id: second.quotes[0]!.id }, data: { status: "MODIFICATION_REQUESTED", clientProposedDate: wallDay(2, "09:00"), clientProposedEndDate: wallDay(2, "10:00") } });
+
+  const page = await pageAsClient(browser, owner.userId, PHONE);
+  await page.goto("/dashboard/richieste");
+  await page.getByText(description, { exact: false }).first().click();
+  const notice = page.getByTestId("busy-multi-day");
+  await expect(notice).toContainText("In quegli orari sei da Giulia Bianchi (giorno 2 di 4)");
+  await notice.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "test-results/agenda-occupata-data-cliente.png" });
+  await page.context().close();
+});

@@ -37,6 +37,8 @@ const JOB_INCLUDE = {
       client: { select: { name: true, surname: true, email: true } },
       professionalProfile: { select: { businessName: true, city: true, userId: true, user: { select: { name: true, surname: true } } } },
       finalItems: { orderBy: { position: "asc" } },
+      // "Aggiungi al lavoro": le voci accettate dal cliente sono una prova (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro-migliorie.md).
+      extraItems: { where: { status: "ACCEPTED" }, orderBy: { answeredAt: "asc" }, select: { name: true, priceEurCents: true, proposedAt: true, answeredAt: true } },
       issue: { select: { type: true, status: true, createdAt: true } },
       quote: { include: { items: { orderBy: { position: "asc" } }, guidedRequest: { select: { id: true, description: true, createdAt: true, category: { select: { label: true } } } } } },
     },
@@ -342,6 +344,11 @@ export class BankDisputesService {
     if (b.professionalCompletedAt) {
       lines.push(`Il professionista ha segnato il lavoro come terminato il ${day(b.professionalCompletedAt)}${b.finalAmountEurCents !== null ? `, per ${formatEur(b.finalAmountEurCents)}` : ""}.`);
     }
+    const accepted = b.extraItems ?? [];
+    if (accepted.length > 0) {
+      const list = accepted.map((item) => `"${item.name}" per ${formatEur(item.priceEurCents)}${item.answeredAt ? ` (il ${day(item.answeredAt)})` : ""}`).join(", ");
+      lines.push(`Durante il lavoro il cliente ha accettato sul sito, con un suo tocco, ${accepted.length === 1 ? "una voce in più" : `${accepted.length} voci in più`}: ${list}.`);
+    }
     if (b.clientConfirmedCompletedAt) lines.push(`Il cliente ha confermato sul sito che il lavoro era terminato il ${day(b.clientConfirmedCompletedAt)}.`);
     else if (b.completionAutoClosedAt) lines.push(`Il cliente non ha segnalato problemi nei giorni previsti e il lavoro si è chiuso il ${day(b.completionAutoClosedAt)}.`);
     lines.push(b.issue ? `Il cliente ha aperto una segnalazione sul sito il ${day(b.issue.createdAt)} (stato: ${b.issue.status}).` : "Il cliente non ha mai segnalato problemi sul sito, dove poteva farlo in ogni momento.");
@@ -411,6 +418,16 @@ export class BankDisputesService {
         { type: "table", columns: [{ label: "Voce", width: 3 }, { label: "Importo", width: 1, align: "right" }], rows: b.finalItems.map((i) => ({ cells: [i.name, formatEur(i.priceEurCents)] })) },
       );
       if (b.professionalCompletionNote) blocks.push({ type: "text", lines: [b.professionalCompletionNote], muted: true });
+    }
+    if ((b.extraItems ?? []).length > 0) {
+      blocks.push(
+        { type: "heading", text: "Voci aggiunte durante il lavoro, accettate dal cliente" },
+        {
+          type: "table",
+          columns: [{ label: "Voce", width: 3 }, { label: "Accettata il", width: 2 }, { label: "Importo", width: 1, align: "right" }],
+          rows: b.extraItems.map((item) => ({ cells: [item.name, item.answeredAt ? dayTime(item.answeredAt) : "", formatEur(item.priceEurCents)], details: [`Proposta il ${dayTime(item.proposedAt)}`, null, null] })),
+        },
+      );
     }
     if (b.clientCompletionNote) blocks.push({ type: "heading", text: "Nota del cliente alla conferma" }, { type: "text", lines: [b.clientCompletionNote] });
     if (job.disputeProNote) blocks.push({ type: "heading", text: "Spiegazione del professionista" }, { type: "text", lines: [job.disputeProNote] });

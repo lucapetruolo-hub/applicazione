@@ -2591,11 +2591,11 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       }),
 
     /** "Aggiungi al lavoro": il professionista propone una voce con il prezzo (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md). */
-    proposeBookingExtraItem: (token: string, bookingId: string, name: string, priceEurCents: number) =>
+    proposeBookingExtraItem: (token: string, bookingId: string, name: string, priceEurCents: number, photoUrls: string[] = []) =>
       request<BookingExtraItem>(`/bookings/${bookingId}/extra-items`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ name, priceEurCents }),
+        body: JSON.stringify({ name, priceEurCents, photoUrls }),
       }),
 
     /** Il professionista ritira una voce a cui il cliente non ha ancora risposto. */

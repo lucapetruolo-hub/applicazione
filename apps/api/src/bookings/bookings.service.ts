@@ -1185,7 +1185,7 @@ export class BookingsService implements OnModuleInit {
       throw new ConflictException(`Il cliente ha già ${MAX_PENDING_EXTRA_ITEMS} voci da guardare: aspetta che risponda.`);
     }
     const item = await this.prisma.bookingExtraItem.create({
-      data: { bookingId, name: input.name, priceEurCents: input.priceEurCents, proposedAt: now },
+      data: { bookingId, name: input.name, priceEurCents: input.priceEurCents, photoUrls: input.photoUrls ?? [], proposedAt: now },
     });
     await this.notificationsService.notify(booking.clientId, "JOB_EXTRA_PROPOSED", {
       bookingId,

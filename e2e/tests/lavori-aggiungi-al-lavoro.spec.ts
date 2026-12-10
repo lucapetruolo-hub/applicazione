@@ -51,6 +51,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await card.scrollIntoViewIfNeeded();
     await clientPage.waitForTimeout(600);
     await clientPage.screenshot({ path: `test-results/aggiungi-voce-cliente-${device}.png` });
+    // Anche in "Tocca a te" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro-migliorie.md).
+    await expect(clientPage.getByText("Voce in più").first()).toBeVisible();
     await card.getByRole("button", { name: "Accetta" }).click();
     await expect(clientPage.getByTestId("client-extra-accepted")).toContainText("Sostituzione del rubinetto");
     await expect(card).toHaveCount(0);

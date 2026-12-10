@@ -797,6 +797,8 @@ export type SkipDayAnswerInput = z.infer<typeof skipDayAnswerSchema>;
 export const bookingExtraItemSchema = z.object({
   name: z.string().trim().min(1, "Scrivi cosa aggiungi al lavoro.").max(120).transform(capitalizeItemName),
   priceEurCents: z.number().int().positive("Scrivi il prezzo della voce.").max(100_000_00),
+  /** Fino a 3 foto facoltative, es. il pezzo rotto. */
+  photoUrls: z.array(z.string().url()).max(3).default([]),
 });
 export type BookingExtraItemInput = z.infer<typeof bookingExtraItemSchema>;
 export const bookingExtraItemAnswerSchema = z.object({ accept: z.boolean() });

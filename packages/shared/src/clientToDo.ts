@@ -54,6 +54,8 @@ export type ClientToDoBooking = {
   issueRefundDeadline?: string | null;
   /** Segnalazioni ancora possibili: senza, "Com'è andata?" non offre "C'è stato un problema". */
   issueTypesAllowed?: readonly string[];
+  /** "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md): le voci in attesa del sì del cliente. */
+  extraItems?: readonly { status: string; name: string; priceEurCents: number }[];
 };
 
 /** Chat in cui il professionista ha scritto e il cliente non ha ancora risposto. */
@@ -67,13 +69,14 @@ export type ClientChatToDo = { guidedRequestId: string; professionalProfileId: s
 export type ClientToDoAction = "open" | "complete" | "review" | "pay-balance" | "pay-deposit" | "chat";
 
 /** Tipi di voce, dalla più urgente (anche l'ordine del riquadro). */
-export const CLIENT_TODO_KINDS = ["ISSUE", "DATE_CHANGE", "EARLY_DONE", "DEPOSIT", "BALANCE", "REOPEN", "QUOTES", "CONFIRM_DONE", "REVIEW", "REVIEW_UPDATE", "CHAT"] as const;
+export const CLIENT_TODO_KINDS = ["ISSUE", "DATE_CHANGE", "EXTRA_ITEM", "EARLY_DONE", "DEPOSIT", "BALANCE", "REOPEN", "QUOTES", "CONFIRM_DONE", "REVIEW", "REVIEW_UPDATE", "CHAT"] as const;
 export type ClientToDoKind = (typeof CLIENT_TODO_KINDS)[number];
 
 /** Nome di ogni tipo di voce per l'Admin (Andamento del sito, contatori di "Tocca a te"). */
 export const CLIENT_TODO_KIND_LABEL: Record<ClientToDoKind, string> = {
   ISSUE: "Problema segnalato",
   DATE_CHANGE: "Nuova data proposta",
+  EXTRA_ITEM: "Voce in più da accettare",
   EARLY_DONE: "Lavoro finito prima del giorno",
   DEPOSIT: "Acconto da pagare",
   BALANCE: "Saldo da pagare",
@@ -200,6 +203,8 @@ export function clientReminderKind(type: string, payload: unknown): ClientToDoKi
       return data.reminder === true ? "EARLY_DONE" : null;
     case "QUOTE_DATE_CHANGED":
       return data.booked === true && data.reminder === true && data.extraDay !== true ? "DATE_CHANGE" : null;
+    case "JOB_EXTRA_PROPOSED":
+      return data.reminder === true ? "EXTRA_ITEM" : null;
     case "BOOKING_DATE_CHANGE_UNANSWERED":
       return data.audience === "client" && data.proposedBy === "PROFESSIONAL" ? "DATE_CHANGE" : null;
     default:
@@ -270,6 +275,24 @@ export function clientBookingToDos(request: ClientToDoRequest, booking: ClientTo
       tag: "Nuova data proposta",
       tone: "warn",
       text: `Chiede di spostare a ${slotText(booking.dateChange.start, booking.dateChange.end)}. Se non rispondi resta la data di prima.`,
+      action: "open",
+      actionLabel: CLIENT_TO_DO_WORDS.answer,
+    });
+  }
+
+  // Voci aggiunte dal professionista durante il lavoro, da accettare o rifiutare.
+  const extras = booking.status === "CONFIRMED" ? (booking.extraItems ?? []).filter((item) => item.status === "PROPOSED") : [];
+  if (extras.length > 0) {
+    const first = extras[0]!;
+    list.push({
+      ...base,
+      kind: "EXTRA_ITEM",
+      tag: extras.length === 1 ? "Voce in più" : `${extras.length} voci in più`,
+      tone: "warn",
+      text:
+        extras.length === 1
+          ? `Vuole aggiungere al lavoro "${first.name}" per ${eur(first.priceEurCents)}: accetta o rifiuta.`
+          : `Vuole aggiungere al lavoro ${extras.length} voci, per ${eur(extras.reduce((sum, item) => sum + item.priceEurCents, 0))} in tutto: accetta o rifiuta.`,
       action: "open",
       actionLabel: CLIENT_TO_DO_WORDS.answer,
     });

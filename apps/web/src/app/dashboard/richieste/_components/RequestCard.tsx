@@ -14,6 +14,7 @@ import {
   MAX_JOB_DAYS,
   formatAppointmentTimeRange,
   formatJobDays,
+  multiDayDates,
   jobDayCount,
   MIN_DEPOSIT_PERCENT,
   ONLINE_DEPOSIT_PERCENT,
@@ -967,6 +968,16 @@ export function RequestCard({
   // Data proposta già finita (docs/changelog/2026-11-11-fascia-in-corso.md):
   // niente "Accetta", resta "Modifica" per proporne un'altra. Prima l'errore
   // arrivava solo dopo il tocco.
+  // Data chiesta dal cliente che tocca altri lavori: lo stesso avviso del preventivo,
+  // prima di accettarla (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro-migliorie.md).
+  const proposalBusy = (() => {
+    const start = dateChangePending ? lead.quote?.clientProposedDate : null;
+    if (!start) return [];
+    const end = lead.quote?.clientProposedEndDate ?? null;
+    const dates = multiDayDates(start, end);
+    const chosen = { date: start.slice(0, 10), start: start.slice(11, 16), end: end ? end.slice(11, 16) : null, ...(dates.length > 1 ? { dates } : {}) };
+    return bookingsOverlapping(bookings, chosen, dateChangeBooking?.id ?? booking?.id);
+  })();
   const proposedDatePassed = dateChangePending && !!lead.quote?.clientProposedDate && !appointmentStillAhead(lead.quote.clientProposedDate, lead.quote.clientProposedEndDate);
 
   // Azioni del menu hamburger, filtrate per stadio: le stesse già
@@ -1336,6 +1347,7 @@ export function RequestCard({
               note={lead.quote.clientNote}
             />
           ) : null}
+          {proposalBusy.length > 0 ? <BusyTimeNotice bookings={proposalBusy} accepting /> : null}
           {myBookedDateChange && dateChangeBooking ? (
             <ScheduleChangeBox
               marginTop="3"
