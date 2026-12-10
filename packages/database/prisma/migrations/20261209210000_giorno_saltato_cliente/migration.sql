@@ -3,3 +3,5 @@
 ALTER TABLE "bookings" ADD COLUMN "skipDayRequestedFor" TEXT;
 ALTER TABLE "bookings" ADD COLUMN "skipDayRequestNote" TEXT;
 ALTER TABLE "bookings" ADD COLUMN "nextDayReminderFor" TEXT;
+ALTER TABLE "bookings" ADD COLUMN "skipDayRequestedAt" TIMESTAMP(3);
+ALTER TABLE "bookings" ADD COLUMN "skipDayReminderAt" TIMESTAMP(3);

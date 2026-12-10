@@ -370,6 +370,7 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     const day = formatAppointmentDate(`${text(data.date)}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" });
     if (type === "JOB_DAY_SKIP_REQUESTED") {
       const note = text(data.note) ? `: "${text(data.note)}"` : "";
+      if (data.reminder === true) return { icon: "⏰", message: `${who ?? "Il cliente"} non c'è domani, ${day}${jobSuffix}, e aspetta ancora la tua risposta${note}. Rispondi in Agenda.` };
       return { icon: "📅", message: `${who ?? "Il cliente"} non c'è ${day}${jobSuffix}${note}. Rispondi in Agenda: puoi spostare quel giorno in fondo.` };
     }
     return data.accepted === true

@@ -1513,6 +1513,10 @@ model Booking {
   // facoltativa; il professionista lo sposta in fondo o dice che gli serve.
   skipDayRequestedFor       String?
   skipDayRequestNote        String?
+  // Quando l'ha chiesto e quando è partito il promemoria al professionista
+  // se la sera prima di quel giorno non ha ancora risposto (uno solo).
+  skipDayRequestedAt        DateTime?
+  skipDayReminderAt         DateTime?
   // Promemoria della sera prima di ogni giorno dal secondo: il giorno per cui
   // è già partito (AAAA-MM-GG), uno solo per giorno.
   nextDayReminderFor        String?

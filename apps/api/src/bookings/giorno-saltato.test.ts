@@ -92,8 +92,22 @@ describe("Promemoria della sera prima di ogni giorno", () => {
   function reminders(booking: Record<string, unknown>) {
     const prisma = {
       booking: {
-        findMany: vi.fn(async () => (booking.nextDayReminderFor === "2026-12-09" ? [] : [booking])),
-        updateMany: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        findMany: vi.fn(async ({ where }: { where: { skipDayRequestedFor?: string; skipDayRequestedAt?: { lte: Date } } }) => {
+          // Seconda lettura: richieste di saltare domani ancora senza risposta.
+          if (where.skipDayRequestedFor) {
+            const askedAt = booking.skipDayRequestedAt as Date | null | undefined;
+            const due = booking.skipDayRequestedFor === where.skipDayRequestedFor && !booking.skipDayReminderAt && askedAt && askedAt <= where.skipDayRequestedAt!.lte;
+            return due ? [booking] : [];
+          }
+          return booking.nextDayReminderFor === "2026-12-09" ? [] : [booking];
+        }),
+        updateMany: vi.fn(async ({ where, data }: { where: { skipDayRequestedFor?: { lt: string } }; data: Record<string, unknown> }) => {
+          // Pulizia delle richieste per un giorno già passato.
+          if (where.skipDayRequestedFor && typeof where.skipDayRequestedFor === "object") {
+            const old = typeof booking.skipDayRequestedFor === "string" && booking.skipDayRequestedFor < where.skipDayRequestedFor.lt;
+            if (old) Object.assign(booking, data);
+            return { count: old ? 1 : 0 };
+          }
           Object.assign(booking, data);
           return { count: 1 };
         }),
@@ -110,7 +124,11 @@ describe("Promemoria della sera prima di ogni giorno", () => {
     skippedDays: [] as string[],
     serviceMode: "HOME",
     nextDayReminderFor: null,
-    skipDayRequestedFor: null,
+    skipDayRequestedFor: null as string | null,
+    skipDayRequestNote: null as string | null,
+    skipDayRequestedAt: null as Date | null,
+    skipDayReminderAt: null as Date | null,
+    professionalProfile: { userId: "p1" },
     quote: { guidedRequestId: "r1" },
   };
   // Martedì 8 alle 18 italiane.
@@ -127,5 +145,25 @@ describe("Promemoria della sera prima di ogni giorno", () => {
   it("niente se domani è un giorno saltato, o di pomeriggio", async () => {
     expect(await reminders({ ...base, skippedDays: ["2026-12-09"] }).service.remindNextDay(EVENING)).toBe(0);
     expect(await reminders({ ...base }).service.remindNextDay(new Date("2026-12-08T13:00:00.000Z"))).toBe(0);
+  });
+
+  it("il cliente non c'è domani e il professionista non ha risposto: un promemoria a lui, uno solo", async () => {
+    const booking = { ...base, nextDayReminderFor: "2026-12-09", skipDayRequestedFor: "2026-12-09", skipDayRequestNote: "Sono dal medico", skipDayRequestedAt: new Date("2026-12-08T09:00:00.000Z") };
+    const { service, notify } = reminders(booking);
+    expect(await service.remindNextDay(EVENING)).toBe(1);
+    expect(notify).toHaveBeenCalledWith("p1", "JOB_DAY_SKIP_REQUESTED", { bookingId: "b1", guidedRequestId: "r1", date: "2026-12-09", reminder: true, note: "Sono dal medico" });
+    expect(await service.remindNextDay(new Date("2026-12-08T18:00:00.000Z"))).toBe(0);
+  });
+
+  it("niente promemoria se la richiesta è arrivata da meno di 3 ore", async () => {
+    const booking = { ...base, nextDayReminderFor: "2026-12-09", skipDayRequestedFor: "2026-12-09", skipDayRequestedAt: new Date("2026-12-08T16:00:00.000Z") };
+    expect(await reminders(booking).service.remindNextDay(EVENING)).toBe(0);
+  });
+
+  it("richiesta per un giorno già passato senza risposta: si chiude da sola", async () => {
+    const booking = { ...base, nextDayReminderFor: "2026-12-09", skipDayRequestedFor: "2026-12-07", skipDayRequestedAt: new Date("2026-12-06T09:00:00.000Z") };
+    await reminders(booking).service.remindNextDay(EVENING);
+    expect(booking.skipDayRequestedFor).toBeNull();
+    expect(booking.skipDayRequestedAt).toBeNull();
   });
 });

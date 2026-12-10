@@ -65,3 +65,27 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.context().close();
   });
 }
+
+test("\"Domani non ci sono\" dall'email della sera apre il modulo con quel giorno già scelto", async ({ browser }) => {
+  const pro = await createProfessional(prisma, "Giorno Saltato Email");
+  const client = await createClient(prisma);
+  const { quotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallDay(5, "08:00"), end: wallDay(8, "17:00"), description: "Parquet della camera." });
+  expect((await acceptQuote(client.id, quotes[0]!.id)).status).toBe(201);
+  const accepted = await prisma.booking.findFirstOrThrow({ where: { quoteId: quotes[0]!.id } });
+  const booking = await prisma.booking.update({ where: { id: accepted.id }, data: { scheduledAt: wallDay(-1, "00:01"), scheduledEndAt: wallDay(2, "23:59") } });
+  // Il secondo dei prossimi giorni, così si vede che non è la scelta di partenza.
+  const later = wallDay(2, "12:00").toISOString().slice(0, 10);
+
+  const clientPage = await pageAsClient(browser, client.id, PHONE);
+  await clientPage.goto(`/le-mie-richieste?tab=lavori&open=${booking.guidedRequestId}&nonCiSono=${booking.id}&giorno=${later}`);
+  const form = clientPage.getByTestId("client-skip-form");
+  await expect(form).toBeVisible();
+  await expect(form.getByRole("radio").nth(1)).toHaveAttribute("aria-checked", "true");
+  await expect(form.getByRole("radio").first()).toHaveAttribute("aria-checked", "false");
+  // Il link si usa una volta: tolto dall'indirizzo, un ricarica non riapre il modulo.
+  await expect(clientPage).not.toHaveURL(/nonCiSono=/);
+  await form.scrollIntoViewIfNeeded();
+  await clientPage.waitForTimeout(600); // finestre e schede finiscono di comparire
+  await clientPage.screenshot({ path: "test-results/giorno-saltato-da-email.png" });
+  await clientPage.context().close();
+});

@@ -145,6 +145,16 @@ export function notificationDeepLink(type: string, payload: unknown): string | n
     if (!guidedRequestId) return "/le-mie-richieste?tab=lavori";
     return clientToDoPath({ guidedRequestId, bookingId: getPayloadValue(payload, "bookingId"), professionalProfileId: null, action: type === "REVIEW_REMINDER" ? "review" : "complete" });
   }
+  // Lavori su più giorni: il promemoria della sera e la risposta su "Domani non ci sono"
+  // aprono proprio quel lavoro (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md).
+  if (type === "JOB_DAY_SKIP_REQUESTED") {
+    const bookingId = getPayloadValue(payload, "bookingId");
+    return bookingId ? `/dashboard/agenda?booking=${bookingId}` : "/dashboard/agenda";
+  }
+  if (type === "JOB_NEXT_DAY_REMINDER" || type === "JOB_DAY_SKIP_ANSWERED") {
+    const guidedRequestId = getPayloadValue(payload, "guidedRequestId");
+    return guidedRequestId ? `/le-mie-richieste?tab=lavori&open=${guidedRequestId}` : "/le-mie-richieste?tab=lavori";
+  }
   if (type === "REBOOK_REMINDER") {
     const guidedRequestId = getPayloadValue(payload, "guidedRequestId");
     return guidedRequestId ? `/le-mie-richieste?tab=lavori&open=${guidedRequestId}` : "/le-mie-richieste?tab=lavori";

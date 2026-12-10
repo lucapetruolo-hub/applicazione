@@ -2698,17 +2698,24 @@ const BUILDERS: Record<string, Builder> = {
       title: "Domani si continua",
       paragraphs: [`Domani${at ? ` alle ${at}` : ""} ${online ? "si continua" : `torna **${pro(ctx)}**`} per **${job(ctx)}**${day ? `: ${day}` : ""}.`],
       cta: { label: "Apri la richiesta", url: clientJobUrl(payload) },
-      after: [payload.skipAsked === true ? "Hai già chiesto di saltare domani: aspettiamo la risposta del professionista." : "Domani non ci sei? Dalla richiesta premi **Un giorno non ci sei?**: il professionista può spostare quel giorno in fondo."],
+      // "Domani non ci sono": apre la richiesta con domani già scelto in "Un giorno non ci sei?".
+      secondaryLink:
+        payload.skipAsked !== true && str(payload.guidedRequestId) && str(payload.bookingId) && str(payload.date)
+          ? { label: "Domani non ci sono", url: `${clientJobUrl(payload)}&nonCiSono=${str(payload.bookingId)}&giorno=${str(payload.date)}` }
+          : undefined,
+      after: [payload.skipAsked === true ? "Hai già chiesto di saltare domani: aspettiamo la risposta del professionista." : "Se domani non ci sei, il professionista può spostare quel giorno in fondo al lavoro, stesso orario."],
     };
   },
   JOB_DAY_SKIP_REQUESTED: (payload, ctx) => ({
     kind: "notification",
     tone: "urgent",
-    subject: `Il cliente non c'è ${dayLabel(payload.date)}`,
+    subject: payload.reminder === true ? `Domani il cliente non c'è: rispondi` : `Il cliente non c'è ${dayLabel(payload.date)}`,
     greeting: ctx.name,
-    title: "Un giorno da spostare",
+    title: payload.reminder === true ? "Il cliente aspetta una risposta" : "Un giorno da spostare",
     paragraphs: [
-      `Il cliente non c'è **${dayLabel(payload.date)}** per **${job(ctx)}** e chiede di spostare quel giorno in fondo al lavoro.`,
+      payload.reminder === true
+        ? `Il cliente non c'è **domani, ${dayLabel(payload.date)}**, per **${job(ctx)}** e aspetta ancora la tua risposta.`
+        : `Il cliente non c'è **${dayLabel(payload.date)}** per **${job(ctx)}** e chiede di spostare quel giorno in fondo al lavoro.`,
       "Apri l'appuntamento in Agenda: con **Va bene** il lavoro finisce un giorno dopo, stesso orario; se quel giorno ti serve, premi **Mi serve quel giorno** e scrivigli in chat.",
     ],
     details: str(payload.note) ? [{ label: "Il cliente scrive", value: str(payload.note)!, long: true }] : undefined,

@@ -39,3 +39,24 @@
 - Nota: il 9/12 `main` non compilava per `onlinePayment` in `bookings.service.ts`
   (correzione nella PR 584 di un altro thread): le prove dell'API che passano da
   lì aspettano quella PR.
+
+## Due migliorie (10/12, "Effettua le due migliorie" di Luca)
+
+- **"Domani non ci sono" nell'email della sera**: link sotto "Apri la richiesta"
+  (`secondaryLink`) che apre il lavoro con `?nonCiSono=<booking>&giorno=AAAA-MM-GG`;
+  `BookingSection` apre "Un giorno non ci sei?" con quel giorno già scelto (solo
+  se è ancora uno dei prossimi e non c'è già una richiesta) e toglie i due
+  parametri dall'indirizzo, così ricaricando non si riapre. Nella campanella il
+  promemoria e la risposta aprono proprio quel lavoro; "Il cliente non c'è"
+  apre l'appuntamento in Agenda.
+- **Promemoria al professionista**: nello stesso giro delle 18-20, se il cliente
+  ha chiesto di saltare domani e il professionista non ha risposto, un avviso
+  (`JOB_DAY_SKIP_REQUESTED` con `reminder`, sito ed email "Il cliente aspetta una
+  risposta"). Uno solo (`Booking.skipDayReminderAt`), e non se la richiesta è
+  arrivata da meno di 3 ore (`skipDayRequestedAt`). Una richiesta per un giorno
+  già passato senza risposta si chiude da sola, così il cliente non resta con
+  "aspettiamo il professionista".
+- Migrazione rinominata in `20261209210000_giorno_saltato_cliente` (non ancora
+  unita): `main` aveva già una `20261209200000_…`.
+- Verifica: 3 prove API in più in `giorno-saltato.test.ts`; e2e "Domani non ci
+  sono dall'email" (foto `giorno-saltato-da-email.png`).

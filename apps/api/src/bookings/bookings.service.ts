@@ -1023,7 +1023,7 @@ export class BookingsService implements OnModuleInit {
     const note = input.note?.trim() || null;
     const claimed = await this.prisma.booking.updateMany({
       where: { id: bookingId, status: "CONFIRMED", skipDayRequestedFor: null },
-      data: { skipDayRequestedFor: input.date, skipDayRequestNote: note },
+      data: { skipDayRequestedFor: input.date, skipDayRequestNote: note, skipDayRequestedAt: now, skipDayReminderAt: null },
     });
     if (claimed.count === 0) throw new ConflictException("Il lavoro è cambiato: ricarica la pagina.");
     await this.notificationsService.notify(booking.professionalProfile.userId, "JOB_DAY_SKIP_REQUESTED", {
@@ -1072,7 +1072,7 @@ export class BookingsService implements OnModuleInit {
     }
     const claimed = await this.prisma.booking.updateMany({
       where: { id: bookingId, skipDayRequestedFor: date },
-      data: { skipDayRequestedFor: null, skipDayRequestNote: null, ...(accept && stillValid ? { scheduledEndAt, skippedDays } : {}) },
+      data: { skipDayRequestedFor: null, skipDayRequestNote: null, skipDayRequestedAt: null, skipDayReminderAt: null, ...(accept && stillValid ? { scheduledEndAt, skippedDays } : {}) },
     });
     if (claimed.count === 0) throw new ConflictException("Il lavoro è cambiato: ricarica la pagina.");
     if (accept && stillValid && booking.quote) {

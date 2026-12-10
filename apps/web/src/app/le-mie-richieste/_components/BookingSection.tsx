@@ -43,7 +43,7 @@ function reviewAskedInUrl(booking: ClientBooking): boolean {
   return (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && booking.canReview && !booking.hasReview;
 }
 
-function forgetParamInUrl(name: "recensione" | "terminato" | "problema"): void {
+function forgetParamInUrl(name: "recensione" | "terminato" | "problema" | "nonCiSono" | "giorno"): void {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
   if (!url.searchParams.has(name)) return;
@@ -293,6 +293,19 @@ export function BookingSection({
       setShowReviewModal(true);
     }
   }, [askedDone, askedProblem, askedReview, canConfirmDone, canWriteReview, onReportProblem]);
+  // "Domani non ci sono" dal promemoria della sera (?nonCiSono=<id>&giorno=AAAA-MM-GG):
+  // apre "Un giorno non ci sei?" con quel giorno già scelto, se è ancora uno dei prossimi.
+  const askedSkipDate = searchParams.get("nonCiSono") === booking.id ? searchParams.get("giorno") : null;
+  useEffect(() => {
+    if (!askedSkipDate) return;
+    forgetParamInUrl("nonCiSono");
+    forgetParamInUrl("giorno");
+    if (!midJob || booking.skipDayRequestedFor || !midJob.daysAfter.includes(askedSkipDate)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- apre il modulo chiesto dal link, una volta
+    setSkipDate(askedSkipDate);
+    setSkipOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askedSkipDate]);
   const onTheWay = live && moment?.kind === "onTheWay" && !canConfirmDone ? moment : null;
   const phone = booking.professionalAccountDeleted ? null : booking.professionalPhone;
   const totals = quotePriceTotals(booking.quoteItems);
