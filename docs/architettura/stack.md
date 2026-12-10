@@ -67,7 +67,7 @@ prima discuterne e aggiornare questo file.
   le validazioni prima/dopo un aggiornamento, anche da solo nelle PR che
   cambiano la versione di zod (`.github/workflows/zod.yml`, docs/CHANGELOG.md §326).
 - **Versione di Node.js** (docs/CHANGELOG.md §373-§374, Node 26 in docs/changelog/2026-11-23-node-26.md): una sola fonte,
-  `.nvmrc` con la versione esatta (oggi 26.13.1), letta da Render e dalla CI;
+  `.nvmrc` con la versione esatta (oggi 26.15.0), letta da Render e dalla CI;
   `engines.node` è `26.x` per Vercel, che aggiorna da sé le correzioni.
   Il controllo giornaliero `.github/workflows/node.yml` apre una
   segnalazione quando esce una correzione di sicurezza di Node 26, appena
