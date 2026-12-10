@@ -19,6 +19,11 @@ export type AgendaWeekTemplateState = {
   starter: boolean;
   /** Il profilo offre anche la consulenza online: senza, la settimana non propone "Online" (§365). */
   online: boolean;
+  /**
+   * "I lavori di più giorni occupano i miei orari" (acceso di serie,
+   * docs/changelog/2026-12-10-lavori-piu-giorni-agenda-occupata.md). Solo nella lettura.
+   */
+  multiDayBlocks?: boolean;
 };
 
 /** Clienti per fascia negli orari di partenza, a domicilio e online: 4 (decisione di Luca dell'11/11, prima 5 da §364; docs/changelog/2026-11-11-fasce-ampie.md). */
@@ -424,6 +429,18 @@ export function multiDayDates(start: Date | string, end: Date | string | null | 
   if (!skipped || skipped.length === 0 || all.length < 3) return all;
   const skip = new Set(skipped);
   return all.filter((date, index) => index === 0 || index === all.length - 1 || !skip.has(date));
+}
+
+/**
+ * Gli orari di ogni giorno di un lavoro: stesso orario tutti i giorni, nei soli
+ * giorni in cui si lavora. Un lavoro di un giorno resta com'è.
+ */
+export function jobDayIntervals(start: Date | string, end: Date | string | null | undefined, skipped?: readonly string[] | null): { date: string; start: Date; end: Date | null }[] {
+  const first = new Date(start);
+  if (!end || !spansMultipleDays(start, end, skipped)) return [{ date: first.toISOString().slice(0, 10), start: first, end: end ? new Date(end) : null }];
+  const startTime = first.toISOString().slice(11, 23);
+  const endTime = new Date(end).toISOString().slice(11, 23);
+  return multiDayDates(start, end, skipped).map((date) => ({ date, start: new Date(`${date}T${startTime}Z`), end: new Date(`${date}T${endTime}Z`) }));
 }
 
 function consecutiveDates(start: Date | string, end: Date | string | null | undefined): string[] {

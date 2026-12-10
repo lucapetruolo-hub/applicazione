@@ -72,3 +72,7 @@ export const agendaWeekTemplatePreviewSchema = z.union([
   agendaWeekTemplateSchema.transform((template) => ({ template, month: null as string | null })),
 ]);
 export type AgendaWeekTemplatePreviewInput = z.infer<typeof agendaWeekTemplatePreviewSchema>;
+
+/** "I lavori di più giorni occupano i miei orari" (docs/changelog/2026-12-10-lavori-piu-giorni-agenda-occupata.md). */
+export const agendaMultiDayBlocksSchema = z.object({ enabled: z.boolean() });
+export type AgendaMultiDayBlocksInput = z.infer<typeof agendaMultiDayBlocksSchema>;

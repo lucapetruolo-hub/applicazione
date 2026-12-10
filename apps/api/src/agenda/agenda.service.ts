@@ -85,7 +85,7 @@ export class AgendaService {
   async weekTemplate(userId: string): Promise<AgendaWeekTemplateState> {
     const profile = await this.prisma.professionalProfile.findUnique({
       where: { userId },
-      select: { agendaWeekTemplate: true, agendaTemplateFilledUntil: true, agendaStarterHoursAt: true, remoteAvailable: true },
+      select: { agendaWeekTemplate: true, agendaTemplateFilledUntil: true, agendaStarterHoursAt: true, remoteAvailable: true, multiDayJobsBlockAgenda: true },
     });
     if (!profile) throw new NotFoundException("Profilo professionista non trovato.");
     const parsed = agendaWeekTemplateSchema.safeParse(profile.agendaWeekTemplate);
@@ -95,7 +95,15 @@ export class AgendaService {
       changedDays: 0,
       starter: profile.agendaStarterHoursAt !== null,
       online: profile.remoteAvailable,
+      multiDayBlocks: profile.multiDayJobsBlockAgenda,
     };
+  }
+
+  /** "I lavori di più giorni occupano i miei orari" (docs/changelog/2026-12-10-lavori-piu-giorni-agenda-occupata.md). */
+  async setMultiDayBlocks(userId: string, enabled: boolean): Promise<{ multiDayBlocks: boolean }> {
+    const updated = await this.prisma.professionalProfile.updateMany({ where: { userId }, data: { multiDayJobsBlockAgenda: enabled } });
+    if (updated.count === 0) throw new NotFoundException("Profilo professionista non trovato.");
+    return { multiDayBlocks: enabled };
   }
 
   /**

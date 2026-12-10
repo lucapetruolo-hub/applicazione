@@ -2605,6 +2605,9 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
 
     // Strumenti della nuova agenda (docs/CHANGELOG.md §288).
     agendaWeekTemplate: (token: string) => request<AgendaWeekTemplateState>("/agenda/week-template", { headers: { Authorization: `Bearer ${token}` } }),
+    /** "I lavori di più giorni occupano i miei orari" (docs/changelog/2026-12-10-lavori-piu-giorni-agenda-occupata.md). */
+    setAgendaMultiDayBlocks: (token: string, enabled: boolean) =>
+      request<{ multiDayBlocks: boolean }>("/agenda/multi-day-blocks", { method: "PUT", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ enabled }) }),
     saveAgendaWeekTemplate: (token: string, template: AgendaWeekTemplate, applyToManual: boolean | string[] = false) =>
       request<AgendaWeekTemplateState>("/agenda/week-template", { method: "PUT", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ template, applyToManual }) }),
     /** Giorni cambiati a mano che la settimana nuova cambierebbe, prima di salvarla (docs/changelog/2026-11-10-eccezioni-settimana.md). */

@@ -1,6 +1,8 @@
 import { Body, Controller, Delete, Get, Header, NotFoundException, Param, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import {
+  agendaMultiDayBlocksSchema,
+  type AgendaMultiDayBlocksInput,
   agendaWeekTemplateMonthSchema,
   agendaWeekTemplateSaveSchema,
   type AgendaWeekTemplateMonth,
@@ -38,6 +40,11 @@ export class AgendaController {
   @Post("week-template/preview")
   previewWeekTemplate(@Req() req: AuthenticatedRequest, @Body(new ZodValidationPipe(agendaWeekTemplatePreviewSchema)) body: AgendaWeekTemplatePreviewInput) {
     return this.agendaService.previewWeekTemplate(req.user.userId, body.template, body.month);
+  }
+
+  @Put("multi-day-blocks")
+  setMultiDayBlocks(@Req() req: AuthenticatedRequest, @Body(new ZodValidationPipe(agendaMultiDayBlocksSchema)) body: AgendaMultiDayBlocksInput) {
+    return this.agendaService.setMultiDayBlocks(req.user.userId, body.enabled);
   }
 
   @Put("week-template/month")

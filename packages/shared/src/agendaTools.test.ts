@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   addWorkDays,
+  jobDayIntervals,
   cleanSkippedDays,
   jobDayOf,
   jobOccurrences,
@@ -58,5 +59,20 @@ describe("giorni saltati detti a parole", () => {
     assert.equal(formatJobDays("2026-12-04T08:00:00.000Z", "2026-12-09T13:00:00.000Z", ["2026-12-05", "2026-12-06"]), "dal 4 al 9 dicembre, sabato e domenica esclusi");
     assert.equal(formatJobDays("2026-12-10T08:00:00.000Z", "2026-12-16T13:00:00.000Z", ["2026-12-11", "2026-12-12", "2026-12-13"]), "dal 10 al 16 dicembre, tranne l'11, sabato e domenica esclusi");
     assert.equal(formatJobDays("2026-12-07T08:00:00.000Z", "2026-12-10T13:00:00.000Z", ["2026-12-09"]), "dal 7 al 10 dicembre, tranne il 9");
+  });
+});
+
+describe("jobDayIntervals", () => {
+  it("un intervallo per giorno di lavoro, stesso orario, senza i giorni saltati", () => {
+    const days = jobDayIntervals("2026-12-14T08:00:00.000Z", "2026-12-17T17:00:00.000Z", ["2026-12-16"]);
+    assert.deepEqual(days.map((d) => d.date), ["2026-12-14", "2026-12-15", "2026-12-17"]);
+    assert.equal(days[1]!.start.toISOString(), "2026-12-15T08:00:00.000Z");
+    assert.equal(days[1]!.end!.toISOString(), "2026-12-15T17:00:00.000Z");
+  });
+
+  it("un lavoro di un giorno resta com'è", () => {
+    const days = jobDayIntervals("2026-12-14T08:00:00.000Z", "2026-12-14T10:00:00.000Z");
+    assert.equal(days.length, 1);
+    assert.equal(days[0]!.end!.toISOString(), "2026-12-14T10:00:00.000Z");
   });
 });

@@ -423,6 +423,10 @@ model ProfessionalProfile {
   // Scelta di partenza sull'acconto online se il cliente annulla dentro il
   // preavviso: false = torna sempre al cliente (docs/changelog/2026-11-11-rosso-solo-errori.md).
   lateCancelKeepsDeposit       Boolean   @default(false)
+  // "I lavori di più giorni occupano i miei orari" (acceso di serie; prima della
+  // decisione di Luca del 9/12 un lavoro su più giorni non occupava nulla, §310):
+  // docs/changelog/2026-12-10-lavori-piu-giorni-agenda-occupata.md.
+  multiDayJobsBlockAgenda      Boolean   @default(true)
   // Dichiarazione di responsabilità accettata salvando il profilo
   // (docs/CHANGELOG.md §158): quando e quale versione del testo
   // (PROFILE_DECLARATION_VERSION in packages/shared).
