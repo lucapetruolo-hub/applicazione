@@ -1083,15 +1083,22 @@ const BUILDERS: Record<string, Builder> = {
     details: proJobDetails(ctx),
     cta: { label: "Apri l'agenda", url: `${frontendUrl()}/dashboard/agenda` },
   }),
-  BOOKING_REOPENED_BY_PROFESSIONAL: (_payload, ctx) => ({
-    kind: "notification",
-    subject: `${pro(ctx)} ha rimesso in agenda il lavoro`,
-    greeting: ctx.name,
-    title: "Lavoro di nuovo fissato",
-    paragraphs: [`**${pro(ctx)}** ha rimesso in agenda il lavoro annullato per **${job(ctx)}**: l'appuntamento torna valido.`],
-    details: jobDetails(ctx),
-    cta: clientRequests(),
-  }),
+  BOOKING_REOPENED_BY_PROFESSIONAL: (payload, ctx) => {
+    // Acconto rimborsato all'annullamento: torna da pagare (docs/changelog/2026-12-10-tralasciate-email.md).
+    const deposit = typeof payload.depositDueEurCents === "number" ? formatEur(payload.depositDueEurCents) : null;
+    return {
+      kind: "notification",
+      subject: deposit ? `${pro(ctx)} ha rimesso in agenda il lavoro: paga l'acconto` : `${pro(ctx)} ha rimesso in agenda il lavoro`,
+      greeting: ctx.name,
+      title: "Lavoro di nuovo fissato",
+      paragraphs: [
+        `**${pro(ctx)}** ha rimesso in agenda il lavoro annullato per **${job(ctx)}**${deposit ? "." : ": l'appuntamento torna valido."}`,
+        ...(deposit ? [`L'acconto ti era stato rimborsato: il lavoro si conferma quando paghi di nuovo l'acconto di **${deposit}**.`] : []),
+      ],
+      details: jobDetails(ctx),
+      cta: deposit ? toDoLink(payload, "DEPOSIT", "pay-deposit", `Paga ${deposit}`) : clientRequests(),
+    };
+  },
   // Riapertura su richiesta (collaudo F-08): risponde chi non ha annullato.
   BOOKING_REOPEN_REQUESTED: (payload, ctx) => ({
     kind: "notification",
@@ -1119,12 +1126,15 @@ const BUILDERS: Record<string, Builder> = {
     ],
     cta: payload.audience === "PROFESSIONAL" ? proRequests("Apri il lavoro") : clientRequests(),
   }),
-  BOOKING_REOPENED_BY_CLIENT: (_payload, ctx) => ({
+  BOOKING_REOPENED_BY_CLIENT: (payload, ctx) => ({
     kind: "notification",
     subject: "Il cliente ha rimesso in agenda un lavoro",
     greeting: ctx.name,
     title: "Lavoro di nuovo fissato",
-    paragraphs: [`Il cliente ha rimesso in agenda il lavoro annullato per **${job(ctx)}**: l'appuntamento torna nella tua agenda.`],
+    paragraphs: [
+      `Il cliente ha rimesso in agenda il lavoro annullato per **${job(ctx)}**: l'appuntamento torna nella tua agenda.`,
+      ...(typeof payload.depositDueEurCents === "number" ? ["L'acconto gli era stato rimborsato: il lavoro si conferma quando lo paga di nuovo. Ti avvisiamo appena lo fa."] : []),
+    ],
     details: proJobDetails(ctx),
     cta: { label: "Apri l'agenda", url: `${frontendUrl()}/dashboard/agenda` },
   }),

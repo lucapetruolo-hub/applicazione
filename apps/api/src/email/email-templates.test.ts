@@ -132,6 +132,17 @@ describe("email delle notifiche", () => {
     expect(alreadyConfirmed.secondaryLink).toBeUndefined();
   });
 
+  it("lavoro riaperto con l'acconto rimborsato: l'email chiede di pagarlo di nuovo", () => {
+    const client = notificationEmail("BOOKING_REOPENED_BY_PROFESSIONAL", { bookingId: "b-1", guidedRequestId: "gr-1", depositDueEurCents: 3000 }, ctx)!;
+    expect(renderEmail(client).text).toContain("paghi di nuovo l'acconto di €30");
+    expect(client.cta?.label).toContain("Paga");
+    expect(client.cta?.url).toContain("voce=DEPOSIT");
+    const plain = notificationEmail("BOOKING_REOPENED_BY_PROFESSIONAL", { bookingId: "b-1", guidedRequestId: "gr-1" }, ctx)!;
+    expect(renderEmail(plain).text).toContain("torna valido");
+    const pro = renderEmail(notificationEmail("BOOKING_REOPENED_BY_CLIENT", { bookingId: "b-1", depositDueEurCents: 3000 }, ctx)!);
+    expect(pro.text).toContain("si conferma quando lo paga di nuovo");
+  });
+
   it("preventivo accettato: dati del cliente e fascia dell'appuntamento nell'email (docs/CHANGELOG.md §228)", () => {
     const email = renderEmail(
       notificationEmail(

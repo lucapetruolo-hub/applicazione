@@ -359,6 +359,13 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     if (data.clientAccountClosed === true) return { icon: "⚠️", message: `Il cliente ha chiuso il suo account: l'appuntamento${jobSuffix} è annullato.` };
     return { icon: "⚠️", message: `${who ?? "Il cliente"} ha annullato l'appuntamento${jobSuffix}${late}${kept}.` };
   }
+  // Lavoro riaperto con l'acconto rimborsato: torna da pagare (docs/changelog/2026-12-10-tralasciate-email.md).
+  if (type === "BOOKING_REOPENED_BY_PROFESSIONAL" && typeof data.depositDueEurCents === "number") {
+    return { icon: "🔄", message: `${who ?? "Il professionista"} ha rimesso in agenda il lavoro${jobSuffix}: si conferma quando paghi di nuovo l'acconto di ${formatEur(data.depositDueEurCents)}.` };
+  }
+  if (type === "BOOKING_REOPENED_BY_CLIENT" && typeof data.depositDueEurCents === "number") {
+    return { icon: "🔄", message: `${who ?? "Il cliente"} ha rimesso in agenda il lavoro${jobSuffix}: si conferma quando paga di nuovo l'acconto.` };
+  }
   if (type === "BOOKING_CANCELED_BY_PROFESSIONAL") {
     if (data.accountClosed === true) return { icon: "⚠️", message: `${who ?? "Il professionista"} ha chiuso il suo account: l'appuntamento${jobSuffix} è annullato.` };
     return { icon: "⚠️", message: `${who ?? "Il professionista"} ha annullato l'appuntamento${jobSuffix}.` };

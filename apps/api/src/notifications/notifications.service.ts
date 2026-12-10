@@ -154,6 +154,32 @@ export class NotificationsService {
   }
 
   /**
+   * Promemoria al professionista rimandato al mattino (10:05) o a dopo la notte: parte solo se la cosa
+   * è ancora da fare, come per il cliente (docs/changelog/2026-12-10-tralasciate-email.md, sì di Luca del 10/12).
+   * Lavoro da chiudere: ancora confermato e non chiuso d'ufficio. Proposta di un'altra data: ancora in sospeso.
+   * Lavoro che non c'è più: niente email. Se il controllo non riesce, l'email parte.
+   */
+  async professionalReminderStillDue(type: string, payload: unknown): Promise<boolean> {
+    const data = payload && typeof payload === "object" && !Array.isArray(payload) ? (payload as Record<string, unknown>) : {};
+    const bookingId = typeof data.bookingId === "string" ? data.bookingId : null;
+    const toClose = type === "JOB_TO_CLOSE" || type === "JOB_CLOSE_REMINDER";
+    const dateChange = type === "BOOKING_DATE_CHANGE_UNANSWERED" && data.audience === "professional" && data.proposedBy === "CLIENT";
+    if (!bookingId || (!toClose && !dateChange)) return true;
+    try {
+      const booking = await this.prisma.booking.findUnique({
+        where: { id: bookingId },
+        select: { status: true, completionAutoClosedAt: true, rescheduleRequestedAt: true },
+      });
+      if (!booking) return false;
+      if (toClose) return booking.status === "CONFIRMED" && booking.completionAutoClosedAt === null;
+      return booking.status === "CONFIRMED" && booking.rescheduleRequestedAt !== null;
+    } catch (err) {
+      this.logger.error(`Controllo del promemoria al professionista non riuscito per ${type}: ${err instanceof Error ? err.message : String(err)}`);
+      return true;
+    }
+  }
+
+  /**
    * Punto unico di creazione di una notifica in-app (badge nell'header,
    * CLAUDE.md §13) — usato sia dal fan-out lead (NEW_LEAD) sia dagli eventi
    * del ciclo di vita del preventivo (NEW_QUOTE, QUOTE_DATE_PROPOSED,
@@ -517,6 +543,7 @@ export class NotificationsService {
       if (!notificationChannelEnabled(prefs, row.type, "email")) continue;
       // Rimandata alla sera o al mattino: nel frattempo il cliente può aver già fatto la cosa.
       if (!(await this.clientReminderStillDue(userId, row.type, row.payload, now, true))) continue;
+      if (!(await this.professionalReminderStillDue(row.type, row.payload))) continue;
       wanted.push(row);
     }
     if (wanted.length === 0) return;
