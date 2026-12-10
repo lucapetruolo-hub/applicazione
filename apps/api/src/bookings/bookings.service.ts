@@ -2054,9 +2054,23 @@ export class BookingsService implements OnModuleInit {
       throw err;
     }
 
+    // Acconto trattenuto per l'annullamento tardivo (§348): torna acconto.
+    await this.jobPaymentsService.undoKeptDeposit(bookingId);
+    // Lavoro online con acconto già rimborsato all'annullamento: si riparte dall'acconto.
+    const depositAgain = await this.prisma.jobPayment.updateMany({
+      where: { bookingId, paymentMethod: "MANOVIA", onlineStage: "REFUNDED" },
+      data: { onlineStage: "AWAITING_DEPOSIT", status: "PENDING", releasedAt: null },
+    });
+    // L'acconto torna da pagare: lo dicono le email e la campanella, non solo "Tocca a te"
+    // (docs/changelog/2026-12-10-tralasciate-email.md, sì di Luca del 10/12).
+    const depositDue = depositAgain.count > 0
+      ? ((await this.prisma.jobPayment.findUnique({ where: { bookingId }, select: { depositEurCents: true } }))?.depositEurCents ?? null)
+      : null;
+
     await this.notificationsService.notify(requesterUserId, byClient ? "BOOKING_REOPENED_BY_PROFESSIONAL" : "BOOKING_REOPENED_BY_CLIENT", {
       bookingId,
       guidedRequestId: booking.quote?.guidedRequestId,
+      ...(depositDue ? { depositDueEurCents: depositDue } : {}),
     });
     if (!byClient) {
       await this.professionalMetricsService.touchActivity(booking.professionalProfileId);
@@ -2065,13 +2079,6 @@ export class BookingsService implements OnModuleInit {
       await this.timelineService.log(booking.quote.guidedRequestId, booking.professionalProfileId, answerer, `${byClient ? "Il professionista" : "Il cliente"} ha accettato: l'appuntamento è di nuovo valido.`);
     }
 
-    // Acconto trattenuto per l'annullamento tardivo (§348): torna acconto.
-    await this.jobPaymentsService.undoKeptDeposit(bookingId);
-    // Lavoro online con acconto già rimborsato all'annullamento: si riparte dall'acconto.
-    await this.prisma.jobPayment.updateMany({
-      where: { bookingId, paymentMethod: "MANOVIA", onlineStage: "REFUNDED" },
-      data: { onlineStage: "AWAITING_DEPOSIT", status: "PENDING", releasedAt: null },
-    });
 
     return { bookingId, status: "CONFIRMED" as const };
   }
