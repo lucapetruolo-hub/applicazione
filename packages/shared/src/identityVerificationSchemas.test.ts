@@ -9,5 +9,7 @@ test("si parte con il consenso al selfie o con il controllo a mano, mai senza ne
   const empty = startIdentityVerificationSchema.safeParse({});
   assert.equal(empty.success, false);
   assert.equal(empty.error?.issues[0]?.message, "Per continuare spunta il consenso al confronto del selfie.");
-  assert.equal(startIdentityVerificationSchema.safeParse({ biometricConsent: false }).success, false);
+  const no = startIdentityVerificationSchema.safeParse({ biometricConsent: false });
+  assert.equal(no.success, false);
+  if (!no.success) assert.equal(no.error.issues[0]?.message, "Per continuare spunta il consenso al confronto del selfie.");
 });
