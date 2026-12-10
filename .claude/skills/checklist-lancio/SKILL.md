@@ -886,6 +886,15 @@ Città, pagine vuote fuori da Google.
     spegnere "Allow Didit to use my organization's verification data to
     improve models" (Organization Settings → General → Privacy and data use)
     e mettere la conservazione a 1 mese (App Settings → Data retention).
+52. **Un secondo admin per i problemi sul lavoro** (aggiunto il
+    10/12/2026, scelta di Luca, docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md):
+    i Termini promettono la decisione entro 2 giorni lavorativi e il ricorso
+    entro 5, esaminato da una persona diversa da chi ha deciso. Con un solo
+    admin il ricorso non si può decidere e una settimana di assenza fa
+    saltare le scadenze. Prima del lancio: creare il secondo account admin da
+    Admin → Ruoli con il ruolo Moderatore, non Super admin ("Problemi
+    segnalati" è aperto a ogni admin), con i due passaggi attivi, e
+    controllare che riceva l'avviso 12 ore prima delle scadenze.
 
 ## Da fare dopo il lancio
 

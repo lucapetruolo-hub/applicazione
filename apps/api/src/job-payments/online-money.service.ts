@@ -156,7 +156,7 @@ function disputeFundsOf(value: Prisma.JsonValue | undefined): Record<string, num
   return out;
 }
 
-function disputeOpen(jp: { stripeDisputeId: string | null; stripeDisputeStatus: string | null }): boolean {
+export function disputeOpen(jp: { stripeDisputeId: string | null; stripeDisputeStatus: string | null }): boolean {
   return !!jp.stripeDisputeId && !CLOSED_DISPUTE_STATUSES.includes(jp.stripeDisputeStatus ?? "");
 }
 
@@ -1077,13 +1077,17 @@ export class OnlineMoneyService {
   async chargeHeldBalance(jobPaymentId: string, reason: "CONFIRMED" | "EXPIRED"): Promise<boolean> {
     const jp = await this.prisma.jobPayment.findUnique({
       where: { id: jobPaymentId },
-      include: { booking: { select: { id: true, clientId: true, finalAmountEurCents: true, issue: { select: { id: true } }, quote: { select: { guidedRequestId: true } } } } },
+      include: {
+        booking: {
+          select: { id: true, clientId: true, finalAmountEurCents: true, issue: { select: { status: true, agreedRefundEurCents: true } }, quote: { select: { guidedRequestId: true } } },
+        },
+      },
     });
     if (!jp?.balanceAutoChargeAt) return false;
     // Una sola volta, anche con due giri insieme: chi azzera la data addebita.
     const claimed = await this.prisma.jobPayment.updateMany({ where: { id: jp.id, balanceAutoChargeAt: jp.balanceAutoChargeAt }, data: { balanceAutoChargeAt: null } });
     if (claimed.count === 0) return false;
-    if (jp.booking.issue || jp.booking.finalAmountEurCents === null || jp.onlineStage !== "AWAITING_BALANCE") return false;
+    if (!balanceChargeableAfterIssue(jp.booking.issue) || jp.booking.finalAmountEurCents === null || jp.onlineStage !== "AWAITING_BALANCE") return false;
     const due = onlineBalanceDueEurCents(onlineTargetEurCents(jp.booking.finalAmountEurCents, jp), jp.paidEurCents);
     if (due <= 0) return false;
     if (await this.chargeSavedCard(jp.id, due)) return true;
@@ -1096,6 +1100,44 @@ export class OnlineMoneyService {
       ...(reason === "EXPIRED" ? { autoChargeFailed: true } : {}),
     });
     return false;
+  }
+
+  /**
+   * Segnalazione respinta o risolta in chat (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md):
+   * il saldo che la segnalazione aveva fermato si addebita sulla carta
+   * dell'acconto dopo 24 ore, con l'avviso al cliente. Prima restava fermo per
+   * sempre e il professionista riceveva solo l'acconto: segnalare bastava per
+   * non pagare. Lo sblocco aspetta l'addebito.
+   */
+  async resumeHeldBalanceAfterIssue(bookingId: string, now: Date = new Date()): Promise<Date | null> {
+    const jp = await this.prisma.jobPayment.findUnique({
+      where: { bookingId },
+      include: {
+        booking: {
+          select: { clientId: true, finalAmountEurCents: true, issue: { select: { status: true, agreedRefundEurCents: true } }, quote: { select: { guidedRequestId: true } } },
+        },
+      },
+    });
+    if (!jp || jp.paymentMethod !== "MANOVIA" || jp.onlineStage !== "AWAITING_BALANCE" || jp.releasedAt || jp.balanceAutoChargeAt) return null;
+    if (!jp.savedPaymentMethodId || jp.balanceDirect || jp.booking.finalAmountEurCents === null || !balanceChargeableAfterIssue(jp.booking.issue)) return null;
+    const due = onlineBalanceDueEurCents(onlineTargetEurCents(jp.booking.finalAmountEurCents, jp), jp.paidEurCents);
+    if (due <= 0) return null;
+    const autoChargeAt = new Date(now.getTime() + BALANCE_AFTER_ISSUE_HOURS * 60 * 60 * 1000);
+    const releaseAfter = new Date(autoChargeAt.getTime() + 2 * 60 * 60 * 1000);
+    await this.prisma.jobPayment.update({
+      where: { id: jp.id },
+      data: { balanceAutoChargeAt: autoChargeAt, ...(!jp.releaseDueAt || jp.releaseDueAt < releaseAfter ? { releaseDueAt: releaseAfter } : {}) },
+    });
+    await this.notificationsService.notify(jp.booking.clientId, "JOB_BALANCE_DUE", {
+      bookingId,
+      guidedRequestId: jp.booking.quote?.guidedRequestId ?? null,
+      amountEurCents: due,
+      audience: "CLIENT",
+      autoChargeAt: autoChargeAt.toISOString(),
+      finalAmountEurCents: jp.booking.finalAmountEurCents,
+      afterIssue: true,
+    });
+    return autoChargeAt;
   }
 
   /** Ogni ora: i saldi arrivati alla fine delle 48 ore senza risposta del cliente. */
@@ -2311,6 +2353,9 @@ export class OnlineMoneyService {
   ): Promise<number> {
     const jp = await this.prisma.jobPayment.findUnique({ where: { id: jobPaymentId } });
     if (!jp || jp.paymentMethod !== "MANOVIA") throw new NotFoundException("Nessun pagamento online su questo lavoro.");
+    // Contestazione in banca aperta: decide la banca, il sito non rimborsa (Stripe rifiuterebbe,
+    // e un rimborso approvato dopo darebbe i soldi due volte al cliente).
+    if (disputeOpen(jp)) throw new BadRequestException("C'è una contestazione in banca aperta su questo pagamento: decide la banca, il sito non può rimborsare.");
     const available = jp.paidEurCents - jp.refundedEurCents;
     const amount = amountEurCents === "ALL" ? available : Math.min(amountEurCents, available);
     if (amount <= 0) return 0;
@@ -2597,4 +2642,16 @@ export class OnlineMoneyService {
     if (returned > 0) await this.prisma.jobPayment.update({ where: { id: jp.id }, data: { applicationFeeEurCents: { decrement: returned } } });
     return returned;
   }
+}
+
+/** Ore tra la chiusura della segnalazione e l'addebito del saldo che aveva fermato. */
+export const BALANCE_AFTER_ISSUE_HOURS = 24;
+
+/**
+ * Il saldo si può addebitare: nessuna segnalazione, oppure respinta, oppure
+ * risolta in chat senza un rimborso concordato. Aperta o accolta: no.
+ */
+export function balanceChargeableAfterIssue(issue: { status: string; agreedRefundEurCents: number | null } | null): boolean {
+  if (!issue) return true;
+  return issue.status === "REJECTED" || (issue.status === "RESOLVED" && !issue.agreedRefundEurCents);
 }

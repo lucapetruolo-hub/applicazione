@@ -91,3 +91,32 @@ describe("informazioni chieste al cliente", () => {
     await expect(notAsked.service.answerClientInfo("client-1", "bk-1", "Ecco")).rejects.toThrow("Non ci sono informazioni da inviare.");
   });
 });
+
+/** Migliorie del 10/12 (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md). */
+describe("promemoria al cliente e avviso agli admin", () => {
+  it("3 giorni dopo la risposta del professionista: \"avete risolto?\" al cliente, una volta", async () => {
+    const replied = new Date("2026-12-01T10:00:00Z");
+    const { service, prisma, notify } = build({ professionalRespondedAt: replied, clientReminderKey: null });
+    expect(await service.sendClientNudges(new Date("2026-12-04T10:00:00Z"))).toBe(1);
+    expect(prisma.jobIssue.updateMany).toHaveBeenCalledWith({ where: { id: "is-1", status: "CHAT", clientReminderKey: null }, data: { clientReminderKey: "D3" } });
+    expect(notify).toHaveBeenCalledWith("client-1", "JOB_ISSUE_CLIENT_NUDGE", expect.objectContaining({ days: 3, assisted: true, audience: "CLIENT" }));
+  });
+  it("niente promemoria al cliente se il professionista non ha risposto", async () => {
+    const { service, notify } = build();
+    expect(await service.sendClientNudges(new Date("2026-12-08T10:00:00Z"))).toBe(0);
+    expect(notify).not.toHaveBeenCalled();
+  });
+  it("12 ore prima della scadenza del ricorso: avviso a tutti gli admin", async () => {
+    const { service, prisma, notify } = build({
+      status: "UPHELD",
+      escalatedAt: created,
+      appealedAt: new Date("2026-12-11T09:00:00Z"),
+      appealDecision: null,
+      adminReminderKey: null,
+    });
+    (prisma as unknown as { user: unknown }).user = { findMany: vi.fn().mockResolvedValue([{ id: "admin-1" }, { id: "admin-2" }]) };
+    expect(await service.sendAdminDueReminders(new Date("2026-12-17T19:00:00Z"))).toBe(1);
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(notify).toHaveBeenCalledWith("admin-1", "ADMIN_JOB_ISSUE_APPEAL", expect.objectContaining({ stage: "DUE_SOON", dueAt: "2026-12-18T09:00:00.000Z" }));
+  });
+});

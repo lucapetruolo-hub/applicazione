@@ -351,9 +351,14 @@ export function JobPaymentStatus({
         ...baseView,
         tone: "blocked",
         icon: "lock",
+        // Al cliente il titolo dice perché è fermo, non "In attesa della tua conferma"
+        // (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+        ...(audience === "client" ? { title: "Fermo per la segnalazione" } : {}),
         body: disputed
           ? "Contestazione in banca aperta: i soldi restano fermi finché la banca non decide."
-          : "C'è un problema aperto su questo lavoro: i soldi restano fermi finché non si chiude.",
+          : audience === "client"
+            ? "Finché la segnalazione è aperta i soldi non arrivano al professionista e non addebitiamo il saldo."
+            : "C'è un problema aperto su questo lavoro: i soldi restano fermi finché non si chiude.",
       }
     : baseView;
   const tone = TONE[view.tone];
@@ -439,7 +444,8 @@ export function JobPaymentStatus({
   // Saldo in attesa delle 48 ore: niente "Paga il saldo", la carta dell'acconto basta.
   const canPay = audience === "client" && onPay && (stage === "AWAITING_DEPOSIT" || (payment.balanceDueEurCents > 0 && !payment.balanceAutoChargeAt));
 
-  const steps = view.step !== null ? <Steps labels={audience === "client" ? CLIENT_STEPS : PROFESSIONAL_STEPS} step={view.step} error={view.stepError} /> : null;
+  const clientSteps = held ? CLIENT_STEPS.map((label, i) => (i === 1 ? "Fermo per la segnalazione" : label)) : CLIENT_STEPS;
+  const steps = view.step !== null ? <Steps labels={audience === "client" ? clientSteps : PROFESSIONAL_STEPS} step={view.step} error={view.stepError} /> : null;
   const body = (
     <Text fontSize={13} color={brand.grafite70} lineHeight="20px">
       {view.body}{" "}

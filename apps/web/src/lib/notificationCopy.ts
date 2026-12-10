@@ -125,6 +125,7 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   JOB_ISSUE_TEAM_REVIEW: { icon: "⚖️", message: "Il professionista non ti ha risposto entro 48 ore: la tua segnalazione è passata al nostro team." },
   JOB_ISSUE_INFO_REQUESTED: { icon: "📝", message: "Il nostro team ti chiede altre informazioni su una segnalazione: rispondi entro 72 ore." },
   JOB_ISSUE_DEADLINE_REMINDER: { icon: "⏰", message: "Promemoria: c'è una segnalazione a cui rispondere, tra poco scade il tempo." },
+  JOB_ISSUE_CLIENT_NUDGE: { icon: "💬", message: "Il professionista ti ha risposto sulla segnalazione: avete risolto? Diccelo dalla chat." },
   JOB_ISSUE_APPEAL_DECIDED: { icon: "⚖️", message: "C'è una decisione sul ricorso contro una segnalazione: tocca per leggerla." },
   JOB_ISSUE_UNRESOLVED: { icon: "🤝", message: "Il cliente ha indicato che non avete trovato un accordo sulla segnalazione (pagamento diretto)." },
   // Pagamenti online dei lavori (docs/CHANGELOG.md §168).
@@ -359,6 +360,12 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   if (type === "JOB_PAYMENT_CONFIRMED" && typeof data.amountEurCents === "number") {
     return { icon: "💳", message: `Pagamento confermato${jobSuffix}: ${data.part === "balance" ? "saldo" : "acconto"} di ${formatEur(data.amountEurCents)}.` };
   }
+  if (type === "JOB_ISSUE_ESCALATED" && data.accountClosed === true) {
+    return { icon: "⚖️", message: "Il cliente ha chiuso l'account: la segnalazione è passata al nostro team. Invia la tua versione entro 72 ore." };
+  }
+  if (type === "JOB_BALANCE_DUE" && typeof data.autoChargeAt === "string" && data.afterIssue === true) {
+    return { icon: "💳", message: `La segnalazione è chiusa${jobSuffix}: domani addebitiamo il saldo sulla carta dell'acconto.` };
+  }
   if (type === "JOB_BALANCE_DUE" && typeof data.autoChargeAt === "string") {
     return { icon: "💳", message: `Il lavoro è chiuso${jobSuffix}: controlla il prezzo finale. Se va bene non devi fare nulla, se non sei d'accordo segnala un problema entro 48 ore.` };
   }
@@ -447,6 +454,10 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     // Appuntamento già fissato: "Non posso più" → "Proponi un'altra data" (docs/changelog/2026-10-28-promemoria-whatsapp.md).
     const what = data.booked === true ? "l'appuntamento" : "il preventivo";
     return { icon: "🗓️", message: `Il cliente ha proposto ${scheduleChangeAlternative(change)} per ${what}${newSlot ? `: ${newSlot}` : ""}.` };
+  }
+  if ((type === "ADMIN_JOB_ISSUE_TO_REVIEW" || type === "ADMIN_JOB_ISSUE_APPEAL") && data.stage === "DUE_SOON") {
+    const what = type === "ADMIN_JOB_ISSUE_APPEAL" ? "un ricorso" : "una segnalazione";
+    return { icon: "⏰", message: `Tra meno di 12 ore scade il tempo per decidere ${what}: apri Problemi segnalati.` };
   }
   if (type === "ADMIN_JOB_ISSUE_TO_REVIEW" && data.stage === "VERSION") {
     return { icon: "⚖️", message: "Il professionista ha mandato la sua versione: c'è una segnalazione da decidere in Problemi segnalati." };

@@ -158,6 +158,11 @@ export function DecisionForm({ row, token, onDone, advice }: { row: AdminJobIssu
       <Text fontSize={13} color={brand.grafite70}>
         Esiti standard: sceglilo e ritocca il testo se serve.
       </Text>
+      {row.bankDisputeOpen ? (
+        <Text fontSize={13} fontWeight="700" color={brand.grafite}>
+          C'è una contestazione in banca aperta su questo pagamento: decide la banca. Puoi chiudere la segnalazione, ma il sito non manda rimborsi finché la banca non ha deciso.
+        </Text>
+      ) : null}
       {waitingForPro ? (
         <Text fontSize={13} fontWeight="700" color={brand.grafite}>
           {`Il professionista ha tempo fino a ${formatIssueDeadline(row.issue.phaseDueAt)} per rispondere: decidi prima solo se le prove sono già chiare.`}

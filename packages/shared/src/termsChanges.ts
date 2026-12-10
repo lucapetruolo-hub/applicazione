@@ -146,6 +146,20 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,
   },
+  {
+    // Migliorie sui tempi delle segnalazioni (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+    version: "2026-12-10",
+    publishedAt: "2026-12-10",
+    effectiveAt: "2026-12-10",
+    summary: [
+      "Il ricorso del professionista si decide entro 5 giorni lavorativi, e le nostre scadenze non cadono mai in un giorno festivo.",
+      "Finché una segnalazione è aperta il professionista non può annullare il lavoro, e il saldo online si addebita 24 ore dopo la sua chiusura.",
+      "Con una contestazione in banca aperta sul pagamento decide la banca: la piattaforma non manda rimborsi finché non ha deciso.",
+      "Se il cliente chiude l'account mentre la chat della segnalazione è aperta, per i lavori pagati online la segnalazione passa al nostro team.",
+    ],
+    // Prima del lancio: nessun avviso agli account di prova.
+    notify: false,
+  },
 ];
 
 export function findTermsChange(version: string): TermsChange | undefined {

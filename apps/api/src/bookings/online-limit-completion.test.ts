@@ -11,6 +11,7 @@ import { BookingsService, earlyCompletionDates } from "./bookings.service";
 function buildService(jobPayment: { paymentMethod: string; balanceDirect: boolean } | null) {
   const prisma = {
     professionalProfile: { findUnique: vi.fn().mockResolvedValue({ id: "pro-1", onlineLimitRemovedAt: null }) },
+    jobIssue: { findUnique: vi.fn().mockResolvedValue(null) },
     booking: {
       findUnique: vi.fn().mockResolvedValue({
         id: "bk-1",

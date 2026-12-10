@@ -1,4 +1,5 @@
 import { wallClockNow } from "./appointmentTime";
+import { jobOccurrences } from "./agendaTools";
 
 
 /**
@@ -83,9 +84,10 @@ export const JOB_ISSUE_SANCTION_WINDOW_DAYS = 30;
 /** Durata di abbassamento nel ranking e di blocco delle nuove richieste. */
 export const JOB_ISSUE_SANCTION_DAYS = 14;
 
-export type JobIssueEscalationReason = "CLIENT" | "PRO_NO_REPLY";
+export type JobIssueEscalationReason = "CLIENT" | "PRO_NO_REPLY" | "CLIENT_ACCOUNT_CLOSED";
 export const JOB_ISSUE_ESCALATION_LABEL: Record<JobIssueEscalationReason, string> = {
   CLIENT: "Il cliente ha indicato che non avete risolto",
+  CLIENT_ACCOUNT_CLOSED: "Il cliente ha chiuso l'account mentre la chat era aperta",
   PRO_NO_REPLY: "Il professionista non ha risposto in chat entro 48 ore",
 };
 
@@ -254,7 +256,37 @@ export function jobIssueInfoDueAt(infoRequestedAt: Date): Date {
  * fine settimana e le feste non contano).
  */
 export function jobIssueDecisionDueAt(readyAt: Date): Date {
-  return jobIssueDeadlineOutOfNight(addItalianWorkingDays(readyAt, JOB_ISSUE_DECISION_WORKING_DAYS));
+  return jobIssueWorkingDeadline(addItalianWorkingDays(readyAt, JOB_ISSUE_DECISION_WORKING_DAYS));
+}
+
+/**
+ * Scadenza dell'Admin: mai di notte e mai in un giorno non lavorativo
+ * (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md). Prima una
+ * scadenza del venerdì sera, spostata alle 9, finiva di sabato.
+ */
+export function jobIssueWorkingDeadline(due: Date): Date {
+  const shifted = jobIssueDeadlineOutOfNight(due);
+  const wall = wallClockNow(shifted);
+  if (italianWorkingDay(wall)) return shifted;
+  do wall.setUTCDate(wall.getUTCDate() + 1);
+  while (!italianWorkingDay(wall));
+  wall.setUTCHours(JOB_ISSUE_MORNING_HOUR, 0, 0, 0);
+  return fromRomeWallClock(wall);
+}
+
+/**
+ * Ora del promemoria: `hours` prima della scadenza; se cade dopo le 20 o
+ * prima delle 8, alle 20 della sera prima (l'attività gira ogni ora: un
+ * promemoria delle 20:30 partirebbe alle 21).
+ */
+export function jobIssueReminderSendAt(dueAt: Date, hours: number): Date {
+  const at = new Date(dueAt.getTime() - hours * HOUR_MS);
+  const wall = wallClockNow(at);
+  const hour = wall.getUTCHours();
+  if (hour >= JOB_ISSUE_NIGHT_UNTIL_HOUR && hour < JOB_ISSUE_NIGHT_FROM_HOUR - 1) return at;
+  if (hour < JOB_ISSUE_NIGHT_UNTIL_HOUR) wall.setUTCDate(wall.getUTCDate() - 1);
+  wall.setUTCHours(JOB_ISSUE_NIGHT_FROM_HOUR - 1, 0, 0, 0);
+  return fromRomeWallClock(wall);
 }
 
 const infoPending = (i: JobIssueDeadlineInput) => !!i.infoRequestedAt && (!i.infoRespondedAt || i.infoRespondedAt < i.infoRequestedAt);
@@ -323,10 +355,11 @@ export function jobIssueProReminder(
     }
   }
   if (!kind || !dueAt) return null;
-  const left = dueAt.getTime() - now.getTime();
-  if (left <= 0) return null;
+  if (dueAt.getTime() - now.getTime() <= 0) return null;
   // Dal più vicino: se mancano 3 ore parte solo quello delle 4, non anche quello delle 24.
-  const hours = [...JOB_ISSUE_REMINDER_HOURS_BEFORE].sort((a, b) => a - b).find((h) => left <= h * HOUR_MS);
+  // Mai di notte: quello che cadrebbe tra le 21 e le 8 parte alle 20 della sera prima.
+  const due = dueAt;
+  const hours = [...JOB_ISSUE_REMINDER_HOURS_BEFORE].sort((a, b) => a - b).find((h) => now.getTime() >= jobIssueReminderSendAt(due, h).getTime());
   if (hours === undefined) return null;
   const key = `${stage}-${hours}`;
   if (i.proReminderKey === key) return null;
@@ -334,6 +367,65 @@ export function jobIssueProReminder(
   const sent = i.proReminderKey?.startsWith(`${stage}-`) ? Number(i.proReminderKey.slice(stage.length + 1)) : null;
   if (sent !== null && sent <= hours) return null;
   return { key, kind, dueAt };
+}
+
+/**
+ * Avviso agli admin 12 ore prima che scada il tempo per decidere una
+ * segnalazione o un ricorso (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md),
+ * mai di notte. Il ricorso ha 5 giorni lavorativi: prima non aveva scadenza.
+ */
+export const JOB_ISSUE_ADMIN_REMINDER_HOURS = 12;
+export const JOB_ISSUE_APPEAL_DECISION_WORKING_DAYS = 5;
+
+export function jobIssueAppealDueAt(appealedAt: Date): Date {
+  return jobIssueWorkingDeadline(addItalianWorkingDays(appealedAt, JOB_ISSUE_APPEAL_DECISION_WORKING_DAYS));
+}
+
+export function jobIssueAdminReminder(
+  i: JobIssueDeadlineInput & { appealedAt: Date | null; appealDecision: string | null; adminReminderKey: string | null },
+  now: Date,
+): { key: string; kind: "DECIDE" | "APPEAL"; dueAt: Date } | null {
+  let kind: "DECIDE" | "APPEAL" | null = null;
+  let dueAt: Date | null = null;
+  if (i.appealedAt && !i.appealDecision) {
+    kind = "APPEAL";
+    dueAt = jobIssueAppealDueAt(i.appealedAt);
+  } else {
+    const phase = jobIssueReviewPhase(i, now);
+    if (phase?.phase === "TO_DECIDE") {
+      kind = "DECIDE";
+      dueAt = phase.dueAt;
+    }
+  }
+  if (!kind || !dueAt) return null;
+  if (now.getTime() >= dueAt.getTime() || now.getTime() < jobIssueReminderSendAt(dueAt, JOB_ISSUE_ADMIN_REMINDER_HOURS).getTime()) return null;
+  // La scadenza fa parte della chiave: se cambia (nuova risposta, nuovo ricorso) l'avviso riparte.
+  const key = `${kind}-${dueAt.getTime()}`;
+  return i.adminReminderKey === key ? null : { key, kind, dueAt };
+}
+
+/**
+ * Promemoria al cliente "Il professionista ti ha risposto: avete risolto?"
+ * 3 e 7 giorni dopo la prima risposta del professionista in chat
+ * (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md). La chat non
+ * scade (decisione di Luca): è solo un promemoria, mai di notte, mai su
+ * WhatsApp. `key` va in `JobIssue.clientReminderKey`.
+ */
+export const JOB_ISSUE_CLIENT_NUDGE_DAYS = [3, 7] as const;
+
+export function jobIssueClientNudge(
+  i: { status: string; proRepliedAt: Date | null; clientReminderKey: string | null },
+  now: Date,
+): { key: string; days: number } | null {
+  if (i.status !== "CHAT" || !i.proRepliedAt) return null;
+  const hour = wallClockNow(now).getUTCHours();
+  if (hour < JOB_ISSUE_MORNING_HOUR || hour >= JOB_ISSUE_NIGHT_FROM_HOUR - 1) return null;
+  const replied = i.proRepliedAt.getTime();
+  const days = [...JOB_ISSUE_CLIENT_NUDGE_DAYS].sort((a, b) => b - a).find((d) => now.getTime() >= replied + d * DAY_MS);
+  if (days === undefined) return null;
+  const sent = i.clientReminderKey ? Number(i.clientReminderKey.slice(1)) : 0;
+  if (sent >= days) return null;
+  return { key: `D${days}`, days };
 }
 
 /** Misura per la n-esima segnalazione accolta negli ultimi 30 giorni (n ≥ 1, questa inclusa). */
@@ -657,8 +749,12 @@ export function jobIssueTypesAllowed(b: JobIssueWindowInput, now: Date): JobIssu
   if (b.status !== "CONFIRMED" && b.status !== "COMPLETED") return [];
   const t = now.getTime();
   const end = (b.scheduledEndAt ?? b.scheduledAt).getTime();
+  // Lavoro su più giorni: "Non si è presentato" già dalla fine del primo giorno,
+  // non solo dopo l'ultimo (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+  const firstDay = jobOccurrences(b.scheduledAt, b.scheduledEndAt)[0];
+  const noShowFrom = (firstDay?.end ?? firstDay?.start ?? b.scheduledAt).getTime();
   const allowed: JobIssueType[] = [];
-  if (!b.clientConfirmedCompletedAt && t >= end && t <= end + NO_SHOW_REPORT_DAYS * DAY_MS) {
+  if (!b.clientConfirmedCompletedAt && t >= Math.min(noShowFrom, end) && t <= end + NO_SHOW_REPORT_DAYS * DAY_MS) {
     allowed.push("NO_SHOW");
   }
   // "Lavoro terminato" del cliente vale come accettazione (collaudo P-04); la conferma d'ufficio chiude comunque il termine.

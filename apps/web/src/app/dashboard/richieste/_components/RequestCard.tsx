@@ -451,6 +451,11 @@ export function RequestCard({
         chatSeen: (unreadCount ?? 0) > 0 && effectiveUnreadCount === 0,
       })
     : null;
+  // Segnalazione aperta: si vede anche a scheda chiusa, finché non si chiude,
+  // non solo finché la notifica è da leggere
+  // (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+  const issueOpen = booking?.issue?.status === "CHAT" || booking?.issue?.status === "OPEN";
+  const cardBadge = news ?? (issueOpen ? { text: "Problema segnalato", needsAction: true } : null);
   // Apre subito la chat quando arriva da un deep link di notifica
   // (richiesta esplicita dell'utente: "quando c'è un nuovo messaggio, porta
   // direttamente nella chat aperta") — mirror lato professionista dello
@@ -1180,7 +1185,7 @@ export function RequestCard({
             ) : null}
             {/* Sotto l'importo, come da telefono: data e importo si leggono insieme
                 (docs/changelog/2026-11-30-etichetta-cosa-e-successo.md). */}
-            {news ? <Badge variant={news.needsAction ? "dafare" : "nuovo"}>{news.text}</Badge> : null}
+            {cardBadge ? <Badge variant={cardBadge.needsAction ? "dafare" : "nuovo"}>{cardBadge.text}</Badge> : null}
           </YStack>
         </XStack>
 
@@ -1209,7 +1214,7 @@ export function RequestCard({
               {headerAmount}
             </Text>
           ) : null}
-          {news ? <Badge variant={news.needsAction ? "dafare" : "nuovo"}>{news.text}</Badge> : null}
+          {cardBadge ? <Badge variant={cardBadge.needsAction ? "dafare" : "nuovo"}>{cardBadge.text}</Badge> : null}
         </XStack>
         {gr.clientEmailVerified && !gr.clientAccountDeleted ? (
           <XStack alignItems="center" gap={4}>
@@ -1631,7 +1636,7 @@ export function RequestCard({
             <JobPaymentStatus
               payment={booking.payment}
               audience="professional"
-              issueOpen={booking.issue?.status === "OPEN" || booking.issue?.status === "CHAT"}
+              issueOpen={issueOpen}
               // Totale e "resta a fine lavoro" solo su un lavoro ancora in piedi: su uno annullato contano i soldi presi, non il preventivo.
               priceRange={priceRange && booking.status !== "CANCELED" ? { minEurCents: priceRange.totalMinEurCents, maxEurCents: priceRange.totalMaxEurCents } : undefined}
             />

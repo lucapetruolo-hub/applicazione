@@ -921,6 +921,8 @@ export type AdminJobIssue = {
   finalAmountEurCents: number | null;
   /** Pagato online e non ancora rimborsato; `null` col pagamento diretto. */
   refundableEurCents: number | null;
+  /** Contestazione in banca aperta sul pagamento: decide la banca, il sito non rimborsa. */
+  bankDisputeOpen: boolean;
   professionalCompletedAt: string | null;
   clientConfirmedAt: string | null;
   professionalCompletionNote: string | null;

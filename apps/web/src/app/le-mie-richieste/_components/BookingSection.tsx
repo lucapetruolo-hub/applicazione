@@ -597,7 +597,8 @@ export function BookingSection({
 
       {booking.issue ? (
         <YStack gap="1" paddingTop="1" borderTopWidth={1} borderTopColor={brand.filetto}>
-          <Text fontSize={13} fontWeight="600" color={booking.issue.status === "REJECTED" || booking.issue.status === "RESOLVED" ? brand.grafite : brand.urgenza}>
+          {/* Grafite, non rosso: il rosso è solo per gli errori (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md). */}
+          <Text fontSize={13} fontWeight="600" color={brand.grafite}>
             Hai segnalato: {JOB_ISSUE_LABEL[booking.issue.type].toLowerCase()} · {JOB_ISSUE_STATUS_LABEL[booking.issue.status]}
           </Text>
           <ClientIssueStatus
@@ -614,7 +615,7 @@ export function BookingSection({
         </YStack>
       ) : booking.status === "CONFIRMED" && booking.refundRequested ? (
         <YStack gap="1" paddingTop="1" borderTopWidth={1} borderTopColor={brand.filetto}>
-          <Text fontSize={13} fontWeight="600" color={brand.urgenza}>
+          <Text fontSize={13} fontWeight="600" color={brand.grafite}>
             Hai segnalato la mancata presentazione
           </Text>
         </YStack>

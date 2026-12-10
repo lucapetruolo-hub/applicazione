@@ -19,6 +19,7 @@ import {
   type AdminSignalRole,
   type AdminUserSignal,
   REVIEW_HOLD_DECISION_HOURS,
+  jobIssueAppealDueAt,
   SITE_CHECK_LABEL,
   SITE_DEADLINE_NOTICE_DAYS,
   type SiteCheckKey,
@@ -193,7 +194,8 @@ export class AdminQueueService {
         detail: short(i.appealText),
         who: proName(i.booking.professionalProfile),
         amountEurCents: null,
-        dueAt: null,
+        // 5 giorni lavorativi (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+        dueAt: jobIssueAppealDueAt(i.appealedAt ?? i.createdAt).toISOString(),
         dueNote: null,
         createdAt: (i.appealedAt ?? i.createdAt).toISOString(),
         status: "Da decidere",

@@ -206,6 +206,7 @@ export default function AdminAndamentoPage() {
             <SourcesCard data={data} />
             <PartnerLinksCard token={token} isSuper={isSuper} />
             <ChurnReasonsCard data={data} />
+            <JobIssuesCard data={data} />
             <ClientToDoUseCard data={data} />
             <FaqFeedbackCard data={data} token={token} onChanged={load} />
             <LaunchCard data={data} />
@@ -979,6 +980,95 @@ function ChurnReasonsCard({ data }: { data: AdminSiteStats }) {
           }))}
           total={total}
         />
+      )}
+    </AdminCard>
+  );
+}
+
+/**
+ * Segnalazioni sul lavoro (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md):
+ * quante si chiudono in chat, quante arrivano al team, come finiscono, se
+ * decidiamo in tempo e quanti ricorsi accogliamo. Ogni riga con soglia ha il
+ * suo segnale; sotto MIN_CASES_FOR_PERCENT casi "7 su 9" invece della percentuale.
+ */
+const ISSUE_SIGNAL: Record<"GREEN" | "YELLOW" | "RED", { text: string; color: string }> = {
+  GREEN: { text: "Bene", color: brand.verificato },
+  YELLOW: { text: "Da guardare", color: brand.grafite },
+  RED: { text: "Da sistemare", color: brand.urgenza },
+};
+
+function JobIssuesCard({ data }: { data: AdminSiteStats }) {
+  const s = data.jobIssues;
+  const rows: { key: string; label: string; value: string; signal?: "GREEN" | "YELLOW" | "RED"; hint?: string }[] = [
+    { key: "reported", label: "Segnalazioni arrivate", value: String(s.reported) },
+    { key: "chat", label: "Chiuse in chat (\"Abbiamo risolto\")", value: ratioLabel(s.resolvedInChat, s.reported) },
+    {
+      key: "team",
+      label: "Passate al nostro team",
+      value: ratioLabel(s.toTeam, s.reported),
+      signal: s.signals.team,
+      hint: "Sopra il 30% i professionisti rispondono poco in chat.",
+    },
+    { key: "upheld", label: "Accolte", value: String(s.upheld) },
+    { key: "rejected", label: "Respinte", value: String(s.rejected) },
+    { key: "auto", label: "Accolte da sole (il professionista non ha risposto)", value: String(s.autoDecided) },
+    {
+      key: "late",
+      label: "Decise da noi dopo i 2 giorni lavorativi",
+      value: `${s.lateDecisions} su ${s.decidedByAdmin}`,
+      signal: s.signals.late,
+      hint: "Anche una sola è una promessa dei Termini non mantenuta.",
+    },
+    {
+      key: "appeals",
+      label: "Richieste di rivedere la decisione accolte",
+      value: `${s.appealsAccepted} su ${s.appeals}`,
+      signal: s.signals.appeals,
+      hint: "Sopra il 20% le nostre decisioni sono da ricontrollare.",
+    },
+  ];
+  return (
+    <AdminCard>
+      <CardTitle
+        title="Segnalazioni sul lavoro"
+        note={`Come vanno i problemi segnalati dai clienti. Ultimi ${s.days} giorni, senza sapere chi sono le persone.`}
+      />
+      {s.reported === 0 ? (
+        <Text color={brand.grafite70}>Nessuna segnalazione finora.</Text>
+      ) : (
+        <div className="admin-table-wrap">
+          <table className="admin-table admin-table-numbers">
+            <thead>
+              <tr>
+                <th>Voce</th>
+                <th>Numero</th>
+                <th>Segnale</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.key}>
+                  <td>
+                    {row.label}
+                    {row.hint && row.signal && row.signal !== "GREEN" ? (
+                      <Text display="block" fontSize={13} color={brand.grafite70}>
+                        {row.hint}
+                      </Text>
+                    ) : null}
+                  </td>
+                  <td>{row.value}</td>
+                  <td>
+                    {row.signal ? (
+                      <Text fontSize={14} fontWeight="700" color={ISSUE_SIGNAL[row.signal].color}>
+                        {ISSUE_SIGNAL[row.signal].text}
+                      </Text>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </AdminCard>
   );
