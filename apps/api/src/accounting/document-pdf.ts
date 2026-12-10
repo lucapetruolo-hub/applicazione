@@ -376,7 +376,7 @@ function parties(w: Writer, block: Extract<PdfBlock, { type: "parties" }>): void
 function tiles(w: Writer, block: Extract<PdfBlock, { type: "tiles" }>): void {
   const gap = 10;
   const width = (CONTENT_WIDTH - gap * (block.tiles.length - 1)) / block.tiles.length;
-  // La nota sotto la cifra può andare su due righe ("130,00 € tolti: rimborsi e contestazioni").
+  // La nota sotto la cifra può andare su due righe ("Pagati 130,00 €, poi tolti 130,00 € per rimborsi e contestazioni").
   const noteHeight = Math.max(0, ...block.tiles.map((tile) => (tile.note ? w.height(tile.note, FONT, 7.5, width - 20) : 0)));
   const height = noteHeight > 0 ? Math.max(58, 41 + noteHeight + 7) : 48;
   w.ensure(height);

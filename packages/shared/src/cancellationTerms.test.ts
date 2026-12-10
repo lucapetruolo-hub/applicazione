@@ -46,7 +46,7 @@ const ROWS: Row[] = [
   // A. Cliente, prima di accettare (scheda, riepilogo, confronto, PDF).
   { phase: "free", money: KEPT_ANY, stage: "offer", option: true, notice: "Avvisa almeno 24 ore prima.", moneyText: "Pagando online: annullamento gratuito fino a giovedì 19 novembre alle 08:00. Dopo, l'acconto non è rimborsabile." },
   { phase: "free", money: KEPT, stage: "offer", notice: "Avvisa almeno 24 ore prima.", moneyText: "Annullamento gratuito fino a giovedì 19 novembre alle 08:00. Dopo, l'acconto di 24,00 € non è rimborsabile." },
-  { phase: "free", money: BACK_ANY, stage: "offer", option: true, notice: "Il professionista ti chiede di avvisarlo almeno 24 ore prima.", moneyText: "Pagando online, se annulli prima dell'appuntamento l'acconto ti torna sulla carta." },
+  { phase: "free", money: BACK_ANY, stage: "offer", option: true, notice: "Il professionista ti chiede di avvisarlo almeno 24 ore prima.", moneyText: "Pagando online, se annulli prima dell'appuntamento l'acconto ti torna sulla carta, anche se avvisi con meno di 24 ore." },
   { phase: "free", money: NONE, stage: "offer", notice: "Avvisa almeno 24 ore prima.", moneyText: null },
   { phase: "late", money: KEPT_ANY, stage: "offer", option: true, notice: "Mancano meno di 24 ore all'appuntamento.", moneyText: "Pagando online, l'acconto non è rimborsabile, anche se annulli." },
   { phase: "late", money: KEPT, stage: "offer", notice: "Mancano meno di 24 ore all'appuntamento.", moneyText: "L'acconto di 24,00 € non è rimborsabile, anche se annulli." },
@@ -59,7 +59,7 @@ const ROWS: Row[] = [
   // B. Cliente, lavoro fissato (email, pagina di conferma, scheda del lavoro).
   { phase: "free", money: KEPT, stage: "booked", notice: null, moneyText: "Annullamento gratuito fino a giovedì 19 novembre alle 08:00. Dopo, l'acconto di 24,00 € non è rimborsabile." },
   { phase: "free", money: KEPT_FULL, stage: "booked", notice: null, moneyText: "Annullamento gratuito fino a giovedì 19 novembre alle 08:00. Dopo, quello che hai pagato online (1.150,00 €) non è rimborsabile." },
-  { phase: "free", money: BACK, stage: "booked", notice: "Se devi annullare, il professionista ti chiede di avvisarlo almeno 24 ore prima.", moneyText: "Se annulli prima dell'appuntamento l'acconto di 24,00 € ti torna sulla carta." },
+  { phase: "free", money: BACK, stage: "booked", notice: "Se devi annullare, il professionista ti chiede di avvisarlo almeno 24 ore prima.", moneyText: "Se annulli prima dell'appuntamento l'acconto di 24,00 € ti torna sulla carta, anche se avvisi con meno di 24 ore." },
   { phase: "free", money: NONE, stage: "booked", notice: "Se devi annullare, avvisa almeno 24 ore prima.", moneyText: null },
   { phase: "late", money: KEPT, stage: "booked", notice: "Mancano meno di 24 ore all'appuntamento.", moneyText: "L'acconto di 24,00 € non è rimborsabile, anche se annulli." },
   { phase: "late", money: BACK, stage: "booked", notice: "Mancano meno di 24 ore all'appuntamento.", moneyText: "Se annulli, l'acconto di 24,00 € ti torna sulla carta, ma il professionista vede che hai annullato all'ultimo." },

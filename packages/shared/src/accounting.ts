@@ -456,7 +456,10 @@ export function statementOnlineTileNote(statement: Pick<MonthlyStatement, "total
   const disputed = Math.max(0, statement.totals.disputedEurCents);
   if (refunds + disputed === 0) return null;
   const what = refunds > 0 && disputed > 0 ? "rimborsi e contestazioni" : refunds > 0 ? "rimborsi ai clienti" : "pagamenti contestati";
-  return `${formatEurCents(refunds + disputed)} tolti: ${what}`;
+  // "Pagato online" è già al netto: si dice prima quanto è entrato, poi quanto è uscito
+  // (prova del 10/12/2026, docs/changelog/2026-12-10-frasi-piu-chiare.md).
+  const paid = Math.max(0, statement.totals.onlineEurCents) + refunds + disputed;
+  return `Pagati ${formatEurCents(paid)}, poi tolti ${formatEurCents(refunds + disputed)} per ${what}`;
 }
 
 /** Sotto "In tutto incassi" nell'estratto: si capiva male se le trattenute erano già tolte (docs/changelog/2026-12-02-documenti-quadratura.md). */

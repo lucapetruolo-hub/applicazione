@@ -190,14 +190,26 @@ const pdfs: [string, PdfDocumentModel][] = [
 // (QuotePdfService) con un database finto in memoria. La chiave finta accende
 // solo l'acconto online nel testo, non chiama Stripe.
 process.env.STRIPE_SECRET_KEY ??= "sk_test_finta_solo_per_esempio";
-const quoteStart = new Date("2026-12-10T08:00:00Z");
+// Data dell'appuntamento sempre fra 30 giorni: con una data fissa, passato quel
+// giorno il PDF non mostrava più le righe sull'annullamento
+// (docs/changelog/2026-12-10-frasi-piu-chiare.md).
+const DAY_MS = 24 * 60 * 60 * 1000;
+const quoteStart = new Date(Date.now() + 30 * DAY_MS);
+quoteStart.setUTCHours(8, 0, 0, 0);
+// Un giorno feriale, come un appuntamento vero.
+while (quoteStart.getUTCDay() === 0 || quoteStart.getUTCDay() === 6) quoteStart.setUTCDate(quoteStart.getUTCDate() + 1);
+const daysFromStart = (days: number, hoursUtc: number, minutes = 0) => {
+  const date = new Date(quoteStart.getTime() + days * DAY_MS);
+  date.setUTCHours(hoursUtc, minutes, 0, 0);
+  return date;
+};
 const exampleQuote = {
   id: "esempio",
   status: "ACCEPTED",
-  createdAt: new Date("2026-12-01T09:30:00Z"),
+  createdAt: daysFromStart(-9, 9, 30),
   resentAt: null,
   estimatedStartDate: quoteStart,
-  estimatedEndDate: new Date("2026-12-10T11:00:00Z"),
+  estimatedEndDate: daysFromStart(0, 11),
   paymentOptions: ["MIXED", "DIRECT"],
   depositPercent: 30,
   cancellationNoticeHours: 48,
@@ -222,13 +234,13 @@ const exampleQuote = {
     cancellationNoticeHours: 48,
     fiscalProfile: { stripePayoutsEnabled: true, entityType: "SOLE_PROPRIETOR", chargesVat: true, businessName: null, fiscalFirstName: "Mario", fiscalLastName: "Rossi", vatNumber: "01234567890", registeredCity: "Bologna", registeredProvince: "BO" },
   },
-  booking: { id: "3f9a2c1e-0000-4000-8000-000000000001", createdAt: new Date("2026-12-02T18:10:00Z") },
+  booking: { id: "3f9a2c1e-0000-4000-8000-000000000001", createdAt: daysFromStart(-8, 18, 10) },
 };
 const exampleDb = {
   quote: { findUnique: async () => exampleQuote },
   booking: { findUniqueOrThrow: async () => ({ scheduledAt: quoteStart, professionalProfile: { businessName: "Idraulica Rossi (esempio)" }, quote: { guidedRequest: { category: { label: "Idraulico" } } } }) },
 };
-const exampleJobDocuments = { forUser: async () => ({ audience: "CLIENT", movements: [{ label: "Acconto online con carta", date: "2026-12-02T18:10:00Z", amountEurCents: -5100 }] }) };
+const exampleJobDocuments = { forUser: async () => ({ audience: "CLIENT", movements: [{ label: "Acconto online con carta", date: daysFromStart(-8, 18, 10).toISOString(), amountEurCents: -5100 }] }) };
 const quotePdfs = new QuotePdfService(exampleDb as never, exampleJobDocuments as never);
 
 async function main() {
