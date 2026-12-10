@@ -339,7 +339,9 @@ export function RequestCard({
   const quoteBusy = (() => {
     const slot = modeAvailableSlots.length > 0 && !useManualDateTime ? modeAvailableSlots.find((sl) => slotKey(sl) === selectedSlotKey) : null;
     const chosen = slot ? { date: slot.date, start: slot.startTime, end: slot.endTime } : manualDate && manualStartTime ? { date: manualDate, start: manualStartTime, end: manualEndTime } : null;
-    return { bookings: bookingsOverlapping(bookings, chosen, booking?.id), roomLeft: hasRoomAt(modeAvailableSlots, chosen) };
+    // Lavoro nuovo su più giorni: si guarda ogni suo giorno.
+    const withDays = chosen && workDates.length > 1 ? { ...chosen, dates: workDates } : chosen;
+    return { bookings: bookingsOverlapping(bookings, withDays, booking?.id), roomLeft: hasRoomAt(modeAvailableSlots, chosen) };
   })();
   // Fascia scelta lunga almeno tre ore: si può dire verso che ora si passa.
   const arrivalRange = (() => {

@@ -225,6 +225,8 @@ const selfProfessional = [
   // Giorni cambiati a mano prima di salvare la settimana (docs/changelog/2026-11-10-eccezioni-settimana.md).
   "POST /agenda/week-template/preview",
   "POST /agenda/week-template/starter/keep",
+  // "I lavori di più giorni occupano i miei orari" (docs/changelog/2026-12-10-lavori-piu-giorni-agenda-occupata.md).
+  "PUT /agenda/multi-day-blocks",
   "GET /agenda/online-slots",
   "POST /agenda/online-slots/remove",
   "POST /agenda/online/enable",

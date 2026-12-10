@@ -1,6 +1,6 @@
 "use client";
 
-import { REQUEST_TIMING_LABEL, formatAppointmentTimeRange, leadAudienceLabel, type LeadAudience, formatBookingAddress, formatJobDays, type ProfessionalAvailableSlot, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
+import { REQUEST_TIMING_LABEL, formatAppointmentTimeRange, jobDayIntervals, jobDayOf, leadAudienceLabel, type LeadAudience, formatBookingAddress, formatJobDays, type ProfessionalAvailableSlot, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { REQUEST_STAGE_STYLE, professionalStageLabel, type RequestStage } from "@/lib/requestStage";
 import { Info } from "lucide-react";
@@ -224,26 +224,41 @@ export function MiniTimeline({ stage }: { stage: RequestStage }) {
   );
 }
 
+/** Un lavoro già fissato che tocca l'orario scelto; `day` se è un lavoro su più giorni ("giorno 3 di 5"). */
+export type BusyMatch = { booking: ProfessionalBooking; day: { day: number; total: number } | null };
+
 /**
  * Lavori già fissati che si sovrappongono all'orario scelto (collaudo C-15):
  * la babysitter con due lavori alle 15:00 non riceveva nessun avviso. Le ore
  * sono "dell'orologio" in UTC, come ovunque nell'agenda. Senza ora di fine
- * si conta un'ora.
+ * si conta un'ora. Un lavoro su più giorni conta solo nei suoi giorni e nel
+ * suo orario, non anche di notte; `chosen.dates` sono i giorni di un lavoro
+ * nuovo su più giorni (docs/changelog/2026-12-10-lavori-piu-giorni-agenda-occupata.md).
  */
 export function bookingsOverlapping(
   bookings: readonly ProfessionalBooking[],
-  chosen: { date: string; start: string; end?: string | null } | null,
+  chosen: { date: string; start: string; end?: string | null; dates?: readonly string[] } | null,
   excludeBookingId?: string | null,
-): ProfessionalBooking[] {
+): BusyMatch[] {
   if (!chosen || !/^\d{4}-\d{2}-\d{2}$/.test(chosen.date) || !/^\d{2}:\d{2}$/.test(chosen.start)) return [];
-  const from = Date.parse(`${chosen.date}T${chosen.start}:00.000Z`);
-  const to = chosen.end && chosen.end > chosen.start ? Date.parse(`${chosen.date}T${chosen.end}:00.000Z`) : from + 3_600_000;
-  return bookings.filter((b) => {
-    if (b.id === excludeBookingId || (b.status !== "CONFIRMED" && b.status !== "PENDING")) return false;
-    const start = Date.parse(b.scheduledAt);
-    const end = b.scheduledEndAt ? Date.parse(b.scheduledEndAt) : start + 3_600_000;
-    return start < to && end > from;
-  });
+  const dates = chosen.dates && chosen.dates.length > 0 ? chosen.dates : [chosen.date];
+  const matches: BusyMatch[] = [];
+  for (const b of bookings) {
+    if (b.id === excludeBookingId || (b.status !== "CONFIRMED" && b.status !== "PENDING")) continue;
+    const days = jobDayIntervals(b.scheduledAt, b.scheduledEndAt, b.skippedDays);
+    const hit = days.find((interval) => {
+      if (!dates.includes(interval.date)) return false;
+      const from = Date.parse(`${interval.date}T${chosen.start}:00.000Z`);
+      const to = chosen.end && chosen.end > chosen.start ? Date.parse(`${interval.date}T${chosen.end}:00.000Z`) : from + 3_600_000;
+      const start = interval.start.getTime();
+      const end = interval.end ? interval.end.getTime() : start + 3_600_000;
+      return start < to && end > from;
+    });
+    if (!hit) continue;
+    const day = days.length > 1 ? jobDayOf(b.scheduledAt, b.scheduledEndAt, hit.date, b.skippedDays) : null;
+    matches.push({ booking: b, day: day ? { day: day.day, total: day.total } : null });
+  }
+  return matches;
 }
 
 /**
@@ -262,27 +277,47 @@ export function hasRoomAt(slots: readonly ProfessionalAvailableSlot[], chosen: {
  * Una riga sotto l'orario: quali lavori ci sono già, senza bloccare l'invio.
  * Con posto nella fascia è solo un'informazione grigia; senza posto (o fuori
  * dalle fasce) è un avviso, come il controllo che il server fa quando il
- * cliente accetta.
+ * cliente accetta. Un lavoro su più giorni ha sempre l'avviso: "In quegli
+ * orari sei da Rossi (giorno 3 di 5)" (docs/changelog/2026-12-10-lavori-piu-giorni-agenda-occupata.md).
  */
-export function BusyTimeNotice({ bookings, roomLeft = false }: { bookings: readonly ProfessionalBooking[]; roomLeft?: boolean }) {
-  if (bookings.length === 0) return null;
-  const times = bookings
+export function BusyTimeNotice({ bookings, roomLeft = false }: { bookings: readonly BusyMatch[]; roomLeft?: boolean }) {
+  const multi = bookings.filter((m) => m.day);
+  const single = bookings.filter((m) => !m.day).map((m) => m.booking);
+  if (multi.length === 0 && single.length === 0) return null;
+  const who = (b: ProfessionalBooking) => b.clientName ?? "un cliente";
+  const multiText = multi
+    .slice(0, 2)
+    .map((m) => `${who(m.booking)} (giorno ${m.day!.day} di ${m.day!.total})`)
+    .join(" e da ");
+  const times = single
     .slice(0, 3)
     .map((b) => `${b.clientName ? `${b.clientName} ` : ""}${formatAppointmentTimeRange(b.scheduledAt, b.scheduledEndAt ?? b.scheduledAt)}`)
     .join(", ");
-  const count = bookings.length === 1 ? "1 lavoro" : `${bookings.length} lavori`;
+  const count = single.length === 1 ? "1 lavoro" : `${single.length} lavori`;
   return (
-    <XStack gap="2" alignItems="flex-start" role="status">
-      <Icon name="clock" size={16} color={roomLeft ? brand.grafite70 : brand.ottoneScuro} />
-      {roomLeft ? (
-        <Text fontSize={14} color={brand.grafite70} flex={1}>
-          In questa fascia hai già {count}: {times}. C&apos;è ancora posto.
-        </Text>
-      ) : (
-        <Text fontSize={14} fontWeight="600" color={brand.ottoneScuro} flex={1}>
-          Ti sovrapponi a {times}. Scegli un altro orario o mandalo lo stesso.
-        </Text>
-      )}
-    </XStack>
+    <YStack gap="1">
+      {multi.length > 0 ? (
+        <XStack gap="2" alignItems="flex-start" role="status" data-testid="busy-multi-day">
+          <Icon name="clock" size={16} color={brand.ottoneScuro} />
+          <Text fontSize={14} fontWeight="600" color={brand.ottoneScuro} flex={1}>
+            In quegli orari sei da {multiText}. Scegli un altro orario o mandalo lo stesso.
+          </Text>
+        </XStack>
+      ) : null}
+      {single.length > 0 ? (
+        <XStack gap="2" alignItems="flex-start" role="status">
+          <Icon name="clock" size={16} color={roomLeft ? brand.grafite70 : brand.ottoneScuro} />
+          {roomLeft ? (
+            <Text fontSize={14} color={brand.grafite70} flex={1}>
+              In questa fascia hai già {count}: {times}. C&apos;è ancora posto.
+            </Text>
+          ) : (
+            <Text fontSize={14} fontWeight="600" color={brand.ottoneScuro} flex={1}>
+              Ti sovrapponi a {times}. Scegli un altro orario o mandalo lo stesso.
+            </Text>
+          )}
+        </XStack>
+      ) : null}
+    </YStack>
   );
 }

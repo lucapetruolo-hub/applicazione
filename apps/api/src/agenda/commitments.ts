@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from "@professionisti/database";
-import { spansMultipleDays } from "@professionisti/shared";
+import { jobDayIntervals, spansMultipleDays } from "@professionisti/shared";
 import { slotAppliesOnDate } from "../common/availability.util";
 
 /**
@@ -12,9 +12,12 @@ import { slotAppliesOnDate } from "../common/availability.util";
  * lasciava libera la fascia 10-11) e i lavori esterni non contavano (D2 e
  * D3 della verifica, §309).
  *
- * Un lavoro su più giorni non occupa nulla (decisione dell'utente): compare
- * in agenda ogni giorno, ma il professionista può ricevere e accettare altri
- * lavori secondo gli orari che ha messo in agenda.
+ * Un lavoro su più giorni occupa gli orari di ognuno dei suoi giorni, se il
+ * professionista tiene acceso "I lavori di più giorni occupano i miei orari"
+ * (di serie, decisione di Luca del 9/12,
+ * docs/changelog/2026-12-10-lavori-piu-giorni-agenda-occupata.md). Spento,
+ * come prima (§310): compare in agenda ogni giorno ma non occupa nulla.
+ * `loadCommitments` lo divide già in un impegno per giorno.
  */
 export type Commitment = {
   scheduledAt: Date;
@@ -101,7 +104,7 @@ export async function loadCommitments(db: Db, professionalProfileIds: string[], 
   const [bookings, externalJobs] = await Promise.all([
     db.booking.findMany({
       where: { professionalProfileId: { in: professionalProfileIds }, status: { in: [...AGENDA_BOOKING_STATUSES] }, ...window },
-      select: { professionalProfileId: true, scheduledAt: true, scheduledEndAt: true, serviceMode: true },
+      select: { professionalProfileId: true, scheduledAt: true, scheduledEndAt: true, serviceMode: true, skippedDays: true },
     }),
     db.externalJob.findMany({
       where: { professionalProfileId: { in: professionalProfileIds }, status: { in: [...AGENDA_EXTERNAL_STATUSES] }, ...window },
@@ -114,8 +117,31 @@ export async function loadCommitments(db: Db, professionalProfileIds: string[], 
     list.push(commitment);
     result.set(profileId, list);
   };
-  for (const booking of bookings) add(booking.professionalProfileId, booking);
-  for (const job of externalJobs) add(job.professionalProfileId, { ...job, external: true });
+  // Chi tiene acceso "I lavori di più giorni occupano i miei orari": un impegno per giorno, stesso orario.
+  // Solo se c'è un lavoro su più giorni: di solito nessuna lettura in più.
+  const multiDayOwners = [
+    ...new Set(
+      [...bookings.filter((b) => spansMultipleDays(b.scheduledAt, b.scheduledEndAt, b.skippedDays)), ...externalJobs.filter((j) => spansMultipleDays(j.scheduledAt, j.scheduledEndAt))].map(
+        (row) => row.professionalProfileId,
+      ),
+    ),
+  ];
+  const blocking = new Set(
+    multiDayOwners.length === 0
+      ? []
+      : (
+          await db.professionalProfile.findMany({
+            where: { id: { in: multiDayOwners }, multiDayJobsBlockAgenda: true },
+            select: { id: true },
+          })
+        ).map((profile) => profile.id),
+  );
+  const addEachDay = (profileId: string, commitment: Commitment, skipped: readonly string[] = []) => {
+    if (!blocking.has(profileId) || !spansMultipleDays(commitment.scheduledAt, commitment.scheduledEndAt, skipped)) return add(profileId, commitment);
+    for (const day of jobDayIntervals(commitment.scheduledAt, commitment.scheduledEndAt, skipped)) add(profileId, { ...commitment, scheduledAt: day.start, scheduledEndAt: day.end });
+  };
+  for (const { skippedDays, ...booking } of bookings) addEachDay(booking.professionalProfileId, booking, skippedDays);
+  for (const job of externalJobs) addEachDay(job.professionalProfileId, { ...job, external: true });
   return result;
 }
 

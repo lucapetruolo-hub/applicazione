@@ -31,6 +31,7 @@ import { Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { loadMyProfessionalProfile } from "@/lib/myProfessionalProfile";
 import { AwayCard } from "@/components/AwayCard";
+import { MultiDayBlocksCard } from "@/components/agenda/MultiDayBlocksCard";
 import { useAuth } from "@/lib/AuthContext";
 import { personalLinkNudgeAfterJob } from "@/components/PersonalLinkNudge";
 import { useKeepInPlace } from "@/lib/useKeepInPlace";
@@ -393,6 +394,8 @@ function DashboardAgendaContent() {
   const [weekTemplateActive, setWeekTemplateActive] = useState(false);
   // Orari di partenza del profilo nuovo, finché non li conferma o li cambia (§364).
   const [starterHours, setStarterHours] = useState(false);
+  // "I lavori di più giorni occupano i miei orari", acceso di serie (docs/changelog/2026-12-10-lavori-piu-giorni-agenda-occupata.md).
+  const [multiDayBlocks, setMultiDayBlocks] = useState(true);
   const [offersOnline, setOffersOnline] = useState(true);
   // Dopo "Salva la settimana" il server cambia le fasce dei prossimi giorni: si rileggono.
   const [slotsReload, setSlotsReload] = useState(0);
@@ -596,6 +599,7 @@ function DashboardAgendaContent() {
           setWeekTemplateActive(state.active);
           setStarterHours(state.starter);
           setOffersOnline(state.online);
+          setMultiDayBlocks(state.multiDayBlocks ?? true);
         }),
       )
       .catch(() => {});
@@ -1794,17 +1798,18 @@ function DashboardAgendaContent() {
    * una fascia larga con più posti, per esempio 08:00-19:00 da 5, tre lavori
    * insieme sono normali; il bordo rosso compare solo quando i lavori che si
    * toccano superano i posti della fascia in cui comincia il lavoro (uno solo
-   * fuori dalle fasce). I lavori su più giorni non occupano posti, come sul server.
+   * fuori dalle fasce). I lavori su più giorni occupano posti solo con
+   * "I lavori di più giorni occupano i miei orari" acceso, come sul server.
    */
   const conflictKeys = (() => {
     type Occupied = { key: string; date: string; start: number; end: number; mode: "HOME" | "ONLINE" | "ANY" };
     const occupied: Occupied[] = [
       ...(bookings ?? [])
         .filter((b) => b.status === "CONFIRMED" || b.status === "PENDING" || b.status === "COMPLETED")
-        .flatMap((b) => onEachDay(b.scheduledAt, b.scheduledEndAt, `booking-${b.id}`, b.skippedDays).filter((day) => day.dayOf === null).map((day) => ({ ...day, mode: b.serviceMode === "ONLINE" ? ("ONLINE" as const) : ("HOME" as const) }))),
+        .flatMap((b) => onEachDay(b.scheduledAt, b.scheduledEndAt, `booking-${b.id}`, b.skippedDays).filter((day) => day.dayOf === null || multiDayBlocks).map((day) => ({ ...day, mode: b.serviceMode === "ONLINE" ? ("ONLINE" as const) : ("HOME" as const) }))),
       ...(externalJobs ?? [])
         .filter((j) => j.status !== "CANCELED")
-        .flatMap((j) => onEachDay(j.scheduledAt, j.scheduledEndAt, `external-${j.id}`).filter((day) => day.dayOf === null).map((day) => ({ ...day, mode: "ANY" as const }))),
+        .flatMap((j) => onEachDay(j.scheduledAt, j.scheduledEndAt, `external-${j.id}`).filter((day) => day.dayOf === null || multiDayBlocks).map((day) => ({ ...day, mode: "ANY" as const }))),
     ];
     const capacity = (item: Occupied) => {
       const slot = slots.find((sl) => slotAppliesOnDateStr(sl, item.date) && timeMinutes(sl.start) <= item.start && item.start < timeMinutes(sl.end));
@@ -2470,6 +2475,8 @@ function DashboardAgendaContent() {
             ) : null}
 
             <ZoneDemandCard demand={zoneDemand} template={weekTemplate} onAdd={addDemandSlot} />
+
+            {token ? <MultiDayBlocksCard token={token} enabled={multiDayBlocks} onChange={setMultiDayBlocks} /> : null}
 
             {/* Fermo sullo schermo mentre lo si usa (docs/changelog/2026-11-09-giorno-per-giorno-fermo.md). */}
             <div>
