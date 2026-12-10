@@ -5,6 +5,7 @@
 #
 # È SPENTA finché mancano i segreti: senza, il giro si salta e resta verde.
 # Se la copia fallisce il workflow diventa rosso e GitHub manda l'email.
+# Ogni copia viene anche riaperta e ripristinata in un database di prova.
 #
 # Segreti (GitHub → Settings → Secrets and variables → Actions → Secrets):
 #   BACKUP_DATABASE_URL   indirizzo "External Database URL" di Render
@@ -74,5 +75,27 @@ jobs:
           echo "Copia cifrata: $byte byte"
           # Un database vuoto con lo schema pesa già più di così: sotto, qualcosa è andato storto.
           if [ "$byte" -lt 20000 ]; then echo "::error::La copia è troppo piccola ($byte byte)."; exit 1; fi
+          # Prova di ripristino a ogni copia (sì di Luca del 9/12/2026,
+          # docs/changelog/2026-12-09-copia-database-accesa.md): la chiave di
+          # Backblaze può solo scrivere, quindi la copia si prova qui, prima di
+          # caricarla. Si riapre con la frase e si rimette in un database usa e
+          # getta della stessa versione: se non torna uguale il giro è rosso.
+          docker run -d --name prova-ripristino -e POSTGRES_PASSWORD=prova "postgres:${principale}-alpine" > /dev/null
+          trap 'docker rm -f prova-ripristino > /dev/null 2>&1 || true' EXIT
+          pronto=no
+          for _ in $(seq 1 30); do
+            if docker exec prova-ripristino psql -h 127.0.0.1 -U postgres -Atc "select 1" > /dev/null 2>&1; then pronto=si; break; fi
+            sleep 2
+          done
+          if [ "$pronto" != si ]; then echo "::error::Il database di prova non è partito."; exit 1; fi
+          gpg --batch --pinentry-mode loopback --decrypt --passphrase-fd 3 "$file" 3<<<"$BACKUP_PASSPHRASE" \
+            | docker exec -i prova-ripristino pg_restore --exit-on-error --no-owner --no-privileges -U postgres -d postgres
+          conta="select (select count(*) from information_schema.tables where table_schema = 'public') || ' tabelle, ' || (select count(*) from _prisma_migrations) || ' migrazioni'"
+          vero=$(docker run --rm -e PGURL="$BACKUP_DATABASE_URL" -e CONTA="$conta" "postgres:${principale}-alpine" sh -c 'psql "$PGURL" -Atc "$CONTA"')
+          ripristinato=$(docker exec prova-ripristino psql -h 127.0.0.1 -U postgres -Atc "$conta")
+          echo "Database vero: $vero. Copia ripristinata: $ripristinato."
+          if [ "$vero" != "$ripristinato" ]; then echo "::error::La copia ripristinata non è uguale al database."; exit 1; fi
+          case "$ripristinato" in "0 tabelle"*|*", 0 migrazioni") echo "::error::La copia ripristinata è vuota."; exit 1 ;; esac
+          echo "Prova di ripristino riuscita."
           aws s3 cp "$file" "s3://$B2_BUCKET/database/$file" --endpoint-url "$B2_ENDPOINT" --only-show-errors
           echo "Copia caricata: database/$file"

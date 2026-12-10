@@ -43,6 +43,7 @@ export type BookingForCalendar = AddressFields & {
   id: string;
   scheduledAt: Date;
   scheduledEndAt: Date | null;
+  skippedDays?: string[];
   recipientName: string | null;
   recipientSurname: string | null;
   recipientPhone: string | null;
@@ -122,6 +123,7 @@ export function bookingCalendar(booking: BookingForCalendar, role: "client" | "p
         : `${people.category ?? "Appuntamento"}${people.clientName ? ` da ${people.clientName}` : ""}`,
     start: booking.scheduledAt,
     end: booking.scheduledEndAt,
+    skipped: booking.skippedDays,
     location: people.address ?? people.city,
     description: role === "client" ? job : [job, people.clientPhone].filter(Boolean).join("\n"),
     canceled: options.canceled,

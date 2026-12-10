@@ -2,7 +2,7 @@
 
 import { REQUEST_TIMING_LABEL, formatAppointmentTimeRange, leadAudienceLabel, type LeadAudience, formatBookingAddress, formatJobDays, type ProfessionalAvailableSlot, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
-import { REQUEST_STAGE_STYLE, type RequestStage } from "@/lib/requestStage";
+import { REQUEST_STAGE_STYLE, professionalStageLabel, type RequestStage } from "@/lib/requestStage";
 import { Info } from "lucide-react";
 
 export const smallInputStyle = { padding: 10, borderRadius: radiusDoc, border: `1px solid ${brand.bordoCampo}`, fontSize: 16, fontFamily: "inherit", color: brand.grafite };
@@ -22,9 +22,9 @@ export function formatDateTime(iso: string): string {
   const d = new Date(iso);
   return `${d.toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "Europe/Rome" })} · ${d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })}`;
 }
-export function formatSlotRange(startIso: string, endIso: string | null): string {
+export function formatSlotRange(startIso: string, endIso: string | null, skipped?: string[]): string {
   // Lavoro su più giorni (docs/CHANGELOG.md §310).
-  const days = formatJobDays(startIso, endIso);
+  const days = formatJobDays(startIso, endIso, skipped);
   if (days && endIso) return `${days} · ogni giorno ${formatAppointmentTimeRange(startIso, endIso)}`;
   const start = new Date(startIso);
   const dateLabel = start.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -91,7 +91,7 @@ export function leadSearchText(lead: ProfessionalLead, stage: RequestStage | und
     gr.serviceMode === "ONLINE" ? "consulenza online" : "a domicilio",
     gr.isUrgent ? "urgente" : null,
     gr.timing ? REQUEST_TIMING_LABEL[gr.timing] : null,
-    stage ? STAGE_STYLE[stage].label : null,
+    stage ? professionalStageLabel(stage, booking) : null,
     lead.declineNote,
     lead.professionalNote,
     lead.quote?.notes,

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ClientBooking } from "@professionisti/api-client";
-import { bookingCancellationMoney, quotePriceTotals, rescheduleCancellationLine, type BookingDateChange } from "@professionisti/shared";
+import { bookingCancellationMoney, jobDayCount, quotePriceTotals, rescheduleCancellationLine, type BookingDateChange } from "@professionisti/shared";
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -47,6 +47,10 @@ export function BookedDateChangeAnswer({
     now,
   });
 
+  // "Servono altri giorni": quanti, per dirlo nel titolo e nel pulsante.
+  const extraDays = dateChange.extraDay ? Math.max(1, jobDayCount(dateChange.start, dateChange.end, dateChange.skippedDays) - jobDayCount(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays)) : 0;
+  const extraLabel = extraDays > 1 ? `${extraDays} giorni in più` : "un giorno in più";
+
   async function run(kind: "accept" | "reject") {
     setBusy(kind);
     setError(null);
@@ -66,20 +70,20 @@ export function BookedDateChangeAnswer({
       {dateChange.extraDay ? (
         // "Serve un giorno in più" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
         <ScheduleChangeBox
-          title="Il professionista chiede un giorno in più"
+          title={`Il professionista chiede ${extraLabel}`}
           beforeLabel="Adesso"
-          beforeText={formatQuoteDateRange(booking.scheduledAt, booking.scheduledEndAt)}
-          afterLabel="Con il giorno in più"
-          afterText={formatQuoteDateRange(dateChange.start, dateChange.end)}
+          beforeText={formatQuoteDateRange(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays)}
+          afterLabel={extraDays > 1 ? "Con i giorni in più" : "Con il giorno in più"}
+          afterText={formatQuoteDateRange(dateChange.start, dateChange.end, dateChange.skippedDays)}
           note={dateChange.note}
         />
       ) : (
         <ScheduleChangeBox
           title="Il professionista propone un'altra data"
           beforeLabel="Appuntamento di adesso"
-          beforeText={formatQuoteDateRange(booking.scheduledAt, booking.scheduledEndAt)}
+          beforeText={formatQuoteDateRange(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays)}
           afterLabel="Nuova data proposta"
-          afterText={formatQuoteDateRange(dateChange.start, dateChange.end)}
+          afterText={formatQuoteDateRange(dateChange.start, dateChange.end, dateChange.skippedDays)}
           note={dateChange.note}
         />
       )}
@@ -106,7 +110,7 @@ export function BookedDateChangeAnswer({
       ) : null}
       <XStack gap="2" flexWrap="wrap" flexDirection="xs:column" alignItems="xs:stretch">
         <CardButton tone="primary" height="44px xs:48px" disabled={busy !== null} onPress={() => void run("accept")}>
-          {busy === "accept" ? "Conferma..." : dateChange.extraDay ? "Accetta il giorno in più" : "Accetta nuova data"}
+          {busy === "accept" ? "Conferma..." : dateChange.extraDay ? (extraDays > 1 ? "Accetta i giorni in più" : "Accetta il giorno in più") : "Accetta nuova data"}
         </CardButton>
         {dateChange.extraDay ? null : (
           <CardButton height="44px xs:48px" disabled={busy !== null} onPress={onPropose}>

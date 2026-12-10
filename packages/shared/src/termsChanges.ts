@@ -147,6 +147,15 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     notify: false,
   },
   {
+    // Perdite a carico di Stripe e tetto tolto (docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md).
+    version: "2026-12-03",
+    publishedAt: "2026-12-03",
+    effectiveAt: "2026-12-03",
+    summary: ["Non c'è più un limite agli importi che un professionista nuovo può chiedere online: né i 2.000 € per lavoro né i 3.000 € non ancora sbloccati."],
+    // Prima del lancio: nessun avviso agli account di prova.
+    notify: false,
+  },
+  {
     // Migliorie sui tempi delle segnalazioni (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
     version: "2026-12-10",
     publishedAt: "2026-12-10",

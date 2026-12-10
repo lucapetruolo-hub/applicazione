@@ -162,8 +162,6 @@ export const NOTIFICATION_TOPIC_INFO: Record<NotificationTopic, NotificationTopi
       "ADMIN_SUBSCRIPTION_WITHDRAWAL",
       // Stato del conto Stripe di un professionista non riletto (docs/changelog/2026-10-28-stripe-prova.md).
       "ADMIN_STRIPE_ACCOUNT_UNREADABLE",
-      // Tetto ai pagamenti online tolto (docs/changelog/2026-10-28-tetto-pagamenti-online.md).
-      "ONLINE_LIMIT_LIFTED",
       // Anno DAC7 già comunicato con importi cambiati dopo l'invio (docs/CHANGELOG.md §247).
       "ADMIN_DAC7_NEEDS_CORRECTION",
       // Comunicazione DAC7 dell'anno prima non ancora inviata, a gennaio (docs/changelog/2026-11-02-admin-protezioni.md).
@@ -526,7 +524,6 @@ export const NOTIFICATION_ITEMS: NotificationItem[] = [
       "JOB_REFUND_COMPLETED",
       "JOB_REFUND_WAITING_FUNDS",
       "JOB_REFUND_REJECTED",
-      "ONLINE_LIMIT_LIFTED",
     ],
     professional: { label: "Pagamenti online", description: "Acconti e saldi pagati, bonifici, rimborsi." },
     client: { label: "Pagamenti online", description: "Saldo da pagare e rimborsi." },
@@ -766,7 +763,6 @@ export const NOTIFICATION_DIGEST_TYPES: ReadonlySet<string> = new Set([
   "JOB_AUTO_CONFIRMED",
   "REVIEW_REMINDER",
   "JOB_DOCUMENT_READY",
-  "ONLINE_LIMIT_LIFTED",
   "REQUEST_MATCHED_LATER",
   "REQUEST_FORWARDED",
   "SUBSCRIPTION_RENEWED",

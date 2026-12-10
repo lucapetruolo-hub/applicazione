@@ -62,7 +62,7 @@ servizi. Le note tecniche per cartella stanno nei `CLAUDE.md` di `apps/web`,
 | Anti-bot | **Cloudflare Turnstile** su registrazione, password dimenticata e contatti |
 | Codice fiscale e P.IVA | VIES poi **Openapi** (`apps/api/src/tax-id-check/`, dietro `TaxIdProvider`) |
 | Verifica identità | **Didit** (`apps/api/src/identity-verification/`, dietro `IdentityProvider`) |
-| Fatture allo SdI | **Openapi** (`apps/api/src/accounting/sdi-provider.ts`), PDF con **pdfkit** |
+| Fatture allo SdI | **Openapi** (`apps/api/src/accounting/sdi-provider.ts`), PDF con **pdfkit**, PDF/A-2a e PDF/UA con Liberation Sans (`apps/api/assets/fonts`) |
 | Code e attività a orario | Redis/BullMQ nominale; in pratica `@ScheduledJob` (`apps/api/src/common/scheduled-job.ts`); tetti giornalieri condivisi in `daily_budget_usage` (`DailyBudget`) |
 | Monorepo | **Turborepo** + **pnpm workspaces** |
 | Errori, statistiche, uptime | **Sentry** (solo API), **Vercel Web Analytics**, `uptime.yml` + **UptimeRobot** |
@@ -270,7 +270,7 @@ delle funzioni in `docs/STATO.md`; le operazioni in `docs/ops/`.
 ## 6. Decisioni di prodotto
 
 Testo completo (categorie, abbonamento, mesi gratis, pausa, lavori esauriti,
-link personale, pagamento dei lavori, tetto online, documenti contabili,
+link personale, pagamento dei lavori, documenti contabili,
 pacchetti di visibilità) in **`docs/prodotto.md`**, parola per parola: leggerlo
 prima di toccare abbonamenti, pagamenti, fatture o categorie. In breve:
 
@@ -290,8 +290,9 @@ prima di toccare abbonamenti, pagamenti, fatture o categorie. In breve:
   da oggi (`paidUpgradeEurCents`). I
   clienti dal link personale `/p/<codice>` non contano nei lavori.
 - **Pagamento dei lavori**: diretto oppure online con Stripe (acconto e
-  saldo sul conto del professionista, trattenuta unica 7% + IVA, tetto
-  2.000 € per i nuovi, `packages/shared/src/onlineLimit.ts`).
+  saldo sul conto del professionista, trattenuta unica 7% + IVA). Dal
+  3/12/2026 nessun tetto online e conti nuovi con le perdite a carico di
+  Stripe (docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md).
 - **Documenti**: fatture nostre `COM` (trattenute del mese) e `ABB`
   (abbonamento), mai nulla all'Agenzia delle Entrate per conto del
   professionista; per il lavoro occasionale solo un modello di ricevuta.

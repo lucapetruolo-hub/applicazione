@@ -33,6 +33,7 @@ import {
   isWaitingTradeKey,
   waitingTradeName,
   DUPLICATE_REQUEST_CODE,
+  requestTextContactMessage,
 } from "@professionisti/shared";
 import { Autocomplete, Button, ButtonArrow, Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { MagneticButton } from "./MagneticButton";
@@ -717,6 +718,9 @@ export function GuidedRequestForm({
   // non risponde si accetta il testo libero, per non bloccare la richiesta.
   const chosenAddress = useChosenAddress(Boolean(searchParams.get("via")));
   const setAddressVerified = chosenAddress.setChosen;
+  // Punto dell'indirizzo scelto dai suggerimenti: "Arriva a N" conta da lì,
+  // come farà lo smistamento (docs/changelog/2026-12-09-ricerca-migliorie.md).
+  const [addressPoint, setAddressPoint] = useState<{ lat: number; lon: number } | null>(null);
   // Se i suggerimenti cadono mentre si scrive, si continua a scrivere in "Via o piazza".
   const streetInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -741,6 +745,7 @@ export function GuidedRequestForm({
       setProvince("");
     }
     setAddressVerified(false);
+    setAddressPoint(null);
     const comune = comuni?.findComuneByName(next);
     if (comune) setProvince(comune.province);
   }
@@ -1203,6 +1208,8 @@ export function GuidedRequestForm({
   function validateStep(which: 1 | 2): StepProblem | null {
     if (which === 1) {
       if (description.trim().length < 10) return { message: "Descrivi il lavoro con almeno 10 caratteri.", focus: "descrizione" };
+      const contactProblem = requestTextContactMessage(description);
+      if (contactProblem) return { message: contactProblem, focus: "descrizione" };
       if (!categorySlug && !waitingTrade) return { message: openQuestion ? "Rispondi alla domanda o scegli una categoria." : "Scegli almeno una categoria.", focus: "categorie" };
       // Con un orario scelto in agenda la risposta si ricava dal giorno (vedi goToStep).
       if (!timing && !finalPreferredDate) return { message: "Scegli quando ti serve.", focus: "quando" };
@@ -1270,7 +1277,7 @@ export function GuidedRequestForm({
       // Numero vero per il riepilogo; se l'API non risponde resta il testo senza numero.
       setReach(null);
       apiClient
-        .guidedRequestReach({ categorySlugs, city, serviceMode, professionalProfileId })
+        .guidedRequestReach({ categorySlugs, city, serviceMode, professionalProfileId, point: serviceMode === "ONLINE" ? null : addressPoint })
         .then(setReach)
         .catch(() => setReach(null));
     }
@@ -2198,6 +2205,7 @@ export function GuidedRequestForm({
                   onChange={(next) => {
                     setAddressText(next);
                     setAddressVerified(false);
+                    setAddressPoint(null);
                   }}
                   onSelect={(selected) => {
                     const comune = selected.locality ? comuni?.findComuneByName(selected.locality) : undefined;
@@ -2211,6 +2219,11 @@ export function GuidedRequestForm({
                     setAskProvince(!selected.province && !comune?.province);
                     setCity(comune?.name ?? selected.locality ?? "");
                     setAddressVerified(true);
+                    setAddressPoint(
+                      Number.isFinite(selected.latitude) && Number.isFinite(selected.longitude) && (selected.latitude !== 0 || selected.longitude !== 0)
+                        ? { lat: selected.latitude, lon: selected.longitude }
+                        : null,
+                    );
                   }}
                   biasTowards={cityComune ? { latitude: cityComune.lat, longitude: cityComune.lon } : null}
                   onServiceUnavailable={() => {

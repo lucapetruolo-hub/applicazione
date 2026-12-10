@@ -113,7 +113,6 @@ import type {
   JobIssueResponseInput,
   JobIssueSummary,
   JobPaymentSummary,
-  AdminOnlineLimitRow,
   AdminBankDispute,
   AdminBankDisputeArchiveRow,
   BankDisputeEvidenceInput,
@@ -240,6 +239,8 @@ export type ClientBooking = {
   scheduledAt: string;
   /** Fine della fascia (richiesta esplicita dell'utente), null se non nota (data indicata a mano o prenotazione precedente a questa funzionalità). */
   scheduledEndAt: string | null;
+  /** Giorni in mezzo senza lavoro (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
+  skippedDays?: string[];
   /** Ora indicativa di arrivo dentro la fascia, "HH:MM" (docs/changelog/2026-11-11-fasce-ampie.md). */
   arrivalTime: string | null;
   /** Per l'ordinamento "per data di ricezione"/"per ultimo aggiornamento" nelle liste. */
@@ -454,6 +455,7 @@ export type ClientGuidedRequest = {
     estimatedStartDate: string;
     /** Fine della fascia (richiesta esplicita dell'utente: mostrare tutta la fascia oraria, non solo l'inizio), null se non nota. */
     estimatedEndDate: string | null;
+    skippedDays?: string[];
     /** Ora indicativa di arrivo dentro la fascia, "HH:MM" (docs/changelog/2026-11-11-fasce-ampie.md). */
     arrivalTime: string | null;
     /** Valorizzata solo se il cliente ha proposto una data diversa (status MODIFICATION_REQUESTED), in attesa di conferma del professionista. */
@@ -741,7 +743,6 @@ export type AdminOverview = {
   professionals: number;
   suspendedUsers: number;
   hiddenLeads: number;
-  waitlist: number;
   openJobIssues: number;
   /** Ricorsi dei professionisti da decidere (docs/CHANGELOG.md §167). */
   jobIssueAppeals: number;
@@ -2020,6 +2021,10 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
     guidedRequestStatus: (token: string, id: string) =>
       request<GuidedRequestStatusSummary>(`/guided-requests/${id}/status`, { headers: { Authorization: `Bearer ${token}` } }),
 
+    /** Stato di tutte le richieste del cliente in una sola chiamata, per id. */
+    myGuidedRequestStatuses: (token: string) =>
+      request<Record<string, GuidedRequestStatusSummary>>("/guided-requests/me/statuses", { headers: { Authorization: `Bearer ${token}` } }),
+
     uploadGuidedRequestPhoto: (token: string, file: Blob) =>
       uploadFile<{ imageUrl: string }>("/guided-requests/photos", token, file, "image"),
     /**
@@ -2565,10 +2570,11 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       }),
 
     /** "Serve un giorno in più" dall'ultimo giorno del lavoro: il cliente accetta o rifiuta (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
-    proposeExtraDay: (token: string, bookingId: string) =>
+    proposeExtraDay: (token: string, bookingId: string, days = 1) =>
       request<{ bookingId: string; end: string }>(`/quotes/bookings/${bookingId}/extra-day`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ days }),
       }),
 
     // Ora indicativa di arrivo dei lavori di domani, da "Oggi" (docs/changelog/2026-11-11-fasce-ampie.md).
@@ -2818,18 +2824,14 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
     adminReportTarget: (token: string, id: string) =>
       request<AdminReportTarget>(`/admin/reports/${id}/target`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
 
-    /** Scarica un CSV admin (utenti con filtri o lista d'attesa) come testo. */
-    adminDownloadCsv: async (token: string, kind: "users" | "waitlist", query: Omit<AdminUsersQuery, "page"> = {}) => {
+    /** Scarica un CSV admin (utenti con filtri) come testo. */
+    adminDownloadCsv: async (token: string, _kind: "users", query: Omit<AdminUsersQuery, "page"> = {}) => {
       const params = adminUsersParams(query);
-      const path = kind === "users" ? "/admin/users/export.csv" : "/admin/waitlist/export.csv";
+      const path = "/admin/users/export.csv";
       const response = await fetchOrNetworkError(`${baseUrl}${path}${params.toString() ? `?${params}` : ""}`, { headers: { Authorization: `Bearer ${token}` } });
       if (!response.ok) throw new Error(`Esportazione non riuscita (${response.status}).`);
       return response.text();
     },
-
-    /** Email raccolte dal riquadro "Arriviamo presto nella tua zona" in homepage (richiesta esplicita dell'utente). */
-    adminListWaitlist: (token: string) =>
-      request<{ email: string; createdAt: string }[]>("/admin/waitlist", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
 
     /** Primi 100 professionisti dell'offerta di lancio (docs/CHANGELOG.md §363). */
     /** Professionisti in numeri, con i filtri per categoria e città (docs/CHANGELOG.md §368). */
@@ -2968,9 +2970,20 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       return request<GeneralRequestAvailability>(`/general-requests/availability?${params.toString()}`, { cache: "no-store" });
     },
     /** A quanti professionisti arriverebbe la richiesta, senza e con "Urgente" (docs/CHANGELOG.md §344). */
-    guidedRequestReach: (input: { categorySlugs: string[]; city?: string; serviceMode?: string; professionalProfileId?: string }) => {
+    guidedRequestReach: (input: {
+      categorySlugs: string[];
+      city?: string;
+      serviceMode?: string;
+      professionalProfileId?: string;
+      /** Punto dell'indirizzo scelto, arrotondato a ~100 m: conta da lì e non dal centro del comune. */
+      point?: { lat: number; lon: number } | null;
+    }) => {
       const params = new URLSearchParams({ categoria: input.categorySlugs.join(",") });
       if (input.city?.trim()) params.set("citta", input.city.trim());
+      if (input.point && input.city?.trim()) {
+        params.set("lat", input.point.lat.toFixed(3));
+        params.set("lon", input.point.lon.toFixed(3));
+      }
       if (input.serviceMode) params.set("modalita", input.serviceMode);
       if (input.professionalProfileId) params.set("professionista", input.professionalProfileId);
       return request<GuidedRequestReach>(`/guided-requests/reach?${params.toString()}`, { cache: "no-store" });
@@ -3323,13 +3336,6 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
         body: JSON.stringify(input),
       }),
 
-    /** `website`: honeypot anti-spam, va sempre passato vuoto da un form reale (Fase 6). */
-    waitlistSignup: (email: string, website = "") =>
-      request<{ ok: true }>("/waitlist", {
-        method: "POST",
-        body: JSON.stringify({ email, website }),
-      }),
-
     /** Form "Contatti" del footer (richiesta esplicita dell'utente). `website`: honeypot anti-spam. */
     sendContactMessage: (input: ContactMessageInput) =>
       request<{ ok: true }>("/contact", {
@@ -3649,17 +3655,6 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       }),
 
     adminFinanceSummary: (token: string) => request<AdminFinanceSummary>("/admin/finance/summary", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
-
-    /** Tetto ai pagamenti online (docs/changelog/2026-10-28-tetto-pagamenti-online.md). */
-    adminListOnlineLimits: (token: string) =>
-      request<AdminOnlineLimitRow[]>("/admin/online-limits", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
-
-    adminSetOnlineLimit: (token: string, professionalProfileId: string, removed: boolean, reason?: string) =>
-      request<unknown>(`/admin/online-limits/${professionalProfileId}`, {
-        method: "PATCH",
-        headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ removed, reason }),
-      }),
 
     /** Contestazioni in banca (docs/changelog/2026-10-28-stripe-prova.md). */
     adminListBankDisputes: (token: string) =>

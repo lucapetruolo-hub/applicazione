@@ -55,6 +55,7 @@ import {
   boardTradeOf,
   sortBoardCards,
 } from "./board-rules";
+import { promptSafe } from "../common/prompt-safe";
 
 /** Stesso modello della ricerca a parole (Claude Haiku). */
 const MODEL = "claude-haiku-5-5";
@@ -211,7 +212,7 @@ export class RequestBoardService {
           model: MODEL,
           max_tokens: 400,
           system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
-          messages: [{ role: "user", content: `<richiesta>${boardSourceText(description)}</richiesta>` }],
+          messages: [{ role: "user", content: `<richiesta>${promptSafe(boardSourceText(description))}</richiesta>` }],
           output_config: { format: zodOutputFormat(summarySchema), effort: "low" },
         },
         { timeout: TIMEOUT_MS },

@@ -14,7 +14,6 @@
  */
 import { BAD_WORK_REPORT_DAYS, JOB_ISSUE_EVIDENCE_HOURS, JOB_ISSUE_PRO_REPLY_HOURS } from "./jobIssues";
 import { MAX_CHOSEN_PROFESSIONALS, MAX_PROFESSIONAL_CATEGORIES } from "./limits";
-import { ONLINE_LIMIT_EUR_CENTS, ONLINE_LIMIT_FREE_DAYS, ONLINE_LIMIT_FREE_JOBS } from "./onlineLimit";
 import { ONLINE_APP_FEE_PERCENT, ONLINE_DEPOSIT_PERCENT, ONLINE_RELEASE_DAYS } from "./onlinePayments";
 import { MAX_AWAY_DAYS } from "./away";
 import { PAST_DUE_GRACE_DAYS, SUBSCRIPTION_TIERS } from "./plans";
@@ -496,7 +495,8 @@ export const FAQ: readonly FaqItem[] = [
     audience: "professionista",
     topic: "Pagamenti e documenti",
     question: "C'è un limite agli importi che posso chiedere online?",
-    answer: `All'inizio sì: al massimo ${euro(ONLINE_LIMIT_EUR_CENTS)} a lavoro, finché non hai ${ONLINE_LIMIT_FREE_JOBS} lavori pagati online senza contestazioni e ${ONLINE_LIMIT_FREE_DAYS} giorni dal primo. Poi il limite si toglie da solo. Con il pagamento diretto non c'è limite.`,
+    // Tetto di 2.000 € tolto (docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md).
+    answer: "No: online puoi chiedere qualsiasi importo, acconto e saldo, come con il pagamento diretto. Stripe controlla i pagamenti e il tuo conto e, se serve, ti chiede direttamente qualche documento in più.",
     onlineOnly: true,
   },
   {

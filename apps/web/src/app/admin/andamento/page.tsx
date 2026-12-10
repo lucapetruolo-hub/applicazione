@@ -1085,7 +1085,7 @@ function ClientToDoUseCard({ data }: { data: AdminSiteStats }) {
     <AdminCard>
       <CardTitle
         title="Riquadro «Tocca a te» del cliente"
-        note="Per ogni tipo di voce: quante volte si è vista, quante è stata toccata e quante è stata fatta (dopo il tocco è sparita dall'elenco). Ultimi 28 giorni, senza sapere chi è il cliente."
+        note="Per ogni tipo di voce: quante volte si è vista, quante è stata toccata e quante è stata fatta (dopo il tocco è sparita dall'elenco). «Dall'email»: tocchi sui pulsanti delle email. Per «Com'è andata?» si vede quale. Ultimi 28 giorni, senza sapere chi è il cliente."
       />
       {data.clientToDoUse.length === 0 ? (
         <Text color={brand.grafite70}>Ancora nessun dato.</Text>
@@ -1098,6 +1098,7 @@ function ClientToDoUseCard({ data }: { data: AdminSiteStats }) {
                 <th>Viste</th>
                 <th>Toccate</th>
                 <th>Fatte</th>
+                <th>Dall&apos;email</th>
               </tr>
             </thead>
             <tbody>
@@ -1107,6 +1108,7 @@ function ClientToDoUseCard({ data }: { data: AdminSiteStats }) {
                   <td data-label="Viste">{row.shown}</td>
                   <td data-label="Toccate">{countWithShare(row.tapped, row.shown)}</td>
                   <td data-label="Fatte">{countWithShare(row.done, row.tapped)}</td>
+                  <td data-label="Dall'email">{row.kind === "CONFIRM_DONE" ? `Tutto bene ${row.fromEmail} · Problema ${row.fromEmailProblem}` : row.fromEmail + row.fromEmailProblem}</td>
                 </tr>
               ))}
             </tbody>

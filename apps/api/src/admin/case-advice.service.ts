@@ -33,6 +33,7 @@ import { aiBudgetOpen, recordAiUsage } from "../common/ai-usage";
 import { anonymizeProblemText } from "../problem-match/problem-match.service";
 import { contentOwnerUserId, ownerHistory } from "./content-owner";
 import { RULES_MODEL, bankDisputeRule, heldReviewRule, refundRule, type RuleAdvice } from "./case-rules";
+import { promptSafe } from "../common/prompt-safe";
 
 const MODEL = "claude-haiku-5-5";
 /** Casi al massimo per giro: i casi veri sono pochi, il tetto ferma una coda impazzita. */
@@ -813,7 +814,7 @@ export class CaseAdviceService {
           model: MODEL,
           max_tokens: 4000,
           system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-          messages: [{ role: "user", content: `${adviceInstructions(c)}\n\n<caso>\n${c.text}\n</caso>` }],
+          messages: [{ role: "user", content: `${adviceInstructions(c)}\n\n<caso>\n${promptSafe(c.text)}\n</caso>` }],
           output_config: { format: zodOutputFormat(answerSchema(c.kind)), effort: "low" },
         },
         { timeout: TIMEOUT_MS },

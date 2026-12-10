@@ -446,6 +446,19 @@ export function statementOnlineNote(statement: Pick<MonthlyStatement, "totals">)
   return lines.length > 0 ? lines.join(" ") : null;
 }
 
+/**
+ * Sotto "Pagato online" nell'estratto, quando il mese ha rimborsi o
+ * contestazioni: quanto è già stato tolto, senza dover leggere la nota in
+ * fondo (decisione di Luca del 09/12/2026, docs/changelog/2026-12-09-pdf-accessibili.md).
+ */
+export function statementOnlineTileNote(statement: Pick<MonthlyStatement, "totals">): string | null {
+  const refunds = Math.max(0, statement.totals.refundsEurCents);
+  const disputed = Math.max(0, statement.totals.disputedEurCents);
+  if (refunds + disputed === 0) return null;
+  const what = refunds > 0 && disputed > 0 ? "rimborsi e contestazioni" : refunds > 0 ? "rimborsi ai clienti" : "pagamenti contestati";
+  return `${formatEurCents(refunds + disputed)} tolti: ${what}`;
+}
+
 /** Sotto "In tutto incassi" nell'estratto: si capiva male se le trattenute erano già tolte (docs/changelog/2026-12-02-documenti-quadratura.md). */
 export const STATEMENT_NET_NOTE = "Online + diretto − trattenute";
 
