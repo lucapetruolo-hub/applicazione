@@ -516,7 +516,12 @@ export class ProfessionalFiscalService {
           merchant: { capabilities: { card_payments: { requested: true } } },
           recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } },
         },
-        defaults: { currency: "eur", locales: ["it-IT"], responsibilities: { fees_collector: "application", losses_collector: "application" } },
+        // Perdite a carico di Stripe ("Managed Risk", decisione di Luca del
+        // 23/11/2026, docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md):
+        // se un conto va in negativo e il professionista non rimborsa, paga
+        // Stripe, non la piattaforma. Le commissioni restano a noi
+        // (trattenuta unica). Si sceglie solo alla creazione del conto.
+        defaults: { currency: "eur", locales: ["it-IT"], responsibilities: { fees_collector: "application", losses_collector: "stripe" } },
         metadata: { professionalProfileId },
       };
       let account: Stripe.V2.Core.Account | null = null;

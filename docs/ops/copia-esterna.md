@@ -5,9 +5,18 @@ del database a settimana **fuori da Render**, in UE, tenuta 30 giorni. La fa
 da sola `.github/workflows/copia-database.yml`, la domenica alle 03:15 UTC.
 Finché mancano i segreti qui sotto è spenta (il giro si salta e resta verde).
 
-Da accendere **insieme al passaggio del database a Basic**, prima che entrino
-dati veri (checklist di lancio, punto 28): oggi nel database ci sono solo
-account di prova.
+**Accesa il 9/12/2026** (docs/changelog/2026-12-09-copia-database-accesa.md):
+prima copia riuscita, Backblaze scritto nella Privacy (punto 4) e nel registro
+dei trattamenti.
+
+**Quando il database cambia** (finché è Free va rifatto ogni mese, e poi al
+passaggio a Basic): `BACKUP_DATABASE_URL` va riscritto con l'*External
+Database URL* nuovo, altrimenti la copia della domenica diventa rossa.
+
+**Ogni copia è provata**: prima di caricarla il giro la riapre con la frase e
+la ripristina in un database usa e getta della stessa versione, poi confronta
+il numero di tabelle e di migrazioni con il database vero. Se non torna, il
+giro è rosso e il file non viene caricato.
 
 ## Cosa preparare, una volta
 
@@ -50,12 +59,14 @@ rm copia.dump
 ```
 
 Poi i passi di `docs/ops/ripristino.md` (variabili dell'API, controllo di
-`/health/db`). **Provare il ripristino una volta su un database di prova prima
-del lancio**: una copia mai provata non è una copia.
+`/health/db`). Il giro prova già il ripristino a ogni copia (vedi sopra), ma
+non scarica il file da Backblaze: la chiave può solo scrivere. **Prima del
+lancio Luca scarica una volta un file dal bucket e lo apre con la frase**
+(solo il primo comando qui sopra): così è provato anche che la frase scritta
+su carta è quella giusta.
 
 ## Cosa c'è dentro
 
 Tutto il database, quindi dati personali: per questo è cifrata prima di
-lasciare GitHub, sta in UE e si cancella dopo 30 giorni. **Il giorno in cui si
-accende, Backblaze va aggiunto ai fornitori della Privacy (punto 4)**, con la
-data della pagina aggiornata: non prima, perché oggi non riceve niente.
+lasciare GitHub, sta in UE e si cancella dopo 30 giorni. Backblaze è tra i
+fornitori della Privacy (punti 4 e 7) dal 9/12/2026, giorno dell'accensione.

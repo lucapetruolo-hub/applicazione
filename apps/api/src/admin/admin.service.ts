@@ -2,7 +2,7 @@ import { ACTION_SHORT_LABEL, auditLabel } from "./audit-label";
 import { AdminSecurityAlertsService } from "./admin-security-alerts.service";
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import type { ContentReportTargetType, ModerationAction, Prisma, PrismaClient } from "@professionisti/database";
-import { ACCOUNT_CLOSURE_NOTICE_DAYS, type AccountMeasure, type ModerationGroundCode, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_WITHDRAW_REASON_CLIENT_LABEL, JOB_ISSUE_SANCTION_WINDOW_DAYS, jobPaidOnline, jobPaymentAdminLabel, toJobPaymentSummary, professionalRestrictions, MODERATION_ACTIONS_BY_TARGET, moderationGround, completionDeviation, courtesyDocumentLabel, normalizeAdminRoles, toJobIssueSummary, jobIssueAssisted, type JobIssueSummary, type ResolveJobIssueInput, type AdminRoleValue, type ResolveContentReportInput, TRAFFIC_SOURCES, type TrafficSource, type AdminProfessionalStats, type AdminSignupFunnel, PROFESSIONAL_ACTIVITY_DAYS, BANK_DISPUTE_OPEN_STATUSES, ADMIN_BOOKING_STATUS_LABEL, ADMIN_REQUEST_STATUS_LABEL, contentReportReason, type AdminModerateInput, type AdminSignalArchiveReason, type AdminSignalRole, type AdminUserSignal, adviseSuspiciousUser, type ProfessionalStatusKey, type ReviewHoldReason, csvCell } from "@professionisti/shared";
+import { ACCOUNT_CLOSURE_NOTICE_DAYS, type AccountMeasure, type ModerationGroundCode, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_WITHDRAW_REASON_CLIENT_LABEL, JOB_ISSUE_SANCTION_WINDOW_DAYS, jobPaidOnline, jobPaymentAdminLabel, toJobPaymentSummary, professionalRestrictions, MODERATION_ACTIONS_BY_TARGET, moderationGround, completionDeviation, courtesyDocumentLabel, normalizeAdminRoles, toJobIssueSummary, jobIssueAssisted, type JobIssueSummary, type ResolveJobIssueInput, type AdminRoleValue, type ResolveContentReportInput, TRAFFIC_SOURCES, type TrafficSource, type AdminProfessionalStats, type AdminSignupFunnel, PROFESSIONAL_ACTIVITY_DAYS, BANK_DISPUTE_OPEN_STATUSES, ADMIN_BOOKING_STATUS_LABEL, ADMIN_REQUEST_STATUS_LABEL, contentReportReason, type AdminModerateInput, type AdminSignalArchiveReason, type AdminSignalRole, type AdminUserSignal, adviseSuspiciousUser, type ProfessionalStatusKey, type ReviewHoldReason, csvCell, jobCode } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { CaseAdviceService } from "./case-advice.service";
 import { contentOwnerUserId, ownerHistory } from "./content-owner";
@@ -58,7 +58,6 @@ export type AdminOverview = {
   professionals: number;
   suspendedUsers: number;
   hiddenLeads: number;
-  waitlist: number;
   /** Professionisti che hanno chiesto la verifica (docs/CHANGELOG.md §201). */
   verificationRequests: number;
   /** Zone con le richieste generali chiuse (docs/CHANGELOG.md §213). */
@@ -397,11 +396,6 @@ export class AdminService {
       u.createdAt.slice(0, 10),
     ]);
     return toCsv(["email", "nome", "cognome", "ruolo", "ruolo_admin", "attivita", "stato", "iscritto_il"], rows);
-  }
-
-  async exportWaitlistCsv(): Promise<string> {
-    const signups = await this.prisma.waitlistSignup.findMany({ orderBy: { createdAt: "desc" } });
-    return toCsv(["email", "iscritto_il"], signups.map((w) => [w.email, w.createdAt.toISOString().slice(0, 10)]));
   }
 
   /**
@@ -877,8 +871,11 @@ export class AdminService {
   /** Ricerca globale del pannello (⌘K, docs/CHANGELOG.md §145): utenti e segnalazioni. */
   async search(q: string) {
     const query = q.trim();
-    if (query.length < 2) return { users: [], reports: [] };
-    const [users, reports] = await Promise.all([
+    if (query.length < 2) return { users: [], reports: [], jobs: [] };
+    // Codice lavoro L-XXXXXX di estratto, fatture e preventivi: le prime 6
+    // cifre dell'id del lavoro (jobCode, docs/changelog/2026-12-02-documenti-quadratura.md).
+    const code = /^l-?([a-z0-9]{6})$/i.exec(query)?.[1]?.toLowerCase();
+    const [users, reports, bookings] = await Promise.all([
       this.prisma.user.findMany({
         where: this.buildUserWhere({ q: query }),
         orderBy: { createdAt: "desc" },
@@ -891,10 +888,32 @@ export class AdminService {
         take: 5,
         select: { id: true, reason: true, targetType: true, status: true, createdAt: true },
       }),
+      code
+        ? this.prisma.booking.findMany({
+            where: { id: { startsWith: code } },
+            orderBy: { scheduledAt: "desc" },
+            take: 5,
+            select: {
+              id: true,
+              scheduledAt: true,
+              client: { select: { name: true, surname: true } },
+              professionalProfile: { select: { businessName: true } },
+              quote: { select: { guidedRequest: { select: { category: { select: { label: true } } } } } },
+            },
+          })
+        : Promise.resolve([]),
     ]);
     return {
       users: users.map(toUserRow),
       reports: reports.map((r) => ({ id: r.id, reason: r.reason, targetType: r.targetType, status: r.status, createdAt: r.createdAt.toISOString() })),
+      jobs: bookings.map((b) => ({
+        bookingId: b.id,
+        code: jobCode(b.id),
+        category: b.quote?.guidedRequest?.category.label ?? null,
+        client: [b.client.name, b.client.surname].filter(Boolean).join(" ") || null,
+        professional: b.professionalProfile.businessName,
+        scheduledAt: b.scheduledAt.toISOString(),
+      })),
     };
   }
 
@@ -1025,7 +1044,7 @@ export class AdminService {
    */
   async getOverview(): Promise<AdminOverview> {
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const [openReports, pendingAppeals, openMessages, pendingRefunds, openDisputes, newUsers7d, clients, professionals, suspendedUsers, hiddenLeads, waitlist, openJobIssues, jobIssueAppeals, unpaidBalances, verificationRequests, closedGeneralRequestZones, openProblemTakeovers] =
+    const [openReports, pendingAppeals, openMessages, pendingRefunds, openDisputes, newUsers7d, clients, professionals, suspendedUsers, hiddenLeads, openJobIssues, jobIssueAppeals, unpaidBalances, verificationRequests, closedGeneralRequestZones, openProblemTakeovers] =
       await Promise.all([
         this.prisma.contentReport.count({ where: { status: "OPEN" } }),
         this.prisma.contentReport.count({ where: { appealedAt: { not: null }, appealRejectedAt: null, revertedAt: null } }),
@@ -1038,7 +1057,6 @@ export class AdminService {
         this.prisma.user.count({ where: { role: "PROFESSIONAL", deletedAt: null, ...COUNTED_USER } }),
         this.prisma.user.count({ where: { suspendedAt: { not: null } } }),
         this.prisma.lead.count({ where: { hiddenByProfessionalAt: { not: null } } }),
-        this.prisma.waitlistSignup.count(),
         this.prisma.jobIssue.count({ where: { status: "OPEN" } }),
         this.prisma.jobIssue.count({ where: { appealedAt: { not: null }, appealDecision: null } }),
         this.prisma.jobPayment.count({ where: { balanceUnpaidAt: { not: null } } }),
@@ -1077,7 +1095,6 @@ export class AdminService {
       professionals,
       suspendedUsers,
       hiddenLeads,
-      waitlist,
       openJobIssues,
       jobIssueAppeals,
       paymentsEnabled: !!process.env.STRIPE_SECRET_KEY,
@@ -1090,19 +1107,6 @@ export class AdminService {
       sdiRejectedInvoices,
       pendingSubscriptionWithdrawals,
     };
-  }
-
-  /**
-   * Email raccolte dal riquadro "Arriviamo presto nella tua zona"
-   * (homepage, sotto la soglia di professionisti reali per mostrare la
-   * vetrina — CLAUDE.md §10 Fase 4) — richiesta esplicita dell'utente:
-   * "salvale in un elenco visualizzabile dai profili admin". Erano già
-   * scritte su `WaitlistSignup` da `WaitlistService.signup`, mai lette da
-   * nessun endpoint prima d'ora.
-   */
-  async listWaitlist(): Promise<{ email: string; createdAt: string }[]> {
-    const signups = await this.prisma.waitlistSignup.findMany({ orderBy: { createdAt: "desc" } });
-    return signups.map((s) => ({ email: s.email, createdAt: s.createdAt.toISOString() }));
   }
 
   async promoteToAdmin(typedEmail: string): Promise<{ email: string; role: string }> {

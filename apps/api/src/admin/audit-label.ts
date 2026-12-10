@@ -87,7 +87,7 @@ const SANCTION_LABEL: Record<string, string> = {
 const STAGE_LABEL: Record<string, string> = {
   AWAITING_DEPOSIT: "in attesa dell'acconto",
   DEPOSIT_PAID: "acconto pagato",
-  PAID: "pagato, soldi bloccati",
+  PAID: "pagato, soldi bloccati", // glossario: ok (solo Admin)
   RELEASED: "soldi sbloccati al professionista",
   REFUNDED: "rimborsato",
 };

@@ -19,6 +19,9 @@ import {
   type NotificationPreferences,
   wallClockNow,
   withNotificationItemChannel,
+  clientReminderKind,
+  clientHeldEmailKind,
+  type ClientToDo,
 } from "@professionisti/shared";
 import { renderEmail, type EmailContent } from "../email/email-layout";
 import { BOOKING_CALENDAR_INCLUDE, bookingCalendar, withCalendar, type BookingCalendar } from "../email/booking-calendar";
@@ -86,7 +89,7 @@ function formatRomeTime(date: Date): string {
 }
 
 /** Notifiche che aggiungono o tolgono l'appuntamento dal calendario (docs/CHANGELOG.md §235). */
-const CALENDAR_NOTIFICATION_TYPES: Record<string, "add" | "cancel"> = {
+const CALENDAR_NOTIFICATION_TYPES: Record<string, "add" | "cancel" | "update"> = {
   QUOTE_ACCEPTED: "add",
   BOOKING_CONFIRMED: "add",
   // Il professionista conferma la data proposta dal cliente: nasce il lavoro (§346).
@@ -97,6 +100,11 @@ const CALENDAR_NOTIFICATION_TYPES: Record<string, "add" | "cancel"> = {
   BOOKING_REOPENED_BY_PROFESSIONAL: "add",
   BOOKING_CANCELED_BY_PROFESSIONAL: "cancel",
   BOOKING_CANCELED_BY_CLIENT: "cancel",
+  // Lavoro su più giorni allungato: il cliente riceve l'evento con la fine nuova
+  // (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+  JOB_DATES_UPDATED: "add",
+  // Finito prima dell'ultimo giorno: l'evento si accorcia ai giorni fatti.
+  JOB_COMPLETED: "update",
 };
 
 @Injectable()
@@ -110,6 +118,37 @@ export class NotificationsService {
     // Facoltativo solo per i test che costruiscono il servizio a mano.
     @Optional() private readonly whatsAppService?: WhatsAppService,
   ) {}
+
+  /**
+   * Le voci di "Tocca a te" di un lavoro del cliente: le dà BookingsService
+   * (che dipende da questo servizio, quindi si registra lui all'avvio).
+   */
+  private clientToDos: ((clientId: string, bookingId: string, now: Date) => Promise<readonly ClientToDo[]>) | null = null;
+  useClientToDos(check: (clientId: string, bookingId: string, now: Date) => Promise<readonly ClientToDo[]>): void {
+    this.clientToDos = check;
+  }
+
+  /**
+   * Un promemoria al cliente ("Conferma il lavoro", "Lascia una recensione",
+   * nuova data, lavoro finito prima) parte solo se il riquadro "Tocca a te"
+   * chiede ancora la stessa cosa: un solo calcolo, mai un'email per una cosa
+   * già fatta, anche quando l'email era rimandata alla sera o al mattino
+   * (docs/changelog/2026-12-02-email-e-tocca-a-te.md). Se il controllo non
+   * riesce il promemoria parte: perderlo costa più di un doppione.
+   */
+  async clientReminderStillDue(userId: string, type: string, payload: unknown, now: Date = new Date(), held = false): Promise<boolean> {
+    // Rimandata: valgono anche gli avvisi dei soldi da pagare, che nel frattempo il cliente può aver pagato.
+    const kind = held ? clientHeldEmailKind(type, payload) : clientReminderKind(type, payload);
+    if (!kind || !this.clientToDos) return true;
+    const bookingId = String((payload as Record<string, unknown>).bookingId);
+    try {
+      const todos = await this.clientToDos(userId, bookingId, now);
+      return todos.some((todo) => todo.kind === kind && todo.bookingId === bookingId);
+    } catch (err) {
+      this.logger.error(`Controllo di "Tocca a te" non riuscito per ${type}: ${err instanceof Error ? err.message : String(err)}`);
+      return true;
+    }
+  }
 
   /**
    * Punto unico di creazione di una notifica in-app (badge nell'header,
@@ -130,6 +169,10 @@ export class NotificationsService {
    */
   async notify(userId: string, type: string, rawPayload: Prisma.InputJsonValue, options: { emailInSummary?: boolean; noEmail?: boolean } = {}): Promise<void> {
     const payload = await this.withJobContext(userId, rawPayload);
+    if (!(await this.clientReminderStillDue(userId, type, payload))) {
+      this.logger.log(`Promemoria ${type} non mandato: "Tocca a te" non lo chiede più.`);
+      return;
+    }
     // Richiesta silenziata dall'utente (menu hamburger della scheda,
     // docs/CHANGELOG.md §130): la notifica resta nella cronologia della
     // campanella ma nasce già letta, niente badge/toast/push SSE. Mai per
@@ -360,6 +403,8 @@ export class NotificationsService {
     const role = booking.clientId === userId ? "client" : booking.professionalProfile.userId === userId ? "professional" : null;
     if (!role) return null;
     if (action === "add" && booking.status !== "CONFIRMED" && booking.status !== "PENDING") return null;
+    // "update": solo un lavoro su più giorni chiuso prima, con i giorni liberati.
+    if (action === "update" && (booking.status !== "COMPLETED" || typeof payload.freedDays !== "string")) return null;
     return bookingCalendar(booking, role, { canceled: action === "cancel" });
   }
 
@@ -462,7 +507,13 @@ export class NotificationsService {
    */
   async sendHeldEmails(userId: string, rows: HeldEmailRow[], now: Date = new Date()): Promise<void> {
     const prefs = await this.preferencesOf(userId);
-    const wanted = rows.filter((row) => notificationChannelEnabled(prefs, row.type, "email"));
+    const wanted: HeldEmailRow[] = [];
+    for (const row of rows) {
+      if (!notificationChannelEnabled(prefs, row.type, "email")) continue;
+      // Rimandata alla sera o al mattino: nel frattempo il cliente può aver già fatto la cosa.
+      if (!(await this.clientReminderStillDue(userId, row.type, row.payload, now, true))) continue;
+      wanted.push(row);
+    }
     if (wanted.length === 0) return;
     const [row] = wanted;
     if (row && wanted.length === 1) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { TimelineModal, CancelBookingModal } from "./lazyParts";
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -17,10 +18,8 @@ import { UnreadDot } from "@/components/UnreadDot";
 import { ContactTile } from "@/components/ContactTile";
 import { ClientIssueStatus } from "./ClientIssueStatus";
 import { JobPaymentStatus } from "@/components/JobPaymentStatus";
-import { TimelineModal } from "@/components/TimelineModal";
 import { ConsentCheckbox } from "@/components/ConsentCheckbox";
 import { CardButton } from "@/components/CardButton";
-import { CancelBookingModal } from "@/components/CancelBookingModal";
 import { useDismissableUnreadCount } from "@/lib/useDismissableUnreadCount";
 import { PAYMENT_PAGE_LABEL, startExternalRedirectProgress, stopProgress } from "@/lib/navigationProgress";
 import { RebookReminderBox } from "./RebookReminderBox";
@@ -210,6 +209,25 @@ export function BookingSection({
     }
   }
 
+  // Chiedere di interrompere un lavoro su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+  const [interruptOpen, setInterruptOpen] = useState(false);
+  const [interruptNote, setInterruptNote] = useState("");
+  const [interruptBusy, setInterruptBusy] = useState(false);
+  const [interruptError, setInterruptError] = useState<string | null>(null);
+  async function sendInterruptRequest() {
+    setInterruptError(null);
+    setInterruptBusy(true);
+    try {
+      await apiClient.requestBookingInterrupt(token, booking.id, interruptNote.trim() || undefined);
+      setInterruptOpen(false);
+      onChanged();
+    } catch (err) {
+      setInterruptError(err instanceof Error ? err.message : "Non è andata, riprova.");
+    } finally {
+      setInterruptBusy(false);
+    }
+  }
+
   const moment = useAppointmentMoment(booking);
   const live = booking.status === "CONFIRMED" || booking.status === "PENDING";
   const proGone = booking.professionalAccountDeleted;
@@ -223,10 +241,12 @@ export function BookingSection({
   const earlyDoneAsked = booking.status === "CONFIRMED" && !started && !!booking.earlyCompletionAskedAt;
   // Lavoro su più giorni: "Lavoro terminato" solo dall'ultimo giorno, perché con
   // il pagamento diretto vale anche come "ho pagato" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
-  const jobDay = booking.status === "CONFIRMED" ? jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10)) : null;
+  const jobDay = booking.status === "CONFIRMED" ? jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10), booking.skippedDays) : null;
   const midJob = jobDay && !jobDay.isLast && moment?.kind !== "over" ? jobDay : null;
   const canConfirmDone =
     (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && (started || earlyDoneAsked) && !midJob && !booking.hasReview && !booking.canReview && !issueOpen && !booking.clientConfirmedCompletedAt;
+  // Chiuso con "Interrompi il lavoro" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+  const interrupted = booking.status === "COMPLETED" && Boolean(booking.interruptedAt);
   const canWriteReview = (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && booking.canReview && !booking.hasReview;
   // Dai pulsanti di "Tocca a te" (docs/changelog/2026-12-01-tocca-a-te-cliente.md):
   // ?terminato=<id> apre subito "Lavoro terminato", ?recensione=<id> la recensione,
@@ -303,12 +323,63 @@ export function BookingSection({
               Potrai confermare che è finito l&apos;ultimo giorno.
             </Text>
           </YStack>
+          {booking.interruptRequestedAt ? (
+            <Text fontSize={16} color={brand.grafite} data-testid="client-interrupt-pending" role="status">
+              Hai chiesto di interrompere il lavoro: aspettiamo la risposta del professionista. Se è d&apos;accordo, scrive quanto vale il lavoro fatto finora.
+            </Text>
+          ) : interruptOpen ? (
+            <YStack gap="2" data-testid="client-interrupt-form">
+              <Text fontSize={16} fontWeight="700" color={brand.grafite}>
+                Vuoi interrompere il lavoro?
+              </Text>
+              <Text fontSize={13} color={brand.grafite70}>
+                Lo chiediamo al professionista: se è d&apos;accordo, chiude il lavoro e scrive quanto vale quello fatto finora. Se l&apos;importo non ti torna, potrai segnalarlo.
+              </Text>
+              <textarea
+                value={interruptNote}
+                onChange={(e) => setInterruptNote(e.target.value.slice(0, 500))}
+                placeholder="Perché? (facoltativo)"
+                aria-label="Perché vuoi interrompere il lavoro"
+                style={{ width: "100%", boxSizing: "border-box", minHeight: 64, padding: 10, borderRadius: 10, border: `1px solid ${brand.bordoCampo}`, fontSize: 16, fontFamily: "inherit", color: brand.grafite, background: "#fff" }}
+              />
+              {interruptError ? (
+                <div role="alert">
+                  <Text fontSize={16} color={brand.urgenza}>
+                    {interruptError}
+                  </Text>
+                </div>
+              ) : null}
+              <XStack gap="2" flexWrap="wrap">
+                <CardButton flex="xs:1" fill="#0E7F7A" onPress={() => void sendInterruptRequest()} disabled={interruptBusy}>
+                  {interruptBusy ? "Invio..." : "Chiedi di interrompere"}
+                </CardButton>
+                <CardButton flex="xs:1" onPress={() => setInterruptOpen(false)} disabled={interruptBusy}>
+                  Non ora
+                </CardButton>
+              </XStack>
+            </YStack>
+          ) : null}
           {onReportProblem ? (
             <XStack gap="2" flexWrap="wrap">
               <CardButton flex="xs:1" onPress={onReportProblem}>
                 C&apos;è un problema
               </CardButton>
             </XStack>
+          ) : null}
+          {!booking.interruptRequestedAt && !interruptOpen ? (
+            <Text
+              fontSize={16}
+              fontWeight="600"
+              color={brand.cianografiaScuro}
+              textDecorationLine="underline"
+              cursor="pointer"
+              role="button"
+              alignSelf="flex-start"
+              onPress={() => setInterruptOpen(true)}
+              data-testid="client-interrupt-open"
+            >
+              Vuoi interrompere il lavoro?
+            </Text>
           ) : null}
         </YStack>
       ) : null}
@@ -317,10 +388,12 @@ export function BookingSection({
         <YStack gap="3" backgroundColor={brand.cianografiaVelo} borderRadius={radiusDoc} padding="4">
           <YStack gap={2}>
             <Text fontFamily="heading" fontWeight="800" fontSize={20} color={brand.grafite}>
-              {canConfirmDone && earlyDoneAsked ? "Il lavoro è già finito?" : canConfirmDone && moment?.kind === "inProgress" ? (jobDay?.isLast ? `Lavoro in corso · giorno ${jobDay.day} di ${jobDay.total}` : "Lavoro in corso") : "Com'è andata?"}
+              {canConfirmDone && interrupted ? "Lavoro interrotto" : canConfirmDone && earlyDoneAsked ? "Il lavoro è già finito?" : canConfirmDone && moment?.kind === "inProgress" ? (jobDay?.isLast ? `Lavoro in corso · giorno ${jobDay.day} di ${jobDay.total}` : "Lavoro in corso") : "Com'è andata?"}
             </Text>
             <Text fontSize={16} color={brand.grafite70}>
-              {canConfirmDone && earlyDoneAsked
+              {canConfirmDone && interrupted
+                ? `${booking.businessName} ha interrotto il lavoro, come vi siete detti. Se è così, confermalo qui.`
+                : canConfirmDone && earlyDoneAsked
                 ? `${booking.businessName} dice di averlo già finito. Se è così, confermalo; se no, l'appuntamento resta com'è.`
                 : canConfirmDone
                   ? "Quando ha finito, confermalo qui."
@@ -331,7 +404,7 @@ export function BookingSection({
             {canConfirmDone ? (
               // Turchese come dal lato del professionista (richiesta esplicita dell'utente).
               <CardButton fill="#0E7F7A" flex="xs:1" onPress={() => setShowClientCompleteModal(true)}>
-                Lavoro terminato
+                {interrupted ? "Conferma" : "Lavoro terminato"}
               </CardButton>
             ) : (
               <CardButton tone="primary" flex="xs:1" onPress={() => setShowReviewModal(true)}>

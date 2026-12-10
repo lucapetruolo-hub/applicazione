@@ -16,7 +16,6 @@ import {
   onlineBalanceDueEurCents,
   onlineTargetEurCents,
   onlineCanRelease,
-  onlineHeldLimitProblem,
   onlinePayoutEurCents,
   splitVatEurCents,
   vatOnEurCents,
@@ -26,7 +25,6 @@ import { PRISMA } from "../prisma/prisma.module";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { readStripeConnectStatus } from "../professional-fiscal/stripe-connect-status";
-import { professionalHeldEurCents, professionalOnlineLimit } from "./online-limit";
 import { ScheduledJob } from "../common/scheduled-job";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -271,7 +269,6 @@ export class OnlineMoneyService {
     if (part === "deposit") {
       if (jp.onlineStage !== "AWAITING_DEPOSIT" || !jp.depositEurCents) throw new BadRequestException("L'acconto risulta già pagato.");
       amount = jp.depositEurCents;
-      await this.assertHeldLimit(booking.professionalProfileId, amount);
     } else {
       if (booking.finalAmountEurCents === null) throw new BadRequestException("Il saldo si paga quando il professionista chiude il lavoro con l'importo finale.");
       // Col saldo diretto (§237) online si paga al massimo l'acconto: il resto va al professionista.
@@ -362,7 +359,6 @@ export class OnlineMoneyService {
     };
     const reused = await this.reuseQuoteDepositCheckout(params, account);
     if (reused) return { url: reused };
-    await this.assertHeldLimit(params.professionalProfileId, params.amountEurCents);
     // Col saldo online la carta resta salvata per il saldo (§267); col saldo diretto (MIXED) no.
     const saveCard = saveCardForBalance(params.paymentMethod === "ONLINE", params.recurring);
     const session = await this.requireStripe().checkout.sessions.create({
@@ -395,15 +391,6 @@ export class OnlineMoneyService {
     }, onAccount(account));
     await this.prisma.quote.update({ where: { id: params.quoteId }, data: { depositCheckoutSessionId: session.id } });
     return { url: session.url };
-  }
-
-  /** Professionisti nuovi: al massimo 3.000 € online fermi in tutto (collaudo P-02). */
-  private async assertHeldLimit(professionalProfileId: string, amountEurCents: number): Promise<void> {
-    const { limitEurCents } = await professionalOnlineLimit(this.prisma, professionalProfileId);
-    if (limitEurCents === null) return;
-    const heldEurCents = await professionalHeldEurCents(this.prisma, professionalProfileId);
-    const problem = onlineHeldLimitProblem({ limitEurCents, heldEurCents, amountEurCents });
-    if (problem) throw new BadRequestException(problem);
   }
 
   /**
@@ -1753,15 +1740,6 @@ export class OnlineMoneyService {
       },
     });
     if (jp.stripeDirectCharge) await this.syncDisputeFee(jp.id, dispute);
-    // Contestazione persa: il tetto ai pagamenti online torna, anche se
-    // l'admin l'aveva tolto, e l'email "limite tolto" potrà ripartire
-    // (docs/changelog/2026-10-28-tetto-pagamenti-online.md).
-    if (justClosed && lost) {
-      await this.prisma.professionalProfile.update({
-        where: { id: jp.booking.professionalProfileId },
-        data: { onlineLimitRemovedAt: null, onlineLimitLiftNotifiedAt: null },
-      });
-    }
     // Addebito sul conto del professionista (§249, §267): la cifra persa si
     // riprende dal suo conto, quello che non c'è più diventa un suo debito.
     let debtAdded = 0;
@@ -1847,7 +1825,7 @@ export class OnlineMoneyService {
         newValue: { disputeId: dispute.id, recovered },
         reason: jp.stripeDirectCharge
           ? "Contestazione in banca: Stripe ha preso la cifra dal saldo del professionista."
-          : "Contestazione in banca: cifra ripresa subito dai soldi bloccati del professionista.",
+          : "Contestazione in banca: cifra ripresa subito dai soldi bloccati del professionista.", // glossario: ok (registro Admin)
       });
       return true;
     }
@@ -2154,7 +2132,6 @@ export class OnlineMoneyService {
     }
     await this.runPayouts(now);
     await this.alertLongHolds(now);
-    await this.notifyOnlineLimitsLifted(now).catch((err) => this.logger.error(`Avvisi "limite tolto" non riusciti: ${(err as Error).message}`));
     await this.remindDisputeDeadlines(now).catch((err) => this.logger.error(`Avvisi sulle scadenze delle contestazioni non riusciti: ${(err as Error).message}`));
     return released;
   }
@@ -2188,28 +2165,6 @@ export class OnlineMoneyService {
       sent += 1;
     }
     return sent + (await this.remindProfessionalDisputeNotes(now));
-  }
-
-  /**
-   * Email "limite tolto" (docs/changelog/2026-10-28-tetto-pagamenti-online.md):
-   * una volta sola a chi non ha più il tetto ai pagamenti online, per i 10
-   * lavori e 120 giorni o perché l'ha tolto l'admin.
-   */
-  async notifyOnlineLimitsLifted(now: Date = new Date()): Promise<number> {
-    const profiles = await this.prisma.professionalProfile.findMany({
-      where: { onlineLimitLiftNotifiedAt: null, deletedAt: null, fiscalProfile: { stripePayoutsEnabled: true } },
-      select: { id: true, userId: true },
-    });
-    let sent = 0;
-    for (const profile of profiles) {
-      const limit = await professionalOnlineLimit(this.prisma, profile.id, now);
-      if (limit.limitEurCents !== null) continue;
-      const claimed = await this.prisma.professionalProfile.updateMany({ where: { id: profile.id, onlineLimitLiftNotifiedAt: null }, data: { onlineLimitLiftNotifiedAt: now } });
-      if (claimed.count === 0) continue;
-      await this.notificationsService.notify(profile.userId, "ONLINE_LIMIT_LIFTED", { byAdmin: !!limit.removedAt });
-      sent += 1;
-    }
-    return sent;
   }
 
   /**

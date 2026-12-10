@@ -307,12 +307,11 @@ model ProfessionalProfile {
   // §239). Vuoto = diretto + online con acconto del 20%.
   defaultPaymentOptions        String[]  @default([])
   defaultDepositPercent        Int?
-  // Tetto ai pagamenti online tolto a mano dall'admin (packages/shared/src/onlineLimit.ts,
-  // docs/changelog/2026-10-28-tetto-pagamenti-online.md). Una contestazione
-  // in banca persa lo azzera: il tetto torna.
+  // Non più usate: il tetto ai pagamenti online non c'è più
+  // (docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md). Restano
+  // perché le migrazioni sono solo additive. Erano: tetto tolto a mano
+  // dall'admin e email "limite tolto" già mandata.
   onlineLimitRemovedAt         DateTime?
-  // Email "limite tolto" già mandata (null = tetto ancora attivo o email da
-  // mandare): si azzera quando il tetto torna.
   onlineLimitLiftNotifiedAt    DateTime?
   // Agenda (docs/CHANGELOG.md §288): link segreto del calendario da
   // collegare a Google/iPhone (null = collegamento spento) e settimana tipo
@@ -953,6 +952,12 @@ model GuidedRequest {
   // indirizzi diversi da una richiesta all'altra. Mai mostrato in
   // ricerca/profilo pubblico — solo al professionista che ha in mano un
   // preventivo/prenotazione collegati a questa richiesta.
+  // Posizione dell'indirizzo del cliente data da Google al controllo
+  // dell'indirizzo: decide chi riceve la richiesta misurando da casa sua e
+  // non dal centro del comune (docs/changelog/2026-12-09-ricerca-migliorie.md).
+  // Solo per lo smistamento: MAI in una risposta dell'API né mostrata.
+  matchLatitude         Float?
+  matchLongitude        Float?
   address               String?
   // Destinatario + resto dell'indirizzo strutturato (numero civico,
   // dettagli, CAP, provincia — city esiste già sopra), raccolti insieme al
@@ -1245,6 +1250,10 @@ model Quote {
   // i preventivi creati prima di questa funzionalità, casi in cui non
   // esiste una fascia con fine nota.
   estimatedEndDate         DateTime?
+  // Giorni in mezzo in cui non si lavora (AAAA-MM-GG, per esempio sabato e
+  // domenica), vuoto = tutti i giorni di fila
+  // (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+  skippedDays              String[]    @default([])
   // Ora indicativa di arrivo dentro una fascia lunga, "HH:MM" ora italiana
   // (per esempio "10:00" nella fascia 08:00-19:00), facoltativa
   // (docs/changelog/2026-11-11-fasce-ampie.md). Si azzera se cambia la data.
@@ -1270,6 +1279,8 @@ model Quote {
   clientProposedDate       DateTime?
   // Fine della fascia proposta dal cliente, stesso motivo di estimatedEndDate.
   clientProposedEndDate    DateTime?
+  // Giorni saltati della proposta in sospeso ("Servono altri giorni").
+  clientProposedSkippedDays String[]   @default([])
   // Dettagli facoltativi scritti dal cliente insieme alla data proposta
   // (es. "posso solo dopo le 17" o "meglio se venite con il furgone"),
   // mostrati al professionista quando deve confermare/rifiutare.
@@ -1486,6 +1497,18 @@ model Booking {
   // (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md): il cliente
   // sa che si continua domani, un avviso solo al giorno.
   dayDoneAt                 DateTime?
+  // Giorni in mezzo in cui non si lavora, copiati dal preventivo
+  // (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+  skippedDays               String[]      @default([])
+  // Lavoro su più giorni interrotto a metà
+  // (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md): il cliente
+  // chiede di fermarsi (con una riga facoltativa), il professionista chiude
+  // con "Interrompi il lavoro" scrivendo quanto vale il lavoro fatto.
+  interruptRequestedAt      DateTime?
+  interruptRequestNote      String?
+  // Promemoria al professionista dopo 24 ore senza risposta, uno solo.
+  interruptReminderAt       DateTime?
+  interruptedAt             DateTime?
   // Cosa ha letto il cliente su annullare e acconto accettando il preventivo
   // (docs/changelog/2026-11-13-annullare-pagina-aperta.md): frasi, cifre, ora
   // di lettura e di accettazione (tipo AcceptedTerms di packages/shared).
@@ -1975,13 +1998,6 @@ model ClientChatReplyDismissal {
 }
 
 // ---------------------------------------------------------------------------
-// Waitlist "in costruzione" — homepage, sezione professionisti in evidenza
-// quando non ci sono ancora abbastanza profili reali (redesign "Scheda
-// Intervento" §4.6): cattura l'email di chi vuole essere avvisato quando la
-// sua zona è coperta, invece di un form decorativo che non fa nulla.
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // Bacheca "Lavori cercati", PR 2 (docs/changelog/2026-11-17-bacheca-rispondi.md)
 // ---------------------------------------------------------------------------
 
@@ -2017,19 +2033,11 @@ model BoardAlert {
   @@map("board_alerts")
 }
 
-model WaitlistSignup {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  createdAt DateTime @default(now())
-
-  @@map("waitlist_signups")
-}
-
 // ---------------------------------------------------------------------------
 // Messaggio di contatto (richiesta esplicita dell'utente: colonna "Contatti"
 // nel footer al posto dell'elenco categorie "Servizi", ispirata a un
 // riferimento screenshot). Nessun account richiesto per inviarlo (stesso
-// principio già seguito per WaitlistSignup, sopra) — l'invio email reale
+// principio della vecchia lista d'attesa, tolta il 09/12/2026) — l'invio email reale
 // (Resend/Twilio) resta rimandato (CLAUDE.md §9): il messaggio viene
 // comunque salvato per davvero e reso visibile in /admin, non un form
 // finto che non fa nulla.
@@ -4081,6 +4089,11 @@ model DailyBudgetUsage {
 model PlaceLookup {
   key       String   @id
   comune    String?
+  // Posizione del quartiere data da Google: la ricerca misura da lì
+  // (docs/changelog/2026-12-09-ricerca-migliorie.md). Vuota per i nomi
+  // salvati prima.
+  latitude  Float?
+  longitude Float?
   createdAt DateTime @default(now())
 
   @@map("place_lookups")
@@ -4369,4 +4382,16 @@ model AiRule {
 
   @@index([removedAt])
   @@map("ai_rules")
+}
+
+/// `nonce` dell'accesso con Google già usati (apps/api/src/auth/google-nonce.ts).
+/// Nel database e non in memoria (docs/changelog/2026-12-09-database-free-scaduto.md):
+/// valgono anche dopo un riavvio e tra più copie dell'API. Si tolgono da soli
+/// dopo la scadenza, senza attività a orario.
+model UsedGoogleNonce {
+  random    String   @id
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("used_google_nonces")
 }

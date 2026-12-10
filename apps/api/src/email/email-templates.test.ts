@@ -107,6 +107,15 @@ describe("email delle notifiche", () => {
     expect(without.text).not.toContain("Diverso dal preventivo");
   });
 
+  it("lavoro terminato pagato online: la data fino a cui chiedere un rimborso, come in Tocca a te", () => {
+    const online = renderEmail(notificationEmail("JOB_COMPLETED", { finalAmountEurCents: 8000, refundDeadline: "2026-12-15T11:00:00.000Z" }, ctx)!);
+    expect(online.text).toContain("puoi chiedere un rimborso fino a martedì 15 dicembre");
+    expect(online.text).toContain("C'è stato un problema");
+    const direct = renderEmail(notificationEmail("JOB_COMPLETED", { finalAmountEurCents: 8000 }, ctx)!);
+    expect(direct.text).not.toContain("rimborso");
+    expect(direct.text).toContain("entro 7 giorni");
+  });
+
   it("preventivo accettato: dati del cliente e fascia dell'appuntamento nell'email (docs/CHANGELOG.md §228)", () => {
     const email = renderEmail(
       notificationEmail(

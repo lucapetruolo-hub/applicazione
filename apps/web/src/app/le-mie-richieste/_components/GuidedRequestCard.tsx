@@ -1,5 +1,6 @@
 "use client";
 
+import { AddressAutocompleteInput, CancelBookingModal, DeleteRequestModal, JobDocumentsModal, PhoneNumberInput, PhotoLightbox, PhotoPicker, QuoteCompareModal, ReportIssueModal, TimelineModal, VideoTooLongChoice } from "./lazyParts";
 import { HighlightMatch, matchesSearch, useSearchHighlight } from "@/lib/requestSearch";
 import { QUOTE_COMPARE_MIN, REQUEST_TIMING_LABEL, comparableQuotes, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate } from "@professionisti/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -25,22 +26,15 @@ import { Autocomplete, Avatar, Badge, BadgeInfo, Icon, Surface, Text, XStack, YS
 import { setChosenParams } from "@/lib/chosenParams";
 import { apiClient } from "@/lib/apiClient";
 import { MediaTooLongError, checkMediaFile, durationText, uploadErrorMessage, uploadMediaFile } from "@/lib/mediaUpload";
-import { VideoTooLongChoice } from "@/components/VideoTooLongChoice";
 import { useComuni } from "@/lib/comuniLazy";
 import { RequestSlotChoice, flattenFullSlots, flattenPickableSlots, pickableSlotValue, type PickableAgendaSlot } from "@/components/RequestSlotChoice";
 import { ProfessionalAvatar } from "@/components/ProfessionalAvatar";
 import { ProfessionalReviewsSummary } from "@/components/ProfessionalReviewsLink";
-import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { moveItem, usePhotoReorder } from "@/lib/usePhotoReorder";
 import { MediaPreview } from "@/components/MediaPreview";
 import { UploadingDots } from "@/components/UploadingDots";
-import { AddressAutocompleteInput } from "@/components/AddressAutocompleteInput";
-import { PhoneNumberInput } from "@/components/PhoneNumberInput";
 import { ADDRESS_NOT_CHOSEN_MESSAGE, useChosenAddress } from "@/lib/useChosenAddress";
 import { cleanPostalCode, postalCodeCityProblem, usePostalCodeLookup } from "@/lib/usePostalCodeLookup";
-import { CancelBookingModal } from "@/components/CancelBookingModal";
-import { ReportIssueModal } from "@/components/ReportIssueModal";
-import { TimelineModal } from "@/components/TimelineModal";
 import { CardActionsMenu, type CardAction } from "@/components/CardActionsMenu";
 import { CardButton } from "@/components/CardButton";
 import { ContactButton } from "@/components/ContactButton";
@@ -48,7 +42,7 @@ import { ArchivedRestoreBar, buildPersonalStateActions, RequestStateIndicators }
 import { combineUnreadCounts } from "@/lib/notificationSections";
 import { useInternalLinkClick } from "@/lib/useInternalLinkClick";
 import { clientNextAction } from "@/lib/clientNextAction";
-import { CLIENT_STAGE_LABEL, type RequestStage } from "@/lib/requestStage";
+import { clientStageLabel, type RequestStage } from "@/lib/requestStage";
 import { CanceledInfo } from "@/components/CanceledInfo";
 import { canceledInfoForClient } from "@/lib/canceledInfo";
 import { BookingSection, ChangeLinks } from "./BookingSection";
@@ -57,16 +51,12 @@ import { QuoteDateChooser } from "./QuoteDateChooser";
 import { BookedDateChangeAnswer } from "./BookedDateChangeAnswer";
 import { QuoteCard, formatQuoteDateRange } from "./QuoteCard";
 import { ClientInvoiceRequestPanel } from "@/components/ClientInvoiceRequestForm";
-import { JobDocumentsModal } from "@/components/JobDocumentsModal";
 import { Disclosure } from "./Disclosure";
-import { QuoteCompareModal } from "./QuoteCompareModal";
 import { useOnlinePayments } from "@/lib/onlinePayments";
 import { highlightDeepLinkTarget } from "@/lib/deepLinkHighlight";
 import { clientNews } from "@/lib/requestNewsLabel";
-import { DeleteRequestModal } from "./DeleteRequestModal";
 import { announceRequestDeleted } from "./RequestDeletedNotice";
 import { ClientMiniTimeline, ClientStagePill, MAX_REQUEST_PHOTOS, STAGE_STYLE, ServiceBadge, formatDateTime, requestJobAddress, textareaStyle } from "./clientRequestHelpers";
-import { PhotoPicker } from "@/components/PhotoPicker";
 
 /** Acconto online che resta al professionista se il cliente annulla ora, dentro il preavviso (docs/CHANGELOG.md §348). */
 /** Pagato online e non ancora rimborsato (collaudo F-02). */
@@ -109,8 +99,14 @@ export function GuidedRequestCard({
   onAutoRescheduleHandled,
   onAutoDocumentsHandled,
   onMarkedRead,
+  statusSummary = null,
 }: {
   request: ClientGuidedRequest;
+  /**
+   * Contattati/risposto/in attesa: arriva dalla pagina con una sola chiamata
+   * per tutte le schede (docs/changelog/2026-12-09-le-mie-richieste-leggera.md).
+   */
+  statusSummary?: GuidedRequestStatusSummary | null;
   /** Prenotazione nata dal preventivo accettato di questa richiesta, se esiste. */
   booking: ClientBooking | null;
   /** Lavoro ricorrente: tutte le visite della serie (docs/changelog/2026-11-09-lavori-ricorrenti.md). */
@@ -403,19 +399,6 @@ export function GuidedRequestCard({
     setTimeout(() => setNotice(null), 3000);
   }
 
-  const [statusSummary, setStatusSummary] = useState<GuidedRequestStatusSummary | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    apiClient
-      .guidedRequestStatus(token, request.id)
-      .then((summary) => {
-        if (!cancelled) setStatusSummary(summary);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [token, request.id]);
 
   // Una richiesta CLOSED ha già portato a una prenotazione (o è stata
   // annullata/è scaduta): non ha senso modificarla o eliminarla a quel
@@ -619,7 +602,7 @@ export function GuidedRequestCard({
     const lines = [
       `Richiesta di preventivo: ${request.categoryLabel}${request.city ? ` a ${request.city}` : isOnline ? " (consulenza online)" : ""}`,
       request.description,
-      `Stato: ${CLIENT_STAGE_LABEL[stage]}`,
+      `Stato: ${clientStageLabel(stage, booking)}`,
       `Inviata il ${formatDateTime(request.createdAt)}`,
     ];
     const text = lines.join("\n");
@@ -1235,7 +1218,7 @@ export function GuidedRequestCard({
             {/* Chi ha annullato, quando e perché, come nella scheda del professionista
                 (docs/changelog/2026-11-24-chi-ha-annullato-e-quando.md). */}
             <CanceledInfo info={canceledInfo}>
-              <ClientStagePill stage={stage} moreInfo={canceledInfo !== null} />
+              <ClientStagePill stage={stage} moreInfo={canceledInfo !== null} label={clientStageLabel(stage, booking)} />
             </CanceledInfo>
             <ServiceBadge online={isOnline} />
             {/* Quando serve, scelto alla richiesta (§344): "Oggi" è già il badge Urgente. */}

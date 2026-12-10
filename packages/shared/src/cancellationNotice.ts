@@ -213,8 +213,15 @@ export function cancellationTerms(input: CancellationTermsInput): CancellationTe
   if (money.kind === "refunded") {
     const what = depositPhrase(money, format, !!input.onlineIsOption, stage);
     return {
-      notice: noticeLine,
-      money: { text: `${input.onlineIsOption ? "Pagando online, se" : "Se"} annulli prima dell'appuntamento, ${what} ti torna sempre sulla carta.`, tone: "muted" },
+      // L'acconto torna sempre: il preavviso è una richiesta del professionista,
+      // non una condizione sui soldi (decisione di Luca del 09/12/2026,
+      // docs/changelog/2026-12-09-pdf-accessibili.md). Prima "Avvisa almeno 48
+      // ore prima" + "anche se avvisi più tardi" sembravano dirsi il contrario.
+      notice: {
+        ...noticeLine,
+        text: stage === "offer" ? `Il professionista ti chiede di avvisarlo almeno ${notice} prima.` : `Se devi annullare, il professionista ti chiede di avvisarlo almeno ${notice} prima.`,
+      },
+      money: { text: `${input.onlineIsOption ? "Pagando online, se" : "Se"} annulli prima dell'appuntamento ${what} ti torna sulla carta.`, tone: "muted" },
     };
   }
   return { notice: noticeLine, money: null };

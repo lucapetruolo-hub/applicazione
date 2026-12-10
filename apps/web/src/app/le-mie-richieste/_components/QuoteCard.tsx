@@ -1,5 +1,6 @@
 "use client";
 
+import { TimelineModal } from "./lazyParts";
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -46,7 +47,6 @@ import { ClientEmailVerificationCard } from "@/components/ClientEmailVerificatio
 import { CardButton } from "@/components/CardButton";
 import { ContactButton } from "@/components/ContactButton";
 import { ScheduleChangeBox } from "@/components/ScheduleChangeBox";
-import { TimelineModal } from "@/components/TimelineModal";
 import { useDismissableUnreadCount } from "@/lib/useDismissableUnreadCount";
 import { textareaStyle } from "./clientRequestHelpers";
 import { QuoteDateChooser } from "./QuoteDateChooser";
@@ -65,10 +65,10 @@ export function formatQuoteDate(iso: string): string {
  * ma tutta la fascia d'orario". Mostra solo l'inizio se la fine non è nota
  * (preventivi/proposte precedenti a questa funzionalità).
  */
-export function formatQuoteDateRange(startIso: string, endIso: string | null): string {
+export function formatQuoteDateRange(startIso: string, endIso: string | null, skipped?: string[]): string {
   if (!endIso) return formatQuoteDate(startIso);
   // Lavoro su più giorni (docs/CHANGELOG.md §310): "dal 4 al 6 novembre · ogni giorno 08:00–17:00".
-  const days = formatJobDays(startIso, endIso);
+  const days = formatJobDays(startIso, endIso, skipped);
   if (days) return `${days} · ogni giorno ${formatAppointmentTimeRange(startIso, endIso)}`;
   const endLabel = new Date(endIso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
   return `${formatQuoteDate(startIso)}–${endLabel}`;
@@ -377,7 +377,7 @@ export function QuoteCard({
             <ScheduleChangeBox
               title="Il professionista ha accettato la data che hai proposto: accetta il preventivo per fissare l'appuntamento"
               afterLabel="Appuntamento"
-              afterText={formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate)}
+              afterText={formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate, quote.skippedDays)}
             />
           );
         }
@@ -394,7 +394,7 @@ export function QuoteCard({
               beforeLabel="Data originale"
               beforeText={formatQuoteDateRange(quote.previousSchedule.start, quote.previousSchedule.end)}
               afterLabel="Nuova data proposta"
-              afterText={formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate)}
+              afterText={formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate, quote.skippedDays)}
               note={quote.professionalCounterNote}
             />
           );
@@ -406,7 +406,7 @@ export function QuoteCard({
             <ScheduleChangeBox
               title="Hai aggiunto una nota per il professionista (data e orario invariati)"
               afterLabel="Appuntamento"
-              afterText={formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate)}
+              afterText={formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate, quote.skippedDays)}
               note={quote.clientNote}
             />
           );
@@ -419,7 +419,7 @@ export function QuoteCard({
             <ScheduleChangeBox
               title="Il professionista ha aggiunto una nota (data e orario invariati)"
               afterLabel="Appuntamento"
-              afterText={formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate)}
+              afterText={formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate, quote.skippedDays)}
               note={quote.professionalCounterNote}
             />
           );
@@ -428,7 +428,7 @@ export function QuoteCard({
         return quote.status === "SENT" && quote.professionalCounterNote ? (
           <YStack gap="2" borderWidth={1} borderColor={brand.ottone} backgroundColor={brand.calce} borderRadius="3" padding="3">
             <Text fontSize={16} fontWeight="600" color={brand.grafite}>
-              Il professionista ha risposto proponendo: {formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate)}
+              Il professionista ha risposto proponendo: {formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate, quote.skippedDays)}
             </Text>
             <Text fontSize={16} color={brand.grafite70}>
               {quote.professionalCounterNote}
@@ -442,7 +442,7 @@ export function QuoteCard({
       <YStack backgroundColor={brand.calce} borderRadius="3" paddingHorizontal="3" data-testid="quote-facts">
         <QuoteFact label="Quando" first>
           <Text fontSize={16} fontWeight="600" color={brand.grafite}>
-            {formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate)}
+            {formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate, quote.skippedDays)}
           </Text>
           {quote.arrivalTime ? (
             // Ora indicativa dentro una fascia lunga (docs/changelog/2026-11-11-fasce-ampie.md).
@@ -614,7 +614,7 @@ export function QuoteCard({
                       Accetta il preventivo
                     </Text>
                     <Text fontSize={15} color={brand.grafite}>
-                      <Text fontWeight="700">{quote.businessName}</Text> · {formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate)}
+                      <Text fontWeight="700">{quote.businessName}</Text> · {formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate, quote.skippedDays)}
                       {quote.arrivalTime ? `, ${arrivalWord(serviceMode).toLowerCase()} ${arrivalWindowText(quote.arrivalTime, quote.estimatedStartDate, quote.estimatedEndDate)}` : ""}
                     </Text>
                   </YStack>

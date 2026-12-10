@@ -12,7 +12,9 @@ import { COMPUTER, createClient, pageAsClient, PHONE, testToken } from "../fixtu
 const prisma = new PrismaClient();
 const stamp = Date.now();
 const SHOTS = process.env.E2E_SHOTS_DIR;
-const DESCRIPTION = `L'antenna non prende più i canali Rai dopo il temporale ${stamp}`;
+// Solo le ultime 6 cifre: un numero lungo nella descrizione è preso per un telefono e la
+// richiesta non parte (docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
+const DESCRIPTION = `L'antenna non prende più i canali Rai dopo il temporale, prova ${String(stamp).slice(-6)}`;
 const ids = { client: "", admin: "" };
 
 test.beforeEach(({}, testInfo) => {

@@ -1,6 +1,7 @@
 import { frontendUrl } from "../email/email-brand";
 import {
   DAC7_QUARTER_LABEL,
+  dac7QuarterCompensation,
   CREDIT_NOTE_LABEL,
   INVOICE_SOURCE_LABEL,
   STAMP_DUTY_THRESHOLD_EUR_CENTS,
@@ -17,7 +18,9 @@ import {
   platformInvoiceTechnicalNotes,
   statementFeeInvoiceNote,
   statementNetEurCents,
+  STATEMENT_NET_NOTE,
   statementOnlineNote,
+  statementOnlineTileNote,
   statementPayoutLines,
   type CourtesyCopyView,
   type CourtesyYearRow,
@@ -50,7 +53,8 @@ export function invoicePdfModel(invoice: PlatformInvoiceView): PdfDocumentModel 
   const month = invoice.periodMonth ? accountingMonthLabel(invoice.periodMonth) : null;
   // "7% + IVA" come nel resto del sito, non la percentuale con l'IVA dentro (8,5%), che non si ritrova da nessuna parte
   // (docs/changelog/2026-12-01-estratto-chiaro.md).
-  const percent = jobFees && !invoice.creditNote && invoice.onlinePaidEurCents ? (invoice.taxableEurCents / invoice.onlinePaidEurCents) * 100 : null;
+  // Solo sulle trattenute dei pagamenti online, mai sulle restituite (docs/changelog/2026-12-02-documenti-quadratura.md).
+  const percent = jobFees && !invoice.creditNote && invoice.onlinePaidEurCents ? (invoice.feePercent ?? null) : null;
   const hasRecipientCode = invoice.recipient.lines.some((line) => line.startsWith("Codice destinatario") || line.startsWith("PEC"));
 
   const sentence = invoice.creditNote
@@ -71,7 +75,7 @@ export function invoicePdfModel(invoice: PlatformInvoiceView): PdfDocumentModel 
   for (const line of invoice.lines) {
     if (line.group && line.group !== group) tableRows.push({ group: line.group });
     group = line.group ?? null;
-    tableRows.push({ cells: [line.description, `${invoice.vatRatePercent}%`, eur(line.taxableEurCents)], details: [line.detail ?? null, null, null] });
+    tableRows.push({ cells: [line.description, eur(line.taxableEurCents)], details: [line.detail ?? null, null] });
   }
 
   const blocks: PdfBlock[] = [
@@ -96,11 +100,15 @@ export function invoicePdfModel(invoice: PlatformInvoiceView): PdfDocumentModel 
     {
       type: "table",
       columns: [
-        { label: "Descrizione", width: 64 },
-        { label: "IVA", width: 12, align: "right" },
-        { label: "Importo", width: 24, align: "right" },
+        // Niente colonna dell'aliquota: è una sola (22%) e sta già nei totali
+        // ("IVA 22% su ..."); ripetuta su ogni riga sembrava da aggiungere.
+        // Nell'XML per lo SdI resta riga per riga (decisione di Luca del
+        // 09/12/2026, docs/changelog/2026-12-09-pdf-accessibili.md).
+        { label: "Descrizione", width: 74 },
+        { label: "Importo", width: 26, align: "right" },
       ],
       rows: tableRows,
+      keepWithNext: 90,
     },
     {
       type: "totals",
@@ -174,8 +182,8 @@ export function statementPdfModel(statement: MonthlyStatement, who: string | nul
       // Gli stessi nomi in alto e nella tabella, e per primo quanto resta al
       // professionista (docs/changelog/2026-12-01-estratto-chiaro.md).
       tiles: [
-        { label: "In tutto incassi", value: eur(statementNetEurCents(statement)), strong: true },
-        { label: "Pagato online", value: eur(statement.totals.onlineEurCents) },
+        { label: "In tutto incassi", value: eur(statementNetEurCents(statement)), strong: true, note: STATEMENT_NET_NOTE },
+        { label: "Pagato online", value: eur(statement.totals.onlineEurCents), note: statementOnlineTileNote(statement) ?? undefined },
         { label: "Pagato diretto", value: eur(statement.totals.directEurCents) },
         { label: "Trattenute (con IVA)", value: eur(statement.totals.feesEurCents) },
       ],
@@ -286,20 +294,22 @@ export function dac7PdfModel(summary: Dac7YearSummary, maskedIban: string | null
     {
       type: "table",
       columns: [
-        { label: "Trimestre", width: 22 },
-        { label: "Pagato diretto", width: 20, align: "right" },
-        { label: "Online, netto", width: 22, align: "right" },
-        { label: "Trattenute (con IVA)", width: 22, align: "right" },
-        { label: "Lavori", width: 10, align: "right" },
+        { label: "Trimestre", width: 18 },
+        { label: "Pagato diretto", width: 17, align: "right" },
+        { label: "Online, netto", width: 17, align: "right" },
+        // Il dato che va al fisco, già sommato (decisione di Luca del 09/12/2026).
+        { label: "Compensi", width: 17, align: "right" },
+        { label: "Trattenute (con IVA)", width: 20, align: "right" },
+        { label: "Lavori", width: 9, align: "right" },
       ],
       rows: ([1, 2, 3, 4] as const).map((q) => {
         const quarter = summary.quarters.find((item) => item.quarter === q);
         const empty = !quarter || quarter.jobs === 0;
         return {
           cells: empty
-            ? [`${q}° trimestre`, "—", "—", "—", "0"]
-            : [`${q}° trimestre`, amountOrDash(quarter.directEurCents), amountOrDash(quarter.onlineEurCents), amountOrDash(quarter.feesEurCents), String(quarter.jobs)],
-          details: [DAC7_QUARTER_LABEL[q], null, null, null, null],
+            ? [`${q}° trimestre`, "—", "—", "—", "—", "0"]
+            : [`${q}° trimestre`, amountOrDash(quarter.directEurCents), amountOrDash(quarter.onlineEurCents), amountOrDash(dac7QuarterCompensation(quarter)), amountOrDash(quarter.feesEurCents), String(quarter.jobs)],
+          details: [DAC7_QUARTER_LABEL[q], null, null, null, null, null],
         };
       }),
     },
@@ -310,7 +320,7 @@ export function dac7PdfModel(summary: Dac7YearSummary, maskedIban: string | null
     muted: true,
     lines: [
       "Lo chiede la direttiva europea DAC7: entro il 31 gennaio comunichiamo i compensi dell'anno prima, insieme ai tuoi dati fiscali.",
-      "I compensi sono \"Pagato diretto\" più \"Online, netto\". Gli importi sono quelli che indichi a \"Lavoro terminato\"; quelli online sono già senza la nostra trattenuta (con l'IVA), che comunichiamo a parte.",
+      "I compensi di ogni trimestre sono \"Pagato diretto\" più \"Online, netto\": è il dato che comunichiamo. Gli importi sono quelli che indichi a \"Lavoro terminato\"; quelli online sono già senza la nostra trattenuta (con l'IVA), che comunichiamo a parte.",
     ],
   });
   return { title: "Riepilogo annuale dei compensi (DAC7)", subtitle: `${who ? `${who}. ` : ""}Compensi ${summary.year}.`, blocks };

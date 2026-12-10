@@ -7,9 +7,11 @@ import {
   resolveNotificationPreferences,
   wallClockNow,
   looksLikeCompanyName,
+  profileTextContactMessage,
   publicProfessionalKindOf,
   publicTraderStatusOf,
   findComuneByName,
+  type Comune,
   italianComuni,
   PROFILE_DECLARATION_VERSION,
   PUBLIC_AGENDA_DAYS,
@@ -101,7 +103,6 @@ import { identityVerificationNeeded, identityVerificationRequired } from "../ide
 import { onlinePaymentsEnabled } from "../job-payments/online-payments-enabled";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
 import { quoteResendWindow } from "../quotes/quote-resend";
-import { onlineLimitFields, professionalOnlineLimit } from "../job-payments/online-limit";
 import { NOT_ACCEPTING_REQUESTS, NOT_BOOKABLE_ONLINE } from "../subscriptions/subscription-rules";
 import { GeocodingService } from "../geocoding/geocoding.service";
 import { coveredComuni, searchAreaBox, selectSearchArea } from "./search-area";
@@ -267,9 +268,24 @@ function roundedKm(km: number): number {
   return Math.round(km * 10) / 10;
 }
 
+/**
+ * Il comune cercato, con il punto del quartiere al posto del centro quando
+ * c'è (docs/changelog/2026-12-09-ricerca-migliorie.md).
+ */
+function searchOrigin(params: { city?: string; point?: { lat: number; lon: number } }): Comune | undefined {
+  const comune = params.city ? findComuneByName(params.city) : undefined;
+  return comune && params.point ? { ...comune, lat: params.point.lat, lon: params.point.lon } : comune;
+}
+
 export type ProfessionalSearchParams = {
   category?: string;
   city?: string;
+  /**
+   * Punto del quartiere scritto nel campo città, già salvato e dentro il
+   * comune (`PlaceLookupService.savedPoint`): lista e puntini misurano da qui
+   * invece che dal centro del comune (docs/changelog/2026-12-09-ricerca-migliorie.md).
+   */
+  point?: { lat: number; lon: number };
   q?: string;
   remote?: boolean;
   /**
@@ -498,12 +514,22 @@ export class ProfessionalsService {
   }
 
   async search(params: ProfessionalSearchParams): Promise<ProfessionalSearchResult[]> {
+    return (await this.searchWithArea(params)).results;
+  }
+
+  /**
+   * Come `search`, con `outsideArea`: nessuno dei trovati lavora fino al luogo
+   * cercato (zona di lavoro, docs/changelog/2026-12-09-ricerca-migliorie.md),
+   * per contare la ricerca tra quelle senza nessuno vicino.
+   */
+  async searchWithArea(params: ProfessionalSearchParams): Promise<{ results: ProfessionalSearchResult[]; outsideArea: boolean }> {
     // Al massimo SEARCH_MAX_RESULTS schede, i primi nell'ordine, e l'agenda
     // dei prossimi giorni solo per loro: è la parte più pesante della
     // risposta (docs/changelog/2026-11-16-traffico-elevato.md).
-    const shown = await this.searchDetails((await this.rankedSearch(params)).slice(0, SEARCH_MAX_RESULTS), params.category);
+    const { rows, outsideArea } = await this.rankedSearchWithArea(params);
+    const shown = await this.searchDetails(rows.slice(0, SEARCH_MAX_RESULTS), params.category);
     await this.fillSearchAgenda(shown);
-    return shown;
+    return { results: shown, outsideArea };
   }
 
   /**
@@ -601,7 +627,7 @@ export class ProfessionalsService {
    * non è un comune riconosciuto.
    */
   private async aroundSearchedCity(params: ProfessionalSearchParams): Promise<SearchRow[] | null> {
-    const comune = params.city ? findComuneByName(params.city) : undefined;
+    const comune = searchOrigin(params);
     if (!comune) return null;
     const all = await this.rankedSearch({ ...params, city: undefined });
     return all.flatMap((pro) => {
@@ -640,7 +666,7 @@ export class ProfessionalsService {
    * (rankedSearch) e a quella ordinata dal database (searchPageInDatabase).
    * null = nessuno da cercare.
    */
-  private async searchScope({ category, city, q, remote, service, excludeDemo, offers, offersTrade, problem, problemService }: ProfessionalSearchParams) {
+  private async searchScope({ category, city, q, remote, service, excludeDemo, offers, offersTrade, problem, problemService, point }: ProfessionalSearchParams) {
     // Sinonimi compresi (docs/changelog/2026-10-28-quanto-costa-sinonimi.md): "perdite" trova chi ha scritto "Riparazione perdita d'acqua".
     const canonicalize = service || (problem && problemService) ? await this.serviceNamesService.canonicalizer() : null;
     const problemServiceKey = problem && problemService && canonicalize ? serviceGroupKey(problemService, canonicalize) : "";
@@ -684,7 +710,7 @@ export class ProfessionalsService {
     // prima query leggera solo sulle coordinate, poi il dettaglio completo
     // solo per i profili scelti. Un nome che non è un comune ISTAT resta un
     // confronto esatto sulla città, come prima.
-    const comune = city ? findComuneByName(city) : undefined;
+    const comune = searchOrigin({ city, point });
     let distanceById: Map<string, number> | null = null;
     // Nessuno lavora nel comune cercato: i risultati sono i più vicini.
     let outsideArea = false;
@@ -1505,7 +1531,6 @@ export class ProfessionalsService {
       // Modi di pagamento di serie nei nuovi preventivi (docs/CHANGELOG.md §239).
       defaultPaymentOffer: quotePaymentOffer({ paymentOptions: profile.defaultPaymentOptions, depositPercent: profile.defaultDepositPercent }),
       stripeVerified: stripeVerified(profile.fiscalProfile),
-      ...onlineLimitFields(await professionalOnlineLimit(this.prisma, profile.id)),
       identityVerificationNeeded: identityVerificationNeeded(profile),
     };
   }
@@ -1581,6 +1606,16 @@ export class ProfessionalsService {
       input.fgasRegistrationNumber ?? existingProfile?.fgasRegistrationNumber,
       categorySlugs as ProfessionalCategorySlug[],
     );
+    // Niente contatti nei testi del profilo: il cliente li avrebbe prima del
+    // preventivo accettato (docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
+    const contactProblem = profileTextContactMessage([
+      { label: "Nome dell'attività", value: input.businessName },
+      { label: "Descrizione", value: input.bio },
+      { label: "Certificazioni", value: input.certifications },
+      ...input.services.map((service) => ({ label: `Prestazione: ${service.name}`, value: service.name })),
+      ...(input.spokenLanguages ?? []).map((language) => ({ label: "Lingue parlate", value: language })),
+    ]);
+    if (contactProblem) throw new BadRequestException(contactProblem);
     // Un privato senza partita IVA non può avere il nome di una società
     // (collaudo A-11, M-03): ai clienti comparirebbe "Privato" accanto a "S.R.L.".
     if (looksLikeCompanyName(input.businessName)) {
@@ -1796,7 +1831,6 @@ export class ProfessionalsService {
       profileDeclarationAccepted: profile.profileDeclarationVersion === PROFILE_DECLARATION_VERSION,
       defaultPaymentOffer: quotePaymentOffer({ paymentOptions: profile.defaultPaymentOptions, depositPercent: profile.defaultDepositPercent }),
       stripeVerified: stripeVerified(await this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId: profile.id }, select: { stripePayoutsEnabled: true } })),
-      ...onlineLimitFields(await professionalOnlineLimit(this.prisma, profile.id)),
       identityVerificationNeeded: identityVerificationNeeded(profile),
     };
   }
@@ -2195,6 +2229,7 @@ export class ProfessionalsService {
               // Fine della fascia (richiesta esplicita dell'utente: mostrare
               // tutta la fascia oraria, non solo l'inizio) — null se non nota.
               estimatedEndDate: quote.estimatedEndDate?.toISOString() ?? null,
+              skippedDays: quote.skippedDays,
               arrivalTime: quote.arrivalTime,
               clientProposedDate: quote.clientProposedDate?.toISOString() ?? null,
               clientProposedEndDate: quote.clientProposedEndDate?.toISOString() ?? null,
@@ -2564,6 +2599,8 @@ export class ProfessionalsService {
         // Fine della fascia (richiesta esplicita dell'utente: mostrare tutta
         // la fascia oraria, non solo l'inizio) — null se non nota.
         scheduledEndAt: booking.scheduledEndAt?.toISOString() ?? null,
+        // Giorni saltati (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+        skippedDays: booking.skippedDays,
         arrivalTime: booking.arrivalTime,
         // Con il testo letto dal cliente (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
         depositKeptOnLateCancel: depositKeptOnLateCancel(booking.ownQuote?.lateCancelKeepsDeposit, booking.acceptedTerms),
@@ -2645,6 +2682,10 @@ export class ProfessionalsService {
         // professionista stesso — richiesta esplicita dell'utente.
         meetingLink: booking.meetingLink,
         onTheWayAt: booking.onTheWayAt?.toISOString() ?? null,
+        // Il cliente chiede di interrompere un lavoro su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+        interruptRequestedAt: booking.interruptRequestedAt?.toISOString() ?? null,
+        interruptRequestNote: booking.interruptRequestNote,
+        interruptedAt: booking.interruptedAt?.toISOString() ?? null,
         clientConfirmedCompletedAt: booking.clientConfirmedCompletedAt?.toISOString() ?? null,
         earlyCompletionAskedAt: booking.earlyCompletionAskedAt?.toISOString() ?? null,
         professionalCompletionPhotoUrls: booking.professionalCompletionPhotoUrls,

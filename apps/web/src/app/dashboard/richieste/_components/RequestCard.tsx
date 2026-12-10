@@ -19,10 +19,8 @@ import {
   ONLINE_DEPOSIT_PERCENT,
   QUOTE_PAYMENT_OPTION_LABEL,
   jobPaymentChoices,
-  onlineLimitHint,
   onlineDepositTooLowProblem,
   depositPreviewLine,
-  onlineLimitProblem,
   paymentChoiceIsOnline,
   type JobPaymentChoice,
   buildWhatsAppLink,
@@ -50,9 +48,13 @@ import {
   isCancellationNoticeHours,
   type CancellationNoticeHours,
   type MySubscription,
-  type MyProfessionalProfile,
   wallClockToday,
   wallClockNow,
+  jobDayOf,
+  pickWorkDates,
+  skippedBetween,
+  touchesWeekend,
+  formatAppointmentDate,
   appointmentStillAhead,
   RECURRING_FREQUENCIES,
   RECURRING_FREQUENCY_LABELS,
@@ -78,7 +80,7 @@ import { JobPaymentStatus } from "@/components/JobPaymentStatus";
 import { BankDisputeNotePanel } from "@/components/BankDisputeNotePanel";
 import { CancelBookingModal } from "@/components/CancelBookingModal";
 import { professionalNews } from "@/lib/requestNewsLabel";
-import { closedStageLabel, describeClosedReason, type RequestStage } from "@/lib/requestStage";
+import { closedStageLabel, describeClosedReason, professionalStageLabel, type RequestStage } from "@/lib/requestStage";
 import { UnreadDot } from "@/components/UnreadDot";
 import { useDismissableUnreadCount } from "@/lib/useDismissableUnreadCount";
 import { CardActionsMenu, type CardAction } from "@/components/CardActionsMenu";
@@ -124,8 +126,6 @@ export function RequestCard({
   defaultCancellationNoticeHours,
   defaultLateCancelKeepsDeposit = false,
   stripeVerified = true,
-  onlineLimitEurCents = null,
-  onlineLimitProgress = null,
   identityVerificationNeeded = false,
   subscription = null,
   onSubscriptionChanged,
@@ -160,10 +160,6 @@ export function RequestCard({
   defaultLateCancelKeepsDeposit?: boolean;
   /** Verifica su Stripe completata: senza, l'acconto online non si può offrire (docs/CHANGELOG.md §241). */
   stripeVerified?: boolean;
-  /** Tetto a lavoro per i pagamenti online, null = nessuno (docs/changelog/2026-10-28-tetto-pagamenti-online.md). */
-  onlineLimitEurCents?: number | null;
-  /** Lavori pagati online e primo lavoro, per dire quanto manca a togliere il tetto. */
-  onlineLimitProgress?: MyProfessionalProfile["onlineLimitProgress"] | null;
   /** Documento e selfie ancora da fare: il primo preventivo è bloccato (docs/CHANGELOG.md §253). */
   identityVerificationNeeded?: boolean;
   /** Abbonamento: con i lavori esauriti un preventivo nuovo apre la finestra del livello superiore (docs/CHANGELOG.md §362). */
@@ -215,8 +211,6 @@ export function RequestCard({
       : priceRange && (priceRange.totalMinEurCents > 0 || priceRange.totalMaxEurCents > 0)
         ? formatEurRange(priceRange.totalMinEurCents, priceRange.totalMaxEurCents)
         : null;
-
-  const limitHint = onlineLimitHint({ limitEurCents: onlineLimitEurCents, cleanJobs: onlineLimitProgress?.cleanJobs ?? 0, firstCleanJobAt: onlineLimitProgress?.firstCleanJobAt ?? null });
 
   const [showQuoteForm, setShowQuoteForm] = useState(false);
   const startingItem: QuoteItemDraft = {
@@ -271,6 +265,10 @@ export function RequestCard({
   // Campo "Di più" della durata (collaudo dell'8/11, E6-23): il testo scritto, valido o no.
   const [moreJobDays, setMoreJobDays] = useState(false);
   const [jobDaysText, setJobDaysText] = useState("");
+  // Giorni a scelta (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md):
+  // sabato e domenica saltati di serie, e giorni tolti a mano dall'anteprima.
+  const [skipWeekend, setSkipWeekend] = useState(true);
+  const [removedDays, setRemovedDays] = useState<string[]>([]);
   const [quoteNotes, setQuoteNotes] = useState("");
   // Modi di pagamento offerti al cliente e acconto online (docs/CHANGELOG.md §237).
   const onlinePaymentsActive = useOnlinePayments();
@@ -315,20 +313,25 @@ export function RequestCard({
     return manualDate && manualStartTime ? `${manualDate}T${manualStartTime}:00.000Z` : null;
   })();
   const [isSubmittingQuote, setIsSubmittingQuote] = useState(false);
-  // Anteprima "Dal 4 al 6 novembre, ogni giorno 08:00–17:00" di un lavoro su più giorni.
-  const jobDaysPreview = (() => {
-    if (jobDays < 2) return null;
+  // Primo giorno scelto e giorni di lavoro di un lavoro su più giorni.
+  const chosenFirstDay = (() => {
     const slot = modeAvailableSlots.length > 0 && !useManualDateTime ? modeAvailableSlots.find((sl) => slotKey(sl) === selectedSlotKey) : null;
-    const chosen = slot
+    return slot
       ? { date: slot.date, start: slot.startTime, end: slot.endTime }
       : manualDate && manualStartTime && manualEndTime > manualStartTime
         ? { date: manualDate, start: manualStartTime, end: manualEndTime }
         : null;
-    if (!chosen) return "Indica l'orario di ogni giorno, con l'ora di fine.";
-    const start = `${chosen.date}T${chosen.start}:00.000Z`;
-    const firstEnd = `${chosen.date}T${chosen.end}:00.000Z`;
-    const end = new Date(Date.parse(firstEnd) + (jobDays - 1) * 86_400_000).toISOString();
-    const days = formatJobDays(start, end) ?? "";
+  })();
+  const weekendInRange = jobDays > 1 && !!chosenFirstDay && touchesWeekend(chosenFirstDay.date, jobDays);
+  const workDates = chosenFirstDay && jobDays > 1 ? pickWorkDates(chosenFirstDay.date, jobDays, { skipWeekend: weekendInRange && skipWeekend, removed: removedDays }) : [];
+  // Anteprima "Dal 4 al 10 novembre, sabato e domenica esclusi, ogni giorno 08:00–17:00".
+  const jobDaysPreview = (() => {
+    if (jobDays < 2) return null;
+    if (!chosenFirstDay) return "Indica l'orario di ogni giorno, con l'ora di fine.";
+    const start = `${chosenFirstDay.date}T${chosenFirstDay.start}:00.000Z`;
+    const firstEnd = `${chosenFirstDay.date}T${chosenFirstDay.end}:00.000Z`;
+    const end = `${workDates.at(-1)!}T${chosenFirstDay.end}:00.000Z`;
+    const days = formatJobDays(start, end, skippedBetween(workDates)) ?? "";
     return `${days.charAt(0).toUpperCase()}${days.slice(1)}, ogni giorno ${formatAppointmentTimeRange(start, firstEnd)}.`;
   })();
 
@@ -401,6 +404,8 @@ export function RequestCard({
   // "Lavoro terminato"/"Annulla intervento" —
   // richiesta esplicita dell'utente di implementarli qui identici.
   const [showCompleteModal, setShowCompleteModal] = useState(false);
+  // "Interrompi il lavoro": stessa finestra, in modo interruzione (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+  const [interruptMode, setInterruptMode] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
   // "Lavoro terminato" prima del giorno fissato: si chiede al cliente di
   // confermare (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
@@ -535,9 +540,9 @@ export function RequestCard({
   // Appuntamento scritto nei "Dettagli cliente" (allora in alto solo a scheda chiusa).
   const appointmentInDetails = Boolean(booking?.scheduledAt) && (stage === "accettata" || stage === "completata" || stage === "annullata");
   const collapsedDateTime = booking?.scheduledAt
-    ? { label: "Appuntamento", text: formatSlotRange(booking.scheduledAt, booking.scheduledEndAt) }
+    ? { label: "Appuntamento", text: formatSlotRange(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays) }
     : lead.quote?.estimatedStartDate
-      ? { label: "Preventivo per", text: `${formatSlotRange(lead.quote.estimatedStartDate, lead.quote.estimatedEndDate)}${lead.quote.arrivalTime ? `, ${isOnline ? "contatto" : "arrivo"} ${arrivalWindowText(lead.quote.arrivalTime, lead.quote.estimatedStartDate, lead.quote.estimatedEndDate)}` : ""}` }
+      ? { label: "Preventivo per", text: `${formatSlotRange(lead.quote.estimatedStartDate, lead.quote.estimatedEndDate, lead.quote.skippedDays)}${lead.quote.arrivalTime ? `, ${isOnline ? "contatto" : "arrivo"} ${arrivalWindowText(lead.quote.arrivalTime, lead.quote.estimatedStartDate, lead.quote.estimatedEndDate)}` : ""}` }
       : gr.preferredDate && gr.preferredTimeSlot
         ? {
             label: "Richiesta per",
@@ -561,12 +566,7 @@ export function RequestCard({
       return { priceMinEurCents: cents(item.priceMin), priceMaxEurCents: cents(item.priceMax) };
     }),
   );
-  const liveOffered = paymentOptions.filter((choice) => !(repeatChosen && choice === "MIXED"));
   const liveDepositPercent = Number(depositPercentDraft.trim() || "x");
-  const liveLimitProblem =
-    onlinePayments && Number.isInteger(liveDepositPercent) && liveDepositPercent >= MIN_DEPOSIT_PERCENT && liveDepositPercent <= MAX_DEPOSIT_PERCENT
-      ? onlineLimitProblem({ paymentOptions: liveOffered, depositPercent: liveDepositPercent, totalMinEurCents: draftTotals.totalMinEurCents, totalMaxEurCents: draftTotals.totalMaxEurCents, limitEurCents: onlineLimitEurCents })
-      : null;
   const depositPreview = depositPreviewLine(draftTotals, liveDepositPercent, { perVisit: repeatChosen });
 
   function updateItem(index: number, field: "name" | "priceMin" | "priceMax", value: string) {
@@ -619,10 +619,15 @@ export function RequestCard({
       return setQuoteError(`L'ora di arrivo deve essere tra le ${arrivalRange.start} e le ${arrivalRange.end}.`);
     }
 
-    // Lavoro su più giorni (§310): la fine cade nell'ultimo giorno, alla stessa ora del primo.
+    // Lavoro su più giorni (§310): la fine cade nell'ultimo giorno di lavoro, alla stessa ora del primo;
+    // i giorni in mezzo senza lavoro vanno a parte (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+    let skippedDays: string[] = [];
     if (jobDays > 1) {
       if (!estimatedEndDate) return setQuoteError("Per un lavoro su più giorni indica anche l'ora di fine.");
-      estimatedEndDate = new Date(new Date(estimatedEndDate).getTime() + (jobDays - 1) * 86_400_000).toISOString();
+      const firstDate = estimatedEndDate.slice(0, 10);
+      const dates = pickWorkDates(firstDate, jobDays, { skipWeekend: touchesWeekend(firstDate, jobDays) && skipWeekend, removed: removedDays });
+      estimatedEndDate = `${dates.at(-1)!}${estimatedEndDate.slice(10)}`;
+      skippedDays = skippedBetween(dates);
     }
 
     // Senza pagamenti online attivi resta solo il diretto (le altre caselle non si vedono).
@@ -633,11 +638,9 @@ export function RequestCard({
     if (offered.some(paymentChoiceIsOnline) && (!Number.isInteger(depositPercent) || depositPercent < MIN_DEPOSIT_PERCENT || depositPercent > MAX_DEPOSIT_PERCENT)) {
       return setQuoteError(`L'acconto online va da ${MIN_DEPOSIT_PERCENT} a ${MAX_DEPOSIT_PERCENT}%, senza decimali.`);
     }
-    // Tetto ai pagamenti online: stesso controllo dell'API, detto prima di inviare.
+    // Acconto online troppo basso: stesso controllo dell'API, detto prima di inviare.
     if (offered.some(paymentChoiceIsOnline)) {
-      const { totalMinEurCents, totalMaxEurCents } = quotePriceTotals(parsed.map((item) => ({ priceMinEurCents: item.priceMinEurCents ?? null, priceMaxEurCents: item.priceMaxEurCents ?? null })));
-      const limitProblem = onlineLimitProblem({ paymentOptions: offered, depositPercent, totalMinEurCents, totalMaxEurCents, limitEurCents: onlineLimitEurCents });
-      if (limitProblem) return setQuoteError(limitProblem);
+      const { totalMinEurCents } = quotePriceTotals(parsed.map((item) => ({ priceMinEurCents: item.priceMinEurCents ?? null, priceMaxEurCents: item.priceMaxEurCents ?? null })));
       const lowProblem = onlineDepositTooLowProblem({ paymentOptions: offered, depositPercent, totalMinEurCents });
       if (lowProblem) return setQuoteError(lowProblem);
     }
@@ -652,6 +655,7 @@ export function RequestCard({
         items: parsed,
         estimatedStartDate,
         estimatedEndDate,
+        ...(skippedDays.length > 0 ? { skippedDays } : {}),
         arrivalTime: arrival,
         notes: quoteNotes.trim() || undefined,
         paymentOptions: offered,
@@ -809,6 +813,7 @@ export function RequestCard({
     if (!booking) return;
     await apiClient.completeBooking(token, booking.id, input);
     setShowCompleteModal(false);
+    setInterruptMode(false);
     personalLinkNudgeAfterJob(myProfileId);
     onChanged();
   }
@@ -1034,6 +1039,17 @@ export function RequestCard({
       },
     });
   }
+  // Lavoro su più giorni già cominciato: si può interrompere prima dell'ultimo
+  // giorno, e dal secondo giorno non si annulla più
+  // (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+  const runningDay = booking?.status === "CONFIRMED" ? jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10), booking.skippedDays) : null;
+  const canInterrupt = !!runningDay && !runningDay.isLast;
+  const canCancelJob = booking?.status === "CONFIRMED" && !(runningDay && runningDay.day > 1);
+  const interruptAsked = booking?.status === "CONFIRMED" && !!booking.interruptRequestedAt;
+  const openInterrupt = () => {
+    setInterruptMode(true);
+    setShowCompleteModal(true);
+  };
   if (canComplete) {
     menuActions.push({ icon: "check", text: "Lavoro terminato", onPress: () => setShowCompleteModal(true) });
   } else if (canAskEarlyDone && !earlyDoneAsked) {
@@ -1051,7 +1067,10 @@ export function RequestCard({
     // (richiesta di Luca, docs/changelog/2026-11-20-lavoro-terminato-in-attesa.md).
     menuActions.push({ icon: "clock", text: "Lavoro terminato", hint: "In attesa del cliente", waiting: true, onPress: () => {} });
   }
-  if (booking?.status === "CONFIRMED") {
+  if (canInterrupt) {
+    menuActions.push({ icon: "x", text: "Interrompi il lavoro", onPress: openInterrupt });
+  }
+  if (booking && canCancelJob) {
     menuActions.push({ icon: "x", text: booking.recurring && !booking.recurring.stoppedAt ? "Salta questa volta" : "Annulla il lavoro", tone: "danger", onPress: () => setShowCancelModal(true) });
   }
   // Regola simmetrica (§197): ognuno riapre solo ciò che ha annullato lui.
@@ -1130,7 +1149,7 @@ export function RequestCard({
             {/* Chi ha annullato, quando e perché, al passaggio del mouse o con un tocco
                 (docs/changelog/2026-11-24-chi-ha-annullato-e-quando.md). */}
             <CanceledInfo info={canceledInfo}>
-              <StagePill stage={stage} label={stage === "chiusa" ? closedStageLabel(lead) : undefined} moreInfo={canceledInfo !== null} />
+              <StagePill stage={stage} label={stage === "chiusa" ? closedStageLabel(lead) : stage === "completata" ? professionalStageLabel(stage, booking) : undefined} moreInfo={canceledInfo !== null} />
             </CanceledInfo>
             <ServiceBadge online={isOnline} />
             {/* Quando serve, scelto dal cliente (§344): "Oggi" è già il badge Urgente. */}
@@ -1283,7 +1302,7 @@ export function RequestCard({
                 marginTop="3"
                 title={`Il cliente ha richiesto una modifica ${scheduleChangeOf(proposalChange)}`}
                 beforeLabel="Data originale"
-                beforeText={bookedDateChange && dateChangeBooking ? formatSlotRange(dateChangeBooking.scheduledAt, dateChangeBooking.scheduledEndAt) : formatSlotRange(lead.quote.estimatedStartDate, lead.quote.estimatedEndDate)}
+                beforeText={bookedDateChange && dateChangeBooking ? formatSlotRange(dateChangeBooking.scheduledAt, dateChangeBooking.scheduledEndAt, dateChangeBooking.skippedDays) : formatSlotRange(lead.quote.estimatedStartDate, lead.quote.estimatedEndDate, lead.quote.skippedDays)}
                 afterLabel="Nuova data richiesta"
                 afterText={formatSlotRange(lead.quote.clientProposedDate, lead.quote.clientProposedEndDate)}
                 note={lead.quote.clientProposedNote}
@@ -1306,7 +1325,7 @@ export function RequestCard({
               marginTop="3"
               title="Il cliente ha aggiunto una nota (data e orario invariati)"
               afterLabel="Appuntamento"
-              afterText={formatSlotRange(lead.quote.estimatedStartDate, lead.quote.estimatedEndDate)}
+              afterText={formatSlotRange(lead.quote.estimatedStartDate, lead.quote.estimatedEndDate, lead.quote.skippedDays)}
               note={lead.quote.clientNote}
             />
           ) : null}
@@ -1315,7 +1334,7 @@ export function RequestCard({
               marginTop="3"
               title={myBookedDateChange.extraDay ? "Hai chiesto un giorno in più: in attesa del cliente" : "Hai proposto un'altra data: in attesa del cliente"}
               beforeLabel={myBookedDateChange.extraDay ? "Adesso" : "Appuntamento di adesso"}
-              beforeText={formatSlotRange(dateChangeBooking.scheduledAt, dateChangeBooking.scheduledEndAt)}
+              beforeText={formatSlotRange(dateChangeBooking.scheduledAt, dateChangeBooking.scheduledEndAt, dateChangeBooking.skippedDays)}
               afterLabel={myBookedDateChange.extraDay ? "Con il giorno in più" : "Nuova data proposta"}
               afterText={formatSlotRange(myBookedDateChange.start, myBookedDateChange.end)}
               note={myBookedDateChange.note}
@@ -1414,7 +1433,7 @@ export function RequestCard({
                     ) : null}
                   </YStack>
                   {appointmentInDetails && booking?.scheduledAt ? (
-                    <ClientDetailRow icon="calendar">{formatSlotRange(booking.scheduledAt, booking.scheduledEndAt)}</ClientDetailRow>
+                    <ClientDetailRow icon="calendar">{formatSlotRange(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays)}</ClientDetailRow>
                   ) : null}
                   {isOnline ? (
                     // Online non c'è un indirizzo da nascondere: solo la zona, se il cliente l'ha scritta.
@@ -1859,7 +1878,7 @@ export function RequestCard({
                 {/* Annulla sempre per ultimo (richiesta esplicita dell'utente).
                     Il giorno del lavoro resta solo nel menu ≡, lontano da
                     "Lavoro terminato" (collaudo D-07). */}
-                {booking?.status === "CONFIRMED" && !canComplete ? (
+                {canCancelJob && !canComplete ? (
                   <CardButton compactOnPhone tone="danger" onPress={() => setShowCancelModal(true)}>
                     {booking.recurring && !booking.recurring.stoppedAt ? "Salta questa volta" : "Annulla il lavoro"}
                   </CardButton>
@@ -1870,6 +1889,30 @@ export function RequestCard({
                 "Interrompi" (docs/changelog/2026-11-09-lavori-ricorrenti.md). */}
             {booking?.recurring ? (
               <RecurringVisitsBox side="PROFESSIONAL" visits={seriesVisits} token={token} onChanged={onChanged} onMove={lead.quote ? openMoveVisit : undefined} />
+            ) : null}
+            {interruptAsked && booking ? (
+              <YStack gap="2" padding="3" borderRadius={radiusDoc} backgroundColor={brand.gesso} borderWidth={1} borderColor={brand.filetto} data-testid="interrupt-requested-card">
+                <Text fontSize={16} fontWeight="700" color={brand.grafite}>
+                  Il cliente chiede di interrompere il lavoro
+                </Text>
+                {booking.interruptRequestNote ? (
+                  <Text fontSize={16} color={brand.grafite}>
+                    «{booking.interruptRequestNote}»
+                  </Text>
+                ) : null}
+                <Text fontSize={13} color={brand.grafite70}>
+                  {canInterrupt
+                    ? "Se siete d'accordo, interrompi il lavoro e scrivi quanto vale quello fatto finora. Se serve, prima scrivigli."
+                    : "Oggi è l'ultimo giorno: chiudi con \"Lavoro terminato\" e scrivi quanto vale il lavoro fatto."}
+                </Text>
+                {canInterrupt ? (
+                  <XStack>
+                    <CardButton compactOnPhone fill="#0E7F7A" onPress={openInterrupt}>
+                      Interrompi il lavoro
+                    </CardButton>
+                  </XStack>
+                ) : null}
+              </YStack>
             ) : null}
             {/* Chi deve fare ancora cosa (collaudo A-17). */}
             {booking?.status === "CONFIRMED" && booking.clientConfirmedCompletedAt ? (
@@ -1886,7 +1929,7 @@ export function RequestCard({
               <YStack gap="3" padding="3" borderRadius={radiusDoc} backgroundColor={brand.gesso} borderWidth={1} borderColor={brand.filetto}>
                 <YStack gap={2}>
                   <Text fontSize={16} fontWeight="700" color={brand.grafite}>
-                    Il lavoro è fissato per {formatSlotRange(booking.scheduledAt, booking.scheduledEndAt)}
+                    Il lavoro è fissato per {formatSlotRange(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays)}
                   </Text>
                   <Text fontSize={16} color={brand.grafite70}>
                     Se l&apos;hai già finito, chiediamo al cliente di confermarlo. Appena conferma, lo chiudi con l&apos;importo e la data diventa quella di oggi.
@@ -2185,8 +2228,42 @@ export function RequestCard({
                     </button>
                   )}
                 </div>
+                {weekendInRange ? (
+                  <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: brand.grafite, marginTop: 4, cursor: "pointer" }}>
+                    <input type="checkbox" checked={skipWeekend} onChange={(e) => setSkipWeekend(e.target.checked)} style={{ width: 18, height: 18 }} data-testid="skip-weekend" />
+                    Salta sabato e domenica
+                  </label>
+                ) : null}
+                {workDates.length > 1 ? (
+                  // Giorni di lavoro a scelta: un tocco toglie un giorno, che si aggiunge in fondo.
+                  <YStack gap="1" marginTop="1">
+                    <Text fontSize={12} color={brand.grafite70} id={`work-days-${gr.id}`}>
+                      Giorni di lavoro · tocca un giorno per toglierlo
+                    </Text>
+                    <div className="slot-pills" role="group" aria-labelledby={`work-days-${gr.id}`} data-testid="work-days">
+                      {workDates.map((date, index) => (
+                        <button
+                          key={date}
+                          type="button"
+                          className="slot-pill is-on"
+                          disabled={index === 0}
+                          aria-label={index === 0 ? `${formatAppointmentDate(`${date}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" })}, primo giorno` : `Togli ${formatAppointmentDate(`${date}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" })}`}
+                          onClick={() => setRemovedDays((prev) => [...prev, date])}
+                        >
+                          {formatAppointmentDate(`${date}T12:00:00.000Z`, { weekday: "short", day: "numeric" })}
+                          {index === 0 ? null : <span aria-hidden> ✕</span>}
+                        </button>
+                      ))}
+                    </div>
+                    {removedDays.length > 0 ? (
+                      <button type="button" className="slot-more" style={{ alignSelf: "flex-start" }} onClick={() => setRemovedDays([])}>
+                        Rimetti i giorni tolti
+                      </button>
+                    ) : null}
+                  </YStack>
+                ) : null}
                 {jobDaysPreview ? (
-                  <Text fontSize={12} color={brand.grafite70}>
+                  <Text fontSize={12} color={brand.grafite70} data-testid="job-days-preview">
                     {jobDaysPreview}
                   </Text>
                 ) : null}
@@ -2275,12 +2352,6 @@ export function RequestCard({
                         {depositPreview.text}
                       </Text>
                     ) : null}
-                    {/* Tetto dei pagamenti online detto mentre si scrive, non solo a Invia. */}
-                    {liveLimitProblem ? (
-                      <Text fontSize={14} fontWeight="600" color={brand.ottoneScuro} aria-live="polite">
-                        {liveLimitProblem}
-                      </Text>
-                    ) : null}
                     {/* Al 100% "acconto e saldo diretto" coincide con "tutto online": al cliente si mostra solo quello
                         (docs/changelog/2026-11-13-annullare-data-passata.md). */}
                     {paymentOptions.includes("MIXED") && Number(depositPercentDraft) >= 100 && draftTotals.totalMaxEurCents > 0 && draftTotals.totalMinEurCents >= draftTotals.totalMaxEurCents ? (
@@ -2292,12 +2363,6 @@ export function RequestCard({
                     {paymentOptions.some(paymentChoiceIsOnline) && Number(depositPercentDraft) >= 100 && draftTotals.totalMaxEurCents <= 0 ? (
                       <Text fontSize={13} color={brand.grafite70}>
                         Con una forbice di prezzo il cliente paga subito il minimo e il resto, se serve, a lavoro finito con la stessa carta.
-                      </Text>
-                    ) : null}
-                    {/* Con l'avviso del tetto in vista la riga grigia lo ripeterebbe. */}
-                    {paymentOptions.some(paymentChoiceIsOnline) && limitHint && !liveLimitProblem ? (
-                      <Text fontSize={13} color={brand.grafite70}>
-                        {limitHint}
                       </Text>
                     ) : null}
                   </>
@@ -2417,9 +2482,9 @@ export function RequestCard({
                 </Text>
               ) : null}
               {/* Lavoro su più giorni (§310): la durata resta quella del preventivo. */}
-              {lead.quote && jobDayCount(lead.quote.estimatedStartDate, lead.quote.estimatedEndDate) > 1 ? (
+              {lead.quote && jobDayCount(lead.quote.estimatedStartDate, lead.quote.estimatedEndDate, lead.quote.skippedDays) > 1 ? (
                 <Text fontSize={12} color={brand.grafite70}>
-                  Il lavoro resta di {jobDayCount(lead.quote.estimatedStartDate, lead.quote.estimatedEndDate)} giorni: scegli il primo giorno e l&apos;orario di ogni giorno.
+                  Il lavoro resta di {jobDayCount(lead.quote.estimatedStartDate, lead.quote.estimatedEndDate, lead.quote.skippedDays)} giorni: scegli il primo giorno e l&apos;orario di ogni giorno.
                 </Text>
               ) : null}
               {modeAvailableSlots.length > 0 && !useManualCounterDateTime ? (
@@ -2531,13 +2596,18 @@ export function RequestCard({
         <CompleteJobModal
           quotedItems={booking.items}
           jobName={gr.categoryLabel}
-          jobSummary={completeJobSummary(clientName, gr.categoryLabel, booking.scheduledAt, booking.scheduledEndAt)}
+          jobSummary={completeJobSummary(clientName, gr.categoryLabel, booking.scheduledAt, booking.scheduledEndAt, undefined, booking.skippedDays)}
           paidOnline={booking.payment?.method === "ONLINE" && !booking.payment.balanceDirect}
-          days={{ start: booking.scheduledAt, end: booking.scheduledEndAt }}
+          days={{ start: booking.scheduledAt, end: booking.scheduledEndAt, skipped: booking.skippedDays }}
           onDayDone={async () => {
             await apiClient.markBookingDayDone(token, booking.id);
           }}
-          onClose={() => setShowCompleteModal(false)}
+          interrupt={interruptMode}
+          interruptRequestNote={booking.interruptRequestNote}
+          onClose={() => {
+            setShowCompleteModal(false);
+            setInterruptMode(false);
+          }}
           onComplete={handleComplete}
           uploadPhoto={(file) => apiClient.uploadBookingCompletionPhoto(token, file).then((r) => r.imageUrl)}
         />

@@ -4,6 +4,7 @@ import { formatEurCents } from "./professionals";
 import { csvCell } from "./csv";
 import { TRIAL_DAYS, subscriptionTierInfo, type MySubscription } from "./plans";
 import { BRAND } from "./brand";
+import { ONLINE_RELEASE_DAYS } from "./onlinePayments";
 
 /**
  * Documenti contabili e fiscali (decisioni dell'utente del 26-27/10/2026,
@@ -290,6 +291,8 @@ export type PlatformInvoiceView = PlatformInvoiceSummary & {
   vatRecoverable: boolean | null;
   /** Quanto ha pagato online il cliente nel mese (solo trattenute), per la percentuale. */
   onlinePaidEurCents: number | null;
+  /** Percentuale delle trattenute senza IVA ("7" = 7% + IVA), solo se uguale per tutto il mese (docs/changelog/2026-12-02-documenti-quadratura.md). */
+  feePercent?: number | null;
   /** "Carta Visa che finisce con 4242"; null se non la conosciamo (fatture vecchie, pacchetti). */
   paymentCard?: string | null;
 };
@@ -433,8 +436,31 @@ export function statementOnlineNote(statement: Pick<MonthlyStatement, "totals">)
     statement.totals.refundsEurCents > 0 ? `i rimborsi ai clienti (${eur(statement.totals.refundsEurCents)})` : null,
     statement.totals.disputedEurCents > 0 ? `i pagamenti contestati in banca (${eur(statement.totals.disputedEurCents)}), che contano solo se la banca ti dà ragione` : null,
   ].filter((part): part is string => !!part);
-  return parts.length > 0 ? `"Pagato online" è già senza ${parts.join(" e senza ")}.` : null;
+  const lines = [
+    // Mese col segno meno (prova con persone simulate del 02/12/2026, docs/changelog/2026-12-02-documenti-quadratura.md).
+    statementNetEurCents(statement) < 0
+      ? `"In tutto incassi" è in negativo: questo mese le trattenute e i costi (${eur(statement.totals.feesEurCents)}) sono più di quello che conta come incassato.`
+      : null,
+    parts.length > 0 ? `"Pagato online" è già senza ${parts.join(" e senza ")}.` : null,
+  ].filter((line): line is string => !!line);
+  return lines.length > 0 ? lines.join(" ") : null;
 }
+
+/**
+ * Sotto "Pagato online" nell'estratto, quando il mese ha rimborsi o
+ * contestazioni: quanto è già stato tolto, senza dover leggere la nota in
+ * fondo (decisione di Luca del 09/12/2026, docs/changelog/2026-12-09-pdf-accessibili.md).
+ */
+export function statementOnlineTileNote(statement: Pick<MonthlyStatement, "totals">): string | null {
+  const refunds = Math.max(0, statement.totals.refundsEurCents);
+  const disputed = Math.max(0, statement.totals.disputedEurCents);
+  if (refunds + disputed === 0) return null;
+  const what = refunds > 0 && disputed > 0 ? "rimborsi e contestazioni" : refunds > 0 ? "rimborsi ai clienti" : "pagamenti contestati";
+  return `${formatEurCents(refunds + disputed)} tolti: ${what}`;
+}
+
+/** Sotto "In tutto incassi" nell'estratto: si capiva male se le trattenute erano già tolte (docs/changelog/2026-12-02-documenti-quadratura.md). */
+export const STATEMENT_NET_NOTE = "Online + diretto − trattenute";
 
 /**
  * La riga sulla fattura delle trattenute in fondo all'estratto (collaudo
@@ -483,7 +509,7 @@ export function statementPayoutLines(statement: Pick<MonthlyStatement, "month" |
       : months.length === 1
         ? `Sono i lavori di ${accountingMonthLabel(months[0]!.month)}.`
         : `Vengono dai lavori di ${listWithAnd(months.map((m) => `${accountingMonthLabel(m.month)} (${eur(m.eurCents)})`))}.`;
-    lines.push(`Oggi in attesa: ${eur(statement.blockedEurCents)} pagati online, arrivano sul tuo conto quando i clienti confermano i lavori. ${from}`);
+    lines.push(`Oggi in attesa: ${eur(statement.blockedEurCents)} pagati online, arrivano sul tuo conto quando il cliente conferma che il lavoro è fatto, o da soli ${ONLINE_RELEASE_DAYS} giorni dopo che hai segnato "Lavoro terminato", se non segnala problemi. ${from}`);
   }
   return lines;
 }

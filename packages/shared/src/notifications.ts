@@ -158,8 +158,6 @@ export const NOTIFICATION_TOPIC_INFO: Record<NotificationTopic, NotificationTopi
       "ADMIN_SUBSCRIPTION_WITHDRAWAL",
       // Stato del conto Stripe di un professionista non riletto (docs/changelog/2026-10-28-stripe-prova.md).
       "ADMIN_STRIPE_ACCOUNT_UNREADABLE",
-      // Tetto ai pagamenti online tolto (docs/changelog/2026-10-28-tetto-pagamenti-online.md).
-      "ONLINE_LIMIT_LIFTED",
       // Anno DAC7 già comunicato con importi cambiati dopo l'invio (docs/CHANGELOG.md §247).
       "ADMIN_DAC7_NEEDS_CORRECTION",
       // Comunicazione DAC7 dell'anno prima non ancora inviata, a gennaio (docs/changelog/2026-11-02-admin-protezioni.md).
@@ -205,6 +203,11 @@ export const NOTIFICATION_TOPIC_INFO: Record<NotificationTopic, NotificationTopi
       "PROFESSIONAL_ON_THE_WAY",
       // Al cliente: "si continua domani" in un lavoro su più giorni (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
       "JOB_DAY_DONE",
+      // Lavori su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md):
+      // al cliente il calendario aggiornato dopo il giorno in più (solo email),
+      // al professionista la richiesta del cliente di interrompere.
+      "JOB_DATES_UPDATED",
+      "JOB_INTERRUPT_REQUESTED",
       // Al cliente: ora di arrivo indicata dal professionista dentro una fascia lunga (docs/changelog/2026-11-11-fasce-ampie.md).
       "BOOKING_ARRIVAL_TIME",
       "AGENDA_TOMORROW_SUMMARY",
@@ -488,14 +491,14 @@ export const NOTIFICATION_ITEMS: NotificationItem[] = [
   {
     key: "lavori.promemoria",
     topic: "lavori",
-    types: ["BOOKING_REMINDER", "AGENDA_REMINDER", "AWAY_ENDING", "AWAY_SUGGESTED", "AGENDA_TOMORROW_SUMMARY", "PROFESSIONAL_ON_THE_WAY", "BOOKING_ARRIVAL_TIME", "JOB_DAY_DONE"],
+    types: ["BOOKING_REMINDER", "AGENDA_REMINDER", "AWAY_ENDING", "AWAY_SUGGESTED", "AGENDA_TOMORROW_SUMMARY", "PROFESSIONAL_ON_THE_WAY", "BOOKING_ARRIVAL_TIME", "JOB_DAY_DONE", "JOB_DATES_UPDATED"],
     professional: { label: "Promemoria e agenda", description: "Il giorno prima, il riepilogo della sera, l'agenda senza orari liberi, la pausa." },
     client: { label: "Promemoria", description: "Il giorno prima, l'ora di arrivo, quando il professionista sta arrivando e quando si continua il giorno dopo." },
   },
   {
     key: "lavori.chiusura",
     topic: "lavori",
-    types: ["JOB_COMPLETED", "JOB_CONFIRM_REMINDER", "JOB_EARLY_DONE_ASKED", "JOB_AUTO_CONFIRMED", "JOB_CLOSE_REMINDER", "JOB_CLOSE_EXPIRED", "JOB_TO_CLOSE", "REVIEW_REMINDER"],
+    types: ["JOB_COMPLETED", "JOB_CONFIRM_REMINDER", "JOB_EARLY_DONE_ASKED", "JOB_AUTO_CONFIRMED", "JOB_CLOSE_REMINDER", "JOB_CLOSE_EXPIRED", "JOB_TO_CLOSE", "REVIEW_REMINDER", "JOB_INTERRUPT_REQUESTED"],
     professional: { label: "Lavoro terminato", description: "La conferma del cliente e la chiusura del lavoro." },
     client: { label: "Lavoro terminato", description: "Quando il professionista lo segna come finito." },
   },
@@ -517,7 +520,6 @@ export const NOTIFICATION_ITEMS: NotificationItem[] = [
       "JOB_REFUND_COMPLETED",
       "JOB_REFUND_WAITING_FUNDS",
       "JOB_REFUND_REJECTED",
-      "ONLINE_LIMIT_LIFTED",
     ],
     professional: { label: "Pagamenti online", description: "Acconti e saldi pagati, bonifici, rimborsi." },
     client: { label: "Pagamenti online", description: "Saldo da pagare e rimborsi." },
@@ -755,7 +757,6 @@ export const NOTIFICATION_DIGEST_TYPES: ReadonlySet<string> = new Set([
   "JOB_AUTO_CONFIRMED",
   "REVIEW_REMINDER",
   "JOB_DOCUMENT_READY",
-  "ONLINE_LIMIT_LIFTED",
   "REQUEST_MATCHED_LATER",
   "REQUEST_FORWARDED",
   "SUBSCRIPTION_RENEWED",

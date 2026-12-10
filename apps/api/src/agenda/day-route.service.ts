@@ -114,6 +114,7 @@ export class DayRouteService {
           id: true,
           scheduledAt: true,
           scheduledEndAt: true,
+          skippedDays: true,
           arrivalTime: true,
           street: true,
           houseNumber: true,
@@ -139,17 +140,18 @@ export class DayRouteService {
           key: `booking-${b.id}`,
           start: b.scheduledAt,
           end: b.scheduledEndAt,
+          skipped: b.skippedDays,
           title: name || "Cliente",
           address: street ?? b.quote?.guidedRequest?.address ?? null,
           city: b.city ?? b.quote?.guidedRequest?.city ?? null,
           arrivalTime: b.arrivalTime,
         };
       }),
-      ...externalJobs.map((j) => ({ key: `external-${j.id}`, start: j.scheduledAt, end: j.scheduledEndAt, title: j.clientName, address: j.address, city: comuneInAddress(j.address) ?? profile.city, arrivalTime: null as string | null })),
+      ...externalJobs.map((j) => ({ key: `external-${j.id}`, start: j.scheduledAt, end: j.scheduledEndAt, skipped: [] as string[], title: j.clientName, address: j.address, city: comuneInAddress(j.address) ?? profile.city, arrivalTime: null as string | null })),
     ]
       // Un lavoro su più giorni entra nel giro di ogni suo giorno, con l'orario di quel giorno (§310).
       .flatMap((candidate) => {
-        const occurrence = jobOccurrenceOn(candidate.start, candidate.end, date);
+        const occurrence = jobOccurrenceOn(candidate.start, candidate.end, date, candidate.skipped);
         return occurrence ? [{ ...candidate, start: occurrence.start, end: occurrence.end }] : [];
       })
       // A parità di orario e di distanza, in ordine di nome come in agenda.

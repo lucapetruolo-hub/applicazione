@@ -15,7 +15,6 @@ import {
   SEARCH_DEMAND_ALERT_DAYS,
   SITE_ADVICE_LEVEL_LABEL,
   type SiteAdviceLevel,
-  ONLINE_LIMIT_FREE_JOBS,
   asScheduleChange,
   formatClockDeadline,
   formatItalianUntil,
@@ -39,6 +38,11 @@ import {
   requestSlotText,
   type RequestEditPart,
   type RequestSlot,
+  CLIENT_TO_DO_WORDS,
+  formatAppointmentDate,
+  clientToDoPath,
+  type ClientToDoAction,
+  type ClientToDoKind,
 } from "@professionisti/shared";
 import { EMAIL_BRAND, frontendUrl } from "../email-brand";
 import type { EmailContent, EmailDetail } from "../email-layout";
@@ -95,6 +99,17 @@ function noteChange(payload: Payload, previousLabel = "Nota di prima", newLabel 
 function unchangedSlot(payload: Payload): { label: string; value: string }[] {
   const slot = slotText(payload.to);
   return slot ? [{ label: "Appuntamento (invariato)", value: slot }] : [];
+}
+
+/**
+ * Pulsante di un promemoria al cliente: stessa parola e stesso indirizzo della
+ * voce di "Tocca a te", che apre la scheda con la finestra giusta
+ * (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
+ */
+function toDoLink(payload: Payload, kind: ClientToDoKind, action: ClientToDoAction, label: string, problem = false): { label: string; url: string } {
+  const guidedRequestId = str(payload.guidedRequestId);
+  if (!guidedRequestId) return { label, url: `${frontendUrl()}/le-mie-richieste` };
+  return { label, url: `${frontendUrl()}${clientToDoPath({ guidedRequestId, bookingId: str(payload.bookingId), professionalProfileId: null, action }, problem, kind)}` };
 }
 
 function str(value: unknown): string | null {
@@ -691,17 +706,20 @@ const BUILDERS: Record<string, Builder> = {
     // (docs/changelog/2026-10-28-promemoria-whatsapp.md).
     // "Serve un giorno in più" dall'ultimo giorno del lavoro (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
     if (payload.booked === true && payload.extraDay === true) {
+      // Più giorni in una volta (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+      const n = typeof payload.extraDays === "number" && payload.extraDays > 1 ? payload.extraDays : 1;
+      const more = n === 1 ? "un giorno in più" : `${n} giorni in più`;
       return {
         kind: "notification",
         tone: "urgent",
-        subject: `${pro(ctx)} chiede un giorno in più`,
+        subject: `${pro(ctx)} chiede ${more}`,
         greeting: ctx.name,
-        title: "Serve un giorno in più",
+        title: n === 1 ? "Serve un giorno in più" : `Servono ${n} giorni in più`,
         paragraphs: [
-          `**${pro(ctx)}** ha bisogno di un giorno in più per finire **${job(ctx)}**, con lo stesso orario.`,
-          "Se lo accetti il lavoro finisce un giorno dopo. Se lo rifiuti resta com'è: potete parlarne in chat.",
+          `**${pro(ctx)}** ha bisogno di ${more} per finire **${job(ctx)}**, con lo stesso orario.`,
+          `Se ${n === 1 ? "lo accetti" : "li accetti"} il lavoro finisce più tardi. Se ${n === 1 ? "lo rifiuti" : "li rifiuti"} resta com'è: potete parlarne in chat.`,
         ],
-        details: changeDetails(ctx, payload, "Adesso", "Con il giorno in più", true),
+        details: changeDetails(ctx, payload, "Adesso", n === 1 ? "Con il giorno in più" : "Con i giorni in più", true),
         cta: clientRequests(),
       };
     }
@@ -712,7 +730,8 @@ const BUILDERS: Record<string, Builder> = {
         tone: "urgent",
         subject: reminder ? `${pro(ctx)} aspetta la tua risposta sulla nuova data` : `${pro(ctx)} propone un'altra data per l'appuntamento`,
         greeting: ctx.name,
-        title: reminder ? `${pro(ctx)} aspetta la tua risposta` : "Nuova data proposta",
+        // Stessa etichetta della voce di "Tocca a te" (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
+        title: "Nuova data proposta",
         paragraphs: [
           reminder
             ? `**${pro(ctx)}** ti ha proposto un'altra data per l'appuntamento per **${job(ctx)}** e aspetta ancora la tua risposta.`
@@ -726,7 +745,7 @@ const BUILDERS: Record<string, Builder> = {
           ...(payload.fromProfessional === true ? ["Se nessuna data ti va bene, finché non rispondi puoi annullare il lavoro senza perdere l'acconto."] : []),
         ],
         details: changeDetails(ctx, payload, "Appuntamento di adesso", "Nuova proposta", true),
-        cta: clientRequests(),
+        cta: toDoLink(payload, "DATE_CHANGE", "open", CLIENT_TO_DO_WORDS.answer),
       };
     }
     // Stessa data e stesso orario: il professionista ha solo aggiunto una
@@ -868,10 +887,35 @@ const BUILDERS: Record<string, Builder> = {
   JOB_COMPLETED: (payload, ctx) => {
     // Importo diverso dal preventivo: il motivo scritto dal professionista (docs/CHANGELOG.md §228).
     const reason = str(payload.changeReason);
+    // Solo pagato online: la stessa data della riga di "Com'è andata?" (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
+    const refundAt = str(payload.refundDeadline);
+    const refundDay = refundAt ? formatAppointmentDate(new Date(refundAt), { weekday: "long", day: "numeric", month: "long" }) : null;
+    const interrupted = payload.interrupted === true;
     const details = [
-      ...(typeof payload.finalAmountEurCents === "number" ? [{ label: "Importo finale", value: formatEur(payload.finalAmountEurCents) }] : []),
-      ...(reason ? [{ label: "Diverso dal preventivo perché", value: reason }] : []),
+      ...(typeof payload.finalAmountEurCents === "number" ? [{ label: interrupted ? "Importo del lavoro fatto" : "Importo finale", value: formatEur(payload.finalAmountEurCents) }] : []),
+      ...(reason ? [{ label: interrupted ? "Motivo" : "Diverso dal preventivo perché", value: reason }] : []),
     ];
+    // Lavoro su più giorni interrotto a metà (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+    if (interrupted) {
+      return {
+        kind: "notification",
+        subject: `${pro(ctx)} ha interrotto il lavoro`,
+        greeting: ctx.name,
+        title: "Lavoro interrotto",
+        paragraphs: [
+          `**${pro(ctx)}** ha interrotto il lavoro per **${job(ctx)}** e ha scritto quanto vale il lavoro fatto finora.`,
+          ...(str(payload.freedDays) ? [`Non servono più ${str(payload.freedDays)}: il calendario è aggiornato.`] : []),
+          "Controlla l'importo nella richiesta. Se non sei d'accordo, segnalalo da lì.",
+        ],
+        details,
+        cta: { label: "Apri la richiesta", url: clientJobUrl(payload) },
+        after: [
+          refundDay
+            ? `Se qualcosa non è andato bene, puoi chiedere un rimborso fino a **${refundDay}**: tocca "${CLIENT_TO_DO_WORDS.problem}" nella richiesta.`
+            : `Se qualcosa non è andato bene, puoi segnalarlo dalla richiesta entro ${BAD_WORK_REPORT_DAYS} giorni.`,
+        ],
+      };
+    }
     return {
       kind: "notification",
       subject: `${pro(ctx)} ha terminato il lavoro: com'è andata?`,
@@ -885,7 +929,11 @@ const BUILDERS: Record<string, Builder> = {
       ],
       details: details.length > 0 ? details : undefined,
       cta: { label: "Lascia una recensione", url: `${frontendUrl()}/le-mie-richieste` },
-      after: [`Se qualcosa non è andato bene, puoi segnalarlo dalla richiesta entro ${BAD_WORK_REPORT_DAYS} giorni.`],
+      after: [
+        refundDay
+          ? `Se qualcosa non è andato bene, puoi chiedere un rimborso fino a **${refundDay}**: tocca "${CLIENT_TO_DO_WORDS.problem}" nella richiesta.`
+          : `Se qualcosa non è andato bene, puoi segnalarlo dalla richiesta entro ${BAD_WORK_REPORT_DAYS} giorni.`,
+      ],
     };
   },
   BOOKING_CANCELED_BY_PROFESSIONAL: (payload, ctx) => {
@@ -1429,20 +1477,6 @@ const BUILDERS: Record<string, Builder> = {
     details: typeof payload.amountEurCents === "number" ? [{ label: "Bonifico", value: formatEur(payload.amountEurCents) }] : undefined,
     cta: proRequests("Apri il lavoro"),
   }),
-  // Tetto ai pagamenti online tolto (docs/changelog/2026-10-28-tetto-pagamenti-online.md).
-  ONLINE_LIMIT_LIFTED: (payload, ctx) => ({
-    kind: "notification",
-    subject: "Ora puoi chiedere online qualsiasi importo",
-    greeting: ctx.name,
-    title: "Limite tolto",
-    paragraphs: [
-      payload.byAdmin === true
-        ? "Abbiamo tolto il limite ai tuoi pagamenti online."
-        : `Hai ${ONLINE_LIMIT_FREE_JOBS} lavori pagati online senza contestazioni: il limite ai pagamenti online non c'è più.`,
-      "Da oggi nei preventivi puoi chiedere online qualsiasi importo, acconto e saldo.",
-    ],
-    cta: proRequests("Apri le richieste"),
-  }),
   JOB_PAYOUT_FAILED: (payload, ctx) => ({
     kind: "notification",
     tone: "urgent",
@@ -1468,17 +1502,21 @@ const BUILDERS: Record<string, Builder> = {
     cta: { label: "Attiva i pagamenti", url: `${frontendUrl()}/dashboard/fiscale/pagamenti` },
   }),
   // Solo una parte ha chiuso il lavoro (docs/CHANGELOG.md §190).
-  JOB_CONFIRM_REMINDER: (payload, ctx) => ({
-    kind: "notification",
-    subject: `Confermi che il lavoro con ${pro(ctx)} è terminato?`,
-    greeting: ctx.name,
-    title: "Il lavoro è terminato?",
-    paragraphs: [
-      `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**.`,
-      `Confermalo e lascia una recensione, oppure segnala un problema${str(payload.deadline) ? ` **entro ${formatDeadline(str(payload.deadline))}**` : ""}. Dopo quella data il lavoro sarà considerato terminato e non potrai più segnalare problemi.`,
-    ],
-    cta: { label: "Apri il lavoro", url: `${frontendUrl()}/le-mie-richieste` },
-  }),
+  JOB_CONFIRM_REMINDER: (payload, ctx) => {
+    const deadline = str(payload.deadline);
+    return {
+      kind: "notification",
+      subject: `${CLIENT_TO_DO_WORDS.question} Conferma il lavoro con ${pro(ctx)}`,
+      greeting: ctx.name,
+      title: CLIENT_TO_DO_WORDS.question,
+      paragraphs: [
+        `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**.`,
+        `Se è tutto a posto tocca **${CLIENT_TO_DO_WORDS.allGood}**, se qualcosa non va tocca **${CLIENT_TO_DO_WORDS.problem}**${deadline ? ` **entro ${formatDeadline(deadline)}**` : ""}. Dopo quella data il lavoro sarà considerato terminato e non potrai più segnalare problemi.`,
+      ],
+      cta: toDoLink(payload, "CONFIRM_DONE", "complete", CLIENT_TO_DO_WORDS.allGood),
+      secondaryLink: toDoLink(payload, "CONFIRM_DONE", "complete", CLIENT_TO_DO_WORDS.problem, true),
+    };
+  },
   // Proposta di un'altra data ancora senza risposta a poche ore
   // dall'appuntamento: a tutti e due, vale l'orario di adesso
   // (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
@@ -1515,7 +1553,7 @@ const BUILDERS: Record<string, Builder> = {
       title: toAnswer ? "Manca poco all'appuntamento" : "Vale l'appuntamento di adesso",
       paragraphs,
       details: changeDetails(ctx, payload, "Appuntamento di adesso", "Data proposta", forClient),
-      cta: forClient ? clientRequests() : proRequests(),
+      cta: forClient ? (toAnswer ? toDoLink(payload, "DATE_CHANGE", "open", CLIENT_TO_DO_WORDS.answer) : clientRequests()) : proRequests(),
     };
   },
   // "Lavoro terminato" del professionista prima del giorno fissato
@@ -1527,9 +1565,9 @@ const BUILDERS: Record<string, Builder> = {
     title: "Il lavoro è già finito?",
     paragraphs: [
       `**${pro(ctx)}** dice di aver già finito il lavoro per **${job(ctx)}**${str(payload.scheduledAt) ? `, fissato per ${new Date(str(payload.scheduledAt) ?? "").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}` : ""}.`,
-      "Se è così, confermalo: poi il professionista scrive l'importo finale e puoi lasciare una recensione. Se non è ancora finito, non fare niente: l'appuntamento resta com'è.",
+      `Se è così, tocca **${CLIENT_TO_DO_WORDS.earlyDone}**: poi il professionista scrive l'importo finale e puoi lasciare una recensione. Se non è ancora finito, non fare niente: l'appuntamento resta com'è.`,
     ],
-    cta: { label: "Apri il lavoro", url: `${frontendUrl()}/le-mie-richieste` },
+    cta: toDoLink(payload, "EARLY_DONE", "complete", CLIENT_TO_DO_WORDS.earlyDone),
   }),
   JOB_AUTO_CONFIRMED: (_payload, ctx) => ({
     kind: "notification",
@@ -1545,16 +1583,16 @@ const BUILDERS: Record<string, Builder> = {
   // Un solo promemoria, uguale per tutti, a chi ha confermato il lavoro senza
   // recensire (docs/changelog/2026-11-09-passaparola.md): mai premi, mai
   // "lascia 5 stelle" (regole di Google e Trustpilot, skill referrals).
-  REVIEW_REMINDER: (_payload, ctx) => ({
+  REVIEW_REMINDER: (payload, ctx) => ({
     kind: "notification",
     subject: ctx.businessName ? `Com'è andata con ${ctx.businessName}?` : "Com'è andato il lavoro?",
     greeting: ctx.name,
-    title: "Com'è andata?",
+    title: CLIENT_TO_DO_WORDS.question,
     paragraphs: [
       `Qualche giorno fa hai confermato il lavoro per **${job(ctx)}** con **${pro(ctx)}**.`,
       "Se vuoi, racconta com'è andata: bastano un voto e due righe, positive o negative. Aiuta gli altri clienti a scegliere. Non te lo chiederemo di nuovo.",
     ],
-    cta: { label: "Lascia una recensione", url: `${frontendUrl()}/le-mie-richieste` },
+    cta: toDoLink(payload, "REVIEW", "review", CLIENT_TO_DO_WORDS.review),
   }),
   JOB_CLOSE_REMINDER: (payload, ctx) => ({
     kind: "notification",
@@ -1817,7 +1855,7 @@ const BUILDERS: Record<string, Builder> = {
       `Stato della contestazione: ${DISPUTE_STATUS_LABEL[str(payload.status) ?? ""] ?? "aperta"}. Se serve una risposta, rileggi e manda le prove da Admin → Pagamenti prima della scadenza.`,
       payload.alreadyReleased
         ? "I soldi erano già passati al professionista: quello che non si riprende dal suo conto si trattiene dai suoi prossimi pagamenti."
-        : "Se riguarda un lavoro, la cifra si riprende subito dai soldi bloccati del professionista e l'accredito resta sospeso finché la banca non decide.",
+        : "Se riguarda un lavoro, la cifra si riprende subito dai soldi bloccati del professionista e l'accredito resta sospeso finché la banca non decide.", // glossario: ok (email solo agli admin)
     ],
     cta: { label: "Apri l'area admin", url: `${frontendUrl()}/admin/pagamenti` },
   }),
@@ -1841,7 +1879,7 @@ const BUILDERS: Record<string, Builder> = {
     kind: "notification",
     tone: "urgent",
     subject: "Pagamento online bloccato da quasi 90 giorni",
-    title: "Pagamento bloccato da troppo tempo",
+    title: "Pagamento bloccato da troppo tempo", // glossario: ok (email solo agli admin)
     paragraphs: [
       `Un pagamento online è bloccato da ${typeof payload.days === "number" ? payload.days : ONLINE_LONG_HOLD_ALERT_DAYS} giorni. Dopo ${ONLINE_MAX_HOLD_DAYS} giorni Stripe lo manda comunque in banca al professionista.`,
       "Decidi prima se sbloccarlo o rimborsare il cliente.",
@@ -2625,6 +2663,40 @@ const BUILDERS: Record<string, Builder> = {
       after: ["Se serve, scrivigli in chat dalla richiesta."],
     };
   },
+  // Lavori su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md):
+  // calendario aggiornato a chi ha accettato la data nuova, solo email.
+  JOB_DATES_UPDATED: (payload, ctx) => {
+    const client = payload.audience === "CLIENT";
+    return {
+      kind: "notification",
+      subject: payload.extraDay === true ? "Il lavoro ha un giorno in più" : "L'appuntamento è spostato",
+      greeting: ctx.name,
+      title: "Calendario aggiornato",
+      paragraphs: [
+        payload.extraDay === true
+          ? `Hai accettato il giorno in più per **${job(ctx)}**: ecco il calendario con la fine nuova, stesso orario.`
+          : `Hai accettato la data nuova per **${job(ctx)}**: ecco il calendario aggiornato.`,
+      ],
+      details: changeDetails(ctx, payload, "Prima", "Adesso", client),
+      cta: client ? { label: "Apri la richiesta", url: clientJobUrl(payload) } : proRequests("Apri la richiesta"),
+    };
+  },
+  // Il cliente chiede di interrompere un lavoro su più giorni.
+  JOB_INTERRUPT_REQUESTED: (payload, ctx) => ({
+    kind: "notification",
+    tone: "urgent",
+    subject: payload.reminder === true ? "Promemoria: il cliente aspetta una risposta" : "Il cliente chiede di interrompere il lavoro",
+    greeting: ctx.name,
+    title: payload.reminder === true ? "Il cliente aspetta da ieri" : "Il cliente chiede di fermarsi",
+    paragraphs: [
+      payload.reminder === true
+        ? `Ieri il cliente ha chiesto di interrompere il lavoro per **${job(ctx)}** e aspetta ancora una risposta.`
+        : `Il cliente chiede di interrompere il lavoro per **${job(ctx)}**.`,
+      "Se siete d'accordo, apri l'appuntamento in Agenda e premi **Interrompi il lavoro**: scrivi quanto vale il lavoro fatto finora e il motivo. Se serve, prima scrivigli in chat.",
+    ],
+    details: str(payload.note) ? [{ label: "Il cliente scrive", value: str(payload.note)!, long: true }] : undefined,
+    cta: { label: "Apri l'agenda", url: `${frontendUrl()}/dashboard/agenda` },
+  }),
   PROFESSIONAL_ON_THE_WAY: (_payload, ctx) => ({
     kind: "notification",
     subject: `${pro(ctx)} sta arrivando`,

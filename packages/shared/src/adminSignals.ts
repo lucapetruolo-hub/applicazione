@@ -100,39 +100,160 @@ export function isDisposableEmail(email: string | null | undefined): boolean {
 }
 
 /** Cosa c'è di contatto in un messaggio, per dirlo a chi scrive. */
-export type ChatContactKind = "WHATSAPP" | "LINK" | "EMAIL" | "PHONE";
+export type ChatContactKind = "WHATSAPP" | "SOCIAL" | "LINK" | "EMAIL" | "PHONE";
+
+/** App e social per scriversi fuori dal sito (revisione di sicurezza del 02/12/2026). */
+const MESSAGING_APPS: readonly { word: string; kind: ChatContactKind }[] = [
+  { word: "whatsapp", kind: "WHATSAPP" },
+  { word: "whatsap", kind: "WHATSAPP" },
+  { word: "watsapp", kind: "WHATSAPP" },
+  { word: "wathsapp", kind: "WHATSAPP" },
+  { word: "whatapp", kind: "WHATSAPP" },
+  { word: "telegram", kind: "SOCIAL" },
+  { word: "instagram", kind: "SOCIAL" },
+  { word: "facebook", kind: "SOCIAL" },
+  { word: "tiktok", kind: "SOCIAL" },
+];
+const SOCIAL_WORDS = new Set(["insta", "ig:", "fb:"]);
+const SOCIAL_PREFIXES = ["t.me/", "wa.me/", "m.me/", "fb.me/", "instagram.com/", "facebook.com/"];
+const EMAIL_AT_WORDS = new Set(["chiocciola", "(at)", "[at]", "at"]);
+const EMAIL_DOT_WORDS = new Set(["punto", "dot", "(dot)", "[dot]"]);
+const EMAIL_PROVIDERS = ["gmail", "hotmail", "libero", "yahoo", "outlook", "icloud", "virgilio", "alice", "tiscali", "live", "pec"];
 
 /**
- * Telefono, email o link in un messaggio, o l'invito a scriversi su WhatsApp.
- * Un numero conta da 9 cifre in su, separate al massimo da uno spazio o un
- * trattino: date ("12.11.2026 10.30") e prezzi non contano. Usato dai segnali
- * dell'admin (il testo non si salva) e per bloccare l'invio in chat prima
- * dell'accettazione (decisione di Luca del 02/11/2026, §5 punto 9 di CLAUDE.md).
+ * Il testo come lo leggerebbe una persona: cifre larghe e cifre emoji
+ * ("３", "3️⃣") diventano cifre normali, e una "l"/"I" o una "o"/"O"
+ * attaccata a una cifra conta come 1 o 0 ("333 l234567").
+ */
+function normalizeForContacts(text: string): string {
+  const plain = text.normalize("NFKC").replace(/[\uFE0F\u20E3]/g, "");
+  let out = "";
+  for (let i = 0; i < plain.length; i += 1) {
+    const char = plain[i]!;
+    const nearDigit = isDigit(plain[i - 1]) || isDigit(plain[i + 1]);
+    if (nearDigit && (char === "l" || char === "I" || char === "|")) out += "1";
+    else if (nearDigit && (char === "o" || char === "O")) out += "0";
+    else out += char;
+  }
+  return out;
+}
+
+function isDigit(char: string | undefined): boolean {
+  return char !== undefined && char >= "0" && char <= "9";
+}
+
+/**
+ * Telefono, email, link o social in un messaggio, o l'invito a scriversi su
+ * WhatsApp. Un numero conta da 9 cifre in su, separate al massimo da uno
+ * spazio o un trattino: date ("12.11.2026 10.30") e prezzi non contano. Con
+ * punti, barre, virgole o parentesi conta solo se ha la forma di un telefono
+ * italiano (cellulare 3xx di 10 cifre, fisso 0x di 9-11). Usato dai segnali
+ * dell'admin (il testo non si salva), per bloccare l'invio in chat e nelle
+ * note prima dell'accettazione (decisione di Luca del 02/11/2026, §5 punto 9
+ * di CLAUDE.md) e nei testi del profilo e della richiesta (revisione del
+ * 02/12/2026, docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
  */
 export function chatContactKind(text: string): ChatContactKind | null {
   // Parola per parola e cifra per cifra, senza espressioni regolari che su un testo lungo diventano lente.
-  const lower = text.toLowerCase();
-  if (lower.includes("whatsapp") || lower.includes("whats app")) return "WHATSAPP";
-  for (const word of lower.split(/\s+/)) {
+  const normalized = normalizeForContacts(text);
+  const lower = normalized.toLowerCase();
+  if (lower.includes("whats app")) return "WHATSAPP";
+  // "w h a t s a p p": anche con le lettere staccate.
+  let squashed = "";
+  for (const char of lower) if (char >= "a" && char <= "z") squashed += char;
+  for (const { word, kind } of MESSAGING_APPS) if (squashed.includes(word)) return kind;
+  const words = lower.split(/\s+/);
+  let atWord = false;
+  let dotWord = false;
+  let provider = false;
+  for (const word of words) {
     if (word.startsWith("http://") || word.startsWith("https://") || word.startsWith("www.")) return "LINK";
+    if (SOCIAL_PREFIXES.some((prefix) => word.includes(prefix))) return word.includes("wa.me/") ? "WHATSAPP" : "SOCIAL";
+    if (SOCIAL_WORDS.has(word)) return "SOCIAL";
     const at = word.indexOf("@");
     if (at > 0 && word.indexOf(".", at + 2) > at + 1) return "EMAIL";
+    const bare = trimPunctuation(word);
+    if (EMAIL_AT_WORDS.has(bare)) atWord = true;
+    if (EMAIL_DOT_WORDS.has(bare)) dotWord = true;
+    if (EMAIL_PROVIDERS.includes(bare)) provider = true;
   }
-  let digits = 0;
+  // L'email detta a parole: "mario punto rossi chiocciola gmail punto com".
+  if (atWord && (dotWord || provider)) return "EMAIL";
+  let run = "";
+  let separated = false;
   let separators = 0;
-  for (const char of text) {
+  for (const char of normalized) {
     if (char >= "0" && char <= "9") {
-      digits += 1;
+      // Spazio o trattino fra due cifre: il numero è spezzato.
+      if (separators > 0 && run.length > 0) separated = true;
+      run += char;
       separators = 0;
-      if (digits >= 9) return "PHONE";
-    } else if ((char === " " || char === "-" || (char === "+" && digits === 0)) && separators === 0) {
-      separators += char === "+" ? 0 : 1;
+    } else if ((char === " " || char === "-" || (char === "+" && run.length === 0)) && separators === 0) {
+      if (char !== "+") separators += 1;
     } else {
-      digits = 0;
+      if (looksLikePhoneRun(run, separated)) return "PHONE";
+      run = "";
+      separated = false;
       separators = 0;
     }
   }
+  if (looksLikePhoneRun(run, separated)) return "PHONE";
+  if (phoneShapedRun(withoutDatesAndTimes(normalized))) return "PHONE";
   return spelledDigits(lower) >= 9 ? "PHONE" : null;
+}
+
+/**
+ * Da 9 cifre in su è un telefono, ma un numero tutto attaccato di 13 cifre o
+ * più che non inizia come un telefono italiano (3, 0, 39) è una matricola, un
+ * codice d'ordine o di errore: passa (Luca, 09/12/2026,
+ * docs/changelog/2026-12-09-numeri-lunghi.md). Con spazi o trattini in mezzo
+ * resta un telefono, perché "333 1234567 000" nasconderebbe un cellulare.
+ */
+function looksLikePhoneRun(run: string, separated: boolean): boolean {
+  if (run.length < 9) return false;
+  if (run.length <= 12 || separated) return true;
+  return run.startsWith("3") || run.startsWith("0");
+}
+
+const NUMBER_SEPARATORS = new Set([" ", "-", ".", "/", "_", ",", "(", ")", "+", "\u2013"]);
+
+/**
+ * Un telefono italiano scritto con punti, barre, virgole o parentesi
+ * ("333.123.45.67", "333/1234567", "(06) 1234 5678"): cifre separate da al
+ * massimo 3 segni, che iniziano con 3 (cellulare, 10 cifre) o con 0 (fisso,
+ * 9-11 cifre), con +39 davanti o senza. Le date e gli orari sono già tolti.
+ */
+function phoneShapedRun(text: string): boolean {
+  let run = "";
+  let gap = 0;
+  const check = () => {
+    const number = run.startsWith("0039") ? run.slice(4) : run.startsWith("39") && run.length > 11 ? run.slice(2) : run;
+    if (number.startsWith("3") && number.length === 10) return true;
+    return number.startsWith("0") && number.length >= 9 && number.length <= 11;
+  };
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i]!;
+    // Una virgola attaccata alla cifra dopo è un decimale ("0,50"), non un separatore.
+    const decimalComma = char === "," && isDigit(text[i + 1]);
+    if (char >= "0" && char <= "9") {
+      run += char;
+      gap = 0;
+    } else if (NUMBER_SEPARATORS.has(char) && !decimalComma && run.length > 0 && gap < 3) {
+      gap += 1;
+    } else {
+      if (check()) return true;
+      run = "";
+      gap = 0;
+    }
+  }
+  return check();
+}
+
+/** Toglie date ("30.11.2026", "2/12") e orari ("10.30", "9:15"), che non sono telefoni. */
+function withoutDatesAndTimes(text: string): string {
+  return text
+    .replace(/\b(?:0?[1-9]|[12]\d|3[01])[./-](?:0?[1-9]|1[0-2])(?:[./-](?:\d{4}|\d{2}))?\b/g, " ; ")
+    .replace(/\b(?:[01]?\d|2[0-3])[.:][0-5]\d\b/g, " ; ");
 }
 
 const DIGIT_WORDS = new Set(["zero", "uno", "una", "due", "tre", "quattro", "cinque", "sei", "sette", "otto", "nove"]);
@@ -170,7 +291,12 @@ function trimPunctuation(word: string): string {
 function spelledDigits(lower: string): number {
   // Si divide solo su spazi, virgole e trattini: "12.11.2026" resta una parola sola e non conta,
   // e una fila di sole cifre la controlla già chatContactKind (date e prezzi esclusi).
-  const words = lower.normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[\s,;:\-–]+/);
+  // "tre3tre": le cifre attaccate alle lettere contano come parole a sé.
+  const words = lower
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/(\d)(?=[a-z])|([a-z])(?=\d)/g, "$1$2 ")
+    .split(/[\s,;:\-–]+/);
   let run = 0;
   let spelled = false;
   let longest = 0;
@@ -196,6 +322,7 @@ export function messageHasContacts(text: string): boolean {
 
 const CHAT_CONTACT_WHAT: Record<ChatContactKind, string> = {
   WHATSAPP: "il riferimento a WhatsApp",
+  SOCIAL: "il riferimento al social o all'app per scriversi",
   LINK: "il link",
   EMAIL: "l'indirizzo email",
   PHONE: "il numero di telefono",
@@ -206,6 +333,28 @@ export function chatContactBlockedMessage(kind: ChatContactKind, canceled = fals
   // Lavoro annullato: i contatti non valgono più (docs/changelog/2026-11-24-annullato-senza-contatti.md).
   if (canceled) return `Il lavoro è stato annullato e i contatti non si scambiano più: togli ${CHAT_CONTACT_WHAT[kind]} per inviare il messaggio.`;
   return `I contatti si scambiano dopo l'accettazione del preventivo: togli ${CHAT_CONTACT_WHAT[kind]} per inviare il messaggio.`;
+}
+
+/**
+ * Contatti nei testi che vedono gli altri prima di un preventivo accettato:
+ * profilo del professionista (nome dell'attività, descrizione, prestazioni,
+ * certificazioni) e descrizione della richiesta del cliente, che arriva a
+ * tutti i professionisti della zona (revisione di sicurezza del 02/12/2026,
+ * decisione di Luca del 09/12, docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
+ * Restituisce la frase da mostrare, o null.
+ */
+export function profileTextContactMessage(fields: readonly { label: string; value: string | null | undefined }[]): string | null {
+  for (const field of fields) {
+    const kind = field.value ? chatContactKind(field.value) : null;
+    if (kind) return `I contatti si scambiano dopo l'accettazione del preventivo: togli ${CHAT_CONTACT_WHAT[kind]} da "${field.label}".`;
+  }
+  return null;
+}
+
+export function requestTextContactMessage(description: string | null | undefined): string | null {
+  const kind = description ? chatContactKind(description) : null;
+  if (!kind) return null;
+  return `Togli ${CHAT_CONTACT_WHAT[kind]} dalla descrizione: i tuoi contatti li vede solo il professionista che scegli, dopo che accetti il suo preventivo.`;
 }
 
 /** Nota dell'annullamento con un contatto: dopo l'annullamento i contatti non passano più. */

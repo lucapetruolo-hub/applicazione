@@ -24,10 +24,6 @@ export type MyProfessionalProfile = {
   defaultPaymentOffer: { paymentOptions: JobPaymentChoice[]; depositPercent: number };
   /** Verifica su Stripe completata: può offrire l'acconto online e ha il badge (docs/CHANGELOG.md §241). */
   stripeVerified: boolean;
-  /** Tetto a lavoro per i pagamenti online, null = nessun tetto (docs/changelog/2026-10-28-tetto-pagamenti-online.md). */
-  onlineLimitEurCents: number | null;
-  /** A che punto è per togliere il tetto: lavori pagati online senza contestazioni e il primo. */
-  onlineLimitProgress: { cleanJobs: number; firstCleanJobAt: string | null };
   /** Deve ancora verificare l'identità (documento e selfie) prima di inviare preventivi (docs/CHANGELOG.md §253). */
   identityVerificationNeeded: boolean;
   businessName: string;
@@ -178,6 +174,8 @@ export type ProfessionalLead = {
     estimatedStartDate: string;
     /** Fine della fascia (richiesta esplicita dell'utente: mostrare tutta la fascia oraria, non solo l'inizio), null se non nota. */
     estimatedEndDate: string | null;
+    /** Giorni in mezzo senza lavoro (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
+    skippedDays?: string[];
     /** Ora indicativa di arrivo dentro la fascia, "HH:MM" (docs/changelog/2026-11-11-fasce-ampie.md). */
     arrivalTime: string | null;
     clientProposedDate: string | null;
@@ -317,6 +315,8 @@ export type ProfessionalBooking = {
   scheduledAt: string;
   /** Fine della fascia (richiesta esplicita dell'utente: mostrare tutta la fascia oraria, non solo l'inizio), null se non nota. */
   scheduledEndAt: string | null;
+  /** Giorni in mezzo senza lavoro (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
+  skippedDays?: string[];
   /** Ora indicativa di arrivo dentro la fascia, "HH:MM" (docs/changelog/2026-11-11-fasce-ampie.md). */
   arrivalTime: string | null;
   /**
@@ -421,6 +421,11 @@ export type ProfessionalBooking = {
   meetingLink: string | null;
   /** Quando il professionista ha premuto "Sto arrivando" (docs/CHANGELOG.md §288), `null` se non l'ha fatto. Facoltativa solo per un'API non ancora aggiornata. */
   onTheWayAt?: string | null;
+  /** Il cliente chiede di interrompere il lavoro su più giorni, con una riga facoltativa (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
+  interruptRequestedAt?: string | null;
+  interruptRequestNote?: string | null;
+  /** Chiuso con "Interrompi il lavoro": si mostra "Interrotto" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
+  interruptedAt?: string | null;
   /**
    * Conferma del cliente che il lavoro è davvero terminato dal suo lato
    * (richiesta esplicita dell'utente: "servono i completed da entrambi") —
@@ -673,6 +678,8 @@ export type BookingDateChange = {
    * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
    */
   extraDay?: boolean;
+  /** Giorni in mezzo senza lavoro con la data proposta (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
+  skippedDays?: string[];
   /**
    * Proposte di fila senza accordo, questa compresa: dal terzo giro si invita
    * a scriversi in chat (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).

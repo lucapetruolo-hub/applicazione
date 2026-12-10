@@ -2,11 +2,11 @@ import { BadRequestException, ConflictException, ForbiddenException, HttpExcepti
 import { JwtService } from "@nestjs/jwt";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import * as bcrypt from "bcryptjs";
-import { redeemGoogleNonce } from "./google-nonce";
+import { checkGoogleNonce, redeemGoogleNonce } from "./google-nonce";
 import { OAuth2Client } from "google-auth-library";
 import { CronExpression } from "@nestjs/schedule";
 import { ScheduledJob } from "../common/scheduled-job";
-import { EMAIL_CODE_LENGTH, LEGAL_CONSENT_VERSION, NO_CATEGORY_MESSAGE, NO_ENTITY_TYPE_MESSAGE, formatEurCents, isInvitePartnerCode, isPersonalLinkCode, wallClockNow, type AccountClosureCheck, type ChurnReason, type EmailStatus, type ProfessionalEntityTypeValue, type TrafficSource } from "@professionisti/shared";
+import { EMAIL_CODE_LENGTH, LEGAL_CONSENT_VERSION, NO_CATEGORY_MESSAGE, NO_ENTITY_TYPE_MESSAGE, formatEurCents, isInvitePartnerCode, isPersonalLinkCode, spansMultipleDays, wallClockNow, type AccountClosureCheck, type ChurnReason, type EmailStatus, type ProfessionalEntityTypeValue, type TrafficSource } from "@professionisti/shared";
 import type { PrismaClient } from "@professionisti/database";
 import { PRISMA } from "../prisma/prisma.module";
 import { ProfessionalMetricsService } from "../professional-metrics/professional-metrics.service";
@@ -31,7 +31,9 @@ import { assertPasswordWithoutEmail } from "./password-checks";
 import { loginDeviceHash, loginDeviceLabel, type LoginDeviceInfo } from "./login-device";
 import { emailFingerprint } from "../common/email-fingerprint";
 import { isEmailVerificationRequired } from "./verified-email.guard";
-import { professionalHeldEurCents } from "../job-payments/online-limit";
+import { professionalHeldEurCents } from "../job-payments/held-money";
+
+const GOOGLE_EXPIRED_MESSAGE = "Accesso con Google scaduto. Riprova.";
 
 const BCRYPT_SALT_ROUNDS = 10;
 /** Validità del link di conferma email (docs/CHANGELOG.md §178). */
@@ -338,9 +340,14 @@ export class AuthService {
       throw new UnauthorizedException("Token Google non valido.");
     }
     // Il `nonce` deve essere uno dei nostri e mai usato (google-nonce.ts):
-    // un token rubato e portato qui direttamente non entra.
-    if (!redeemGoogleNonce(payload.nonce)) {
-      throw new UnauthorizedException("Accesso con Google scaduto. Riprova.");
+    // un token rubato e portato qui direttamente non entra. Qui si controlla
+    // soltanto: si consuma più sotto, quando l'accesso o la creazione partono
+    // davvero. Il 09/12/2026 si consumava subito, e la richiesta che tornava
+    // indietro solo per il consenso (finestra "Prima di continuare", stesso
+    // token) dava "Accesso con Google scaduto"
+    // (docs/changelog/2026-12-09-database-free-scaduto.md).
+    if (!(await checkGoogleNonce(this.prisma, payload.nonce))) {
+      throw new UnauthorizedException(GOOGLE_EXPIRED_MESSAGE);
     }
     // Email in minuscolo come nei moduli del sito (§330).
     const googleEmail = payload.email.trim().toLowerCase();
@@ -370,6 +377,11 @@ export class AuthService {
     }
     if (!existingUser && role === "PROFESSIONAL" && categorySlugs.length === 0) {
       throw new BadRequestException(NO_CATEGORY_MESSAGE);
+    }
+
+    // Da qui l'accesso o la creazione partono davvero: il `nonce` vale una volta sola.
+    if (!(await redeemGoogleNonce(this.prisma, payload.nonce))) {
+      throw new UnauthorizedException(GOOGLE_EXPIRED_MESSAGE);
     }
 
     // Foto dell'account Google come immagine profilo, se l'account non ne
@@ -823,6 +835,21 @@ export class AuthService {
       const owed = debt._sum.professionalDebtEurCents ?? 0;
       if (owed > 0) blockers.push(`Hai ${formatEurCents(owed)} da restituire per rimborsi già fatti ai clienti.`);
     }
+    // Un lavoro su più giorni già cominciato non si annulla da solo: va chiuso
+    // o interrotto prima (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+    const running = (
+      await this.prisma.booking.findMany({
+        where: { status: "CONFIRMED", scheduledAt: { lte: now }, scheduledEndAt: { gt: now }, ...(profile ? { professionalProfileId: profile.id } : { clientId: userId }) },
+        select: { scheduledAt: true, scheduledEndAt: true },
+      })
+    ).filter((job) => spansMultipleDays(job.scheduledAt, job.scheduledEndAt));
+    if (running.length > 0) {
+      blockers.push(
+        profile
+          ? `Hai ${running.length === 1 ? "un lavoro di più giorni in corso" : `${running.length} lavori di più giorni in corso`}: chiudilo con "Lavoro terminato" o "Interrompi il lavoro" in Agenda.`
+          : `Hai ${running.length === 1 ? "un lavoro di più giorni in corso" : `${running.length} lavori di più giorni in corso`}: aspetta che finisca, o chiedi al professionista di interromperlo dalla richiesta.`,
+      );
+    }
     const jobs = await this.prisma.booking.findMany({
       where: {
         status: { in: ["PENDING", "CONFIRMED"] },
@@ -913,6 +940,12 @@ export class AuthService {
         surname: null,
         birthDate: null,
         imageUrl: null,
+        // Indirizzo di casa salvato nell'account: la Privacy (punto 5) dice che i
+        // dati dell'account si cancellano alla chiusura; resta solo la città
+        // (docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
+        street: null,
+        houseNumber: null,
+        addressExtra: null,
         passwordResetTokenHash: null,
         passwordResetCodeHash: null,
         // Promemoria su WhatsApp (docs/changelog/2026-10-28-promemoria-whatsapp.md).

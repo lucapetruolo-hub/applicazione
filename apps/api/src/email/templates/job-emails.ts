@@ -181,6 +181,8 @@ export function bookingReminderClientEmail(input: {
   professionalFullName: string | null;
   scheduledAt: Date;
   scheduledEndAt?: Date | null;
+  /** Giorni senza lavoro in mezzo (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
+  skippedDays?: readonly string[] | null;
   /** Indirizzo completo dell'intervento; se manca si mostra almeno la città. */
   address?: string | null;
   city?: string | null;
@@ -215,7 +217,7 @@ export function bookingReminderClientEmail(input: {
     ],
     details: [
       { label: "Professionista", value: who ? (showBusiness ? `${who} (${input.businessName})` : who) : input.businessName },
-      ...appointmentDetails(input.scheduledAt, input.scheduledEndAt),
+      ...appointmentDetails(input.scheduledAt, input.scheduledEndAt, input.skippedDays),
       ...placeDetail(input.address, input.city),
       ...(input.category ? [{ label: "Lavoro", value: input.category }] : []),
       ...descriptionDetail(input.description),
@@ -243,6 +245,8 @@ export function bookingReminderProfessionalEmail(input: {
   address?: string | null;
   scheduledAt: Date;
   scheduledEndAt?: Date | null;
+  /** Giorni senza lavoro in mezzo (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
+  skippedDays?: readonly string[] | null;
   category: string | null;
   city: string | null;
   description?: string | null;
@@ -258,7 +262,7 @@ export function bookingReminderProfessionalEmail(input: {
     title: "Domani hai un appuntamento",
     paragraphs: [input.clientName ? `Ti ricordiamo l'appuntamento con **${input.clientName}**.` : "Ti ricordiamo l'appuntamento con il cliente."],
     details: [
-      ...appointmentDetails(input.scheduledAt, input.scheduledEndAt),
+      ...appointmentDetails(input.scheduledAt, input.scheduledEndAt, input.skippedDays),
       ...placeDetail(input.address, input.city),
       ...(input.category ? [{ label: "Lavoro", value: input.category }] : []),
       ...descriptionDetail(input.description),
@@ -280,9 +284,9 @@ function placeDetail(address: string | null | undefined, city: string | null | u
 }
 
 /** Righe "Data" e "Ora" (con la fine della fascia, se c'è). */
-function appointmentDetails(scheduledAt: Date, scheduledEndAt?: Date | null): { label: string; value: string }[] {
+function appointmentDetails(scheduledAt: Date, scheduledEndAt?: Date | null, skippedDays?: readonly string[] | null): { label: string; value: string }[] {
   const end = scheduledEndAt ? formatAppointmentTime(scheduledEndAt) : "";
-  const days = formatJobDays(scheduledAt, scheduledEndAt);
+  const days = formatJobDays(scheduledAt, scheduledEndAt, skippedDays);
   if (days) return [{ label: "Data", value: days }, { label: "Ora", value: `${formatAppointmentTime(scheduledAt)}–${end} ogni giorno` }];
   return [
     { label: "Data", value: formatAppointmentDay(scheduledAt) },

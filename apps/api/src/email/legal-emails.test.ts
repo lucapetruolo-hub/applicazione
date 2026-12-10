@@ -52,7 +52,7 @@ describe("email Appuntamento prenotato come conferma del contratto (E4-04)", () 
     const clean = (text: string | null) => text?.replace(/\u00a0/g, " ") ?? null;
     expect(lateCancelDepositNotice(true, null, start, 24, early, end)).toBe("Se devi annullare, avvisa almeno 24 ore prima.");
     expect(clean(lateCancelDepositNotice(false, split, start, 24, early, end))).toBe(
-      "Se devi annullare, avvisa almeno 24 ore prima. Se annulli prima dell'appuntamento, l'acconto di 24,00 € ti torna sempre sulla carta.",
+      "Se devi annullare, il professionista ti chiede di avvisarlo almeno 24 ore prima. Se annulli prima dell'appuntamento l'acconto di 24,00 € ti torna sulla carta.",
     );
     // Dentro il preavviso (20 ore prima): niente più "avvisa almeno 24 ore prima" né "senza costi".
     expect(lateCancelDepositNotice(false, null, start, 24, new Date("2026-11-19T11:00:00.000Z"), end)).toBe(

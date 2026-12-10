@@ -321,8 +321,7 @@
   senza persone (Privacy punto 9); copie del database cifrate.
 - **Destinatari esterni**: Cloudflare (Turnstile); Render (copie
   automatiche); Backblaze B2 a Amsterdam per la copia settimanale esterna,
-  **solo quando viene accesa** (docs/ops/copia-esterna.md: allora va
-  aggiunta anche alla Privacy).
+  accesa il 9/12/2026 (docs/ops/copia-esterna.md, Privacy punto 4).
 - **Conservazione**: conteggi 25 mesi; copie del database fino a 30 giorni.
 
 ## 10. Diritto di accesso e portabilità (art. 15/20 GDPR)
@@ -357,7 +356,7 @@
 | **OpenRouter** | Proposta del mestiere con un modello gratuito, solo fino al lancio (§9-ter) | Testo della richiesta già senza contatti | USA — SCC [DA VERIFICARE] | Termini di OpenRouter; i fornitori dei modelli gratuiti possono usare i testi (scritto nella Privacy); si spegne al lancio |
 | **Cloudflare** (Turnstile) | Controllo anti-bot su registrazione, password dimenticata e Contatti | Dati tecnici del browser per il controllo, senza cookie di profilazione | USA — DPF | Termini Turnstile / DPA standard di Cloudflare [DA VERIFICARE] |
 | **Open-Meteo** | Meteo nell'agenda, **oggi spento** (`WEATHER_ENABLED`) | Solo coordinate della zona, nessun dato personale | Europa [DA VERIFICARE] | Nessun DPA necessario finché riceve solo coordinate di zona |
-| **Backblaze B2** | Copia settimanale esterna e cifrata del database, **non ancora accesa** | L'intero database, cifrato prima dell'invio | UE (Amsterdam) | Da accettare all'accensione (docs/ops/copia-esterna.md), insieme alla riga nella Privacy |
+| **Backblaze B2** | Copia settimanale esterna e cifrata del database, **accesa il 9/12/2026** | L'intero database, cifrato prima dell'invio con una frase che Backblaze non ha | UE (Amsterdam); società USA | **Attivo** — [DA VERIFICARE: DPA di Backblaze, checklist punto 51] |
 
 Nominatim/OpenStreetMap non è più usato (sostituito da Google Geocoding,
 docs/CHANGELOG.md §133).

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { accountingMonthLabel, isAccountingMonth, statementFeeInvoiceNote, statementNetEurCents, statementOnlineNote, statementPayoutLines, type MonthlyStatement, type MonthlyStatementRow } from "@professionisti/shared";
+import { accountingMonthLabel, isAccountingMonth, STATEMENT_NET_NOTE, statementFeeInvoiceNote, statementNetEurCents, statementOnlineNote, statementOnlineTileNote, statementPayoutLines, type MonthlyStatement, type MonthlyStatementRow } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { downloadTextFile } from "@/components/admin/adminUi";
 import { apiClient } from "@/lib/apiClient";
@@ -68,10 +68,10 @@ export default function StatementPage() {
   }
 
   const tiles = [
-    { label: "In tutto incassi", value: statementNetEurCents(statement), strong: true },
-    { label: "Pagato online", value: statement.totals.onlineEurCents, strong: false },
-    { label: "Pagato diretto", value: statement.totals.directEurCents, strong: false },
-    { label: "Trattenute (con IVA)", value: statement.totals.feesEurCents, strong: false },
+    { label: "In tutto incassi", value: statementNetEurCents(statement), strong: true, note: STATEMENT_NET_NOTE },
+    { label: "Pagato online", value: statement.totals.onlineEurCents, strong: false, note: statementOnlineTileNote(statement) },
+    { label: "Pagato diretto", value: statement.totals.directEurCents, strong: false, note: null },
+    { label: "Trattenute (con IVA)", value: statement.totals.feesEurCents, strong: false, note: null },
   ];
   const payoutLines = statementPayoutLines(statement);
 
@@ -86,6 +86,11 @@ export default function StatementPage() {
             <Text fontSize={22} fontWeight="800" color={tile.strong ? brand.cianografiaScuro : brand.grafite} fontVariant={["tabular-nums"]}>
               {eur(tile.value)}
             </Text>
+            {tile.note ? (
+              <Text fontSize={12} color={tile.strong ? brand.cianografiaScuro : brand.grafite70}>
+                {tile.note}
+              </Text>
+            ) : null}
           </YStack>
         ))}
       </div>

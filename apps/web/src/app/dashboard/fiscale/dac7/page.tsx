@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { DAC7_QUARTER_LABEL, accountingDateLabel, dac7YearStatus, formatEurCents, type Dac7YearSummary } from "@professionisti/shared";
+import { DAC7_QUARTER_LABEL, accountingDateLabel, dac7QuarterCompensation, dac7YearStatus, formatEurCents, type Dac7YearSummary } from "@professionisti/shared";
 import { Badge, Button, EmptyState, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { FiscoArea } from "@/components/fisco/FiscoArea";
 import { LearnMore } from "@/components/LearnMore";
@@ -53,7 +53,7 @@ export default function Dac7SummaryPage() {
                 e ti avvisiamo per email.
               </Text>
               <Text fontSize={16} color={brand.grafite70}>
-                I compensi sono &quot;Pagato diretto&quot; più &quot;Online, netto&quot;. Gli importi sono quelli che indichi a &quot;Lavoro
+                I compensi di ogni trimestre sono &quot;Pagato diretto&quot; più &quot;Online, netto&quot;: è il dato che comunichiamo. Gli importi sono quelli che indichi a &quot;Lavoro
                 terminato&quot;; quelli online sono già senza la nostra trattenuta (con l&apos;IVA), che comunichiamo a parte.
               </Text>
             </LearnMore>
@@ -134,8 +134,10 @@ export default function Dac7SummaryPage() {
                           </Text>
                         ) : (
                           <YStack gap={4}>
-                            <QuarterRow label="Pagato diretto" value={formatEurCents(quarter.directEurCents)} />
-                            <QuarterRow label="Online, netto" value={formatEurCents(quarter.onlineEurCents)} />
+                            <QuarterRow label="Pagato diretto" value={formatEurCents(quarter.directEurCents)} muted />
+                            <QuarterRow label="Online, netto" value={formatEurCents(quarter.onlineEurCents)} muted />
+                            {/* Il dato che va al fisco, già sommato (decisione di Luca del 09/12/2026). */}
+                            <QuarterRow label="Compensi" value={formatEurCents(dac7QuarterCompensation(quarter))} strong />
                             {quarter.feesEurCents > 0 ? <QuarterRow label="Trattenute (con IVA)" value={formatEurCents(quarter.feesEurCents)} muted /> : null}
                             <QuarterRow label="Lavori" value={String(quarter.jobs)} muted />
                           </YStack>
@@ -183,10 +185,10 @@ export default function Dac7SummaryPage() {
   );
 }
 
-function QuarterRow({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
+function QuarterRow({ label, value, muted, strong }: { label: string; value: string; muted?: boolean; strong?: boolean }) {
   return (
-    <XStack justifyContent="space-between" gap="2">
-      <Text fontSize={16} color={brand.grafite70}>
+    <XStack justifyContent="space-between" gap="2" {...(strong ? { borderTopWidth: 1, borderColor: brand.filetto, paddingTop: 4 } : {})}>
+      <Text fontSize={16} fontWeight={strong ? "700" : "400"} color={strong ? brand.grafite : brand.grafite70}>
         {label}
       </Text>
       <Text fontSize={16} fontWeight={muted ? "400" : "700"} color={muted ? brand.grafite70 : brand.grafite}>

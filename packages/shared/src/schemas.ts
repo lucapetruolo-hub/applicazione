@@ -107,22 +107,11 @@ export const googleVerifySchema = z.object({
 });
 export type GoogleVerifyInput = z.infer<typeof googleVerifySchema>;
 
-/** Iscrizione alla waitlist "in costruzione" della homepage (redesign "Scheda Intervento" §4.6). */
-export const waitlistSignupSchema = z.object({
-  email: z.string().email("Email non valida"),
-  // Honeypot anti-spam (Fase 6): campo tenuto vuoto e nascosto in UI per un
-  // utente reale, ma visibile ai bot che compilano ogni campo del form —
-  // se arriva valorizzato, il controller finge un successo senza salvare
-  // nulla (apps/api/src/waitlist/waitlist.controller.ts).
-  website: z.string().max(200).optional(),
-});
-export type WaitlistSignupInput = z.infer<typeof waitlistSignupSchema>;
-
 /**
  * Messaggio di contatto (footer, colonna "Contatti" al posto dell'elenco
  * categorie "Servizi" — richiesta esplicita dell'utente, ispirata a un
  * riferimento screenshot). Nessun account richiesto per inviarlo, stesso
- * principio già seguito per `waitlistSignupSchema` sopra.
+ * principio già seguito dalla vecchia lista d'attesa, chiusa il 09/12/2026.
  */
 export const contactMessageRoleSchema = z.enum(["CLIENT", "PROFESSIONAL", "OTHER", "REPORT_ILLEGAL"]);
 /**
@@ -143,7 +132,7 @@ export const contactMessageSchema = z
     // 16 c. 2 lett. b-c; collaudo del 29/10/2026, M-09).
     reporterName: z.string().trim().max(120).optional(),
     contentUrl: z.string().trim().max(1000).optional(),
-    // Honeypot anti-spam, stesso pattern di waitlistSignupSchema.
+    // Honeypot anti-spam, campo nascosto che solo i bot compilano.
     website: z.string().max(200).optional(),
     turnstileToken: turnstileTokenSchema,
   })
@@ -180,7 +169,7 @@ export const boardAlertSchema = z.object({
   email: z.string().trim().toLowerCase().email("Email non valida").max(254),
   trade: z.string().min(1).max(40),
   province: z.string().length(2),
-  // Honeypot anti-spam, stesso pattern di waitlistSignupSchema.
+  // Honeypot anti-spam, campo nascosto che solo i bot compilano.
   website: z.string().max(200).optional(),
   turnstileToken: turnstileTokenSchema,
 });
@@ -652,6 +641,11 @@ export const quoteSchema = z.object({
    */
   estimatedEndDate: z.string().datetime().optional(),
   /**
+   * Giorni in mezzo in cui non si lavora, AAAA-MM-GG (sabato e domenica o
+   * giorni tolti a mano: docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
+   */
+  skippedDays: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(40).optional(),
+  /**
    * Ora indicativa di arrivo dentro una fascia lunga, "HH:MM" ora italiana
    * (docs/changelog/2026-11-11-fasce-ampie.md): facoltativa, deve cadere
    * dentro la fascia scelta.
@@ -757,6 +751,12 @@ export const completeBookingSchema = z.object({
   /** Motivo di voci aggiunte o totale fuori dal preventivo: obbligatorio in quel caso (`completionDeviation`). */
   changeReason: z.string().trim().max(1000).optional(),
   /**
+   * "Interrompi il lavoro" di un lavoro su più giorni già cominciato
+   * (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md): l'importo
+   * vale per il lavoro fatto finora e il motivo è obbligatorio.
+   */
+  interrupted: z.boolean().optional(),
+  /**
    * Versione della dichiarazione sull'importo accettata con la spunta
    * (`completionDeclaration` in dac7.ts, docs/CHANGELOG.md §246): il server
    * la confronta con quella del tipo fiscale del professionista.
@@ -764,6 +764,18 @@ export const completeBookingSchema = z.object({
   declarationVersion: z.string({ error: (issue) => (issue.input === undefined ? "Conferma la dichiarazione sull'importo." : undefined) }).trim().min(1, "Conferma la dichiarazione sull'importo.").max(60),
 });
 export type CompleteBookingInput = z.infer<typeof completeBookingSchema>;
+
+/** "Servono altri giorni" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md): da 1 a 5, di serie 1. */
+export const extraDaysSchema = z.object({
+  days: z.number().int().min(1).max(5).optional(),
+});
+export type ExtraDaysInput = z.infer<typeof extraDaysSchema>;
+
+/** Il cliente chiede di interrompere un lavoro su più giorni, con una riga facoltativa per il professionista. */
+export const interruptRequestSchema = z.object({
+  note: z.string().trim().max(500).optional(),
+});
+export type InterruptRequestInput = z.infer<typeof interruptRequestSchema>;
 
 /**
  * Il cliente conferma dal proprio lato che il lavoro è davvero terminato

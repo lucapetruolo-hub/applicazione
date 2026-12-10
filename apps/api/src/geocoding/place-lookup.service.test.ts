@@ -3,10 +3,10 @@ import type { PrismaClient } from "@professionisti/database";
 import { PlaceLookupService } from "./place-lookup.service";
 
 // docs/changelog/2026-12-02-nomi-dei-comuni.md
-function fakePrisma(saved: { key: string; comune: string | null; createdAt: Date }[] = []) {
+function fakePrisma(saved: { key: string; comune: string | null; createdAt: Date; latitude?: number | null; longitude?: number | null }[] = []) {
   const rows = new Map(saved.map((row) => [row.key, row]));
-  const upsert = vi.fn(async ({ create }: { create: { key: string; comune: string | null } }) => {
-    rows.set(create.key, { ...create, createdAt: new Date() });
+  const upsert = vi.fn(async ({ create }: { create: { key: string; comune: string | null; latitude?: number | null; longitude?: number | null } }) => {
+    rows.set(create.key, { latitude: null, longitude: null, ...create, createdAt: new Date() });
   });
   const prisma = {
     placeLookup: { findUnique: vi.fn(async ({ where }: { where: { key: string } }) => rows.get(where.key) ?? null), upsert },
@@ -19,6 +19,7 @@ function google(result: object | null, status = "OK") {
 }
 
 const ostia = {
+  geometry: { location: { lat: 41.7317, lng: 12.2786 } },
   types: ["locality", "political"],
   address_components: [
     { long_name: "Ostia", short_name: "Ostia", types: ["locality"] },
@@ -111,5 +112,22 @@ describe("PlaceLookupService", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect((await service.comuneFor("Ostia"))?.name).toBe("Roma");
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("salva la posizione del quartiere e la ricerca la usa solo nel suo comune", async () => {
+    vi.stubEnv("GOOGLE_MAPS_API_KEY", "test-key");
+    vi.stubGlobal("fetch", google(ostia));
+    const { prisma, rows } = fakePrisma();
+    const service = new PlaceLookupService(prisma);
+    await service.comuneFor("Ostia");
+    expect(rows.get("ostia")).toMatchObject({ comune: "Roma", latitude: 41.7317, longitude: 12.2786 });
+    expect(await service.savedPoint("Ostia", "Roma")).toEqual({ lat: 41.7317, lon: 12.2786 });
+    expect(await service.savedPoint("Ostia", "Latina")).toBeNull();
+    expect(await service.savedPoint("Mai cercato", "Roma")).toBeNull();
+  });
+
+  it("una posizione oltre 30 km dal comune non si usa", async () => {
+    const { prisma } = fakePrisma([{ key: "lido strano", comune: "Roma", createdAt: new Date(), latitude: 45.46, longitude: 9.19 }]);
+    expect(await new PlaceLookupService(prisma).savedPoint("Lido strano", "Roma")).toBeNull();
   });
 });

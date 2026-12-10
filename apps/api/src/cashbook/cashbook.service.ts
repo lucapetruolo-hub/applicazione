@@ -39,6 +39,11 @@ const FIRST_YEAR = 2026;
  * aggiungono i lavori fuori dal sito con un prezzo (se l'interruttore è
  * acceso) e le spese scritte a mano.
  */
+/** Lavoro fuori dal sito che finisce nel periodo: l'ultimo giorno decide il mese. */
+function endsBetween(start: Date, end: Date) {
+  return { OR: [{ scheduledEndAt: { gte: start, lt: end } }, { scheduledEndAt: null, scheduledAt: { gte: start, lt: end } }] };
+}
+
 @Injectable()
 export class CashbookService implements OnModuleInit {
   constructor(
@@ -126,7 +131,7 @@ export class CashbookService implements OnModuleInit {
       this.statementsService.cashMovements(professionalProfileId, start, end),
       this.expenseMovements(professionalProfileId, year),
       this.toCollect(professionalProfileId),
-      this.prisma.externalJob.count({ where: { professionalProfileId, status: "COMPLETED", scheduledAt: { gte: start, lt: end }, OR: [{ priceEurCents: null }, { priceEurCents: 0 }] } }),
+      this.prisma.externalJob.count({ where: { professionalProfileId, status: "COMPLETED", AND: [endsBetween(start, end), { OR: [{ priceEurCents: null }, { priceEurCents: 0 }] }] } }),
     ]);
     const external = settings.includeExternalJobs ? await this.externalMovements(professionalProfileId, start, end) : [];
     const regime = cashbookRegimeOf(fiscal?.entityType, fiscal?.chargesVat);
@@ -241,16 +246,18 @@ export class CashbookService implements OnModuleInit {
 
   /**
    * Lavori fuori dal sito segnati "Fatto" in agenda, con un prezzo: pagati
-   * direttamente, quindi incassati nel giorno del lavoro.
+   * direttamente, quindi incassati nel giorno del lavoro (l'ultimo, per un
+   * lavoro di più giorni: docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
    */
   private async externalMovements(professionalProfileId: string, start: Date, end: Date): Promise<CashbookMovement[]> {
     const jobs = await this.prisma.externalJob.findMany({
-      where: { professionalProfileId, status: "COMPLETED", priceEurCents: { gt: 0 }, scheduledAt: { gte: start, lt: end } },
-      select: { scheduledAt: true, priceEurCents: true, clientName: true, description: true },
+      where: { professionalProfileId, status: "COMPLETED", priceEurCents: { gt: 0 }, ...endsBetween(start, end) },
+      select: { scheduledAt: true, scheduledEndAt: true, priceEurCents: true, clientName: true, description: true },
       orderBy: { scheduledAt: "asc" },
     });
     return jobs.map((j) => ({
-      date: romeDayIso(j.scheduledAt),
+      // Un lavoro di più giorni si incassa alla fine: conta nel mese dell'ultimo giorno.
+      date: romeDayIso(j.scheduledEndAt ?? j.scheduledAt),
       source: "EXTERNAL" as const,
       label: "Lavoro fuori dal sito",
       detail: [j.clientName, j.description].filter(Boolean).join(", "),

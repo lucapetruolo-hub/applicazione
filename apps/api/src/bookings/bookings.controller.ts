@@ -6,6 +6,8 @@ import { z } from "zod";
 import {
   cancelBookingByProfessionalSchema,
   clientConfirmCompleteSchema,
+  interruptRequestSchema,
+  type InterruptRequestInput,
   completeBookingSchema,
   jobIssueChatOutcomeSchema,
   jobIssueRefundOfferSchema,
@@ -217,6 +219,13 @@ export class BookingsController {
   @Post(":id/day-done")
   markDayDone(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
     return this.bookingsService.markDayDone(req.user.userId, id);
+  }
+
+  /** Il cliente chiede di interrompere un lavoro su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
+  @UseGuards(JwtAuthGuard)
+  @Post(":id/interrupt-request")
+  requestInterrupt(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(interruptRequestSchema)) body: InterruptRequestInput) {
+    return this.bookingsService.requestInterrupt(req.user.userId, id, body);
   }
 
   /** "Sto arrivando" (docs/CHANGELOG.md §288): avvisa il cliente, una volta sola. */

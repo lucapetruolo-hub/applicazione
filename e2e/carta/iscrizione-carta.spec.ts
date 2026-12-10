@@ -388,3 +388,93 @@ test("primo addebito fallito dopo i mesi gratis (0341, test clock): abbonamento 
   await expect(site.getByText(/pagamento non riuscito/)).toBeVisible();
   await stripe("DELETE", `test_helpers/test_clocks/${clock.id}`).catch(() => undefined);
 });
+
+/**
+ * Recesso dall'abbonamento dall'inizio alla fine (art. 54-bis del Codice del
+ * consumo, docs/changelog/2026-12-02-recesso-54-bis.md; prova chiesta da Luca
+ * il 9/12/2026, docs/changelog/2026-12-09-offerta-per-chi-si-iscrive-ora.md):
+ * chi lavora senza partita IVA mette la carta, i mesi gratis finiscono subito
+ * e Stripe addebita il Base; poi "Recedi dal contratto qui" e "Conferma
+ * recesso" chiudono l'abbonamento su Stripe in quel momento, con la ricevuta;
+ * la Finanza approva il rimborso dall'Admin e Stripe lo fa sulla carta.
+ */
+test("recesso entro 14 giorni: chiuso subito su Stripe, ricevuta e rimborso approvato dalla Finanza", async ({ browser }) => {
+  const { user, profileId } = await newProfessional({ withProfile: true });
+  await prisma.professionalFiscalProfile.create({ data: { professionalProfileId: profileId!, entityType: "PRIVATE_INDIVIDUAL" } });
+  const page = await signedIn(browser, user.id);
+  await openCheckout(page);
+  await fillCard(page, "4242424242424242");
+  const site = await backOnSite(page, /\/dashboard\/abbonamento\?attivato=carta/);
+  const row = await waitForCard(profileId!);
+  const subscriptionId = row.stripeSubscriptionId!;
+
+  // I mesi gratis finiscono adesso: Stripe addebita subito il primo mese del Base sulla 4242.
+  await stripe("POST", `subscriptions/${subscriptionId}`, { trial_end: "now", proration_behavior: "none" });
+  await expect
+    .poll(async () => (await stripe<{ data: { amount_paid: number }[] }>("GET", "invoices", { subscription: subscriptionId, status: "paid" })).data.some((i) => i.amount_paid > 0), {
+      timeout: 60_000,
+    })
+    .toBe(true);
+  await expect.poll(async () => (await subscriptionOf(profileId!)).status, { timeout: 60_000 }).toBe("ACTIVE");
+
+  await site.goto("/dashboard/abbonamento");
+  await site.getByRole("button", { name: "Recedi dal contratto qui" }).click();
+  await site.getByLabel("Perché recedi? (facoltativo)").fill("Prova del recesso");
+  await site.getByRole("button", { name: "Conferma recesso" }).click();
+  await expect(site.getByRole("status").filter({ hasText: /Recesso ricevuto il .+ alle \d{2}:\d{2}: l'abbonamento è chiuso/ })).toBeVisible();
+
+  // Vale dall'invio: chiuso su Stripe e nel database, ricevuta per il professionista, da approvare per la Finanza.
+  expect((await stripe<{ status: string }>("GET", `subscriptions/${subscriptionId}`)).status).toBe("canceled");
+  expect((await subscriptionOf(profileId!)).status).toBe("CANCELED");
+  const withdrawal = await prisma.subscriptionWithdrawal.findFirstOrThrow({ where: { professionalProfileId: profileId! } });
+  expect(withdrawal.status).toBe("PENDING");
+  expect(withdrawal.reason).toBe("Prova del recesso");
+  expect(withdrawal.stripePaymentIntentId).toMatch(/^pi_/);
+  expect(withdrawal.proposedRefundEurCents).toBeGreaterThan(0);
+  expect(await prisma.notification.count({ where: { userId: user.id, type: "SUBSCRIPTION_WITHDRAWAL_RECEIVED" } })).toBe(1);
+  // Ricaricando la pagina resta la ricevuta, senza un secondo pulsante di recesso.
+  await site.reload();
+  await expect(site.getByRole("button", { name: "Recedi dal contratto qui" })).toHaveCount(0);
+
+  // La Finanza approva il rimborso proposto dall'Admin; Stripe lo fa sulla carta.
+  const admin = await prisma.user.create({
+    data: {
+      role: "ADMIN",
+      adminRoles: ["SUPER"],
+      adminTotpEnabledAt: new Date(Date.now() - 60_000),
+      email: `admin-recesso-${Date.now()}@test.it`,
+      name: "Admin",
+      surname: "Finanza",
+      emailVerifiedAt: new Date(),
+      legalConsentAt: new Date(),
+    },
+  });
+  const adminContext = await browser.newContext({
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: WEB_URL,
+          localStorage: [
+            { name: "cookie-consent-v1", value: "denied" },
+            { name: "professionisti_token", value: testToken(admin.id, { amfa: Math.floor(Date.now() / 1000) }) },
+          ],
+        },
+      ],
+    },
+  });
+  openContexts.push(adminContext);
+  const adminPage = await adminContext.newPage();
+  await adminPage.goto("/admin/pagamenti");
+  await expect(adminPage.getByText("Motivo: Prova del recesso")).toBeVisible();
+  await adminPage.getByRole("button", { name: "Approva e rimborsa" }).click();
+  await expect(adminPage.getByText(/^Rimborsati /).first()).toBeVisible();
+
+  const approved = await prisma.subscriptionWithdrawal.findUniqueOrThrow({ where: { id: withdrawal.id } });
+  expect(approved.status).toBe("APPROVED");
+  expect(approved.refundEurCents).toBe(withdrawal.proposedRefundEurCents);
+  const refunds = await stripe<{ data: { amount: number; status: string }[] }>("GET", "refunds", { payment_intent: withdrawal.stripePaymentIntentId! });
+  expect(refunds.data).toHaveLength(1);
+  expect(refunds.data[0].amount).toBe(withdrawal.proposedRefundEurCents);
+  await expect.poll(async () => prisma.notification.count({ where: { userId: user.id, type: "SUBSCRIPTION_WITHDRAWAL_DONE" } })).toBe(1);
+});

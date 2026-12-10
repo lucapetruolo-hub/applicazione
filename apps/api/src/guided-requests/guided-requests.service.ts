@@ -3,13 +3,13 @@ import { GeocodingService } from "../geocoding/geocoding.service";
 import { CronExpression } from "@nestjs/schedule";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient, type ProfessionalProfile } from "@professionisti/database";
-import { DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf } from "@professionisti/shared";
+import { requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summary";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
 import { NOT_ACCEPTING_REQUESTS } from "../subscriptions/subscription-rules";
 import { calculateDistanceKm } from "../common/geo.util";
-import { workAreaMatch } from "../common/work-area";
+import { requestMatchPoint, workAreaMatch } from "../common/work-area";
 import { boardReplyProblem } from "../request-board/board-rules";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ProfessionalMetricsService } from "../professional-metrics/professional-metrics.service";
@@ -63,6 +63,16 @@ function addDays(date: Date, days: number): Date {
  * dicitura di prima, decisione dell'utente §221).
  */
 /** Con la scelta dei tempi (§344) è "Oggi" a rendere urgente la richiesta. */
+/**
+ * La descrizione arriva a tutti i professionisti della zona prima di ogni
+ * accettazione: niente telefono, email o social (§5 punto 9 di CLAUDE.md,
+ * docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
+ */
+function assertNoContactsInDescription(description: string | null | undefined): void {
+  const problem = requestTextContactMessage(description);
+  if (problem) throw new BadRequestException(problem);
+}
+
 function withTimingUrgency<T extends { isUrgent: boolean; timing?: GuidedRequestInput["timing"] }>(input: T): T {
   return input.timing ? { ...input, isUrgent: input.timing === "TODAY" } : input;
 }
@@ -166,6 +176,7 @@ export class GuidedRequestsService {
    * crearne una, così non resta mai una parte delle richieste a metà.
    */
   async createForCategories(clientId: string, rawInput: GuidedRequestInput) {
+    assertNoContactsInDescription(rawInput.description);
     const input = withTimingUrgency(rawInput);
     const { extraCategorySlugs, ...rest } = input;
     const slugs = [input.categorySlug, ...(extraCategorySlugs ?? [])];
@@ -186,7 +197,7 @@ export class GuidedRequestsService {
       if (!chosenBySlug) await this.assertGeneralRequestsOpen(category, input.city ?? null, true);
       await this.assertNotDuplicate(clientId, category.id, input, null);
     }
-    await this.assertAddressInCity(input);
+    const matchPoint = await this.assertAddressInCity(input);
     const submissionGroupId = randomUUID();
     const requests: { guidedRequestId: string; matchedProfessionals: number; categorySlug: string }[] = [];
     for (const slug of slugs) {
@@ -200,7 +211,7 @@ export class GuidedRequestsService {
           suggestedCategorySlug,
           ...(chosenBySlug ? { professionalProfileIds: chosenBySlug.get(slug)! } : {}),
         },
-        { checksDone: true, submissionGroupId },
+        { checksDone: true, submissionGroupId, matchPoint },
       );
       requests.push({ ...created, categorySlug: slug });
     }
@@ -302,15 +313,19 @@ export class GuidedRequestsService {
   }
 
   /** Indirizzo vero e nel comune indicato (docs/CHANGELOG.md §214). */
-  private async assertAddressInCity(input: Pick<GuidedRequestInput, "serviceMode" | "address" | "houseNumber" | "postalCode" | "city">) {
+  private async assertAddressInCity(
+    input: Pick<GuidedRequestInput, "serviceMode" | "address" | "houseNumber" | "postalCode" | "city">,
+  ): Promise<{ matchLatitude: number; matchLongitude: number } | null> {
     if (input.serviceMode === "HOME" && input.address?.trim() && input.city?.trim()) {
-      await this.geocodingService?.assertAddressInCity({
+      const point = await this.geocodingService?.assertAddressInCity({
         street: input.address,
         houseNumber: input.houseNumber,
         postalCode: input.postalCode,
         city: input.city,
       });
+      return point ? { matchLatitude: point.latitude, matchLongitude: point.longitude } : null;
     }
+    return null;
   }
 
   /**
@@ -396,8 +411,15 @@ export class GuidedRequestsService {
   async create(
     clientId: string,
     rawInput: Omit<GuidedRequestInput, "extraCategorySlugs">,
-    opts: { excludeProfileId?: string; checksDone?: boolean; submissionGroupId?: string } = {},
+    opts: {
+      excludeProfileId?: string;
+      checksDone?: boolean;
+      submissionGroupId?: string;
+      /** Posizione dell'indirizzo già trovata con i controlli (`checksDone`). */
+      matchPoint?: { matchLatitude: number; matchLongitude: number } | null;
+    } = {},
   ) {
+    assertNoContactsInDescription(rawInput.description);
     // Richiesta in attesa di un mestiere che nessuno fa ancora vicino al
     // cliente (docs/changelog/2026-11-17-richieste-in-attesa.md, decisioni di
     // Luca): una richiesta generale salvata con una categoria di comodo, che
@@ -429,7 +451,7 @@ export class GuidedRequestsService {
     if (!category) {
       throw new BadRequestException("Categoria non valida.");
     }
-    if (!opts.checksDone) await this.assertAddressInCity(input);
+    const matchPoint = opts.checksDone ? (opts.matchPoint ?? null) : await this.assertAddressInCity(input);
     // Non vale per il rinvio fatto dal sistema dopo una mancata
     // presentazione (excludeProfileId, §167).
     // Professionisti scelti dai risultati (§393): come una richiesta diretta,
@@ -605,6 +627,8 @@ export class GuidedRequestsService {
               suggestedCategorySlug: waitingTrade ? null : (input.suggestedCategorySlug ?? null),
               waitingTrade,
               waitingTradeKey,
+              // Solo per lo smistamento, mai in una risposta (docs/changelog/2026-12-09-ricerca-migliorie.md).
+              ...(matchPoint ?? {}),
             },
           });
         },
@@ -639,6 +663,7 @@ export class GuidedRequestsService {
           excludeProfileId: opts.excludeProfileId,
           remoteOnly: input.serviceMode === "ONLINE",
           tradeKeywords,
+          point: matchPoint,
         });
 
     // A tutti i compatibili, senza tetto né coda di riserva (docs/CHANGELOG.md §210).
@@ -979,6 +1004,7 @@ export class GuidedRequestsService {
           // Fine della fascia (richiesta esplicita dell'utente: mostrare
           // tutta la fascia oraria, non solo l'inizio) — null se non nota.
           estimatedEndDate: quote.estimatedEndDate?.toISOString() ?? null,
+          skippedDays: quote.skippedDays,
           arrivalTime: quote.arrivalTime,
           clientProposedDate: quote.clientProposedDate?.toISOString() ?? null,
           clientProposedEndDate: quote.clientProposedEndDate?.toISOString() ?? null,
@@ -1049,6 +1075,7 @@ export class GuidedRequestsService {
    * intatto, coerente con `photoUrls` opzionale nello schema.
    */
   async update(clientId: string, id: string, input: GuidedRequestUpdateInput) {
+    assertNoContactsInDescription(input.description);
     const request = await this.requireOwnEditableRequest(clientId, id, "modificare");
     // Una volta che un professionista ha già inviato un preventivo basato
     // su descrizione/città/indirizzo/foto della richiesta, cambiarli
@@ -1070,18 +1097,20 @@ export class GuidedRequestsService {
     const newAddress = input.address?.trim() || null;
     const newHouseNumber = input.houseNumber !== undefined ? input.houseNumber.trim() || null : request.houseNumber;
     const newCity = input.city?.trim() ?? "";
-    if (
-      (input.serviceMode ?? request.serviceMode) === "HOME" &&
-      newAddress &&
-      newCity &&
-      (newAddress !== request.address || newHouseNumber !== request.houseNumber || newCity !== request.city)
-    ) {
-      await this.geocodingService?.assertAddressInCity({
+    // Nuova posizione per lo smistamento solo se cambiano indirizzo o città
+    // (docs/changelog/2026-12-09-ricerca-migliorie.md): undefined = invariata.
+    let matchPoint: { matchLatitude: number | null; matchLongitude: number | null } | undefined;
+    const placeChanged = newAddress !== request.address || newHouseNumber !== request.houseNumber || newCity !== request.city;
+    if ((input.serviceMode ?? request.serviceMode) === "HOME" && newAddress && newCity && placeChanged) {
+      const point = await this.geocodingService?.assertAddressInCity({
         street: newAddress,
         houseNumber: newHouseNumber,
         postalCode: input.postalCode !== undefined ? input.postalCode : request.postalCode,
         city: newCity,
       });
+      matchPoint = { matchLatitude: point?.latitude ?? null, matchLongitude: point?.longitude ?? null };
+    } else if (placeChanged) {
+      matchPoint = { matchLatitude: null, matchLongitude: null };
     }
     // Data e orario dall'agenda, cambiabili finché non arriva il preventivo
     // (docs/changelog/2026-12-01-cambiare-orario-richiesta.md, scelta di
@@ -1123,6 +1152,7 @@ export class GuidedRequestsService {
       description: input.description,
       city: newCity,
       address: newAddress,
+      ...(matchPoint ?? {}),
       ...(input.recipientName !== undefined ? { recipientName: input.recipientName.trim() || null } : {}),
       ...(input.recipientSurname !== undefined ? { recipientSurname: input.recipientSurname.trim() || null } : {}),
       ...(input.recipientPhone !== undefined ? { recipientPhone: input.recipientPhone.trim() || null } : {}),
@@ -1419,27 +1449,45 @@ export class GuidedRequestsService {
         where: { guidedRequestId: id, status: "PENDING", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
       }),
     ]);
+    return statusSummaryFor(request, { totalContacted, responded, pending });
+  }
 
-    let statusMessage: string | null = null;
-    if (request.status === "CLOSED") {
-      if (request.closedReason === "EXPIRED") {
-        statusMessage = "Nessun professionista ha risposto in tempo: la richiesta è scaduta.";
-      } else if (request.closedReason === "CANCELED_BY_CLIENT") {
-        statusMessage = "Hai annullato questa richiesta.";
-      } else if (request.closedReason === "COMPLETED") {
-        statusMessage = "Richiesta conclusa: hai accettato un preventivo.";
-      }
-    } else if (request.waitingTrade && totalContacted === 0) {
-      // Decisioni di Luca del 17/11/2026 (docs/changelog/2026-11-17-richieste-in-attesa.md).
-      statusMessage = `Nessuno fa ancora il lavoro di ${request.waitingTrade.toLowerCase()} vicino a te: la mandiamo da sola a chi lo fa appena si iscrive nella tua zona. Il preventivo te lo fa lui, e scegli tu se accettarlo.`;
-    } else if (pending === 0 && responded === 0) {
-      // Coda di riserva esaurita, nessuno ha risposto — richiesta esplicita
-      // dell'utente, testo esatto.
-      statusMessage =
-        "Al momento non ci sono professionisti disponibili nella tua zona per questa richiesta. La lasciamo attiva: appena un professionista compatibile si iscrive, gli arriverà automaticamente e riceverai il suo preventivo.";
+  /**
+   * Lo stesso stato di getStatus per tutte le richieste del cliente in una
+   * sola chiamata: "Le mie richieste" ne faceva una per scheda, e ogni
+   * risposta ridisegnava la pagina (docs/changelog/2026-12-09-le-mie-richieste-leggera.md).
+   * Tre conteggi raggruppati invece di tre per richiesta.
+   */
+  async getStatusesForClient(clientId: string): Promise<Record<string, GuidedRequestStatusSummary>> {
+    const requests = await this.prisma.guidedRequest.findMany({
+      where: { clientId },
+      select: { id: true, status: true, closedReason: true, waitingTrade: true },
+    });
+    if (requests.length === 0) return {};
+    const ids = requests.map((request) => request.id);
+    const [contacted, quoted, pendingLeads] = await Promise.all([
+      this.prisma.lead.groupBy({ by: ["guidedRequestId"], where: { guidedRequestId: { in: ids } }, _count: { _all: true } }),
+      this.prisma.quote.groupBy({ by: ["guidedRequestId"], where: { guidedRequestId: { in: ids } }, _count: { _all: true } }),
+      this.prisma.lead.groupBy({
+        by: ["guidedRequestId"],
+        where: { guidedRequestId: { in: ids }, status: "PENDING", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+        _count: { _all: true },
+      }),
+    ]);
+    const countOf = (rows: { guidedRequestId: string | null; _count: { _all: number } }[]) =>
+      new Map(rows.map((row) => [row.guidedRequestId, row._count._all]));
+    const contactedBy = countOf(contacted);
+    const quotedBy = countOf(quoted);
+    const pendingBy = countOf(pendingLeads);
+    const result: Record<string, GuidedRequestStatusSummary> = {};
+    for (const request of requests) {
+      result[request.id] = statusSummaryFor(request, {
+        totalContacted: contactedBy.get(request.id) ?? 0,
+        responded: quotedBy.get(request.id) ?? 0,
+        pending: pendingBy.get(request.id) ?? 0,
+      });
     }
-
-    return { totalContacted, responded, pending, statusMessage };
+    return result;
   }
 
   /**
@@ -1454,6 +1502,8 @@ export class GuidedRequestsService {
     city?: string;
     serviceMode?: string;
     excludeProfileId?: string;
+    /** Indirizzo scelto nel modulo: si conta da lì come farà lo smistamento (docs/changelog/2026-12-09-ricerca-migliorie.md). */
+    point?: { matchLatitude: number; matchLongitude: number } | null;
   }): Promise<GuidedRequestReach> {
     const categories = input.categorySlugs.length
       ? await this.prisma.category.findMany({ where: { slug: { in: input.categorySlugs.slice(0, 5) } }, select: { id: true } })
@@ -1464,7 +1514,7 @@ export class GuidedRequestsService {
       const chosen = await this.prisma.professionalProfile.findUnique({ where: { id: input.excludeProfileId }, select: { city: true } });
       zone = chosen?.city ?? "";
     }
-    const opts = { excludeProfileId: input.excludeProfileId, remoteOnly: input.serviceMode === "ONLINE" };
+    const opts = { excludeProfileId: input.excludeProfileId, remoteOnly: input.serviceMode === "ONLINE", point: input.point ?? null };
     // Più categorie: professionisti diversi, chi ne fa due conta una volta.
     const count = async (isUrgent: boolean) => {
       const ids = new Set<string>();
@@ -1497,9 +1547,15 @@ export class GuidedRequestsService {
     categoryId: string,
     city: string,
     isUrgent: boolean,
-    opts: { excludeProfileId?: string; remoteOnly?: boolean; tradeKeywords?: string[] } = {},
+    opts: {
+      excludeProfileId?: string;
+      remoteOnly?: boolean;
+      tradeKeywords?: string[];
+      /** Posizione dell'indirizzo della richiesta, se Google l'ha trovata (docs/changelog/2026-12-09-ricerca-migliorie.md). */
+      point?: { matchLatitude: number | null; matchLongitude: number | null } | null;
+    } = {},
   ): Promise<MatchedCandidate[]> {
-    const { excludeProfileId, remoteOnly, tradeKeywords } = opts;
+    const { excludeProfileId, remoteOnly, tradeKeywords, point } = opts;
     // Richiesta in attesa di un mestiere (docs/changelog/2026-11-17-richieste-in-attesa.md):
     // chi lo dichiara nelle prestazioni, nei patentini o nella descrizione, di
     // qualunque categoria, come la ricerca "Chi offre…". Senza parole, nessuno.
@@ -1546,9 +1602,11 @@ export class GuidedRequestsService {
         .map((profile) => ({ profile, distanceKm: null, radiusKm: null }));
     }
     const matched: MatchedCandidate[] = [];
+    // Da casa del cliente quando l'indirizzo c'è, altrimenti dal centro del comune.
+    const origin = requestMatchPoint(requestComune, point);
     for (const profile of candidates) {
       // Stessa regola della ricerca (workAreaMatch); senza coordinate mai dentro.
-      const match = workAreaMatch(profile, requestComune, isUrgent);
+      const match = workAreaMatch(profile, origin, isUrgent);
       if (match?.covers) matched.push({ profile, distanceKm: match.distanceKm, radiusKm: match.radiusKm });
     }
     return matched;
@@ -1615,7 +1673,7 @@ export class GuidedRequestsService {
 
       const requestComune = findComuneByName(request.city);
       if (!requestComune) continue;
-      if (!workAreaMatch(profile, requestComune, request.isUrgent)?.covers) continue;
+      if (!workAreaMatch(profile, requestMatchPoint(requestComune, request), request.isUrgent)?.covers) continue;
 
       await this.prisma.lead.create({
         data: {
@@ -1725,7 +1783,7 @@ export class GuidedRequestsService {
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
         leads: { none: { professionalProfileId: profile.id } },
       },
-      select: { id: true, clientId: true, city: true, serviceMode: true, timing: true, expiresAt: true, createdAt: true, waitingTrade: true, waitingTradeKey: true },
+      select: { id: true, clientId: true, city: true, serviceMode: true, timing: true, expiresAt: true, createdAt: true, waitingTrade: true, waitingTradeKey: true, matchLatitude: true, matchLongitude: true },
     });
 
     for (const request of requests) {
@@ -1736,7 +1794,7 @@ export class GuidedRequestsService {
       if (request.serviceMode === "ONLINE" && !profile.remoteAvailable) continue;
       const requestComune = findComuneByName(request.city);
       if (!requestComune) continue;
-      if (!workAreaMatch(profile, requestComune)?.covers) continue;
+      if (!workAreaMatch(profile, requestMatchPoint(requestComune, request))?.covers) continue;
 
       const isFirstRecipient = (await this.prisma.lead.count({ where: { guidedRequestId: request.id } })) === 0;
       // Al primo che la riceve la richiesta prende il suo mestiere: quello della
@@ -1944,6 +2002,8 @@ export class GuidedRequestsService {
     const matched = await this.matchProfilesForFanOut(request.categoryId, zone, request.isUrgent, {
       excludeProfileId: request.professionalProfileId ?? undefined,
       remoteOnly: request.serviceMode === "ONLINE",
+      // Il punto dell'indirizzo vale solo per la città della richiesta.
+      point: request.city.trim() ? request : null,
     });
     // A tutti i compatibili della zona, come una richiesta generale (§210).
     const selected = matched.map((m) => m.profile);
@@ -2318,4 +2378,31 @@ export class GuidedRequestsService {
     }
     return { date, maxBookings };
   }
+}
+
+/** Frase sotto la scheda del cliente: una sola fonte per getStatus e getStatusesForClient. */
+export function statusSummaryFor(
+  request: { status: string; closedReason: string | null; waitingTrade: string | null },
+  counts: { totalContacted: number; responded: number; pending: number },
+): GuidedRequestStatusSummary {
+  const { totalContacted, responded, pending } = counts;
+  let statusMessage: string | null = null;
+  if (request.status === "CLOSED") {
+    if (request.closedReason === "EXPIRED") {
+      statusMessage = "Nessun professionista ha risposto in tempo: la richiesta è scaduta.";
+    } else if (request.closedReason === "CANCELED_BY_CLIENT") {
+      statusMessage = "Hai annullato questa richiesta.";
+    } else if (request.closedReason === "COMPLETED") {
+      statusMessage = "Richiesta conclusa: hai accettato un preventivo.";
+    }
+  } else if (request.waitingTrade && totalContacted === 0) {
+    // Decisioni di Luca del 17/11/2026 (docs/changelog/2026-11-17-richieste-in-attesa.md).
+    statusMessage = `Nessuno fa ancora il lavoro di ${request.waitingTrade.toLowerCase()} vicino a te: la mandiamo da sola a chi lo fa appena si iscrive nella tua zona. Il preventivo te lo fa lui, e scegli tu se accettarlo.`;
+  } else if (pending === 0 && responded === 0) {
+    // Coda di riserva esaurita, nessuno ha risposto — richiesta esplicita
+    // dell'utente, testo esatto.
+    statusMessage =
+      "Al momento non ci sono professionisti disponibili nella tua zona per questa richiesta. La lasciamo attiva: appena un professionista compatibile si iscrive, gli arriverà automaticamente e riceverai il suo preventivo.";
+  }
+  return { totalContacted, responded, pending, statusMessage };
 }

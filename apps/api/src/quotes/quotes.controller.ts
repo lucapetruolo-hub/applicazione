@@ -2,6 +2,8 @@ import { Body, Controller, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import {
   counterProposeQuoteDateSchema,
+  extraDaysSchema,
+  type ExtraDaysInput,
   proposeQuoteDateSchema,
   quoteSelfSchema,
   rejectQuoteSchema,
@@ -64,8 +66,8 @@ export class QuotesController {
   @UseGuards(JwtAuthGuard)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post("bookings/:bookingId/extra-day")
-  proposeExtraDay(@Req() req: AuthenticatedRequest, @Param("bookingId") bookingId: string) {
-    return this.quotesService.proposeExtraDay(req.user.userId, bookingId);
+  proposeExtraDay(@Req() req: AuthenticatedRequest, @Param("bookingId") bookingId: string, @Body(new ZodValidationPipe(extraDaysSchema)) body: ExtraDaysInput) {
+    return this.quotesService.proposeExtraDay(req.user.userId, bookingId, body.days ?? 1);
   }
 
   /** Il cliente rifiuta interamente un preventivo ricevuto, con una nota facoltativa per il professionista. */

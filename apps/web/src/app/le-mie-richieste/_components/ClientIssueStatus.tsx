@@ -1,12 +1,12 @@
 "use client";
 
+import { CancelBookingModal } from "./lazyParts";
 import { useState } from "react";
 import Link from "next/link";
 import type { ClientBooking } from "@professionisti/api-client";
 import { formatEurCents, jobIssueOutcomeText } from "@professionisti/shared";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { CardButton } from "@/components/CardButton";
-import { CancelBookingModal } from "@/components/CancelBookingModal";
 import { formatIssueDeadline } from "@/lib/leadDeadline";
 
 /**
