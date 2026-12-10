@@ -13,7 +13,7 @@ export default function TerminiPage() {
   return (
     <LegalPage
       title="Termini di Servizio"
-      updatedAt="2 dicembre 2026"
+      updatedAt="10 dicembre 2026"
       historyHref="#versioni"
       intro={
         <LegalSummary
