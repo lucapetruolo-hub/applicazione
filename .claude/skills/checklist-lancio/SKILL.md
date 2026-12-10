@@ -806,6 +806,13 @@ Città, pagine vuote fuori da Google.
       volta sola, lavoro "Fissato", saldo a lavoro finito. Carta 4000 0000
       0000 0002: rifiutata, lavoro non fissato. Da rifare solo con la carta
       vera in Live (ultima riga di questo punto).
+    - **Aprire una copia del database con la frase scritta su carta**
+      (aggiunto il 10/12/2026, richiesta di Luca,
+      docs/changelog/2026-12-09-copia-database-accesa.md): su Backblaze
+      scaricare un file dalla cartella `database` del bucket e aprirlo sul
+      Mac con `gpg --decrypt`, leggendo la frase dal foglio di carta. Il giro
+      prova già il ripristino a ogni copia, ma non può provare che la frase
+      su carta sia quella giusta. Passi in `docs/ops/copia-esterna.md`.
     - **Recesso dall'abbonamento nella sandbox di Stripe** (aggiunto il
       30/11/2026, docs/changelog/2026-11-26-recesso-abbonamento.md): con un
       account professionista "Lavoro occasionale" scegliere un livello con la
