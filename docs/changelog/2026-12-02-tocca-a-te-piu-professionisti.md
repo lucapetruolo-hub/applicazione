@@ -83,3 +83,9 @@ nessuna parte.
 **Verifica**: `clientToDo.test.ts` (`refundDeadlineDay`),
 `e2e/tests/tocca-a-te-cliente.spec.ts` (lavoro pagato online: data nella voce
 e nella finestra).
+
+**Nella stessa PR (10/12/2026)**: `css-what` portato alla 8.1.0 con un
+override in `pnpm-workspace.yaml`, per tre avvisi pubblicati il 10/12
+(GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff) che
+bloccavano osv-scanner su tutte le PR. Arriva da react-native-svg tramite
+css-select, solo nella parte "css" che né il sito né l'app usano.
