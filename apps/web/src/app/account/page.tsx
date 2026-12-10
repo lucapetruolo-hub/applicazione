@@ -4,10 +4,11 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Camera, Download, Trash2, Eye, EyeOff } from "lucide-react";
-import { allItalianCityNames, findComuneByName, formatAppointmentDate, formatAppointmentTime, isMissingRulesProblem, isPlausiblePhoneNumber, passwordProblem, CLIENT_CHURN_REASONS, PRO_CHURN_REASONS, type AccountClosureCheck, type ChurnReason } from "@professionisti/shared";
+import { formatAppointmentDate, formatAppointmentTime, isMissingRulesProblem, isPlausiblePhoneNumber, passwordProblem, CLIENT_CHURN_REASONS, PRO_CHURN_REASONS, type AccountClosureCheck, type ChurnReason } from "@professionisti/shared";
 import { ChurnReasonPicker } from "@/components/ChurnReasonPicker";
 import { Autocomplete, Avatar, Button, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
+import { loadComuni, useComuni } from "@/lib/comuniLazy";
 import { useWhatsAppStatus } from "@/lib/useWhatsAppStatus";
 import { useAuth } from "@/lib/AuthContext";
 import { ImageCropModal } from "@/components/ImageCropModal";
@@ -93,6 +94,8 @@ function PasswordField({
 // (chunking alla Miller, "Verbale Cognitivo" F5.2): una pagina lunga senza
 // sezioni percepibili è confusa quanto una pagina disordinata. Applicato
 // qui allo stesso identico problema, mai risolto in questa pagina finora.
+const NO_CITIES: string[] = [];
+
 function SectionTitle({ children }: { children: string }) {
   return (
     <Text fontFamily="heading" fontWeight="800" fontSize="5" color={brand.grafite}>
@@ -147,7 +150,9 @@ export default function AccountPage() {
     city: addressCity,
     setPostalCode,
   });
-  const cityComune = findComuneByName(addressCity);
+  // Elenco dei comuni scaricato dopo la pagina (docs/changelog/2026-12-10-comuni-dopo-la-pagina.md).
+  const comuni = useComuni(true);
+  const cityComune = comuni?.findComuneByName(addressCity);
   function changeCity(next: string) {
     const changed = next.trim().toLowerCase() !== addressCity.trim().toLowerCase();
     setAddressCity(next);
@@ -158,7 +163,7 @@ export default function AccountPage() {
       setPostalCode("");
     }
     chosenAddress.setChosen(false);
-    const comune = findComuneByName(next);
+    const comune = comuni?.findComuneByName(next);
     if (comune) setProvince(comune.province);
   }
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -309,7 +314,7 @@ export default function AccountPage() {
       setProfileError("Controlla il numero di telefono: sembra incompleto o troppo lungo.");
       return;
     }
-    if (addressCity.trim() && !cityComune) {
+    if (addressCity.trim() && !(comuni ?? (await loadComuni().catch(() => null)))?.findComuneByName(addressCity)) {
       setProfileError("Scegli la città dall'elenco dei comuni.");
       return;
     }
@@ -579,7 +584,7 @@ export default function AccountPage() {
             {/* Bianco con il bordo degli altri campi (docs/CHANGELOG.md §349): grigio sembrava non modificabile. */}
             <YStack className="guided-city guided-city-inline" borderWidth={1} borderColor={brand.bordoCampo} borderRadius={10} backgroundColor="#ffffff">
               <Autocomplete
-                items={allItalianCityNames()}
+                items={comuni?.allItalianCityNames() ?? NO_CITIES}
                 getKey={(item) => item}
                 getLabel={(item) => item}
                 onSelect={changeCity}
@@ -604,7 +609,7 @@ export default function AccountPage() {
                 onSelect={(selected) => {
                   // Suggerimenti di Google: compila anche gli altri campi (docs/CHANGELOG.md §141, §214),
                   // città compresa: via e città si scrivono insieme (§264).
-                  const comune = selected.locality ? findComuneByName(selected.locality) : undefined;
+                  const comune = selected.locality ? comuni?.findComuneByName(selected.locality) : undefined;
                   if (comune || selected.locality) setAddressCity(comune?.name ?? selected.locality ?? "");
                   setStreet(selected.street ?? selected.address);
                   setHouseNumber(selected.houseNumber ?? "");

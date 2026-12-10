@@ -1,6 +1,5 @@
 import { PROFESSIONAL_CATEGORIES, type ProfessionalCategorySlug } from "./categories";
 import { OUT_OF_SERVICE_LABELS, type ProblemOutOfService } from "./problemMatch";
-import { findComuneByName, italianComuni } from "./data/comuni";
 import type { RequestTiming } from "./requestTiming";
 
 /**
@@ -186,12 +185,6 @@ export function provinceFromSlug(slug: string): string | null {
   return provinceBySlug.get(slug.toLowerCase()) ?? null;
 }
 
-/** Sigla della provincia di un comune scritto dal cliente, o null se non è un comune. */
-export function provinceOfCity(city: string | null | undefined): string | null {
-  const comune = city ? findComuneByName(city) : undefined;
-  return comune && PROVINCE_NAMES[comune.province] ? comune.province : null;
-}
-
 /** Mestieri della bacheca: le categorie del sito e gli 8 lavori fuori servizio. */
 export type BoardTrade = ProfessionalCategorySlug | ProblemOutOfService;
 
@@ -304,27 +297,6 @@ export const BOARD_MAP_MAX_CARDS = 50;
 /** Filtro "Quando" della mappa. */
 export const BOARD_MAP_TIMINGS = ["TODAY", "WEEK", "CALM"] as const satisfies readonly RequestTiming[];
 
-let capoluogoByProvince: Map<string, { lat: number; lon: number }> | null = null;
-
-/**
- * Punto sulla mappa del luogo anonimo di una scheda: il centro del comune se
- * la scheda mostra il comune, il capoluogo se mostra solo la provincia. Si
- * parte sempre dal luogo già anonimo, mai dalla città vera del cliente.
- */
-export function boardPlacePoint(place: string, province: string): { lat: number; lon: number } | null {
-  if (!PROVINCE_NAMES[province]) return null;
-  if (!place.startsWith("Provincia di ")) {
-    const name = place.trim().toLowerCase();
-    const comune = italianComuni().find((c) => c.province === province && c.name.toLowerCase() === name);
-    if (comune) return { lat: comune.lat, lon: comune.lon };
-  }
-  if (!capoluogoByProvince) {
-    capoluogoByProvince = new Map();
-    for (const c of italianComuni()) if (c.capoluogo && !capoluogoByProvince.has(c.province)) capoluogoByProvince.set(c.province, { lat: c.lat, lon: c.lon });
-  }
-  return capoluogoByProvince.get(province) ?? null;
-}
-
 /** Il punto è dentro i bordi dell'area visibile. */
 export function insideBoardBounds(point: { lat: number; lon: number }, bounds: BoardMapBounds | null): boolean {
   if (!bounds) return true;
@@ -353,16 +325,4 @@ export function boardUncoveredAd(
   const clients = row.count === 1 ? "1 cliente aspetta" : `${row.count} clienti aspettano`;
   const link = `${siteUrl.replace(/\/$/, "")}/lavora-con-noi/${row.trade}/${provinceSlug(row.province)}`;
   return `Fai il lavoro di ${row.tradeLabel.toLowerCase()} in provincia di ${row.provinceName}? Sul nostro sito ${clients} un preventivo e nessun professionista è vicino. Guarda le richieste e iscriviti: il prezzo lo decidi tu. ${link}`;
-}
-
-/**
- * "Invita un professionista" da "Dove mancano professionisti": il modulo
- * dell'Admin con il mestiere e, se il nome della provincia è anche un comune
- * (Latina, Padova), la città già scritta; "Monza e Brianza" resta da scegliere.
- */
-export function boardUncoveredInviteHref(row: { provinceName: string; tradeLabel: string }): string {
-  const params = new URLSearchParams({ mestiere: row.tradeLabel });
-  const comune = findComuneByName(row.provinceName);
-  if (comune) params.set("citta", comune.name);
-  return `/admin/professionisti?${params.toString()}`;
 }
