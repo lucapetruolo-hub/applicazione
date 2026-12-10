@@ -137,7 +137,7 @@ import { ProfessionalVerificationService } from "../professional-verification/pr
 import { clientNameForProfessional, publicClientName } from "../common/client-name.util";
 import { cancellationNoticeFor } from "../bookings/one-job-per-request";
 import { bookingDateChange } from "../quotes/booked-date-change";
-import { serializeExtraItem } from "../bookings/extra-items";
+import { serializeExtraItem, serializeJobStage } from "../bookings/extra-items";
 
 /** Coordinate dentro l'inquadratura della mappa (0,0 = comune non ancora trovato, mai sulla mappa). */
 function withinBounds(pro: { latitude: number; longitude: number }, bounds: ResultsBounds): boolean {
@@ -2235,6 +2235,8 @@ export class ProfessionalsService {
               rejectionNote: quote.status === "REJECTED" ? quote.rejectionNote : null,
               // Modi di pagamento offerti (docs/CHANGELOG.md §237), coi valori di serie per i preventivi vecchi.
               ...quotePaymentOffer(quote),
+              // Tappe tra acconto e saldo (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+              stagePercents: quote.stagePercents ?? [],
               // Preavviso e acconto trattenuto scelti nel preventivo (docs/CHANGELOG.md §348).
               cancellationNoticeHours: quote.cancellationNoticeHours ?? DEFAULT_CANCELLATION_NOTICE_HOURS,
               lateCancelKeepsDeposit: quote.lateCancelKeepsDeposit,
@@ -2492,7 +2494,8 @@ export class ProfessionalsService {
         extraItems: { orderBy: { proposedAt: "asc" } },
         dayLogs: { orderBy: { date: "asc" }, select: { date: true, note: true, photoUrls: true } },
         issue: true,
-        jobPayment: true,
+        // Tappe del pagamento (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+        jobPayment: { include: { stages: { orderBy: { number: "asc" } } } },
         courtesyDocument: { select: COURTESY_DOCUMENT_FIELDS },
         // Visite di un lavoro ricorrente dopo la prima: preventivo e richiesta della serie
         // (docs/changelog/2026-11-09-lavori-ricorrenti.md).
@@ -2644,6 +2647,7 @@ export class ProfessionalsService {
         extraItems: booking.extraItems.filter((item) => item.status !== "WITHDRAWN").map(serializeExtraItem),
         // Diario del giorno (docs/changelog/2026-12-10-lavori-diario-del-giorno.md).
         dayLogs: booking.dayLogs,
+        jobStages: (booking.jobPayment?.stages ?? []).map(serializeJobStage),
         cancellationNote: booking.cancellationNote,
         // Chi ha annullato — richiesta esplicita dell'utente, mostrato accanto
         // all'etichetta "Annullata".

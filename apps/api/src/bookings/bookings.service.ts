@@ -33,6 +33,8 @@ import {
   type ReportJobIssueInput,
   PROFESSIONAL_JOB_PROBLEM_REASONS,
   formatEurCents,
+  currentStage,
+  STAGE_AUTO_CONFIRM_HOURS,
   completionDeclaration,
   appointmentStillAhead,
   wallClockNow,
@@ -72,7 +74,7 @@ import {
   chatContactKind,
   cancelNoteContactMessage, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday, clientBookingToDos, type ClientToDo, type ClientToDoRequest } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
-import { serializeExtraItem } from "./extra-items";
+import { serializeExtraItem, serializeJobStage } from "./extra-items";
 import { BOOKING_CALENDAR_INCLUDE, bookingCalendar } from "../email/booking-calendar";
 import { readBookingIcsToken } from "./booking-ics-token";
 import { cancellationNoticeFor, hasOtherJob, isOtherJobViolation, lockGuidedRequest } from "./one-job-per-request";
@@ -81,6 +83,7 @@ import { ProfessionalMetricsService } from "../professional-metrics/professional
 import { TimelineService } from "../timeline/timeline.service";
 import { JobPaymentsService } from "../job-payments/job-payments.service";
 import { onlinePaymentsEnabled } from "../job-payments/online-payments-enabled";
+import { jobStagesEnabled } from "../job-payments/job-stages-enabled";
 import { stripeVerified } from "../professional-fiscal/public-visibility";
 import { JobIssueOutcomeService } from "../job-issues/job-issue-outcome.service";
 import { PROFESSIONAL_BUSY_MESSAGE, capacityAt, countOverlapping, loadCommitments, lockProfessionalAgenda } from "../agenda/commitments";
@@ -401,6 +404,7 @@ export class BookingsService implements OnModuleInit {
         businessName: quote.professionalProfile.businessName,
         professionalProfileId: quote.professionalProfileId,
         recurring: !!quote.repeatEvery,
+        withStages: paymentMethod === "ONLINE" && jobStagesEnabled() && (quote.stagePercents ?? []).length > 0,
         // Cosa ha letto il cliente, per salvarlo sul lavoro a pagamento riuscito.
         seenCancellationPhase: seen.phase,
         seenTermsAt: seen.at,
@@ -776,6 +780,8 @@ export class BookingsService implements OnModuleInit {
       quoteMaxEurCents: quotePriceTotals(quote.items).totalMaxEurCents,
       quoteMinEurCents: quotePriceTotals(quote.items).totalMinEurCents,
       clientUserId: clientId,
+      // Tappe del preventivo (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md): solo con "tutto online".
+      stagePercents: paymentMethod === "ONLINE" && jobStagesEnabled() ? (quote.stagePercents ?? []) : [],
     });
     // Lavoro ricorrente (docs/changelog/2026-11-09-lavori-ricorrenti.md): nasce la serie e le prossime visite entrano in agenda.
     await this.recurringJobsService?.startFromAcceptedQuote({ quoteId: quote.id, bookingId: booking.id, paymentChoice: paymentMethod });
@@ -1223,6 +1229,99 @@ export class BookingsService implements OnModuleInit {
     }
     await this.professionalMetricsService.touchActivity(professionalProfile.id);
     return serializeExtraItem(item);
+  }
+
+  /**
+   * "Tappa finita" del professionista (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md):
+   * la tappa in corso passa al cliente, che ha 48 ore per dire "Va bene" o
+   * "Non ancora"; poi si addebita sulla carta dell'acconto.
+   */
+  async markStageDone(professionalUserId: string, bookingId: string, stageId: string, now: Date = new Date()) {
+    const professionalProfile = await this.prisma.professionalProfile.findUnique({ where: { userId: professionalUserId }, select: { id: true } });
+    if (!professionalProfile) throw new NotFoundException("Profilo professionista non trovato.");
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { quote: { select: { guidedRequestId: true } }, issue: { select: { status: true } }, jobPayment: { include: { stages: { orderBy: { number: "asc" } } } } },
+    });
+    if (!booking || booking.professionalProfileId !== professionalProfile.id) throw new ForbiddenException("Questo lavoro non è tuo.");
+    if (booking.status !== "CONFIRMED" || booking.professionalCompletedAt) throw new BadRequestException("Il lavoro è già chiuso.");
+    if (startsAfterToday(booking.scheduledAt, now)) throw new BadRequestException("Una tappa si chiude dal primo giorno del lavoro.");
+    if (booking.issue && (booking.issue.status === "CHAT" || booking.issue.status === "OPEN")) throw new BadRequestException("C'è un problema segnalato aperto: prima risolvetelo.");
+    const stages = booking.jobPayment?.stages ?? [];
+    const stage = stages.find((s) => s.id === stageId);
+    if (!stage) throw new NotFoundException("Tappa non trovata.");
+    if (currentStage(stages)?.id !== stage.id || stage.status !== "PENDING") throw new ConflictException("Questa tappa è cambiata: ricarica la pagina.");
+    const autoConfirmAt = new Date(now.getTime() + STAGE_AUTO_CONFIRM_HOURS * 60 * 60 * 1000);
+    const claimed = await this.prisma.jobPaymentStage.updateMany({
+      where: { id: stage.id, status: "PENDING" },
+      data: { status: "DONE", doneAt: now, autoConfirmAt, rejectedAt: null, rejectNote: null },
+    });
+    if (claimed.count === 0) throw new ConflictException("Questa tappa è cambiata: ricarica la pagina.");
+    const guidedRequestId = booking.quote?.guidedRequestId ?? null;
+    await this.notificationsService.notify(booking.clientId, "JOB_STAGE_DONE", {
+      bookingId,
+      guidedRequestId,
+      stageId: stage.id,
+      stageNumber: stage.number,
+      amountEurCents: stage.amountEurCents,
+      autoConfirmAt: autoConfirmAt.toISOString(),
+    });
+    if (guidedRequestId) {
+      await this.timelineService.log(
+        guidedRequestId,
+        professionalProfile.id,
+        "PROFESSIONAL",
+        `Il professionista ha finito la tappa ${stage.number}: ${formatEurCents(stage.amountEurCents)} da confermare entro 48 ore.`,
+      );
+    }
+    await this.professionalMetricsService.touchActivity(professionalProfile.id);
+    return serializeJobStage({ ...stage, status: "DONE", doneAt: now, autoConfirmAt, rejectNote: null });
+  }
+
+  /** Il cliente risponde a "Tappa finita": "Va bene" addebita subito, "Non ancora" la rimanda al professionista col motivo. */
+  async answerStage(clientId: string, bookingId: string, stageId: string, input: { accept: boolean; note?: string }, now: Date = new Date()) {
+    const stage = await this.prisma.jobPaymentStage.findUnique({
+      where: { id: stageId },
+      include: {
+        jobPayment: {
+          include: {
+            booking: { select: { id: true, clientId: true, status: true, professionalProfileId: true, professionalProfile: { select: { userId: true } }, quote: { select: { guidedRequestId: true } } } },
+          },
+        },
+      },
+    });
+    const booking = stage?.jobPayment.booking;
+    if (!stage || !booking || booking.id !== bookingId || booking.clientId !== clientId) throw new ForbiddenException("Questo lavoro non è tuo.");
+    if (booking.status !== "CONFIRMED") throw new BadRequestException("Il lavoro è già chiuso.");
+    const guidedRequestId = booking.quote?.guidedRequestId ?? null;
+    if (input.accept) {
+      const claimed = await this.prisma.jobPaymentStage.updateMany({ where: { id: stage.id, status: "DONE" }, data: { confirmedAt: now } });
+      if (claimed.count === 0) throw new ConflictException("Questa tappa è cambiata: ricarica la pagina.");
+      const paid = await this.jobPaymentsService.chargeStage(stage.id);
+      if (guidedRequestId) {
+        await this.timelineService.log(guidedRequestId, booking.professionalProfileId, "CLIENT", `Il cliente ha confermato la tappa ${stage.number}.`);
+      }
+      const fresh = await this.prisma.jobPaymentStage.findUniqueOrThrow({ where: { id: stage.id } });
+      return { ...serializeJobStage(fresh), paid };
+    }
+    const note = (input.note ?? "").trim();
+    const claimed = await this.prisma.jobPaymentStage.updateMany({
+      where: { id: stage.id, status: "DONE" },
+      data: { status: "PENDING", doneAt: null, autoConfirmAt: null, rejectedAt: now, rejectNote: note },
+    });
+    if (claimed.count === 0) throw new ConflictException("Questa tappa è cambiata: ricarica la pagina.");
+    await this.notificationsService.notify(booking.professionalProfile.userId, "JOB_STAGE_REJECTED", {
+      bookingId,
+      guidedRequestId,
+      stageId: stage.id,
+      stageNumber: stage.number,
+      note,
+    });
+    if (guidedRequestId) {
+      await this.timelineService.log(guidedRequestId, booking.professionalProfileId, "CLIENT", `Il cliente dice che la tappa ${stage.number} non è ancora finita: "${note}".`);
+    }
+    const fresh = await this.prisma.jobPaymentStage.findUniqueOrThrow({ where: { id: stage.id } });
+    return { ...serializeJobStage(fresh), paid: false };
   }
 
   /** Il professionista ritira una voce che il cliente non ha ancora guardato. */
@@ -2471,7 +2570,8 @@ export class BookingsService implements OnModuleInit {
         extraItems: { orderBy: { proposedAt: "asc" } },
         dayLogs: { orderBy: { date: "asc" }, select: { date: true, note: true, photoUrls: true } },
         issue: true,
-        jobPayment: true,
+        // Tappe del pagamento (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+        jobPayment: { include: { stages: { orderBy: { number: "asc" } } } },
         // Pallino "documento nuovo" nella colonna Documenti (docs/changelog/2026-12-01-colonna-documenti.md).
         courtesyDocument: { select: { kind: true, pdfDownloadedAt: true, pdfTotalEurCents: true, clientDownloadedAt: true } },
         // Richiesta esplicita dell'utente: "Lavori accettati" deve mostrare
@@ -2590,6 +2690,7 @@ export class BookingsService implements OnModuleInit {
       extraItems: booking.extraItems.filter((item) => item.status !== "WITHDRAWN").map(serializeExtraItem),
       // Diario del giorno (docs/changelog/2026-12-10-lavori-diario-del-giorno.md).
       dayLogs: booking.dayLogs,
+      jobStages: (booking.jobPayment?.stages ?? []).map(serializeJobStage),
       // Motivo dell'importo diverso dal preventivo: lo legge anche il cliente (richiesta esplicita dell'utente).
       completionChangeReason: booking.completionChangeReason,
       // Nota lasciata dal professionista se ha annullato l'intervento (facoltativa).

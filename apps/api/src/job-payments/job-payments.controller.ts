@@ -45,6 +45,13 @@ export class JobPaymentsController {
     return this.jobPaymentsService.createCheckout(req.user.userId, bookingId, part);
   }
 
+  /** Tappa che la carta salvata non ha pagato: pagina di pagamento Stripe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md). */
+  @UseGuards(JwtAuthGuard)
+  @Post("stages/:stageId/checkout")
+  stageCheckout(@Req() req: AuthenticatedRequest, @Param("id") bookingId: string, @Param("stageId") stageId: string) {
+    return this.jobPaymentsService.createStageCheckout(req.user.userId, bookingId, stageId);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Post("refund")
   requestRefund(@Req() req: AuthenticatedRequest, @Param("id") bookingId: string, @Body(new ZodValidationPipe(requestRefundSchema)) body: RequestRefundInput) {

@@ -36,6 +36,7 @@ export * from "./jobIssues";
 export * from "./jobIssueStats";
 export * from "./jobIssuesSchemas";
 export * from "./onlinePayments";
+export * from "./jobStages";
 export * from "./onlinePaymentsSchemas";
 export * from "./paymentCard";
 export * from "./bankDisputes";

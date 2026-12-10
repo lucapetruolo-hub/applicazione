@@ -9,6 +9,8 @@ import { OnlineMoneyService } from "./online-money.service";
  */
 function buildService() {
   const prisma = {
+    // Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md): nessuna tappa in queste prove.
+    jobPaymentStage: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     jobPayment: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), update: vi.fn(), updateMany: vi.fn(), findMany: vi.fn() },
     manoviaRevenue: { create: vi.fn() },
     professionalProfile: { findUnique: vi.fn() },

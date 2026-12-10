@@ -18,6 +18,10 @@ import {
   jobDayCount,
   MIN_DEPOSIT_PERCENT,
   ONLINE_DEPOSIT_PERCENT,
+  JOB_STAGES_MIN_DAYS,
+  MAX_JOB_STAGES,
+  stageAmountsEurCents,
+  stagePercentsError,
   QUOTE_PAYMENT_OPTION_LABEL,
   jobPaymentChoices,
   onlineDepositTooLowProblem,
@@ -67,7 +71,7 @@ import {
 } from "@professionisti/shared";
 import { Avatar, Badge, Chip, Icon, Surface, Text, XStack, YStack, brand, radiusDoc, type IconName } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
-import { useOnlinePayments } from "@/lib/onlinePayments";
+import { useJobStagesEnabled, useOnlinePayments } from "@/lib/onlinePayments";
 import { formatCompetitors, leadDeadlines } from "@/lib/leadDeadline";
 import { CancellationTermsLines } from "@/components/CancellationTermsLines";
 import { ClientProfileModal } from "@/components/ClientProfileModal";
@@ -294,6 +298,9 @@ export function RequestCard({
   // Lavoro ricorrente, prezzo a visita (docs/changelog/2026-11-09-lavori-ricorrenti.md).
   const [repeatEvery, setRepeatEvery] = useState<RecurringFrequency | null>(null);
   const repeatChosen = canRepeat && repeatEvery !== null;
+  // Pagamento a tappe nei lavori lunghi (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+  const jobStagesOn = useJobStagesEnabled();
+  const [stageDrafts, setStageDrafts] = useState<string[]>([]);
   const [appliedNotice, setAppliedNotice] = useState(standardNotice);
   if (standardNotice !== appliedNotice) {
     setAppliedNotice(standardNotice);
@@ -576,6 +583,14 @@ export function RequestCard({
   );
   const liveDepositPercent = Number(depositPercentDraft.trim() || "x");
   const depositPreview = depositPreviewLine(draftTotals, liveDepositPercent, { perVisit: repeatChosen });
+  const stagesAvailable = jobStagesOn && onlinePayments && jobDays >= JOB_STAGES_MIN_DAYS && paymentOptions.includes("ONLINE") && !repeatChosen;
+  const stagePercentsDraft = stageDrafts.map((d) => Number(d.trim() || "x"));
+  const stageDraftProblem = stagesAvailable && stageDrafts.length > 0
+    ? stagePercentsDraft.some((p) => !Number.isInteger(p))
+      ? "Scrivi la percentuale di ogni tappa, senza decimali."
+      : stagePercentsError(stagePercentsDraft, Number.isInteger(liveDepositPercent) ? liveDepositPercent : 0)
+    : null;
+  const stageAmountsDraft = stagesAvailable && !stageDraftProblem ? stageAmountsEurCents(draftTotals.totalMinEurCents, stagePercentsDraft) : [];
 
   function updateItem(index: number, field: "name" | "priceMin" | "priceMax", value: string) {
     setItems((prev) => prev.map((item, i) => (i === index ? { ...item, [field]: value } : item)));
@@ -653,6 +668,10 @@ export function RequestCard({
       if (lowProblem) return setQuoteError(lowProblem);
     }
 
+    // Tappe: stesso controllo dell'API, detto prima di inviare.
+    const stagePercents = stagesAvailable ? stagePercentsDraft : [];
+    if (stagesAvailable && stageDraftProblem) return setQuoteError(stageDraftProblem);
+
     setIsSubmittingQuote(true);
     try {
       // Rete caduta: si riprova da soli una volta. Ripetere è sicuro: un secondo invio
@@ -668,6 +687,7 @@ export function RequestCard({
         notes: quoteNotes.trim() || undefined,
         paymentOptions: offered,
         ...(offered.some(paymentChoiceIsOnline) ? { depositPercent } : {}),
+        ...(stagePercents.length > 0 && offered.includes("ONLINE") ? { stagePercents } : {}),
         ...(rememberPaymentOffer ? { rememberPaymentOffer: true } : {}),
         cancellationNoticeHours: noticeHours,
         lateCancelKeepsDeposit: offered.some(paymentChoiceIsOnline) && keepDeposit,
@@ -929,6 +949,7 @@ export function RequestCard({
     setQuoteNotes(lead.quote.notes ?? "");
     setPaymentOptions(lead.quote.paymentOptions);
     setDepositPercentDraft(String(lead.quote.depositPercent));
+    setStageDrafts((lead.quote.stagePercents ?? []).map(String));
     setNoticeHours(isCancellationNoticeHours(lead.quote.cancellationNoticeHours) ? lead.quote.cancellationNoticeHours : standardNotice);
     setKeepDeposit(lead.quote.lateCancelKeepsDeposit);
     setRepeatEvery(lead.quote.repeatEvery);
@@ -2383,6 +2404,63 @@ export function RequestCard({
                       <Text fontSize={13} color={brand.grafite70}>
                         Con una forbice di prezzo il cliente paga subito il minimo e il resto, se serve, a lavoro finito con la stessa carta.
                       </Text>
+                    ) : null}
+                    {/* Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md): lavori da 5 giorni, tutto online. */}
+                    {stagesAvailable ? (
+                      <YStack gap="2" marginTop="1" data-testid="quote-stages">
+                        <Text fontSize={16} fontWeight="600" color={brand.grafite}>
+                          Pagamento a tappe <Text fontSize={14} fontWeight="400" color={brand.grafite70}>(facoltativo)</Text>
+                        </Text>
+                        <Text fontSize={14} color={brand.grafite70}>
+                          Tra acconto e saldo il cliente paga una parte quando premi &quot;Tappa finita&quot; e la conferma (o dopo 48 ore).
+                        </Text>
+                        {stageDrafts.map((draft, i) => (
+                          <XStack key={i} gap="2" alignItems="center" flexWrap="wrap">
+                            <Text fontSize={16} color={brand.grafite}>
+                              Tappa {i + 1}
+                            </Text>
+                            <input
+                              aria-label={`Percentuale della tappa ${i + 1}`}
+                              type="number"
+                              inputMode="numeric"
+                              min={10}
+                              max={80}
+                              step={1}
+                              value={draft}
+                              onChange={(e) => setStageDrafts((prev) => prev.map((d, j) => (j === i ? e.target.value : d)))}
+                              style={{ ...smallInputStyle, width: 72 }}
+                            />
+                            <Text fontSize={16} color={brand.grafite}>
+                              %{typeof stageAmountsDraft[i] === "number" && stageAmountsDraft[i] > 0 ? ` · ${formatEur(stageAmountsDraft[i])}` : ""}
+                            </Text>
+                            <button
+                              type="button"
+                              onClick={() => setStageDrafts((prev) => prev.filter((_, j) => j !== i))}
+                              style={{ background: "none", border: "none", color: brand.verificato, fontSize: 15, cursor: "pointer", padding: "6px 4px", minHeight: 44 }}
+                            >
+                              Togli
+                            </button>
+                          </XStack>
+                        ))}
+                        {stageDrafts.length < MAX_JOB_STAGES ? (
+                          <button
+                            type="button"
+                            onClick={() => setStageDrafts((prev) => [...prev, prev.length === 0 ? "40" : "20"])}
+                            style={{ alignSelf: "flex-start", background: "none", border: "none", color: brand.verificato, fontSize: 16, fontWeight: 600, cursor: "pointer", padding: "6px 0", minHeight: 44 }}
+                          >
+                            + Aggiungi una tappa
+                          </button>
+                        ) : null}
+                        {stageDraftProblem ? (
+                          <Text fontSize={14} fontWeight="600" color={brand.ottoneScuro} aria-live="polite">
+                            {stageDraftProblem}
+                          </Text>
+                        ) : stageDrafts.length > 0 ? (
+                          <Text fontSize={14} color={brand.grafite} aria-live="polite">
+                            Vale solo se il cliente sceglie &quot;{QUOTE_PAYMENT_OPTION_LABEL.ONLINE}&quot;. Il saldo alla fine è il resto.
+                          </Text>
+                        ) : null}
+                      </YStack>
                     ) : null}
                   </>
                 ) : (

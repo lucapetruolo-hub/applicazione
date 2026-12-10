@@ -114,6 +114,11 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   JOB_NEXT_DAY_REMINDER: { icon: "📅", message: "Domani si continua il lavoro." },
   JOB_DAY_SKIP_REQUESTED: { icon: "📅", message: "Il cliente non c'è un giorno e chiede di spostarlo in fondo: rispondi in Agenda." },
   JOB_DAY_SKIP_ANSWERED: { icon: "📅", message: "Il professionista ha risposto sul giorno da saltare." },
+  JOB_STAGE_DONE: { icon: "🧱", message: "Il professionista ha finito una tappa del lavoro: confermala o di' cosa manca entro 48 ore." },
+  JOB_STAGE_CHARGED: { icon: "💳", message: "Hai pagato una tappa del lavoro con la carta dell'acconto." },
+  JOB_STAGE_PAYMENT_DUE: { icon: "💳", message: "La carta non ha pagato la tappa del lavoro: pagala dalla richiesta." },
+  JOB_STAGE_PAID: { icon: "💳", message: "Il cliente ha pagato una tappa del lavoro: resta bloccata fino alla fine, come l'acconto." },
+  JOB_STAGE_REJECTED: { icon: "🧱", message: "Il cliente dice che la tappa non è ancora finita." },
   JOB_EXTRA_PROPOSED: { icon: "➕", message: "Il professionista vuole aggiungere una voce al lavoro: accetta o rifiuta dalla richiesta." },
   JOB_EXTRA_ANSWERED: { icon: "➕", message: "Il cliente ha risposto sulla voce aggiunta al lavoro." },
   JOB_INTERRUPT_REQUESTED: { icon: "✋", message: "Il cliente chiede di interrompere il lavoro: se siete d'accordo, premi \"Interrompi il lavoro\" in Agenda." },
@@ -400,6 +405,15 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     return data.accepted === true
       ? { icon: "📅", message: `${who ?? "Il professionista"} ha spostato in fondo ${day}${jobSuffix}: il lavoro finisce un giorno dopo, stesso orario.` }
       : { icon: "📅", message: `${who ? `A ${who}` : "Al professionista"} serve ${day}${jobSuffix}: il lavoro resta com'è. Se non puoi esserci, scrivigli in chat.` };
+  }
+  // Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+  if (type.startsWith("JOB_STAGE_") && typeof data.stageNumber === "number") {
+    const stage = `la tappa ${data.stageNumber}${typeof data.amountEurCents === "number" ? ` (${formatEur(data.amountEurCents)})` : ""}`;
+    if (type === "JOB_STAGE_DONE") return { icon: "🧱", message: `${who ?? "Il professionista"} ha finito ${stage}${jobSuffix}: confermala o di' cosa manca entro 48 ore, poi si paga da sola con la carta dell'acconto.` };
+    if (type === "JOB_STAGE_CHARGED") return { icon: "💳", message: `Hai pagato ${stage}${jobSuffix} con la carta dell'acconto.` };
+    if (type === "JOB_STAGE_PAYMENT_DUE") return { icon: "💳", message: `La carta non ha pagato ${stage}${jobSuffix}: pagala dalla richiesta.` };
+    if (type === "JOB_STAGE_PAID") return { icon: "💳", message: `${who ?? "Il cliente"} ha pagato ${stage}${jobSuffix}: resta bloccata fino alla fine del lavoro, come l'acconto.` };
+    if (type === "JOB_STAGE_REJECTED") return { icon: "🧱", message: `${who ?? "Il cliente"} dice che la tappa ${data.stageNumber}${jobSuffix} non è ancora finita${text(data.note) ? `: "${text(data.note)}"` : ""}.` };
   }
   // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
   if ((type === "JOB_EXTRA_PROPOSED" || type === "JOB_EXTRA_ANSWERED") && text(data.name) && typeof data.priceEurCents === "number") {

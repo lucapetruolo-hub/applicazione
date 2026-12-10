@@ -63,6 +63,7 @@ export class JobDocumentsService {
             depositEurCents: true,
             depositPaidAt: true,
             balancePaidAt: true,
+            stages: { where: { status: "PAID" }, orderBy: { number: "asc" }, select: { number: true, amountEurCents: true, paidAt: true } },
             paidEurCents: true,
             refundedEurCents: true,
             directReportedAt: true,
@@ -105,7 +106,13 @@ export class JobDocumentsService {
       if (jp.paymentMethod === "MANOVIA") {
         const deposit = jp.depositPaidAt ? (jp.depositEurCents ?? 0) : 0;
         push(jp.depositPaidAt, pro ? "Acconto pagato online dal cliente" : "Acconto pagato online", sign * deposit);
-        push(jp.balancePaidAt, pro ? "Saldo pagato online dal cliente" : "Saldo pagato online", sign * (jp.paidEurCents - deposit));
+        // Tappe pagate (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md), ciascuna nel suo giorno.
+        let stagesPaid = 0;
+        for (const stage of jp.stages ?? []) {
+          stagesPaid += stage.amountEurCents;
+          push(stage.paidAt, pro ? `Tappa ${stage.number} pagata online dal cliente` : `Tappa ${stage.number} pagata online`, sign * stage.amountEurCents);
+        }
+        push(jp.balancePaidAt, pro ? "Saldo pagato online dal cliente" : "Saldo pagato online", sign * (jp.paidEurCents - deposit - stagesPaid));
       } else {
         push(jp.directReportedAt, pro ? "Pagamento diretto del cliente" : "Pagato direttamente al professionista", sign * jp.grossAmountEurCents);
       }

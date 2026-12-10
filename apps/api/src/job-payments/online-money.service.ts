@@ -91,7 +91,7 @@ type ChargeInfo = {
  * chiusura del lavoro (decisione dell'utente, §267). Solo quando anche il
  * saldo si paga online.
  */
-function saveCardForBalance(enabled: boolean, recurring = false) {
+function saveCardForBalance(enabled: boolean, recurring = false, withStages = false) {
   if (!enabled) return { session: {}, intent: {} };
   return {
     session: {
@@ -99,7 +99,9 @@ function saveCardForBalance(enabled: boolean, recurring = false) {
       // Lavoro ricorrente (docs/changelog/2026-11-09-lavori-ricorrenti.md): la stessa carta paga anche le visite dopo.
       custom_text: {
         submit: {
-          message: recurring
+          message: withStages
+            ? "Le tappe e il resto del prezzo li paghi con questa carta, in automatico: ogni tappa quando la confermi o dopo 48 ore da \"Tappa finita\", il resto quando il professionista chiude il lavoro. Mai più del prezzo massimo del preventivo."
+            : recurring
             ? "Il resto del prezzo e ogni visita dopo la prima li paghi con questa carta, in automatico, quando il professionista chiude la visita. Mai più del prezzo massimo del preventivo a visita."
             : "Il resto del prezzo lo paghi con questa carta, in automatico, quando il professionista chiude il lavoro. Mai più del prezzo massimo del preventivo; se il prezzo finale è sopra il minimo hai 48 ore per segnalare un problema prima dell'addebito.",
         },
@@ -107,6 +109,11 @@ function saveCardForBalance(enabled: boolean, recurring = false) {
     },
     intent: { setup_future_usage: "off_session" as const },
   };
+}
+
+/** Pagamento del lavoro che contiene questo addebito: acconto, saldo o una tappa (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md). */
+function jobPaymentIntentWhere(paymentIntentId: string | null | undefined): Prisma.JobPaymentWhereInput[] {
+  return [{ stripePaymentIntentId: paymentIntentId }, { balancePaymentIntentId: paymentIntentId }, { stages: { some: { stripePaymentIntentId: paymentIntentId } } }];
 }
 
 /** Opzioni Stripe per operare sul conto del professionista (addebito diretto, §268). */
@@ -341,6 +348,8 @@ export class OnlineMoneyService {
     professionalProfileId: string;
     /** Preventivo di un lavoro ricorrente: la carta paga anche le visite dopo. */
     recurring?: boolean;
+    /** Preventivo con le tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md): la carta paga anche le tappe. */
+    withStages?: boolean;
     /** Cosa leggeva il cliente su annullare e acconto (docs/changelog/2026-11-13-annullare-pagina-aperta.md). */
     seenCancellationPhase?: string;
     seenTermsAt?: string;
@@ -360,7 +369,7 @@ export class OnlineMoneyService {
     const reused = await this.reuseQuoteDepositCheckout(params, account);
     if (reused) return { url: reused };
     // Col saldo online la carta resta salvata per il saldo (§267); col saldo diretto (MIXED) no.
-    const saveCard = saveCardForBalance(params.paymentMethod === "ONLINE", params.recurring);
+    const saveCard = saveCardForBalance(params.paymentMethod === "ONLINE", params.recurring, params.withStages);
     const session = await this.requireStripe().checkout.sessions.create({
       mode: "payment",
       ...saveCard.session,
@@ -621,7 +630,7 @@ export class OnlineMoneyService {
     const paymentIntentId = idOf(charge.payment_intent);
     if (!paymentIntentId) return;
     const jp = await this.prisma.jobPayment.findFirst({
-      where: { OR: [{ stripePaymentIntentId: paymentIntentId }, { balancePaymentIntentId: paymentIntentId }] },
+      where: { OR: jobPaymentIntentWhere(paymentIntentId) },
       include: { booking: { select: { id: true, clientId: true, quote: { select: { guidedRequestId: true } } } } },
     });
     if (!jp || jp.paymentMethod !== "MANOVIA") return;
@@ -673,6 +682,14 @@ export class OnlineMoneyService {
   /** Webhook `checkout.session.completed` di un acconto o saldo. Idempotente sul payment intent. */
   async handleCheckoutCompleted(session: Stripe.Checkout.Session): Promise<void> {
     const jobPaymentId = session.metadata?.jobPaymentId;
+    // Tappa pagata con il link (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md): mai come acconto.
+    if (session.metadata?.part === "stage") {
+      const paymentIntentId = idOf(session.payment_intent);
+      if (session.metadata.stageId && paymentIntentId) {
+        await this.recordStagePayment(session.metadata.stageId, paymentIntentId, session.amount_total ?? 0, { stripeAccount: session.metadata.stripeAccount ?? null });
+      }
+      return;
+    }
     const part = session.metadata?.part === "balance" ? "balance" : "deposit";
     if (!jobPaymentId) return;
     await this.recordCheckoutPayment(jobPaymentId, part, session, { notify: true });
@@ -1146,6 +1163,31 @@ export class OnlineMoneyService {
   }
 
   /**
+   * Ogni ora: le tappe finite senza risposta del cliente da 48 ore si
+   * addebitano (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md). Con
+   * un problema segnalato aperto o il lavoro non più in corso aspettano.
+   */
+  @ScheduledJob(CronExpression.EVERY_HOUR)
+  async runStageAutoConfirm(now: Date = new Date()): Promise<number> {
+    const due = await this.prisma.jobPaymentStage.findMany({
+      where: { status: "DONE", autoConfirmAt: { lte: now }, jobPayment: { booking: { status: "CONFIRMED" } } },
+      select: { id: true, jobPayment: { select: { booking: { select: { issue: { select: { status: true } } } } } } },
+    });
+    let charged = 0;
+    for (const row of due) {
+      const issue = row.jobPayment.booking.issue;
+      if (issue && OPEN_ISSUE_STATUSES.includes(issue.status)) continue;
+      try {
+        await this.prisma.jobPaymentStage.updateMany({ where: { id: row.id, status: "DONE", confirmedAt: null }, data: { confirmedAt: now } });
+        if (await this.chargeStage(row.id)) charged += 1;
+      } catch (err) {
+        this.logger.error(`Tappa ${row.id} non addebitata dopo 48 ore: ${(err as Error).message}`);
+      }
+    }
+    return charged;
+  }
+
+  /**
    * Acconto trattenuto: il cliente ha annullato dentro il preavviso e il
    * preventivo lo prevedeva (docs/CHANGELOG.md §348). L'acconto pagato vale
    * come importo del lavoro e passa al professionista dopo i soliti giorni
@@ -1262,6 +1304,171 @@ export class OnlineMoneyService {
     return true;
   }
 
+  // --- Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md) ---
+
+  /** Addebiti delle tappe pagate, dall'ultima alla prima: rimborsi e storni partono dal più recente. */
+  private async stageIntents(jobPaymentId: string): Promise<string[]> {
+    const stages = await this.prisma.jobPaymentStage.findMany({
+      where: { jobPaymentId, stripePaymentIntentId: { not: null } },
+      orderBy: { number: "desc" },
+      select: { stripePaymentIntentId: true },
+    });
+    return stages.map((s) => s.stripePaymentIntentId).filter((id): id is string => !!id);
+  }
+
+  /**
+   * Addebita una tappa confermata sulla carta salvata con l'acconto, come il
+   * saldo (§267). Se la banca rifiuta o la carta non c'è, la tappa aspetta il
+   * pagamento con il link (AWAITING_PAYMENT) e il cliente lo sa.
+   */
+  async chargeStage(stageId: string): Promise<boolean> {
+    const stage = await this.prisma.jobPaymentStage.findUnique({
+      where: { id: stageId },
+      include: { jobPayment: { include: { booking: { select: { id: true, clientId: true, professionalProfile: { select: { businessName: true } }, quote: { select: { guidedRequestId: true } } } } } } },
+    });
+    if (!stage || stage.status !== "DONE" || stage.stripePaymentIntentId) return false;
+    const jp = stage.jobPayment;
+    const booking = jp.booking;
+    const awaitLink = async () => {
+      const moved = await this.prisma.jobPaymentStage.updateMany({ where: { id: stage.id, status: "DONE" }, data: { status: "AWAITING_PAYMENT", autoConfirmAt: null } });
+      if (moved.count === 0) return false;
+      await this.notificationsService.notify(booking.clientId, "JOB_STAGE_PAYMENT_DUE", {
+        bookingId: booking.id,
+        guidedRequestId: booking.quote?.guidedRequestId ?? null,
+        stageId: stage.id,
+        stageNumber: stage.number,
+        amountEurCents: stage.amountEurCents,
+        audience: "CLIENT",
+      });
+      return false;
+    };
+    if (!this.stripe || !jp.clientStripeCustomerId || !jp.savedPaymentMethodId || !jp.stripeDestinationAccountId || jp.balanceDirect) return awaitLink();
+    const suffix = statementSuffix(booking.professionalProfile.businessName);
+    const account = chargeAccount(jp);
+    let intent: Stripe.PaymentIntent;
+    try {
+      intent = await this.stripe.paymentIntents.create(
+        {
+          amount: stage.amountEurCents,
+          currency: "eur",
+          customer: jp.clientStripeCustomerId,
+          payment_method: jp.savedPaymentMethodId,
+          off_session: true,
+          confirm: true,
+          description: `Tappa ${stage.number} del lavoro con ${booking.professionalProfile.businessName}`,
+          ...(account ? this.directChargeData(stage.amountEurCents) : { ...this.destinationChargeData(jp.stripeDestinationAccountId, stage.amountEurCents), transfer_group: jp.bookingId }),
+          ...(suffix ? { statement_descriptor_suffix: suffix } : {}),
+          metadata: { kind: "job_payment", part: "stage", auto: "true", stageId: stage.id, jobPaymentId: jp.id, bookingId: jp.bookingId, ...(account ? { stripeAccount: account } : {}) },
+        },
+        { idempotencyKey: `job-stage-${stage.id}`, ...onAccount(account) },
+      );
+    } catch (err) {
+      this.logger.warn(`Tappa ${stage.id} non addebitata: ${(err as Error).message}`);
+      return awaitLink();
+    }
+    if (intent.status === "processing") return false;
+    if (intent.status !== "succeeded") return awaitLink();
+    return this.recordStagePayment(stage.id, intent.id, intent.amount, { stripeAccount: account });
+  }
+
+  /** Pagina di pagamento Stripe per una tappa che la carta salvata non ha pagato. */
+  async createStageCheckout(clientUserId: string, stageId: string): Promise<{ url: string | null }> {
+    const stage = await this.prisma.jobPaymentStage.findUnique({
+      where: { id: stageId },
+      include: { jobPayment: { include: { booking: { select: { id: true, clientId: true, status: true, professionalProfileId: true, professionalProfile: { select: { businessName: true } }, quote: { select: { guidedRequestId: true } } } } } } },
+    });
+    if (!stage || stage.jobPayment.booking.clientId !== clientUserId) throw new ForbiddenException("Questo lavoro non è tuo.");
+    if (stage.status !== "AWAITING_PAYMENT") throw new BadRequestException(stage.status === "PAID" ? "Questa tappa risulta già pagata." : "Questa tappa non è da pagare.");
+    const jp = stage.jobPayment;
+    const booking = jp.booking;
+    if (booking.status === "CANCELED") throw new BadRequestException("Il lavoro è stato annullato.");
+    const back = booking.quote
+      ? `${this.frontendUrl()}/le-mie-richieste?tab=lavori&open=${booking.quote.guidedRequestId}`
+      : `${this.frontendUrl()}/le-mie-richieste?tab=lavori`;
+    const suffix = statementSuffix(booking.professionalProfile.businessName);
+    // Stesso modello dell'acconto: un lavoro non mescola i modelli.
+    const viaDestination = !!jp.stripeDestinationAccountId && !jp.stripeDirectCharge;
+    const account = jp.stripeDestinationAccountId ? await this.professionalAccount(booking.professionalProfileId, { direct: !viaDestination }) : null;
+    if (!account) throw new BadRequestException("Il pagamento online di questo lavoro non è disponibile: scrivi al professionista.");
+    const direct = !viaDestination;
+    const metadata = { kind: "job_payment", part: "stage", stageId: stage.id, jobPaymentId: jp.id, bookingId: booking.id, ...(direct ? { stripeAccount: account } : {}) };
+    const session = await this.requireStripe().checkout.sessions.create(
+      {
+        mode: "payment",
+        ...EUR_ONLY,
+        ...CARD_ONLY,
+        line_items: [
+          {
+            price_data: { currency: "eur", unit_amount: stage.amountEurCents, product_data: { name: `Tappa ${stage.number} del lavoro con ${booking.professionalProfile.businessName}` } },
+            quantity: 1,
+          },
+        ],
+        payment_intent_data: {
+          ...(direct ? this.directChargeData(stage.amountEurCents) : { ...this.destinationChargeData(account, stage.amountEurCents), transfer_group: booking.id }),
+          ...(suffix ? { statement_descriptor_suffix: suffix } : {}),
+          metadata,
+        },
+        success_url: `${back}&pagamento=completato`,
+        cancel_url: back,
+        metadata,
+      },
+      onAccount(direct ? account : null),
+    );
+    return { url: session.url };
+  }
+
+  /**
+   * Registra una tappa pagata (carta salvata, webhook o link). Idempotente:
+   * chi segna per primo la tappa come pagata registra i soldi; un secondo
+   * pagamento della stessa tappa (due schede, tappa chiusa a fine lavoro) si
+   * rimborsa subito.
+   */
+  async recordStagePayment(stageId: string, paymentIntentId: string, amount: number, opts: { stripeAccount: string | null }): Promise<boolean> {
+    const stage = await this.prisma.jobPaymentStage.findUnique({ where: { id: stageId }, include: { jobPayment: { include: { booking: true } } } });
+    if (!stage) return false;
+    if (stage.stripePaymentIntentId === paymentIntentId) return true;
+    const claimed = await this.prisma.jobPaymentStage.updateMany({
+      where: { id: stage.id, stripePaymentIntentId: null, status: { in: ["DONE", "AWAITING_PAYMENT"] } },
+      data: { status: "PAID", paidAt: new Date(), stripePaymentIntentId: paymentIntentId, autoConfirmAt: null },
+    });
+    const jp = stage.jobPayment;
+    if (claimed.count === 0) {
+      await this.refundDuplicatePayment(jp.id, paymentIntentId, amount, opts.stripeAccount);
+      return false;
+    }
+    const charge = await this.chargeOf(paymentIntentId, opts.stripeAccount);
+    await this.prisma.jobPayment.update({
+      where: { id: jp.id },
+      data: {
+        paidEurCents: { increment: amount },
+        cardFeeEurCents: { increment: charge.fee },
+        ...(charge.destination ? { stripeDestinationAccountId: charge.destination, applicationFeeEurCents: { increment: charge.applicationFeeAmount }, ...(charge.direct ? { stripeDirectCharge: true } : {}) } : {}),
+      },
+    });
+    if (charge.destination) {
+      await this.recordFeeEntry(jp.id, jp.booking.professionalProfileId, "HOLD", charge.applicationFeeAmount, `Tappa ${stage.number} online`, `HOLD:${paymentIntentId}`, amount, charge.fee);
+    }
+    await this.auditLogService.record({
+      entityType: "JobPayment",
+      entityId: jp.id,
+      fieldName: "stages",
+      newValue: { stageNumber: stage.number, amountEurCents: amount, stripeFeeEurCents: charge.fee, applicationFeeEurCents: charge.applicationFeeAmount },
+      reason: `Tappa ${stage.number} pagata online (Stripe), bloccata sul conto del professionista fino alla fine del lavoro.`,
+    });
+    const pro = await this.prisma.professionalProfile.findUnique({ where: { id: jp.booking.professionalProfileId }, select: { userId: true } });
+    const quote = jp.booking.quoteId ? await this.prisma.quote.findUnique({ where: { id: jp.booking.quoteId }, select: { guidedRequestId: true } }) : null;
+    const payload = { bookingId: jp.bookingId, guidedRequestId: quote?.guidedRequestId ?? null, stageNumber: stage.number, amountEurCents: amount };
+    if (pro) await this.notificationsService.notify(pro.userId, "JOB_STAGE_PAID", payload);
+    await this.notificationsService.notify(jp.booking.clientId, "JOB_STAGE_CHARGED", {
+      ...payload,
+      audience: "CLIENT",
+      cardBrand: charge.card?.brand ?? null,
+      cardLast4: charge.card?.last4 ?? null,
+      paymentRef: paymentIntentId,
+    });
+    return true;
+  }
+
   /**
    * Webhook `payment_intent.succeeded` di un saldo addebitato sulla carta
    * salvata (§267): rete di sicurezza se la registrazione subito dopo
@@ -1269,6 +1476,10 @@ export class OnlineMoneyService {
    */
   async handleAutoBalanceSucceeded(intent: Stripe.PaymentIntent): Promise<void> {
     if (intent.metadata?.kind !== "job_payment" || intent.metadata?.auto !== "true" || !intent.metadata.jobPaymentId) return;
+    if (intent.metadata.part === "stage") {
+      if (intent.metadata.stageId) await this.recordStagePayment(intent.metadata.stageId, intent.id, intent.amount, { stripeAccount: intent.metadata.stripeAccount ?? null });
+      return;
+    }
     await this.recordPayment(intent.metadata.jobPaymentId, "balance", intent.id, intent.amount, {
       notify: true,
       autoCharged: true,
@@ -1705,7 +1916,7 @@ export class OnlineMoneyService {
     const paymentIntentId = typeof dispute.payment_intent === "string" ? dispute.payment_intent : dispute.payment_intent?.id;
     if (!paymentIntentId) return false;
     const jp = await this.prisma.jobPayment.findFirst({
-      where: { OR: [{ stripePaymentIntentId: paymentIntentId }, { balancePaymentIntentId: paymentIntentId }] },
+      where: { OR: jobPaymentIntentWhere(paymentIntentId) },
       include: { booking: { select: { id: true, professionalProfileId: true, professionalProfile: { select: { userId: true } }, quote: { select: { guidedRequestId: true } } } } },
     });
     if (!jp) return false;
@@ -1730,7 +1941,10 @@ export class OnlineMoneyService {
       // Quale pagamento e quanto, per l'archivio dell'Admin (senza chiedere a Stripe).
       const details = {
         ...jsonObject(current.disputeDetails),
-        [dispute.id]: { payment: paymentIntentId === jp.balancePaymentIntentId ? "BALANCE" : "DEPOSIT", amountEurCents: dispute.amount },
+        [dispute.id]: {
+          payment: paymentIntentId === jp.balancePaymentIntentId ? "BALANCE" : paymentIntentId === jp.stripePaymentIntentId ? "DEPOSIT" : "STAGE",
+          amountEurCents: dispute.amount,
+        },
       };
       const claim = await this.prisma.jobPayment.updateMany({
         where: { id: jp.id, disputeStatuses: { equals: (current.disputeStatuses ?? {}) as Prisma.InputJsonValue } },
@@ -1834,7 +2048,7 @@ export class OnlineMoneyService {
   async handleStripeDisputeFunds(dispute: Stripe.Dispute, kind: "withdrawn" | "reinstated"): Promise<boolean> {
     if (!(await this.handleStripeDispute(dispute))) return false;
     const paymentIntentId = typeof dispute.payment_intent === "string" ? dispute.payment_intent : dispute.payment_intent?.id;
-    const jp = await this.prisma.jobPayment.findFirst({ where: { OR: [{ stripePaymentIntentId: paymentIntentId }, { balancePaymentIntentId: paymentIntentId }] } });
+    const jp = await this.prisma.jobPayment.findFirst({ where: { OR: jobPaymentIntentWhere(paymentIntentId) } });
     if (!jp?.stripeDestinationAccountId || !this.stripe) return true;
 
     // Acconto e saldo sono due addebiti: una carta contestata li contesta
@@ -2390,7 +2604,8 @@ export class OnlineMoneyService {
     const account = chargeAccount(jp);
     const waiting: Stripe.Refund[] = [];
     let remaining = amountEurCents;
-    for (const pi of [jp.balancePaymentIntentId, jp.stripePaymentIntentId]) {
+    // Dal più recente: saldo, tappe dall'ultima, acconto (pagamento a tappe, docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+    for (const pi of [jp.balancePaymentIntentId, ...(await this.stageIntents(jp.id)), jp.stripePaymentIntentId]) {
       if (!pi || remaining <= 0) continue;
       const intent = await stripe.paymentIntents.retrieve(pi, { expand: ["latest_charge"] }, onAccount(account));
       const charge = intent.latest_charge as Stripe.Charge | null;
@@ -2497,7 +2712,7 @@ export class OnlineMoneyService {
     }
     let remaining = amountEurCents;
     // Anche la cifra restituita dopo una contestazione vinta (§267), prima dei due pagamenti.
-    for (const source of [jp.disputeReturnTransferId, jp.balancePaymentIntentId, jp.stripePaymentIntentId]) {
+    for (const source of [jp.disputeReturnTransferId, jp.balancePaymentIntentId, ...(await this.stageIntents(jp.id)), jp.stripePaymentIntentId]) {
       if (!source || remaining <= 0) continue;
       let transfer: Stripe.Transfer | string | null | undefined;
       if (source === jp.disputeReturnTransferId) transfer = await stripe.transfers.retrieve(source);
@@ -2573,7 +2788,7 @@ export class OnlineMoneyService {
     const stripe = this.requireStripe();
     const jp = await this.prisma.jobPayment.findUniqueOrThrow({ where: { id: jobPaymentId } });
     let remaining = Math.min(amountEurCents, jp.applicationFeeEurCents);
-    for (const pi of [jp.balancePaymentIntentId, jp.stripePaymentIntentId]) {
+    for (const pi of [jp.balancePaymentIntentId, ...(await this.stageIntents(jp.id)), jp.stripePaymentIntentId]) {
       if (!pi || remaining <= 0) continue;
       // Il pagamento sta sul conto su cui è nato (§268), l'application fee sulla piattaforma.
       const account = chargeAccount(jp);

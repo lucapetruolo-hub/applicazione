@@ -1265,6 +1265,11 @@ model Quote {
   // valgono online con acconto del 20% e diretto.
   paymentOptions           String[]    @default([])
   depositPercent           Int?
+  // Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md):
+  // percentuali delle tappe tra acconto e saldo, al massimo 2 (per esempio
+  // [40]: acconto, una tappa del 40% a metà lavoro, saldo alla fine). Solo
+  // lavori da 5 giorni in su, tutto online, con JOB_STAGES_ENABLED acceso.
+  stagePercents            Int[]       @default([])
   // Preavviso per annullare scelto in questo preventivo (24, 48 o 72 ore,
   // di serie quello del profilo) e se, annullando dentro il preavviso,
   // l'acconto online resta al professionista (docs/CHANGELOG.md §348).
@@ -2778,9 +2783,48 @@ model JobPayment {
   disputes       Dispute[]
   invoices       Invoice[]
   feeEntries     PlatformFeeEntry[]
+  stages         JobPaymentStage[]
 
   @@index([appliedFeeRuleId])
   @@map("job_payments")
+}
+
+// Tappa di un lavoro pagato a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md):
+// il professionista dice "Tappa finita" (DONE), il cliente conferma o passano
+// 48 ore (`autoConfirmAt`), si addebita sulla carta dell'acconto (PAID). Se la
+// banca rifiuta, il cliente paga con il link (AWAITING_PAYMENT). Le tappe non
+// fatte a fine lavoro si chiudono (CANCELED): quella parte va nel saldo.
+enum JobPaymentStageStatus {
+  PENDING
+  DONE
+  AWAITING_PAYMENT
+  PAID
+  CANCELED
+}
+
+model JobPaymentStage {
+  id                    String                @id @default(uuid())
+  jobPaymentId          String
+  number                Int
+  percent               Int
+  amountEurCents        Int
+  status                JobPaymentStageStatus @default(PENDING)
+  doneAt                DateTime?
+  autoConfirmAt         DateTime?
+  confirmedAt           DateTime?
+  // "Non ancora" del cliente, con il motivo: la tappa torna da fare.
+  rejectedAt            DateTime?
+  rejectNote            String?
+  paidAt                DateTime?
+  stripePaymentIntentId String?               @unique
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  jobPayment JobPayment @relation(fields: [jobPaymentId], references: [id], onDelete: Cascade)
+
+  @@unique([jobPaymentId, number])
+  @@index([status, autoConfirmAt])
+  @@map("job_payment_stages")
 }
 
 // Regola di commissione — mai hardcoded nel codice (richiesta esplicita

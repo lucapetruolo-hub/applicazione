@@ -22,6 +22,8 @@ import {
   wallClockToday,
   type ProfessionalBooking,
   type BookingExtraItem,
+  type JobStage,
+  currentStage,
   onTheWaySentToday,
   formatEurCents,
   MAX_PENDING_EXTRA_ITEMS,
@@ -44,6 +46,15 @@ const STATUS_PILL: Record<ProfessionalBooking["status"], { label: string; tone: 
 };
 
 // "Aggiungi al lavoro": a che punto è ogni voce (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
+// Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+const STAGE_STATUS: Record<JobStage["status"], { label: string; tone: string }> = {
+  PENDING: { label: "Da fare", tone: "" },
+  DONE: { label: "Aspetta il cliente", tone: "brass" },
+  AWAITING_PAYMENT: { label: "Il cliente deve pagarla", tone: "brass" },
+  PAID: { label: "Pagata", tone: "green" },
+  CANCELED: { label: "Nel saldo", tone: "" },
+};
+
 const EXTRA_STATUS: Record<BookingExtraItem["status"], { label: string; tone: string }> = {
   PROPOSED: { label: "Aspetta il cliente", tone: "brass" },
   ACCEPTED: { label: "Accettata", tone: "green" },
@@ -70,6 +81,7 @@ export function AppointmentPanel({
   onSkipDayAnswer,
   onProposeExtraItem,
   onWithdrawExtraItem,
+  onStageDone,
   uploadExtraPhoto,
   onSaveNote,
   onSaveMeetingLink,
@@ -91,6 +103,8 @@ export function AppointmentPanel({
   /** "Aggiungi al lavoro": voce con il prezzo, il cliente accetta o rifiuta (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md). */
   onProposeExtraItem?: (name: string, priceEurCents: number, photoUrls: string[]) => Promise<void>;
   onWithdrawExtraItem?: (itemId: string) => Promise<void>;
+  /** "Tappa finita" (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md). */
+  onStageDone?: (stageId: string) => Promise<void>;
   /** Foto facoltative della voce (fino a 3), caricate come quelle di fine lavoro. */
   uploadExtraPhoto?: (file: File) => Promise<string>;
   onSaveNote: (note: string) => Promise<void>;
@@ -113,6 +127,7 @@ export function AppointmentPanel({
   const [withdrawingExtra, setWithdrawingExtra] = useState<string | null>(null);
   const [extraPhotos, setExtraPhotos] = useState<string[]>([]);
   const [uploadingExtraPhoto, setUploadingExtraPhoto] = useState(false);
+  const [markingStage, setMarkingStage] = useState(false);
   async function addExtraPhotos(files: File[]) {
     if (!uploadExtraPhoto) return;
     const kept = files.slice(0, Math.max(0, MAX_EXTRA_PHOTOS - extraPhotos.length));
@@ -202,6 +217,10 @@ export function AppointmentPanel({
   const canAddExtra = Boolean(onProposeExtraItem) && booking.status === "CONFIRMED" && !startsLater;
   const pendingExtras = extraItems.filter((item) => item.status === "PROPOSED").length;
   const canceledInfo = booking.status === "CANCELED" ? canceledInfoForProfessional(booking, "Annullato") : null;
+  // Tappe del pagamento: "Tappa finita" dal primo giorno, una alla volta, in ordine.
+  const stages = booking.jobStages ?? [];
+  const nextStage = currentStage(stages);
+  const canMarkStage = Boolean(onStageDone) && booking.status === "CONFIRMED" && !startsLater && nextStage?.status === "PENDING";
 
   return (
     <>
@@ -453,6 +472,47 @@ export function AppointmentPanel({
         {(booking.dayLogs ?? []).length > 0 ? (
           <div className="ag-sec">
             <JobDayLogs logs={booking.dayLogs} scheduledAt={booking.scheduledAt} scheduledEndAt={booking.scheduledEndAt} skippedDays={booking.skippedDays} title="Il tuo diario · lo vede il cliente" headingClassName="ag-day-logs-title" />
+          </div>
+        ) : null}
+
+        {stages.length > 0 ? (
+          <div className="ag-sec" data-testid="job-stages">
+            <h3>Pagamento a tappe</h3>
+            <ul className="ag-extra-list">
+              {stages.map((stage) => (
+                <li key={stage.id} data-testid="job-stage">
+                  <span className="ag-extra-name">
+                    Tappa {stage.number} · {stage.percent}%
+                  </span>
+                  <span className="ag-extra-price">{formatEurCents(stage.amountEurCents)}</span>
+                  <span className={`ag-pill ${STAGE_STATUS[stage.status].tone}`}>{STAGE_STATUS[stage.status].label}</span>
+                </li>
+              ))}
+            </ul>
+            {nextStage?.status === "PENDING" && nextStage.rejectNote ? (
+              <p className="ag-muted" style={{ fontSize: 14, marginTop: 6 }}>
+                Il cliente dice che la tappa {nextStage.number} non è ancora finita: &ldquo;{nextStage.rejectNote}&rdquo;
+              </p>
+            ) : null}
+            {nextStage?.status === "DONE" ? (
+              <p className="ag-muted" style={{ fontSize: 14, marginTop: 6 }}>
+                Il cliente ha 48 ore per confermare la tappa {nextStage.number}: poi si paga da sola con la carta dell&apos;acconto.
+              </p>
+            ) : null}
+            {canMarkStage && nextStage ? (
+              <button
+                type="button"
+                className="ag-btn sm primary"
+                style={{ marginTop: 8 }}
+                disabled={markingStage}
+                onClick={() => run(() => onStageDone!(nextStage.id), setMarkingStage)}
+              >
+                {markingStage ? "Avviso il cliente..." : `Tappa ${nextStage.number} finita`}
+              </button>
+            ) : null}
+            <p className="ag-muted" style={{ fontSize: 13.5, marginTop: 8, marginBottom: 0 }}>
+              Le tappe pagate restano bloccate fino alla fine del lavoro, come l&apos;acconto. Quelle non fatte finiscono nel saldo.
+            </p>
           </div>
         ) : null}
 

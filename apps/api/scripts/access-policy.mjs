@@ -341,6 +341,10 @@ const owned = {
   "POST /bookings/:id/extra-items": booking({ owners: ["proA"], body: () => ({ name: "Stuccatura in più", priceEurCents: 5000 }) }),
   "POST /bookings/:id/extra-items/:itemId/withdraw": booking({ owners: ["proA"], params: (f) => ({ id: f.bookingA, itemId: "00000000-0000-4000-8000-000000000000" }) }),
   "POST /bookings/:id/extra-items/:itemId/answer": booking({ owners: ["clientA"], params: (f) => ({ id: f.bookingA, itemId: "00000000-0000-4000-8000-000000000000" }), body: () => ({ accept: false }) }),
+  // Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+  "POST /bookings/:id/stages/:stageId/done": booking({ owners: ["proA"], params: (f) => ({ id: f.bookingA, stageId: "00000000-0000-4000-8000-000000000000" }) }),
+  "POST /bookings/:id/stages/:stageId/answer": booking({ owners: ["clientA"], params: (f) => ({ id: f.bookingA, stageId: "00000000-0000-4000-8000-000000000000" }), body: () => ({ accept: false, note: "Manca la seconda stanza" }) }),
+  "POST /bookings/:id/job-payment/stages/:stageId/checkout": booking({ owners: ["clientA"], params: (f) => ({ id: f.bookingA, stageId: "00000000-0000-4000-8000-000000000000" }) }),
   "POST /bookings/:id/professional-problem": booking({ body: () => ({ type: "CLIENT_ABSENT", description: "Il cliente non era in casa." }) }),
   "PATCH /bookings/:id/reopen": booking(),
   "POST /bookings/:id/reopen/accept": booking(),

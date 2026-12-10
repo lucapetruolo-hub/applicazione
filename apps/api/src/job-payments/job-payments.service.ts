@@ -5,6 +5,7 @@ import { PRISMA } from "../prisma/prisma.module";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { PlatformFeeRulesService } from "../platform-fee-rules/platform-fee-rules.service";
 import {
+  stageAmountsEurCents,
   quoteDepositEurCents,
   onlineTargetEurCents,
   paymentChoiceIsOnline,
@@ -51,6 +52,8 @@ export class JobPaymentsService {
     /** Prezzo minimo: con "tutto online" e una forbice l'acconto è il minimo (docs/changelog/2026-11-13-tutto-online-forbice.md). */
     quoteMinEurCents?: number;
     clientUserId: string;
+    /** Tappe tra acconto e saldo (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md). */
+    stagePercents?: number[];
   }): Promise<void> {
     const existing = await this.prisma.jobPayment.findUnique({ where: { bookingId: params.bookingId } });
     if (existing) return;
@@ -69,10 +72,17 @@ export class JobPaymentsService {
           : {}),
       },
     });
+    const stagePercents = online && !balanceDirect ? (params.stagePercents ?? []) : [];
+    if (stagePercents.length > 0) {
+      const amounts = stageAmountsEurCents(params.quoteMinEurCents ?? params.quoteMaxEurCents, stagePercents);
+      await this.prisma.jobPaymentStage.createMany({
+        data: stagePercents.map((percent, i) => ({ jobPaymentId: jobPayment.id, number: i + 1, percent, amountEurCents: amounts[i] ?? 0 })),
+      });
+    }
     await this.auditLogService.record({
       entityType: "JobPayment",
       entityId: jobPayment.id,
-      newValue: { paymentMethod: jobPayment.paymentMethod, depositEurCents: jobPayment.depositEurCents, balanceDirect },
+      newValue: { paymentMethod: jobPayment.paymentMethod, depositEurCents: jobPayment.depositEurCents, balanceDirect, ...(stagePercents.length ? { stagePercents } : {}) },
       changedByUserId: params.clientUserId,
       reason: !online
         ? "Il cliente ha scelto il pagamento diretto al professionista."
@@ -140,6 +150,8 @@ export class JobPaymentsService {
     const existing = await this.prisma.jobPayment.findUnique({ where: { bookingId: params.bookingId }, include: { booking: true } });
 
     if (existing?.paymentMethod === "MANOVIA") {
+      // Tappe non pagate: si chiudono, quella parte va nel saldo (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+      await this.cancelOpenStages(params.bookingId);
       const rule = await this.feeRulesService.resolveRule({ professionalProfileId: existing.booking.professionalProfileId, categoryId: null });
       // Col saldo diretto la commissione vale solo sulla parte pagata online
       // (§237). La regola è IVA esclusa: trattenuta con l'IVA (§378).
@@ -224,6 +236,27 @@ export class JobPaymentsService {
   }
 
   /** Checkout Stripe dell'acconto o del saldo (§168). */
+  /** Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md): addebito sulla carta dell'acconto. */
+  chargeStage(stageId: string): Promise<boolean> {
+    return this.onlineMoneyService.chargeStage(stageId);
+  }
+
+  /** Pagina di pagamento di una tappa che la carta non ha pagato: solo il cliente del lavoro. */
+  async createStageCheckout(clientUserId: string, bookingId: string, stageId: string) {
+    const stage = await this.prisma.jobPaymentStage.findUnique({ where: { id: stageId }, select: { jobPayment: { select: { bookingId: true } } } });
+    if (!stage || stage.jobPayment.bookingId !== bookingId) throw new ForbiddenException("Questo lavoro non è tuo.");
+    return this.onlineMoneyService.createStageCheckout(clientUserId, stageId);
+  }
+
+  /** Lavoro chiuso, interrotto o annullato: le tappe non pagate si chiudono e quella parte va nel saldo. */
+  async cancelOpenStages(bookingId: string): Promise<number> {
+    const res = await this.prisma.jobPaymentStage.updateMany({
+      where: { jobPayment: { bookingId }, status: { in: ["PENDING", "DONE", "AWAITING_PAYMENT"] } },
+      data: { status: "CANCELED", autoConfirmAt: null },
+    });
+    return res.count;
+  }
+
   createCheckout(clientUserId: string, bookingId: string, part: "deposit" | "balance") {
     return this.onlineMoneyService.createCheckout(clientUserId, bookingId, part);
   }
@@ -309,6 +342,7 @@ export class JobPaymentsService {
    * professionista): l'acconto torna al cliente per intero.
    */
   async refundOnCancel(bookingId: string, byUserId: string): Promise<void> {
+    await this.cancelOpenStages(bookingId);
     const jp = await this.prisma.jobPayment.findUnique({ where: { bookingId } });
     if (!jp || jp.paymentMethod !== "MANOVIA" || jp.paidEurCents - jp.refundedEurCents <= 0) return;
     try {
@@ -330,6 +364,7 @@ export class JobPaymentsService {
 
   /** Annullamento dentro il preavviso con l'acconto trattenuto (docs/CHANGELOG.md §348): quanto resta al professionista, 0 se nulla. */
   async keepDepositOnLateCancel(bookingId: string): Promise<number> {
+    await this.cancelOpenStages(bookingId);
     const jp = await this.prisma.jobPayment.findUnique({ where: { bookingId } });
     if (!jp || jp.paymentMethod !== "MANOVIA") return 0;
     return this.onlineMoneyService.keepDeposit(jp.id);

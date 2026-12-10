@@ -724,6 +724,13 @@ function DashboardAgendaContent() {
     patchBooking(booking.id, { extraItems: (booking.extraItems ?? []).filter((item) => item.id !== itemId) });
   }
 
+  // "Tappa finita" (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+  async function handleStageDone(booking: ProfessionalBooking, stageId: string) {
+    if (!token) return;
+    const stage = await apiClient.markJobStageDone(token, booking.id, stageId);
+    patchBooking(booking.id, { jobStages: (booking.jobStages ?? []).map((s) => (s.id === stageId ? stage : s)) });
+  }
+
   async function handleExtraDay(booking: ProfessionalBooking, days = 1) {
     if (!token) return;
     const result = await apiClient.proposeExtraDay(token, booking.id, days);
@@ -2595,6 +2602,7 @@ function DashboardAgendaContent() {
           onProposeExtraItem={(name, cents, photos) => handleProposeExtraItem(selectedBooking, name, cents, photos)}
           uploadExtraPhoto={token ? (file) => apiClient.uploadBookingCompletionPhoto(token, file).then((r) => r.imageUrl) : undefined}
           onWithdrawExtraItem={(itemId) => handleWithdrawExtraItem(selectedBooking, itemId)}
+          onStageDone={(stageId) => handleStageDone(selectedBooking, stageId)}
           onInterrupt={() => {
             setInterrupting(true);
             setCompletingBooking(selectedBooking);

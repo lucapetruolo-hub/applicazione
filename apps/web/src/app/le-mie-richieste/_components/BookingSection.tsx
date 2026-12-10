@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
-import { bookingCancellationMoney, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment } from "@professionisti/shared";
+import { bookingCancellationMoney, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
 import { AppointmentWhen, useAppointmentMoment } from "./AppointmentWhen";
 import { AddToCalendar } from "./AddToCalendar";
 import { WhatsAppReminderLink } from "@/components/WhatsAppReminderLink";
@@ -60,6 +60,23 @@ function forgetReviewInUrl(): void {
 function dayName(date: string): string {
   return formatAppointmentDate(`${date}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" });
 }
+
+/** "giovedì 12 dicembre alle 18:30", ora italiana: l'addebito da solo è un momento vero, non un orario d'agenda. */
+function romeDayTime(iso: string): string {
+  const d = new Date(iso);
+  const day = d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
+  const time = d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+  return `${day} alle ${time}`;
+}
+
+// Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+const CLIENT_STAGE_STATUS: Record<JobStage["status"], string> = {
+  PENDING: "Da fare",
+  DONE: "Da confermare",
+  AWAITING_PAYMENT: "Da pagare",
+  PAID: "Pagata",
+  CANCELED: "Nel saldo",
+};
 
 export function BookingSection({
   booking,
@@ -285,6 +302,39 @@ export function BookingSection({
       setExtraBusy(null);
     }
   }
+  // Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+  const [stageBusy, setStageBusy] = useState<string | null>(null);
+  const [stageError, setStageError] = useState<string | null>(null);
+  const [stageRejecting, setStageRejecting] = useState(false);
+  const [stageNote, setStageNote] = useState("");
+  async function answerStage(stageId: string, accept: boolean) {
+    setStageError(null);
+    if (!accept && stageNote.trim().length < 3) return setStageError("Scrivi in una riga cosa manca.");
+    setStageBusy(stageId);
+    try {
+      await apiClient.answerJobStage(token, booking.id, stageId, accept ? { accept } : { accept, note: stageNote.trim() });
+      setStageRejecting(false);
+      setStageNote("");
+      onChanged();
+    } catch (err) {
+      setStageError(err instanceof Error ? err.message : "Non è andata, riprova.");
+    } finally {
+      setStageBusy(null);
+    }
+  }
+  async function payStage(stageId: string) {
+    setStageError(null);
+    setStageBusy(stageId);
+    try {
+      const { url } = await apiClient.createJobStageCheckout(token, booking.id, stageId);
+      if (url) window.location.assign(url);
+    } catch (err) {
+      setStageError(err instanceof Error ? err.message : "Non è andata, riprova.");
+      setStageBusy(null);
+    }
+  }
+  const jobStages = booking.jobStages ?? [];
+  const stageToAnswer = booking.status === "CONFIRMED" ? (jobStages.find((st) => st.status === "DONE" || st.status === "AWAITING_PAYMENT") ?? null) : null;
   const proposedExtras = booking.status === "CONFIRMED" ? (booking.extraItems ?? []).filter((item) => item.status === "PROPOSED") : [];
   const acceptedExtras = booking.status === "CONFIRMED" ? (booking.extraItems ?? []).filter((item) => item.status === "ACCEPTED") : [];
 
@@ -362,6 +412,98 @@ export function BookingSection({
             </Text>
           </YStack>
         </XStack>
+      ) : null}
+
+      {stageToAnswer && !proGone ? (
+        <YStack gap="3" backgroundColor={brand.ottoneVelo} borderRadius={radiusDoc} padding="4" data-testid="client-stage">
+          <YStack gap={2}>
+            <XStack gap="3" alignItems="baseline" justifyContent="space-between">
+              <Text fontFamily="heading" fontWeight="800" fontSize={20} color={brand.grafite} flex={1} minWidth={0}>
+                {stageToAnswer.status === "DONE" ? `Tappa ${stageToAnswer.number} finita` : `Paga la tappa ${stageToAnswer.number}`}
+              </Text>
+              <Text fontSize={20} fontWeight="800" color={brand.grafite}>
+                {formatEurCents(stageToAnswer.amountEurCents)}
+              </Text>
+            </XStack>
+            <Text fontSize={16} color={brand.grafite70}>
+              {stageToAnswer.status === "DONE"
+                ? `${booking.businessName} dice di aver finito questa parte del lavoro. Se va bene, la paghi con la carta dell'acconto${stageToAnswer.autoConfirmAt ? `: se non rispondi, succede da solo ${romeDayTime(stageToAnswer.autoConfirmAt)}` : ""}.`
+                : "La carta dell'acconto non ha pagato questa tappa: pagala con una carta."}
+            </Text>
+          </YStack>
+          {stageToAnswer.status === "DONE" ? (
+            stageRejecting ? (
+              <YStack gap="2">
+                <label htmlFor={`stage-note-${stageToAnswer.id}`}>
+                  <Text fontSize={16} fontWeight="600" color={brand.grafite}>
+                    Cosa manca?
+                  </Text>
+                </label>
+                <textarea
+                  id={`stage-note-${stageToAnswer.id}`}
+                  value={stageNote}
+                  onChange={(e) => setStageNote(e.target.value)}
+                  maxLength={300}
+                  rows={2}
+                  placeholder="Es. manca ancora la seconda stanza"
+                  style={{ fontSize: 16, padding: 10, borderRadius: 10, border: `1px solid ${brand.filetto}`, fontFamily: "inherit", resize: "vertical" }}
+                />
+                <XStack gap="2" flexWrap="wrap">
+                  <CardButton flex="xs:1" fill="#0E7F7A" onPress={() => void answerStage(stageToAnswer.id, false)} disabled={stageBusy !== null}>
+                    {stageBusy ? "Invio..." : "Manda al professionista"}
+                  </CardButton>
+                  <CardButton flex="xs:1" onPress={() => setStageRejecting(false)} disabled={stageBusy !== null}>
+                    Indietro
+                  </CardButton>
+                </XStack>
+              </YStack>
+            ) : (
+              <XStack gap="2" flexWrap="wrap">
+                <CardButton flex="xs:1" fill="#0E7F7A" onPress={() => void answerStage(stageToAnswer.id, true)} disabled={stageBusy !== null}>
+                  {stageBusy ? "Pagamento..." : "Va bene, paga la tappa"}
+                </CardButton>
+                <CardButton flex="xs:1" onPress={() => setStageRejecting(true)} disabled={stageBusy !== null}>
+                  Non ancora
+                </CardButton>
+              </XStack>
+            )
+          ) : (
+            <CardButton fill="#0E7F7A" onPress={() => void payStage(stageToAnswer.id)} disabled={stageBusy !== null}>
+              {stageBusy ? "Apro il pagamento..." : "Paga la tappa"}
+            </CardButton>
+          )}
+          {stageError ? (
+            <div role="alert">
+              <Text fontSize={16} color={brand.urgenza}>
+                {stageError}
+              </Text>
+            </div>
+          ) : null}
+          <Text fontSize={13} color={brand.grafite70}>
+            Pagando una tappa accetti la parte di lavoro fatta fin qui (art. 1666 del Codice civile). Il professionista riceve i soldi alla fine del lavoro.
+          </Text>
+        </YStack>
+      ) : null}
+
+      {jobStages.length > 0 && (booking.status === "CONFIRMED" || booking.status === "COMPLETED") ? (
+        <YStack gap="2" backgroundColor={brand.gesso} borderRadius={radiusDoc} padding="4" data-testid="client-stages">
+          <Text fontFamily="heading" fontWeight="800" fontSize={18} color={brand.grafite}>
+            Pagamento a tappe
+          </Text>
+          {jobStages.map((st) => (
+            <XStack key={st.id} gap="3" alignItems="baseline" justifyContent="space-between">
+              <Text fontSize={16} color={brand.grafite} flex={1} minWidth={0}>
+                Tappa {st.number}
+              </Text>
+              <Text fontSize={15} color={st.status === "PAID" ? brand.verificato : brand.grafite70}>
+                {CLIENT_STAGE_STATUS[st.status]}
+              </Text>
+              <Text fontSize={16} fontWeight="700" color={brand.grafite}>
+                {formatEurCents(st.amountEurCents)}
+              </Text>
+            </XStack>
+          ))}
+        </YStack>
       ) : null}
 
       {proposedExtras.length > 0 && !proGone ? (

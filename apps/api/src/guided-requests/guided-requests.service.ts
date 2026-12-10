@@ -7,6 +7,7 @@ import { requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_G
 import { PRISMA } from "../prisma/prisma.module";
 import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summary";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
+import { jobStagesEnabled } from "../job-payments/job-stages-enabled";
 import { NOT_ACCEPTING_REQUESTS } from "../subscriptions/subscription-rules";
 import { calculateDistanceKm } from "../common/geo.util";
 import { requestMatchPoint, workAreaMatch } from "../common/work-area";
@@ -1044,6 +1045,8 @@ export class GuidedRequestsService {
           // serie per i preventivi vecchi; senza la verifica su Stripe del
           // professionista l'acconto online non si può scegliere (§241).
           ...clientPaymentOffer(quote, stripeVerified(quote.professionalProfile.fiscalProfile), quotePriceTotals(quote.items).totalMinEurCents),
+          // Tappe tra acconto e saldo, solo se il pagamento a tappe è acceso (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+          stagePercents: jobStagesEnabled() ? (quote.stagePercents ?? []) : [],
           // Preavviso per annullare scelto nel preventivo (docs/CHANGELOG.md §347, §348), detto prima di Accetta.
           cancellationNoticeHours: quote.cancellationNoticeHours ?? quote.professionalProfile.cancellationNoticeHours,
           lateCancelKeepsDeposit: quote.lateCancelKeepsDeposit,

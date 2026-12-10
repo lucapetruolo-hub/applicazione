@@ -133,6 +133,14 @@ export const NOTIFICATION_TOPIC_INFO: Record<NotificationTopic, NotificationTopi
       "JOB_PAYOUT_ACCOUNT_NEEDED",
       // Bonifico dal conto Stripe del professionista non riuscito (docs/CHANGELOG.md §249).
       "JOB_PAYOUT_FAILED",
+      // Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md), mai WhatsApp:
+      // al cliente "Tappa finita" da confermare, la tappa addebitata e quella da pagare col link;
+      // al professionista la tappa pagata e il "Non ancora" del cliente.
+      "JOB_STAGE_DONE",
+      "JOB_STAGE_CHARGED",
+      "JOB_STAGE_PAYMENT_DUE",
+      "JOB_STAGE_PAID",
+      "JOB_STAGE_REJECTED",
       "ADMIN_JOB_BALANCE_UNPAID",
       // Contestazione del cliente presso la sua banca (docs/CHANGELOG.md §236).
       "JOB_STRIPE_DISPUTE",
@@ -523,6 +531,11 @@ export const NOTIFICATION_ITEMS: NotificationItem[] = [
       "JOB_DEPOSIT_PAID",
       "JOB_BALANCE_PAID",
       "JOB_BALANCE_DUE",
+      "JOB_STAGE_DONE",
+      "JOB_STAGE_CHARGED",
+      "JOB_STAGE_PAYMENT_DUE",
+      "JOB_STAGE_PAID",
+      "JOB_STAGE_REJECTED",
       "JOB_BALANCE_AUTO_CHARGED",
       "JOB_PAYMENT_CONFIRMED",
       "JOB_BALANCE_UNPAID",

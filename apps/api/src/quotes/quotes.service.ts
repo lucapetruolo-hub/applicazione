@@ -3,6 +3,9 @@ import { SubscriptionsService } from "../subscriptions/subscriptions.service";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma, type PrismaClient } from "@professionisti/database";
 import {
+  JOB_STAGES_MIN_DAYS,
+  jobStagesAllowed,
+  stagePercentsError,
   ownClientRequest,
   formatServicePriceRange,
   describePaymentOffer,
@@ -54,6 +57,7 @@ import { ProfessionalMetricsService } from "../professional-metrics/professional
 import { TimelineService } from "../timeline/timeline.service";
 import { quoteResendWindow } from "./quote-resend";
 import { onlinePaymentsEnabled } from "../job-payments/online-payments-enabled";
+import { jobStagesEnabled } from "../job-payments/job-stages-enabled";
 import { stripeVerified } from "../professional-fiscal/public-visibility";
 import { identityVerificationNeeded } from "../identity-verification/identity-provider-env";
 import { countBookingsInSlot, countOverlapping, loadCommitments, lockProfessionalAgenda } from "../agenda/commitments";
@@ -294,9 +298,24 @@ export class QuotesService {
       throw new BadRequestException("Per un lavoro ricorrente offri il pagamento diretto o tutto online, senza \"acconto online e saldo diretto\".");
     }
 
+    // Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md):
+    // solo con l'interruttore acceso, lavori da 5 giorni, tutto online offerto.
+    const stagePercents = input.stagePercents ?? [];
+    if (stagePercents.length > 0) {
+      if (!jobStagesEnabled()) throw new BadRequestException("Il pagamento a tappe non è ancora attivo.");
+      if (repeatEvery) throw new BadRequestException("Un lavoro ricorrente non si paga a tappe.");
+      const workDays = input.estimatedEndDate ? jobDayCount(input.estimatedStartDate, input.estimatedEndDate, skippedDays) : 1;
+      if (!jobStagesAllowed({ workDays, paymentOptions: offer.paymentOptions })) {
+        throw new BadRequestException(`Le tappe si possono usare nei lavori da ${JOB_STAGES_MIN_DAYS} giorni in su con il pagamento tutto online.`);
+      }
+      const stageProblem = stagePercentsError(stagePercents, offer.depositPercent);
+      if (stageProblem) throw new BadRequestException(stageProblem);
+    }
+
     await this.timelineService.assertNoContactsInNotes(input.requestId, professionalProfile.id, [input.notes, ...input.items.map((item) => item.name)]);
     const data = {
       repeatEvery,
+      stagePercents,
       paymentOptions: offer.paymentOptions,
       depositPercent: offer.paymentOptions.some(paymentChoiceIsOnline) ? offer.depositPercent : null,
       // Preavviso per annullare (di serie quello del profilo) e acconto

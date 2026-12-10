@@ -65,6 +65,7 @@ import type {
   ProfessionalBooking,
   BookingExtraItem,
   BookingDayLog,
+  JobStage,
   AgendaWeekTemplate,
   AgendaWeekTemplateState,
   WeekTemplatePreview,
@@ -292,6 +293,8 @@ export type ClientBooking = {
   extraItems?: BookingExtraItem[];
   /** Diario del giorno, dal più vecchio (docs/changelog/2026-12-10-lavori-diario-del-giorno.md). */
   dayLogs?: BookingDayLog[];
+  /** Tappe del pagamento (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md). */
+  jobStages?: JobStage[];
   /** Motivo scritto dal professionista quando l'importo finale esce dal preventivo, null altrimenti. */
   completionChangeReason: string | null;
   /** Nota lasciata dal professionista se ha annullato l'intervento (facoltativa). */
@@ -486,6 +489,8 @@ export type ClientGuidedRequest = {
     /** Modi di pagamento offerti dal professionista e percentuale dell'acconto online (docs/CHANGELOG.md §237). */
     paymentOptions: JobPaymentChoice[];
     depositPercent: number;
+    /** Tappe tra acconto e saldo (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md); vuoto = nessuna. */
+    stagePercents?: number[];
     /** Preavviso per annullare scelto dal professionista in questo preventivo, in ore: 24, 48 o 72 (docs/CHANGELOG.md §347, §348). */
     cancellationNoticeHours: number;
     /** Annullando dentro il preavviso l'acconto online resta al professionista (docs/CHANGELOG.md §348). */
@@ -1601,7 +1606,7 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
   return {
     health: () => request<{ status: string }>("/health"),
     /** Funzioni attive sul server (docs/CHANGELOG.md §170): oggi solo il pagamento online dei lavori. */
-    getFeatures: () => request<{ onlinePayments: boolean }>("/health/features"),
+    getFeatures: () => request<{ onlinePayments: boolean; jobStages?: boolean }>("/health/features"),
     getCategories: () => request<typeof PROFESSIONAL_CATEGORIES>("/categories"),
     /** Richieste per categoria, per mettere prima i lavori più cercati (docs/CHANGELOG.md §280). */
     /** "Lavori più cercati" in home: nomi dell'elenco suggerito, già in ordine. */
@@ -2615,6 +2620,26 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify({ accept }),
+      }),
+
+    /** Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md): "Tappa finita" del professionista. */
+    markJobStageDone: (token: string, bookingId: string, stageId: string) =>
+      request<JobStage>(`/bookings/${bookingId}/stages/${stageId}/done`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+    /** Il cliente conferma la tappa (parte l'addebito) o dice cosa manca. */
+    answerJobStage: (token: string, bookingId: string, stageId: string, answer: { accept: boolean; note?: string }) =>
+      request<JobStage & { paid: boolean }>(`/bookings/${bookingId}/stages/${stageId}/answer`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(answer),
+      }),
+    /** Tappa che la carta non ha pagato: pagina di pagamento Stripe. */
+    createJobStageCheckout: (token: string, bookingId: string, stageId: string) =>
+      requestWithNetworkMessage<{ url: string | null }>(PAYMENT_NETWORK_ERROR_MESSAGE, `/bookings/${bookingId}/job-payment/stages/${stageId}/checkout`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
       }),
 
     /** "Serve un giorno in più" dall'ultimo giorno del lavoro: il cliente accetta o rifiuta (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */

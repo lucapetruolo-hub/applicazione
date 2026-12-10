@@ -16,6 +16,7 @@ import {
   paymentChoiceIsOnline,
   quotePriceTaxNote,
   recurringSummary,
+  stageAmountsEurCents,
   UPFRONT_PAYMENT_NOTE,
   type JobPaymentChoice,
 } from "@professionisti/shared";
@@ -58,6 +59,10 @@ export function QuoteAcceptSummary({
   const isPrivate = quote.professionalKind === "PRIVATE";
   const split = paymentSplit(payment, priceTotals, quote.depositPercent);
   const online = onlinePayments && paymentChoiceIsOnline(payment) && !!split && split.nowEurCents > 0;
+  // Tappe tra acconto e saldo, solo con "tutto online" (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+  const stageAmounts = payment === "ONLINE" && split ? stageAmountsEurCents(priceTotals.totalMinEurCents, quote.stagePercents ?? []) : [];
+  const stagesTotal = stageAmounts.reduce((sum, cents) => sum + cents, 0);
+  const restSplit = split ? { ...split, restMinEurCents: Math.max(0, split.restMinEurCents - stagesTotal), restMaxEurCents: Math.max(0, split.restMaxEurCents - stagesTotal) } : null;
   const cancelTerms = cancellationTerms({
     phase: cancellationPhase(quote.estimatedStartDate, quote.estimatedEndDate, quote.cancellationNoticeHours, now),
     start: quote.estimatedStartDate,
@@ -110,7 +115,12 @@ export function QuoteAcceptSummary({
                 formatEurCents(split.nowEurCents),
                 true,
               )}
-              {split.restMaxEurCents > 0
+              {stageAmounts.map((cents, i) => (
+                <YStack key={i} data-testid="quote-accept-stage">
+                  {line(`Tappa ${i + 1}, durante il lavoro`, "Quando la confermi, o 48 ore dopo \"Tappa finita\", sulla stessa carta", formatEurCents(cents))}
+                </YStack>
+              ))}
+              {split.restMaxEurCents > 0 && restSplit
                 ? line(
                     "A lavoro finito",
                     // Il saldo online parte da solo: prima lo diceva solo la pagina di Stripe (docs/changelog/2026-11-08-prova-persone-simulate.md).
@@ -121,7 +131,7 @@ export function QuoteAcceptSummary({
                       : split.nowIsMinimum
                         ? "Solo se il prezzo finale è più alto, direttamente al professionista"
                         : "Direttamente al professionista",
-                    quotePaymentRestText(split),
+                    quotePaymentRestText(restSplit),
                   )
                 : null}
             </>

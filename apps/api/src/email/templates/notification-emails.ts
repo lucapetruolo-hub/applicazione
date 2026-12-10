@@ -2823,6 +2823,73 @@ const BUILDERS: Record<string, Builder> = {
     details: payload.accepted === true ? changeDetails(ctx, payload, "Prima", "Adesso", true) : undefined,
     cta: { label: "Apri la richiesta", url: clientJobUrl(payload) },
   }),
+  // Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
+  JOB_STAGE_DONE: (payload, ctx) => ({
+    kind: "notification",
+    tone: "urgent",
+    subject: `Tappa ${typeof payload.stageNumber === "number" ? payload.stageNumber : ""} finita: confermala`.replace("  ", " "),
+    greeting: ctx.name,
+    title: "Una tappa del lavoro è finita",
+    paragraphs: [
+      `**${pro(ctx)}** dice di aver finito la **tappa ${typeof payload.stageNumber === "number" ? payload.stageNumber : ""}** di **${job(ctx)}**.`,
+      `Se va bene premi **Va bene, paga la tappa**: addebitiamo **${formatEur(payload.amountEurCents)}** sulla carta dell'acconto. Se non rispondi, lo facciamo da soli ${typeof payload.autoConfirmAt === "string" ? formatDayTime(payload.autoConfirmAt) : "tra 48 ore"}.`,
+      "Pagando una tappa accetti la parte di lavoro fatta fin qui (art. 1666 del Codice civile). Se manca qualcosa premi **Non ancora** e scrivi cosa: la tappa torna al professionista.",
+    ],
+    details: [{ label: `Tappa ${typeof payload.stageNumber === "number" ? payload.stageNumber : ""}`.trim(), value: formatEur(payload.amountEurCents) }],
+    cta: { label: "Controlla la tappa", url: clientJobUrl(payload) },
+  }),
+  JOB_STAGE_CHARGED: (payload, ctx) => ({
+    kind: "notification",
+    subject: `Hai pagato la tappa ${typeof payload.stageNumber === "number" ? payload.stageNumber : ""} del lavoro`,
+    greeting: ctx.name,
+    title: "Tappa pagata",
+    paragraphs: [
+      `Abbiamo addebitato **${formatEur(payload.amountEurCents)}** per la **tappa ${typeof payload.stageNumber === "number" ? payload.stageNumber : ""}** di **${job(ctx)}** con **${pro(ctx)}**.`,
+      "Il resto lo paghi alla fine del lavoro, come sempre con la stessa carta.",
+    ],
+    details: [
+      { label: "Importo", value: formatEur(payload.amountEurCents) },
+      ...(str(payload.cardLast4) ? [{ label: "Carta", value: `${str(payload.cardBrand) ?? "Carta"} •••• ${str(payload.cardLast4)}` }] : []),
+    ],
+    cta: { label: "Apri la richiesta", url: clientJobUrl(payload) },
+  }),
+  JOB_STAGE_PAYMENT_DUE: (payload, ctx) => ({
+    kind: "notification",
+    tone: "urgent",
+    subject: "Paga la tappa del lavoro",
+    greeting: ctx.name,
+    title: "La carta non ha pagato la tappa",
+    paragraphs: [
+      `La banca non ha accettato l'addebito della **tappa ${typeof payload.stageNumber === "number" ? payload.stageNumber : ""}** di **${job(ctx)}** con **${pro(ctx)}**.`,
+      "Apri la richiesta e premi **Paga la tappa** per pagarla con una carta.",
+    ],
+    details: [{ label: "Da pagare", value: formatEur(payload.amountEurCents) }],
+    cta: { label: "Paga la tappa", url: clientJobUrl(payload) },
+  }),
+  JOB_STAGE_PAID: (payload, ctx) => ({
+    kind: "notification",
+    subject: `Il cliente ha pagato la tappa ${typeof payload.stageNumber === "number" ? payload.stageNumber : ""}`,
+    greeting: ctx.name,
+    title: "Tappa pagata",
+    paragraphs: [
+      `Il cliente ha pagato **${formatEur(payload.amountEurCents)}** per la **tappa ${typeof payload.stageNumber === "number" ? payload.stageNumber : ""}** di **${job(ctx)}**.`,
+      "I soldi restano bloccati sul tuo conto Stripe fino alla fine del lavoro, come l'acconto: poi partono con il saldo.",
+    ],
+    cta: { label: "Apri l'agenda", url: `${frontendUrl()}/dashboard/agenda${str(payload.bookingId) ? `?booking=${str(payload.bookingId)}` : ""}` },
+  }),
+  JOB_STAGE_REJECTED: (payload, ctx) => ({
+    kind: "notification",
+    tone: "urgent",
+    subject: "Il cliente dice che la tappa non è ancora finita",
+    greeting: ctx.name,
+    title: "Tappa non ancora finita",
+    paragraphs: [
+      `Il cliente dice che la **tappa ${typeof payload.stageNumber === "number" ? payload.stageNumber : ""}** di **${job(ctx)}** non è ancora finita.`,
+      ...(str(payload.note) ? [`Cosa manca, secondo il cliente: "${str(payload.note)}"`] : []),
+      "Quando hai finito premi di nuovo **Tappa finita**. Se non siete d'accordo, parlatene in chat.",
+    ],
+    cta: { label: "Apri l'agenda", url: `${frontendUrl()}/dashboard/agenda${str(payload.bookingId) ? `?booking=${str(payload.bookingId)}` : ""}` },
+  }),
   // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
   JOB_EXTRA_PROPOSED: (payload, ctx) => ({
     kind: "notification",
