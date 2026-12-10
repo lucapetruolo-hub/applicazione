@@ -818,8 +818,9 @@ model Subscription {
   periodNoticeFor       DateTime?
   // Rinnovo mensile o annuale scelto (docs/CHANGELOG.md §361), dal prezzo Stripe.
   billingInterval       BillingInterval    @default(MONTH)
-  // Offerta di lancio (docs/CHANGELOG.md §363): numero d'ordine tra i primi
-  // 100 professionisti con il profilo completo, che hanno 3 mesi gratis.
+  // NON PIÙ USATO dal 10/12/2026 (docs/changelog/2026-12-10-via-numeri-di-posto.md):
+  // era il numero tra i primi 100 (§363). Si toglie con una migrazione a parte,
+  // dopo un deploy dell'API che non lo legge più.
   founderNumber         Int?               @unique
   // Offerta mesi gratis decisa in Admin (docs/changelog/2026-10-29-offerta-mesi-gratis.md):
   // mesi gratis del giro in corso (quelli dell'offerta all'iscrizione, o

@@ -1768,11 +1768,6 @@ export class ProfessionalsService {
         this.logger.error(`Orari di partenza non messi per ${profile.id}`, err instanceof Error ? err.stack : String(err));
       }
     }
-    // Offerta di lancio (§363): uno dei primi 100 posti a chi completa il
-    // profilo da sé; un profilo creato da un operatore lo prende alla conferma.
-    if ((isFirstTimeCreation && !options.byOperator) || activatesInvite) {
-      await this.subscriptionsService.claimFounderSpot(profile.id);
-    }
     // Categorie aggiunte a un profilo già attivo (docs/CHANGELOG.md §217):
     // riceve anche le richieste aperte di quelle categorie, solo quelle.
     const profileCategoryIds = [profile.categoryId, ...profile.extraCategories.map((category) => category.id)];

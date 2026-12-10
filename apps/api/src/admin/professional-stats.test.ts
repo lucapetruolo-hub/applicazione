@@ -34,7 +34,7 @@ const row = (overrides: Partial<ProfessionalStatsRow> = {}): ProfessionalStatsRo
   categorySlugs: ["idraulico"],
   user: { suspendedAt: null },
   fiscalProfile: { entityType: "SOLE_PROPRIETOR", fiscalDataCompleteAt: new Date("2026-10-20T10:00:00Z") },
-  subscription: { plan: "FREE", status: "TRIALING", trialEndsAt: new Date("2026-11-20T00:00:00Z"), founderNumber: null },
+  subscription: { plan: "FREE", status: "TRIALING", trialEndsAt: new Date("2026-11-20T00:00:00Z") },
   ...overrides,
 });
 

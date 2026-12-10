@@ -2088,7 +2088,7 @@ export const PROFESSIONAL_STATS_SELECT = {
   user: { select: { suspendedAt: true } },
   fiscalProfile: { select: { entityType: true, fiscalDataCompleteAt: true, taxIdChecks: { where: { status: "INVALID" }, select: { status: true } } } },
   subscription: {
-    select: { plan: true, status: true, trialEndsAt: true, cancelAtPeriodEnd: true, currentPeriodStart: true, currentPeriodEnd: true, founderNumber: true },
+    select: { plan: true, status: true, trialEndsAt: true, cancelAtPeriodEnd: true, currentPeriodStart: true, currentPeriodEnd: true },
   },
 } satisfies Prisma.ProfessionalProfileSelect;
 

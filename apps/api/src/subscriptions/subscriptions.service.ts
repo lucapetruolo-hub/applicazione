@@ -3,7 +3,6 @@ import { CronExpression } from "@nestjs/schedule";
 import type { PrismaClient } from "@professionisti/database";
 import {
   DEFAULT_FREE_MONTHS,
-  FOUNDER_SPOTS,
   MAX_OFFER_FREE_MONTHS,
   PAST_DUE_GRACE_DAYS,
   RENEWAL_NOTICE_DAYS,
@@ -16,7 +15,7 @@ import {
   type MySubscription,
   type BillingInterval,
   type AdminSubscriptionOffer,
-  type FounderSpots,
+  type LaunchOffer,
   type AdminProfessionalWithoutCard,
   type PauseReason,
   type SubscriptionTier,
@@ -261,46 +260,6 @@ export class SubscriptionsService {
   }
 
   /**
-   * Offerta di lancio (decisione dell'utente, docs/CHANGELOG.md §363): un
-   * posto numerato ai primi 100 professionisti con il profilo completo (non
-   * quelli di prova, né dimostrativi né segnati "Account di prova" in Admin,
-   * §395, non i profili creati da un operatore finché non li confermano).
-   * Dal 29/10/2026 i mesi gratis li dà l'offerta a tutti
-   * (docs/changelog/2026-10-29-offerta-mesi-gratis.md): il posto serve solo
-   * alla scritta "100 posti" della pagina prezzi e all'elenco in Admin.
-   * Idempotente; due iscrizioni nello stesso istante: il numero è unico, la
-   * seconda riprova col successivo.
-   */
-  async claimFounderSpot(professionalProfileId: string, now = new Date()): Promise<boolean> {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const profile = await this.prisma.professionalProfile.findUnique({
-        where: { id: professionalProfileId },
-        select: { isDemo: true, deletedAt: true, invitePendingAt: true, subscription: true, user: { select: { testAccountAt: true } } },
-      });
-      const sub = profile?.subscription;
-      if (!profile || !sub || profile.isDemo || profile.user.testAccountAt || profile.deletedAt || profile.invitePendingAt) return false;
-      if (sub.founderNumber) return true;
-      // Con la carta data (abbonamento Base di Stripe nei mesi gratis) il posto vale lo stesso.
-      if (sub.status === "CANCELED" || (sub.trialEndsAt && sub.trialEndsAt.getTime() <= now.getTime())) return false;
-      // Posti contati, non l'ultimo numero: un account segnato di prova libera il suo (§395).
-      const [taken, last] = await Promise.all([
-        this.prisma.subscription.count({ where: { founderNumber: { not: null } } }),
-        this.prisma.subscription.aggregate({ _max: { founderNumber: true } }),
-      ]);
-      if (taken >= FOUNDER_SPOTS) return false;
-      const next = (last._max.founderNumber ?? 0) + 1;
-      try {
-        await this.prisma.subscription.update({ where: { id: sub.id }, data: { founderNumber: next } });
-        return true;
-      } catch (error) {
-        if ((error as { code?: string }).code !== "P2002") throw error;
-      }
-    }
-    return false;
-  }
-
-  /** Posti dell'offerta di lancio rimasti (pagina prezzi). */
-  /**
    * Profili senza la carta per i mesi gratis (docs/changelog/2026-10-30-iscrizione-carta-solida.md):
    * l'elenco da chiamare in Admin, i più vecchi prima. Senza account di prova,
    * dimostrativi, chiusi o creati da un operatore e non ancora confermati.
@@ -334,9 +293,10 @@ export class SubscriptionsService {
     }));
   }
 
-  async founderSpots(): Promise<FounderSpots> {
-    const [taken, offer] = await Promise.all([this.prisma.subscription.count({ where: { founderNumber: { not: null } } }), this.activeOffer()]);
-    return { total: FOUNDER_SPOTS, left: Math.max(0, FOUNDER_SPOTS - taken), offerMonths: offer?.freeMonths ?? null };
+  /** Mesi gratis dell'offerta accesa, per la pagina prezzi e le FAQ (docs/changelog/2026-12-10-via-numeri-di-posto.md). */
+  async launchOffer(): Promise<LaunchOffer> {
+    const offer = await this.activeOffer();
+    return { offerMonths: offer?.freeMonths ?? null };
   }
 
   /**

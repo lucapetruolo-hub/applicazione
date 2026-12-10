@@ -6,14 +6,18 @@ import { JwtAuthGuard, type AuthenticatedRequest } from "../auth/jwt-auth.guard"
 import { AdminGuard, RequireAdminScope } from "../admin/admin.guard";
 import { SubscriptionsService } from "./subscriptions.service";
 
-/** Posti rimasti dell'offerta di lancio, per la pagina prezzi (pubblico, §363). */
+/**
+ * Mesi gratis dell'offerta accesa, per la pagina prezzi e le FAQ (pubblico).
+ * Il percorso resta "founders" perché sito e API si aggiornano in momenti
+ * diversi (docs/changelog/2026-12-10-via-numeri-di-posto.md).
+ */
 @Controller("subscriptions")
-export class FounderSpotsController {
+export class LaunchOfferController {
   constructor(private readonly subscriptionsService: SubscriptionsService) {}
 
   @Get("founders")
-  getFounderSpots() {
-    return this.subscriptionsService.founderSpots();
+  getLaunchOffer() {
+    return this.subscriptionsService.launchOffer();
   }
 }
 
