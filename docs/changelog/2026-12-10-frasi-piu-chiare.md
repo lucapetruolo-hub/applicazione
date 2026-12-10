@@ -21,6 +21,16 @@ penale.
    (`statementOnlineTileNote` in `packages/shared/src/accounting.ts`). "Pagato online"
    resta già al netto; la nota dice prima quanto è entrato. Facilità 3,4 → 3,8.
 
+3. Luca, "Effettua miglioria 1": nel pacchetto per il commercialista il preventivo
+   di esempio aveva una data fissa (10/12/2026); passato quel giorno le righe
+   sull'annullamento sparivano dal PDF. Ora l'appuntamento è sempre fra 30 giorni, in
+   un giorno feriale (`apps/api/scripts/pacchetto-commercialista.ts`).
+
+**Da fare quando si sceglie il nome (Luca, 10/12)**: nell'intestazione dei PDF
+"Professionisti" in alto non si capisce se è il nome del professionista o del sito
+(C3, 2 su 3): con il nome vero mettere nome e logo del sito chiaramente separati dal
+nome del professionista.
+
 **Non fatte (scelta di Luca)**: frase DAC7 (nessun guadagno nella prova), nome
 "Professionisti" nell'intestazione (aspetta nome e logo).
 
