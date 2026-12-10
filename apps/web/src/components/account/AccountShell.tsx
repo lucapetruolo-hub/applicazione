@@ -42,48 +42,57 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
   // prima compariva dopo e spingeva giù la pagina (A1 della verifica,
   // docs/CHANGELOG.md §310).
   const professionalArea = pathname.startsWith("/dashboard");
-  // Altrove (es. Messaggi, cliente o professionista) si tiene lo spazio dello
-  // schermo mentre si carica l'accesso: il piè di pagina compariva in alto e
-  // poi veniva spinto giù (CLS 0,38, docs/CHANGELOG.md §334).
-  if (!user && isLoading && !professionalArea) return <div style={{ minHeight: "100vh" }}>{children}</div>;
-  if (!user && !(isLoading && professionalArea)) return <>{children}</>;
-
+  // Il menu c'è con l'accesso, e nell'area professionista anche mentre si carica.
+  const showNav = Boolean(user) || (isLoading && professionalArea);
   const isProfessional = user ? user.isProfessional : professionalArea;
   const counts = accountMenuUnreadCounts(isProfessional, unreadNotifications);
 
   const journeyItem = isProfessional ? journeyNavItem(attention) : null;
   const groups = !isProfessional ? CLIENT_NAV : journeyItem ? [...PROFESSIONAL_SIDEBAR, { title: "Da completare", items: [journeyItem] }] : PROFESSIONAL_SIDEBAR;
+  // La pagina sta sempre nello stesso punto dell'albero, con o senza menu:
+  // prima, quando l'accesso finiva di caricare, il guscio cambiava forma e
+  // React rifaceva da capo tutta la pagina (stato perso e chiamate all'API
+  // ripetute, docs/changelog/2026-12-10-cornice-area-account.md).
   return (
-    <div className="acct-shell">
-      <nav ref={navRef} className="acct-nav" aria-label="Sezioni del tuo account" data-more-right={moreRight ? "true" : undefined}>
-        {/* Riduce il menu a sole icone (da 1000px, docs/CHANGELOG.md §334):
-            il nome della voce compare passando sopra o col tasto Tab. */}
-        <button type="button" className="acct-nav-toggle" onClick={toggleCollapsed} aria-expanded={!collapsed} aria-keyshortcuts="[" aria-label={collapsed ? "Espandi il menu" : "Riduci il menu a icone"}>
-          <Icon name={collapsed ? "chevron-right" : "chevron-left"} size={16} color="#5e5a54" />
-          <span className="acct-nav-tip" aria-hidden="true">
-            {collapsed ? "Espandi il menu" : "Riduci il menu"} <kbd>[</kbd>
-          </span>
-        </button>
-        {groups.map((group) => (
-          <div key={group.title} className="acct-nav-group">
-            <span className="acct-nav-title">{group.title}</span>
-            {group.items.map((item) => {
-              const active = isNavItemActive(item, pathname);
-              const count = counts[item.href] ?? 0;
-              return (
-                <Link key={item.href} href={item.href} className={`acct-nav-link${active ? " is-active" : ""}`} aria-current={active ? "page" : undefined}>
-                  <Icon name={item.icon} size={16} color={active ? "#1b1a18" : "#5e5a54"} />
-                  <span className="acct-nav-label">{item.label}</span>
-                  <span className="acct-nav-short" aria-hidden="true">{item.shortLabel ?? item.label}</span>
-                  {count > 0 ? <span className="acct-nav-badge">{count > 9 ? "9+" : count}</span> : hasNavAttention(item, attention) ? <span className="acct-nav-dot" role="img" aria-label={navAttentionLabel(isProfessional)} /> : null}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
+    <div className={showNav ? "acct-shell" : undefined}>
+      {showNav ? (
+        <nav ref={navRef} className="acct-nav" aria-label="Sezioni del tuo account" data-more-right={moreRight ? "true" : undefined}>
+          {/* Riduce il menu a sole icone (da 1000px, docs/CHANGELOG.md §334):
+              il nome della voce compare passando sopra o col tasto Tab. */}
+          <button type="button" className="acct-nav-toggle" onClick={toggleCollapsed} aria-expanded={!collapsed} aria-keyshortcuts="[" aria-label={collapsed ? "Espandi il menu" : "Riduci il menu a icone"}>
+            <Icon name={collapsed ? "chevron-right" : "chevron-left"} size={16} color="#5e5a54" />
+            <span className="acct-nav-tip" aria-hidden="true">
+              {collapsed ? "Espandi il menu" : "Riduci il menu"} <kbd>[</kbd>
+            </span>
+          </button>
+          {groups.map((group) => (
+            <div key={group.title} className="acct-nav-group">
+              <span className="acct-nav-title">{group.title}</span>
+              {group.items.map((item) => {
+                const active = isNavItemActive(item, pathname);
+                const count = counts[item.href] ?? 0;
+                return (
+                  <Link key={item.href} href={item.href} className={`acct-nav-link${active ? " is-active" : ""}`} aria-current={active ? "page" : undefined}>
+                    <Icon name={item.icon} size={16} color={active ? "#1b1a18" : "#5e5a54"} />
+                    <span className="acct-nav-label">{item.label}</span>
+                    <span className="acct-nav-short" aria-hidden="true">{item.shortLabel ?? item.label}</span>
+                    {count > 0 ? <span className="acct-nav-badge">{count > 9 ? "9+" : count}</span> : hasNavAttention(item, attention) ? <span className="acct-nav-dot" role="img" aria-label={navAttentionLabel(isProfessional)} /> : null}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+      ) : null}
       {/* Il contenuto principale (<main>) è già quello del sito: qui un secondo era doppio (collaudo L-11). */}
-      <div className="acct-main">{children}</div>
+      <div
+        className={showNav ? "acct-main" : undefined}
+        // Senza menu (es. Messaggi mentre si carica l'accesso) si tiene lo spazio dello
+        // schermo: il piè di pagina compariva in alto e poi veniva spinto giù (CLS 0,38, docs/CHANGELOG.md §334).
+        style={!showNav && isLoading ? { minHeight: "100vh" } : undefined}
+      >
+        {children}
+      </div>
     </div>
   );
 }
