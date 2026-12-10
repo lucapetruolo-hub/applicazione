@@ -1218,8 +1218,16 @@ export class BookingsService implements OnModuleInit {
       });
       refundDeadline = closed ? (jobIssueRefundDeadline({ ...closed, hasIssue: closed.issue !== null })?.toISOString() ?? null) : null;
     }
+    // "Com'è andata?" con i due pulsanti nell'email solo se nel riquadro "Tocca a te" c'è davvero
+    // quella voce (stesso calcolo, docs/changelog/2026-12-10-email-terminato-pulsanti.md, sì di Luca del 10/12).
+    const confirmToDo = interrupted
+      ? undefined
+      : await this.clientToDosOfBooking(booking.clientId, bookingId)
+          .then((todos) => todos.find((todo) => todo.kind === "CONFIRM_DONE"))
+          .catch(() => undefined);
     await this.notificationsService.notify(booking.clientId, "JOB_COMPLETED", {
       ...(refundDeadline ? { refundDeadline } : {}),
+      ...(confirmToDo ? { confirmAsked: true, ...(confirmToDo.problemLabel ? { problemAllowed: true } : {}) } : {}),
       bookingId,
       finalAmountEurCents,
       guidedRequestId: booking.quote?.guidedRequestId,

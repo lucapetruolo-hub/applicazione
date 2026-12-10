@@ -116,6 +116,22 @@ describe("email delle notifiche", () => {
     expect(direct.text).toContain("entro 7 giorni");
   });
 
+  it("lavoro terminato da confermare: i pulsanti Tutto bene e C'è stato un problema di Tocca a te", () => {
+    const content = notificationEmail("JOB_COMPLETED", { finalAmountEurCents: 8000, bookingId: "b-1", guidedRequestId: "gr-1", confirmAsked: true, problemAllowed: true }, ctx)!;
+    expect(content.cta?.label).toBe("Tutto bene");
+    expect(content.cta?.url).toContain("open=gr-1");
+    expect(content.cta?.url).toContain("voce=CONFIRM_DONE");
+    expect(content.cta?.url).toContain("terminato=b-1");
+    expect(content.secondaryLink?.label).toBe("C'è stato un problema");
+    expect(content.secondaryLink?.url).toContain("problema=");
+    const noProblem = notificationEmail("JOB_COMPLETED", { bookingId: "b-1", guidedRequestId: "gr-1", confirmAsked: true }, ctx)!;
+    expect(noProblem.cta?.label).toBe("Tutto bene");
+    expect(noProblem.secondaryLink).toBeUndefined();
+    const alreadyConfirmed = notificationEmail("JOB_COMPLETED", { bookingId: "b-1", guidedRequestId: "gr-1" }, ctx)!;
+    expect(alreadyConfirmed.cta?.label).toBe("Lascia una recensione");
+    expect(alreadyConfirmed.secondaryLink).toBeUndefined();
+  });
+
   it("preventivo accettato: dati del cliente e fascia dell'appuntamento nell'email (docs/CHANGELOG.md §228)", () => {
     const email = renderEmail(
       notificationEmail(

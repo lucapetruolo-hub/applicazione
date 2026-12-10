@@ -172,3 +172,28 @@ describe("\"Sto arrivando\" in ogni giorno del lavoro", () => {
     await expect(service.notifyOnTheWay("pro-user-1", "bk-1")).rejects.toThrow("solo il giorno dell'appuntamento");
   });
 });
+
+describe("email Il lavoro è terminato con i pulsanti di Tocca a te (docs/changelog/2026-12-10-email-terminato-pulsanti.md)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-07T10:00:00.000Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("con 'Com'è andata?' nel riquadro l'email chiede Tutto bene / C'è stato un problema", async () => {
+    const { service, notify } = buildService();
+    vi.spyOn(service, "clientToDosOfBooking").mockResolvedValue([{ kind: "CONFIRM_DONE", problemLabel: "C'è stato un problema" }] as never);
+    await service.completeWithFinalAmount("pro-user-1", "bk-1", input);
+    expect(notify).toHaveBeenCalledWith("client-1", "JOB_COMPLETED", expect.objectContaining({ confirmAsked: true, problemAllowed: true }));
+  });
+
+  it("senza quella voce (o se il calcolo non riesce) resta l'email di prima", async () => {
+    const { service, notify } = buildService();
+    vi.spyOn(service, "clientToDosOfBooking").mockResolvedValue([{ kind: "REVIEW" }] as never);
+    await service.completeWithFinalAmount("pro-user-1", "bk-1", input);
+    expect(notify).toHaveBeenLastCalledWith("client-1", "JOB_COMPLETED", expect.not.objectContaining({ confirmAsked: expect.anything() }));
+    vi.spyOn(service, "clientToDosOfBooking").mockRejectedValue(new Error("giù"));
+    await service.completeWithFinalAmount("pro-user-1", "bk-1", input);
+    expect(notify).toHaveBeenLastCalledWith("client-1", "JOB_COMPLETED", expect.not.objectContaining({ confirmAsked: expect.anything() }));
+  });
+});
