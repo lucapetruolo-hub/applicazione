@@ -51,6 +51,7 @@ import { AdminProposalsModule } from "./admin-proposals/admin-proposals.module";
 import { AiLearningModule } from "./ai-learning/ai-learning.module";
 import { GeneralRequestsAdminModule } from "./general-requests/general-requests-admin.module";
 import { WhatsAppModule } from "./whatsapp/whatsapp.module";
+import { ClientToDoModule } from "./client-to-do/client-to-do.module";
 import { UrgencyMetricsModule } from "./urgency-metrics/urgency-metrics.module";
 import { BookingRemindersModule } from "./booking-reminders/booking-reminders.module";
 import { TermsNoticeModule } from "./terms-notice/terms-notice.module";
@@ -153,6 +154,7 @@ import { RequestBoardModule } from "./request-board/request-board.module";
     AiLearningModule,
     UrgencyMetricsModule,
     WhatsAppModule,
+    ClientToDoModule,
   ],
   controllers: [HealthController],
   // Reflector esplicito nei provider (non solo APP_GUARD): senza, il DI di

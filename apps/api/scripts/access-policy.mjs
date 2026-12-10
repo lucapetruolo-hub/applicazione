@@ -171,6 +171,8 @@ const selfAny = [
   "GET /guided-requests/me/last-address",
   // Stato delle richieste del cliente stesso, tutte insieme (Le mie richieste).
   "GET /guided-requests/me/statuses",
+  // Solo il numero di "Tocca a te" del cliente stesso, per il pallino del menu.
+  "GET /client-to-do/count",
   "POST /guided-requests/photos",
   "POST /guided-requests/timeline-photos",
   // Permesso firmato per caricare un video direttamente su Cloudinary (nessun dato di altri).

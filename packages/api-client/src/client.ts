@@ -1951,6 +1951,9 @@ export function createApiClient(config: ApiClientConfig) {
     myGuidedRequestStatuses: (token: string) =>
       request<Record<string, GuidedRequestStatusSummary>>("/guided-requests/me/statuses", { headers: { Authorization: `Bearer ${token}` } }),
 
+    /** Solo il numero di "Tocca a te" del cliente, per il pallino del menu (docs/changelog/2026-12-10-tocca-a-te-sul-server.md). */
+    myClientToDoCount: (token: string) => request<{ count: number }>("/client-to-do/count", { headers: { Authorization: `Bearer ${token}` } }),
+
     uploadGuidedRequestPhoto: (token: string, file: Blob) =>
       uploadFile<{ imageUrl: string }>("/guided-requests/photos", token, file, "image"),
     /**
