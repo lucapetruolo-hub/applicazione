@@ -1,4 +1,5 @@
-import { findCategoryByQuery, matchProblem } from "@professionisti/shared";
+import { findCategoryByQuery } from "@professionisti/shared";
+import { loadProblemMatch, type ProblemMatcher } from "@/lib/problemMatchLazy";
 import { loadComuni } from "@/lib/comuniLazy";
 import type { ProfessionalSuggestion, SearchMode } from "@professionisti/ui";
 
@@ -45,7 +46,7 @@ export async function buildSearchDestination({
 
   // Una descrizione del problema ("il rubinetto gocciola") va ai risultati con
   // la banda "Ti serve un…" (docs/CHANGELOG.md §392), non alla ricerca per nome.
-  if (professional?.id.startsWith(PROBLEM_SUGGESTION_PREFIX) || (!professional && looksLikeProblem(query))) {
+  if (professional?.id.startsWith(PROBLEM_SUGGESTION_PREFIX) || (!professional && looksLikeProblem(query, await loadProblemMatch().catch(() => null)))) {
     params.set("problema", query.trim());
     if (city.trim()) params.set("citta", city.trim());
     return `/cerca?${params.toString()}`;
@@ -69,10 +70,13 @@ export async function buildSearchDestination({
 /** Id del suggerimento "Ti serve…" nella barra di ricerca. */
 export const PROBLEM_SUGGESTION_PREFIX = "problema:";
 
-/** Un testo che non è il nome di un mestiere ma descrive un lavoro. */
-export function looksLikeProblem(query: string): boolean {
+/**
+ * Un testo che non è il nome di un mestiere ma descrive un lavoro. Senza il
+ * dizionario (non ancora arrivato, `problemMatchLazy.ts`) conta solo il numero di parole.
+ */
+export function looksLikeProblem(query: string, matchProblem: ProblemMatcher | null): boolean {
   const text = query.trim();
   if (text.length < 3 || findCategoryByQuery(text)) return false;
-  const match = matchProblem(text);
-  return match.categories.length > 0 || match.safety !== null || match.outOfService !== null || text.split(/\s+/).length >= 3;
+  const match = matchProblem?.(text);
+  return (match ? match.categories.length > 0 || match.safety !== null || match.outOfService !== null : false) || text.split(/\s+/).length >= 3;
 }

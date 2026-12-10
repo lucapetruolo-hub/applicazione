@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import {
-  DEFAULT_PROBLEM_EXAMPLES,
+  DEFAULT_PROBLEM_EXAMPLES_RESPONSE,
   FIELD_PROBLEM_EXAMPLES,
   FIELD_PROBLEM_EXAMPLES_POOL,
   VISIBLE_PROBLEM_EXAMPLES,
   findCategoryByQuery,
-  orderProblemExamples,
   type ProblemExamplesResponse,
 } from "@professionisti/shared";
 import Link from "next/link";
@@ -338,7 +337,7 @@ function useHeroExamples(examples: ProblemExamplesResponse | null) {
   };
 }
 
-const FALLBACK_EXAMPLES = orderProblemExamples(DEFAULT_PROBLEM_EXAMPLES, []);
+const FALLBACK_EXAMPLES = DEFAULT_PROBLEM_EXAMPLES_RESPONSE;
 
 /**
  * Dove porta un esempio toccato prima che la pagina sia pronta (JavaScript

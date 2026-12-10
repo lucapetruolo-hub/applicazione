@@ -1,4 +1,4 @@
-import type { ProblemSafety } from "./problemMatch";
+import type { ProblemSafety } from "./problemLabels";
 
 /**
  * Avvisi di sicurezza mostrati prima dei professionisti (docs/CHANGELOG.md

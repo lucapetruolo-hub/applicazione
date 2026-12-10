@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fewProfessionalsForSearches, matchProblem, serviceMatchingProblem } from "./problemMatch";
-import { DEFAULT_PROBLEM_EXAMPLES, describeProblemExample, orderProblemExamples } from "./problemExamples";
+import { DEFAULT_PROBLEM_EXAMPLES, DEFAULT_PROBLEM_EXAMPLES_RESPONSE } from "./problemExamples";
+import { describeProblemExample, orderProblemExamples } from "./problemExamplesMatch";
 
 // Banco di prova (analisi/abbinamento-problema/fase1-numeri.md): 769 frasi
 // vere etichettate a mano. Il "mucchio chiuso" non si usa per tarare il
@@ -258,4 +259,9 @@ test("marmo levigato o lucidato: muratore, poi pulizie; lucidare non è una luce
   }
   assert.equal(matchProblem("levigatura parquet").categories[0]?.slug, "falegname");
   assert.equal(matchProblem("cambiare le luci del bagno").categories[0]?.slug, "elettricista");
+});
+
+test("frasi d'esempio della home già calcolate: uguali al dizionario", () => {
+  // docs/changelog/2026-12-10-dizionario-al-primo-tocco.md: se cambia il dizionario o l'elenco, rigenerare la costante.
+  assert.deepEqual(DEFAULT_PROBLEM_EXAMPLES_RESPONSE, orderProblemExamples(DEFAULT_PROBLEM_EXAMPLES, []));
 });
