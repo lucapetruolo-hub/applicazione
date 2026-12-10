@@ -87,6 +87,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     expect(closed.interruptedAt).not.toBeNull();
     expect(closed.completionChangeReason).toBe("D'accordo con il cliente, fatta una stanza su tre.");
     expect(closed.scheduledEndAt?.toISOString()).toBe(wallDay(0, "23:59").toISOString());
+    // L'avviso parte subito dopo il cambio di stato: si aspetta che ci sia.
+    await expect.poll(() => prisma.notification.count({ where: { userId: client.id, type: "JOB_COMPLETED" } })).toBe(1);
     const completed = await prisma.notification.findFirstOrThrow({ where: { userId: client.id, type: "JOB_COMPLETED" } });
     expect(completed.payload).toMatchObject({ interrupted: true, freedDays: expect.stringContaining("giorni") });
     // Anche il professionista legge "Interrotto", in Agenda e in Richieste.

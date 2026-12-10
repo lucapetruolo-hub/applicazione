@@ -121,6 +121,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const closed = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
     expect(closed.scheduledEndAt?.toISOString()).toBe(wallDay(0, "17:00").toISOString());
     expect(closed.scheduledAt.toISOString()).toBe(booking.scheduledAt.toISOString());
+    await expect.poll(() => prisma.notification.count({ where: { userId: client.id, type: "JOB_COMPLETED" } })).toBe(1);
     const completed = await prisma.notification.findFirstOrThrow({ where: { userId: client.id, type: "JOB_COMPLETED" } });
     expect(completed.payload).toMatchObject({ freedDays: expect.stringContaining("giorni") });
     await page.context().close();
