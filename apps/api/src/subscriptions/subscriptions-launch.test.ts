@@ -14,7 +14,6 @@ function buildService() {
       findMany: vi.fn().mockResolvedValue([]),
       updateMany: vi.fn().mockResolvedValue({ count: 2 }),
       update: vi.fn(),
-      aggregate: vi.fn().mockResolvedValue({ _max: { founderNumber: null } }),
       count: vi.fn().mockResolvedValue(0),
     },
     subscriptionOffer: {
@@ -274,76 +273,13 @@ describe("avviso del primo addebito dopo i mesi gratis (regole Visa e Mastercard
   });
 });
 
-/** Posti numerati dell'offerta di lancio (§363): restano per la scritta "100 posti". */
-describe("SubscriptionsService e primi 100 professionisti", () => {
-  const trialing = { id: "s-1", status: "TRIALING", stripeSubscriptionId: null, founderNumber: null, trialEndsAt: new Date("2026-12-01T23:00:00Z") };
-  // Data fissa: con l'orologio vero la prova (fine 01/12/2026) risulta finita e i test cambiano esito.
-  const NOW = new Date("2026-10-02T10:00:00Z");
-  const profile = (overrides: Record<string, unknown> = {}) => ({ isDemo: false, deletedAt: null, invitePendingAt: null, subscription: trialing, user: { testAccountAt: null }, ...overrides });
-
-  it("dà il posto successivo senza toccare i mesi gratis (li dà l'offerta)", async () => {
-    process.env.LAUNCH_DATE = "2026-11-02";
+/** Pagina prezzi e FAQ: solo i mesi gratis dell'offerta, niente posti numerati (docs/changelog/2026-12-10-via-numeri-di-posto.md). */
+describe("SubscriptionsService.launchOffer", () => {
+  it("dice solo i mesi gratis dell'offerta accesa", async () => {
     const { service, prisma } = buildService();
-    prisma.professionalProfile.findUnique.mockResolvedValue(profile());
-    prisma.subscription.aggregate.mockResolvedValue({ _max: { founderNumber: 41 } });
 
-    await expect(service.claimFounderSpot("pro-1", new Date("2026-10-02T10:00:00Z"))).resolves.toBe(true);
-    expect(prisma.subscription.update.mock.calls[0]![0].data).toEqual({ founderNumber: 42 });
-  });
-
-  it("finiti i 100 posti nessun numero", async () => {
-    const { service, prisma } = buildService();
-    prisma.professionalProfile.findUnique.mockResolvedValue(profile());
-    prisma.subscription.count.mockResolvedValue(100);
-    prisma.subscription.aggregate.mockResolvedValue({ _max: { founderNumber: 100 } });
-
-    await expect(service.claimFounderSpot("pro-1", NOW)).resolves.toBe(false);
-    expect(prisma.subscription.update).not.toHaveBeenCalled();
-  });
-
-  it("niente posto ai profili di prova, a quelli da confermare e a chi ha finito i mesi gratis", async () => {
-    const { service, prisma } = buildService();
-    for (const p of [profile({ isDemo: true }), profile({ user: { testAccountAt: new Date() } }), profile({ invitePendingAt: new Date() }), profile({ subscription: { ...trialing, status: "CANCELED" } })]) {
-      prisma.professionalProfile.findUnique.mockResolvedValueOnce(p);
-      await expect(service.claimFounderSpot("pro-1", NOW)).resolves.toBe(false);
-    }
-    expect(prisma.subscription.update).not.toHaveBeenCalled();
-  });
-
-  it("chi ha già un posto lo tiene, senza prenderne un altro", async () => {
-    const { service, prisma } = buildService();
-    prisma.professionalProfile.findUnique.mockResolvedValue(profile({ subscription: { ...trialing, founderNumber: 7 } }));
-
-    await expect(service.claimFounderSpot("pro-1", NOW)).resolves.toBe(true);
-    expect(prisma.subscription.update).not.toHaveBeenCalled();
-  });
-
-  it("due iscrizioni insieme: la seconda riprova con il numero successivo", async () => {
-    const { service, prisma } = buildService();
-    prisma.professionalProfile.findUnique.mockResolvedValue(profile());
-    prisma.subscription.aggregate.mockResolvedValueOnce({ _max: { founderNumber: 9 } }).mockResolvedValueOnce({ _max: { founderNumber: 10 } });
-    prisma.subscription.update.mockRejectedValueOnce(Object.assign(new Error("unique"), { code: "P2002" })).mockResolvedValueOnce({});
-
-    await expect(service.claimFounderSpot("pro-1", NOW)).resolves.toBe(true);
-    expect(prisma.subscription.update.mock.calls[1]![0].data.founderNumber).toBe(11);
-  });
-
-  it("posti rimasti per la pagina prezzi", async () => {
-    const { service, prisma } = buildService();
-    prisma.subscription.count.mockResolvedValue(37);
-
-    await expect(service.founderSpots()).resolves.toEqual({ total: 100, left: 63, offerMonths: 3 });
-  });
-
-  it("un posto liberato da un account di prova torna disponibile (§395)", async () => {
-    const { service, prisma } = buildService();
-    prisma.professionalProfile.findUnique.mockResolvedValue(profile());
-    // 99 posti presi, ma l'ultimo numero è 100: il 100 era di un account di prova, ora libero.
-    prisma.subscription.count.mockResolvedValue(99);
-    prisma.subscription.aggregate.mockResolvedValue({ _max: { founderNumber: 100 } });
-
-    await expect(service.claimFounderSpot("pro-1", NOW)).resolves.toBe(true);
-    expect(prisma.subscription.update.mock.calls[0]![0].data.founderNumber).toBe(101);
+    await expect(service.launchOffer()).resolves.toEqual({ offerMonths: 3 });
+    expect(prisma.subscription.count).not.toHaveBeenCalled();
   });
 });
 

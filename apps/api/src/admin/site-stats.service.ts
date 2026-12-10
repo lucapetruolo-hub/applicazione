@@ -396,7 +396,7 @@ export class SiteStatsService {
       this.prisma.subscription.count({ where: { stripeSubscriptionId: { not: null }, status: "ACTIVE", professionalProfile: proCounted } }),
       this.prisma.professionalProfile.count({ where: { ...proCounted, jobLimitReachedAt: { gte: since30 } } }),
       this.prisma.subscription.findMany({
-        where: { trialEndsAt: { gte: new Date(now.getTime() - 60 * DAY_MS), lte: now }, founderNumber: null, professionalProfile: proCounted },
+        where: { trialEndsAt: { gte: new Date(now.getTime() - 60 * DAY_MS), lte: now }, professionalProfile: proCounted },
         select: { stripeSubscriptionId: true },
       }),
     ]);

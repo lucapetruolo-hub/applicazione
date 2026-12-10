@@ -15,7 +15,7 @@ import {
   ONLINE_APP_FEE_PERCENT,
   faqByIds,
   faqWithMonths,
-  type FounderSpots,
+  type LaunchOffer,
   type SubscriptionTier,
 } from "@professionisti/shared";
 import { Button, ButtonArrow, Icon, Text, XStack, YStack, brand, radiusDoc, type IconName } from "@professionisti/ui";
@@ -52,7 +52,7 @@ import { useOnlinePayments } from "@/lib/onlinePayments";
 const LINE = "rgba(27, 26, 24,0.12)";
 const MAX_WIDTH = 1160;
 
-export function PerProfessionistiContent({ founders = null }: { founders?: FounderSpots | null }) {
+export function PerProfessionistiContent({ founders = null }: { founders?: LaunchOffer | null }) {
   const { user } = useAuth();
   const ctaHref = user?.isProfessional ? "/dashboard/abbonamento" : "/registrati?ruolo=professionista";
   const ctaLabel = user?.isProfessional ? "Vai al tuo abbonamento" : "Iscriviti gratis";
@@ -587,7 +587,7 @@ function FounderBand({ months }: { months: number }) {
   );
 }
 
-function ProPricing({ isProfessional, founders }: { isProfessional: boolean; founders: FounderSpots | null }) {
+function ProPricing({ isProfessional, founders }: { isProfessional: boolean; founders: LaunchOffer | null }) {
   // Mesi gratis dell'offerta attiva, per tutti, e la banda verde finché l'offerta c'è
   // (non più legata ai "primi 100": docs/changelog/2026-12-09-offerta-per-chi-si-iscrive-ora.md).
   const offerMonths = founders?.offerMonths ?? null;

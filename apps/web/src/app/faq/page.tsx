@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import FaqContent from "./FaqContent";
-import { BRAND, type FounderSpots } from "@professionisti/shared";
+import { BRAND, type LaunchOffer } from "@professionisti/shared";
 import { API_URL } from "@/lib/apiUrl";
 
 export const metadata: Metadata = {
@@ -13,13 +13,13 @@ export const metadata: Metadata = {
 // lettura di /per-professionisti, aggiornata ogni 10 minuti.
 export const revalidate = 600;
 
-async function loadFounderSpots(): Promise<FounderSpots | null> {
+async function loadLaunchOffer(): Promise<LaunchOffer | null> {
   try {
     const res = await fetch(`${API_URL}/subscriptions/founders`, {
       next: { revalidate },
       signal: AbortSignal.timeout(3000),
     });
-    return res.ok ? ((await res.json()) as FounderSpots) : null;
+    return res.ok ? ((await res.json()) as LaunchOffer) : null;
   } catch {
     // API addormentata o irraggiungibile: la domanda dei mesi gratis non compare.
     return null;
@@ -33,5 +33,5 @@ async function loadFounderSpots(): Promise<FounderSpots | null> {
  * fallisce in build ("createContext is not a function").
  */
 export default async function FaqPage() {
-  return <FaqContent founders={await loadFounderSpots()} />;
+  return <FaqContent founders={await loadLaunchOffer()} />;
 }

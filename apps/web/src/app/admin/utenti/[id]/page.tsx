@@ -1019,7 +1019,7 @@ function SuspendPanel({ detail, token, onChanged }: { detail: AdminUserDetail; t
 /**
  * Account di prova, solo super admin. Interruttore "Account di prova"
  * (docs/CHANGELOG.md §395): l'account resta com'è ma esce per sempre dai
- * numeri e dai "primi 100"; si può spegnere. Sotto, l'eliminazione per
+ * numeri; si può spegnere. Sotto, l'eliminazione per
  * sempre con tutto quello che ha creato (§372): si scrive ELIMINA per
  * confermare, il server rifiuta gli account con pagamenti online veri.
  */

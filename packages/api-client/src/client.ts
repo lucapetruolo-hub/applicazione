@@ -130,7 +130,7 @@ import type {
   PendingProfileInvite,
   AdminSubscriptionWithdrawal,
   SubscriptionWithdrawalOption,
-  FounderSpots,
+  LaunchOffer,
   AdminSubscriptionOffer,
   AdminProfessionalWithoutCard,
   AdminSignupFunnel,
@@ -2767,7 +2767,7 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       }),
 
     /** Mesi gratis dell'offerta attiva e posti dell'offerta di lancio (pubblico, §363): etichetta del piano in registrazione. */
-    founderSpots: () => request<FounderSpots>("/subscriptions/founders"),
+    launchOffer: () => request<LaunchOffer>("/subscriptions/founders"),
 
     /** "Torna a Base" da Plus o Pro alla scadenza, con i mesi gratis in attesa (docs/changelog/2026-10-29-offerta-mesi-gratis.md). */
     setSubscriptionReturnToBase: (token: string, on: boolean) =>

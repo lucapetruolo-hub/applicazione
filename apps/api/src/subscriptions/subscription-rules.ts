@@ -72,7 +72,6 @@ export type SubscriptionRow = {
   cancelAtPeriodEnd?: boolean;
   currentPeriodStart?: Date | null;
   currentPeriodEnd?: Date | null;
-  founderNumber?: number | null;
   freeMonthsGranted?: number | null;
   pastDueSince?: Date | null;
 };

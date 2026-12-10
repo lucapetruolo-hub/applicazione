@@ -126,9 +126,9 @@ export const TRIAL_ENDING_NOTICE_DAYS = 3;
  * §363): sul sito "i primi 100 professionisti hanno Base gratis per 3 mesi".
  * Dal 29/10/2026 (docs/changelog/2026-10-29-offerta-mesi-gratis.md) i mesi
  * gratis li decide l'offerta in Admin e valgono per tutti gli iscritti finché
- * è attiva; i posti numerati restano solo per la scritta pubblica.
+ * è attiva. Dal 9/12/2026 niente più posti numerati: "Per chi si iscrive
+ * ora" (docs/changelog/2026-12-10-via-numeri-di-posto.md).
  */
-export const FOUNDER_SPOTS = 100;
 export const FOUNDER_FREE_MONTHS = 3;
 
 /**
@@ -177,7 +177,7 @@ export type AdminProfessionalWithoutCard = {
  * Posti dell'offerta di lancio e mesi gratis dell'offerta attiva (`GET
  * /subscriptions/founders`, pubblico). `offerMonths` null: offerta ferma.
  */
-export type FounderSpots = { total: number; left: number; offerMonths: number | null };
+export type LaunchOffer = { offerMonths: number | null };
 
 /** Avviso quando si usa questa quota del limite mensile. */
 export const USAGE_WARNING_RATIO = 0.8;

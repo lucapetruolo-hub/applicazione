@@ -10,7 +10,7 @@ import {
   normalizeFaqText,
   type FaqAudience,
   type FaqItem,
-  type FounderSpots,
+  type LaunchOffer,
 } from "@professionisti/shared";
 import { useOnlinePayments } from "@/lib/onlinePayments";
 import { useAuth } from "@/lib/AuthContext";
@@ -47,7 +47,7 @@ function matches(item: FaqItem, words: string[]): boolean {
   return words.every((word) => text.includes(` ${word}`));
 }
 
-export default function FaqContent({ founders = null }: { founders?: FounderSpots | null }) {
+export default function FaqContent({ founders = null }: { founders?: LaunchOffer | null }) {
   // Fuori da React Compiler: usa `<style jsx>` (docs/CHANGELOG.md §345).
   "use no memo";
   const onlinePayments = useOnlinePayments();

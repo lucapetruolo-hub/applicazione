@@ -20,7 +20,7 @@ export function useChosenPlanDetail(tier: SubscriptionTier | null): string | nul
     if (tier !== "BASE") return;
     let alive = true;
     apiClient
-      .founderSpots()
+      .launchOffer()
       .then((spots) => {
         if (alive) setOfferMonths(spots.offerMonths);
       })

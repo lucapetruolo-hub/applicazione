@@ -68,8 +68,9 @@ prezzi Stripe nelle variabili `STRIPE_PRICE_<LIVELLO>` e
   non iniziati in attesa (`freeMonthsWaiting`) e **mai persi**: si
   riprendono con "Torna a Base" o scegliendo Base. Mesi a 0,99 € valutati e
   scartati da Luca. **Per ora solo mensile** (l'annuale torna con i dati
-  reali). Sul sito resta la banda "GRATIS PER 3 MESI" dei primi 100
-  (`founderNumber`, `FOUNDER_SPOTS`), mai il conto alla rovescia.
+  reali). Sul sito resta la banda "GRATIS PER N MESI" "Per chi si iscrive
+  ora" finché l'offerta è accesa, mai il conto alla rovescia né i posti
+  numerati (tolti il 10/12/2026, docs/changelog/2026-12-10-via-numeri-di-posto.md).
 - **I mesi gratis valgono come Base** (3 lavori). Sulla pagina prezzi Base
   mostra "€19" barrato e "Gratis per N mesi".
 - **Account in pausa** (`ProfessionalProfile.pausedAt`/`pausedReason`,
