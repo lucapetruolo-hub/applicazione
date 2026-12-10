@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { matchProblem, problemMatchFromDictionary } from "./problemMatch";
+import { matchProblem } from "./problemMatch";
+import { problemMatchFromDictionary } from "./problemLabels";
 import { SERVICE_WORDS, serviceWordsAreSuggested } from "./problemServiceWords";
 
 // docs/changelog/2026-11-06-dizionario-prestazioni.md

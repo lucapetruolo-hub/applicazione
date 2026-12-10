@@ -13,7 +13,6 @@ import {
   isPlausiblePhoneNumber,
   isProfessionalCategorySlug,
   linkSlotUsable,
-  matchProblem,
   computeDirectForwardAt,
   formatClockDeadline,
   OUT_OF_SERVICE_LABELS,
@@ -63,6 +62,7 @@ import { RequestSlotChoice, flattenFullSlots, flattenPickableSlots, pickableSlot
 import { SafetyNotice } from "@/components/ProblemBand";
 import { AddressAutocompleteInput } from "@/components/AddressAutocompleteInput";
 import { useComuni } from "@/lib/comuniLazy";
+import { useProblemMatch } from "@/lib/problemMatchLazy";
 import { PhoneNumberInput } from "@/components/PhoneNumberInput";
 import { ADDRESS_NOT_CHOSEN_MESSAGE, useChosenAddress } from "@/lib/useChosenAddress";
 import { cleanPostalCode, postalCodeCityProblem, usePostalCodeLookup } from "@/lib/usePostalCodeLookup";
@@ -622,7 +622,10 @@ export function GuidedRequestForm({
   // sicurezza; i mestieri suggeriti e l'IA solo nella richiesta generale:
   // con professionisti scelti il mestiere è già il loro
   // (docs/changelog/2026-11-17-avviso-sicurezza-richiesta-diretta.md).
-  const dictionaryMatch = typedDescription.length < 4 ? null : matchProblem(typedDescription);
+  // Dizionario scaricato al primo tocco di un campo, o subito se la descrizione arriva già scritta
+  // (docs/changelog/2026-12-10-dizionario-al-primo-tocco.md).
+  const matchProblem = useProblemMatch(description.trim().length > 0);
+  const dictionaryMatch = typedDescription.length < 4 || !matchProblem ? null : matchProblem(typedDescription);
   const localMatch = suggestionsOn ? dictionaryMatch : null;
   const suggestion: ProblemMatchResult | null = !localMatch
     ? null

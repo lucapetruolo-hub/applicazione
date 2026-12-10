@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { PROFESSIONAL_CATEGORIES, matchProblem, type ProblemExample } from "@professionisti/shared";
+import { PROFESSIONAL_CATEGORIES, type ProblemExample } from "@professionisti/shared";
+import { useProblemMatch, type ProblemMatcher } from "@/lib/problemMatchLazy";
 import type { ProfessionalSuggestion } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { cachedPopularOrder, loadPopularOrder } from "@/lib/categoryOrder";
@@ -83,8 +84,9 @@ function categorySlugFor(query: string): string | undefined {
  * (docs/CHANGELOG.md §392): solo il dizionario, nessuna chiamata al server a
  * ogni tasto. Il nome resta il testo scritto, così sceglierlo non lo cambia.
  */
-function problemSuggestion(query: string): ProfessionalSuggestion | null {
-  if (!looksLikeProblem(query)) return null;
+function problemSuggestion(query: string, matchProblem: ProblemMatcher | null): ProfessionalSuggestion | null {
+  // Il dizionario arriva al primo tocco del campo (`problemMatchLazy.ts`): prima, niente "Ti serve".
+  if (!matchProblem || !looksLikeProblem(query, matchProblem)) return null;
   const match = matchProblem(query);
   const first = match.outOfService ? undefined : match.categories[0];
   const label = first ? PROFESSIONAL_CATEGORIES.find((category) => category.slug === first.slug)?.label : undefined;
@@ -123,6 +125,7 @@ export function useSearchBarHints(initialQuery = "") {
   // Elenco dei comuni scaricato quando si tocca un campo (lib/comuniLazy.ts):
   // fino ad allora il campo "Città" ha solo i suggerimenti del server.
   const comuni = useComuni();
+  const matchProblem = useProblemMatch(initialQuery.trim().length > 0);
   const [query, setQuery] = useState(initialQuery);
   const [order, setOrder] = useState(() => cachedPopularOrder() ?? null);
   const [hints, setHints] = useState<CityHints | null>(null);
@@ -159,12 +162,12 @@ export function useSearchBarHints(initialQuery = "") {
 
   const professionalSuggestions = useMemo<ProfessionalSuggestion[]>(() => {
     const suggestions = buildSearchSuggestions();
-    const problem = problemSuggestion(query);
+    const problem = problemSuggestion(query, matchProblem);
     if (!order) return problem ? [problem, ...suggestions] : suggestions;
     const rank = new Map<string, number>(order.map((slug, index) => [slug, index]));
     const sorted = [...suggestions].sort((a, b) => (rank.get(a.categorySlug) ?? 99) - (rank.get(b.categorySlug) ?? 99));
     return problem ? [problem, ...sorted] : sorted;
-  }, [order, query]);
+  }, [order, query, matchProblem]);
 
   const cityDefaults = useMemo(() => {
     const list = [lastCity, ...(hints?.popular ?? [])].filter((city): city is string => !!city);

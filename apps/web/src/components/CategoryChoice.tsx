@@ -9,6 +9,7 @@ import { CategoryTiles } from "@/components/CategoryTiles";
 import { cachedPopularOrder } from "@/lib/categoryOrder";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { searchCategories } from "@/lib/categorySearch";
+import { useProblemMatch } from "@/lib/problemMatchLazy";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 
 const CATALOG = PROFESSIONAL_CATEGORIES.map((category) => category.slug);
@@ -188,7 +189,9 @@ function CategoryPanel({
     const base = cachedPopularOrder(city?.trim() || undefined) ?? CATALOG;
     return [...new Set([...suggested, ...value, ...base])];
   });
-  const shown = searchCategories(query, order);
+  // Il campo di ricerca del pannello è il primo che si tocca: il dizionario arriva subito.
+  const matchProblem = useProblemMatch(true);
+  const shown = searchCategories(query, order, matchProblem);
   const isFull = value.length >= max;
 
   // Da telefono il pannello si chiude anche trascinandolo in giù dalla

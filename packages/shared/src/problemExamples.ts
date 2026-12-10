@@ -1,5 +1,4 @@
 import { PROFESSIONAL_CATEGORIES, type ProfessionalCategorySlug } from "./categories";
-import { matchProblem } from "./problemMatch";
 
 /**
  * Frasi d'esempio della ricerca per problema in home (richiesta di Luca,
@@ -72,40 +71,35 @@ export type ProblemExamplesResponse = {
   trades: { slug: ProfessionalCategorySlug; name: string }[];
 };
 
-/** Il mestiere di una frase, solo se il dizionario è sicuro. */
-export function describeProblemExample(text: string): ProblemExample {
-  const match = matchProblem(text);
-  const first = match.outOfService || !match.confident ? undefined : match.categories[0];
-  const category = first ? PROFESSIONAL_CATEGORIES.find((item) => item.slug === first.slug) : undefined;
-  return { text, categorySlug: category?.slug ?? null, categoryLabel: category?.label ?? null };
-}
-
 /**
- * Frasi ordinate per mestiere più cercato (a parità, l'ordine dell'elenco) e
- * i primi tre mestieri. `order` vuoto: l'ordine dei volumi di Google.
+ * `orderProblemExamples(DEFAULT_PROBLEM_EXAMPLES, [])` già calcolato, per la
+ * home quando l'API non risponde: così la home non scarica il dizionario dei
+ * problemi solo per questo (docs/changelog/2026-12-10-dizionario-al-primo-tocco.md).
+ * Un test controlla che resti uguale al calcolo.
  */
-export function orderProblemExamples(texts: readonly string[], order: readonly ProfessionalCategorySlug[]): ProblemExamplesResponse {
-  // Le ricerche vere prima; i mestieri mai cercati seguono l'ordine di Google.
-  const ranking = [...new Set([...order, ...GOOGLE_VOLUME_ORDER])];
-  const rank = new Map<string, number>(ranking.map((slug, index) => [slug, index]));
-  const described = texts.map(describeProblemExample).filter((example) => example.categorySlug);
-  // Una frase per mestiere prima, poi le altre: così i primi posti coprono mestieri diversi.
-  const seen = new Set<string>();
-  const firsts: ProblemExample[] = [];
-  const rest: ProblemExample[] = [];
-  for (const example of described) {
-    if (example.categorySlug && !seen.has(example.categorySlug)) {
-      seen.add(example.categorySlug);
-      firsts.push(example);
-    } else {
-      rest.push(example);
-    }
-  }
-  const byRank = (a: ProblemExample, b: ProblemExample) => (rank.get(a.categorySlug ?? "") ?? 99) - (rank.get(b.categorySlug ?? "") ?? 99);
-  const examples = [...firsts.sort(byRank), ...rest.sort(byRank)];
-  const trades = ranking.slice(0, 3).map((slug) => ({ slug, name: tradeExampleName(slug) }));
-  return { examples, trades };
-}
+export const DEFAULT_PROBLEM_EXAMPLES_RESPONSE: ProblemExamplesResponse = {
+  examples: [
+    { text: "Scarico intasato", categorySlug: "idraulico", categoryLabel: "Idraulico" },
+    { text: "Salta la corrente", categorySlug: "elettricista", categoryLabel: "Elettricista" },
+    { text: "Pulizie dopo i lavori", categorySlug: "pulizie", categoryLabel: "Pulizie" },
+    { text: "Armadio in legno su misura", categorySlug: "falegname", categoryLabel: "Falegname" },
+    { text: "Caldaia in blocco", categorySlug: "climatizzazione", categoryLabel: "Climatizzazione e caldaie" },
+    { text: "Serratura bloccata", categorySlug: "fabbro", categoryLabel: "Fabbro" },
+    { text: "Imbiancare una stanza", categorySlug: "imbianchino", categoryLabel: "Imbianchino" },
+    { text: "Trasloco di un bilocale", categorySlug: "traslochi", categoryLabel: "Traslochi" },
+    { text: "Prato da tagliare", categorySlug: "giardiniere", categoryLabel: "Giardiniere" },
+    { text: "Crepe nel muro", categorySlug: "muratore", categoryLabel: "Muratore e ristrutturazioni" },
+    { text: "Il rubinetto perde", categorySlug: "idraulico", categoryLabel: "Idraulico" },
+    { text: "Impianto elettrico da rifare", categorySlug: "elettricista", categoryLabel: "Elettricista" },
+    { text: "Pulizia di casa a fondo", categorySlug: "pulizie", categoryLabel: "Pulizie" },
+    { text: "Condizionatore che non raffredda", categorySlug: "climatizzazione", categoryLabel: "Climatizzazione e caldaie" },
+  ],
+  trades: [
+    { slug: "idraulico", name: "Idraulico" },
+    { slug: "elettricista", name: "Elettricista" },
+    { slug: "pulizie", name: "Pulizie" },
+  ],
+};
 
 /** Le 5 frasi sotto il riquadro (scelta di Luca): le più utili, sempre le stesse finché non cambia l'ordine. */
 export const VISIBLE_PROBLEM_EXAMPLES = 5;

@@ -2,7 +2,7 @@ import { z } from "zod";
 import "./zod";
 import { PROBLEM_DESCRIPTION_MAX } from "./limits";
 import { PROBLEM_EXAMPLE_MAX } from "./problemExamples";
-import { PROBLEM_REPORT_REASONS } from "./problemMatch";
+import { PROBLEM_REPORT_REASONS } from "./problemLabels";
 
 /** Corpi delle rotte "dal problema ai mestieri" (docs/CHANGELOG.md §392). */
 

@@ -1,5 +1,5 @@
 import { PROFESSIONAL_CATEGORIES, type ProfessionalCategorySlug } from "./categories";
-import { OUT_OF_SERVICE_LABELS, type ProblemOutOfService } from "./problemMatch";
+import { OUT_OF_SERVICE_LABELS, type ProblemOutOfService } from "./problemLabels";
 import type { RequestTiming } from "./requestTiming";
 
 /**

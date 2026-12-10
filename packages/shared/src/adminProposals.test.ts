@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PROFESSIONAL_CATEGORIES } from "./categories";
-import { describeProblemExample, SUGGESTED_PROBLEM_EXAMPLES } from "./problemExamples";
+import { SUGGESTED_PROBLEM_EXAMPLES } from "./problemExamples";
+import { describeProblemExample } from "./problemExamplesMatch";
 import { nearlySameServiceName } from "./serviceNames";
 import { ADMIN_PROPOSAL_KINDS, ADMIN_PROPOSAL_KINDS_INFO } from "./adminProposals";
 

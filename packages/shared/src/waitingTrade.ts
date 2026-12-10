@@ -3,7 +3,7 @@ import {
   OUT_OF_SERVICE_KEYWORDS,
   OUT_OF_SERVICE_LABELS,
   type ProblemOutOfService,
-} from "./problemMatch";
+} from "./problemLabels";
 import type { ProfessionalCategorySlug } from "./categories";
 import type { BoardUseAction } from "./siteStats";
 

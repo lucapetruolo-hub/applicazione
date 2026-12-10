@@ -3,7 +3,8 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { BRAND, emailPasswordSchema, safeInternalPath } from "@professionisti/shared";
+import { BRAND, safeInternalPath } from "@professionisti/shared";
+import { loadAuthSchemas, usePreloadAuthSchemas } from "@/lib/authSchemasLazy";
 import { Button, Text, YStack, brand } from "@professionisti/ui";
 import { isNetworkError, retryOnNetworkError } from "@professionisti/api-client";
 import { FormErrorNotice } from "@/components/FormErrorNotice";
@@ -27,6 +28,7 @@ export default function AccediPage() {
 }
 
 function AccediForm() {
+  usePreloadAuthSchemas();
   const router = useRouter();
   const searchParams = useSearchParams();
   // Un redirect esplicito in URL (es. "Accedi come professionista" da
@@ -62,8 +64,9 @@ function AccediForm() {
     setError(null);
     setErrorField(null);
     setNetworkFailed(false);
-    const result = emailPasswordSchema.safeParse({ email: email.trim(), password });
-    if (!result.success) {
+    const schemas = await loadAuthSchemas();
+    const result = schemas?.emailPasswordSchema.safeParse({ email: email.trim(), password });
+    if (result && !result.success) {
       const issue = result.error.issues[0];
       setError(issue?.message ?? "Dati non validi.");
       const field = issue?.path[0] === "password" ? "password" : issue?.path[0] === "email" ? "email" : null;
@@ -75,7 +78,7 @@ function AccediForm() {
     setIsSubmitting(true);
     try {
       // Rete caduta o sito che si aggiorna: si riprova da soli una volta dopo 2 secondi.
-      const { token } = await retryOnNetworkError(() => apiClient.login(result.data.email, result.data.password));
+      const { token } = await retryOnNetworkError(() => apiClient.login(result?.data.email ?? email.trim(), result?.data.password ?? password));
       const currentUser = await login(token);
       startLeaving();
       router.push(destinationAfterLogin(currentUser?.isProfessional));

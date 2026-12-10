@@ -1,4 +1,5 @@
-import { PROFESSIONAL_CATEGORIES, matchProblem, normalizeProblemText, subTagLabel, type ProfessionalCategorySlug } from "@professionisti/shared";
+import { PROFESSIONAL_CATEGORIES, normalizeProblemText, subTagLabel, type ProfessionalCategorySlug } from "@professionisti/shared";
+import type { ProblemMatcher } from "@/lib/problemMatchLazy";
 
 /**
  * Ricerca del pannello "Cambia" della richiesta di preventivo
@@ -8,7 +9,7 @@ import { PROFESSIONAL_CATEGORIES, matchProblem, normalizeProblemText, subTagLabe
  * `matchProblem`), così chi non sa il nome del mestiere lo trova lo stesso.
  * Restituisce gli slug nell'ordine dato, solo quelli che corrispondono.
  */
-export function searchCategories(query: string, order: readonly ProfessionalCategorySlug[]): ProfessionalCategorySlug[] {
+export function searchCategories(query: string, order: readonly ProfessionalCategorySlug[], matchProblem: ProblemMatcher | null): ProfessionalCategorySlug[] {
   const text = normalizeProblemText(query).trim();
   if (!text) return [...order];
   const found = new Set<ProfessionalCategorySlug>();
@@ -17,7 +18,8 @@ export function searchCategories(query: string, order: readonly ProfessionalCate
     if (names.some((name) => name.includes(text))) found.add(category.slug);
   }
   // Le parole del problema solo da 3 lettere in su: "ca" troverebbe mezzo dizionario.
-  if (text.length >= 3) {
+  // Senza dizionario (non ancora arrivato) si cerca solo per nome.
+  if (text.length >= 3 && matchProblem) {
     for (const { slug } of matchProblem(query).categories) found.add(slug);
   }
   return order.filter((slug) => found.has(slug));

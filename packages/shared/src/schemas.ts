@@ -9,9 +9,17 @@ import { FGAS_NUMBER_MAX_LENGTH, INSTALLER_QUALIFICATION_LETTERS } from "./insta
 import { isPlausiblePhoneNumber, normalizePhoneNumber } from "./phoneCountries";
 import { quotePaymentOfferSchema } from "./onlinePaymentsSchemas";
 import { accountMeasures, contentReportReason, contentReportReasonCodes, moderationGroundCodes } from "./moderation";
-import { newPasswordSchema } from "./password";
+import { newPasswordSchema } from "./passwordSchema";
 import { REQUEST_TIMINGS } from "./requestTiming";
-import { MAX_CHOSEN_PROFESSIONALS, MAX_PROFESSIONAL_CATEGORIES, MAX_REQUEST_CATEGORIES } from "./limits";
+import {
+  capitalizeItemName,
+  MAX_CHOSEN_PROFESSIONALS,
+  MAX_ENGAGEMENT_RADIUS_KM,
+  MAX_PROFESSIONAL_CATEGORIES,
+  MAX_REQUEST_CATEGORIES,
+  MAX_URGENT_ENGAGEMENT_RADIUS_KM,
+  NO_CATEGORY_MESSAGE,
+} from "./limits";
 import { RECURRING_FREQUENCIES } from "./recurringJobs";
 import { SERVICE_PRICE_UNITS } from "./professionals";
 import { REBOOK_REMINDER_OPTIONS, type RebookReminderKey } from "./rebookReminder";
@@ -47,7 +55,6 @@ export const accountEmailSchema = z.string().trim().toLowerCase().email("Email n
 export const professionalCategorySlugSchema = z.enum(categorySlugs);
 
 const tooManyCategoriesMessage = `Puoi scegliere al massimo ${MAX_PROFESSIONAL_CATEGORIES} categorie.`;
-export const NO_CATEGORY_MESSAGE = "Scegli almeno una categoria.";
 export const NO_ENTITY_TYPE_MESSAGE = "Scegli se lavori come privato, con Partita IVA o come azienda.";
 export const professionalCategorySlugsSchema = z
   .array(professionalCategorySlugSchema)
@@ -345,13 +352,6 @@ export type PasswordResetCodeInput = z.infer<typeof passwordResetCodeSchema>;
 const tooManyRequestCategoriesMessage = `Puoi scegliere al massimo ${MAX_REQUEST_CATEGORIES} categorie.`;
 
 /** Richiesta guidata cliente: foto + poche domande → categoria/prezzo stimato (CLAUDE.md §8). */
-/**
- * Codice del rifiuto "hai già mandato questa richiesta pochi minuti fa": il
- * sito lo riconosce dopo una rete caduta, quando il primo invio era arrivato
- * (docs/changelog/2026-11-19-errore-di-rete-in-italiano.md).
- */
-export const DUPLICATE_REQUEST_CODE = "DUPLICATE_REQUEST";
-
 export const guidedRequestSchema = z
   .object({
     categorySlug: professionalCategorySlugSchema,
@@ -603,16 +603,6 @@ export const timelineUpdateSchema = z
   });
 export type TimelineUpdateInput = z.infer<typeof timelineUpdateSchema>;
 
-/**
- * Prima lettera maiuscola nel nome di una voce ("manodopera" → "Manodopera"),
- * il resto come l'ha scritto il professionista (richiesta di Luca,
- * docs/changelog/2026-11-13-annullare-data-passata.md).
- */
-export function capitalizeItemName(name: string): string {
-  const trimmed = name.trim();
-  return trimmed.charAt(0).toLocaleUpperCase("it-IT") + trimmed.slice(1);
-}
-
 /** Preventivo strutturato in-app (CLAUDE.md §8): niente scambio libero di contatti. */
 /** Voce di un preventivo (es. "Manodopera", "Materiali"): nome + range di prezzo, stesso pattern di professionalServiceSchema. */
 export const quoteItemSchema = z
@@ -820,8 +810,6 @@ export const jobStageAnswerSchema = z
   .object({ accept: z.boolean(), note: z.string().trim().max(300).optional() })
   .refine((v) => v.accept || (v.note ?? "").length >= 3, { message: "Scrivi in una riga cosa manca.", path: ["note"] });
 export type JobStageAnswerInput = z.infer<typeof jobStageAnswerSchema>;
-/** Voci in attesa del cliente alla volta: oltre, si parla in chat. */
-export const MAX_PENDING_EXTRA_ITEMS = 5;
 
 /**
  * Il cliente conferma dal proprio lato che il lavoro è davvero terminato
@@ -956,8 +944,6 @@ export type ExternalJobStatusInput = z.infer<typeof externalJobStatusSchema>;
  * dell'utente, il valore iniziale resta 25), 1-25 km per le urgenti — mai
  * un raggio a 0 (nessuna copertura).
  */
-export const MAX_ENGAGEMENT_RADIUS_KM = 35;
-export const MAX_URGENT_ENGAGEMENT_RADIUS_KM = 25;
 
 export const updateEngagementRadiusSchema = z.object({
   engagementRadiusKm: z
@@ -1102,8 +1088,6 @@ export const professionalProfileSelfSchema = professionalProfileSchema
  * salvataggio successivo. Stesso schema di FISCAL_DECLARATION_VERSION.
  */
 export const PROFILE_DECLARATION_VERSION = "2026-09-28";
-export const PROFILE_DECLARATION_TEXT =
-  "Dichiaro che i dati del mio profilo (qualifiche, certificazioni, assicurazione RC, prezzi) sono veri e aggiornati e che ho i requisiti di legge per i lavori che offro. Sono l'unico responsabile dei lavori che svolgo e mi impegno ad aggiornare i dati. Contenuti falsi possono essere rimossi e il profilo sospeso, come previsto dai Termini di servizio.";
 export type ProfessionalProfileSelfInput = z.infer<typeof professionalProfileSelfSchema>;
 
 /**
