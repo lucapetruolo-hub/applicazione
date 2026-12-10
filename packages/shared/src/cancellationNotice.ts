@@ -216,12 +216,15 @@ export function cancellationTerms(input: CancellationTermsInput): CancellationTe
       // L'acconto torna sempre: il preavviso è una richiesta del professionista,
       // non una condizione sui soldi (decisione di Luca del 09/12/2026,
       // docs/changelog/2026-12-09-pdf-accessibili.md). Prima "Avvisa almeno 48
-      // ore prima" + "anche se avvisi più tardi" sembravano dirsi il contrario.
+      // ore prima" + "anche se avvisi più tardi" sembravano dirsi il contrario;
+      // senza nessuna frase però nessuno capiva se 10 ore bastavano: torna
+      // "anche se avvisi con meno di 48 ore" (prova del 10/12/2026,
+      // docs/changelog/2026-12-10-frasi-piu-chiare.md).
       notice: {
         ...noticeLine,
         text: stage === "offer" ? `Il professionista ti chiede di avvisarlo almeno ${notice} prima.` : `Se devi annullare, il professionista ti chiede di avvisarlo almeno ${notice} prima.`,
       },
-      money: { text: `${input.onlineIsOption ? "Pagando online, se" : "Se"} annulli prima dell'appuntamento ${what} ti torna sulla carta.`, tone: "muted" },
+      money: { text: `${input.onlineIsOption ? "Pagando online, se" : "Se"} annulli prima dell'appuntamento ${what} ti torna sulla carta, anche se avvisi con meno di ${notice}.`, tone: "muted" },
     };
   }
   return { notice: noticeLine, money: null };
