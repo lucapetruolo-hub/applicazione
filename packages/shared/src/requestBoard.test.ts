@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardUncoveredAd, boardUncoveredInviteHref } from "./requestBoard";
+import { boardUncoveredAd } from "./requestBoard";
+import { boardUncoveredInviteHref } from "./requestBoardPlaces";
 import { BOARD_FROM_VALUES, BOARD_USE_ACTIONS, BOARD_USE_LABEL } from "./siteStats";
 
 // Migliorie di Lavori cercati (docs/changelog/2026-11-20-migliorie-lavori-cercati.md).

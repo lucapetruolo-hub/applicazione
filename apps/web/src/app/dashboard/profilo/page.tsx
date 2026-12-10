@@ -24,9 +24,7 @@ import {
   subTagLabel,
   validSubTags,
   type StandardServicesByCategory,
-  allItalianCityNames,
   PROFILE_DECLARATION_TEXT,
-  findComuneByName,
   looksLikeCompanyName,
   type MyProfessionalProfile,
   type MyProfilePreview,
@@ -59,6 +57,7 @@ import { ButtonWaitBar } from "@/components/WaitBar";
 import { ServicesEditor, type EditableService } from "./_components/ServicesEditor";
 import { WaitingRequestsNearby } from "@/components/WaitingRequestsNearby";
 import { moveItem, usePhotoReorder } from "@/lib/usePhotoReorder";
+import { useComuni } from "@/lib/comuniLazy";
 
 const MAX_PORTFOLIO_PHOTOS = 10;
 
@@ -124,6 +123,8 @@ const PROFILE_FIELD_ID = {
 } as const;
 
 /** Prezzo nel campo di testo: "60" per 60,00 € e "12,50" solo con i centesimi (§349), mai "60.00". */
+const NO_CITIES: string[] = [];
+
 function eurInputValue(cents: number): string {
   return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2).replace(".", ",");
 }
@@ -287,6 +288,8 @@ const BIO_EXAMPLE =
   "Lavoro in questo settore da oltre 10 anni, con esperienza in manutenzione, riparazione e lavori su misura. Offro un preventivo gratuito dopo un sopralluogo rapido e garantisco una risposta entro 24 ore. Uso solo materiali di qualità e rilascio garanzia scritta su ogni lavoro.";
 
 export default function DashboardProfiloPage() {
+  // Elenco dei comuni scaricato dopo la pagina (docs/changelog/2026-12-10-comuni-dopo-la-pagina.md).
+  const comuni = useComuni(true);
   const router = useRouter();
   const { user, token, isLoading, refreshUser } = useAuth();
 
@@ -1350,7 +1353,7 @@ export default function DashboardProfiloPage() {
             >
               <Autocomplete
                 id={PROFILE_FIELD_ID.citta}
-                items={allItalianCityNames()}
+                items={comuni?.allItalianCityNames() ?? NO_CITIES}
                 getKey={(item) => item}
                 getLabel={(item) => item}
                 onSelect={setCity}
@@ -1380,22 +1383,22 @@ export default function DashboardProfiloPage() {
                 // diversa: non la si cambia da sola (decide dove compari nella
                 // ricerca), una riga propone di usarla
                 // (docs/changelog/2026-12-01-suggerimenti-indirizzo-comune.md).
-                const comune = findComuneByName(selected.locality ?? "");
+                const comune = comuni?.findComuneByName(selected.locality ?? "");
                 if (!comune) return setAddressComune(null);
                 if (!city.trim()) setCity(comune.name);
-                setAddressComune(city.trim() && findComuneByName(city)?.name !== comune.name ? comune.name : null);
+                setAddressComune(city.trim() && comuni?.findComuneByName(city)?.name !== comune.name ? comune.name : null);
               }}
               placeholder="Es. Via Roma 5, Bari"
               style={inputStyle}
               biasTowards={(() => {
-                const comune = findComuneByName(city);
+                const comune = comuni?.findComuneByName(city);
                 return comune ? { latitude: comune.lat, longitude: comune.lon } : null;
               })()}
             />
-            {addressComune && findComuneByName(city)?.name !== addressComune ? (
+            {addressComune && comuni?.findComuneByName(city)?.name !== addressComune ? (
               <XStack role="status" alignItems="center" gap="3" flexWrap="wrap" padding="3" borderRadius={10} backgroundColor={brand.gesso}>
                 <Text fontSize={14} color={brand.grafite} flex={1} minWidth={200}>
-                  {`L'indirizzo è a ${addressComune}, la città del profilo è ${findComuneByName(city)?.name ?? city.trim()}.`}
+                  {`L'indirizzo è a ${addressComune}, la città del profilo è ${comuni?.findComuneByName(city)?.name ?? city.trim()}.`}
                 </Text>
                 <Button
                   variant="secondary"

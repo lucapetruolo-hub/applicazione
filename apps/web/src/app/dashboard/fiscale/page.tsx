@@ -7,9 +7,7 @@ import { Button, Field, Icon, Surface, Text, XStack, YStack, brand, Badge, radiu
 import type { ProfessionalFiscalProfile, FiscalVerificationStatus } from "@professionisti/api-client";
 import {
   birthDateFromCodiceFiscale,
-  birthPlaceFromCodiceFiscale,
   checkFiscalId,
-  findComuneByName,
   invoiceRecipientText,
   isValidCodiceFiscale,
   normalizePartitaIva,
@@ -36,6 +34,8 @@ import { FiscalWhyModal } from "@/components/verification/FiscalWhyModal";
 import { ItalianDateInput } from "@/components/ItalianDateInput";
 import { PageLoading } from "@/components/PageLoading";
 import { ButtonWaitBar } from "@/components/WaitBar";
+import { useComuni } from "@/lib/comuniLazy";
+import { useBirthPlaceLookup } from "@/lib/birthPlaceLazy";
 
 const isPersonType = (type: string) => type === "PRIVATE_INDIVIDUAL" || type === "SOLE_PROPRIETOR";
 
@@ -212,6 +212,9 @@ export default function DashboardFiscalePage() {
 }
 
 function DashboardFiscaleContent() {
+  // Elenco dei comuni e codici catastali scaricati dopo la pagina (docs/changelog/2026-12-10-comuni-dopo-la-pagina.md).
+  const comuni = useComuni(true);
+  const birthPlace = useBirthPlaceLookup();
   const { user, token, isLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -598,7 +601,7 @@ function DashboardFiscaleContent() {
   const cfValue = (fields.fiscalCodiceFiscale ?? "").trim().toUpperCase();
   const cfBirthDate = isValidCodiceFiscale(cfValue) ? birthDateFromCodiceFiscale(cfValue) : null;
   const askBirthDate = abroad && !cfBirthDate;
-  const cfBirthPlace = cfBirthDate ? birthPlaceFromCodiceFiscale(cfValue) : null;
+  const cfBirthPlace = cfBirthDate && birthPlace ? birthPlace(cfValue) : null;
   // Controlli in tempo reale, gli stessi che rifà il server al salvataggio
   // (docs/CHANGELOG.md §253): forma, e coerenza del codice fiscale con nome,
   // cognome e data di nascita.
@@ -1021,7 +1024,7 @@ function DashboardFiscaleContent() {
                           value={fields.registeredStreet ?? ""}
                           onChange={(v) => setField("registeredStreet", v)}
                           onSelect={(selected) => {
-                            const comune = selected.locality ? findComuneByName(selected.locality) : undefined;
+                            const comune = selected.locality ? comuni?.findComuneByName(selected.locality) : undefined;
                             setFields((prev) => ({
                               ...prev,
                               registeredStreet: selected.street ?? selected.address,
@@ -1033,7 +1036,7 @@ function DashboardFiscaleContent() {
                           }}
                           ariaLabel={entityType === "BUSINESS" ? "Indirizzo della sede legale" : "Indirizzo di residenza"}
                           biasTowards={(() => {
-                            const comune = findComuneByName(fields.registeredCity || profileCity || "");
+                            const comune = comuni?.findComuneByName(fields.registeredCity || profileCity || "");
                             return comune ? { latitude: comune.lat, longitude: comune.lon } : null;
                           })()}
                           placeholder="Inizia a scrivere"
@@ -1057,7 +1060,7 @@ function DashboardFiscaleContent() {
                       value={fields.registeredCity ?? ""}
                       onChangeText={(v) => {
                         // La provincia si ricava dal comune (elenco ISTAT), si può comunque correggere.
-                        const comune = abroad ? undefined : findComuneByName(v);
+                        const comune = abroad ? undefined : comuni?.findComuneByName(v);
                         setFields((prev) => ({ ...prev, registeredCity: v, ...(comune ? { registeredProvince: comune.province } : {}) }));
                       }}
                     />
