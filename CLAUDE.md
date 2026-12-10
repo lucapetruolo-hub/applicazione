@@ -91,7 +91,7 @@ prima discuterne e aggiornare questo file (e `docs/architettura/stack.md`).
   `26.x`; controllo giornaliero `.github/workflows/node.yml`. Il passaggio a una
   nuova versione principale si fa in un thread dedicato.
 - **Dipendenze**: Dependabot una PR al mese con gli aggiornamenti piccoli;
-  quelli grandi, React, React Native ed Expo si aggiornano a mano in un thread
+  quelli grandi, React, React Native, Expo e Tamagui (fissato con una patch) si aggiornano a mano in un thread
   dedicato con il confronto delle pagine (`.github/workflows/aggiornamenti.yml`).
 - Deploy su Render/Vercel, variabili d'ambiente, limiti del free tier e "il
   sito non si aggiorna" (build Vercel saltate di proposito o non innescate):

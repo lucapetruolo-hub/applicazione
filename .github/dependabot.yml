@@ -41,6 +41,13 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "babel-preset-expo"
         update-types: ["version-update:semver-major"]
+      # Tamagui è fissato a una versione esatta con una nostra correzione in
+      # patches/ (docs/changelog/2026-11-02-tamagui-3.md): ogni versione nuova
+      # vuole la correzione riportata a mano e il confronto delle pagine, quindi
+      # si aggiorna in un thread dedicato (sì di Luca del 10/12/2026,
+      # docs/changelog/2026-12-10-aggiornamenti-piccoli-icone.md).
+      - dependency-name: "tamagui"
+      - dependency-name: "@tamagui/*"
 
   - package-ecosystem: github-actions
     directory: "/"
