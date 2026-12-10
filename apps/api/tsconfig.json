@@ -1,5 +1,9 @@
 {
-  "extends": "@professionisti/config/tsconfig.node.json",
+  // Percorso relativo e non "@professionisti/config/...": Vite 8 (vitest)
+  // legge il tsconfig con oxc, che segue il collegamento di pnpm in
+  // node_modules e poi non trova "../../tsconfig.base.json"
+  // (docs/changelog/2026-12-10-vite-8.md). Il file è lo stesso.
+  "extends": "../../packages/config/tsconfig.node.json",
   "compilerOptions": {
     // NestJS 12 è pubblicato solo come ESM: "Node20" permette a TypeScript di
     // compilare i nostri file CommonJS che lo caricano con require(), come fa
