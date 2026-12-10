@@ -724,5 +724,12 @@ export function boardUncoveredAdvice(rows: { tradeLabel: string; provinceName: s
 /** "Tocca a te" del cliente: per tipo di voce quante mostrate, toccate e fatte (solo i tipi visti). */
 export function clientToDoUseRows(days: { kind: string; event: string; _sum: { count: number | null } }[]): AdminSiteStats["clientToDoUse"] {
   const count = (kind: ClientToDoKind, event: ClientToDoEvent) => days.find((d) => d.kind === kind && d.event === event)?._sum.count ?? 0;
-  return CLIENT_TODO_KINDS.map((kind) => ({ kind, shown: count(kind, "MOSTRATA"), tapped: count(kind, "TOCCATA"), done: count(kind, "FATTA") })).filter((row) => row.shown + row.tapped + row.done > 0);
+  return CLIENT_TODO_KINDS.map((kind) => ({
+    kind,
+    shown: count(kind, "MOSTRATA"),
+    tapped: count(kind, "TOCCATA"),
+    done: count(kind, "FATTA"),
+    fromEmail: count(kind, "EMAIL"),
+    fromEmailProblem: count(kind, "EMAIL_PROBLEMA"),
+  })).filter((row) => row.shown + row.tapped + row.done + row.fromEmail + row.fromEmailProblem > 0);
 }

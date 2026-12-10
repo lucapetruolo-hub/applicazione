@@ -1,5 +1,6 @@
 "use client";
 
+import { TimelineModal } from "./lazyParts";
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -46,7 +47,6 @@ import { ClientEmailVerificationCard } from "@/components/ClientEmailVerificatio
 import { CardButton } from "@/components/CardButton";
 import { ContactButton } from "@/components/ContactButton";
 import { ScheduleChangeBox } from "@/components/ScheduleChangeBox";
-import { TimelineModal } from "@/components/TimelineModal";
 import { useDismissableUnreadCount } from "@/lib/useDismissableUnreadCount";
 import { textareaStyle } from "./clientRequestHelpers";
 import { QuoteDateChooser } from "./QuoteDateChooser";

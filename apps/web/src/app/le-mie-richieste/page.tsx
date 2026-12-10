@@ -2,7 +2,7 @@
 
 import { ModalDialog } from "@/components/ModalDialog";
 import { Suspense, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { clientToDos, jobByRequest, nextClientAppointment, type ClientChatToDo, type ClientToDo, type ClientInvoiceRequestInput, type SeenCancellationTerms, type JobPaymentChoice, type SameTimeBookingCandidate } from "@professionisti/shared";
+import { CLIENT_TODO_FROM_PARAM, CLIENT_TODO_KIND_PARAM, clientToDoEmailTap, clientToDos, jobByRequest, nextClientAppointment, type ClientChatToDo, type ClientToDo, type ClientInvoiceRequestInput, type SeenCancellationTerms, type JobPaymentChoice, type SameTimeBookingCandidate, type GuidedRequestStatusSummary } from "@professionisti/shared";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { ClientBooking, ClientGuidedRequest } from "@professionisti/api-client";
@@ -21,7 +21,7 @@ import { ArchivedCountRow, ArchivedNotice, RestoreAllArchivedBar, RestoredNotice
 import { highlightDeepLinkTarget } from "@/lib/deepLinkHighlight";
 import { classifyClientRequestStage, type RequestStage } from "@/lib/requestStage";
 import { RequestDeletedNotice } from "./_components/RequestDeletedNotice";
-import { GuidedRequestCard } from "./_components/GuidedRequestCard";
+import { StableGuidedRequestCard } from "./_components/StableGuidedRequestCard";
 import { ClientRequestList } from "./_components/ClientRequestList";
 import { ViewSwitch, type RequestsView } from "@/app/dashboard/richieste/_components/RequestOverview";
 import { clientRequestSearchText, filterInputStyle, filterLabelStyle, requestJobAddress } from "./_components/clientRequestHelpers";
@@ -31,6 +31,7 @@ import { PageLoading } from "@/components/PageLoading";
 import { useLeaveEmptyArchive } from "@/lib/useLeaveEmptyArchive";
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { setClientToDoCount } from "@/lib/clientToDoCount";
+import { countClientToDo } from "@/lib/siteCounts";
 import { subscribeRealtimeEvents } from "@/lib/realtimeBus";
 import { ClientToDoBox, ClientToDoBoxSkeleton } from "./_components/ClientToDoBox";
 
@@ -118,6 +119,7 @@ function LeMieRichiesteContent() {
   const { user, token, isLoading, markNotificationsRead } = useAuth();
   const searchParams = useSearchParams();
   const [requests, setRequests] = useState<ClientGuidedRequest[] | null>(null);
+  const [statuses, setStatuses] = useState<Record<string, GuidedRequestStatusSummary>>({});
   const [bookings, setBookings] = useState<ClientBooking[] | null>(null);
   // Chat in cui il professionista aspetta una risposta, per "Tocca a te"
   // (docs/changelog/2026-12-01-tocca-a-te-cliente.md): se non arrivano, nessuna riga.
@@ -174,6 +176,22 @@ function LeMieRichiesteContent() {
   // filtro — vedi lo stesso identico commento nel file gemello lato
   // professionista.
   const consumedRequestOpenRef = useRef<string | null>(null);
+
+  // Arrivo dal pulsante di un'email di promemoria: si conta il tocco (solo il tipo di voce,
+  // mai chi) e si tolgono i due parametri, così ricaricando non si conta di nuovo
+  // (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
+  const emailTapCountedRef = useRef(false);
+  useEffect(() => {
+    if (emailTapCountedRef.current) return;
+    const tap = clientToDoEmailTap(searchParams);
+    if (!tap) return;
+    emailTapCountedRef.current = true;
+    countClientToDo(tap.kind, tap.event);
+    const url = new URL(window.location.href);
+    url.searchParams.delete(CLIENT_TODO_FROM_PARAM);
+    url.searchParams.delete(CLIENT_TODO_KIND_PARAM);
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, [searchParams]);
   const [pendingChatOpen, setPendingChatOpen] = useState<{ requestId: string; professionalProfileId: string } | null>(null);
   // "Modifica richiesta" dall'email di conferma (`&modifica=1`, docs/CHANGELOG.md §355).
   const [pendingEditId, setPendingEditId] = useState<string | null>(null);
@@ -208,8 +226,16 @@ function LeMieRichiesteContent() {
     if (!token) return;
     // Richieste e lavori arrivano insieme in un solo ridisegno: una lista
     // mostrata prima dell'altra spostava le schede già sullo schermo (CLS).
-    void Promise.allSettled([apiClient.myGuidedRequests(token), apiClient.myClientBookings(token), apiClient.myChatsAwaitingMyReply(token)]).then(([loadedRequests, loadedBookings, loadedChats]) =>
+    // Lo stato di ogni scheda arriva nello stesso giro, con una sola chiamata
+    // (docs/changelog/2026-12-09-le-mie-richieste-leggera.md).
+    void Promise.allSettled([
+      apiClient.myGuidedRequests(token),
+      apiClient.myClientBookings(token),
+      apiClient.myChatsAwaitingMyReply(token),
+      apiClient.myGuidedRequestStatuses(token),
+    ]).then(([loadedRequests, loadedBookings, loadedChats, loadedStatuses]) =>
       startTransition(() => {
+        if (loadedStatuses.status === "fulfilled") setStatuses(loadedStatuses.value);
         if (loadedRequests.status === "fulfilled") setRequests(loadedRequests.value);
         else setError(loadedRequests.reason instanceof Error ? loadedRequests.reason.message : "Errore nel caricamento delle richieste.");
         // In errore restano le prenotazioni già caricate (il prossimo giro le
@@ -596,8 +622,10 @@ function LeMieRichiesteContent() {
   /** La scheda di sempre, in Schede e sotto la riga dell'Elenco. */
   function renderCard(request: ClientGuidedRequest) {
     return (
-      <GuidedRequestCard
+      <StableGuidedRequestCard
+        clock={now.getTime()}
         request={request}
+        statusSummary={statuses[request.id] ?? null}
         booking={bookingByRequestId.get(request.id) ?? null}
         recurringVisits={(() => {
           const seriesId = bookingByRequestId.get(request.id)?.recurring?.seriesId;

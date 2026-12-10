@@ -556,10 +556,13 @@ function tierPerks(tier: (typeof SUBSCRIPTION_TIERS)[number]): string[] {
 
 /**
  * Banda verde dell'offerta di lancio (§363, anteprima approvata da Luca):
- * "GRATIS PER 3 MESI" ben in vista con il numero dei posti, 100, mai il
- * conto alla rovescia (decisione dell'utente).
+ * "GRATIS PER 3 MESI" ben in vista, mai il conto alla rovescia. Niente più
+ * "per i primi 100" né il riquadro "100 posti": i mesi gratis valgono per
+ * tutti e un'offerta detta limitata quando non lo è è una pratica sempre
+ * vietata (Codice del consumo, art. 23 lett. g; decisione di Luca del
+ * 9/12/2026, docs/changelog/2026-12-09-offerta-per-chi-si-iscrive-ora.md).
  */
-function FounderBand({ spots, months }: { spots: FounderSpots; months: number }) {
+function FounderBand({ months }: { months: number }) {
   return (
     <XStack
       width="100%"
@@ -576,17 +579,8 @@ function FounderBand({ spots, months }: { spots: FounderSpots; months: number })
           {months === 1 ? "GRATIS PER 1 MESE" : `GRATIS PER ${months} MESI`}
         </Text>
         <Text color="white" fontSize={15} lineHeight="21px">
-          Per i primi {spots.total} professionisti che si iscrivono. {CARD_NOTE}; poi Base a {formatEur(SUBSCRIPTION_TIERS.find((tier) => tier.tier === "BASE")?.priceEurCents ?? 0)} + IVA al mese, in
+          Per chi si iscrive ora. {CARD_NOTE}; poi Base a {formatEur(SUBSCRIPTION_TIERS.find((tier) => tier.tier === "BASE")?.priceEurCents ?? 0)} + IVA al mese, in
           automatico se non annulli.
-        </Text>
-      </YStack>
-      {/* Riquadro più scuro della banda, non più chiaro: il bianco sopra resta oltre 4,5:1 (collaudo L-09). */}
-      <YStack alignItems="center" backgroundColor="rgba(0,0,0,0.16)" borderRadius={10} paddingHorizontal="3" paddingVertical="2" minWidth={88}>
-        <Text fontFamily="heading" fontWeight="800" fontSize={30} lineHeight="34px" color="white">
-          {spots.total}
-        </Text>
-        <Text color="white" fontSize={13}>
-          posti
         </Text>
       </YStack>
     </XStack>
@@ -594,9 +588,9 @@ function FounderBand({ spots, months }: { spots: FounderSpots; months: number })
 }
 
 function ProPricing({ isProfessional, founders }: { isProfessional: boolean; founders: FounderSpots | null }) {
-  // Mesi gratis dell'offerta attiva, per tutti; la banda "primi 100" finché restano posti (§363).
+  // Mesi gratis dell'offerta attiva, per tutti, e la banda verde finché l'offerta c'è
+  // (non più legata ai "primi 100": docs/changelog/2026-12-09-offerta-per-chi-si-iscrive-ora.md).
   const offerMonths = founders?.offerMonths ?? null;
-  const offer = founders && founders.left > 0 && offerMonths ? founders : null;
   return (
     <Band id="prezzi">
       <YStack paddingHorizontal="5 gtMd:6" paddingVertical="7 gtMd:9" gap="4">
@@ -617,7 +611,7 @@ function ProPricing({ isProfessional, founders }: { isProfessional: boolean; fou
           </Text>
         </YStack>
       </YStack>
-      {offer && offerMonths ? <FounderBand spots={offer} months={offerMonths} /> : null}
+      {offerMonths ? <FounderBand months={offerMonths} /> : null}
       <Grid>
         {SUBSCRIPTION_TIERS.map((tier) => {
           const welcome = tier.tier === "BASE";
@@ -660,7 +654,7 @@ function ProPricing({ isProfessional, founders }: { isProfessional: boolean; fou
                       paddingVertical={2}
                       borderRadius="10"
                     >
-                      {offer ? "Offerta di lancio" : "Offerta di benvenuto"}
+                      Offerta di lancio
                     </Text>
                   ) : null}
                   {tier.tier === "PLUS" ? (

@@ -90,7 +90,12 @@ export const CLIENT_TODO_KIND_LABEL: Record<ClientToDoKind, string> = {
  * mostrata, toccata, e fatta dopo averla toccata (non c'è più alla volta
  * dopo). Solo tipo di voce e giorno, mai chi.
  */
-export const CLIENT_TODO_EVENTS = ["MOSTRATA", "TOCCATA", "FATTA"] as const;
+export const CLIENT_TODO_EVENTS = ["MOSTRATA", "TOCCATA", "FATTA", "EMAIL", "EMAIL_PROBLEMA"] as const;
+/**
+ * `EMAIL`: il pulsante principale di un promemoria via email (per "Com'è
+ * andata?" è "Tutto bene"); `EMAIL_PROBLEMA`: "C'è stato un problema"
+ * dall'email (docs/changelog/2026-12-02-email-e-tocca-a-te.md, sì di Luca del 9/12).
+ */
 export type ClientToDoEvent = (typeof CLIENT_TODO_EVENTS)[number];
 
 export type ClientToDo = {
@@ -133,8 +138,13 @@ export const CLIENT_TO_DO_WORDS = {
  * pulsante dell'email porta allo stesso punto. `problem`: la segnalazione di
  * "Com'è andata?".
  */
-export function clientToDoPath(todo: Pick<ClientToDo, "guidedRequestId" | "bookingId" | "professionalProfileId" | "action">, problem = false): string {
+export function clientToDoPath(todo: Pick<ClientToDo, "guidedRequestId" | "bookingId" | "professionalProfileId" | "action">, problem = false, fromEmail?: ClientToDoKind): string {
   const params = new URLSearchParams({ open: todo.guidedRequestId });
+  // Dall'email: la pagina conta il tocco (solo il tipo di voce, mai chi) e toglie i due parametri.
+  if (fromEmail) {
+    params.set(CLIENT_TODO_FROM_PARAM, "email");
+    params.set(CLIENT_TODO_KIND_PARAM, fromEmail);
+  }
   if (problem && todo.bookingId) {
     params.set("problema", todo.bookingId);
     return `/le-mie-richieste?${params.toString()}`;
@@ -143,6 +153,34 @@ export function clientToDoPath(todo: Pick<ClientToDo, "guidedRequestId" | "booki
   if (todo.action === "review" && todo.bookingId) params.set("recensione", todo.bookingId);
   if (todo.action === "chat" && todo.professionalProfileId) params.set("chat", todo.professionalProfileId);
   return `/le-mie-richieste?${params.toString()}`;
+}
+
+/** Parametri del link di un'email di promemoria, per contare il tocco. */
+export const CLIENT_TODO_FROM_PARAM = "da";
+export const CLIENT_TODO_KIND_PARAM = "voce";
+
+/** Il tocco da contare quando Le mie richieste si apre dal pulsante di un'email, o null. */
+export function clientToDoEmailTap(params: { get(name: string): string | null }): { kind: ClientToDoKind; event: "EMAIL" | "EMAIL_PROBLEMA" } | null {
+  if (params.get(CLIENT_TODO_FROM_PARAM) !== "email") return null;
+  const kind = params.get(CLIENT_TODO_KIND_PARAM);
+  if (!kind || !(CLIENT_TODO_KINDS as readonly string[]).includes(kind)) return null;
+  return { kind: kind as ClientToDoKind, event: params.get("problema") ? "EMAIL_PROBLEMA" : "EMAIL" };
+}
+
+/**
+ * Come `clientReminderKind`, più gli avvisi dei soldi da pagare ("Paga il
+ * saldo", "Il saldo non risulta pagato"): partono subito quando succede la
+ * cosa, ma se l'email aspetta la mattina o la sera il cliente può aver già
+ * pagato, e allora non parte (sì di Luca del 9/12).
+ */
+export function clientHeldEmailKind(type: string, payload: unknown): ClientToDoKind | null {
+  const kind = clientReminderKind(type, payload);
+  if (kind) return kind;
+  const data = payload && typeof payload === "object" && !Array.isArray(payload) ? (payload as Record<string, unknown>) : {};
+  if (typeof data.bookingId !== "string" || data.audience !== "CLIENT") return null;
+  if (type === "JOB_BALANCE_DUE" && typeof data.autoChargeAt !== "string") return "BALANCE";
+  if (type === "JOB_BALANCE_UNPAID") return "BALANCE";
+  return null;
 }
 
 /**

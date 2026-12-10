@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { StreamableFile } from "@nestjs/common";
 import PDFDocument from "pdfkit";
 import qrcode from "qrcode-generator";
@@ -15,6 +16,13 @@ import { EMAIL_BRAND, frontendUrl } from "../email/email-brand";
  * fatture di Claude Max) un aspetto più pulito: titolo corto con il marchio a
  * destra, dati in colonna, "Da" e "Intestata a" senza riquadri, cifra in una
  * frase, totali a destra e piede con riferimento e "Pagina 1 di 1".
+ *
+ * Dal 09/12/2026 (docs/changelog/2026-12-09-pdf-accessibili.md) ogni PDF è
+ * PDF/A-2a e PDF/UA: ha le etichette (titolo, paragrafi, tabelle, righe e
+ * celle) che il lettore di schermo legge in ordine, i disegni (riquadri,
+ * linee, piè di pagina) segnati come decorazione, e il carattere dentro il
+ * file (Liberation Sans, con le stesse misure di Helvetica: a vederlo il PDF
+ * non cambia), come chiedono le regole per conservare le fatture.
  */
 
 export type PdfParty = { label: string; name: string; lines: string[] };
@@ -68,8 +76,12 @@ const COLORS = {
   sandTint: "#F6ECD9",
 };
 
-const FONT = "Helvetica";
-const BOLD = "Helvetica-Bold";
+// Liberation Sans (licenza SIL OFL 1.1, assets/fonts/LICENSE-OFL.txt): le
+// stesse larghezze di Helvetica, quindi l'impaginazione resta identica, ma il
+// carattere sta dentro il file (PDF/A).
+const FONT = "Sans";
+const BOLD = "Sans-Bold";
+const FONT_DIR = join(__dirname, "..", "..", "assets", "fonts");
 const PAGE = { width: 595.28, height: 841.89 };
 const MARGIN = 48;
 const CONTENT_WIDTH = PAGE.width - MARGIN * 2;
@@ -91,6 +103,15 @@ const SHORT_LAST_PAGE = 260;
 const WIN_ANSI_EXTRA = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ");
 const REPLACEMENTS: Record<string, string> = { "−": "-", " ": " ", " ": " ", "→": "->", "←": "<-", "…": "…", "­": "" };
 
+/** Testo per i metadati (Info e XMP devono dire lo stesso, e pdfkit non li scrive come XML sicuro). */
+function metaText(text: string): string {
+  return pdfText(text).replace(/&/g, "e").replace(/[<>]/g, "");
+}
+
+type StructElement = ReturnType<PDFKit.PDFDocument["struct"]>;
+/** Etichetta di un pezzo di testo: titolo, paragrafo, cella. */
+type Tag = "H1" | "H2" | "P" | "TH" | "TD" | "Lbl" | "Caption";
+
 /** Il testo come lo scrivono i font standard del PDF. */
 export function pdfText(text: string): string {
   let out = "";
@@ -106,6 +127,10 @@ export function pdfText(text: string): string {
 class Writer {
   readonly doc: PDFKit.PDFDocument;
   y = MARGIN;
+  /** Dove vanno le etichette dei pezzi scritti ora (documento, tabella, riga, cella...). */
+  private readonly parents: StructElement[] = [];
+  /** Dentro un piè di pagina o un'intestazione ripetuta: niente etichette, è decorazione. */
+  private decoration = 0;
 
   constructor(
     title: string,
@@ -122,9 +147,83 @@ class Writer {
       margins: { top: MARGIN, left: MARGIN, right: MARGIN, bottom: 20 },
       bufferPages: true,
       lang: "it-IT",
-      info: { Title: pdfText(title), Author: pdfText(top), Creator: EMAIL_BRAND.name },
+      pdfVersion: "1.7",
+      tagged: true,
+      subset: "PDF/A-2a",
+      displayTitle: true,
+      info: { Title: metaText(title), Author: metaText(top), Creator: metaText(EMAIL_BRAND.name) },
     });
+    this.doc.registerFont(FONT, join(FONT_DIR, "LiberationSans-Regular.ttf"));
+    this.doc.registerFont(BOLD, join(FONT_DIR, "LiberationSans-Bold.ttf"));
+    // Anche PDF/UA (accessibile), oltre a PDF/A-2a: pdfkit ne scrive uno solo.
+    // PDF/A-2 vuole descritto ogni schema che non conosce (regola 6.6.2.3.1,
+    // trovata da veraPDF): da qui la descrizione di "pdfuaid".
+    this.doc.appendXML(`
+        <rdf:Description xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/" rdf:about="">
+            <pdfuaid:part>1</pdfuaid:part>
+        </rdf:Description>
+        <rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">
+            <pdfaExtension:schemas>
+                <rdf:Bag>
+                    <rdf:li rdf:parseType="Resource">
+                        <pdfaSchema:namespaceURI>http://www.aiim.org/pdfua/ns/id/</pdfaSchema:namespaceURI>
+                        <pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix>
+                        <pdfaSchema:schema>PDF/UA identification schema</pdfaSchema:schema>
+                        <pdfaSchema:property>
+                            <rdf:Seq>
+                                <rdf:li rdf:parseType="Resource">
+                                    <pdfaProperty:name>part</pdfaProperty:name>
+                                    <pdfaProperty:valueType>Integer</pdfaProperty:valueType>
+                                    <pdfaProperty:category>internal</pdfaProperty:category>
+                                    <pdfaProperty:description>PDF/UA version identifier</pdfaProperty:description>
+                                </rdf:li>
+                            </rdf:Seq>
+                        </pdfaSchema:property>
+                    </rdf:li>
+                </rdf:Bag>
+            </pdfaExtension:schemas>
+        </rdf:Description>
+        `);
+    const root = this.doc.struct("Document");
+    this.doc.addStructure(root);
+    this.parents.push(root);
     this.y = MARGIN;
+  }
+
+  /** Un gruppo di etichette (tabella, riga, cella, elenco...): quello che si scrive dentro `fn` ci finisce sotto. */
+  group(type: string, fn: () => void, options: Record<string, unknown> = {}): void {
+    if (this.decoration > 0) return fn();
+    const element = this.doc.struct(type as never, options as never);
+    this.parents[this.parents.length - 1]!.add(element);
+    this.parents.push(element);
+    try {
+      fn();
+    } finally {
+      this.parents.pop();
+      element.end();
+    }
+  }
+
+  /** Disegni senza significato (riquadri, linee, pallini) o ripetuti (intestazione, piè di pagina): il lettore di schermo li salta. */
+  artifact(fn: () => void, type: "Layout" | "Pagination" = "Layout"): void {
+    if (this.decoration > 0) return fn();
+    this.doc.markContent("Artifact", { type } as never);
+    this.decoration += 1;
+    try {
+      fn();
+    } finally {
+      this.decoration -= 1;
+      this.doc.endMarkedContent();
+    }
+  }
+
+  /** Una foto o un disegno con il suo testo alternativo. */
+  figure(alt: string, fn: () => void): void {
+    if (this.decoration > 0) return fn();
+    const element = this.doc.struct("Figure", { alt: pdfText(alt) });
+    this.parents[this.parents.length - 1]!.add(element);
+    element.add(fn);
+    element.end();
   }
 
   /** Nome di chi emette il documento, in alto a destra in un riquadro verde chiaro (al posto del logo, non ancora deciso). */
@@ -138,7 +237,9 @@ class Writer {
 
   /** Dalla seconda pagina: solo il nome, piccolo, in alto. */
   private header(): void {
-    this.doc.font(BOLD).fontSize(10).fillColor(COLORS.green).text(pdfText(this.top), MARGIN, MARGIN, { width: CONTENT_WIDTH, lineBreak: false });
+    this.artifact(() => {
+      this.doc.font(BOLD).fontSize(10).fillColor(COLORS.green).text(pdfText(this.top), MARGIN, MARGIN, { width: CONTENT_WIDTH, lineBreak: false });
+    }, "Pagination");
     this.y = MARGIN + 26;
   }
 
@@ -153,23 +254,35 @@ class Writer {
     return this.doc.font(font).fontSize(size).heightOfString(pdfText(text), { width, lineGap: 1.5 });
   }
 
-  write(text: string, x: number, y: number, width: number, opts: { font?: string; size?: number; color?: string; align?: "left" | "right" | "center" } = {}): number {
+  /** Scrive un pezzo di testo con la sua etichetta (di solito un paragrafo) e ne dice l'altezza. */
+  write(text: string, x: number, y: number, width: number, opts: { font?: string; size?: number; color?: string; align?: "left" | "right" | "center"; tag?: Tag; scope?: "Row" | "Column"; actual?: string; colSpan?: number } = {}): number {
     const font = opts.font ?? FONT;
     const size = opts.size ?? 10.5;
-    this.doc
-      .font(font)
-      .fontSize(size)
-      .fillColor(opts.color ?? COLORS.text)
-      .text(pdfText(text), x, y, { width, align: opts.align ?? "left", lineGap: 1.5 });
+    const draw = () =>
+      this.doc
+        .font(font)
+        .fontSize(size)
+        .fillColor(opts.color ?? COLORS.text)
+        .text(pdfText(text), x, y, { width, align: opts.align ?? "left", lineGap: 1.5 });
+    if (!pdfText(text).trim()) this.artifact(draw);
+    else if (this.decoration > 0) draw();
+    else {
+      const element = this.doc.struct(opts.tag ?? "P", { ...(opts.scope ? { scope: opts.scope } : {}), ...(opts.actual ? { actual: pdfText(opts.actual) } : {}) } as never);
+      // Una cella che prende tutta la riga (il titolo di un gruppo) lo dice, così la tabella resta regolare.
+      if (opts.colSpan && opts.colSpan > 1) (element as unknown as { dictionary: { data: Record<string, unknown> } }).dictionary.data.A = { O: "Table", ColSpan: opts.colSpan };
+      this.parents[this.parents.length - 1]!.add(element);
+      element.add(draw);
+      element.end();
+    }
     return this.height(text, font, size, width);
   }
 
   line(y: number, color: string, width = 0.75): void {
-    this.doc.moveTo(MARGIN, y).lineTo(MARGIN + CONTENT_WIDTH, y).lineWidth(width).strokeColor(color).stroke();
+    this.artifact(() => this.doc.moveTo(MARGIN, y).lineTo(MARGIN + CONTENT_WIDTH, y).lineWidth(width).strokeColor(color).stroke());
   }
 
   box(x: number, y: number, w: number, h: number, color: string): void {
-    this.doc.roundedRect(x, y, w, h, 8).fill(color);
+    this.artifact(() => this.doc.roundedRect(x, y, w, h, 8).fill(color));
   }
 }
 
@@ -181,7 +294,7 @@ function titleBlock(w: Writer, model: PdfDocumentModel): void {
   const size = w.dense ? 20 : 22;
   const titleWidth = CONTENT_WIDTH - w.brand() - 16;
   const titleHeight = w.height(model.title, BOLD, size, titleWidth);
-  w.write(model.title, MARGIN, w.y, titleWidth, { font: BOLD, size, color: COLORS.heading });
+  w.write(model.title, MARGIN, w.y, titleWidth, { font: BOLD, size, color: COLORS.heading, tag: "H1" });
   w.y += Math.max(titleHeight, 26) + 4;
   if (model.subtitle) {
     w.y += w.write(model.subtitle, MARGIN, w.y, CONTENT_WIDTH, { size: 10.5, color: COLORS.muted });
@@ -193,7 +306,7 @@ function titleBlock(w: Writer, model: PdfDocumentModel): void {
 function heading(w: Writer, block: Extract<PdfBlock, { type: "heading" }>): void {
   // Il titolo non resta da solo in fondo alla pagina: con sé almeno una riga.
   w.ensure(60);
-  w.y += w.write(block.text, MARGIN, w.y, CONTENT_WIDTH, { font: BOLD, size: w.dense ? 12 : 13, color: COLORS.heading }) + (w.dense ? 5 : 8);
+  w.y += w.write(block.text, MARGIN, w.y, CONTENT_WIDTH, { font: BOLD, size: w.dense ? 12 : 13, color: COLORS.heading, tag: "H2" }) + (w.dense ? 5 : 8);
 }
 
 function amount(w: Writer, block: Extract<PdfBlock, { type: "amount" }>): void {
@@ -228,11 +341,15 @@ function meta(w: Writer, block: Extract<PdfBlock, { type: "meta" }>): void {
   const valueWidth = CONTENT_WIDTH - labelWidth;
   const heights = block.items.map((item) => Math.max(w.height(item.label, BOLD, 10, labelWidth - 8), w.height(item.value, FONT, 10, valueWidth)) + 3);
   w.ensure(heights.reduce((sum, h) => sum + h, 0));
-  block.items.forEach((item, index) => {
-    w.write(item.label, MARGIN, w.y, labelWidth - 8, { font: BOLD, size: 10 });
-    w.write(item.value, MARGIN + labelWidth, w.y, valueWidth, { size: 10 });
-    w.y += heights[index]!;
-  });
+  w.group("Table", () =>
+    block.items.forEach((item, index) => {
+      w.group("TR", () => {
+        w.group("TH", () => w.write(item.label, MARGIN, w.y, labelWidth - 8, { font: BOLD, size: 10 }), { scope: "Row" });
+        w.group("TD", () => w.write(item.value, MARGIN + labelWidth, w.y, valueWidth, { size: 10 }));
+      });
+      w.y += heights[index]!;
+    }),
+  );
   w.y += w.gap + 2;
 }
 
@@ -246,10 +363,12 @@ function parties(w: Writer, block: Extract<PdfBlock, { type: "parties" }>): void
   block.parties.forEach((party, index) => {
     const x = MARGIN + (width + gap) * index;
     let y = w.y;
-    w.write(caps(party.label), x, y, width, { font: BOLD, size: 8, color: COLORS.muted });
-    y += 13;
-    y += w.write(party.name || "—", x, y, width, { font: BOLD, size: 10.5 }) + 2;
-    for (const line of party.lines) y += w.write(line, x, y, width, { size: 10 }) + 1;
+    w.group("Div", () => {
+      w.write(caps(party.label), x, y, width, { font: BOLD, size: 8, color: COLORS.muted });
+      y += 13;
+      y += w.write(party.name || "—", x, y, width, { font: BOLD, size: 10.5 }) + 2;
+      for (const line of party.lines) y += w.write(line, x, y, width, { size: 10 }) + 1;
+    });
   });
   w.y += height + w.gap + 4;
 }
@@ -257,7 +376,9 @@ function parties(w: Writer, block: Extract<PdfBlock, { type: "parties" }>): void
 function tiles(w: Writer, block: Extract<PdfBlock, { type: "tiles" }>): void {
   const gap = 10;
   const width = (CONTENT_WIDTH - gap * (block.tiles.length - 1)) / block.tiles.length;
-  const height = block.tiles.some((tile) => tile.note) ? 58 : 48;
+  // La nota sotto la cifra può andare su due righe ("130,00 € tolti: rimborsi e contestazioni").
+  const noteHeight = Math.max(0, ...block.tiles.map((tile) => (tile.note ? w.height(tile.note, FONT, 7.5, width - 20) : 0)));
+  const height = noteHeight > 0 ? Math.max(58, 41 + noteHeight + 7) : 48;
   w.ensure(height);
   block.tiles.forEach((tile, index) => {
     const x = MARGIN + (width + gap) * index;
@@ -265,10 +386,12 @@ function tiles(w: Writer, block: Extract<PdfBlock, { type: "tiles" }>): void {
     // Il riquadro principale ha anche il bordo e la cifra scura: stampato in
     // bianco e nero il verde chiaro sparisce e il verde scuro diventa grigio
     // (docs/changelog/2026-12-02-documenti-quadratura.md).
-    if (tile.strong) w.doc.roundedRect(x + 0.5, w.y + 0.5, width - 1, height - 1, 8).lineWidth(1).strokeColor(COLORS.green).stroke();
-    w.write(tile.label, x + 10, w.y + 9, width - 20, { size: 9, color: tile.strong ? COLORS.green : COLORS.muted });
-    w.write(tile.value, x + 10, w.y + 23, width - 20, { font: BOLD, size: 14, color: tile.strong ? COLORS.heading : undefined });
-    if (tile.note) w.write(tile.note, x + 10, w.y + 41, width - 20, { size: 7.5, color: tile.strong ? COLORS.green : COLORS.muted });
+    if (tile.strong) w.artifact(() => w.doc.roundedRect(x + 0.5, w.y + 0.5, width - 1, height - 1, 8).lineWidth(1).strokeColor(COLORS.green).stroke());
+    w.group("Div", () => {
+      w.write(tile.label, x + 10, w.y + 9, width - 20, { size: 9, color: tile.strong ? COLORS.green : COLORS.muted });
+      w.write(tile.value, x + 10, w.y + 23, width - 20, { font: BOLD, size: 14, color: tile.strong ? COLORS.heading : undefined });
+      if (tile.note) w.write(tile.note, x + 10, w.y + 41, width - 20, { size: 7.5, color: tile.strong ? COLORS.green : COLORS.muted });
+    });
   });
   w.y += height + w.gap;
 }
@@ -282,25 +405,33 @@ function amountRow(w: Writer, row: { label: string; detail?: string | null; valu
   const height = 7 + Math.max(w.height(row.label, labelFont, size, labelWidth) + (row.detail ? w.height(row.detail, FONT, 9, labelWidth) + 2 : 0), size + 3) + 7;
   w.ensure(height);
   let y = w.y + 7;
-  y += w.write(row.label, MARGIN, y, labelWidth, { font: labelFont, size });
-  if (row.detail) w.write(row.detail, MARGIN, y + 2, labelWidth, { size: 9, color: COLORS.muted });
-  w.write(row.value, MARGIN + CONTENT_WIDTH - valueWidth, w.y + 7, valueWidth, { size, align: "right" });
+  w.group("TR", () => {
+    w.group("TH", () => {
+      y += w.write(row.label, MARGIN, y, labelWidth, { font: labelFont, size });
+      if (row.detail) w.write(row.detail, MARGIN, y + 2, labelWidth, { size: 9, color: COLORS.muted });
+    }, { scope: "Row" });
+    w.write(row.value, MARGIN + CONTENT_WIDTH - valueWidth, w.y + 7, valueWidth, { size, align: "right", tag: "TD" });
+  });
   w.y += height;
   if (opts.divider) w.line(w.y, COLORS.border);
 }
 
 function rows(w: Writer, block: Extract<PdfBlock, { type: "rows" }>): void {
-  block.rows.forEach((row, index) => {
-    if ("group" in row) {
-      const height = w.height(row.group, BOLD, 11, CONTENT_WIDTH);
-      w.ensure(height + 40);
-      w.y += 10;
-      w.y += w.write(row.group, MARGIN, w.y, CONTENT_WIDTH, { font: BOLD, size: 11 });
-      return;
-    }
-    // L'ultima riga non ha la linea sotto: separano già i totali.
-    amountRow(w, row, { divider: index < block.rows.length - 1 });
-  });
+  w.group("Table", () =>
+    block.rows.forEach((row, index) => {
+      if ("group" in row) {
+        const height = w.height(row.group, BOLD, 11, CONTENT_WIDTH);
+        w.ensure(height + 40);
+        w.y += 10;
+        w.group("TR", () => {
+          w.y += w.write(row.group, MARGIN, w.y, CONTENT_WIDTH, { font: BOLD, size: 11, tag: "TD", colSpan: 2 });
+        });
+        return;
+      }
+      // L'ultima riga non ha la linea sotto: separano già i totali.
+      amountRow(w, row, { divider: index < block.rows.length - 1 });
+    }),
+  );
   w.y += 6;
 }
 
@@ -315,15 +446,21 @@ function totals(w: Writer, block: Extract<PdfBlock, { type: "totals" }>): void {
   // Totali e linea del totale restano insieme sulla stessa pagina.
   w.ensure(block.rows.reduce((sum, row) => sum + rowHeight(row.label, FONT, 10), 0) + rowHeight(block.total.label, BOLD, 11.5) + detailHeight + 8);
   w.y += 4;
-  for (const row of block.rows) {
-    w.doc.moveTo(x, w.y).lineTo(x + width, w.y).lineWidth(0.75).strokeColor(COLORS.border).stroke();
-    w.write(row.label, x, w.y + 5, labelWidth, { size: 10 });
-    w.write(row.value, x + width - valueWidth, w.y + 5, valueWidth, { size: 10, align: "right" });
-    w.y += rowHeight(row.label, FONT, 10);
-  }
-  w.doc.moveTo(x, w.y).lineTo(x + width, w.y).lineWidth(1.2).strokeColor(COLORS.text).stroke();
-  w.write(block.total.label, x, w.y + 6, labelWidth, { font: BOLD, size: 11.5 });
-  w.write(block.total.value, x + width - valueWidth, w.y + 6, valueWidth, { font: BOLD, size: 11.5, align: "right" });
+  w.group("Table", () => {
+    for (const row of block.rows) {
+      w.artifact(() => w.doc.moveTo(x, w.y).lineTo(x + width, w.y).lineWidth(0.75).strokeColor(COLORS.border).stroke());
+      w.group("TR", () => {
+        w.group("TH", () => w.write(row.label, x, w.y + 5, labelWidth, { size: 10 }), { scope: "Row" });
+        w.group("TD", () => w.write(row.value, x + width - valueWidth, w.y + 5, valueWidth, { size: 10, align: "right" }));
+      });
+      w.y += rowHeight(row.label, FONT, 10);
+    }
+    w.artifact(() => w.doc.moveTo(x, w.y).lineTo(x + width, w.y).lineWidth(1.2).strokeColor(COLORS.text).stroke());
+    w.group("TR", () => {
+      w.group("TH", () => w.write(block.total.label, x, w.y + 6, labelWidth, { font: BOLD, size: 11.5 }), { scope: "Row" });
+      w.group("TD", () => w.write(block.total.value, x + width - valueWidth, w.y + 6, valueWidth, { font: BOLD, size: 11.5, align: "right" }));
+    });
+  });
   w.y += rowHeight(block.total.label, BOLD, 11.5) + 2;
   if (block.total.detail) w.y += w.write(block.total.detail, x, w.y, width, { size: 9, color: COLORS.muted }) + 4;
   w.y += w.gap;
@@ -334,12 +471,24 @@ function table(w: Writer, block: Extract<PdfBlock, { type: "table" }>): void {
   const gap = 8;
   const widths = block.columns.map((c) => ((CONTENT_WIDTH - gap * (block.columns.length - 1)) * c.width) / totalWidth);
   const xs = widths.map((_, index) => MARGIN + widths.slice(0, index).reduce((sum, width) => sum + width + gap, 0));
+  // L'intestazione ha le sue etichette solo la prima volta: ripetuta sulle
+  // pagine dopo è decorazione, il lettore di schermo non la rilegge.
+  let repeated = false;
   const head = () => {
     w.ensure(22);
-    block.columns.forEach((column, index) => w.write(column.label, xs[index]!, w.y, widths[index]!, { size: 8.5, color: COLORS.muted, align: column.align ?? "left" }));
+    const draw = () =>
+      w.group("TR", () =>
+        block.columns.forEach((column, index) =>
+          w.write(column.label, xs[index]!, w.y, widths[index]!, { size: 8.5, color: COLORS.muted, align: column.align ?? "left", tag: "TH", scope: "Column" }),
+        ),
+      );
+    if (repeated) w.artifact(draw, "Pagination");
+    else draw();
+    repeated = true;
     w.y += 14;
     w.line(w.y, COLORS.text, 1);
   };
+  w.group("Table", () => {
   head();
   // L'ultima riga (col suo gruppo) resta con quello che segue: mai i totali da
   // soli sull'ultima pagina (docs/changelog/2026-12-02-documenti-quadratura.md).
@@ -355,7 +504,9 @@ function table(w: Writer, block: Extract<PdfBlock, { type: "table" }>): void {
         head();
       }
       w.y += 8;
-      w.y += w.write(row.group, MARGIN, w.y, CONTENT_WIDTH, { font: BOLD, size: 10 });
+      w.group("TR", () => {
+        w.y += w.write(row.group, MARGIN, w.y, CONTENT_WIDTH, { font: BOLD, size: 10, tag: "TD", colSpan: block.columns.length });
+      });
       return;
     }
     const cellHeight = (index: number) => w.height(row.cells[index] ?? "", FONT, 9.5, widths[index]!) + (row.details?.[index] ? w.height(row.details[index]!, FONT, 8.5, widths[index]!) + 1 : 0);
@@ -364,14 +515,19 @@ function table(w: Writer, block: Extract<PdfBlock, { type: "table" }>): void {
       w.ensure(height + 40 + tail);
       head();
     }
-    block.columns.forEach((column, index) => {
-      let y = w.y + 6;
-      y += w.write(row.cells[index] ?? "", xs[index]!, y, widths[index]!, { size: 9.5, align: column.align ?? "left" });
-      const detail = row.details?.[index];
-      if (detail) w.write(detail, xs[index]!, y + 1, widths[index]!, { size: 8.5, color: COLORS.muted, align: column.align ?? "left" });
-    });
+    w.group("TR", () =>
+      block.columns.forEach((column, index) =>
+        w.group("TD", () => {
+          let y = w.y + 6;
+          y += w.write(row.cells[index] ?? "", xs[index]!, y, widths[index]!, { size: 9.5, align: column.align ?? "left" });
+          const detail = row.details?.[index];
+          if (detail) w.write(detail, xs[index]!, y + 1, widths[index]!, { size: 8.5, color: COLORS.muted, align: column.align ?? "left" });
+        }),
+      ),
+    );
     w.y += height;
     w.line(w.y, COLORS.border);
+  });
   });
   w.y += w.gap;
 }
@@ -403,6 +559,7 @@ const CHOICE_INDENT = 20;
 
 function choices(w: Writer, block: Extract<PdfBlock, { type: "choices" }>): void {
   const width = CONTENT_WIDTH - CHOICE_INDENT;
+  w.group("L", () =>
   block.items.forEach((item, index) => {
     const faded = block.decided && !item.chosen;
     const titleHeight = w.height(item.title, BOLD, 10.5, width);
@@ -411,13 +568,22 @@ function choices(w: Writer, block: Extract<PdfBlock, { type: "choices" }>): void
     // Pallino all'altezza della prima riga: pieno e verde se è il modo scelto, altrimenti solo il bordo.
     const cx = MARGIN + 5;
     const cy = w.y + 6;
-    if (item.chosen) w.doc.circle(cx, cy, 4.5).fill(COLORS.green);
-    else w.doc.circle(cx, cy, 4.5).lineWidth(1).strokeColor(faded ? COLORS.border : COLORS.muted).stroke();
-    w.write(item.title, MARGIN + CHOICE_INDENT, w.y, width, { font: BOLD, size: 10.5, color: faded ? COLORS.muted : COLORS.text });
-    w.y += titleHeight;
-    if (item.detail) w.y += w.write(item.detail, MARGIN + CHOICE_INDENT, w.y + 2, width, { size: 9.5, color: COLORS.muted }) + 2;
+    w.artifact(() => {
+      if (item.chosen) w.doc.circle(cx, cy, 4.5).fill(COLORS.green);
+      else w.doc.circle(cx, cy, 4.5).lineWidth(1).strokeColor(faded ? COLORS.border : COLORS.muted).stroke();
+    });
+    // Il pallino non si legge: chi ascolta sente "Scelto:" davanti al modo scelto.
+    const said = block.decided || item.chosen ? `${item.chosen ? "Scelto" : "Non scelto"}: ${item.title}` : undefined;
+    w.group("LI", () =>
+      w.group("LBody", () => {
+        w.write(item.title, MARGIN + CHOICE_INDENT, w.y, width, { font: BOLD, size: 10.5, color: faded ? COLORS.muted : COLORS.text, actual: said });
+        w.y += titleHeight;
+        if (item.detail) w.y += w.write(item.detail, MARGIN + CHOICE_INDENT, w.y + 2, width, { size: 9.5, color: COLORS.muted }) + 2;
+      }),
+    );
     if (index < block.items.length - 1) w.y += 8;
-  });
+  }),
+  );
   w.y += w.gap;
 }
 
@@ -429,21 +595,25 @@ function signature(w: Writer, block: Extract<PdfBlock, { type: "signature" }>): 
   let x = MARGIN;
   if (block.stamp) {
     // Spazio per la marca da bollo, tratteggiato: la si incolla sull'originale.
-    w.doc.save();
-    w.doc.roundedRect(MARGIN, w.y, STAMP.width, STAMP.height, 6).dash(3, { space: 3 }).lineWidth(0.75).strokeColor(COLORS.muted).stroke();
-    w.doc.restore();
-    w.doc.undash();
+    w.artifact(() => {
+      w.doc.save();
+      w.doc.roundedRect(MARGIN, w.y, STAMP.width, STAMP.height, 6).dash(3, { space: 3 }).lineWidth(0.75).strokeColor(COLORS.muted).stroke();
+      w.doc.restore();
+      w.doc.undash();
+    });
     w.write("Marca da bollo\n2 €", MARGIN, w.y + STAMP.height / 2 - 11, STAMP.width, { size: 8.5, color: COLORS.muted, align: "center" });
     x = MARGIN + STAMP.width + 40;
     w.y += STAMP.height - 18;
   }
   w.write(block.label, x, w.y, 60, { size: 10.5 });
-  w.doc
-    .moveTo(x + 40, w.y + 12)
-    .lineTo(x + 250, w.y + 12)
-    .lineWidth(0.75)
-    .strokeColor(COLORS.text)
-    .stroke();
+  w.artifact(() =>
+    w.doc
+      .moveTo(x + 40, w.y + 12)
+      .lineTo(x + 250, w.y + 12)
+      .lineWidth(0.75)
+      .strokeColor(COLORS.text)
+      .stroke(),
+  );
   w.y += 24 + w.gap;
 }
 
@@ -462,12 +632,14 @@ function qr(w: Writer, block: Extract<PdfBlock, { type: "qr" }>): void {
   const textWidth = CONTENT_WIDTH - QR_SIZE - 20;
   w.ensure(QR_SIZE);
   const top = w.y;
-  w.doc.rect(MARGIN, top, QR_SIZE, QR_SIZE).fill("#FFFFFF");
-  for (let row = 0; row < count; row += 1) {
-    for (let col = 0; col < count; col += 1) {
-      if (code.isDark(row, col)) w.doc.rect(MARGIN + (col + quiet) * cell, top + (row + quiet) * cell, cell, cell).fill(COLORS.text);
+  w.figure(`Codice QR che apre ${block.url.replace(/^https?:\/\//, "")}`, () => {
+    w.doc.rect(MARGIN, top, QR_SIZE, QR_SIZE).fill("#FFFFFF");
+    for (let row = 0; row < count; row += 1) {
+      for (let col = 0; col < count; col += 1) {
+        if (code.isDark(row, col)) w.doc.rect(MARGIN + (col + quiet) * cell, top + (row + quiet) * cell, cell, cell).fill(COLORS.text);
+      }
     }
-  }
+  });
   let y = top + 18;
   y += w.write(block.label, textX, y, textWidth, { font: BOLD, size: 11 }) + 6;
   y += w.write(block.url.replace(/^https?:\/\//, ""), textX, y, textWidth, { font: BOLD, size: 13, color: COLORS.green }) + 8;
@@ -485,12 +657,17 @@ function images(w: Writer, block: Extract<PdfBlock, { type: "images" }>): void {
     pair.forEach((image, column) => {
       const x = MARGIN + (width + gap) * column;
       w.box(x, w.y, width, IMAGE_HEIGHT, COLORS.panel);
+      // La foto si apre prima di disegnarla: un errore a metà lascerebbe
+      // un'etichetta aperta e il file non sarebbe più PDF/A.
+      let picture: unknown = null;
       try {
-        w.doc.image(image.data, x, w.y, { fit: [width, IMAGE_HEIGHT], align: "center", valign: "center" });
+        picture = (w.doc as unknown as { openImage(data: Buffer): unknown }).openImage(image.data);
       } catch {
-        // Formato che pdfkit non sa leggere: resta il riquadro con la didascalia.
-        w.write("Foto non leggibile", x, w.y + IMAGE_HEIGHT / 2 - 6, width, { size: 9, color: COLORS.muted, align: "center" });
+        picture = null;
       }
+      if (picture) w.figure(image.caption || "Foto", () => w.doc.image(picture as Buffer, x, w.y, { fit: [width, IMAGE_HEIGHT], align: "center", valign: "center" }));
+      // Formato che pdfkit non sa leggere: resta il riquadro con la didascalia.
+      else w.write("Foto non leggibile", x, w.y + IMAGE_HEIGHT / 2 - 6, width, { size: 9, color: COLORS.muted, align: "center" });
       if (image.caption) w.write(image.caption, x, w.y + IMAGE_HEIGHT + 4, width, { size: 9, color: COLORS.muted });
     });
     w.y += IMAGE_HEIGHT + captionHeight + gap;
@@ -530,9 +707,12 @@ export function renderDocumentPdf(model: PdfDocumentModel): Promise<Buffer> {
   for (let index = 0; index < range.count; index += 1) {
     w.doc.switchToPage(range.start + index);
     const y = PAGE.height - 44;
-    w.line(y - 8, COLORS.border);
-    w.write(left, MARGIN, y, CONTENT_WIDTH - 90, { size: 8, color: COLORS.muted });
-    w.write(`Pagina ${index + 1} di ${range.count}`, MARGIN + CONTENT_WIDTH - 90, y, 90, { size: 8, color: COLORS.muted, align: "right" });
+    // Piè di pagina ripetuto: decorazione, il lettore di schermo lo salta.
+    w.artifact(() => {
+      w.line(y - 8, COLORS.border);
+      w.write(left, MARGIN, y, CONTENT_WIDTH - 90, { size: 8, color: COLORS.muted });
+      w.write(`Pagina ${index + 1} di ${range.count}`, MARGIN + CONTENT_WIDTH - 90, y, 90, { size: 8, color: COLORS.muted, align: "right" });
+    }, "Pagination");
   }
   w.doc.end();
   return done;

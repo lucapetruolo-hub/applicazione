@@ -42,6 +42,7 @@ import {
   formatAppointmentDate,
   clientToDoPath,
   type ClientToDoAction,
+  type ClientToDoKind,
 } from "@professionisti/shared";
 import { EMAIL_BRAND, frontendUrl } from "../email-brand";
 import type { EmailContent, EmailDetail } from "../email-layout";
@@ -105,10 +106,10 @@ function unchangedSlot(payload: Payload): { label: string; value: string }[] {
  * voce di "Tocca a te", che apre la scheda con la finestra giusta
  * (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
  */
-function toDoLink(payload: Payload, action: ClientToDoAction, label: string, problem = false): { label: string; url: string } {
+function toDoLink(payload: Payload, kind: ClientToDoKind, action: ClientToDoAction, label: string, problem = false): { label: string; url: string } {
   const guidedRequestId = str(payload.guidedRequestId);
   if (!guidedRequestId) return { label, url: `${frontendUrl()}/le-mie-richieste` };
-  return { label, url: `${frontendUrl()}${clientToDoPath({ guidedRequestId, bookingId: str(payload.bookingId), professionalProfileId: null, action }, problem)}` };
+  return { label, url: `${frontendUrl()}${clientToDoPath({ guidedRequestId, bookingId: str(payload.bookingId), professionalProfileId: null, action }, problem, kind)}` };
 }
 
 function str(value: unknown): string | null {
@@ -747,7 +748,7 @@ const BUILDERS: Record<string, Builder> = {
           ...(payload.fromProfessional === true ? ["Se nessuna data ti va bene, finché non rispondi puoi annullare il lavoro senza perdere l'acconto."] : []),
         ],
         details: changeDetails(ctx, payload, "Appuntamento di adesso", "Nuova proposta", true),
-        cta: toDoLink(payload, "open", CLIENT_TO_DO_WORDS.answer),
+        cta: toDoLink(payload, "DATE_CHANGE", "open", CLIENT_TO_DO_WORDS.answer),
       };
     }
     // Stessa data e stesso orario: il professionista ha solo aggiunto una
@@ -1515,8 +1516,8 @@ const BUILDERS: Record<string, Builder> = {
         `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**.`,
         `Se è tutto a posto tocca **${CLIENT_TO_DO_WORDS.allGood}**, se qualcosa non va tocca **${CLIENT_TO_DO_WORDS.problem}**${deadline ? ` **entro ${formatDeadline(deadline)}**` : ""}. Dopo quella data il lavoro sarà considerato terminato e non potrai più segnalare problemi.`,
       ],
-      cta: toDoLink(payload, "complete", CLIENT_TO_DO_WORDS.allGood),
-      secondaryLink: toDoLink(payload, "complete", CLIENT_TO_DO_WORDS.problem, true),
+      cta: toDoLink(payload, "CONFIRM_DONE", "complete", CLIENT_TO_DO_WORDS.allGood),
+      secondaryLink: toDoLink(payload, "CONFIRM_DONE", "complete", CLIENT_TO_DO_WORDS.problem, true),
     };
   },
   // Proposta di un'altra data ancora senza risposta a poche ore
@@ -1555,7 +1556,7 @@ const BUILDERS: Record<string, Builder> = {
       title: toAnswer ? "Manca poco all'appuntamento" : "Vale l'appuntamento di adesso",
       paragraphs,
       details: changeDetails(ctx, payload, "Appuntamento di adesso", "Data proposta", forClient),
-      cta: forClient ? (toAnswer ? toDoLink(payload, "open", CLIENT_TO_DO_WORDS.answer) : clientRequests()) : proRequests(),
+      cta: forClient ? (toAnswer ? toDoLink(payload, "DATE_CHANGE", "open", CLIENT_TO_DO_WORDS.answer) : clientRequests()) : proRequests(),
     };
   },
   // "Lavoro terminato" del professionista prima del giorno fissato
@@ -1569,7 +1570,7 @@ const BUILDERS: Record<string, Builder> = {
       `**${pro(ctx)}** dice di aver già finito il lavoro per **${job(ctx)}**${str(payload.scheduledAt) ? `, fissato per ${new Date(str(payload.scheduledAt) ?? "").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}` : ""}.`,
       `Se è così, tocca **${CLIENT_TO_DO_WORDS.earlyDone}**: poi il professionista scrive l'importo finale e puoi lasciare una recensione. Se non è ancora finito, non fare niente: l'appuntamento resta com'è.`,
     ],
-    cta: toDoLink(payload, "complete", CLIENT_TO_DO_WORDS.earlyDone),
+    cta: toDoLink(payload, "EARLY_DONE", "complete", CLIENT_TO_DO_WORDS.earlyDone),
   }),
   JOB_AUTO_CONFIRMED: (_payload, ctx) => ({
     kind: "notification",
@@ -1594,7 +1595,7 @@ const BUILDERS: Record<string, Builder> = {
       `Qualche giorno fa hai confermato il lavoro per **${job(ctx)}** con **${pro(ctx)}**.`,
       "Se vuoi, racconta com'è andata: bastano un voto e due righe, positive o negative. Aiuta gli altri clienti a scegliere. Non te lo chiederemo di nuovo.",
     ],
-    cta: toDoLink(payload, "review", CLIENT_TO_DO_WORDS.review),
+    cta: toDoLink(payload, "REVIEW", "review", CLIENT_TO_DO_WORDS.review),
   }),
   JOB_CLOSE_REMINDER: (payload, ctx) => ({
     kind: "notification",

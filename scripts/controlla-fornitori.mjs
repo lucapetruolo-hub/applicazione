@@ -36,6 +36,8 @@ export const FORNITORI = [
     pacchetti: ["google-auth-library", "@vis.gl/react-google-maps"],
   },
   { nome: "Sentry", hosts: [/sentry\.io$/], pacchetti: ["@sentry/nestjs", "@sentry/nextjs", "@sentry/node"] },
+  // Nessun indirizzo nel codice del sito: la copia parte da .github/workflows/copia-database.yml.
+  { nome: "Backblaze", hosts: [/backblazeb2\.com$/], pacchetti: [] },
   { nome: "Stripe", hosts: [/\.stripe\.com$/], pacchetti: ["stripe", "@stripe/stripe-js"] },
   { nome: "VIES", hosts: [/^ec\.europa\.eu$/], pacchetti: [] },
   { nome: "Openapi", hosts: [/openapi\.(it|com)$/], pacchetti: [] },
@@ -62,6 +64,8 @@ const IGNORATI = [
   /\.test$/,
   /^schema\.org$/,
   /^www\.w3\.org$/,
+  // Nome dello schema PDF/UA nei metadati dei PDF, non un servizio (docs/changelog/2026-12-09-pdf-accessibili.md).
+  /^www\.aiim\.org$/,
   /^wa\.me$/,
   /^(calendar|meet|mail)\.google\.com$/,
   /^www\.google\.[a-z.]+$/,

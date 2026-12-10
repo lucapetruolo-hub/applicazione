@@ -263,6 +263,13 @@ export class GuidedRequestsController {
     return this.guidedRequestsService.listForClient(req.user.userId);
   }
 
+  /** Stato di tutte le richieste del cliente in una chiamata (docs/changelog/2026-12-09-le-mie-richieste-leggera.md). */
+  @UseGuards(JwtAuthGuard)
+  @Get("me/statuses")
+  listMyStatuses(@Req() req: AuthenticatedRequest) {
+    return this.guidedRequestsService.getStatusesForClient(req.user.userId);
+  }
+
   // Inbox "Chat" (richiesta esplicita dell'utente) — elenco di tutti i
   // thread (richiesta guidata + professionista) a cui questo utente
   // partecipa, con solo l'ultimo messaggio come anteprima. Route letterale

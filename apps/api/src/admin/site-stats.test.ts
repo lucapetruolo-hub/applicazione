@@ -416,10 +416,13 @@ describe("Tocca a te del cliente", () => {
       { kind: "QUOTES", event: "TOCCATA", _sum: { count: 6 } },
       { kind: "QUOTES", event: "FATTA", _sum: { count: 5 } },
       { kind: "VECCHIO", event: "MOSTRATA", _sum: { count: 3 } },
+      { kind: "CONFIRM_DONE", event: "EMAIL", _sum: { count: 7 } },
+      { kind: "CONFIRM_DONE", event: "EMAIL_PROBLEMA", _sum: { count: 2 } },
     ]);
     expect(rows).toEqual([
-      { kind: "QUOTES", shown: 10, tapped: 6, done: 5 },
-      { kind: "CHAT", shown: 4, tapped: 0, done: 0 },
+      { kind: "QUOTES", shown: 10, tapped: 6, done: 5, fromEmail: 0, fromEmailProblem: 0 },
+      { kind: "CONFIRM_DONE", shown: 0, tapped: 0, done: 0, fromEmail: 7, fromEmailProblem: 2 },
+      { kind: "CHAT", shown: 4, tapped: 0, done: 0, fromEmail: 0, fromEmailProblem: 0 },
     ]);
   });
 });

@@ -745,7 +745,6 @@ export type AdminOverview = {
   professionals: number;
   suspendedUsers: number;
   hiddenLeads: number;
-  waitlist: number;
   openJobIssues: number;
   /** Ricorsi dei professionisti da decidere (docs/CHANGELOG.md §167). */
   jobIssueAppeals: number;
@@ -2022,6 +2021,10 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
     guidedRequestStatus: (token: string, id: string) =>
       request<GuidedRequestStatusSummary>(`/guided-requests/${id}/status`, { headers: { Authorization: `Bearer ${token}` } }),
 
+    /** Stato di tutte le richieste del cliente in una sola chiamata, per id. */
+    myGuidedRequestStatuses: (token: string) =>
+      request<Record<string, GuidedRequestStatusSummary>>("/guided-requests/me/statuses", { headers: { Authorization: `Bearer ${token}` } }),
+
     uploadGuidedRequestPhoto: (token: string, file: Blob) =>
       uploadFile<{ imageUrl: string }>("/guided-requests/photos", token, file, "image"),
     /**
@@ -2837,18 +2840,14 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
     adminReportTarget: (token: string, id: string) =>
       request<AdminReportTarget>(`/admin/reports/${id}/target`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
 
-    /** Scarica un CSV admin (utenti con filtri o lista d'attesa) come testo. */
-    adminDownloadCsv: async (token: string, kind: "users" | "waitlist", query: Omit<AdminUsersQuery, "page"> = {}) => {
+    /** Scarica un CSV admin (utenti con filtri) come testo. */
+    adminDownloadCsv: async (token: string, _kind: "users", query: Omit<AdminUsersQuery, "page"> = {}) => {
       const params = adminUsersParams(query);
-      const path = kind === "users" ? "/admin/users/export.csv" : "/admin/waitlist/export.csv";
+      const path = "/admin/users/export.csv";
       const response = await fetchOrNetworkError(`${baseUrl}${path}${params.toString() ? `?${params}` : ""}`, { headers: { Authorization: `Bearer ${token}` } });
       if (!response.ok) throw new Error(`Esportazione non riuscita (${response.status}).`);
       return response.text();
     },
-
-    /** Email raccolte dal riquadro "Arriviamo presto nella tua zona" in homepage (richiesta esplicita dell'utente). */
-    adminListWaitlist: (token: string) =>
-      request<{ email: string; createdAt: string }[]>("/admin/waitlist", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
 
     /** Primi 100 professionisti dell'offerta di lancio (docs/CHANGELOG.md §363). */
     /** Professionisti in numeri, con i filtri per categoria e città (docs/CHANGELOG.md §368). */
