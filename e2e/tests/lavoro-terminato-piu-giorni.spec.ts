@@ -83,6 +83,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await page.waitForTimeout(600); // finestre e schede finiscono di comparire
     await page.screenshot({ path: `test-results/piu-giorni-domanda-${device}.png` });
     await page.getByRole("button", { name: "No, solo per oggi" }).click();
+    // Diario del giorno facoltativo (docs/changelog/2026-12-10-lavori-diario-del-giorno.md): senza riga si avvisa e basta.
+    await page.getByRole("button", { name: "Avvisa il cliente" }).click();
     await expect(page.getByText("A domani")).toBeVisible();
     await page.waitForTimeout(600); // finestre e schede finiscono di comparire
     await page.screenshot({ path: `test-results/piu-giorni-a-domani-${device}.png` });

@@ -26,6 +26,7 @@ import {
   type WeatherDayAlert,
   onTheWaySentToday,
   addWorkDays,
+  wallClockToday,
 } from "@professionisti/shared";
 import { Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -2620,8 +2621,11 @@ function DashboardAgendaContent() {
           )}
           paidOnline={completingBooking.payment?.method === "ONLINE" && !completingBooking.payment.balanceDirect}
           days={{ start: completingBooking.scheduledAt, end: completingBooking.scheduledEndAt, skipped: completingBooking.skippedDays }}
-          onDayDone={async () => {
-            await apiClient.markBookingDayDone(token, completingBooking.id);
+          onDayDone={async (log) => {
+            await apiClient.markBookingDayDone(token, completingBooking.id, log);
+            const today = wallClockToday().toISOString().slice(0, 10);
+            const logs = (completingBooking.dayLogs ?? []).filter((entry) => entry.date !== today);
+            if (log.note || log.photoUrls.length > 0) patchBooking(completingBooking.id, { dayLogs: [...logs, { date: today, note: log.note ?? null, photoUrls: log.photoUrls }] });
           }}
           interrupt={interrupting}
           interruptRequestNote={completingBooking.interruptRequestNote}

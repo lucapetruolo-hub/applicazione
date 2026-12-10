@@ -45,7 +45,7 @@ import {
   type ReportProfessionalJobProblemInput,
   notificationJobLabel,
   CLIENT_ACCOUNT_CLOSED_NOTE,
-  type CancelBookingByProfessionalInput, type ClientConfirmCompleteInput, type CompleteBookingInput, type InterruptRequestInput, type SkipDayRequestInput, type BookingExtraItemInput, MAX_PENDING_EXTRA_ITEMS, quotedWithAcceptedExtras, addWorkDays, MAX_JOB_SPAN_DAYS, jobSpanDays, formatAppointmentDate,
+  type CancelBookingByProfessionalInput, type ClientConfirmCompleteInput, type CompleteBookingInput, type InterruptRequestInput, type SkipDayRequestInput, type DayDoneInput, type BookingExtraItemInput, MAX_PENDING_EXTRA_ITEMS, quotedWithAcceptedExtras, addWorkDays, MAX_JOB_SPAN_DAYS, jobSpanDays, formatAppointmentDate,
   cancellationNoticeLabel,
   cancellationPhase,
   cancellationTerms,
@@ -989,7 +989,7 @@ export class BookingsService implements OnModuleInit {
    * resta com'è e il cliente sa a che ora si continua domani. Un avviso solo
    * al giorno: un secondo tocco non ne manda un altro.
    */
-  async markDayDone(professionalUserId: string, bookingId: string, now: Date = new Date()) {
+  async markDayDone(professionalUserId: string, bookingId: string, input: DayDoneInput = { photoUrls: [] }, now: Date = new Date()) {
     const professionalProfile = await this.prisma.professionalProfile.findUnique({ where: { userId: professionalUserId }, select: { id: true } });
     if (!professionalProfile) throw new NotFoundException("Profilo professionista non trovato.");
     const booking = await this.prisma.booking.findUnique({ where: { id: bookingId }, include: { quote: { select: { guidedRequestId: true } } } });
@@ -999,6 +999,18 @@ export class BookingsService implements OnModuleInit {
     if (!later) throw new BadRequestException("Oggi non è un giorno a metà del lavoro: premi \"Lavoro terminato\" e scrivi l'importo.");
     const nextDay = later.days[0]!;
     const nextTime = formatAppointmentTime(booking.scheduledAt);
+    // Diario del giorno (docs/changelog/2026-12-10-lavori-diario-del-giorno.md): una riga
+    // e fino a 3 foto, facoltative; premendo di nuovo lo stesso giorno si aggiornano.
+    const note = input.note?.trim() || null;
+    const photoUrls = input.photoUrls ?? [];
+    const hasLog = Boolean(note) || photoUrls.length > 0;
+    if (hasLog) {
+      await this.prisma.bookingDayLog.upsert({
+        where: { bookingId_date: { bookingId, date: later.today } },
+        create: { bookingId, date: later.today, note, photoUrls },
+        update: { note, photoUrls },
+      });
+    }
     const sentToday = booking.dayDoneAt && wallClockNow(booking.dayDoneAt).toISOString().slice(0, 10) === later.today;
     if (sentToday) return { bookingId, dayDoneAt: booking.dayDoneAt!.toISOString(), nextDay, nextTime };
     const claimed = await this.prisma.booking.updateMany({
@@ -1012,9 +1024,16 @@ export class BookingsService implements OnModuleInit {
       nextDay,
       nextTime,
       serviceMode: booking.serviceMode,
+      ...(note ? { note } : {}),
+      ...(photoUrls.length > 0 ? { photoCount: photoUrls.length } : {}),
     });
     if (booking.quote) {
-      await this.timelineService.log(booking.quote.guidedRequestId, professionalProfile.id, "PROFESSIONAL", `Il professionista ha finito per oggi: si continua domani alle ${nextTime}.`);
+      await this.timelineService.log(
+        booking.quote.guidedRequestId,
+        professionalProfile.id,
+        "PROFESSIONAL",
+        `Il professionista ha finito per oggi: si continua domani alle ${nextTime}.${note ? ` Oggi: "${note}"` : ""}${photoUrls.length > 0 ? ` (${photoUrls.length === 1 ? "1 foto" : `${photoUrls.length} foto`} nel diario)` : ""}`,
+      );
     }
     await this.professionalMetricsService.touchActivity(professionalProfile.id);
     return { bookingId, dayDoneAt: now.toISOString(), nextDay, nextTime };
@@ -2450,6 +2469,7 @@ export class BookingsService implements OnModuleInit {
         review: true,
         finalItems: { orderBy: { position: "asc" } },
         extraItems: { orderBy: { proposedAt: "asc" } },
+        dayLogs: { orderBy: { date: "asc" }, select: { date: true, note: true, photoUrls: true } },
         issue: true,
         jobPayment: true,
         // Pallino "documento nuovo" nella colonna Documenti (docs/changelog/2026-12-01-colonna-documenti.md).
@@ -2568,6 +2588,8 @@ export class BookingsService implements OnModuleInit {
       finalItems: booking.finalItems.map((item) => ({ id: item.id, name: item.name, priceEurCents: item.priceEurCents })),
       // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md): le voci ritirate non si mostrano.
       extraItems: booking.extraItems.filter((item) => item.status !== "WITHDRAWN").map(serializeExtraItem),
+      // Diario del giorno (docs/changelog/2026-12-10-lavori-diario-del-giorno.md).
+      dayLogs: booking.dayLogs,
       // Motivo dell'importo diverso dal preventivo: lo legge anche il cliente (richiesta esplicita dell'utente).
       completionChangeReason: booking.completionChangeReason,
       // Nota lasciata dal professionista se ha annullato l'intervento (facoltativa).

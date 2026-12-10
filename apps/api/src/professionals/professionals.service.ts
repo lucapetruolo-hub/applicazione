@@ -2490,6 +2490,7 @@ export class ProfessionalsService {
         },
         finalItems: { orderBy: { position: "asc" } },
         extraItems: { orderBy: { proposedAt: "asc" } },
+        dayLogs: { orderBy: { date: "asc" }, select: { date: true, note: true, photoUrls: true } },
         issue: true,
         jobPayment: true,
         courtesyDocument: { select: COURTESY_DOCUMENT_FIELDS },
@@ -2641,6 +2642,8 @@ export class ProfessionalsService {
         finalItems: booking.finalItems.map((item) => ({ id: item.id, name: item.name, priceEurCents: item.priceEurCents })),
         // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md): le voci ritirate non si mostrano.
         extraItems: booking.extraItems.filter((item) => item.status !== "WITHDRAWN").map(serializeExtraItem),
+        // Diario del giorno (docs/changelog/2026-12-10-lavori-diario-del-giorno.md).
+        dayLogs: booking.dayLogs,
         cancellationNote: booking.cancellationNote,
         // Chi ha annullato — richiesta esplicita dell'utente, mostrato accanto
         // all'etichetta "Annullata".

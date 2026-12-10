@@ -20,6 +20,7 @@ import { ClientIssueStatus } from "./ClientIssueStatus";
 import { JobPaymentStatus } from "@/components/JobPaymentStatus";
 import { ConsentCheckbox } from "@/components/ConsentCheckbox";
 import { CardButton } from "@/components/CardButton";
+import { JobDayLogs } from "@/components/JobDayLogs";
 import { useDismissableUnreadCount } from "@/lib/useDismissableUnreadCount";
 import { PAYMENT_PAGE_LABEL, startExternalRedirectProgress, stopProgress } from "@/lib/navigationProgress";
 import { RebookReminderBox } from "./RebookReminderBox";
@@ -413,6 +414,12 @@ export function BookingSection({
           <Text fontSize={13} color={brand.grafite70}>
             Hai un dubbio? Scrivigli prima in chat.
           </Text>
+        </YStack>
+      ) : null}
+
+      {(booking.status === "CONFIRMED" || booking.status === "COMPLETED") && (booking.dayLogs ?? []).length > 0 ? (
+        <YStack backgroundColor={brand.gesso} borderRadius={radiusDoc} padding="4">
+          <JobDayLogs logs={booking.dayLogs} scheduledAt={booking.scheduledAt} scheduledEndAt={booking.scheduledEndAt} skippedDays={booking.skippedDays} />
         </YStack>
       ) : null}
 

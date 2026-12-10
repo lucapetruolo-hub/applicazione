@@ -7,6 +7,7 @@ import {
   cancelBookingByProfessionalSchema,
   clientConfirmCompleteSchema,
   interruptRequestSchema, skipDayRequestSchema, skipDayAnswerSchema, type SkipDayRequestInput, type SkipDayAnswerInput,
+  dayDoneSchema, type DayDoneInput,
   bookingExtraItemSchema, bookingExtraItemAnswerSchema, type BookingExtraItemInput, type BookingExtraItemAnswerInput,
   type InterruptRequestInput,
   completeBookingSchema,
@@ -220,8 +221,8 @@ export class BookingsController {
   /** "No, solo per oggi" in un lavoro su più giorni: il cliente sa che si continua domani (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
   @UseGuards(JwtAuthGuard)
   @Post(":id/day-done")
-  markDayDone(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
-    return this.bookingsService.markDayDone(req.user.userId, id);
+  markDayDone(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(dayDoneSchema), OwnMediaUrlsPipe) body: DayDoneInput) {
+    return this.bookingsService.markDayDone(req.user.userId, id, body);
   }
 
   /** Il cliente chiede di interrompere un lavoro su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */

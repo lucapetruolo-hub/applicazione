@@ -2743,8 +2743,15 @@ const BUILDERS: Record<string, Builder> = {
       subject: `${pro(ctx)} ha finito per oggi`,
       greeting: ctx.name,
       title: "Si continua domani",
-      paragraphs: [`**${pro(ctx)}** ha finito per oggi il lavoro per **${job(ctx)}**${at ? `: ${online ? "si continua" : "torna"} domani alle ${at}` : ": si continua domani"}.`],
-      cta: { label: "Apri la richiesta", url: clientJobUrl(payload) },
+      paragraphs: [
+        `**${pro(ctx)}** ha finito per oggi il lavoro per **${job(ctx)}**${at ? `: ${online ? "si continua" : "torna"} domani alle ${at}` : ": si continua domani"}.`,
+        // Diario del giorno (docs/changelog/2026-12-10-lavori-diario-del-giorno.md).
+        ...(typeof payload.photoCount === "number" && payload.photoCount > 0
+          ? [`Ha lasciato ${payload.photoCount === 1 ? "una foto" : `${payload.photoCount} foto`} di oggi: le trovi nella scheda del lavoro.`]
+          : []),
+      ],
+      details: str(payload.note) ? [{ label: "Fatto oggi", value: str(payload.note)!, long: true }] : undefined,
+      cta: { label: typeof payload.photoCount === "number" && payload.photoCount > 0 ? "Vedi le foto" : "Apri la richiesta", url: clientJobUrl(payload) },
       after: ["Se serve, scrivigli in chat dalla richiesta."],
     };
   },

@@ -315,6 +315,9 @@ export type BookingExtraItem = {
   answeredAt: string | null;
 };
 
+/** Un giorno del diario di un lavoro su più giorni (docs/changelog/2026-12-10-lavori-diario-del-giorno.md). */
+export type BookingDayLog = { date: string; note: string | null; photoUrls: string[] };
+
 export type ProfessionalBooking = {
   id: string;
   /**
@@ -379,6 +382,8 @@ export type ProfessionalBooking = {
   finalItems: { id: string; name: string; priceEurCents: number }[];
   /** "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md): voci proposte durante il lavoro, senza le ritirate. */
   extraItems?: BookingExtraItem[];
+  /** Diario del giorno, dal più vecchio (docs/changelog/2026-12-10-lavori-diario-del-giorno.md). */
+  dayLogs?: BookingDayLog[];
   /** Nota lasciata dal professionista quando annulla un intervento già confermato (facoltativa). */
   cancellationNote: string | null;
   /** Chi ha annullato — richiesta esplicita dell'utente, mostrato accanto all'etichetta "Annullata". `null` finché non CANCELED, o per righe annullate prima di questo campo. */
