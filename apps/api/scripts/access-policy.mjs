@@ -337,6 +337,10 @@ const owned = {
   "POST /bookings/:id/interrupt-request": booking({ owners: ["clientA"] }),
   "POST /bookings/:id/skip-day-request": booking({ owners: ["clientA"], body: () => ({ date: "2026-03-05" }) }),
   "POST /bookings/:id/skip-day-answer": booking({ owners: ["proA"], body: () => ({ accept: false }) }),
+  // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
+  "POST /bookings/:id/extra-items": booking({ owners: ["proA"], body: () => ({ name: "Stuccatura in più", priceEurCents: 5000 }) }),
+  "POST /bookings/:id/extra-items/:itemId/withdraw": booking({ owners: ["proA"], params: (f) => ({ id: f.bookingA, itemId: "00000000-0000-4000-8000-000000000000" }) }),
+  "POST /bookings/:id/extra-items/:itemId/answer": booking({ owners: ["clientA"], params: (f) => ({ id: f.bookingA, itemId: "00000000-0000-4000-8000-000000000000" }), body: () => ({ accept: false }) }),
   "POST /bookings/:id/professional-problem": booking({ body: () => ({ type: "CLIENT_ABSENT", description: "Il cliente non era in casa." }) }),
   "PATCH /bookings/:id/reopen": booking(),
   "POST /bookings/:id/reopen/accept": booking(),

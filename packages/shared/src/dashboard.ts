@@ -303,6 +303,16 @@ export type ProfessionalLead = {
  * dall'agenda pubblica (bookAgendaSlot), che non hanno una GuidedRequest
  * collegata.
  */
+/** Voce aggiunta durante il lavoro e la risposta del cliente (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md). */
+export type BookingExtraItem = {
+  id: string;
+  name: string;
+  priceEurCents: number;
+  status: "PROPOSED" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
+  proposedAt: string;
+  answeredAt: string | null;
+};
+
 export type ProfessionalBooking = {
   id: string;
   /**
@@ -365,6 +375,8 @@ export type ProfessionalBooking = {
    */
   finalAmountEurCents: number | null;
   finalItems: { id: string; name: string; priceEurCents: number }[];
+  /** "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md): voci proposte durante il lavoro, senza le ritirate. */
+  extraItems?: BookingExtraItem[];
   /** Nota lasciata dal professionista quando annulla un intervento già confermato (facoltativa). */
   cancellationNote: string | null;
   /** Chi ha annullato — richiesta esplicita dell'utente, mostrato accanto all'etichetta "Annullata". `null` finché non CANCELED, o per righe annullate prima di questo campo. */

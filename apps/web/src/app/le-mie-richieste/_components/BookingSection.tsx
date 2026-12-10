@@ -269,6 +269,24 @@ export function BookingSection({
     }
   }
 
+  // "Aggiungi al lavoro": il cliente accetta o rifiuta con un tocco (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
+  const [extraBusy, setExtraBusy] = useState<string | null>(null);
+  const [extraError, setExtraError] = useState<string | null>(null);
+  async function answerExtra(itemId: string, accept: boolean) {
+    setExtraError(null);
+    setExtraBusy(itemId);
+    try {
+      await apiClient.answerBookingExtraItem(token, booking.id, itemId, accept);
+      onChanged();
+    } catch (err) {
+      setExtraError(err instanceof Error ? err.message : "Non è andata, riprova.");
+    } finally {
+      setExtraBusy(null);
+    }
+  }
+  const proposedExtras = booking.status === "CONFIRMED" ? (booking.extraItems ?? []).filter((item) => item.status === "PROPOSED") : [];
+  const acceptedExtras = booking.status === "CONFIRMED" ? (booking.extraItems ?? []).filter((item) => item.status === "ACCEPTED") : [];
+
   const moment = useAppointmentMoment(booking);
   const live = booking.status === "CONFIRMED" || booking.status === "PENDING";
   const proGone = booking.professionalAccountDeleted;
@@ -343,6 +361,55 @@ export function BookingSection({
             </Text>
           </YStack>
         </XStack>
+      ) : null}
+
+      {proposedExtras.length > 0 && !proGone ? (
+        <YStack gap="3" backgroundColor={brand.ottoneVelo} borderRadius={radiusDoc} padding="4" data-testid="client-extra-items">
+          <YStack gap={2}>
+            <Text fontFamily="heading" fontWeight="800" fontSize={20} color={brand.grafite}>
+              {proposedExtras.length === 1 ? "Una voce in più per il lavoro" : `${proposedExtras.length} voci in più per il lavoro`}
+            </Text>
+            <Text fontSize={16} color={brand.grafite70}>
+              {booking.businessName} propone di aggiungere{proposedExtras.length === 1 ? ":" : " queste voci:"} se accetti, entra nella cifra finale del lavoro.
+            </Text>
+          </YStack>
+          {proposedExtras.map((item) => (
+            <YStack key={item.id} gap="2" data-testid="client-extra-item">
+              <XStack gap="3" alignItems="baseline" justifyContent="space-between">
+                <Text fontSize={17} fontWeight="700" color={brand.grafite} flex={1} minWidth={0}>
+                  {item.name}
+                </Text>
+                <Text fontSize={17} fontWeight="700" color={brand.grafite}>
+                  {formatEurCents(item.priceEurCents)}
+                </Text>
+              </XStack>
+              <XStack gap="2" flexWrap="wrap">
+                <CardButton flex="xs:1" fill="#0E7F7A" onPress={() => void answerExtra(item.id, true)} disabled={extraBusy !== null}>
+                  {extraBusy === item.id ? "Invio..." : "Accetta"}
+                </CardButton>
+                <CardButton flex="xs:1" onPress={() => void answerExtra(item.id, false)} disabled={extraBusy !== null}>
+                  No, grazie
+                </CardButton>
+              </XStack>
+            </YStack>
+          ))}
+          {extraError ? (
+            <div role="alert">
+              <Text fontSize={16} color={brand.urgenza}>
+                {extraError}
+              </Text>
+            </div>
+          ) : null}
+          <Text fontSize={13} color={brand.grafite70}>
+            Hai un dubbio? Scrivigli prima in chat.
+          </Text>
+        </YStack>
+      ) : null}
+
+      {acceptedExtras.length > 0 ? (
+        <Text fontSize={14} color={brand.grafite70} data-testid="client-extra-accepted">
+          Hai accettato di aggiungere: {acceptedExtras.map((item) => `${item.name} (${formatEurCents(item.priceEurCents)})`).join(", ")}.
+        </Text>
       ) : null}
 
       {live && proGone && isUpcoming(moment) ? (

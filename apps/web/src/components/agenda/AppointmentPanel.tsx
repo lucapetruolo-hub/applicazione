@@ -21,8 +21,12 @@ import {
   wallClockNow,
   wallClockToday,
   type ProfessionalBooking,
+  type BookingExtraItem,
   onTheWaySentToday,
+  formatEurCents,
+  MAX_PENDING_EXTRA_ITEMS,
 } from "@professionisti/shared";
+import { parseEuroToCents } from "@/components/CompleteJobModal";
 import { agendaPayment } from "@/lib/agendaPayment";
 import { CanceledInfo } from "@/components/CanceledInfo";
 import { canceledInfoForProfessional } from "@/lib/canceledInfo";
@@ -33,6 +37,14 @@ const STATUS_PILL: Record<ProfessionalBooking["status"], { label: string; tone: 
   COMPLETED: { label: "Terminato", tone: "teal" },
   CANCELED: { label: "Annullato", tone: "red" },
   NO_SHOW: { label: "Cliente assente", tone: "red" },
+};
+
+// "Aggiungi al lavoro": a che punto è ogni voce (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
+const EXTRA_STATUS: Record<BookingExtraItem["status"], { label: string; tone: string }> = {
+  PROPOSED: { label: "Aspetta il cliente", tone: "brass" },
+  ACCEPTED: { label: "Accettata", tone: "green" },
+  REJECTED: { label: "Non accettata", tone: "" },
+  WITHDRAWN: { label: "Ritirata", tone: "" },
 };
 
 /**
@@ -52,6 +64,8 @@ export function AppointmentPanel({
   onExtraDay,
   onInterrupt,
   onSkipDayAnswer,
+  onProposeExtraItem,
+  onWithdrawExtraItem,
   onSaveNote,
   onSaveMeetingLink,
   onOpenMessages,
@@ -69,6 +83,9 @@ export function AppointmentPanel({
   onInterrupt?: () => void;
   /** "Un giorno non ci sei?" del cliente: sposta il giorno in fondo o serve (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md). */
   onSkipDayAnswer?: (accept: boolean) => Promise<void>;
+  /** "Aggiungi al lavoro": voce con il prezzo, il cliente accetta o rifiuta (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md). */
+  onProposeExtraItem?: (name: string, priceEurCents: number) => Promise<void>;
+  onWithdrawExtraItem?: (itemId: string) => Promise<void>;
   onSaveNote: (note: string) => Promise<void>;
   onSaveMeetingLink: (link: string) => Promise<void>;
   onOpenMessages?: () => void;
@@ -82,6 +99,11 @@ export function AppointmentPanel({
   const [askingExtraDay, setAskingExtraDay] = useState(false);
   const [sendingExtraDay, setSendingExtraDay] = useState(false);
   const [answeringSkip, setAnsweringSkip] = useState(false);
+  const [addingExtra, setAddingExtra] = useState(false);
+  const [extraName, setExtraName] = useState("");
+  const [extraPrice, setExtraPrice] = useState("");
+  const [sendingExtra, setSendingExtra] = useState(false);
+  const [withdrawingExtra, setWithdrawingExtra] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
@@ -156,6 +178,10 @@ export function AppointmentPanel({
   const skipDay = booking.status === "CONFIRMED" ? (booking.skipDayRequestedFor ?? null) : null;
   const skipEnd = skipDay && booking.scheduledEndAt ? addWorkDays(booking.scheduledAt, booking.scheduledEndAt, [...(booking.skippedDays ?? []), skipDay], 1).lastDate : null;
   const dayLong = (date: string) => formatAppointmentDate(`${date}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" });
+  // "Aggiungi al lavoro" dal giorno del lavoro (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
+  const extraItems = booking.extraItems ?? [];
+  const canAddExtra = Boolean(onProposeExtraItem) && booking.status === "CONFIRMED" && !startsLater;
+  const pendingExtras = extraItems.filter((item) => item.status === "PROPOSED").length;
   const canceledInfo = booking.status === "CANCELED" ? canceledInfoForProfessional(booking, "Annullato") : null;
 
   return (
@@ -402,6 +428,98 @@ export function AppointmentPanel({
                 Servono altri giorni?
               </button>
             )}
+          </div>
+        ) : null}
+
+        {canAddExtra || extraItems.length > 0 ? (
+          <div className="ag-sec" data-testid="extra-items">
+            {extraItems.length > 0 ? (
+              <>
+                <h3>Voci aggiunte al lavoro</h3>
+                <ul className="ag-extra-list">
+                  {extraItems.map((item) => (
+                    <li key={item.id} data-testid="extra-item">
+                      <span className="ag-extra-name">{item.name}</span>
+                      <span className="ag-extra-price">{formatEurCents(item.priceEurCents)}</span>
+                      <span className={`ag-pill ${EXTRA_STATUS[item.status].tone}`}>{EXTRA_STATUS[item.status].label}</span>
+                      {item.status === "PROPOSED" && onWithdrawExtraItem && booking.status === "CONFIRMED" ? (
+                        <button
+                          type="button"
+                          className="ag-link"
+                          disabled={withdrawingExtra === item.id}
+                          onClick={() => run(() => onWithdrawExtraItem(item.id), (busy) => setWithdrawingExtra(busy ? item.id : null))}
+                        >
+                          Ritira
+                        </button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+                {extraItems.some((item) => item.status === "ACCEPTED") && booking.status === "CONFIRMED" ? (
+                  <p className="ag-muted" style={{ fontSize: 13.5, marginTop: 6, marginBottom: canAddExtra ? 10 : 0 }}>
+                    Le voci accettate sono già scritte quando segni il lavoro come terminato.
+                  </p>
+                ) : null}
+              </>
+            ) : null}
+            {canAddExtra ? (
+              addingExtra ? (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const cents = parseEuroToCents(extraPrice);
+                    if (!extraName.trim()) return setError("Scrivi cosa aggiungi al lavoro.");
+                    if (!cents) return setError("Scrivi il prezzo della voce, in euro.");
+                    void run(async () => {
+                      await onProposeExtraItem!(extraName.trim(), cents);
+                      setExtraName("");
+                      setExtraPrice("");
+                      setAddingExtra(false);
+                    }, setSendingExtra);
+                  }}
+                >
+                  <h3>Aggiungi al lavoro</h3>
+                  <div className="ag-extra-form">
+                    <input
+                      className="ag-input"
+                      value={extraName}
+                      onChange={(e) => setExtraName(e.target.value)}
+                      placeholder="Es. stuccatura del soffitto"
+                      aria-label="Cosa aggiungi al lavoro"
+                      maxLength={120}
+                    />
+                    <div className="ag-extra-price-field">
+                      <input
+                        className="ag-input"
+                        value={extraPrice}
+                        onChange={(e) => setExtraPrice(e.target.value)}
+                        inputMode="decimal"
+                        placeholder="0"
+                        aria-label="Prezzo in euro"
+                      />
+                      <span aria-hidden>€</span>
+                    </div>
+                  </div>
+                  <p className="ag-muted" style={{ fontSize: 13.5, margin: "8px 0 10px" }}>
+                    Lo chiediamo al cliente: se accetta, la voce entra nella cifra finale senza dover spiegare il motivo.
+                  </p>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button type="submit" className="ag-btn sm primary" disabled={sendingExtra}>
+                      {sendingExtra ? "Invio..." : "Chiedi al cliente"}
+                    </button>
+                    <button type="button" className="ag-btn sm" disabled={sendingExtra} onClick={() => setAddingExtra(false)}>
+                      Non serve
+                    </button>
+                  </div>
+                </form>
+              ) : pendingExtras >= MAX_PENDING_EXTRA_ITEMS ? (
+                <p className="ag-muted" style={{ fontSize: 13.5 }}>Il cliente ha {MAX_PENDING_EXTRA_ITEMS} voci da guardare: aspetta che risponda.</p>
+              ) : (
+                <button type="button" className="ag-link" onClick={() => { setError(null); setAddingExtra(true); }}>
+                  Aggiungi al lavoro
+                </button>
+              )
+            ) : null}
           </div>
         ) : null}
 

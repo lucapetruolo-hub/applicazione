@@ -7,6 +7,7 @@ import {
   cancelBookingByProfessionalSchema,
   clientConfirmCompleteSchema,
   interruptRequestSchema, skipDayRequestSchema, skipDayAnswerSchema, type SkipDayRequestInput, type SkipDayAnswerInput,
+  bookingExtraItemSchema, bookingExtraItemAnswerSchema, type BookingExtraItemInput, type BookingExtraItemAnswerInput,
   type InterruptRequestInput,
   completeBookingSchema,
   jobIssueChatOutcomeSchema,
@@ -242,6 +243,32 @@ export class BookingsController {
   @Post(":id/skip-day-answer")
   answerSkipDay(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(skipDayAnswerSchema)) body: SkipDayAnswerInput) {
     return this.bookingsService.answerSkipDay(req.user.userId, id, body.accept);
+  }
+
+  /** "Aggiungi al lavoro": il professionista propone una voce con il prezzo (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md). */
+  @UseGuards(JwtAuthGuard)
+  @Post(":id/extra-items")
+  proposeExtraItem(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(bookingExtraItemSchema)) body: BookingExtraItemInput) {
+    return this.bookingsService.proposeExtraItem(req.user.userId, id, body);
+  }
+
+  /** Il professionista ritira una voce a cui il cliente non ha ancora risposto. */
+  @UseGuards(JwtAuthGuard)
+  @Post(":id/extra-items/:itemId/withdraw")
+  withdrawExtraItem(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Param("itemId") itemId: string) {
+    return this.bookingsService.withdrawExtraItem(req.user.userId, id, itemId);
+  }
+
+  /** Il cliente accetta o rifiuta la voce con un tocco. */
+  @UseGuards(JwtAuthGuard)
+  @Post(":id/extra-items/:itemId/answer")
+  answerExtraItem(
+    @Req() req: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Param("itemId") itemId: string,
+    @Body(new ZodValidationPipe(bookingExtraItemAnswerSchema)) body: BookingExtraItemAnswerInput,
+  ) {
+    return this.bookingsService.answerExtraItem(req.user.userId, id, itemId, body.accept);
   }
 
   /** "Sto arrivando" (docs/CHANGELOG.md §288): avvisa il cliente, una volta sola. */

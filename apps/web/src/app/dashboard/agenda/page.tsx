@@ -710,6 +710,19 @@ function DashboardAgendaContent() {
     });
   }
 
+  // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
+  async function handleProposeExtraItem(booking: ProfessionalBooking, name: string, priceEurCents: number) {
+    if (!token) return;
+    const item = await apiClient.proposeBookingExtraItem(token, booking.id, name, priceEurCents);
+    patchBooking(booking.id, { extraItems: [...(booking.extraItems ?? []), item] });
+  }
+
+  async function handleWithdrawExtraItem(booking: ProfessionalBooking, itemId: string) {
+    if (!token) return;
+    await apiClient.withdrawBookingExtraItem(token, booking.id, itemId);
+    patchBooking(booking.id, { extraItems: (booking.extraItems ?? []).filter((item) => item.id !== itemId) });
+  }
+
   async function handleExtraDay(booking: ProfessionalBooking, days = 1) {
     if (!token) return;
     const result = await apiClient.proposeExtraDay(token, booking.id, days);
@@ -2578,6 +2591,8 @@ function DashboardAgendaContent() {
           onOnTheWay={() => handleOnTheWay(selectedBooking)}
           onExtraDay={(days) => handleExtraDay(selectedBooking, days)}
           onSkipDayAnswer={(accept) => handleSkipDayAnswer(selectedBooking, accept)}
+          onProposeExtraItem={(name, cents) => handleProposeExtraItem(selectedBooking, name, cents)}
+          onWithdrawExtraItem={(itemId) => handleWithdrawExtraItem(selectedBooking, itemId)}
           onInterrupt={() => {
             setInterrupting(true);
             setCompletingBooking(selectedBooking);
@@ -2592,6 +2607,7 @@ function DashboardAgendaContent() {
       {completingBooking ? (
         <CompleteJobModal
           quotedItems={completingBooking.items}
+          extraItems={completingBooking.extraItems}
           jobName={completingBooking.categoryLabel}
           jobSummary={completeJobSummary(
             completingBooking.clientName || [completingBooking.recipientName, completingBooking.recipientSurname].filter(Boolean).join(" "),

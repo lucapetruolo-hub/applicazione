@@ -63,6 +63,7 @@ import type {
   ProfessionalAgenda,
   ProfessionalAvailableSlot,
   ProfessionalBooking,
+  BookingExtraItem,
   AgendaWeekTemplate,
   AgendaWeekTemplateState,
   WeekTemplatePreview,
@@ -286,6 +287,8 @@ export type ClientBooking = {
   /** Importo finale esatto (voci del preventivo + eventuali extra), valorizzato solo a lavoro terminato. */
   finalAmountEurCents: number | null;
   finalItems: { id: string; name: string; priceEurCents: number }[];
+  /** "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md): voci proposte durante il lavoro, senza le ritirate. */
+  extraItems?: BookingExtraItem[];
   /** Motivo scritto dal professionista quando l'importo finale esce dal preventivo, null altrimenti. */
   completionChangeReason: string | null;
   /** Nota lasciata dal professionista se ha annullato l'intervento (facoltativa). */
@@ -2582,6 +2585,29 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
     /** Il professionista sposta in fondo il giorno chiesto dal cliente, o gli serve. */
     answerBookingSkipDay: (token: string, bookingId: string, accept: boolean) =>
       request<{ bookingId: string; scheduledEndAt: string | null }>(`/bookings/${bookingId}/skip-day-answer`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ accept }),
+      }),
+
+    /** "Aggiungi al lavoro": il professionista propone una voce con il prezzo (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md). */
+    proposeBookingExtraItem: (token: string, bookingId: string, name: string, priceEurCents: number) =>
+      request<BookingExtraItem>(`/bookings/${bookingId}/extra-items`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ name, priceEurCents }),
+      }),
+
+    /** Il professionista ritira una voce a cui il cliente non ha ancora risposto. */
+    withdrawBookingExtraItem: (token: string, bookingId: string, itemId: string) =>
+      request<BookingExtraItem>(`/bookings/${bookingId}/extra-items/${itemId}/withdraw`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+
+    /** Il cliente accetta o rifiuta la voce aggiunta al lavoro. */
+    answerBookingExtraItem: (token: string, bookingId: string, itemId: string, accept: boolean) =>
+      request<BookingExtraItem>(`/bookings/${bookingId}/extra-items/${itemId}/answer`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify({ accept }),

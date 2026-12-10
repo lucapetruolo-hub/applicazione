@@ -2602,6 +2602,7 @@ export function RequestCard({
       {showCompleteModal && booking ? (
         <CompleteJobModal
           quotedItems={booking.items}
+          extraItems={booking.extraItems}
           jobName={gr.categoryLabel}
           jobSummary={completeJobSummary(clientName, gr.categoryLabel, booking.scheduledAt, booking.scheduledEndAt, undefined, booking.skippedDays)}
           paidOnline={booking.payment?.method === "ONLINE" && !booking.payment.balanceDirect}

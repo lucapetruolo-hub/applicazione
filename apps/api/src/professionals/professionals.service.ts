@@ -137,6 +137,7 @@ import { ProfessionalVerificationService } from "../professional-verification/pr
 import { clientNameForProfessional, publicClientName } from "../common/client-name.util";
 import { cancellationNoticeFor } from "../bookings/one-job-per-request";
 import { bookingDateChange } from "../quotes/booked-date-change";
+import { serializeExtraItem } from "../bookings/extra-items";
 
 /** Coordinate dentro l'inquadratura della mappa (0,0 = comune non ancora trovato, mai sulla mappa). */
 function withinBounds(pro: { latitude: number; longitude: number }, bounds: ResultsBounds): boolean {
@@ -2493,6 +2494,7 @@ export class ProfessionalsService {
           },
         },
         finalItems: { orderBy: { position: "asc" } },
+        extraItems: { orderBy: { proposedAt: "asc" } },
         issue: true,
         jobPayment: true,
         courtesyDocument: { select: COURTESY_DOCUMENT_FIELDS },
@@ -2642,6 +2644,8 @@ export class ProfessionalsService {
         })),
         finalAmountEurCents: booking.finalAmountEurCents,
         finalItems: booking.finalItems.map((item) => ({ id: item.id, name: item.name, priceEurCents: item.priceEurCents })),
+        // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md): le voci ritirate non si mostrano.
+        extraItems: booking.extraItems.filter((item) => item.status !== "WITHDRAWN").map(serializeExtraItem),
         cancellationNote: booking.cancellationNote,
         // Chi ha annullato — richiesta esplicita dell'utente, mostrato accanto
         // all'etichetta "Annullata".

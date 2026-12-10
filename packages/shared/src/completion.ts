@@ -63,3 +63,20 @@ export function completionDeviationText(deviation: CompletionDeviation): string 
   const text = parts.join(" e ");
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
 }
+
+/**
+ * "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md):
+ * le voci accettate dal cliente durante il lavoro valgono come preventivate,
+ * a prezzo fisso, così la cifra finale che le contiene non chiede un motivo.
+ * Senza preventivo (prenotazione diretta) non c'è nulla da confrontare.
+ */
+export function quotedWithAcceptedExtras(
+  quotedItems: QuotedItemRange[],
+  extraItems: { name: string; priceEurCents: number; status: string }[],
+): QuotedItemRange[] {
+  if (quotedItems.length === 0) return quotedItems;
+  const accepted = extraItems
+    .filter((item) => item.status === "ACCEPTED")
+    .map((item) => ({ name: item.name, priceMinEurCents: item.priceEurCents, priceMaxEurCents: item.priceEurCents }));
+  return [...quotedItems, ...accepted];
+}
