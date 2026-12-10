@@ -2619,8 +2619,9 @@ export function RequestCard({
           jobSummary={completeJobSummary(clientName, gr.categoryLabel, booking.scheduledAt, booking.scheduledEndAt, undefined, booking.skippedDays)}
           paidOnline={booking.payment?.method === "ONLINE" && !booking.payment.balanceDirect}
           days={{ start: booking.scheduledAt, end: booking.scheduledEndAt, skipped: booking.skippedDays }}
-          onDayDone={async () => {
-            await apiClient.markBookingDayDone(token, booking.id);
+          onDayDone={async (log) => {
+            await apiClient.markBookingDayDone(token, booking.id, log);
+            onChanged();
           }}
           interrupt={interruptMode}
           interruptRequestNote={booking.interruptRequestNote}

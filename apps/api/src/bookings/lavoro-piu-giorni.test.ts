@@ -30,6 +30,7 @@ function buildService(booking: Record<string, unknown> = BOOKING) {
     professionalFiscalProfile: { findUnique: vi.fn().mockResolvedValue({ entityType: "PRIVATE_INDIVIDUAL" }) },
     jobPayment: { findUnique: vi.fn().mockResolvedValue(null) },
     bookingFinalItem: { deleteMany: vi.fn(), createMany: vi.fn() },
+    bookingDayLog: { upsert: vi.fn(async () => ({})) },
     $transaction: vi.fn().mockResolvedValue([]),
   };
   const notify = vi.fn();
@@ -123,6 +124,27 @@ describe("\"No, solo per oggi\"", () => {
     const nextDay = buildService({ ...BOOKING, dayDoneAt: new Date("2026-12-05T13:00:00.000Z") });
     await nextDay.service.markDayDone("pro-user-1", "bk-1");
     expect(nextDay.notify).toHaveBeenCalledTimes(1);
+  });
+
+  it("diario del giorno: riga e foto salvate per oggi, nell'avviso e nella cronologia (docs/changelog/2026-12-10-lavori-diario-del-giorno.md)", async () => {
+    const { service, prisma, notify, log } = buildService();
+    await service.markDayDone("pro-user-1", "bk-1", { note: "Stuccate le pareti della camera", photoUrls: ["https://res.cloudinary.com/x/a.jpg"] });
+    expect(prisma.bookingDayLog.upsert).toHaveBeenCalledWith({
+      where: { bookingId_date: { bookingId: "bk-1", date: "2026-12-05" } },
+      create: { bookingId: "bk-1", date: "2026-12-05", note: "Stuccate le pareti della camera", photoUrls: ["https://res.cloudinary.com/x/a.jpg"] },
+      update: { note: "Stuccate le pareti della camera", photoUrls: ["https://res.cloudinary.com/x/a.jpg"] },
+    });
+    expect(notify).toHaveBeenCalledWith("client-1", "JOB_DAY_DONE", expect.objectContaining({ note: "Stuccate le pareti della camera", photoCount: 1 }));
+    expect(log).toHaveBeenCalledWith("gr-1", "pro-1", "PROFESSIONAL", expect.stringContaining('Oggi: "Stuccate le pareti della camera" (1 foto nel diario)'));
+    // Senza riga né foto non si salva nulla.
+    const empty = buildService();
+    await empty.service.markDayDone("pro-user-1", "bk-1", { photoUrls: [] });
+    expect(empty.prisma.bookingDayLog.upsert).not.toHaveBeenCalled();
+    // Già avvisato oggi: il diario si aggiorna, nessun secondo avviso.
+    const again = buildService({ ...BOOKING, dayDoneAt: new Date("2026-12-05T13:00:00.000Z") });
+    await again.service.markDayDone("pro-user-1", "bk-1", { note: "Anche il bagno", photoUrls: [] });
+    expect(again.prisma.bookingDayLog.upsert).toHaveBeenCalledTimes(1);
+    expect(again.notify).not.toHaveBeenCalled();
   });
 
   it("non vale l'ultimo giorno né per un lavoro di un giorno", async () => {

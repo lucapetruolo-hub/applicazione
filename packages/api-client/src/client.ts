@@ -64,6 +64,7 @@ import type {
   ProfessionalAvailableSlot,
   ProfessionalBooking,
   BookingExtraItem,
+  BookingDayLog,
   AgendaWeekTemplate,
   AgendaWeekTemplateState,
   WeekTemplatePreview,
@@ -289,6 +290,8 @@ export type ClientBooking = {
   finalItems: { id: string; name: string; priceEurCents: number }[];
   /** "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md): voci proposte durante il lavoro, senza le ritirate. */
   extraItems?: BookingExtraItem[];
+  /** Diario del giorno, dal più vecchio (docs/changelog/2026-12-10-lavori-diario-del-giorno.md). */
+  dayLogs?: BookingDayLog[];
   /** Motivo scritto dal professionista quando l'importo finale esce dal preventivo, null altrimenti. */
   completionChangeReason: string | null;
   /** Nota lasciata dal professionista se ha annullato l'intervento (facoltativa). */
@@ -2560,10 +2563,11 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       }),
 
     /** "No, solo per oggi" in un lavoro su più giorni: il cliente sa che si continua domani (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */
-    markBookingDayDone: (token: string, bookingId: string) =>
+    markBookingDayDone: (token: string, bookingId: string, log: { note?: string; photoUrls?: string[] } = {}) =>
       request<{ bookingId: string; dayDoneAt: string; nextDay: string; nextTime: string }>(`/bookings/${bookingId}/day-done`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ note: log.note || undefined, photoUrls: log.photoUrls ?? [] }),
       }),
 
     /** Il cliente chiede di interrompere un lavoro su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */

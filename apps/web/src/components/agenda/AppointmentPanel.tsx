@@ -28,6 +28,7 @@ import {
 } from "@professionisti/shared";
 import { parseEuroToCents } from "@/components/CompleteJobModal";
 import { PhotoPicker } from "@/components/PhotoPicker";
+import { JobDayLogs } from "@/components/JobDayLogs";
 
 const MAX_EXTRA_PHOTOS = 3;
 import { agendaPayment } from "@/lib/agendaPayment";
@@ -446,6 +447,12 @@ export function AppointmentPanel({
                 Servono altri giorni?
               </button>
             )}
+          </div>
+        ) : null}
+
+        {(booking.dayLogs ?? []).length > 0 ? (
+          <div className="ag-sec">
+            <JobDayLogs logs={booking.dayLogs} scheduledAt={booking.scheduledAt} scheduledEndAt={booking.scheduledEndAt} skippedDays={booking.skippedDays} title="Il tuo diario · lo vede il cliente" headingClassName="ag-day-logs-title" />
           </div>
         ) : null}
 

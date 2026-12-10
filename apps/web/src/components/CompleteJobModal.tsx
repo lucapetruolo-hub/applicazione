@@ -33,6 +33,7 @@ import { ButtonWaitBar } from "@/components/WaitBar";
 import { PhotoPicker } from "@/components/PhotoPicker";
 
 const MAX_COMPLETION_PHOTOS = 5;
+const MAX_DAY_PHOTOS = 3;
 const MAX_NOTE_LENGTH = 1000;
 
 const textareaStyle = {
@@ -138,8 +139,8 @@ export function CompleteJobModal({
    * (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
    */
   days?: { start: string; end: string | null; skipped?: string[] };
-  /** "No, solo per oggi": avvisa il cliente che si continua domani. */
-  onDayDone?: () => Promise<void>;
+  /** "No, solo per oggi": avvisa il cliente che si continua domani, con il diario del giorno (docs/changelog/2026-12-10-lavori-diario-del-giorno.md). */
+  onDayDone?: (log: { note?: string; photoUrls: string[] }) => Promise<void>;
   /**
    * "Interrompi il lavoro" di un lavoro su più giorni già cominciato
    * (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md): niente
@@ -158,9 +159,28 @@ export function CompleteJobModal({
   const [today] = useState(() => wallClockToday().toISOString().slice(0, 10));
   const jobDay = days ? jobDayOf(days.start, days.end, today, days.skipped) : null;
   const midJob = jobDay && !jobDay.isLast ? jobDay : null;
-  const [step, setStep] = useState<"ask" | "form" | "dayDone">(midJob && onDayDone && !interrupt ? "ask" : "form");
+  const [step, setStep] = useState<"ask" | "form" | "dayLog" | "dayDone">(midJob && onDayDone && !interrupt ? "ask" : "form");
   const [dayDoneBusy, setDayDoneBusy] = useState(false);
   const [dayDoneError, setDayDoneError] = useState<string | null>(null);
+  // Diario del giorno: una riga e fino a 3 foto, facoltative.
+  const [dayNote, setDayNote] = useState("");
+  const [dayPhotos, setDayPhotos] = useState<string[]>([]);
+  const [dayPhotoBusy, setDayPhotoBusy] = useState(false);
+  async function addDayPhotos(files: File[]) {
+    const kept = files.slice(0, Math.max(0, MAX_DAY_PHOTOS - dayPhotos.length));
+    setDayDoneError(null);
+    setDayPhotoBusy(true);
+    try {
+      for (const file of kept) {
+        const url = await uploadPhoto(file);
+        setDayPhotos((prev) => [...prev, url].slice(0, MAX_DAY_PHOTOS));
+      }
+    } catch (err) {
+      setDayDoneError(err instanceof Error ? err.message : "Errore durante il caricamento della foto.");
+    } finally {
+      setDayPhotoBusy(false);
+    }
+  }
   const nextTime = days ? formatAppointmentTime(days.start) : null;
   const freedDays = midJob ? jobDaysText(midJob.daysAfter) : null;
   const jobDaysLine = days ? formatJobDays(days.start, days.end, days.skipped) : null;
@@ -360,7 +380,7 @@ export function CompleteJobModal({
     setDayDoneError(null);
     setDayDoneBusy(true);
     try {
-      await onDayDone();
+      await onDayDone({ note: dayNote.trim() || undefined, photoUrls: dayPhotos });
       setStep("dayDone");
     } catch (err) {
       setDayDoneError(err instanceof Error ? err.message : "Non è andata, riprova.");
@@ -436,9 +456,8 @@ export function CompleteJobModal({
                 </Text>
               </YStack>
               <YStack gap="1">
-                <Button variant="secondary" size="3" height={48} onPress={() => void handleDayDone()} disabled={dayDoneBusy}>
+                <Button variant="secondary" size="3" height={48} onPress={() => setStep("dayLog")} disabled={dayDoneBusy}>
                   No, solo per oggi
-                  {dayDoneBusy ? <ButtonWaitBar label="Un attimo…" /> : null}
                 </Button>
                 <Text fontSize={13} color={brand.grafite70}>
                   Il lavoro resta com&apos;è. Diciamo al cliente che domani si continua{nextTime ? ` alle ${nextTime}` : ""}.
@@ -455,6 +474,86 @@ export function CompleteJobModal({
             <Button variant="ghost" size="3" height={44} alignSelf="flex-start" onPress={onClose} disabled={dayDoneBusy}>
               Annulla
             </Button>
+          </>
+        ) : step === "dayLog" ? (
+          <>
+            <YStack gap="1">
+              <Text fontFamily="heading" fontWeight="800" fontSize="6" color={brand.grafite}>
+                Cosa hai fatto oggi?
+              </Text>
+              <Text fontSize={16} color={brand.grafite70}>
+                Facoltativo: una riga e qualche foto per il cliente. Restano nel diario del lavoro, utili se poi serve dimostrare cosa è stato fatto.
+              </Text>
+            </YStack>
+            <textarea
+              value={dayNote}
+              onChange={(e) => setDayNote(e.target.value.slice(0, 300))}
+              placeholder="Es. stuccate le pareti della camera"
+              aria-label="Cosa hai fatto oggi"
+              style={textareaStyle}
+            />
+            <XStack gap="2" flexWrap="wrap" alignItems="center" data-testid="day-log-photos">
+              {dayPhotos.map((url, index) => (
+                <YStack key={url} width={64} height={64} borderRadius="3" overflow="hidden" borderWidth={1} borderColor={brand.filetto} position="relative">
+                  <MediaPreview url={url} />
+                  <button
+                    type="button"
+                    aria-label={`Togli la foto ${index + 1}`}
+                    onClick={() => setDayPhotos((prev) => prev.filter((u) => u !== url))}
+                    style={{ position: "absolute", top: 2, right: 2, width: 22, height: 22, borderRadius: 999, border: 0, background: brand.grafite, color: "#fff", cursor: "pointer", display: "grid", placeItems: "center" }}
+                  >
+                    <X size={12} aria-hidden />
+                  </button>
+                </YStack>
+              ))}
+              {dayPhotos.length < MAX_DAY_PHOTOS ? (
+                <PhotoPicker
+                  accept="image/*"
+                  disabled={dayPhotoBusy}
+                  maxPhotos={MAX_DAY_PHOTOS - dayPhotos.length}
+                  onFile={(file) => void addDayPhotos([file])}
+                  onFiles={(files) => void addDayPhotos(files)}
+                  trigger={(open) => (
+                    <YStack
+                      width={64}
+                      height={64}
+                      borderRadius="3"
+                      borderWidth={1}
+                      borderColor={brand.filetto}
+                      borderStyle="dashed"
+                      alignItems="center"
+                      justifyContent="center"
+                      cursor="pointer"
+                      opacity={dayPhotoBusy ? 0.6 : 1}
+                      onPress={open}
+                      role="button"
+                      aria-label="Aggiungi una foto di oggi"
+                    >
+                      {dayPhotoBusy ? <UploadingDots dotSize={6} /> : <Text fontSize="6" color={brand.grafite70}>+</Text>}
+                    </YStack>
+                  )}
+                />
+              ) : null}
+            </XStack>
+            {dayDoneError ? (
+              <div role="alert">
+                <Text color={brand.urgenza} fontSize={16}>
+                  {dayDoneError}
+                </Text>
+              </div>
+            ) : null}
+            <XStack gap="3" flexWrap="wrap" alignItems="center">
+              <Button variant="primary" size="3" height={48} onPress={() => void handleDayDone()} disabled={dayDoneBusy || dayPhotoBusy}>
+                {dayNote.trim() || dayPhotos.length > 0 ? "Manda al cliente" : "Avvisa il cliente"}
+                {dayDoneBusy ? <ButtonWaitBar label="Un attimo…" /> : null}
+              </Button>
+              <Button variant="ghost" size="3" height={44} onPress={() => setStep("ask")} disabled={dayDoneBusy}>
+                Indietro
+              </Button>
+            </XStack>
+            <Text fontSize={13} color={brand.grafite70}>
+              Diciamo al cliente che domani si continua{nextTime ? ` alle ${nextTime}` : ""}.
+            </Text>
           </>
         ) : step === "dayDone" ? (
           <>

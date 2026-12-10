@@ -1562,6 +1562,8 @@ model Booking {
   // "Aggiungi al lavoro": voci proposte dal professionista durante il lavoro,
   // il cliente le accetta o le rifiuta (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
   extraItems          BookingExtraItem[]
+  // Diario del giorno con "No, solo per oggi" (docs/changelog/2026-12-10-lavori-diario-del-giorno.md).
+  dayLogs             BookingDayLog[]
 
   // Foto/video del lavoro terminato, allegate da ciascuna parte al momento
   // della propria conferma "Lavoro terminato" (richiesta esplicita
@@ -1778,6 +1780,26 @@ model BookingExtraItem {
 
   @@index([bookingId])
   @@map("booking_extra_items")
+}
+
+/// Diario del giorno di un lavoro su più giorni: con "No, solo per oggi" il
+/// professionista lascia una riga e fino a 3 foto, il cliente le vede nella
+/// scheda del lavoro. Restano come prova (art. 1665 c.c., verifica dell'opera)
+/// (docs/changelog/2026-12-10-lavori-diario-del-giorno.md).
+model BookingDayLog {
+  id        String   @id @default(uuid())
+  bookingId String
+  /// Giorno del lavoro, AAAA-MM-GG (ora italiana).
+  date      String
+  note      String?
+  photoUrls String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, date])
+  @@map("booking_day_logs")
 }
 
 enum BookingExtraItemStatus {

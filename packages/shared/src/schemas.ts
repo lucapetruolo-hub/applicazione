@@ -803,6 +803,15 @@ export const bookingExtraItemSchema = z.object({
 export type BookingExtraItemInput = z.infer<typeof bookingExtraItemSchema>;
 export const bookingExtraItemAnswerSchema = z.object({ accept: z.boolean() });
 export type BookingExtraItemAnswerInput = z.infer<typeof bookingExtraItemAnswerSchema>;
+/**
+ * "No, solo per oggi" con il diario del giorno (docs/changelog/2026-12-10-lavori-diario-del-giorno.md):
+ * una riga e fino a 3 foto, entrambe facoltative.
+ */
+export const dayDoneSchema = z.object({
+  note: z.string().trim().max(300).optional(),
+  photoUrls: z.array(z.string().url()).max(3).default([]),
+});
+export type DayDoneInput = z.infer<typeof dayDoneSchema>;
 /** Voci in attesa del cliente alla volta: oltre, si parla in chat. */
 export const MAX_PENDING_EXTRA_ITEMS = 5;
 

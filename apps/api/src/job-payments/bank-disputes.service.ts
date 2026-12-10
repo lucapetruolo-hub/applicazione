@@ -39,6 +39,8 @@ const JOB_INCLUDE = {
       finalItems: { orderBy: { position: "asc" } },
       // "Aggiungi al lavoro": le voci accettate dal cliente sono una prova (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro-migliorie.md).
       extraItems: { where: { status: "ACCEPTED" }, orderBy: { answeredAt: "asc" }, select: { name: true, priceEurCents: true, proposedAt: true, answeredAt: true } },
+      // Diario del giorno (docs/changelog/2026-12-10-lavori-diario-del-giorno.md).
+      dayLogs: { orderBy: { date: "asc" }, select: { date: true, note: true, photoUrls: true } },
       issue: { select: { type: true, status: true, createdAt: true } },
       quote: { include: { items: { orderBy: { position: "asc" } }, guidedRequest: { select: { id: true, description: true, createdAt: true, category: { select: { label: true } } } } } },
     },
@@ -429,6 +431,17 @@ export class BankDisputesService {
         },
       );
     }
+    const logs = (b.dayLogs ?? []).filter((log) => log.note || log.photoUrls.length > 0);
+    if (logs.length > 0) {
+      blocks.push(
+        { type: "heading", text: "Diario del lavoro, giorno per giorno" },
+        {
+          type: "table",
+          columns: [{ label: "Giorno", width: 2 }, { label: "Fatto quel giorno", width: 4 }],
+          rows: logs.map((log) => ({ cells: [day(new Date(`${log.date}T12:00:00.000Z`)), log.note ?? (log.photoUrls.length === 1 ? "1 foto" : `${log.photoUrls.length} foto`)] })),
+        },
+      );
+    }
     if (b.clientCompletionNote) blocks.push({ type: "heading", text: "Nota del cliente alla conferma" }, { type: "text", lines: [b.clientCompletionNote] });
     if (job.disputeProNote) blocks.push({ type: "heading", text: "Spiegazione del professionista" }, { type: "text", lines: [job.disputeProNote] });
     return { title: "Riepilogo del lavoro", subtitle: `Contestazione ${job.stripeDisputeId} · ${formatEur(job.paidEurCents)} pagati online`, blocks };
@@ -465,6 +478,8 @@ export class BankDisputesService {
       ...b.professionalCompletionPhotoUrls.map((url) => ({ url, caption: `Lavoro terminato, foto del professionista${b.professionalCompletedAt ? ` (${day(b.professionalCompletedAt)})` : ""}` })),
       ...b.clientCompletionPhotoUrls.map((url) => ({ url, caption: `Foto del cliente alla conferma${b.clientConfirmedCompletedAt ? ` (${day(b.clientConfirmedCompletedAt)})` : ""}` })),
       ...job.disputeProPhotoUrls.map((url) => ({ url, caption: "Foto aggiunta dal professionista" })),
+      // Diario del giorno, dopo le foto di fine lavoro (docs/changelog/2026-12-10-lavori-diario-del-giorno.md).
+      ...(b.dayLogs ?? []).flatMap((log) => log.photoUrls.map((url) => ({ url, caption: `Diario del lavoro (${day(new Date(`${log.date}T12:00:00.000Z`))})` }))),
     ].slice(0, MAX_PHOTOS);
     if (!sources.length) return model;
     const fetched = await Promise.all(sources.map(async (source) => ({ ...source, data: await this.fetchPhoto(source.url) })));

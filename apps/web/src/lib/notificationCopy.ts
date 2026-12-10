@@ -379,7 +379,10 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   }
   // "No, solo per oggi" in un lavoro su più giorni (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
   if (type === "JOB_DAY_DONE" && text(data.nextTime)) {
-    return { icon: "🌙", message: `${who ?? "Il professionista"} ha finito per oggi${jobSuffix}: ${data.serviceMode === "ONLINE" ? "si continua" : "torna"} domani alle ${text(data.nextTime)}.` };
+    // Diario del giorno (docs/changelog/2026-12-10-lavori-diario-del-giorno.md).
+    const log = text(data.note) ? ` Oggi: "${text(data.note)}".` : "";
+    const photos = typeof data.photoCount === "number" && data.photoCount > 0 ? ` ${data.photoCount === 1 ? "Una foto" : `${data.photoCount} foto`} nella scheda del lavoro.` : "";
+    return { icon: "🌙", message: `${who ?? "Il professionista"} ha finito per oggi${jobSuffix}: ${data.serviceMode === "ONLINE" ? "si continua" : "torna"} domani alle ${text(data.nextTime)}.${log}${photos}` };
   }
   // Lavori su più giorni: promemoria ogni sera e "Domani non ci sono"
   // (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md).
