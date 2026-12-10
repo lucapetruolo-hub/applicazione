@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ChatThreadSummary } from "@professionisti/shared";
@@ -9,7 +10,6 @@ import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { subscribeRealtimeEvents } from "@/lib/realtimeBus";
 import { SkeletonThreadRow } from "@/components/Skeleton";
-import { ConversationView } from "@/components/ConversationView";
 import { ChatThreadRow } from "@/components/ChatThreadRow";
 import { mergeCounts, unreadThreadCounts } from "@/lib/notificationSections";
 import { PageLoading } from "@/components/PageLoading";
@@ -26,6 +26,14 @@ const CHAT_POLL_MS = 45000;
 // colonne stanno affiancate comodamente, sotto è più leggibile mostrare
 // una sola vista alla volta.
 const DESKTOP_MEDIA_QUERY = "(min-width: 860px)";
+
+// La conversazione si scarica solo quando se ne apre una: da telefono la
+// pagina parte dall'elenco e non deve preparare la chat
+// (docs/changelog/2026-12-10-messaggi-leggera.md).
+const ConversationView = dynamic(() => import("@/components/ConversationView").then((m) => m.ConversationView), {
+  ssr: false,
+  loading: () => <SkeletonThreadRow zebra={false} />,
+});
 
 function threadKey(thread: ChatThreadSummary): string {
   return `${thread.guidedRequestId}:${thread.professionalProfileId}`;
@@ -87,10 +95,13 @@ export default function ChatPage() {
     if (!token) return;
     apiClient
       .myChatThreads(token)
-      .then((list) => {
-        setThreads(list);
-        autoSelectFirstThread(list);
-      })
+      .then((list) =>
+        // Elenco disegnato a piccoli pezzi, come le altre pagine dell'area (docs/changelog/2026-11-02-oggi-piu-leggera.md).
+        startTransition(() => {
+          setThreads(list);
+          autoSelectFirstThread(list);
+        }),
+      )
       .catch((err) => setError(err instanceof Error ? err.message : "Errore nel caricamento delle conversazioni."));
   }
   useEffect(reload, [token]);
