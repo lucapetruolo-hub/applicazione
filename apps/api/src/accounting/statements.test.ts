@@ -111,7 +111,7 @@ describe("estratto del mese: rimborsi, contestazioni e soldi bloccati", () => {
     expect(statement.totals).toMatchObject({ onlineEurCents: 38000, refundsEurCents: 9000, disputedEurCents: 8000 });
     expect(statementOnlineNote(statement)).toContain("senza i rimborsi ai clienti");
     // Sotto "Pagato online": quanto è già stato tolto (decisione di Luca del 09/12/2026).
-    expect(statementOnlineTileNote(statement)?.replace(/\u00a0/g, " ")).toBe("170,00 € tolti: rimborsi e contestazioni");
+    expect(statementOnlineTileNote(statement)?.replace(/\u00a0/g, " ")).toBe("Pagati 550,00 €, poi tolti 170,00 € per rimborsi e contestazioni");
     expect(statementOnlineTileNote({ totals: { ...statement.totals, refundsEurCents: 0, disputedEurCents: 0 } })).toBeNull();
 
     // G-14: la cifra bloccata è quella della scheda del lavoro e di "Pagamenti online".
