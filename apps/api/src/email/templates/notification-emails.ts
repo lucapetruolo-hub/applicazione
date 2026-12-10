@@ -262,6 +262,14 @@ const subscriptionPage = () => ({ label: "Apri la pagina Abbonamento", url: `${f
 const clientJobUrl = (payload: Payload) =>
   `${frontendUrl()}/le-mie-richieste?tab=lavori${str(payload.guidedRequestId) ? `&open=${str(payload.guidedRequestId)}` : ""}`;
 
+/** Link dei pulsanti "Abbiamo risolto" / "Non abbiamo risolto" del promemoria al cliente. */
+// Stesso link di "Tocca a te" (voce ISSUE, tocco contato dall'email) più la conferma da aprire.
+function issueOutcomeUrl(payload: Payload, esito: "risolto" | "non-risolto"): string {
+  const url = toDoLink(payload, "ISSUE", "open", "").url;
+  const bookingId = str(payload.bookingId);
+  return bookingId ? `${url}${url.includes("?") ? "&" : "?"}segnalazione=${encodeURIComponent(bookingId)}&esito=${esito}` : url;
+}
+
 /**
  * Riepilogo di un acconto o saldo pagato online, per il cliente
  * (docs/changelog/2026-11-03-conferme-pagamento-e-abbonamento.md): come la
@@ -1340,12 +1348,15 @@ const BUILDERS: Record<string, Builder> = {
     greeting: ctx.name,
     title: `${pro(ctx)} ti ha risposto`,
     paragraphs: [
-      `Sulla segnalazione del lavoro per **${job(ctx)}** ${pro(ctx)} ti ha risposto in chat.`,
+      `Sulla segnalazione del lavoro per **${job(ctx)}**, ${pro(ctx)} ti ha risposto in chat.`,
       payload.assisted === true
-        ? "Se avete risolto, premi \"Abbiamo risolto\". Se no, premi \"Non abbiamo risolto\": decide il nostro team."
-        : "Se avete risolto, premi \"Abbiamo risolto\". Se no, premi \"Non abbiamo risolto\": potrai lasciare una recensione.",
+        ? "Se avete risolto, dicci che è tutto a posto. Se no, il nostro team decide: ti chiediamo conferma sul sito prima di procedere."
+        : "Se avete risolto, dicci che è tutto a posto. Se no, la segnalazione si chiude tra voi e potrai lasciare una recensione: ti chiediamo conferma sul sito.",
     ],
-    cta: clientRequests(),
+    // I pulsanti aprono la conferma sulla scheda, mai l'azione da soli
+    // (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+    cta: { label: "Abbiamo risolto", url: issueOutcomeUrl(payload, "risolto") },
+    secondaryLink: { label: "Non abbiamo risolto", url: issueOutcomeUrl(payload, "non-risolto") },
   }),
   JOB_ISSUE_RESOLVED: (payload, ctx) => {
     const client = payload.audience === "CLIENT";

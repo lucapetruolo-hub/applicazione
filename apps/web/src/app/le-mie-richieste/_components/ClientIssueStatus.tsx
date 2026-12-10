@@ -23,6 +23,18 @@ const MAX_INFO_PHOTOS = 5;
  * nostra decisione entro 2 giorni. Dopo una mancata presentazione accolta,
  * il pulsante per inviare la stessa richiesta ad altri professionisti.
  */
+function outcomeAskedInUrl(booking: ClientBooking): "resolved" | "escalate" | null {
+  if (typeof window === "undefined" || booking.issue?.status !== "CHAT") return null;
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("segnalazione") !== booking.id) return null;
+  const outcome = url.searchParams.get("esito");
+  url.searchParams.delete("segnalazione");
+  url.searchParams.delete("esito");
+  window.history.replaceState(window.history.state, "", url.toString());
+  if (outcome === "risolto") return "resolved";
+  return outcome === "non-risolto" && booking.issue.canEscalate ? "escalate" : null;
+}
+
 export function ClientIssueStatus({
   booking,
   busy,
@@ -46,7 +58,10 @@ export function ClientIssueStatus({
   uploadPhoto: (file: File) => Promise<string>;
   onRedispatch: () => void;
 }) {
-  const [confirm, setConfirm] = useState<"resolved" | "refund" | null>(null);
+  // Dai pulsanti dell'email "avete risolto?" (?segnalazione=<lavoro>&esito=...):
+  // si apre la conferma, mai l'azione da sola, perché un link si può aprire per sbaglio
+  // (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+  const [confirm, setConfirm] = useState<"resolved" | "refund" | "escalate" | null>(() => outcomeAskedInUrl(booking));
   const [infoAnswer, setInfoAnswer] = useState("");
   const [infoPhotos, setInfoPhotos] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -108,7 +123,7 @@ export function ClientIssueStatus({
             Abbiamo risolto
           </CardButton>
           {issue.canEscalate ? (
-            <CardButton disabled={busy} onPress={() => onCloseChat("ESCALATE")}>
+            <CardButton disabled={busy} onPress={() => setConfirm("escalate")}>
               Non abbiamo risolto
             </CardButton>
           ) : null}
@@ -127,6 +142,25 @@ export function ClientIssueStatus({
             onCancel={async () => {
               setConfirm(null);
               onAcceptRefund();
+            }}
+          />
+        ) : null}
+        {confirm === "escalate" && issue.canEscalate ? (
+          <CancelBookingModal
+            title="Non avete risolto?"
+            description={
+              issue.assisted
+                ? `La segnalazione passa al nostro team: ${pro} ha 72 ore per mandarci la sua versione, poi decidiamo noi e vi scriviamo il perché.`
+                : "La segnalazione si chiude tra voi, senza rimborso dal sito. Potrai lasciare la recensione."
+            }
+            confirmLabel={issue.assisted ? "Sì, decidete voi" : "Sì, chiudi la segnalazione"}
+            confirmingLabel="Invio..."
+            confirmVariant="primary"
+            showNote={false}
+            onClose={() => setConfirm(null)}
+            onCancel={async () => {
+              setConfirm(null);
+              onCloseChat("ESCALATE");
             }}
           />
         ) : null}

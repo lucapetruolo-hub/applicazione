@@ -223,7 +223,16 @@ notification("JOB_ISSUE_AUTO_ESCALATED", "Professionista", "Segnalazioni sul lav
 notification("JOB_ISSUE_TEAM_REVIEW", "Cliente", "Segnalazioni sul lavoro");
 notification("JOB_ISSUE_INFO_REQUESTED", "Professionista", "Segnalazioni sul lavoro");
 notification("JOB_ISSUE_DEADLINE_REMINDER", "Professionista", "Segnalazioni sul lavoro");
-notification("JOB_ISSUE_CLIENT_NUDGE", "Cliente", "Segnalazioni sul lavoro");
+notification("JOB_ISSUE_CLIENT_NUDGE", "Cliente", "Segnalazioni sul lavoro", { bookingId: "bk-esempio", guidedRequestId: "gr-esempio", days: 3, assisted: true });
+// Varianti del 10/12 (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+const issueVariant = (file: string, type: string, to: Entry["to"], payload: Record<string, unknown>) => {
+  const content = notificationEmail(type, payload, to === "Professionista" ? forPro : forClient);
+  add(file, "Segnalazioni sul lavoro", to, content ? renderEmail(content) : null);
+};
+issueVariant("job_issue_escalated-account-chiuso", "JOB_ISSUE_ESCALATED", "Professionista", { evidenceDueAt: inThreeDays, accountClosed: true });
+issueVariant("job_balance_due-dopo-segnalazione", "JOB_BALANCE_DUE", "Cliente", { amountEurCents: 14400, autoChargeAt: inThreeDays, finalAmountEurCents: 24400, afterIssue: true });
+issueVariant("admin_job_issue_to_review-in-scadenza", "ADMIN_JOB_ISSUE_TO_REVIEW", "Admin", { stage: "DUE_SOON", dueAt: inThreeDays });
+issueVariant("admin_job_issue_appeal-in-scadenza", "ADMIN_JOB_ISSUE_APPEAL", "Admin", { stage: "DUE_SOON", dueAt: inThreeDays });
 notification("JOB_ISSUE_RESOLVED", "Cliente", "Segnalazioni sul lavoro", {
   audience: "CLIENT",
   text: 'La segnalazione "il lavoro non è andato bene" è stata accolta. Motivazione: le foto mostrano la perdita ancora presente. La nostra decisione non impedisce di rivolgersi a un organismo di mediazione o al giudice.',

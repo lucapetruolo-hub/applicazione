@@ -36,6 +36,12 @@ professionista a Natale e Ferragosto.
   (`JOB_ISSUE_CLIENT_NUDGE`, argomento "Le tue segnalazioni", mai WhatsApp, mai
   di notte, `JobIssue.clientReminderKey`). La chat non scade: decisione di
   Luca, è solo un promemoria.
+  Nell'email i pulsanti "Abbiamo risolto" e "Non abbiamo risolto" (seconda
+  richiesta di Luca, stesso giorno) aprono la scheda con la conferma
+  (`?segnalazione=<lavoro>&esito=risolto|non-risolto`, tocco contato come in
+  "Tocca a te"), mai l'azione da sola: un link si apre anche per sbaglio o
+  dai controlli antivirus delle caselle. Anche "Non abbiamo risolto" sul sito
+  ora chiede conferma, con cosa succede dopo.
 - **Etichetta "Problema segnalato"** sulla scheda del lavoro del professionista
   finché la segnalazione è aperta, non solo finché la notifica è da leggere.
 - **"Fermo per la segnalazione"** nel riquadro del pagamento del cliente, al
@@ -55,7 +61,11 @@ professionista a Natale e Ferragosto.
 scadenze nelle ore sbagliate, soldi fermi senza una fine, rimborsi impossibili
 con la banca di mezzo, segnalazioni senza uscita, ricorsi senza scadenza.
 
-**Verifica.** Prove a proprietà in `packages/shared/src/jobIssues.properties.test.ts`
+**Verifica.** Prova dal vivo con Stripe di prova (conto collegato, addebito
+diretto): segnalazione respinta, addebito fissato a 24 ore, niente dopo
+un'ora, 150 € addebitati sulla carta dell'acconto dopo 24 ore ("succeeded").
+Anteprime delle email nuove in `apps/api/scripts/email-preview.ts`.
+ Prove a proprietà in `packages/shared/src/jobIssues.properties.test.ts`
 (migliaia di orari a caso) e prove in `jobIssues.migliorie.test.ts`,
 `apps/api/src/bookings/segnalazioni-migliorie.test.ts`,
 `job-issue-reminders.test.ts`, `online-money.service.test.ts`. Migrazione
