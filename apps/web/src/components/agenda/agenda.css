@@ -1069,6 +1069,41 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.ag-extra-thumbs {
+  display: inline-flex;
+  gap: 4px;
+}
+.ag-extra-thumbs img,
+.ag-extra-photo img {
+  display: block;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--ag-filetto);
+}
+.ag-extra-photos {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ag-extra-photo {
+  position: relative;
+}
+.ag-extra-photo button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--ag-ink);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
 .ag-extra-form {
   display: flex;
   gap: 8px;

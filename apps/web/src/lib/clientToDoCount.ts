@@ -8,7 +8,9 @@ import { apiClient } from "@/lib/apiClient";
  * docs/changelog/2026-12-01-tocca-a-te-cliente.md), per il pallino su
  * "Richieste" nel menu. Le mie richieste scrive il numero ogni volta che
  * ricarica; dalle altre pagine si chiede all'API solo il numero, al massimo
- * ogni 2 minuti (docs/changelog/2026-12-10-tocca-a-te-sul-server.md).
+ * ogni 2 minuti, quando il browser è libero
+ * (docs/changelog/2026-12-10-meno-javascript-comune.md,
+ * docs/changelog/2026-12-10-tocca-a-te-sul-server.md).
  */
 let count: number | null = null;
 let fetchedAt = 0;
@@ -62,7 +64,14 @@ export function useClientToDoCount(token: string | null, enabled: boolean, skipF
         emit();
       }
     }
-    if (!skipFetch) void load(token);
+    if (skipFetch) return;
+    // Dopo il disegno della pagina: tre elenchi da scaricare per un pallino.
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(() => void load(token), { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(() => void load(token), 300);
+    return () => window.clearTimeout(id);
   }, [token, enabled, skipFetch]);
   return enabled ? value : null;
 }

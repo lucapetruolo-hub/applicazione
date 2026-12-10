@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { getAccountMenuGroups, hasNavAttention, isNavItemActive, navAttentionLabel } from "@/lib/accountMenuItems";
 import { accountMenuUnreadCounts } from "@/lib/notificationSections";
 import { useNavAttention } from "@/lib/useNavAttention";
-import { OPTIONAL_JOURNEY_MENU_HREF } from "@/components/verification/SetupJourney";
+import { OPTIONAL_JOURNEY_MENU_HREF } from "@/lib/journeyMenu";
 import styles from "./AccountMenu.module.css";
 
 export function AccountMenu() {

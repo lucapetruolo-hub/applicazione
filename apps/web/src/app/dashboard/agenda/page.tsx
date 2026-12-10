@@ -711,9 +711,9 @@ function DashboardAgendaContent() {
   }
 
   // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
-  async function handleProposeExtraItem(booking: ProfessionalBooking, name: string, priceEurCents: number) {
+  async function handleProposeExtraItem(booking: ProfessionalBooking, name: string, priceEurCents: number, photoUrls: string[]) {
     if (!token) return;
-    const item = await apiClient.proposeBookingExtraItem(token, booking.id, name, priceEurCents);
+    const item = await apiClient.proposeBookingExtraItem(token, booking.id, name, priceEurCents, photoUrls);
     patchBooking(booking.id, { extraItems: [...(booking.extraItems ?? []), item] });
   }
 
@@ -2591,7 +2591,8 @@ function DashboardAgendaContent() {
           onOnTheWay={() => handleOnTheWay(selectedBooking)}
           onExtraDay={(days) => handleExtraDay(selectedBooking, days)}
           onSkipDayAnswer={(accept) => handleSkipDayAnswer(selectedBooking, accept)}
-          onProposeExtraItem={(name, cents) => handleProposeExtraItem(selectedBooking, name, cents)}
+          onProposeExtraItem={(name, cents, photos) => handleProposeExtraItem(selectedBooking, name, cents, photos)}
+          uploadExtraPhoto={token ? (file) => apiClient.uploadBookingCompletionPhoto(token, file).then((r) => r.imageUrl) : undefined}
           onWithdrawExtraItem={(itemId) => handleWithdrawExtraItem(selectedBooking, itemId)}
           onInterrupt={() => {
             setInterrupting(true);

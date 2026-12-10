@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/AuthContext";
-import { useJourneyMenuHrefs } from "@/components/verification/SetupJourney";
+import { useJourneyMenuHrefs } from "@/lib/journeyMenu";
 import { useClientToDoCount } from "@/lib/clientToDoCount";
 
 /**

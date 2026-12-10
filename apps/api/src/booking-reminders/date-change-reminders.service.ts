@@ -14,6 +14,8 @@ export const DATE_CHANGE_REMINDER_HOURS = 12;
 export const DATE_CHANGE_LAST_CALL_HOURS = 3;
 /** Ore senza risposta alla richiesta di interrompere prima del promemoria al professionista. */
 export const INTERRUPT_REMINDER_HOURS = 24;
+/** "Aggiungi al lavoro": promemoria al cliente dopo 24 ore senza risposta (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro-migliorie.md). */
+export const EXTRA_ITEM_REMINDER_HOURS = 24;
 /** Alle 20 si avvisa già per gli appuntamenti del mattino dopo fino alle 11. */
 const EVENING_HOUR = 20;
 const MORNING_LIMIT_HOUR = 11;
@@ -266,6 +268,47 @@ export class DateChangeRemindersService {
         guidedRequestId: booking.quote?.guidedRequestId ?? null,
         reminder: true,
         ...(booking.interruptRequestNote ? { note: booking.interruptRequestNote } : {}),
+      });
+      sent++;
+    }
+    return sent;
+  }
+
+  /**
+   * "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro-migliorie.md):
+   * il cliente non ha risposto a una voce in 24 ore. Un promemoria per lavoro,
+   * uno solo per voce, mai di notte; parte solo se "Tocca a te" la chiede ancora.
+   */
+  @ScheduledJob(CronExpression.EVERY_HOUR)
+  async remindExtraItemsUnanswered(now: Date = new Date()): Promise<number> {
+    const hour = wallClockNow(now).getUTCHours();
+    if (hour < 8 || hour >= 21) return 0;
+    const items = await this.prisma.bookingExtraItem.findMany({
+      where: {
+        status: "PROPOSED",
+        reminderAt: null,
+        proposedAt: { lte: new Date(now.getTime() - EXTRA_ITEM_REMINDER_HOURS * HOUR_MS) },
+        booking: { status: "CONFIRMED" },
+      },
+      orderBy: { proposedAt: "asc" },
+      select: { id: true, bookingId: true, name: true, priceEurCents: true, booking: { select: { clientId: true, quote: { select: { guidedRequestId: true } } } } },
+    });
+    // Più voci dello stesso lavoro: un avviso solo, con la prima.
+    const byBooking = new Map<string, (typeof items)[number][]>();
+    for (const item of items) byBooking.set(item.bookingId, [...(byBooking.get(item.bookingId) ?? []), item]);
+    let sent = 0;
+    for (const [bookingId, group] of byBooking) {
+      const claimed = await this.prisma.bookingExtraItem.updateMany({ where: { id: { in: group.map((item) => item.id) }, status: "PROPOSED", reminderAt: null }, data: { reminderAt: now } });
+      if (claimed.count === 0) continue;
+      const first = group[0]!;
+      await this.notificationsService.notify(first.booking.clientId, "JOB_EXTRA_PROPOSED", {
+        bookingId,
+        guidedRequestId: first.booking.quote?.guidedRequestId ?? null,
+        itemId: first.id,
+        name: first.name,
+        priceEurCents: first.priceEurCents,
+        reminder: true,
+        ...(group.length > 1 ? { count: group.length } : {}),
       });
       sent++;
     }

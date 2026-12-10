@@ -217,3 +217,47 @@ describe("Promemoria dopo 24 ore senza risposta alla richiesta di interrompere",
     expect(notify).not.toHaveBeenCalled();
   });
 });
+
+describe("promemoria di una voce in più senza risposta (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro-migliorie.md)", () => {
+  const DAY = new Date("2026-10-29T10:00:00.000Z");
+  function setupExtra() {
+    const rows = [
+      { id: "x1", bookingId: "b1", name: "Rubinetto", priceEurCents: 4500, reminderAt: null as Date | null, booking: { clientId: "c1", quote: { guidedRequestId: "r1" } } },
+      { id: "x2", bookingId: "b1", name: "Sifone", priceEurCents: 3000, reminderAt: null as Date | null, booking: { clientId: "c1", quote: { guidedRequestId: "r1" } } },
+    ];
+    const findMany = vi.fn(async () => rows.filter((row) => !row.reminderAt));
+    const prisma = {
+      bookingExtraItem: {
+        findMany,
+        updateMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) => {
+          const hit = rows.filter((row) => where.id.in.includes(row.id) && !row.reminderAt);
+          hit.forEach((row) => (row.reminderAt = new Date()));
+          return { count: hit.length };
+        }),
+      },
+    };
+    const notify = vi.fn(async () => undefined);
+    const service = new DateChangeRemindersService(
+      prisma as unknown as PrismaClient,
+      { notify } as unknown as NotificationsService,
+      { log: vi.fn() } as unknown as TimelineService,
+    );
+    return { service, notify, findMany };
+  }
+
+  it("un avviso per lavoro anche con due voci, una volta sola, dopo 24 ore", async () => {
+    const { service, notify, findMany } = setupExtra();
+    expect(await service.remindExtraItemsUnanswered(DAY)).toBe(1);
+    expect(notify).toHaveBeenCalledWith("c1", "JOB_EXTRA_PROPOSED", { bookingId: "b1", guidedRequestId: "r1", itemId: "x1", name: "Rubinetto", priceEurCents: 4500, reminder: true, count: 2 });
+    const where = (findMany.mock.calls[0] as unknown as [{ where: { proposedAt: { lte: Date } } }])[0].where;
+    expect(where.proposedAt.lte.toISOString()).toBe("2026-10-28T10:00:00.000Z");
+    expect(await service.remindExtraItemsUnanswered(DAY)).toBe(0);
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it("mai di notte", async () => {
+    const { service, notify } = setupExtra();
+    expect(await service.remindExtraItemsUnanswered(new Date("2026-10-29T22:00:00.000Z"))).toBe(0);
+    expect(notify).not.toHaveBeenCalled();
+  });
+});

@@ -140,7 +140,10 @@ export function notificationDeepLink(type: string, payload: unknown): string | n
   }
   // Promemoria di una voce di "Tocca a te": porta allo stesso punto del pulsante del riquadro e dell'email
   // (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
-  if (type === "JOB_CONFIRM_REMINDER" || type === "JOB_EARLY_DONE_ASKED" || type === "REVIEW_REMINDER") {
+  // "Il lavoro è terminato" con "Com'è andata?" ancora da rispondere: come i pulsanti dell'email
+  // (docs/changelog/2026-12-10-email-terminato-pulsanti.md).
+  const confirmAsked = type === "JOB_COMPLETED" && !!payload && typeof payload === "object" && (payload as Record<string, unknown>).confirmAsked === true;
+  if (type === "JOB_CONFIRM_REMINDER" || type === "JOB_EARLY_DONE_ASKED" || type === "REVIEW_REMINDER" || confirmAsked) {
     const guidedRequestId = getPayloadValue(payload, "guidedRequestId");
     if (!guidedRequestId) return "/le-mie-richieste?tab=lavori";
     return clientToDoPath({ guidedRequestId, bookingId: getPayloadValue(payload, "bookingId"), professionalProfileId: null, action: type === "REVIEW_REMINDER" ? "review" : "complete" });

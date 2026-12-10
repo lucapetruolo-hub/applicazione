@@ -27,6 +27,9 @@ import {
   MAX_PENDING_EXTRA_ITEMS,
 } from "@professionisti/shared";
 import { parseEuroToCents } from "@/components/CompleteJobModal";
+import { PhotoPicker } from "@/components/PhotoPicker";
+
+const MAX_EXTRA_PHOTOS = 3;
 import { agendaPayment } from "@/lib/agendaPayment";
 import { CanceledInfo } from "@/components/CanceledInfo";
 import { canceledInfoForProfessional } from "@/lib/canceledInfo";
@@ -66,6 +69,7 @@ export function AppointmentPanel({
   onSkipDayAnswer,
   onProposeExtraItem,
   onWithdrawExtraItem,
+  uploadExtraPhoto,
   onSaveNote,
   onSaveMeetingLink,
   onOpenMessages,
@@ -84,8 +88,10 @@ export function AppointmentPanel({
   /** "Un giorno non ci sei?" del cliente: sposta il giorno in fondo o serve (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md). */
   onSkipDayAnswer?: (accept: boolean) => Promise<void>;
   /** "Aggiungi al lavoro": voce con il prezzo, il cliente accetta o rifiuta (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md). */
-  onProposeExtraItem?: (name: string, priceEurCents: number) => Promise<void>;
+  onProposeExtraItem?: (name: string, priceEurCents: number, photoUrls: string[]) => Promise<void>;
   onWithdrawExtraItem?: (itemId: string) => Promise<void>;
+  /** Foto facoltative della voce (fino a 3), caricate come quelle di fine lavoro. */
+  uploadExtraPhoto?: (file: File) => Promise<string>;
   onSaveNote: (note: string) => Promise<void>;
   onSaveMeetingLink: (link: string) => Promise<void>;
   onOpenMessages?: () => void;
@@ -104,6 +110,18 @@ export function AppointmentPanel({
   const [extraPrice, setExtraPrice] = useState("");
   const [sendingExtra, setSendingExtra] = useState(false);
   const [withdrawingExtra, setWithdrawingExtra] = useState<string | null>(null);
+  const [extraPhotos, setExtraPhotos] = useState<string[]>([]);
+  const [uploadingExtraPhoto, setUploadingExtraPhoto] = useState(false);
+  async function addExtraPhotos(files: File[]) {
+    if (!uploadExtraPhoto) return;
+    const kept = files.slice(0, Math.max(0, MAX_EXTRA_PHOTOS - extraPhotos.length));
+    await run(async () => {
+      for (const file of kept) {
+        const url = await uploadExtraPhoto(file);
+        setExtraPhotos((prev) => [...prev, url].slice(0, MAX_EXTRA_PHOTOS));
+      }
+    }, setUploadingExtraPhoto);
+  }
   const [error, setError] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
@@ -442,6 +460,16 @@ export function AppointmentPanel({
                       <span className="ag-extra-name">{item.name}</span>
                       <span className="ag-extra-price">{formatEurCents(item.priceEurCents)}</span>
                       <span className={`ag-pill ${EXTRA_STATUS[item.status].tone}`}>{EXTRA_STATUS[item.status].label}</span>
+                      {item.photoUrls.length > 0 ? (
+                        <span className="ag-extra-thumbs">
+                          {item.photoUrls.map((url, index) => (
+                            <a key={url} href={url} target="_blank" rel="noreferrer" aria-label={`Foto ${index + 1} di ${item.name}`}>
+                              {/* eslint-disable-next-line @next/next/no-img-element -- miniatura di Cloudinary, già piccola */}
+                              <img src={url} alt="" width={40} height={40} />
+                            </a>
+                          ))}
+                        </span>
+                      ) : null}
                       {item.status === "PROPOSED" && onWithdrawExtraItem && booking.status === "CONFIRMED" ? (
                         <button
                           type="button"
@@ -471,9 +499,10 @@ export function AppointmentPanel({
                     if (!extraName.trim()) return setError("Scrivi cosa aggiungi al lavoro.");
                     if (!cents) return setError("Scrivi il prezzo della voce, in euro.");
                     void run(async () => {
-                      await onProposeExtraItem!(extraName.trim(), cents);
+                      await onProposeExtraItem!(extraName.trim(), cents, extraPhotos);
                       setExtraName("");
                       setExtraPrice("");
+                      setExtraPhotos([]);
                       setAddingExtra(false);
                     }, setSendingExtra);
                   }}
@@ -500,11 +529,37 @@ export function AppointmentPanel({
                       <span aria-hidden>€</span>
                     </div>
                   </div>
+                  {uploadExtraPhoto ? (
+                    <div className="ag-extra-photos">
+                      {extraPhotos.map((url, index) => (
+                        <span key={url} className="ag-extra-photo">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- anteprima di Cloudinary */}
+                          <img src={url} alt={`Foto ${index + 1}`} width={56} height={56} />
+                          <button type="button" aria-label={`Togli la foto ${index + 1}`} onClick={() => setExtraPhotos((prev) => prev.filter((u) => u !== url))}>
+                            <X size={12} aria-hidden />
+                          </button>
+                        </span>
+                      ))}
+                      {extraPhotos.length < MAX_EXTRA_PHOTOS ? (
+                        <PhotoPicker
+                          accept="image/*"
+                          disabled={uploadingExtraPhoto}
+                          maxPhotos={MAX_EXTRA_PHOTOS - extraPhotos.length}
+                          onFile={(file) => void addExtraPhotos([file])}
+                          onFiles={(files) => void addExtraPhotos(files)}
+                          className="ag-link"
+                          label="Aggiungi una foto"
+                        >
+                          {uploadingExtraPhoto ? "Carico la foto..." : extraPhotos.length === 0 ? "Aggiungi una foto (facoltativa)" : "Un'altra foto"}
+                        </PhotoPicker>
+                      ) : null}
+                    </div>
+                  ) : null}
                   <p className="ag-muted" style={{ fontSize: 13.5, margin: "8px 0 10px" }}>
                     Lo chiediamo al cliente: se accetta, la voce entra nella cifra finale senza dover spiegare il motivo.
                   </p>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <button type="submit" className="ag-btn sm primary" disabled={sendingExtra}>
+                    <button type="submit" className="ag-btn sm primary" disabled={sendingExtra || uploadingExtraPhoto}>
                       {sendingExtra ? "Invio..." : "Chiedi al cliente"}
                     </button>
                     <button type="button" className="ag-btn sm" disabled={sendingExtra} onClick={() => setAddingExtra(false)}>
