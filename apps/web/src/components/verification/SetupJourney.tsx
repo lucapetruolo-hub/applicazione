@@ -1,12 +1,13 @@
 "use client";
 
-import { startTransition, useEffect, useState, useSyncExternalStore } from "react";
+import { startTransition, useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import { subscriptionPriceLabel, subscriptionTierInfo, taxIdCheckMessage, type MySubscription, type MyVerificationStatus } from "@professionisti/shared";
 import { Button, Icon, Surface, Text, XStack, YStack, brand, type IconName } from "@professionisti/ui";
 import { loadMyProfessionalProfile, loadMySubscription, loadMyVerificationStatus } from "@/lib/myProfessionalProfile";
 import { useAuth } from "@/lib/AuthContext";
 import { CardButton } from "@/components/CardButton";
+import { OPTIONAL_JOURNEY_MENU_HREF, publishJourneyHrefs } from "@/lib/journeyMenu";
 
 export type JourneyStepKey = "profile" | "fiscal" | "plan" | "identity" | "payments";
 export type JourneyStepState = "done" | "waiting" | "current" | "locked";
@@ -481,27 +482,10 @@ const STEP_MENU_HREF: Record<JourneyStepKey, string> = {
   plan: "/dashboard/abbonamento",
   identity: "/dashboard/verifica-identita",
   // La scheda dei pagamenti: il menu "Fisco e pagamenti" lo riconosce come sua sottopagina (`hasNavAttention`).
-  payments: "/dashboard/fiscale/pagamenti",
+  payments: OPTIONAL_JOURNEY_MENU_HREF,
 };
-/**
- * Il passo facoltativo dei pagamenti online: nel menu tiene il suo pallino, ma
- * da solo non accende quello sull'icona dell'utente in alto a destra
- * (docs/changelog/2026-11-11-pallino-pagamenti-facoltativi.md).
- */
-export const OPTIONAL_JOURNEY_MENU_HREF = STEP_MENU_HREF.payments;
-/** Dopo quanto il menu rilegge il percorso cambiando pagina. */
-const JOURNEY_STALE_MS = 60_000;
-
-let journeyStore: { token: string; hrefs: string[]; at: number } | null = null;
-let journeyLoading: string | null = null;
-const journeyListeners = new Set<() => void>();
-const NO_HREFS: string[] = [];
-
 function publishJourney(token: string, steps: JourneyStep[]) {
-  const hrefs = [...new Set(steps.filter((step) => step.state === "current").map((step) => STEP_MENU_HREF[step.key]))];
-  const same = journeyStore?.token === token && journeyStore.hrefs.join() === hrefs.join();
-  journeyStore = { token, hrefs: same && journeyStore ? journeyStore.hrefs : hrefs, at: Date.now() };
-  if (!same) journeyListeners.forEach((listener) => listener());
+  publishJourneyHrefs(token, [...new Set(steps.filter((step) => step.state === "current").map((step) => STEP_MENU_HREF[step.key]))]);
 }
 
 function usePublishJourney(steps: JourneyStep[]) {
@@ -511,37 +495,13 @@ function usePublishJourney(steps: JourneyStep[]) {
   }, [token, steps]);
 }
 
-async function loadJourney(token: string) {
-  if (journeyLoading === token) return;
-  journeyLoading = token;
-  try {
-    const [status, profile, subscription] = await Promise.all([
-      loadMyVerificationStatus(token),
-      loadMyProfessionalProfile(token),
-      loadMySubscription(token).catch(() => null),
-    ]);
-    publishJourney(token, setupJourney(status, profile?.stripeVerified ?? false, subscription));
-  } catch {
-    // Senza percorso nessun pallino: il menu resta com'era.
-  } finally {
-    journeyLoading = null;
-  }
-}
-
-/** Voci di menu con un passo del percorso da fare adesso (solo professionisti). */
-export function useJourneyMenuHrefs(token: string | null, enabled: boolean, pathname: string): string[] {
-  const hrefs = useSyncExternalStore(
-    (listener) => {
-      journeyListeners.add(listener);
-      return () => journeyListeners.delete(listener);
-    },
-    () => (enabled && token && journeyStore?.token === token ? journeyStore.hrefs : NO_HREFS),
-    () => NO_HREFS,
-  );
-  useEffect(() => {
-    if (!enabled || !token) return;
-    if (journeyStore?.token === token && Date.now() - journeyStore.at < JOURNEY_STALE_MS) return;
-    void loadJourney(token);
-  }, [enabled, token, pathname]);
-  return hrefs;
+/** Il percorso per i pallini del menu (`lib/journeyMenu.ts`), che scarica questo file solo quando serve. */
+export async function loadJourneyMenuHrefs(token: string): Promise<string[]> {
+  const [status, profile, subscription] = await Promise.all([
+    loadMyVerificationStatus(token),
+    loadMyProfessionalProfile(token),
+    loadMySubscription(token).catch(() => null),
+  ]);
+  const steps = setupJourney(status, profile?.stripeVerified ?? false, subscription);
+  return [...new Set(steps.filter((step) => step.state === "current").map((step) => STEP_MENU_HREF[step.key]))];
 }
