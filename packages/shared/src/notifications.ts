@@ -212,6 +212,12 @@ export const NOTIFICATION_TOPIC_INFO: Record<NotificationTopic, NotificationTopi
       // al professionista la richiesta del cliente di interrompere.
       "JOB_DATES_UPDATED",
       "JOB_INTERRUPT_REQUESTED",
+      // Lavori su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md):
+      // al cliente il promemoria della sera prima di ogni giorno dal secondo
+      // (mai WhatsApp), "Domani non ci sono" al professionista e la sua risposta.
+      "JOB_NEXT_DAY_REMINDER",
+      "JOB_DAY_SKIP_REQUESTED",
+      "JOB_DAY_SKIP_ANSWERED",
       // Al cliente: ora di arrivo indicata dal professionista dentro una fascia lunga (docs/changelog/2026-11-11-fasce-ampie.md).
       "BOOKING_ARRIVAL_TIME",
       "AGENDA_TOMORROW_SUMMARY",
@@ -495,7 +501,7 @@ export const NOTIFICATION_ITEMS: NotificationItem[] = [
   {
     key: "lavori.promemoria",
     topic: "lavori",
-    types: ["BOOKING_REMINDER", "AGENDA_REMINDER", "AWAY_ENDING", "AWAY_SUGGESTED", "AGENDA_TOMORROW_SUMMARY", "PROFESSIONAL_ON_THE_WAY", "BOOKING_ARRIVAL_TIME", "JOB_DAY_DONE", "JOB_DATES_UPDATED"],
+    types: ["BOOKING_REMINDER", "AGENDA_REMINDER", "AWAY_ENDING", "AWAY_SUGGESTED", "AGENDA_TOMORROW_SUMMARY", "PROFESSIONAL_ON_THE_WAY", "BOOKING_ARRIVAL_TIME", "JOB_DAY_DONE", "JOB_DATES_UPDATED", "JOB_NEXT_DAY_REMINDER", "JOB_DAY_SKIP_REQUESTED", "JOB_DAY_SKIP_ANSWERED"],
     professional: { label: "Promemoria e agenda", description: "Il giorno prima, il riepilogo della sera, l'agenda senza orari liberi, la pausa." },
     client: { label: "Promemoria", description: "Il giorno prima, l'ora di arrivo, quando il professionista sta arrivando e quando si continua il giorno dopo." },
   },

@@ -30,14 +30,18 @@ export type AgendaGridEvent = {
   /**
    * Appuntamento con un'altra data proposta (docs/changelog/2026-11-18-spostamento-in-oggi.md):
    * "asked" = lo chiede il cliente, "waiting" = l'ha proposto il professionista. Pillola ambra per
-   * tutti e due, con "dal cliente" o "da te" (scelta di Luca del 18/11).
+   * tutti e due, con "dal cliente" o "da te" (scelta di Luca del 18/11). "skip" = in un lavoro su
+   * più giorni il cliente non c'è un giorno e aspetta la risposta (stessa pillola,
+   * docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md).
    */
-  move?: "asked" | "waiting";
+  move?: "asked" | "waiting" | "skip" | "interrupt";
   onPress: () => void;
 };
 
 /** Scritta della pillola dello spostamento, uguale a quella di Oggi. */
-export function moveLabel(move: "asked" | "waiting"): string {
+export function moveLabel(move: "asked" | "waiting" | "skip" | "interrupt"): string {
+  if (move === "interrupt") return "Il cliente chiede di interrompere il lavoro";
+  if (move === "skip") return "Il cliente non c'è un giorno: aspetta la tua risposta";
   return move === "asked" ? "Spostamento chiesto dal cliente" : "Spostamento chiesto da te: in attesa del cliente";
 }
 
@@ -554,8 +558,8 @@ export function AgendaTimeGrid({
                             )}
                             {event.move && blockHeight >= 40 ? (
                               <span className="today-move is-asked ag-ev-move" aria-hidden="true">
-                                Spostamento
-                                <small>{event.move === "asked" ? "dal cliente" : "da te"}</small>
+                                {event.move === "interrupt" ? "Interrompere" : event.move === "skip" ? "Un giorno" : "Spostamento"}
+                                <small>{event.move === "interrupt" ? "lo chiede il cliente" : event.move === "skip" ? "il cliente non c'è" : event.move === "asked" ? "dal cliente" : "da te"}</small>
                               </span>
                             ) : null}
                           </>

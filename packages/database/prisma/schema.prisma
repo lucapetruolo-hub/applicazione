@@ -1508,6 +1508,18 @@ model Booking {
   interruptRequestNote      String?
   // Promemoria al professionista dopo 24 ore senza risposta, uno solo.
   interruptReminderAt       DateTime?
+  // "Domani non ci sono" (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md):
+  // il giorno (AAAA-MM-GG) che il cliente chiede di saltare, con una riga
+  // facoltativa; il professionista lo sposta in fondo o dice che gli serve.
+  skipDayRequestedFor       String?
+  skipDayRequestNote        String?
+  // Quando l'ha chiesto e quando è partito il promemoria al professionista
+  // se la sera prima di quel giorno non ha ancora risposto (uno solo).
+  skipDayRequestedAt        DateTime?
+  skipDayReminderAt         DateTime?
+  // Promemoria della sera prima di ogni giorno dal secondo: il giorno per cui
+  // è già partito (AAAA-MM-GG), uno solo per giorno.
+  nextDayReminderFor        String?
   interruptedAt             DateTime?
   // Cosa ha letto il cliente su annullare e acconto accettando il preventivo
   // (docs/changelog/2026-11-13-annullare-pagina-aperta.md): frasi, cifre, ora

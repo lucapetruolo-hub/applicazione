@@ -45,7 +45,7 @@ import {
   type ReportProfessionalJobProblemInput,
   notificationJobLabel,
   CLIENT_ACCOUNT_CLOSED_NOTE,
-  type CancelBookingByProfessionalInput, type ClientConfirmCompleteInput, type CompleteBookingInput, type InterruptRequestInput,
+  type CancelBookingByProfessionalInput, type ClientConfirmCompleteInput, type CompleteBookingInput, type InterruptRequestInput, type SkipDayRequestInput, addWorkDays, MAX_JOB_SPAN_DAYS, jobSpanDays, formatAppointmentDate,
   cancellationNoticeLabel,
   cancellationPhase,
   cancellationTerms,
@@ -1055,6 +1055,112 @@ export class BookingsService implements OnModuleInit {
       );
     }
     return { bookingId, interruptRequestedAt: now.toISOString() };
+  }
+
+  /**
+   * "Domani non ci sono" (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md):
+   * il cliente chiede di saltare un giorno di un lavoro su più giorni già
+   * cominciato. Non cambia nulla da solo: avvisa il professionista, che sposta
+   * quel giorno in fondo o dice che gli serve. Una richiesta alla volta.
+   */
+  async requestSkipDay(clientId: string, bookingId: string, input: SkipDayRequestInput, now: Date = new Date()) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { quote: { select: { guidedRequestId: true } }, professionalProfile: { select: { userId: true } } },
+    });
+    if (!booking || booking.clientId !== clientId) throw new ForbiddenException("Questo lavoro non è tuo.");
+    if (booking.status !== "CONFIRMED") throw new BadRequestException("Questo lavoro non è in corso.");
+    const dates = multiDayDates(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays);
+    const today = wallClockNow(now).toISOString().slice(0, 10);
+    if (dates.length < 2 || today < dates[0]!) throw new BadRequestException("Si può saltare un giorno solo in un lavoro di più giorni già cominciato: prima, proponi un'altra data.");
+    if (!dates.includes(input.date) || input.date <= today) throw new BadRequestException("Scegli uno dei prossimi giorni del lavoro.");
+    if (booking.skipDayRequestedFor) throw new ConflictException("Hai già chiesto di saltare un giorno: aspetta la risposta del professionista.");
+    if (booking.rescheduleRequestedAt) throw new ConflictException("C'è già un cambio di date in sospeso: rispondi a quello prima.");
+    const note = input.note?.trim() || null;
+    const claimed = await this.prisma.booking.updateMany({
+      where: { id: bookingId, status: "CONFIRMED", skipDayRequestedFor: null },
+      data: { skipDayRequestedFor: input.date, skipDayRequestNote: note, skipDayRequestedAt: now, skipDayReminderAt: null },
+    });
+    if (claimed.count === 0) throw new ConflictException("Il lavoro è cambiato: ricarica la pagina.");
+    await this.notificationsService.notify(booking.professionalProfile.userId, "JOB_DAY_SKIP_REQUESTED", {
+      bookingId,
+      guidedRequestId: booking.quote?.guidedRequestId ?? null,
+      date: input.date,
+      ...(note ? { note } : {}),
+    });
+    if (booking.quote) {
+      await this.timelineService.log(
+        booking.quote.guidedRequestId,
+        booking.professionalProfileId,
+        "CLIENT",
+        `Il cliente non c'è ${formatAppointmentDate(`${input.date}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" })} e chiede di spostare quel giorno in fondo.${note ? ` Nota: "${note}"` : ""}`,
+      );
+    }
+    return { bookingId, skipDayRequestedFor: input.date };
+  }
+
+  /**
+   * Risposta del professionista a "Domani non ci sono": con "Va bene" quel
+   * giorno si salta e se ne aggiunge uno in fondo, stesso orario (sabato e
+   * domenica si saltano se finora non si è lavorato nel fine settimana); con
+   * "Mi serve quel giorno" resta tutto com'è e il cliente lo sa.
+   */
+  async answerSkipDay(professionalUserId: string, bookingId: string, accept: boolean, now: Date = new Date()) {
+    const professionalProfile = await this.prisma.professionalProfile.findUnique({ where: { userId: professionalUserId }, select: { id: true } });
+    if (!professionalProfile) throw new NotFoundException("Profilo professionista non trovato.");
+    const booking = await this.prisma.booking.findUnique({ where: { id: bookingId }, include: { quote: { select: { id: true, guidedRequestId: true } } } });
+    if (!booking || booking.professionalProfileId !== professionalProfile.id) throw new ForbiddenException("Questo lavoro non è tuo.");
+    const date = booking.skipDayRequestedFor;
+    if (!date) throw new BadRequestException("Il cliente non ha chiesto di saltare un giorno.");
+    const dates = multiDayDates(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays);
+    const today = wallClockNow(now).toISOString().slice(0, 10);
+    // Il giorno è già passato o il lavoro è chiuso: la richiesta non vale più.
+    const stillValid = booking.status === "CONFIRMED" && !!booking.scheduledEndAt && dates.includes(date) && date > today;
+    let scheduledEndAt = booking.scheduledEndAt;
+    let skippedDays = booking.skippedDays;
+    if (accept && stillValid) {
+      const longer = addWorkDays(booking.scheduledAt, booking.scheduledEndAt!, [...booking.skippedDays, date], 1);
+      if (jobSpanDays(booking.scheduledAt, jobEndOn(booking.scheduledEndAt!, longer.lastDate)) > MAX_JOB_SPAN_DAYS) {
+        throw new BadRequestException(`Un lavoro sta al massimo in ${MAX_JOB_SPAN_DAYS} giorni di calendario: parlatene in chat.`);
+      }
+      scheduledEndAt = jobEndOn(booking.scheduledEndAt!, longer.lastDate);
+      skippedDays = longer.skipped;
+    }
+    const claimed = await this.prisma.booking.updateMany({
+      where: { id: bookingId, skipDayRequestedFor: date },
+      data: { skipDayRequestedFor: null, skipDayRequestNote: null, skipDayRequestedAt: null, skipDayReminderAt: null, ...(accept && stillValid ? { scheduledEndAt, skippedDays } : {}) },
+    });
+    if (claimed.count === 0) throw new ConflictException("Il lavoro è cambiato: ricarica la pagina.");
+    if (accept && stillValid && booking.quote) {
+      await this.prisma.quote.update({ where: { id: booking.quote.id }, data: { estimatedEndDate: scheduledEndAt, skippedDays } });
+    }
+    if (!stillValid) return { bookingId, scheduledEndAt: booking.scheduledEndAt?.toISOString() ?? null };
+    const guidedRequestId = booking.quote?.guidedRequestId ?? null;
+    const slotTo = { start: booking.scheduledAt.toISOString(), end: scheduledEndAt?.toISOString() ?? null };
+    await this.notificationsService.notify(booking.clientId, "JOB_DAY_SKIP_ANSWERED", {
+      bookingId,
+      guidedRequestId,
+      date,
+      accepted: accept,
+      ...(accept ? { from: { start: booking.scheduledAt.toISOString(), end: booking.scheduledEndAt?.toISOString() ?? null }, to: slotTo } : {}),
+    });
+    if (accept) {
+      // Il professionista vede già le date nuove: gli arriva solo l'email con il calendario.
+      this.notificationsService.emailOnly(professionalUserId, "JOB_DATES_UPDATED", { guidedRequestId, bookingId, audience: "PROFESSIONAL", skipDay: true, to: slotTo });
+    }
+    if (booking.quote) {
+      const day = formatAppointmentDate(`${date}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" });
+      await this.timelineService.log(
+        booking.quote.guidedRequestId,
+        professionalProfile.id,
+        "PROFESSIONAL",
+        accept
+          ? `Il professionista ha spostato in fondo ${day}: il lavoro ora è ${formatSlotForTimeline(booking.scheduledAt, scheduledEndAt, skippedDays)}.`
+          : `Al professionista serve ${day}: il lavoro resta com'è. Se serve, parlatene in chat.`,
+      );
+    }
+    await this.professionalMetricsService.touchActivity(professionalProfile.id);
+    return { bookingId, scheduledEndAt: scheduledEndAt?.toISOString() ?? null };
   }
 
   /**
@@ -2400,6 +2506,7 @@ export class BookingsService implements OnModuleInit {
       onTheWayAt: booking.onTheWayAt?.toISOString() ?? null,
       // Lavoro su più giorni: richiesta di interrompere e lavoro interrotto (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
       interruptRequestedAt: booking.interruptRequestedAt?.toISOString() ?? null,
+      skipDayRequestedFor: booking.skipDayRequestedFor,
       interruptedAt: booking.interruptedAt?.toISOString() ?? null,
       // Preavviso per annullare valido per questo lavoro (docs/CHANGELOG.md §347): 24 ore per i lavori di prima.
       cancellationNoticeHours: booking.cancellationNoticeHours ?? DEFAULT_CANCELLATION_NOTICE_HOURS,

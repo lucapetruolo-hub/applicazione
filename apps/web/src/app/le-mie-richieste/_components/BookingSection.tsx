@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
-import { bookingCancellationMoney, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, formatPhoneForDisplay, formatServicePriceRange, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment } from "@professionisti/shared";
+import { bookingCancellationMoney, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment } from "@professionisti/shared";
 import { AppointmentWhen, useAppointmentMoment } from "./AppointmentWhen";
 import { AddToCalendar } from "./AddToCalendar";
 import { WhatsAppReminderLink } from "@/components/WhatsAppReminderLink";
@@ -43,7 +43,7 @@ function reviewAskedInUrl(booking: ClientBooking): boolean {
   return (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && booking.canReview && !booking.hasReview;
 }
 
-function forgetParamInUrl(name: "recensione" | "terminato" | "problema"): void {
+function forgetParamInUrl(name: "recensione" | "terminato" | "problema" | "nonCiSono" | "giorno"): void {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
   if (!url.searchParams.has(name)) return;
@@ -53,6 +53,11 @@ function forgetParamInUrl(name: "recensione" | "terminato" | "problema"): void {
 
 function forgetReviewInUrl(): void {
   forgetParamInUrl("recensione");
+}
+
+/** "giovedì 11 dicembre" da un giorno AAAA-MM-GG. */
+function dayName(date: string): string {
+  return formatAppointmentDate(`${date}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" });
 }
 
 export function BookingSection({
@@ -244,6 +249,26 @@ export function BookingSection({
     }
   }
 
+  // "Un giorno non ci sei?" (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md).
+  const [skipOpen, setSkipOpen] = useState(false);
+  const [skipDate, setSkipDate] = useState<string | null>(null);
+  const [skipNote, setSkipNote] = useState("");
+  const [skipBusy, setSkipBusy] = useState(false);
+  const [skipError, setSkipError] = useState<string | null>(null);
+  async function sendSkipRequest(date: string) {
+    setSkipError(null);
+    setSkipBusy(true);
+    try {
+      await apiClient.requestBookingSkipDay(token, booking.id, date, skipNote.trim() || undefined);
+      setSkipOpen(false);
+      onChanged();
+    } catch (err) {
+      setSkipError(err instanceof Error ? err.message : "Non è andata, riprova.");
+    } finally {
+      setSkipBusy(false);
+    }
+  }
+
   const moment = useAppointmentMoment(booking);
   const live = booking.status === "CONFIRMED" || booking.status === "PENDING";
   const proGone = booking.professionalAccountDeleted;
@@ -284,6 +309,19 @@ export function BookingSection({
       setShowReviewModal(true);
     }
   }, [askedDone, askedProblem, askedReview, canConfirmDone, canWriteReview, onReportProblem]);
+  // "Domani non ci sono" dal promemoria della sera (?nonCiSono=<id>&giorno=AAAA-MM-GG):
+  // apre "Un giorno non ci sei?" con quel giorno già scelto, se è ancora uno dei prossimi.
+  const askedSkipDate = searchParams.get("nonCiSono") === booking.id ? searchParams.get("giorno") : null;
+  useEffect(() => {
+    if (!askedSkipDate) return;
+    forgetParamInUrl("nonCiSono");
+    forgetParamInUrl("giorno");
+    if (!midJob || booking.skipDayRequestedFor || !midJob.daysAfter.includes(askedSkipDate)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- apre il modulo chiesto dal link, una volta
+    setSkipDate(askedSkipDate);
+    setSkipOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askedSkipDate]);
   const onTheWay = live && moment?.kind === "onTheWay" && !canConfirmDone ? moment : null;
   const phone = booking.professionalAccountDeleted ? null : booking.professionalPhone;
   const totals = quotePriceTotals(booking.quoteItems);
@@ -375,6 +413,52 @@ export function BookingSection({
               </XStack>
             </YStack>
           ) : null}
+          {booking.skipDayRequestedFor ? (
+            <Text fontSize={16} color={brand.grafite} data-testid="client-skip-pending" role="status">
+              Hai chiesto di saltare {dayName(booking.skipDayRequestedFor)}: aspettiamo il professionista. Se va bene, quel giorno si aggiunge in fondo, stesso orario.
+            </Text>
+          ) : skipOpen && midJob.daysAfter.length > 0 ? (
+            <YStack gap="2" data-testid="client-skip-form">
+              <Text fontSize={16} fontWeight="700" color={brand.grafite} id={`skip-day-${booking.id}`}>
+                Quale giorno non ci sei?
+              </Text>
+              <div className="slot-pills" role="radiogroup" aria-labelledby={`skip-day-${booking.id}`}>
+                {midJob.daysAfter.map((date) => {
+                  const on = (skipDate ?? midJob.daysAfter[0]) === date;
+                  return (
+                    <button key={date} type="button" role="radio" aria-checked={on} className={`slot-pill${on ? " is-on" : ""}`} onClick={() => setSkipDate(date)}>
+                      {formatAppointmentDate(`${date}T12:00:00.000Z`, { weekday: "short", day: "numeric", month: "short" })}
+                    </button>
+                  );
+                })}
+              </div>
+              <Text fontSize={13} color={brand.grafite70}>
+                Lo chiediamo al professionista: se va bene, quel giorno non si lavora e se ne aggiunge uno in fondo, stesso orario.
+              </Text>
+              <textarea
+                value={skipNote}
+                onChange={(e) => setSkipNote(e.target.value.slice(0, 500))}
+                placeholder="Una riga per il professionista (facoltativa)"
+                aria-label="Una riga per il professionista"
+                style={{ width: "100%", boxSizing: "border-box", minHeight: 56, padding: 10, borderRadius: 10, border: `1px solid ${brand.bordoCampo}`, fontSize: 16, fontFamily: "inherit", color: brand.grafite, background: "#fff" }}
+              />
+              {skipError ? (
+                <div role="alert">
+                  <Text fontSize={16} color={brand.urgenza}>
+                    {skipError}
+                  </Text>
+                </div>
+              ) : null}
+              <XStack gap="2" flexWrap="wrap">
+                <CardButton flex="xs:1" fill="#0E7F7A" onPress={() => void sendSkipRequest(skipDate ?? midJob.daysAfter[0]!)} disabled={skipBusy}>
+                  {skipBusy ? "Invio..." : "Avvisa il professionista"}
+                </CardButton>
+                <CardButton flex="xs:1" onPress={() => setSkipOpen(false)} disabled={skipBusy}>
+                  Non ora
+                </CardButton>
+              </XStack>
+            </YStack>
+          ) : null}
           {onReportProblem ? (
             <XStack gap="2" flexWrap="wrap">
               <CardButton flex="xs:1" onPress={onReportProblem}>
@@ -382,7 +466,22 @@ export function BookingSection({
               </CardButton>
             </XStack>
           ) : null}
-          {!booking.interruptRequestedAt && !interruptOpen ? (
+          {!booking.skipDayRequestedFor && !skipOpen && !interruptOpen && !booking.interruptRequestedAt && !booking.dateChange && midJob.daysAfter.length > 0 ? (
+            <Text
+              fontSize={16}
+              fontWeight="600"
+              color={brand.cianografiaScuro}
+              textDecorationLine="underline"
+              cursor="pointer"
+              role="button"
+              alignSelf="flex-start"
+              onPress={() => setSkipOpen(true)}
+              data-testid="client-skip-open"
+            >
+              Un giorno non ci sei?
+            </Text>
+          ) : null}
+          {!booking.interruptRequestedAt && !interruptOpen && !skipOpen ? (
             <Text
               fontSize={16}
               fontWeight="600"

@@ -426,6 +426,9 @@ export type ProfessionalBooking = {
   interruptRequestNote?: string | null;
   /** Chiuso con "Interrompi il lavoro": si mostra "Interrotto" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
   interruptedAt?: string | null;
+  /** "Domani non ci sono": il giorno che il cliente chiede di saltare (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md). */
+  skipDayRequestedFor?: string | null;
+  skipDayRequestNote?: string | null;
   /**
    * Conferma del cliente che il lavoro è davvero terminato dal suo lato
    * (richiesta esplicita dell'utente: "servono i completed da entrambi") —

@@ -259,6 +259,9 @@ const DISPUTE_STATUS_LABEL: Record<string, string> = {
 const proRequests = (label = "Apri la richiesta") => ({ label, url: `${frontendUrl()}/dashboard/richieste` });
 const subscriptionPage = () => ({ label: "Apri la pagina Abbonamento", url: `${frontendUrl()}/dashboard/abbonamento` });
 
+/** "giovedì 11 dicembre" da un giorno AAAA-MM-GG. */
+const dayLabel = (value: unknown) => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDay(`${value}T12:00:00.000Z`) : "un giorno");
+
 const clientJobUrl = (payload: Payload) =>
   `${frontendUrl()}/le-mie-richieste?tab=lavori${str(payload.guidedRequestId) ? `&open=${str(payload.guidedRequestId)}` : ""}`;
 
@@ -2751,11 +2754,13 @@ const BUILDERS: Record<string, Builder> = {
     const client = payload.audience === "CLIENT";
     return {
       kind: "notification",
-      subject: payload.extraDay === true ? "Il lavoro ha un giorno in più" : "L'appuntamento è spostato",
+      subject: payload.skipDay === true ? "Il lavoro ha le date nuove" : payload.extraDay === true ? "Il lavoro ha un giorno in più" : "L'appuntamento è spostato",
       greeting: ctx.name,
       title: "Calendario aggiornato",
       paragraphs: [
-        payload.extraDay === true
+        payload.skipDay === true
+          ? `Hai spostato in fondo il giorno chiesto dal cliente per **${job(ctx)}**: ecco il calendario con le date nuove, stesso orario.`
+          : payload.extraDay === true
           ? `Hai accettato il giorno in più per **${job(ctx)}**: ecco il calendario con la fine nuova, stesso orario.`
           : `Hai accettato la data nuova per **${job(ctx)}**: ecco il calendario aggiornato.`,
       ],
@@ -2763,6 +2768,54 @@ const BUILDERS: Record<string, Builder> = {
       cta: client ? { label: "Apri la richiesta", url: clientJobUrl(payload) } : proRequests("Apri la richiesta"),
     };
   },
+  // Lavori su più giorni (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md).
+  JOB_NEXT_DAY_REMINDER: (payload, ctx) => {
+    const online = payload.serviceMode === "ONLINE";
+    const at = str(payload.time);
+    const day = typeof payload.day === "number" && typeof payload.total === "number" ? `giorno ${payload.day} di ${payload.total}` : null;
+    return {
+      kind: "notification",
+      subject: `Domani si continua${at ? ` alle ${at}` : ""}`,
+      greeting: ctx.name,
+      title: "Domani si continua",
+      paragraphs: [`Domani${at ? ` alle ${at}` : ""} ${online ? "si continua" : `torna **${pro(ctx)}**`} per **${job(ctx)}**${day ? `: ${day}` : ""}.`],
+      cta: { label: "Apri la richiesta", url: clientJobUrl(payload) },
+      // "Domani non ci sono": apre la richiesta con domani già scelto in "Un giorno non ci sei?".
+      secondaryLink:
+        payload.skipAsked !== true && str(payload.guidedRequestId) && str(payload.bookingId) && str(payload.date)
+          ? { label: "Domani non ci sono", url: `${clientJobUrl(payload)}&nonCiSono=${str(payload.bookingId)}&giorno=${str(payload.date)}` }
+          : undefined,
+      after: [payload.skipAsked === true ? "Hai già chiesto di saltare domani: aspettiamo la risposta del professionista." : "Se domani non ci sei, il professionista può spostare quel giorno in fondo al lavoro, stesso orario."],
+    };
+  },
+  JOB_DAY_SKIP_REQUESTED: (payload, ctx) => ({
+    kind: "notification",
+    tone: "urgent",
+    subject: payload.reminder === true ? `Domani il cliente non c'è: rispondi` : `Il cliente non c'è ${dayLabel(payload.date)}`,
+    greeting: ctx.name,
+    title: payload.reminder === true ? "Il cliente aspetta una risposta" : "Un giorno da spostare",
+    paragraphs: [
+      payload.reminder === true
+        ? `Il cliente non c'è **domani, ${dayLabel(payload.date)}**, per **${job(ctx)}** e aspetta ancora la tua risposta.`
+        : `Il cliente non c'è **${dayLabel(payload.date)}** per **${job(ctx)}** e chiede di spostare quel giorno in fondo al lavoro.`,
+      "Apri l'appuntamento in Agenda: con **Va bene** il lavoro finisce un giorno dopo, stesso orario; se quel giorno ti serve, premi **Mi serve quel giorno** e scrivigli in chat.",
+    ],
+    details: str(payload.note) ? [{ label: "Il cliente scrive", value: str(payload.note)!, long: true }] : undefined,
+    cta: { label: "Apri l'agenda", url: `${frontendUrl()}/dashboard/agenda${str(payload.bookingId) ? `?booking=${str(payload.bookingId)}` : ""}` },
+  }),
+  JOB_DAY_SKIP_ANSWERED: (payload, ctx) => ({
+    kind: "notification",
+    subject: payload.accepted === true ? `Va bene: ${dayLabel(payload.date)} non si lavora` : `Al professionista serve ${dayLabel(payload.date)}`,
+    greeting: ctx.name,
+    title: payload.accepted === true ? "Giorno spostato in fondo" : "Il giorno resta",
+    paragraphs: [
+      payload.accepted === true
+        ? `**${pro(ctx)}** ha spostato in fondo **${dayLabel(payload.date)}** per **${job(ctx)}**: ecco il calendario con le date nuove, stesso orario.`
+        : `A **${pro(ctx)}** serve **${dayLabel(payload.date)}** per **${job(ctx)}**: il lavoro resta com'è. Se non puoi esserci, scrivigli in chat dalla richiesta.`,
+    ],
+    details: payload.accepted === true ? changeDetails(ctx, payload, "Prima", "Adesso", true) : undefined,
+    cta: { label: "Apri la richiesta", url: clientJobUrl(payload) },
+  }),
   // Il cliente chiede di interrompere un lavoro su più giorni.
   JOB_INTERRUPT_REQUESTED: (payload, ctx) => ({
     kind: "notification",

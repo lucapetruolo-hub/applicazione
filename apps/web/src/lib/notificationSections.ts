@@ -8,7 +8,7 @@ import { BOARD_FROM_PARAM, clientToDoPath, isProfessionalCategorySlug } from "@p
  * l'aggiornamento"), non solo il totale nell'header.
  */
 const PROFESSIONAL_RICHIESTE_TYPES = new Set(["NEW_LEAD", "QUOTE_DATE_PROPOSED", "BOOKING_DATE_CHANGE_UNANSWERED", "QUOTE_REJECTED", "QUOTE_NOT_CHOSEN", "REQUEST_WITHDRAWN", "REQUEST_SLOT_CHANGED", "REQUEST_EDITED", "BOARD_CLAIM_ARRIVED", "BOARD_NEARBY", "TIMELINE_MESSAGE_FROM_CLIENT"]);
-const PROFESSIONAL_LAVORI_TYPES = new Set(["QUOTE_ACCEPTED", "JOB_INVOICE_REQUESTED", "BOOKING_NO_SHOW_REPORTED", "BOOKING_CANCELED_BY_CLIENT", "BOOKING_REOPENED_BY_CLIENT", "BOOKING_CLIENT_CONFIRMED", "BOOKING_CLIENT_CANT_COME", "BOOKING_CLIENT_CANT_COME_UNDONE", "QUOTE_DATE_CONFIRMED_BY_CLIENT", "QUOTE_DATE_REJECTED_BY_CLIENT", "JOB_ISSUE_REPORTED", "JOB_ISSUE_SETTLED", "JOB_ISSUE_ESCALATED", "JOB_ISSUE_AUTO_ESCALATED", "JOB_ISSUE_INFO_REQUESTED", "JOB_ISSUE_DEADLINE_REMINDER", "JOB_ISSUE_UNRESOLVED", "JOB_DEPOSIT_PAID", "JOB_BALANCE_PAID", "JOB_PAYOUT_SENT", "NEW_REVIEW", "JOB_CLOSE_REMINDER", "JOB_CLOSE_EXPIRED", "JOB_TO_CLOSE", "JOB_INTERRUPT_REQUESTED", "RECURRING_VISIT_SKIPPED", "RECURRING_JOB_STOPPED"]);
+const PROFESSIONAL_LAVORI_TYPES = new Set(["QUOTE_ACCEPTED", "JOB_INVOICE_REQUESTED", "BOOKING_NO_SHOW_REPORTED", "BOOKING_CANCELED_BY_CLIENT", "BOOKING_REOPENED_BY_CLIENT", "BOOKING_CLIENT_CONFIRMED", "BOOKING_CLIENT_CANT_COME", "BOOKING_CLIENT_CANT_COME_UNDONE", "QUOTE_DATE_CONFIRMED_BY_CLIENT", "QUOTE_DATE_REJECTED_BY_CLIENT", "JOB_ISSUE_REPORTED", "JOB_ISSUE_SETTLED", "JOB_ISSUE_ESCALATED", "JOB_ISSUE_AUTO_ESCALATED", "JOB_ISSUE_INFO_REQUESTED", "JOB_ISSUE_DEADLINE_REMINDER", "JOB_ISSUE_UNRESOLVED", "JOB_DEPOSIT_PAID", "JOB_BALANCE_PAID", "JOB_PAYOUT_SENT", "NEW_REVIEW", "JOB_CLOSE_REMINDER", "JOB_CLOSE_EXPIRED", "JOB_TO_CLOSE", "JOB_INTERRUPT_REQUESTED", "RECURRING_VISIT_SKIPPED", "RECURRING_JOB_STOPPED", "JOB_DAY_SKIP_REQUESTED"]);
 const CLIENT_RICHIESTE_TYPES = new Set([
   "NEW_QUOTE",
   "QUOTE_DATE_CONFIRMED",
@@ -26,7 +26,7 @@ const CLIENT_RICHIESTE_TYPES = new Set([
   "WAITING_REQUEST_STILL_NEEDED",
   "TIMELINE_MESSAGE_FROM_PROFESSIONAL",
 ]);
-const CLIENT_LAVORI_TYPES = new Set(["JOB_COMPLETED", "JOB_DOCUMENT_READY", "PROFESSIONAL_ON_THE_WAY", "JOB_DAY_DONE", "JOB_DATES_UPDATED", "BOOKING_ARRIVAL_TIME", "JOB_CONFIRM_REMINDER", "JOB_EARLY_DONE_ASKED", "JOB_AUTO_CONFIRMED", "REVIEW_REMINDER", "BOOKING_CANCELED_BY_PROFESSIONAL", "BOOKING_REOPENED_BY_PROFESSIONAL", "JOB_ISSUE_REFUND_OFFERED", "RECURRING_VISIT_SKIPPED", "RECURRING_JOB_STOPPED"]);
+const CLIENT_LAVORI_TYPES = new Set(["JOB_COMPLETED", "JOB_DOCUMENT_READY", "PROFESSIONAL_ON_THE_WAY", "JOB_DAY_DONE", "JOB_DATES_UPDATED", "JOB_NEXT_DAY_REMINDER", "JOB_DAY_SKIP_ANSWERED", "BOOKING_ARRIVAL_TIME", "JOB_CONFIRM_REMINDER", "JOB_EARLY_DONE_ASKED", "JOB_AUTO_CONFIRMED", "REVIEW_REMINDER", "BOOKING_CANCELED_BY_PROFESSIONAL", "BOOKING_REOPENED_BY_PROFESSIONAL", "JOB_ISSUE_REFUND_OFFERED", "RECURRING_VISIT_SKIPPED", "RECURRING_JOB_STOPPED"]);
 // Messaggi di chat non letti, indipendentemente dal ruolo — un viewer
 // riceve sempre e solo il tipo pertinente al proprio lato (mai entrambi),
 // quindi sommare i due insiemi è sicuro. Usato per il pallino sulla voce
@@ -144,6 +144,16 @@ export function notificationDeepLink(type: string, payload: unknown): string | n
     const guidedRequestId = getPayloadValue(payload, "guidedRequestId");
     if (!guidedRequestId) return "/le-mie-richieste?tab=lavori";
     return clientToDoPath({ guidedRequestId, bookingId: getPayloadValue(payload, "bookingId"), professionalProfileId: null, action: type === "REVIEW_REMINDER" ? "review" : "complete" });
+  }
+  // Lavori su più giorni: il promemoria della sera e la risposta su "Domani non ci sono"
+  // aprono proprio quel lavoro (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md).
+  if (type === "JOB_DAY_SKIP_REQUESTED") {
+    const bookingId = getPayloadValue(payload, "bookingId");
+    return bookingId ? `/dashboard/agenda?booking=${bookingId}` : "/dashboard/agenda";
+  }
+  if (type === "JOB_NEXT_DAY_REMINDER" || type === "JOB_DAY_SKIP_ANSWERED") {
+    const guidedRequestId = getPayloadValue(payload, "guidedRequestId");
+    return guidedRequestId ? `/le-mie-richieste?tab=lavori&open=${guidedRequestId}` : "/le-mie-richieste?tab=lavori";
   }
   if (type === "REBOOK_REMINDER") {
     const guidedRequestId = getPayloadValue(payload, "guidedRequestId");

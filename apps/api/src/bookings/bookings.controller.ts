@@ -6,7 +6,7 @@ import { z } from "zod";
 import {
   cancelBookingByProfessionalSchema,
   clientConfirmCompleteSchema,
-  interruptRequestSchema,
+  interruptRequestSchema, skipDayRequestSchema, skipDayAnswerSchema, type SkipDayRequestInput, type SkipDayAnswerInput,
   type InterruptRequestInput,
   completeBookingSchema,
   jobIssueChatOutcomeSchema,
@@ -228,6 +228,20 @@ export class BookingsController {
   @Post(":id/interrupt-request")
   requestInterrupt(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(interruptRequestSchema)) body: InterruptRequestInput) {
     return this.bookingsService.requestInterrupt(req.user.userId, id, body);
+  }
+
+  /** "Domani non ci sono": il cliente chiede di saltare un giorno (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md). */
+  @UseGuards(JwtAuthGuard)
+  @Post(":id/skip-day-request")
+  requestSkipDay(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(skipDayRequestSchema)) body: SkipDayRequestInput) {
+    return this.bookingsService.requestSkipDay(req.user.userId, id, body);
+  }
+
+  /** Il professionista sposta in fondo il giorno chiesto dal cliente, o gli serve. */
+  @UseGuards(JwtAuthGuard)
+  @Post(":id/skip-day-answer")
+  answerSkipDay(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(skipDayAnswerSchema)) body: SkipDayAnswerInput) {
+    return this.bookingsService.answerSkipDay(req.user.userId, id, body.accept);
   }
 
   /** "Sto arrivando" (docs/CHANGELOG.md §288): avvisa il cliente, una volta sola. */

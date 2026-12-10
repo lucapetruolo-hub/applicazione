@@ -333,6 +333,8 @@ const owned = {
   // "No, solo per oggi" in un lavoro su più giorni (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
   "POST /bookings/:id/day-done": booking(),
   "POST /bookings/:id/interrupt-request": booking({ owners: ["clientA"] }),
+  "POST /bookings/:id/skip-day-request": booking({ owners: ["clientA"], body: () => ({ date: "2026-03-05" }) }),
+  "POST /bookings/:id/skip-day-answer": booking({ owners: ["proA"], body: () => ({ accept: false }) }),
   "POST /bookings/:id/professional-problem": booking({ body: () => ({ type: "CLIENT_ABSENT", description: "Il cliente non era in casa." }) }),
   "PATCH /bookings/:id/reopen": booking(),
   "POST /bookings/:id/reopen/accept": booking(),

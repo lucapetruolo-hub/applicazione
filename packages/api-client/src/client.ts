@@ -307,6 +307,8 @@ export type ClientBooking = {
   /** Ha chiesto di interrompere il lavoro su più giorni / il professionista l'ha interrotto (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md). */
   interruptRequestedAt?: string | null;
   interruptedAt?: string | null;
+  /** "Domani non ci sono" in attesa del professionista. */
+  skipDayRequestedFor?: string | null;
   /** Preavviso per annullare valido per questo lavoro, in ore: 24, 48 o 72 (docs/CHANGELOG.md §347). */
   cancellationNoticeHours: number;
   /** Annullando dentro il preavviso l'acconto online resta al professionista (docs/CHANGELOG.md §348). */
@@ -2567,6 +2569,22 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify(note ? { note } : {}),
+      }),
+
+    /** "Domani non ci sono": il cliente chiede di saltare un giorno del lavoro (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md). */
+    requestBookingSkipDay: (token: string, bookingId: string, date: string, note?: string) =>
+      request<{ bookingId: string; skipDayRequestedFor: string }>(`/bookings/${bookingId}/skip-day-request`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(note ? { date, note } : { date }),
+      }),
+
+    /** Il professionista sposta in fondo il giorno chiesto dal cliente, o gli serve. */
+    answerBookingSkipDay: (token: string, bookingId: string, accept: boolean) =>
+      request<{ bookingId: string; scheduledEndAt: string | null }>(`/bookings/${bookingId}/skip-day-answer`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ accept }),
       }),
 
     /** "Serve un giorno in più" dall'ultimo giorno del lavoro: il cliente accetta o rifiuta (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md). */

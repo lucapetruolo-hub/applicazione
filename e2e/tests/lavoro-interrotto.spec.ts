@@ -54,6 +54,10 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
 
     // Professionista: la richiesta in Agenda, niente "Annulla" dal secondo giorno.
     const page = await pageAsClient(browser, owner.userId, size);
+    // In Oggi: "Ti stanno aspettando" e la pillola sull'appuntamento.
+    await page.goto("/dashboard");
+    await expect(page.getByTestId("today-job-ask")).toContainText("Chiede di interrompere il lavoro");
+    await expect(page.getByText("Il cliente chiede di interrompere").first()).toBeVisible();
     await page.goto(`/dashboard/agenda?booking=${booking.id}`);
     const sheet = page.getByRole("dialog", { name: /^Appuntamento con/ });
     await expect(sheet.getByTestId("interrupt-requested")).toContainText("Le altre due stanze le faremo più avanti");
@@ -83,6 +87,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     expect(closed.interruptedAt).not.toBeNull();
     expect(closed.completionChangeReason).toBe("D'accordo con il cliente, fatta una stanza su tre.");
     expect(closed.scheduledEndAt?.toISOString()).toBe(wallDay(0, "23:59").toISOString());
+    // L'avviso parte subito dopo il cambio di stato: si aspetta che ci sia.
+    await expect.poll(() => prisma.notification.count({ where: { userId: client.id, type: "JOB_COMPLETED" } })).toBe(1);
     const completed = await prisma.notification.findFirstOrThrow({ where: { userId: client.id, type: "JOB_COMPLETED" } });
     expect(completed.payload).toMatchObject({ interrupted: true, freedDays: expect.stringContaining("giorni") });
     // Anche il professionista legge "Interrotto", in Agenda e in Richieste.
