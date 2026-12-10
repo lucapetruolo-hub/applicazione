@@ -36,6 +36,8 @@ export const FORNITORI = [
     pacchetti: ["google-auth-library", "@vis.gl/react-google-maps"],
   },
   { nome: "Sentry", hosts: [/sentry\.io$/], pacchetti: ["@sentry/nestjs", "@sentry/nextjs", "@sentry/node"] },
+  // Nessun indirizzo nel codice del sito: la copia parte da .github/workflows/copia-database.yml.
+  { nome: "Backblaze", hosts: [/backblazeb2\.com$/], pacchetti: [] },
   { nome: "Stripe", hosts: [/\.stripe\.com$/], pacchetti: ["stripe", "@stripe/stripe-js"] },
   { nome: "VIES", hosts: [/^ec\.europa\.eu$/], pacchetti: [] },
   { nome: "Openapi", hosts: [/openapi\.(it|com)$/], pacchetti: [] },

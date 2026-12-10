@@ -554,13 +554,15 @@ aperti solo:
       sul Mac. Passi uno per uno in `docs/ops/protezione-account.md`.
     - **Copia esterna automatica del database** (decisione di Luca del
       16/11/2026): una copia cifrata a settimana su Backblaze B2 in UE
-      (Amsterdam), cancellata dopo 30 giorni, con avviso se fallisce. Il
-      giro è pronto ma spento (`.github/workflows/copia-database.yml`,
-      20/11/2026): per accenderlo restano i passi a mano di
-      `docs/ops/copia-esterna.md` (account B2, bucket, chiave, frase, segreti
-      su GitHub, Backblaze nella Privacy, una prova di ripristino), da fare
-      insieme al passaggio del database a Basic, prima che entrino dati veri. Non più di 30 giorni: lo promette la
-      Privacy (punto 5).
+      (Amsterdam), cancellata dopo 30 giorni, con avviso se fallisce.
+      **Accesa il 9/12/2026** (docs/changelog/2026-12-09-copia-database-accesa.md):
+      prima copia riuscita, Backblaze nella Privacy, ripristino provato da
+      solo a ogni copia. Restano: riscrivere `BACKUP_DATABASE_URL` ogni volta
+      che il database cambia (ogni mese finché è Free, poi al passaggio a
+      Basic); una volta prima del lancio Luca scarica un file dal bucket e
+      lo apre con la frase (`docs/ops/copia-esterna.md`); DPA di Backblaze
+      con l'account della società (punto 51). Non più di 30 giorni: lo
+      promette la Privacy (punto 5).
     - ~~**`FISCAL_DATA_KEY` su Render**~~ — fatto (24/10/2026). Non
       perderla e non cambiarla più: all'avvio l'API ricifra da sola IBAN e
       codici fiscali salvati con la chiave vecchia.
@@ -896,6 +898,8 @@ Città, pagine vuote fuori da Google.
     spegnere "Allow Didit to use my organization's verification data to
     improve models" (Organization Settings → General → Privacy and data use)
     e mettere la conservazione a 1 mese (App Settings → Data retention).
+    Anche Backblaze (copia esterna del database, accesa il 9/12/2026): con
+    l'account della società accettare il suo DPA e salvarne una copia.
 
 ## Da fare dopo il lancio
 
