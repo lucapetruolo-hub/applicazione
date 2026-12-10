@@ -1737,9 +1737,11 @@ function DashboardAgendaContent() {
                     ? b.dateChange.proposedBy === "CLIENT"
                       ? ("asked" as const)
                       : ("waiting" as const)
-                    : b.skipDayRequestedFor
-                      ? ("skip" as const)
-                      : undefined,
+                    : b.interruptRequestedAt
+                      ? ("interrupt" as const)
+                      : b.skipDayRequestedFor
+                        ? ("skip" as const)
+                        : undefined,
               onPress: () => setSelectedBooking(b),
             })),
           )

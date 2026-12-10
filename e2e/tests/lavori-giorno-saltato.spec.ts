@@ -48,6 +48,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // In Oggi la pillola ambra dice che il cliente aspetta una risposta.
     await page.goto("/dashboard");
     await expect(page.getByText("Un giorno il cliente non c'è").first()).toBeVisible();
+    await expect(page.getByTestId("today-job-ask")).toContainText("chiede di spostarlo in fondo");
     if (device === "telefono") await page.screenshot({ path: "test-results/giorno-saltato-oggi.png" });
     await page.goto(`/dashboard/agenda?booking=${booking.id}`);
     const section = page.getByTestId("skip-day-requested");

@@ -65,3 +65,10 @@
   l'appuntamento ha la stessa pillola ambra dello spostamento ("Un giorno · il
   cliente non c'è" nella griglia, "Un giorno il cliente non c'è" in Oggi). Prova
   e2e in Oggi (foto `giorno-saltato-oggi.png`).
+- **"Ti stanno aspettando" e richiesta di interrompere** (10/12, "Effettua le
+  due migliorie" di Luca): in Oggi una riga "Un giorno" o "Interrompere" con
+  "Rispondi" (apre l'appuntamento in Agenda), così non compare più "Tutto
+  fatto" mentre il cliente aspetta. La stessa pillola ambra anche quando il
+  cliente chiede di interrompere ("Il cliente chiede di interrompere" in Oggi,
+  "Interrompere · lo chiede il cliente" in Agenda). Prove e2e in
+  `lavori-giorno-saltato.spec.ts` e `lavoro-interrotto.spec.ts`.

@@ -54,6 +54,10 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
 
     // Professionista: la richiesta in Agenda, niente "Annulla" dal secondo giorno.
     const page = await pageAsClient(browser, owner.userId, size);
+    // In Oggi: "Ti stanno aspettando" e la pillola sull'appuntamento.
+    await page.goto("/dashboard");
+    await expect(page.getByTestId("today-job-ask")).toContainText("Chiede di interrompere il lavoro");
+    await expect(page.getByText("Il cliente chiede di interrompere").first()).toBeVisible();
     await page.goto(`/dashboard/agenda?booking=${booking.id}`);
     const sheet = page.getByRole("dialog", { name: /^Appuntamento con/ });
     await expect(sheet.getByTestId("interrupt-requested")).toContainText("Le altre due stanze le faremo più avanti");

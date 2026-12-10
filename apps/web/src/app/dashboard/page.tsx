@@ -196,6 +196,9 @@ export default function DashboardTodayPage() {
   // "Date proposte dai clienti", non solo in Agenda e Richieste
   // (docs/changelog/2026-11-18-spostamento-in-oggi.md, richiesta di Luca).
   const movesToConfirm = (bookings ?? []).filter((b) => b.status === "CONFIRMED" && b.dateChange?.proposedBy === "CLIENT");
+  // Lavori su più giorni: il cliente non c'è un giorno o chiede di interrompere e
+  // aspetta la risposta (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md).
+  const jobAsksToAnswer = (bookings ?? []).filter((b) => b.status === "CONFIRMED" && !movesToConfirm.includes(b) && (b.interruptRequestedAt || b.skipDayRequestedFor));
 
   // "Ti stanno aspettando" (docs/changelog/2026-11-18-oggi-ti-stanno-aspettando.md):
   // tutto quello in cui un cliente aspetta il professionista, in una lista sola.
@@ -215,11 +218,12 @@ export default function DashboardTodayPage() {
       ...toAnswer.map((lead) => lead.guidedRequest.id),
       ...datesToConfirm.map((lead) => lead.guidedRequest.id),
       ...movesToConfirm.map((booking) => booking.guidedRequestId),
+      ...jobAsksToAnswer.map((booking) => booking.guidedRequestId),
       ...issuesToDo.map(({ booking }) => booking.guidedRequestId),
     ].filter((id): id is string => Boolean(id)),
   );
   const chatRows = (chatsWaiting ?? []).filter((chat) => !coveredRequests.has(chat.guidedRequestId));
-  const waitingCount = issuesToDo.length + movesToConfirm.length + datesToConfirm.length + chatRows.length + invoicesToDo.length;
+  const waitingCount = issuesToDo.length + movesToConfirm.length + jobAsksToAnswer.length + datesToConfirm.length + chatRows.length + invoicesToDo.length;
   // Appuntamenti già finiti ma non chiusi con "Lavoro terminato": il più recente per primo.
   // Quelli iniziati oggi restano in "Oggi e domani" (si chiudono da lì o dall'agenda): qui da domani, senza doppioni.
   const toClose = (bookings ?? [])
@@ -264,7 +268,7 @@ export default function DashboardTodayPage() {
   // `onTheWay`: "Sto arrivando" (§353), solo per un appuntamento confermato a domicilio.
   // `end` e `arrival`: fascia completa e "Arrivo verso le" accanto al nome
   // (docs/changelog/2026-11-18-orari-oggi-e-giro.md, richiesta di Luca).
-  type UpcomingRow = { key: string; href: string; at: string; end: string | null; arrival: string | null; title: string; sub: string; job: DayJobRow; navigateTo: string | null; onTheWay: { bookingId: string; sentAt: string | null } | null; phone: string | null; move: "CLIENT" | "PROFESSIONAL" | "SKIP" | null; closeBookingId: string | null };
+  type UpcomingRow = { key: string; href: string; at: string; end: string | null; arrival: string | null; title: string; sub: string; job: DayJobRow; navigateTo: string | null; onTheWay: { bookingId: string; sentAt: string | null } | null; phone: string | null; move: "CLIENT" | "PROFESSIONAL" | "SKIP" | "INTERRUPT" | null; closeBookingId: string | null };
   const inWindow = (start: Date) => start >= startToday && start < endTomorrow;
   const upcoming: UpcomingRow[] = [
     ...(bookings ?? [])
@@ -299,7 +303,7 @@ export default function DashboardTodayPage() {
             phone: booking.status === "CONFIRMED" ? (booking.recipientPhone ?? booking.clientPhone) : null,
             // Spostamento in sospeso: chiesto dal cliente o proposto da te.
             // Anche "Un giorno non ci sei?" del cliente ancora senza risposta (stessa pillola dell'Agenda).
-            move: booking.dateChange?.proposedBy ?? (booking.skipDayRequestedFor ? ("SKIP" as const) : null),
+            move: booking.dateChange?.proposedBy ?? (booking.interruptRequestedAt ? ("INTERRUPT" as const) : booking.skipDayRequestedFor ? ("SKIP" as const) : null),
           })),
       ),
     // Anche i lavori aggiunti a mano in agenda (§333).
@@ -412,7 +416,7 @@ export default function DashboardTodayPage() {
                               <span className="today-row-sub">{sub}</span>
                               {move ? (
                                 <span className="today-move is-asked">
-                                  {move === "SKIP" ? "Un giorno il cliente non c'è" : move === "CLIENT" ? "Spostamento dal cliente" : "Spostamento da te"}
+                                  {move === "INTERRUPT" ? "Il cliente chiede di interrompere" : move === "SKIP" ? "Un giorno il cliente non c'è" : move === "CLIENT" ? "Spostamento dal cliente" : "Spostamento da te"}
                                 </span>
                               ) : null}
                             </span>
@@ -543,6 +547,22 @@ export default function DashboardTodayPage() {
                   </strong>
                   <span className="today-row-sub">
                     Chiede di spostarlo da {formatDateTime(booking.scheduledAt)} a {formatDateTime(booking.dateChange!.start)}
+                  </span>
+                </span>
+                <span className="today-row-cta">Rispondi</span>
+              </Link>
+            )),
+              ...jobAsksToAnswer.map((booking) => (
+              <Link key={`ask-${booking.id}`} href={`/dashboard/agenda?booking=${booking.id}`} className="today-row" data-testid="today-job-ask">
+                <span className="today-row-main">
+                  <span className="today-row-kind">{booking.interruptRequestedAt ? "Interrompere" : "Un giorno"}</span>
+                  <strong>
+                    {booking.categoryLabel ?? "Appuntamento"} · {booking.clientName ?? "Cliente"}
+                  </strong>
+                  <span className="today-row-sub">
+                    {booking.interruptRequestedAt
+                      ? "Chiede di interrompere il lavoro"
+                      : `Non c'è ${formatAppointmentDate(`${booking.skipDayRequestedFor}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" })} e chiede di spostarlo in fondo`}
                   </span>
                 </span>
                 <span className="today-row-cta">Rispondi</span>
