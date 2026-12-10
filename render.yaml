@@ -169,6 +169,10 @@ services:
       # banco di prova con le foto non supera la soglia.
       - key: PHOTO_SEARCH_ENABLED
         sync: false
+      # Pagamento a tappe nei lavori lunghi (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md):
+      # "true" lo accende. Spento finché l'avvocato non risponde alla domanda A51.
+      - key: JOB_STAGES_ENABLED
+        sync: false
       # Tetto della spesa per l'IA al mese, in euro (docs/changelog/2026-11-30-costi-ia-admin.md):
       # senza valore 20; 0 spegne l'IA. Avviso ai super admin all'80% e al tetto.
       - key: AI_MONTHLY_BUDGET_EUR

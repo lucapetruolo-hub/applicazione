@@ -1,5 +1,6 @@
 import { Controller, Get, Inject, ServiceUnavailableException } from "@nestjs/common";
 import type { PrismaClient } from "@professionisti/database";
+import { jobStagesEnabled } from "../job-payments/job-stages-enabled";
 import { onlinePaymentsEnabled } from "../job-payments/online-payments-enabled";
 import { PRISMA } from "../prisma/prisma.module";
 import { ScheduledCatchUpService } from "./scheduled-catch-up.service";
@@ -69,6 +70,6 @@ export class HealthController {
    */
   @Get("features")
   features() {
-    return { onlinePayments: onlinePaymentsEnabled() };
+    return { onlinePayments: onlinePaymentsEnabled(), jobStages: jobStagesEnabled() };
   }
 }

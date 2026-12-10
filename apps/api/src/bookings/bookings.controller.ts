@@ -9,6 +9,7 @@ import {
   interruptRequestSchema, skipDayRequestSchema, skipDayAnswerSchema, type SkipDayRequestInput, type SkipDayAnswerInput,
   dayDoneSchema, type DayDoneInput,
   bookingExtraItemSchema, bookingExtraItemAnswerSchema, type BookingExtraItemInput, type BookingExtraItemAnswerInput,
+  jobStageAnswerSchema, type JobStageAnswerInput,
   type InterruptRequestInput,
   completeBookingSchema,
   jobIssueChatOutcomeSchema,
@@ -270,6 +271,25 @@ export class BookingsController {
     @Body(new ZodValidationPipe(bookingExtraItemAnswerSchema)) body: BookingExtraItemAnswerInput,
   ) {
     return this.bookingsService.answerExtraItem(req.user.userId, id, itemId, body.accept);
+  }
+
+  /** "Tappa finita" del professionista (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md). */
+  @UseGuards(JwtAuthGuard)
+  @Post(":id/stages/:stageId/done")
+  markStageDone(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Param("stageId") stageId: string) {
+    return this.bookingsService.markStageDone(req.user.userId, id, stageId);
+  }
+
+  /** Il cliente conferma la tappa (parte l'addebito) o dice cosa manca. */
+  @UseGuards(JwtAuthGuard)
+  @Post(":id/stages/:stageId/answer")
+  answerStage(
+    @Req() req: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Param("stageId") stageId: string,
+    @Body(new ZodValidationPipe(jobStageAnswerSchema)) body: JobStageAnswerInput,
+  ) {
+    return this.bookingsService.answerStage(req.user.userId, id, stageId, body);
   }
 
   /** "Sto arrivando" (docs/CHANGELOG.md §288): avvisa il cliente, una volta sola. */

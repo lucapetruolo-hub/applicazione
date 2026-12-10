@@ -8,6 +8,7 @@ import type { ClientInvoiceRequestView, CourtesyDocumentSummary } from "./accoun
 import type { LastUpdate } from "./lastUpdate";
 import type { RecurringFrequency, RecurringVisitInfo } from "./recurringJobs";
 import type { LeadAudience } from "./leadAudience";
+import type { JobStage } from "./jobStages";
 /**
  * Anteprima del proprio profilo pubblico (docs/CHANGELOG.md §252): gli stessi
  * dati della pagina pubblica e se i clienti la vedono già, o perché no.
@@ -189,6 +190,8 @@ export type ProfessionalLead = {
     /** Modi di pagamento offerti dal professionista e percentuale dell'acconto online (docs/CHANGELOG.md §237). */
     paymentOptions: JobPaymentChoice[];
     depositPercent: number;
+    /** Tappe tra acconto e saldo (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md). */
+    stagePercents?: number[];
     /** Preavviso per annullare scelto in questo preventivo e acconto trattenuto se il cliente annulla dentro il preavviso (docs/CHANGELOG.md §348). */
     cancellationNoticeHours: number;
     lateCancelKeepsDeposit: boolean;
@@ -384,6 +387,8 @@ export type ProfessionalBooking = {
   extraItems?: BookingExtraItem[];
   /** Diario del giorno, dal più vecchio (docs/changelog/2026-12-10-lavori-diario-del-giorno.md). */
   dayLogs?: BookingDayLog[];
+  /** Tappe del pagamento (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md). */
+  jobStages?: JobStage[];
   /** Nota lasciata dal professionista quando annulla un intervento già confermato (facoltativa). */
   cancellationNote: string | null;
   /** Chi ha annullato — richiesta esplicita dell'utente, mostrato accanto all'etichetta "Annullata". `null` finché non CANCELED, o per righe annullate prima di questo campo. */

@@ -812,6 +812,14 @@ export const dayDoneSchema = z.object({
   photoUrls: z.array(z.string().url()).max(3).default([]),
 });
 export type DayDoneInput = z.infer<typeof dayDoneSchema>;
+/**
+ * Risposta del cliente a "Tappa finita" (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md):
+ * "Va bene" fa partire l'addebito, "Non ancora" chiede il motivo.
+ */
+export const jobStageAnswerSchema = z
+  .object({ accept: z.boolean(), note: z.string().trim().max(300).optional() })
+  .refine((v) => v.accept || (v.note ?? "").length >= 3, { message: "Scrivi in una riga cosa manca.", path: ["note"] });
+export type JobStageAnswerInput = z.infer<typeof jobStageAnswerSchema>;
 /** Voci in attesa del cliente alla volta: oltre, si parla in chat. */
 export const MAX_PENDING_EXTRA_ITEMS = 5;
 

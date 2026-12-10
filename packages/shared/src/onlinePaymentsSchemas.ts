@@ -28,6 +28,8 @@ export const quotePaymentOfferSchema = {
     .min(MIN_DEPOSIT_PERCENT, `L'acconto va da ${MIN_DEPOSIT_PERCENT} a ${MAX_DEPOSIT_PERCENT}%.`)
     .max(MAX_DEPOSIT_PERCENT, `L'acconto va da ${MIN_DEPOSIT_PERCENT} a ${MAX_DEPOSIT_PERCENT}%.`)
     .optional(),
+  /** Tappe tra acconto e saldo (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md); vuoto o assente = nessuna. */
+  stagePercents: z.array(z.number().int().min(1).max(90)).max(2, "Al massimo 2 tappe.").optional(),
   /** Salva questi modi come proposta di serie per i prossimi preventivi (§239). */
   rememberPaymentOffer: z.boolean().optional(),
 };

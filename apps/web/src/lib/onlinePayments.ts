@@ -3,19 +3,23 @@
 import { useEffect, useState } from "react";
 import { apiClient } from "./apiClient";
 
-let cached: Promise<boolean> | null = null;
+let cachedFeatures: Promise<{ onlinePayments: boolean; jobStages: boolean }> | null = null;
 
-function loadOnlinePayments(): Promise<boolean> {
-  if (!cached) {
-    cached = apiClient
+function loadFeatures(): Promise<{ onlinePayments: boolean; jobStages: boolean }> {
+  if (!cachedFeatures) {
+    cachedFeatures = apiClient
       .getFeatures()
-      .then((features) => features.onlinePayments)
+      .then((features) => ({ onlinePayments: features.onlinePayments, jobStages: features.jobStages === true }))
       .catch(() => {
-        cached = null;
-        return false;
+        cachedFeatures = null;
+        return { onlinePayments: false, jobStages: false };
       });
   }
-  return cached;
+  return cachedFeatures;
+}
+
+function loadOnlinePayments(): Promise<boolean> {
+  return loadFeatures().then((f) => f.onlinePayments);
 }
 
 /**
@@ -30,6 +34,24 @@ export function useOnlinePayments(): boolean {
     let alive = true;
     void loadOnlinePayments().then((value) => {
       if (alive) setEnabled(value);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return enabled;
+}
+
+/**
+ * Pagamento a tappe attivo? (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md)
+ * Spento finché l'avvocato non risponde (JOB_STAGES_ENABLED sull'API).
+ */
+export function useJobStagesEnabled(): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void loadFeatures().then((value) => {
+      if (alive) setEnabled(value.jobStages);
     });
     return () => {
       alive = false;
