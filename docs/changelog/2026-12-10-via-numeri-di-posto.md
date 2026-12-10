@@ -19,10 +19,12 @@ mostrano più da nessuna parte.
 - Il campo `Subscription.founderNumber` resta nello schema, segnato come non
   più usato.
 
-**Passo 2** (PR a parte, dopo che l'API di questo passo è in produzione):
-migrazione che toglie la colonna `founderNumber` e il campo dallo schema
+**Passo 2** (PR a parte, unita dopo che l'API del passo 1 era in produzione):
+migrazione `20261210190000_via_numero_di_posto` che toglie la colonna
+`founderNumber` con il suo indice, e il campo dallo schema
 (`packages/database/CLAUDE.md`: un `DROP` va almeno un deploy dopo il codice
-che non usa più la colonna, così il rollback resta possibile).
+che non usa più la colonna, così il rollback resta possibile). Provata su un
+database locale: migrazione applicata e nessuna differenza con lo schema.
 
 **Verifica**: vitest abbonamenti, admin, account di prova e professionisti
 (398 prove); typecheck di API e sito; lint del sito.
