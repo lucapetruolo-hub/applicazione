@@ -64,6 +64,7 @@ export * from "./safeRedirect";
 export * from "./agendaTools";
 export * from "./agendaToolsSchemas";
 export * from "./password";
+export * from "./passwordSchema";
 export * from "./emailSuggestion";
 export * from "./professionalUrl";
 export * from "./categorySeo";

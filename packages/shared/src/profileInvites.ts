@@ -1,7 +1,7 @@
 import { z } from "zod";
 import "./zod";
 import { phoneNumberSchema, professionalCategorySlugsSchema } from "./schemas";
-import { newPasswordSchema } from "./password";
+import { newPasswordSchema } from "./passwordSchema";
 
 /**
  * Profilo creato da un operatore al telefono (docs/CHANGELOG.md §170,

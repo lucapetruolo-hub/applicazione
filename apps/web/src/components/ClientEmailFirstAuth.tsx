@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { PASSWORD_CONTAINS_EMAIL_MESSAGE, emailStatusSchema, isMissingRulesProblem, passwordProblem, type EmailStatus } from "@professionisti/shared";
+import { loadAuthSchemas, usePreloadAuthSchemas } from "@/lib/authSchemasLazy";
+import { PASSWORD_CONTAINS_EMAIL_MESSAGE, isMissingRulesProblem, passwordProblem, type EmailStatus } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { AuthField } from "@/components/AuthField";
 import { EmailSuggestion } from "@/components/EmailSuggestion";
@@ -86,6 +87,7 @@ export function ClientEmailFirstAuth({
   onAuthenticated: (isNewUser: boolean) => void;
 }) {
   const { login } = useAuth();
+  usePreloadAuthSchemas();
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
   // Uscita dal campo: da lì in poi si propone la correzione del dominio.
@@ -149,15 +151,17 @@ export function ClientEmailFirstAuth({
     }
   }
 
-  function handleContinue() {
-    const parsed = emailStatusSchema.safeParse({ email: email.trim() });
-    if (!parsed.success) {
+  async function handleContinue() {
+    const schemas = await loadAuthSchemas();
+    const parsed = schemas?.emailStatusSchema.safeParse({ email: email.trim() });
+    if (parsed && !parsed.success) {
       fieldError("email", parsed.error.issues[0]?.message ?? "Email non valida", "email");
       return;
     }
     void run(async () => {
-      const { status } = await retryOnNetworkError(() => apiClient.emailStatus(parsed.data.email));
-      setEmail(parsed.data.email);
+      const cleanEmail = parsed?.data.email ?? email.trim();
+      const { status } = await retryOnNetworkError(() => apiClient.emailStatus(cleanEmail));
+      setEmail(cleanEmail);
       setStep(status);
     }, false, handleContinue);
   }

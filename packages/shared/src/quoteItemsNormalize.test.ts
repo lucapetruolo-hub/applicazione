@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { quotePaymentOffer } from "./onlinePayments";
-import { capitalizeItemName, quoteItemSchema } from "./schemas";
+import { capitalizeItemName } from "./limits";
+import { quoteItemSchema } from "./schemas";
 
 // Migliorie chieste da Luca il 13/11/2026 (docs/changelog/2026-11-13-annullare-data-passata.md).
 test("voci del preventivo con la maiuscola", () => {

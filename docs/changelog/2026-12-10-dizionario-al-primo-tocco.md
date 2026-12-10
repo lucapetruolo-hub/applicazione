@@ -29,3 +29,32 @@ frasi d'esempio della home calcolate col dizionario quando l'API non risponde.
 rubinetto gocciola" → "Ti serve: Idraulico" come prima; "sento puzza di gas"
 nella richiesta mostra l'avviso, anche con la descrizione già nell'indirizzo;
 nessun errore. Test di shared 411/411, problem-match dell'API 74/74.
+
+## Seconda parte: zod solo dove serve
+
+**Richiesta** (Luca, 10/12/2026, "Effettua le migliorie"): la miglioria
+proposta era passare a `zod/mini` nel sito (~90 KB in meno su home, Agenda e
+accesso).
+
+**Decisione**: invece di riscrivere in `zod/mini` gli oltre 400 schemi che il
+sito divide con l'API (lavoro lungo e rischioso sui controlli del server), zod
+si toglie dalle pagine che lo caricavano senza usarlo. Lo tiravano dentro
+costanti e funzioni leggere che stavano nei file degli schemi:
+- `NO_CATEGORY_MESSAGE`, `capitalizeItemName`, `MAX_PENDING_EXTRA_ITEMS`,
+  `MAX_ENGAGEMENT_RADIUS_KM`, `MAX_URGENT_ENGAGEMENT_RADIUS_KM`,
+  `PROFILE_DECLARATION_TEXT` e `DUPLICATE_REQUEST_CODE` passano da
+  `schemas.ts` a `limits.ts` (senza zod);
+- `newPasswordSchema` passa da `password.ts` a `passwordSchema.ts`, così le
+  regole della password (`passwordProblem`) restano senza zod;
+- nell'accesso (`/accedi` e "Continua con l'email") i controlli dei campi
+  arrivano al primo tocco di un campo (`src/lib/authSchemasLazy.ts`); se non
+  arrivano il modulo parte lo stesso, perché l'API rifà gli stessi controlli.
+Tutto resta esportato da `@professionisti/shared`: l'API non cambia.
+
+**Verifica** (stesso server, JS non compresso): home 1515 → 1348 KB, Agenda
+1595 → 1433 KB, Le mie richieste e Oggi senza zod; `/accedi` senza zod nella
+pagina (arriva solo al tocco o con l'anteprima del link "Registrati"). Dal
+vivo: email sbagliata → "Email non valida" sia in `/accedi` sia in
+"Continua con l'email"; accesso riuscito; email già iscritta → passo
+"Hai già un account". Test di shared 411/411, API auth/inviti/preventivi
+159/159.

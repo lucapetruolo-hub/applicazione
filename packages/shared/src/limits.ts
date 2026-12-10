@@ -43,3 +43,40 @@ export const MEDIA_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
  * comunque oltre i 5 secondi in più.
  */
 export const MEDIA_VIDEO_MAX_SECONDS = 60;
+
+/**
+ * Codice del rifiuto "hai già mandato questa richiesta pochi minuti fa": il
+ * sito lo riconosce dopo una rete caduta, quando il primo invio era arrivato
+ * (docs/changelog/2026-11-19-errore-di-rete-in-italiano.md).
+ */
+export const DUPLICATE_REQUEST_CODE = "DUPLICATE_REQUEST";
+
+/*
+ * Costanti e funzioni leggere usate anche dal sito: stanno qui e non in
+ * schemas.ts perché importarle da lì porterebbe zod in pagine che non lo
+ * usano (docs/changelog/2026-12-10-dizionario-al-primo-tocco.md).
+ */
+
+/** Messaggio quando il professionista non sceglie nessuna categoria. */
+export const NO_CATEGORY_MESSAGE = "Scegli almeno una categoria.";
+
+/**
+ * Prima lettera maiuscola nel nome di una voce ("manodopera" → "Manodopera"),
+ * il resto come l'ha scritto il professionista (richiesta di Luca,
+ * docs/changelog/2026-11-13-annullare-data-passata.md).
+ */
+export function capitalizeItemName(name: string): string {
+  const trimmed = name.trim();
+  return trimmed.charAt(0).toLocaleUpperCase("it-IT") + trimmed.slice(1);
+}
+
+/** Voci in attesa del cliente alla volta: oltre, si parla in chat. */
+export const MAX_PENDING_EXTRA_ITEMS = 5;
+
+/** Raggio massimo di intervento (standard e urgente), vedi updateEngagementRadiusSchema in schemas.ts. */
+export const MAX_ENGAGEMENT_RADIUS_KM = 35;
+export const MAX_URGENT_ENGAGEMENT_RADIUS_KM = 25;
+
+/** Testo della dichiarazione del profilo, versione PROFILE_DECLARATION_VERSION in schemas.ts. */
+export const PROFILE_DECLARATION_TEXT =
+  "Dichiaro che i dati del mio profilo (qualifiche, certificazioni, assicurazione RC, prezzi) sono veri e aggiornati e che ho i requisiti di legge per i lavori che offro. Sono l'unico responsabile dei lavori che svolgo e mi impegno ad aggiornare i dati. Contenuti falsi possono essere rimossi e il profilo sospeso, come previsto dai Termini di servizio.";
