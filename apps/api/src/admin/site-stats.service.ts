@@ -40,6 +40,8 @@ import {
   buildMissingTrades,
   buildPopularJobsAdminView,
   popularJobsFromRows,
+  JOB_ISSUE_STATS_DAYS,
+  jobIssueStats,
 } from "@professionisti/shared";
 import { aiLearningWeekly } from "../ai-learning/ai-learning-summary";
 import { PRISMA } from "../prisma/prisma.module";
@@ -459,6 +461,24 @@ export class SiteStatsService {
       until: new Date(d.doneAt.getTime() + SITE_ADVICE_DONE_DAYS * DAY_MS).toISOString(),
     }));
 
+    // Segnalazioni sul lavoro, ultimi 90 giorni dal lancio, senza account di prova
+    // (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+    const issueRows = await this.prisma.jobIssue.findMany({
+      where: { createdAt: { gte: fromLaunch(new Date(now.getTime() - JOB_ISSUE_STATS_DAYS * DAY_MS)) }, booking: { client: COUNTED_USER, professionalProfile: proCounted } },
+      select: {
+        status: true,
+        escalatedAt: true,
+        professionalRespondedAt: true,
+        infoRespondedAt: true,
+        clientInfoRespondedAt: true,
+        resolvedAt: true,
+        resolvedByUserId: true,
+        autoDecision: true,
+        appealedAt: true,
+        appealDecision: true,
+      },
+    });
+
     const automaticNotes = [...SITE_AUTOMATIC_NOTES, ...(launch ? [{ day: romeDay(launch), text: "Lancio del sito" }] : [])]
       .filter((n) => n.day >= isoDay(weeksStart))
       .map((n) => ({ id: null, ...n }));
@@ -491,6 +511,7 @@ export class SiteStatsService {
       launch: launchStatus,
       advice,
       doneAdvice,
+      jobIssues: jobIssueStats(issueRows),
     };
   }
 

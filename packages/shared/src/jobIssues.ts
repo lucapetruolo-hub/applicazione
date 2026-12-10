@@ -1,3 +1,6 @@
+import { wallClockNow } from "./appointmentTime";
+import { jobOccurrences } from "./agendaTools";
+
 
 /**
  * Segnalazioni di un problema sul lavoro da parte del cliente (decisione
@@ -64,24 +67,27 @@ export const JOB_ISSUE_STATUS_LABEL: Record<JobIssueStatus, string> = {
  *    automaticamente;
  * 3. se servono altre informazioni, l'admin le chiede e il professionista ha
  *    72 ore per rispondere, altrimenti la segnalazione è accolta;
- * 4. con le prove complete l'admin decide entro 2 giorni (decisione
- *    dell'utente);
+ * 4. con le prove complete l'admin decide entro 2 giorni lavorativi
+ *    (decisione dell'utente; lavorativi dal 2/12/2026). Ogni scadenza che
+ *    cade di notte si sposta alle 9 del mattino;
  * 5. contro una decisione "accolta" il professionista può fare ricorso entro
  *    30 giorni; lo esamina un admin diverso.
  */
 export const JOB_ISSUE_PRO_REPLY_HOURS = 48;
 export const JOB_ISSUE_EVIDENCE_HOURS = 72;
 export const JOB_ISSUE_INFO_HOURS = 72;
-export const JOB_ISSUE_DECISION_HOURS = 48;
+/** La decisione si conta in giorni lavorativi (decisione di Luca del 2/12/2026). */
+export const JOB_ISSUE_DECISION_WORKING_DAYS = 2;
 export const JOB_ISSUE_APPEAL_DAYS = 30;
 /** Finestra in cui si contano le segnalazioni accolte per le misure progressive. */
 export const JOB_ISSUE_SANCTION_WINDOW_DAYS = 30;
 /** Durata di abbassamento nel ranking e di blocco delle nuove richieste. */
 export const JOB_ISSUE_SANCTION_DAYS = 14;
 
-export type JobIssueEscalationReason = "CLIENT" | "PRO_NO_REPLY";
+export type JobIssueEscalationReason = "CLIENT" | "PRO_NO_REPLY" | "CLIENT_ACCOUNT_CLOSED";
 export const JOB_ISSUE_ESCALATION_LABEL: Record<JobIssueEscalationReason, string> = {
   CLIENT: "Il cliente ha indicato che non avete risolto",
+  CLIENT_ACCOUNT_CLOSED: "Il cliente ha chiuso l'account mentre la chat era aperta",
   PRO_NO_REPLY: "Il professionista non ha risposto in chat entro 48 ore",
 };
 
@@ -111,6 +117,89 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
 /**
+ * Scadenze che non finiscono di notte
+ * (docs/changelog/2026-12-02-tempi-segnalazioni.md, decisione di Luca): una
+ * scadenza che cade tra le 21 e le 8, ora italiana, si sposta alle 9 del
+ * mattino. Nessuno perde una segnalazione perché dormiva.
+ */
+export const JOB_ISSUE_NIGHT_FROM_HOUR = 21;
+export const JOB_ISSUE_NIGHT_UNTIL_HOUR = 8;
+export const JOB_ISSUE_MORNING_HOUR = 9;
+
+/** Differenza tra l'ora italiana e UTC in quel momento (1 o 2 ore). */
+function romeOffsetMs(at: Date): number {
+  return wallClockNow(at).getTime() - at.getTime();
+}
+
+/** Momento vero di un'ora italiana scritta come ora di parete in UTC. */
+function fromRomeWallClock(wall: Date): Date {
+  const guess = new Date(wall.getTime() - romeOffsetMs(wall));
+  return new Date(wall.getTime() - romeOffsetMs(guess));
+}
+
+export function jobIssueDeadlineOutOfNight(due: Date): Date {
+  const wall = wallClockNow(due);
+  const hour = wall.getUTCHours();
+  if (hour >= JOB_ISSUE_NIGHT_UNTIL_HOUR && hour < JOB_ISSUE_NIGHT_FROM_HOUR) return due;
+  const morning = new Date(wall);
+  if (hour >= JOB_ISSUE_NIGHT_FROM_HOUR) morning.setUTCDate(morning.getUTCDate() + 1);
+  morning.setUTCHours(JOB_ISSUE_MORNING_HOUR, 0, 0, 0);
+  return fromRomeWallClock(morning);
+}
+
+/** Domenica di Pasqua (calendario gregoriano), come ora di parete UTC a mezzanotte. */
+function easterSunday(year: number): Date {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+/** Feste nazionali italiane, "MM-DD", più il Lunedì dell'Angelo. */
+const ITALIAN_HOLIDAYS = ["01-01", "01-06", "04-25", "05-01", "06-02", "08-15", "11-01", "12-08", "12-25", "12-26"];
+
+/** Il giorno (ora di parete italiana) è lavorativo: niente sabato, domenica e feste nazionali. */
+export function italianWorkingDay(wall: Date): boolean {
+  const weekday = wall.getUTCDay();
+  if (weekday === 0 || weekday === 6) return false;
+  const key = `${String(wall.getUTCMonth() + 1).padStart(2, "0")}-${String(wall.getUTCDate()).padStart(2, "0")}`;
+  if (ITALIAN_HOLIDAYS.includes(key)) return false;
+  const easterMonday = easterSunday(wall.getUTCFullYear());
+  easterMonday.setUTCDate(easterMonday.getUTCDate() + 1);
+  return !(wall.getUTCMonth() === easterMonday.getUTCMonth() && wall.getUTCDate() === easterMonday.getUTCDate());
+}
+
+/**
+ * `days` giorni lavorativi dopo `from`, alla stessa ora. Se `from` cade in
+ * un giorno non lavorativo si parte dalle 9 del primo giorno lavorativo dopo.
+ */
+export function addItalianWorkingDays(from: Date, days: number): Date {
+  const wall = wallClockNow(from);
+  if (!italianWorkingDay(wall)) {
+    do wall.setUTCDate(wall.getUTCDate() + 1);
+    while (!italianWorkingDay(wall));
+    wall.setUTCHours(JOB_ISSUE_MORNING_HOUR, 0, 0, 0);
+  }
+  let left = days;
+  while (left > 0) {
+    wall.setUTCDate(wall.getUTCDate() + 1);
+    if (italianWorkingDay(wall)) left -= 1;
+  }
+  return fromRomeWallClock(wall);
+}
+
+/**
  * `assisted`: il lavoro è pagato online, quindi ha la nostra assistenza
  * (§168). Con il pagamento diretto la segnalazione resta tra cliente e
  * professionista: niente passaggio al team, né automatico né su richiesta.
@@ -120,7 +209,7 @@ type ChatIssue = { status: string; createdAt: Date; proRepliedAt: Date | null; a
 /** In chat il professionista non ha scritto entro 48 ore: la segnalazione passa da sola al team. */
 export function jobIssueAutoEscalation(issue: ChatIssue, now: Date): JobIssueEscalationReason | null {
   if (issue.status !== "CHAT" || issue.proRepliedAt || issue.assisted === false) return null;
-  return now.getTime() - issue.createdAt.getTime() >= JOB_ISSUE_PRO_REPLY_HOURS * HOUR_MS ? "PRO_NO_REPLY" : null;
+  return now.getTime() >= jobIssueChatReplyDueAt(issue.createdAt).getTime() ? "PRO_NO_REPLY" : null;
 }
 
 /**
@@ -132,12 +221,12 @@ export function jobIssueCanEscalate(issue: ChatIssue, now: Date): boolean {
   if (issue.status !== "CHAT") return false;
   // Pagamento diretto: "Non abbiamo risolto" chiude la segnalazione tra le parti, in qualunque momento.
   if (issue.assisted === false) return true;
-  return !!issue.proRepliedAt || now.getTime() - issue.createdAt.getTime() >= JOB_ISSUE_PRO_REPLY_HOURS * HOUR_MS;
+  return !!issue.proRepliedAt || now.getTime() >= jobIssueChatReplyDueAt(issue.createdAt).getTime();
 }
 
-/** Quando il professionista può essere considerato "senza risposta" in chat. */
+/** Quando il professionista può essere considerato "senza risposta" in chat (48 ore, mai di notte). */
 export function jobIssueChatReplyDueAt(createdAt: Date): Date {
-  return new Date(createdAt.getTime() + JOB_ISSUE_PRO_REPLY_HOURS * HOUR_MS);
+  return jobIssueDeadlineOutOfNight(new Date(createdAt.getTime() + JOB_ISSUE_PRO_REPLY_HOURS * HOUR_MS));
 }
 
 export type JobIssueDeadlineInput = {
@@ -146,40 +235,197 @@ export type JobIssueDeadlineInput = {
   professionalRespondedAt: Date | null;
   infoRequestedAt: Date | null;
   infoRespondedAt: Date | null;
+  /** Informazioni chieste al cliente (assenti nelle letture che non le selezionano). */
+  clientInfoRequestedAt?: Date | null;
+  clientInfoRespondedAt?: Date | null;
 };
 
-/** Entro quando il professionista deve dare la sua versione (72 ore dal passaggio al team). */
+/** Entro quando il professionista deve dare la sua versione (72 ore dal passaggio al team, mai di notte). */
 export function jobIssueEvidenceDueAt(escalatedAt: Date): Date {
-  return new Date(escalatedAt.getTime() + JOB_ISSUE_EVIDENCE_HOURS * HOUR_MS);
+  return jobIssueDeadlineOutOfNight(new Date(escalatedAt.getTime() + JOB_ISSUE_EVIDENCE_HOURS * HOUR_MS));
 }
 
+/** Entro quando rispondere alle informazioni chieste dal nostro team (72 ore, mai di notte): vale per tutti e due. */
 export function jobIssueInfoDueAt(infoRequestedAt: Date): Date {
-  return new Date(infoRequestedAt.getTime() + JOB_ISSUE_INFO_HOURS * HOUR_MS);
+  return jobIssueDeadlineOutOfNight(new Date(infoRequestedAt.getTime() + JOB_ISSUE_INFO_HOURS * HOUR_MS));
+}
+
+/**
+ * Entro quando decidiamo: 2 giorni lavorativi dalle prove complete, mai di
+ * notte (decisione di Luca del 2/12/2026: l'Admin è una persona sola, il
+ * fine settimana e le feste non contano).
+ */
+export function jobIssueDecisionDueAt(readyAt: Date): Date {
+  return jobIssueWorkingDeadline(addItalianWorkingDays(readyAt, JOB_ISSUE_DECISION_WORKING_DAYS));
+}
+
+/**
+ * Scadenza dell'Admin: mai di notte e mai in un giorno non lavorativo
+ * (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md). Prima una
+ * scadenza del venerdì sera, spostata alle 9, finiva di sabato.
+ */
+export function jobIssueWorkingDeadline(due: Date): Date {
+  const shifted = jobIssueDeadlineOutOfNight(due);
+  const wall = wallClockNow(shifted);
+  if (italianWorkingDay(wall)) return shifted;
+  do wall.setUTCDate(wall.getUTCDate() + 1);
+  while (!italianWorkingDay(wall));
+  wall.setUTCHours(JOB_ISSUE_MORNING_HOUR, 0, 0, 0);
+  return fromRomeWallClock(wall);
+}
+
+/**
+ * Ora del promemoria: `hours` prima della scadenza; se cade dopo le 20 o
+ * prima delle 8, alle 20 della sera prima (l'attività gira ogni ora: un
+ * promemoria delle 20:30 partirebbe alle 21).
+ */
+export function jobIssueReminderSendAt(dueAt: Date, hours: number): Date {
+  const at = new Date(dueAt.getTime() - hours * HOUR_MS);
+  const wall = wallClockNow(at);
+  const hour = wall.getUTCHours();
+  if (hour >= JOB_ISSUE_NIGHT_UNTIL_HOUR && hour < JOB_ISSUE_NIGHT_FROM_HOUR - 1) return at;
+  if (hour < JOB_ISSUE_NIGHT_UNTIL_HOUR) wall.setUTCDate(wall.getUTCDate() - 1);
+  wall.setUTCHours(JOB_ISSUE_NIGHT_FROM_HOUR - 1, 0, 0, 0);
+  return fromRomeWallClock(wall);
 }
 
 const infoPending = (i: JobIssueDeadlineInput) => !!i.infoRequestedAt && (!i.infoRespondedAt || i.infoRespondedAt < i.infoRequestedAt);
+const clientInfoPending = (i: JobIssueDeadlineInput) =>
+  !!i.clientInfoRequestedAt && (!i.clientInfoRespondedAt || i.clientInfoRespondedAt < i.clientInfoRequestedAt);
+
+export type JobIssueReviewPhase = "AWAITING_EVIDENCE" | "AWAITING_INFO" | "AWAITING_CLIENT_INFO" | "TO_DECIDE";
 
 /**
  * Fase di una segnalazione in esame: in attesa della versione del
- * professionista, in attesa delle informazioni chieste, oppure da decidere.
- * Con la scadenza di ciascuna.
+ * professionista, delle informazioni chieste a lui o al cliente, oppure da
+ * decidere. Con la scadenza di ciascuna. Se il cliente non risponde in 72
+ * ore si decide con quello che c'è (niente decisione automatica contro di lui).
  */
-export function jobIssueReviewPhase(
-  i: JobIssueDeadlineInput,
-): { phase: "AWAITING_EVIDENCE" | "AWAITING_INFO" | "TO_DECIDE"; dueAt: Date } | null {
+export function jobIssueReviewPhase(i: JobIssueDeadlineInput, now: Date = new Date()): { phase: JobIssueReviewPhase; dueAt: Date } | null {
   if (i.status !== "OPEN" || !i.escalatedAt) return null;
   if (infoPending(i)) return { phase: "AWAITING_INFO", dueAt: jobIssueInfoDueAt(i.infoRequestedAt!) };
   // Anche la risposta alle informazioni richieste vale come versione del professionista.
   if (!i.professionalRespondedAt && !i.infoRespondedAt) return { phase: "AWAITING_EVIDENCE", dueAt: jobIssueEvidenceDueAt(i.escalatedAt) };
-  const readyAt = Math.max(i.escalatedAt.getTime(), i.professionalRespondedAt?.getTime() ?? 0, i.infoRespondedAt?.getTime() ?? 0);
-  return { phase: "TO_DECIDE", dueAt: new Date(readyAt + JOB_ISSUE_DECISION_HOURS * HOUR_MS) };
+  const clientDue = i.clientInfoRequestedAt ? jobIssueInfoDueAt(i.clientInfoRequestedAt) : null;
+  if (clientInfoPending(i) && clientDue && now.getTime() < clientDue.getTime()) return { phase: "AWAITING_CLIENT_INFO", dueAt: clientDue };
+  const clientReady = clientInfoPending(i) ? (clientDue?.getTime() ?? 0) : (i.clientInfoRespondedAt?.getTime() ?? 0);
+  const readyAt = Math.max(i.escalatedAt.getTime(), i.professionalRespondedAt?.getTime() ?? 0, i.infoRespondedAt?.getTime() ?? 0, clientReady);
+  return { phase: "TO_DECIDE", dueAt: jobIssueDecisionDueAt(new Date(readyAt)) };
 }
 
 /** Il professionista non ha risposto in tempo: decisione automatica a favore del cliente. */
 export function jobIssueAutoDecision(i: JobIssueDeadlineInput, now: Date): JobIssueAutoDecision | null {
-  const phase = jobIssueReviewPhase(i);
-  if (!phase || phase.phase === "TO_DECIDE" || now.getTime() < phase.dueAt.getTime()) return null;
+  const phase = jobIssueReviewPhase(i, now);
+  if (!phase || (phase.phase !== "AWAITING_EVIDENCE" && phase.phase !== "AWAITING_INFO") || now.getTime() < phase.dueAt.getTime()) return null;
   return phase.phase === "AWAITING_INFO" ? "NO_INFO" : "NO_EVIDENCE";
+}
+
+/**
+ * Promemoria al professionista prima di una scadenza che, se passa, gli fa
+ * perdere la segnalazione (decisione di Luca del 2/12/2026): 24 ore e 4 ore
+ * prima della risposta in chat (solo pagamento online), della sua versione e
+ * delle informazioni chieste. Mai su WhatsApp. `key` va salvata in
+ * `JobIssue.proReminderKey`: lo stesso promemoria parte una volta sola.
+ */
+export const JOB_ISSUE_REMINDER_HOURS_BEFORE = [24, 4] as const;
+export type JobIssueReminderKind = "CHAT" | "EVIDENCE" | "INFO";
+
+export function jobIssueProReminder(
+  i: JobIssueDeadlineInput & { createdAt: Date; proRepliedAt: Date | null; assisted: boolean; proReminderKey: string | null },
+  now: Date,
+): { key: string; kind: JobIssueReminderKind; dueAt: Date } | null {
+  let kind: JobIssueReminderKind | null = null;
+  let dueAt: Date | null = null;
+  let stage = "";
+  if (i.status === "CHAT") {
+    if (!i.assisted || i.proRepliedAt) return null;
+    kind = "CHAT";
+    dueAt = jobIssueChatReplyDueAt(i.createdAt);
+    stage = "CHAT";
+  } else {
+    const phase = jobIssueReviewPhase(i, now);
+    if (phase?.phase === "AWAITING_EVIDENCE") {
+      kind = "EVIDENCE";
+      dueAt = phase.dueAt;
+      stage = "EVIDENCE";
+    } else if (phase?.phase === "AWAITING_INFO") {
+      kind = "INFO";
+      dueAt = phase.dueAt;
+      stage = `INFO${i.infoRequestedAt!.getTime()}`;
+    }
+  }
+  if (!kind || !dueAt) return null;
+  if (dueAt.getTime() - now.getTime() <= 0) return null;
+  // Dal più vicino: se mancano 3 ore parte solo quello delle 4, non anche quello delle 24.
+  // Mai di notte: quello che cadrebbe tra le 21 e le 8 parte alle 20 della sera prima.
+  const due = dueAt;
+  const hours = [...JOB_ISSUE_REMINDER_HOURS_BEFORE].sort((a, b) => a - b).find((h) => now.getTime() >= jobIssueReminderSendAt(due, h).getTime());
+  if (hours === undefined) return null;
+  const key = `${stage}-${hours}`;
+  if (i.proReminderKey === key) return null;
+  // Quello delle 4 ore già partito: niente più quello delle 24 per la stessa scadenza.
+  const sent = i.proReminderKey?.startsWith(`${stage}-`) ? Number(i.proReminderKey.slice(stage.length + 1)) : null;
+  if (sent !== null && sent <= hours) return null;
+  return { key, kind, dueAt };
+}
+
+/**
+ * Avviso agli admin 12 ore prima che scada il tempo per decidere una
+ * segnalazione o un ricorso (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md),
+ * mai di notte. Il ricorso ha 5 giorni lavorativi: prima non aveva scadenza.
+ */
+export const JOB_ISSUE_ADMIN_REMINDER_HOURS = 12;
+export const JOB_ISSUE_APPEAL_DECISION_WORKING_DAYS = 5;
+
+export function jobIssueAppealDueAt(appealedAt: Date): Date {
+  return jobIssueWorkingDeadline(addItalianWorkingDays(appealedAt, JOB_ISSUE_APPEAL_DECISION_WORKING_DAYS));
+}
+
+export function jobIssueAdminReminder(
+  i: JobIssueDeadlineInput & { appealedAt: Date | null; appealDecision: string | null; adminReminderKey: string | null },
+  now: Date,
+): { key: string; kind: "DECIDE" | "APPEAL"; dueAt: Date } | null {
+  let kind: "DECIDE" | "APPEAL" | null = null;
+  let dueAt: Date | null = null;
+  if (i.appealedAt && !i.appealDecision) {
+    kind = "APPEAL";
+    dueAt = jobIssueAppealDueAt(i.appealedAt);
+  } else {
+    const phase = jobIssueReviewPhase(i, now);
+    if (phase?.phase === "TO_DECIDE") {
+      kind = "DECIDE";
+      dueAt = phase.dueAt;
+    }
+  }
+  if (!kind || !dueAt) return null;
+  if (now.getTime() >= dueAt.getTime() || now.getTime() < jobIssueReminderSendAt(dueAt, JOB_ISSUE_ADMIN_REMINDER_HOURS).getTime()) return null;
+  // La scadenza fa parte della chiave: se cambia (nuova risposta, nuovo ricorso) l'avviso riparte.
+  const key = `${kind}-${dueAt.getTime()}`;
+  return i.adminReminderKey === key ? null : { key, kind, dueAt };
+}
+
+/**
+ * Promemoria al cliente "Il professionista ti ha risposto: avete risolto?"
+ * 3 e 7 giorni dopo la prima risposta del professionista in chat
+ * (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md). La chat non
+ * scade (decisione di Luca): è solo un promemoria, mai di notte, mai su
+ * WhatsApp. `key` va in `JobIssue.clientReminderKey`.
+ */
+export const JOB_ISSUE_CLIENT_NUDGE_DAYS = [3, 7] as const;
+
+export function jobIssueClientNudge(
+  i: { status: string; proRepliedAt: Date | null; clientReminderKey: string | null },
+  now: Date,
+): { key: string; days: number } | null {
+  if (i.status !== "CHAT" || !i.proRepliedAt) return null;
+  const hour = wallClockNow(now).getUTCHours();
+  if (hour < JOB_ISSUE_MORNING_HOUR || hour >= JOB_ISSUE_NIGHT_FROM_HOUR - 1) return null;
+  const replied = i.proRepliedAt.getTime();
+  const days = [...JOB_ISSUE_CLIENT_NUDGE_DAYS].sort((a, b) => b - a).find((d) => now.getTime() >= replied + d * DAY_MS);
+  if (days === undefined) return null;
+  const sent = i.clientReminderKey ? Number(i.clientReminderKey.slice(1)) : 0;
+  if (sent >= days) return null;
+  return { key: `D${days}`, days };
 }
 
 /** Misura per la n-esima segnalazione accolta negli ultimi 30 giorni (n ≥ 1, questa inclusa). */
@@ -389,12 +635,20 @@ export type JobIssueSummary = {
   chatReplyDueAt: string | null;
   canEscalate: boolean;
   /** In esame: in attesa della versione del professionista, di informazioni, o da decidere, con la scadenza. */
-  reviewPhase: "AWAITING_EVIDENCE" | "AWAITING_INFO" | "TO_DECIDE" | null;
+  reviewPhase: JobIssueReviewPhase | null;
   phaseDueAt: string | null;
   infoRequestText: string | null;
   infoRequestedAt: string | null;
   infoResponse: string | null;
   infoRespondedAt: string | null;
+  /** Informazioni chieste dal nostro team al cliente (docs/changelog/2026-12-02-tempi-segnalazioni.md). */
+  clientInfoRequestText: string | null;
+  clientInfoRequestedAt: string | null;
+  clientInfoResponse: string | null;
+  clientInfoRespondedAt: string | null;
+  clientInfoPhotoUrls: string[];
+  /** Il cliente deve ancora rispondere, ed entro quando. */
+  clientInfoDueAt: string | null;
   autoDecision: JobIssueAutoDecision | null;
   /** Lavoro pagato sul sito con Stripe: se la segnalazione è accolta il cliente è rimborsato. */
   paidOnline: boolean;
@@ -413,7 +667,7 @@ export type JobIssueSummary = {
   appealText: string | null;
   appealDecision: JobIssueAppealDecision | null;
   appealNote: string | null;
-  /** Il professionista può ancora fare ricorso (entro 14 giorni da "accolta"). */
+  /** Il professionista può ancora fare ricorso (entro 30 giorni da "accolta"). */
   canAppeal: boolean;
   /** Il cliente può inviare la richiesta ad altri (mancata presentazione accolta, non ancora fatto). */
   canRedispatch: boolean;
@@ -495,8 +749,12 @@ export function jobIssueTypesAllowed(b: JobIssueWindowInput, now: Date): JobIssu
   if (b.status !== "CONFIRMED" && b.status !== "COMPLETED") return [];
   const t = now.getTime();
   const end = (b.scheduledEndAt ?? b.scheduledAt).getTime();
+  // Lavoro su più giorni: "Non si è presentato" già dalla fine del primo giorno,
+  // non solo dopo l'ultimo (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+  const firstDay = jobOccurrences(b.scheduledAt, b.scheduledEndAt)[0];
+  const noShowFrom = (firstDay?.end ?? firstDay?.start ?? b.scheduledAt).getTime();
   const allowed: JobIssueType[] = [];
-  if (!b.clientConfirmedCompletedAt && t >= end && t <= end + NO_SHOW_REPORT_DAYS * DAY_MS) {
+  if (!b.clientConfirmedCompletedAt && t >= Math.min(noShowFrom, end) && t <= end + NO_SHOW_REPORT_DAYS * DAY_MS) {
     allowed.push("NO_SHOW");
   }
   // "Lavoro terminato" del cliente vale come accettazione (collaudo P-04); la conferma d'ufficio chiude comunque il termine.
@@ -545,6 +803,12 @@ type IssueRow = {
   infoRequestedAt: Date | null;
   infoResponse: string | null;
   infoRespondedAt: Date | null;
+  /** Assenti nelle letture che non li selezionano. */
+  clientInfoRequestText?: string | null;
+  clientInfoRequestedAt?: Date | null;
+  clientInfoResponse?: string | null;
+  clientInfoRespondedAt?: Date | null;
+  clientInfoPhotoUrls?: string[];
   autoDecision: string | null;
   sanction: string | null;
   /** Assente nelle letture che non lo selezionano: vale 100%. */
@@ -577,7 +841,12 @@ export function toJobIssueSummary(
   const proRepliedAt = extra.proRepliedAt ?? issue.professionalRespondedAt;
   const assisted = extra.assisted !== false && !issue.late;
   const chat = { status: issue.status, createdAt: issue.createdAt, proRepliedAt, assisted };
-  const phase = jobIssueReviewPhase({ ...issue, escalatedAt });
+  const phase = jobIssueReviewPhase({ ...issue, escalatedAt }, now);
+  const clientInfoOpen =
+    issue.status === "OPEN" &&
+    !!issue.clientInfoRequestedAt &&
+    (!issue.clientInfoRespondedAt || issue.clientInfoRespondedAt < issue.clientInfoRequestedAt);
+  const clientInfoDue = clientInfoOpen ? jobIssueInfoDueAt(issue.clientInfoRequestedAt!) : null;
   return {
     id: issue.id,
     type: issue.type,
@@ -600,6 +869,12 @@ export function toJobIssueSummary(
     infoRequestedAt: issue.infoRequestedAt?.toISOString() ?? null,
     infoResponse: issue.infoResponse,
     infoRespondedAt: issue.infoRespondedAt?.toISOString() ?? null,
+    clientInfoRequestText: issue.clientInfoRequestText ?? null,
+    clientInfoRequestedAt: issue.clientInfoRequestedAt?.toISOString() ?? null,
+    clientInfoResponse: issue.clientInfoResponse ?? null,
+    clientInfoRespondedAt: issue.clientInfoRespondedAt?.toISOString() ?? null,
+    clientInfoPhotoUrls: issue.clientInfoPhotoUrls ?? [],
+    clientInfoDueAt: clientInfoDue && clientInfoDue.getTime() > now.getTime() ? clientInfoDue.toISOString() : null,
     autoDecision: (issue.autoDecision as JobIssueAutoDecision | null) ?? null,
     paidOnline: !!extra.paidOnline,
     refundPercent: issue.status === "UPHELD" ? jobIssueRefundPercent(issue.type, issue.refundPercent) : null,

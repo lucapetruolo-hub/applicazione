@@ -33,6 +33,7 @@ export * from "./notificationSchemas";
 export * from "./notificationSounds";
 export * from "./completion";
 export * from "./jobIssues";
+export * from "./jobIssueStats";
 export * from "./jobIssuesSchemas";
 export * from "./onlinePayments";
 export * from "./onlinePaymentsSchemas";

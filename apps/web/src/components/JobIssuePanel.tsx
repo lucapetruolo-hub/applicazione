@@ -102,7 +102,9 @@ export function JobIssuePanel({
           intro={
             issue.reviewPhase === "AWAITING_EVIDENCE"
               ? `La segnalazione è passata al nostro team. Invia la tua versione, con quello che può provarla (messaggi, orari, foto), entro ${formatIssueDeadline(issue.phaseDueAt)}: se non rispondi, la segnalazione è accolta automaticamente.`
-              : `Il nostro team ha la tua versione e decide entro ${formatIssueDeadline(issue.phaseDueAt)}. Puoi ancora aggiornarla.`
+              : issue.reviewPhase === "AWAITING_CLIENT_INFO"
+                ? "Il nostro team ha la tua versione e ha chiesto qualche informazione anche al cliente, poi decide. Puoi ancora aggiornarla."
+                : `Il nostro team ha la tua versione e decide entro ${formatIssueDeadline(issue.phaseDueAt)}. Puoi ancora aggiornarla.`
           }
           placeholder={issue.professionalResponse ? "Aggiorna la tua versione" : "Racconta la tua versione"}
           label="La tua versione"

@@ -177,3 +177,42 @@ describe("OnlineMoneyService.refundOnline", () => {
     expect(stripe.transfers.createReversal).toHaveBeenCalledWith("tr_1", { amount: 37400 }, { idempotencyKey: "job-reversal-tr_1-0" });
   });
 });
+
+/** Migliorie sui tempi delle segnalazioni (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md). */
+describe("saldo e rimborsi dopo una segnalazione", () => {
+  it("con una contestazione in banca aperta il sito non rimborsa", async () => {
+    const { service, prisma, stripe } = buildService();
+    prisma.jobPayment.findUnique.mockResolvedValue(paidJob({ stripeDisputeId: "dp_1", stripeDisputeStatus: "needs_response" }));
+    await expect(service.refundOnline("jp-1", "ALL", "prova", null)).rejects.toThrow(/decide la banca/);
+    expect(stripe.refunds.create).not.toHaveBeenCalled();
+  });
+  it("segnalazione respinta: il saldo fermo riparte tra 24 ore, con l'avviso al cliente", async () => {
+    const { service, prisma, notificationsService } = buildService();
+    const now = new Date("2026-12-10T10:00:00Z");
+    prisma.jobPayment.findUnique.mockResolvedValue(
+      paidJob({
+        onlineStage: "AWAITING_BALANCE",
+        paidEurCents: 10000,
+        depositEurCents: 10000,
+        balanceDirect: false,
+        balanceAutoChargeAt: null,
+        savedPaymentMethodId: "pm_1",
+        booking: { clientId: "client-1", finalAmountEurCents: 40000, issue: { status: "REJECTED", agreedRefundEurCents: null }, quote: { guidedRequestId: "gr-1" } },
+      }),
+    );
+    const at = await service.resumeHeldBalanceAfterIssue("bk-1", now);
+    expect(at).toEqual(new Date("2026-12-11T10:00:00Z"));
+    expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { balanceAutoChargeAt: at, releaseDueAt: new Date("2026-12-11T12:00:00Z") } });
+    expect(notificationsService.notify).toHaveBeenCalledWith("client-1", "JOB_BALANCE_DUE", expect.objectContaining({ amountEurCents: 30000, afterIssue: true }));
+  });
+  it("segnalazione ancora aperta o accolta: il saldo resta fermo", async () => {
+    const { service, prisma } = buildService();
+    for (const issue of [{ status: "OPEN", agreedRefundEurCents: null }, { status: "UPHELD", agreedRefundEurCents: null }, { status: "RESOLVED", agreedRefundEurCents: 500 }]) {
+      prisma.jobPayment.findUnique.mockResolvedValue(
+        paidJob({ onlineStage: "AWAITING_BALANCE", balanceDirect: false, balanceAutoChargeAt: null, savedPaymentMethodId: "pm_1", booking: { clientId: "client-1", finalAmountEurCents: 40000, issue, quote: null } }),
+      );
+      expect(await service.resumeHeldBalanceAfterIssue("bk-1")).toBeNull();
+    }
+    expect(prisma.jobPayment.update).not.toHaveBeenCalled();
+  });
+});

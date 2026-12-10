@@ -1744,7 +1744,7 @@ export class AdminService {
             professionalProfile: { select: { id: true, userId: true, businessName: true, demotedUntil: true, requestsBlockedUntil: true, user: { select: { name: true, surname: true } } } },
             client: { select: { id: true, name: true, surname: true, deletedAt: true } },
             quote: { select: { guidedRequest: { select: { id: true, city: true, description: true, category: { select: { label: true } } } } } },
-            jobPayment: { select: { paymentMethod: true, status: true, paidEurCents: true, refundedEurCents: true } },
+            jobPayment: { select: { paymentMethod: true, status: true, paidEurCents: true, refundedEurCents: true, stripeDisputeStatus: true } },
             courtesyDocument: { select: { kind: true, receiptNumber: true } },
           },
         },
@@ -1816,6 +1816,8 @@ export class AdminService {
         finalAmountEurCents: booking.finalAmountEurCents,
         // Cifra che un rimborso del 100% restituirebbe ora, per mostrarla in euro prima di decidere.
         refundableEurCents: booking.jobPayment?.paymentMethod === "MANOVIA" ? Math.max(0, booking.jobPayment.paidEurCents - booking.jobPayment.refundedEurCents) : null,
+        // Contestazione in banca aperta: decide la banca, il sito non rimborsa (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+        bankDisputeOpen: (BANK_DISPUTE_OPEN_STATUSES as readonly string[]).includes(booking.jobPayment?.stripeDisputeStatus ?? ""),
         professionalCompletedAt: booking.professionalCompletedAt?.toISOString() ?? null,
         clientConfirmedAt: booking.clientConfirmedCompletedAt?.toISOString() ?? null,
         professionalCompletionNote: booking.professionalCompletionNote,
@@ -2156,6 +2158,7 @@ export type AdminJobIssueRow = {
   client: { userId: string; name: string | null; accountDeleted: boolean };
   decidedByMe: boolean;
   finalAmountEurCents: number | null;
+  bankDisputeOpen: boolean;
   professionalCompletedAt: string | null;
   clientConfirmedAt: string | null;
   professionalCompletionNote: string | null;

@@ -463,11 +463,11 @@ export class AdminController {
     return this.adminService.resolveJobIssue(req.user.userId, id, body);
   }
 
-  /** Richiesta di informazioni al professionista: 72 ore per rispondere (§167). */
+  /** Richiesta di informazioni al professionista o al cliente: 72 ore per rispondere (§167). */
   @RequireAdminScope("ANY")
   @Patch("job-issues/:id/request-info")
   requestJobIssueInfo(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(jobIssueInfoRequestSchema)) body: JobIssueInfoRequestInput) {
-    return this.jobIssueOutcomeService.requestInfo(req.user.userId, id, body.text.trim());
+    return this.jobIssueOutcomeService.requestInfo(req.user.userId, id, body.text.trim(), body.to);
   }
 
   /** Decisione sul ricorso del professionista, da un admin diverso da chi ha deciso (§167). */

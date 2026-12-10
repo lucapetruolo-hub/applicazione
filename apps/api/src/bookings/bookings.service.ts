@@ -158,6 +158,9 @@ export function laterJobDays(scheduledAt: Date, scheduledEndAt: Date | null, now
 
 export const INTERRUPT_ONLY_STARTED = "Si può interrompere solo un lavoro di più giorni già cominciato.";
 
+export const CANCEL_WITH_OPEN_ISSUE =
+  "Il cliente ha segnalato un problema su questo lavoro: rispondi nella chat della segnalazione. Finché è aperta il lavoro non si annulla.";
+
 export const CANCEL_STARTED_MULTI_DAY =
   "Il lavoro è già cominciato da qualche giorno: premi \"Interrompi il lavoro\" e scrivi quanto vale il lavoro fatto finora.";
 
@@ -208,6 +211,7 @@ export class BookingsService implements OnModuleInit {
     });
     this.authService?.onClientAccountClosed(async (clientId) => {
       await this.cancelFutureJobsOfClosedClient(clientId);
+      await this.closeIssueChatsOfClosedClient(clientId);
     });
     // I promemoria al cliente partono solo se "Tocca a te" chiede ancora la stessa cosa
     // (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
@@ -243,6 +247,57 @@ export class BookingsService implements OnModuleInit {
       );
     }
     return jobs.length;
+  }
+
+  /**
+   * Il cliente chiude l'account con una segnalazione ancora in chat
+   * (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md): prima la chat
+   * restava aperta per sempre, perché nessuno poteva più premere "Abbiamo
+   * risolto" o "Non abbiamo risolto". Pagata sul sito passa subito al nostro
+   * team (il professionista ha le solite ore per la sua versione); con il
+   * pagamento diretto si chiude tra le parti, come "Non abbiamo risolto".
+   */
+  async closeIssueChatsOfClosedClient(clientId: string): Promise<number> {
+    const issues = await this.prisma.jobIssue.findMany({
+      where: { status: "CHAT", booking: { clientId } },
+      include: {
+        booking: {
+          select: { id: true, professionalProfileId: true, professionalProfile: { select: { userId: true } }, quote: { select: { guidedRequestId: true } }, jobPayment: { select: { paymentMethod: true } } },
+        },
+      },
+    });
+    const now = new Date();
+    for (const issue of issues) {
+      const booking = issue.booking;
+      const assisted = jobIssueAssisted(booking.jobPayment?.paymentMethod, issue.late);
+      const moved = await this.prisma.jobIssue.updateMany({
+        where: { id: issue.id, status: "CHAT" },
+        data: assisted ? { status: "OPEN", escalatedAt: now, escalationReason: "CLIENT_ACCOUNT_CLOSED" } : { status: "UNRESOLVED", resolvedAt: now },
+      });
+      if (moved.count === 0) continue;
+      if (assisted) {
+        await this.notificationsService.notify(booking.professionalProfile.userId, "JOB_ISSUE_ESCALATED", {
+          bookingId: booking.id,
+          issueType: issue.type,
+          guidedRequestId: booking.quote?.guidedRequestId,
+          audience: "PROFESSIONAL",
+          evidenceDueAt: jobIssueEvidenceDueAt(now).toISOString(),
+          accountClosed: true,
+        });
+        await this.jobIssueOutcomeService.notifyIssueAdmins("ADMIN_JOB_ISSUE_TO_REVIEW", { bookingId: booking.id, issueType: issue.type, stage: "ESCALATED" });
+      }
+      if (booking.quote) {
+        await this.timelineService.log(
+          booking.quote.guidedRequestId,
+          booking.professionalProfileId,
+          "SYSTEM",
+          assisted
+            ? "Il cliente ha chiuso l'account: la segnalazione passa al nostro team. Il professionista ha 72 ore per inviare la sua versione."
+            : "Il cliente ha chiuso l'account: la segnalazione si chiude.",
+        );
+      }
+    }
+    return issues.length;
   }
 
   /**
@@ -833,6 +888,7 @@ export class BookingsService implements OnModuleInit {
     if (booking.status === "COMPLETED" || booking.status === "CANCELED") {
       throw new ForbiddenException("Questo lavoro è già chiuso.");
     }
+    if (status === "CANCELED") await this.assertNoOpenIssue(bookingId);
 
     await this.prisma.booking.update({
       where: { id: bookingId },
@@ -1218,8 +1274,16 @@ export class BookingsService implements OnModuleInit {
       });
       refundDeadline = closed ? (jobIssueRefundDeadline({ ...closed, hasIssue: closed.issue !== null })?.toISOString() ?? null) : null;
     }
+    // "Com'è andata?" con i due pulsanti nell'email solo se nel riquadro "Tocca a te" c'è davvero
+    // quella voce (stesso calcolo, docs/changelog/2026-12-10-email-terminato-pulsanti.md, sì di Luca del 10/12).
+    const confirmToDo = interrupted
+      ? undefined
+      : await this.clientToDosOfBooking(booking.clientId, bookingId)
+          .then((todos) => todos.find((todo) => todo.kind === "CONFIRM_DONE"))
+          .catch(() => undefined);
     await this.notificationsService.notify(booking.clientId, "JOB_COMPLETED", {
       ...(refundDeadline ? { refundDeadline } : {}),
+      ...(confirmToDo ? { confirmAsked: true, ...(confirmToDo.problemLabel ? { problemAllowed: true } : {}) } : {}),
       bookingId,
       finalAmountEurCents,
       guidedRequestId: booking.quote?.guidedRequestId,
@@ -1418,6 +1482,18 @@ export class BookingsService implements OnModuleInit {
    * professionista) e dal generico updateStatus (usato dal calendario, senza
    * nota).
    */
+  /**
+   * Con una segnalazione aperta (in chat o col nostro team) il professionista
+   * non annulla il lavoro: annullarlo rimborserebbe l'acconto e chiuderebbe la
+   * strada alla decisione (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+   */
+  private async assertNoOpenIssue(bookingId: string): Promise<void> {
+    const issue = await this.prisma.jobIssue.findUnique({ where: { bookingId }, select: { status: true } });
+    if (issue && (issue.status === "CHAT" || issue.status === "OPEN")) {
+      throw new BadRequestException(CANCEL_WITH_OPEN_ISSUE);
+    }
+  }
+
   async cancelByProfessional(professionalUserId: string, bookingId: string, input: CancelBookingByProfessionalInput) {
     const professionalProfile = await this.prisma.professionalProfile.findUnique({ where: { userId: professionalUserId } });
     if (!professionalProfile) {
@@ -1439,6 +1515,7 @@ export class BookingsService implements OnModuleInit {
     if (booking.status === "CONFIRMED" && pastFirstJobDay(booking.scheduledAt, booking.scheduledEndAt, undefined, booking.skippedDays)) {
       throw new BadRequestException(CANCEL_STARTED_MULTI_DAY);
     }
+    await this.assertNoOpenIssue(bookingId);
     const cancellationNote = input.note?.trim() || null;
     // Visita di un lavoro ricorrente: "Salta questa volta", la serie continua
     // (docs/changelog/2026-11-09-lavori-ricorrenti.md).
@@ -1921,6 +1998,10 @@ export class BookingsService implements OnModuleInit {
           : assisted
           ? `Il cliente ha segnalato un problema: ${JOB_ISSUE_LABEL[input.type].toLowerCase()}. «${input.description.trim()}» Il professionista ha 48 ore per rispondere qui in chat e provare a trovare una soluzione; se non risponde la segnalazione passa da sola al nostro team, se non trovate un accordo il cliente può chiedere al nostro team di decidere.`
           : `Il cliente ha segnalato un problema: ${JOB_ISSUE_LABEL[input.type].toLowerCase()}. «${input.description.trim()}» Il lavoro è pagato direttamente al professionista: scrivetevi qui in chat per trovare insieme una soluzione. Il cliente potrà poi lasciare la recensione.`,
+        // Le foto della segnalazione anche in chat, come per la segnalazione del
+        // professionista (§197): prima si vedevano solo nella scheda del lavoro
+        // (docs/changelog/2026-12-02-tempi-segnalazioni.md).
+        input.photoUrls,
       );
     }
     return { id: issue.id, status: issue.status };
@@ -1998,6 +2079,7 @@ export class BookingsService implements OnModuleInit {
       where: { id: booking.issue.id },
       data: { status, ...(outcome === "RESOLVED" ? { resolvedAt: now } : { escalatedAt: now, escalationReason: "CLIENT" }) },
     });
+    if (outcome === "RESOLVED") await this.jobIssueOutcomeService.resumeHeldBalance(bookingId);
     await this.notificationsService.notify(booking.professionalProfile.userId, outcome === "RESOLVED" ? "JOB_ISSUE_SETTLED" : "JOB_ISSUE_ESCALATED", {
       bookingId,
       issueType: booking.issue.type,
@@ -2213,7 +2295,8 @@ export class BookingsService implements OnModuleInit {
         ? ["BAD_WORK" as const]
         : jobIssueTypesAllowed({ ...booking, hasIssue: booking.issue !== null, balanceAwaitingClient: !!booking.jobPayment?.balanceAutoChargeAt }, wallClockNow(now)),
       // Dopo il termine si segnala ancora un lavoro non andato bene, senza rimborso.
-      issueRefundDeadline: jobIssueRefundDeadline({ ...booking, hasIssue: booking.issue !== null })?.toISOString() ?? null,
+      // Solo con il pagamento online: con quello diretto il sito non rimborsa (§168).
+      issueRefundDeadline: jobIssueAssisted(booking.jobPayment?.paymentMethod, false) ? (jobIssueRefundDeadline({ ...booking, hasIssue: booking.issue !== null })?.toISOString() ?? null) : null,
       issueLate: jobIssueLateAllowed({ ...booking, hasIssue: booking.issue !== null, balanceAwaitingClient: !!booking.jobPayment?.balanceAutoChargeAt }, wallClockNow(now)),
       canReview:
         !(booking.recurringJobId && reviewedSeries.has(booking.recurringJobId) && !booking.review) &&

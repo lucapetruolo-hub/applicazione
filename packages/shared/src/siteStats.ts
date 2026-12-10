@@ -1,4 +1,5 @@
 import type { ClientToDoKind } from "./clientToDo";
+import type { JobIssueStats } from "./jobIssueStats";
 import type { TrafficSource } from "./trafficSources";
 
 /**
@@ -344,6 +345,8 @@ export type AdminSiteStats = {
   advice: SiteAdvice[];
   /** Consigli segnati come fatti negli ultimi SITE_ADVICE_DONE_DAYS giorni: non sono in `advice`. */
   doneAdvice: { key: string; title: string; doneAt: string; until: string }[];
+  /** Segnalazioni sul lavoro, ultimi 90 giorni dal lancio (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md). */
+  jobIssues: JobIssueStats;
 };
 
 export const CLIENT_FUNNEL_KEYS = ["SEARCHES", "PROFILE_VIEWS", "REQUEST_STARTED", "REQUEST_SENT", "WITH_QUOTE", "ACCEPTED", "COMPLETED", "REVIEWED"] as const;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clientToDoKey, clientToDos, nextClientAppointment, type ClientToDoBooking, type ClientToDoRequest } from "./clientToDo";
+import { clientToDoKey, clientToDos, nextClientAppointment, refundDeadlineDay, type ClientToDoBooking, type ClientToDoRequest } from "./clientToDo";
 
 const NOW = new Date("2026-12-01T10:00:00Z"); // 11:00 a Roma
 
@@ -136,6 +136,14 @@ describe("clientToDos", () => {
     const [todo] = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { status: "COMPLETED", issue })]]), now: NOW });
     assert.equal(todo?.kind, "ISSUE");
     assert.match(todo!.text, /30,00 €/);
+  });
+});
+
+describe("refundDeadlineDay", () => {
+  it("il giorno per esteso, niente se manca o è passato", () => {
+    assert.equal(refundDeadlineDay("2026-12-07T10:00:00.000Z", NOW), "lunedì 7 dicembre");
+    assert.equal(refundDeadlineDay("2026-11-30T10:00:00.000Z", NOW), null);
+    assert.equal(refundDeadlineDay(null, NOW), null);
   });
 });
 

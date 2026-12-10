@@ -46,7 +46,7 @@ export type ClientToDoBooking = {
   clientConfirmedCompletedAt: string | null;
   earlyCompletionAskedAt?: string | null;
   reopenRequestedBy: "CLIENT" | "PROFESSIONAL" | null;
-  issue: Pick<JobIssueSummary, "status" | "refundOfferEurCents" | "proRepliedInChat"> | null;
+  issue: (Pick<JobIssueSummary, "status" | "refundOfferEurCents" | "proRepliedInChat"> & Partial<Pick<JobIssueSummary, "clientInfoDueAt">>) | null;
   payment: Pick<JobPaymentSummary, "method" | "stage" | "balanceDueEurCents" | "balanceAutoChargeAt" | "balanceDirect" | "depositEurCents"> | null;
   dateChange: Pick<BookingDateChange, "proposedBy" | "start" | "end"> | null;
   serviceMode?: "HOME" | "ONLINE" | null;
@@ -255,6 +255,10 @@ export function clientBookingToDos(request: ClientToDoRequest, booking: ClientTo
   if (issue?.status === "CHAT" && issue.refundOfferEurCents !== null) {
     list.push({ ...base, kind: "ISSUE", tag: "Rimborso proposto", tone: "danger", text: `Per il problema segnalato ti propone un rimborso di ${eur(issue.refundOfferEurCents)}.`, action: "open", actionLabel: "Rispondi" });
   }
+  // Il nostro team chiede qualcosa al cliente (docs/changelog/2026-12-02-tempi-segnalazioni.md).
+  if (issue?.status === "OPEN" && issue.clientInfoDueAt) {
+    list.push({ ...base, kind: "ISSUE", tag: "Problema segnalato", tone: "danger", text: "Il nostro team ti chiede qualche informazione in più per decidere.", action: "open", actionLabel: "Rispondi" });
+  }
   if (issue?.status === "CHAT" && issue.proRepliedInChat) {
     list.push({ ...base, kind: "ISSUE", tag: "Problema segnalato", tone: "danger", text: "Ti ha risposto in chat: dite se avete risolto o chiedi al nostro team di decidere.", action: "open", actionLabel: "Rispondi" });
   }
@@ -296,8 +300,7 @@ export function clientBookingToDos(request: ClientToDoRequest, booking: ClientTo
   if (over && canConfirmDone) {
     // "Com'è andata?" con due risposte: la segnalazione si trova proprio quando serve.
     // Con la data vera e la conseguenza, come Vinted e Amazon (scelta di Luca del 2/12/2026).
-    const deadline = booking.issueRefundDeadline ? new Date(booking.issueRefundDeadline) : null;
-    const day = deadline && deadline.getTime() > wallClockNow(now).getTime() ? formatAppointmentDate(deadline, { weekday: "long", day: "numeric", month: "long" }) : null;
+    const day = refundDeadlineDay(booking.issueRefundDeadline, now);
     const text =
       booking.status === "COMPLETED"
         ? day
@@ -330,6 +333,18 @@ function bookingToDo(request: ClientToDoRequest, booking: ClientToDoBooking, now
  * archivia ha deciso di non pensarci.
  */
 /** Chiave unica di una voce: una richiesta può averne più d'una (la principale e i messaggi di più professionisti). */
+/**
+ * Il giorno entro cui chiedere un rimborso, scritto per il cliente ("martedì 8
+ * dicembre"), o null se manca o è già passato. Lo usano "Com'è andata?" e la
+ * finestra "Segnala un problema", così dicono la stessa data.
+ */
+export function refundDeadlineDay(deadline: string | null | undefined, now: Date = new Date()): string | null {
+  if (!deadline) return null;
+  const date = new Date(deadline);
+  if (date.getTime() <= wallClockNow(now).getTime()) return null;
+  return formatAppointmentDate(date, { weekday: "long", day: "numeric", month: "long" });
+}
+
 export function clientToDoKey(todo: ClientToDo): string {
   return `${todo.guidedRequestId}:${todo.kind}:${todo.professionalProfileId ?? ""}`;
 }

@@ -2,12 +2,19 @@
 
 import { CancelBookingModal } from "./lazyParts";
 import { useState } from "react";
+import { X } from "lucide-react";
 import Link from "next/link";
 import type { ClientBooking } from "@professionisti/api-client";
 import { formatEurCents, jobIssueOutcomeText } from "@professionisti/shared";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { CardButton } from "@/components/CardButton";
 import { formatIssueDeadline } from "@/lib/leadDeadline";
+import { MediaPreview } from "@/components/MediaPreview";
+import { PhotoPicker } from "@/components/PhotoPicker";
+import { UploadingDots } from "@/components/UploadingDots";
+
+/** Foto o video nella risposta al nostro team, come nella segnalazione. */
+const MAX_INFO_PHOTOS = 5;
 
 /**
  * Stato di una segnalazione dal lato del cliente, con le scadenze del
@@ -16,6 +23,18 @@ import { formatIssueDeadline } from "@/lib/leadDeadline";
  * nostra decisione entro 2 giorni. Dopo una mancata presentazione accolta,
  * il pulsante per inviare la stessa richiesta ad altri professionisti.
  */
+function outcomeAskedInUrl(booking: ClientBooking): "resolved" | "escalate" | null {
+  if (typeof window === "undefined" || booking.issue?.status !== "CHAT") return null;
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("segnalazione") !== booking.id) return null;
+  const outcome = url.searchParams.get("esito");
+  url.searchParams.delete("segnalazione");
+  url.searchParams.delete("esito");
+  window.history.replaceState(window.history.state, "", url.toString());
+  if (outcome === "risolto") return "resolved";
+  return outcome === "non-risolto" && booking.issue.canEscalate ? "escalate" : null;
+}
+
 export function ClientIssueStatus({
   booking,
   busy,
@@ -23,6 +42,8 @@ export function ClientIssueStatus({
   onOpenChat,
   onCloseChat,
   onAcceptRefund,
+  onAnswerInfo,
+  uploadPhoto,
   onRedispatch,
 }: {
   booking: ClientBooking;
@@ -32,9 +53,32 @@ export function ClientIssueStatus({
   onCloseChat: (outcome: "RESOLVED" | "ESCALATE") => void;
   /** Accetta il rimborso proposto dal professionista (collaudo F-03). */
   onAcceptRefund: () => void;
+  /** Risposta alle informazioni chieste dal nostro team; true se è partita. */
+  onAnswerInfo: (response: string, photoUrls: string[]) => Promise<boolean>;
+  uploadPhoto: (file: File) => Promise<string>;
   onRedispatch: () => void;
 }) {
-  const [confirm, setConfirm] = useState<"resolved" | "refund" | null>(null);
+  // Dai pulsanti dell'email "avete risolto?" (?segnalazione=<lavoro>&esito=...):
+  // si apre la conferma, mai l'azione da sola, perché un link si può aprire per sbaglio
+  // (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+  const [confirm, setConfirm] = useState<"resolved" | "refund" | "escalate" | null>(() => outcomeAskedInUrl(booking));
+  const [infoAnswer, setInfoAnswer] = useState("");
+  const [infoPhotos, setInfoPhotos] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  async function addInfoPhoto(file: File) {
+    setUploadError(null);
+    setUploading(true);
+    try {
+      const url = await uploadPhoto(file);
+      setInfoPhotos((prev) => [...prev, url].slice(0, MAX_INFO_PHOTOS));
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Errore durante il caricamento.");
+    } finally {
+      setUploading(false);
+    }
+  }
   const issue = booking.issue;
   if (!issue) return null;
   const pro = booking.businessName;
@@ -54,7 +98,7 @@ export function ClientIssueStatus({
             ? `Hai scelto il pagamento diretto: scrivi a ${pro} in chat per trovare insieme una soluzione. In questo caso non possiamo rimborsarti né decidere noi, ma potrai sempre lasciare la recensione.`
             : issue.proRepliedInChat
             ? `${pro} ti ha risposto in chat. Se non trovate un accordo, chiedi al nostro team di decidere.`
-            : `${pro} ha tempo fino a ${formatIssueDeadline(issue.chatReplyDueAt)} per risponderti in chat e proporti una soluzione. Se non risponde, la segnalazione passa da sola al nostro team.`}
+            : `${pro} ha tempo fino a ${formatIssueDeadline(issue.chatReplyDueAt)} per risponderti in chat e proporti una soluzione. Se non risponde, la segnalazione passa da sola al nostro team. Se risponde ma non vi accordate, potrai chiederci subito di decidere.`}
         </Text>
         {issue.refundOfferEurCents !== null ? (
           <YStack gap="2" padding="2" borderRadius="3" backgroundColor={brand.calce} borderWidth={1} borderColor={brand.filetto}>
@@ -79,7 +123,7 @@ export function ClientIssueStatus({
             Abbiamo risolto
           </CardButton>
           {issue.canEscalate ? (
-            <CardButton disabled={busy} onPress={() => onCloseChat("ESCALATE")}>
+            <CardButton disabled={busy} onPress={() => setConfirm("escalate")}>
               Non abbiamo risolto
             </CardButton>
           ) : null}
@@ -98,6 +142,25 @@ export function ClientIssueStatus({
             onCancel={async () => {
               setConfirm(null);
               onAcceptRefund();
+            }}
+          />
+        ) : null}
+        {confirm === "escalate" && issue.canEscalate ? (
+          <CancelBookingModal
+            title="Non avete risolto?"
+            description={
+              issue.assisted
+                ? `La segnalazione passa al nostro team: ${pro} ha 72 ore per mandarci la sua versione, poi decidiamo noi e vi scriviamo il perché.`
+                : "La segnalazione si chiude tra voi, senza rimborso dal sito. Potrai lasciare la recensione."
+            }
+            confirmLabel={issue.assisted ? "Sì, decidete voi" : "Sì, chiudi la segnalazione"}
+            confirmingLabel="Invio..."
+            confirmVariant="primary"
+            showNote={false}
+            onClose={() => setConfirm(null)}
+            onCancel={async () => {
+              setConfirm(null);
+              onCloseChat("ESCALATE");
             }}
           />
         ) : null}
@@ -152,12 +215,131 @@ export function ClientIssueStatus({
     );
   }
 
+  if (issue.status === "OPEN" && issue.clientInfoDueAt && issue.clientInfoRequestText) {
+    // Il nostro team chiede qualcosa al cliente: 72 ore, poi decide con quello che c'è.
+    const tooShort = infoAnswer.trim().length < 3;
+    return (
+      <YStack gap="2">
+        <Text fontSize={13} color={brand.grafite70}>
+          {`Il nostro team ti chiede qualche informazione in più. Rispondi entro ${formatIssueDeadline(issue.clientInfoDueAt)}: se non rispondi, decidiamo con quello che abbiamo.`}
+        </Text>
+        <YStack gap="1" padding="2" borderRadius="3" backgroundColor={brand.calce} borderWidth={1} borderColor={brand.filetto}>
+          <Text fontSize={13} fontWeight="700" color={brand.grafite}>
+            La domanda del nostro team
+          </Text>
+          <Text fontSize={14} color={brand.grafite}>
+            {issue.clientInfoRequestText}
+          </Text>
+        </YStack>
+        <textarea
+          value={infoAnswer}
+          onChange={(e) => setInfoAnswer(e.target.value.slice(0, 2000))}
+          placeholder="Scrivi la tua risposta"
+          aria-label="La tua risposta al nostro team"
+          style={{
+            width: "100%",
+            boxSizing: "border-box",
+            minHeight: 80,
+            padding: 10,
+            borderRadius: 10,
+            border: `1px solid ${brand.bordoCampo}`,
+            fontSize: 16,
+            fontFamily: "inherit",
+          }}
+        />
+        <YStack gap="1">
+          <Text fontSize={13} color={brand.grafite70}>
+            {`Foto o video (facoltativi, fino a ${MAX_INFO_PHOTOS})`}
+          </Text>
+          <XStack flexWrap="wrap" gap="2">
+            {infoPhotos.map((url) => (
+              <YStack key={url} width={64} height={64} borderRadius="3" overflow="hidden" position="relative" borderWidth={1} borderColor={brand.filetto}>
+                <MediaPreview url={url} />
+                <YStack
+                  position="absolute"
+                  top={2}
+                  right={2}
+                  width={18}
+                  height={18}
+                  borderRadius={9}
+                  backgroundColor="rgba(20,24,30,0.7)"
+                  alignItems="center"
+                  justifyContent="center"
+                  cursor="pointer"
+                  onPress={() => setInfoPhotos((prev) => prev.filter((u) => u !== url))}
+                  role="button"
+                  aria-label="Rimuovi foto"
+                >
+                  <X size={11} strokeWidth={2} color="white" />
+                </YStack>
+              </YStack>
+            ))}
+            {infoPhotos.length < MAX_INFO_PHOTOS ? (
+              <PhotoPicker
+                accept="image/*,video/*"
+                allowVideo
+                disabled={uploading}
+                onFile={(file) => void addInfoPhoto(file)}
+                trigger={(open) => (
+                  <YStack
+                    width={64}
+                    height={64}
+                    borderRadius="3"
+                    borderWidth={1}
+                    borderColor={brand.filetto}
+                    borderStyle="dashed"
+                    alignItems="center"
+                    justifyContent="center"
+                    cursor="pointer"
+                    opacity={uploading ? 0.6 : 1}
+                    onPress={open}
+                    role="button"
+                    aria-label="Aggiungi foto"
+                  >
+                    {uploading ? (
+                      <UploadingDots dotSize={6} />
+                    ) : (
+                      <Text fontSize="6" color={brand.grafite70}>
+                        +
+                      </Text>
+                    )}
+                  </YStack>
+                )}
+              />
+            ) : null}
+          </XStack>
+          {uploadError ? (
+            <Text fontSize={13} color={brand.urgenza}>
+              {uploadError}
+            </Text>
+          ) : null}
+        </YStack>
+        <CardButton
+          tone="primary"
+          alignSelf="flex-start"
+          disabled={busy || uploading || tooShort}
+          onPress={async () => {
+            if (await onAnswerInfo(infoAnswer.trim(), infoPhotos)) {
+              setInfoAnswer("");
+              setInfoPhotos([]);
+            }
+          }}
+        >
+          {busy ? "Invio..." : "Invia la risposta"}
+        </CardButton>
+        {errorText}
+      </YStack>
+    );
+  }
+
   if (issue.status === "OPEN") {
     const due = formatIssueDeadline(issue.phaseDueAt);
     const text =
       issue.reviewPhase === "AWAITING_INFO"
         ? `Il nostro team ha chiesto altre informazioni a ${pro}, che ha tempo fino a ${due} per rispondere. Se non risponde, la segnalazione è accolta.`
-        : issue.reviewPhase === "TO_DECIDE"
+        : issue.reviewPhase === "AWAITING_CLIENT_INFO"
+          ? "Il nostro team la sta esaminando. Ti comunichiamo la decisione qui e per notifica."
+          : issue.reviewPhase === "TO_DECIDE"
           ? `Il nostro team la sta esaminando e decide entro ${due}. Ti comunichiamo la decisione qui e per notifica.`
           : `Il nostro team la sta esaminando. ${pro} ha tempo fino a ${due} per inviare la sua versione: se non risponde, la segnalazione è accolta.`;
     return (

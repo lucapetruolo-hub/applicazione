@@ -28,6 +28,10 @@ overrides:
   # 7.1.2 adottata subito con 3 giorni, scelta di Luca del 01/12/2026
   # (docs/changelog/2026-12-01-correzioni-security-review.md).
   "cross-spawn@>=7 <7.1.2": "7.1.2"
+  # css-what: GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff (10/12/2026)
+  # corretti solo dalla 8.1.0 (8 giorni, nessuna correzione sulla 6). Arriva da
+  # react-native-svg -> css-select, solo nella parte "css" che il sito e l'app non usano.
+  "css-what@<8.1.0": "8.1.0"
   "deepmerge-ts@<8": "^8.0.2"
   # effect (via @prisma/config): GHSA-7589-6fvf-x4pw corretto dalla 3.22.1; 3.22.4 è l'ultima con più di due settimane.
   "effect@<3.22.1": "3.22.4"
