@@ -6,6 +6,7 @@ import {
   PROFESSIONAL_PLAN_KEYS,
   PROFESSIONAL_STATUS_KEYS,
   type AdminProfessionalStats,
+  type AdminRegisteredCounts,
   type ProfessionalCompletenessKey,
   type ProfessionalEntityKey,
   type ProfessionalFunnelKey,
@@ -62,7 +63,11 @@ export function professionalStatusOf(
 }
 
 export function professionalPlanOf(row: ProfessionalStatsRow, now: Date): ProfessionalPlanKey {
-  const sub = row.subscription;
+  return planOfSubscription(row.subscription, now);
+}
+
+/** Abbonamento di un professionista come lo conta l'Admin. */
+export function planOfSubscription(sub: SubscriptionRow | null, now: Date): ProfessionalPlanKey {
   const state = subscriptionState(sub, now);
   // Mesi gratis senza carta (TRIAL) o con la carta data (FOUNDER), docs/changelog/2026-10-29-offerta-mesi-gratis.md.
   if (state === "TRIAL") return "TRIAL";
@@ -373,4 +378,28 @@ export function searchDemandZones(
     .sort((a, b) => b.empty - a.empty || b.searches - a.searches || a.city.localeCompare(b.city, "it"))
     .slice(0, SEARCH_DEMAND_ALERT_ROWS)
     .map((zone) => ({ categoryLabel: categoryLabel(zone.categorySlug), city: searchCityLabel(zone.city), searches: zone.searches, empty: zone.empty }));
+}
+
+/**
+ * Contatore degli iscritti in cima all'Admin (docs/changelog/2026-12-10-contatore-iscritti.md):
+ * riceve i professionisti già filtrati (account aperto, niente prova né esempio)
+ * con il loro abbonamento; i clienti arrivano già contati allo stesso modo.
+ */
+export function buildRegisteredCounts(
+  professionals: { createdAt: Date; subscription: SubscriptionRow | null }[],
+  clients: { total: number; new7d: number },
+  now: Date,
+): AdminRegisteredCounts {
+  const plan = new Map<ProfessionalPlanKey, number>();
+  for (const row of professionals) {
+    const key = planOfSubscription(row.subscription, now);
+    plan.set(key, (plan.get(key) ?? 0) + 1);
+  }
+  const recent = (row: { createdAt: Date }) => now.getTime() - row.createdAt.getTime() <= 7 * DAY_MS;
+  return {
+    professionals: professionals.length,
+    clients: clients.total,
+    professionalsByPlan: PROFESSIONAL_PLAN_KEYS.map((key) => ({ key, count: plan.get(key) ?? 0 })),
+    new7d: { professionals: professionals.filter(recent).length, clients: clients.new7d },
+  };
 }

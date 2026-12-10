@@ -213,6 +213,13 @@ export class AdminController {
     return this.adminService.search(q);
   }
 
+  /** Iscritti in cima all'Admin: professionisti, clienti, abbonamenti (docs/changelog/2026-12-10-contatore-iscritti.md). */
+  @RequireAdminScope("ANY")
+  @Get("registered-counts")
+  registeredCounts() {
+    return this.adminService.getRegisteredCounts();
+  }
+
   /** Professionisti in numeri, con i filtri per categoria e città (docs/CHANGELOG.md §368). */
   @RequireAdminScope("ANY")
   @Get("professionals/stats")

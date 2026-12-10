@@ -17,19 +17,6 @@ export class FounderSpotsController {
   }
 }
 
-/** Area admin: i primi 100 professionisti dell'offerta di lancio (§363). */
-@UseGuards(JwtAuthGuard, AdminGuard)
-@Controller("admin/founders")
-export class AdminFoundersController {
-  constructor(private readonly subscriptionsService: SubscriptionsService) {}
-
-  @RequireAdminScope("ANY")
-  @Get()
-  list() {
-    return this.subscriptionsService.listFounders();
-  }
-}
-
 const offerSchema = z.object({ freeMonths: z.number().int().min(1).max(MAX_OFFER_FREE_MONTHS) });
 
 /**

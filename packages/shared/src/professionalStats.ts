@@ -77,6 +77,20 @@ export const PROFESSIONAL_COMPLETENESS_LABEL: Record<ProfessionalCompletenessKey
   ALL: "Con tutte e quattro",
 };
 
+/**
+ * Iscritti in un colpo d'occhio, in cima all'Admin (richiesta di Luca del
+ * 10/12/2026, docs/changelog/2026-12-10-contatore-iscritti.md): professionisti
+ * e clienti con l'account aperto, senza account di prova né profili di
+ * esempio; i professionisti anche per abbonamento.
+ */
+export type AdminRegisteredCounts = {
+  professionals: number;
+  clients: number;
+  professionalsByPlan: { key: ProfessionalPlanKey; count: number }[];
+  /** Iscritti negli ultimi 7 giorni. */
+  new7d: { professionals: number; clients: number };
+};
+
 export type AdminProfessionalStats = {
   /** Professionisti con i filtri scelti. */
   total: number;

@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { useAdminOverview } from "@/components/admin/AdminOverviewContext";
 import { AdminPill, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SiteAdviceList } from "@/components/admin/SiteAdviceList";
+import { RegisteredCountsCard } from "@/components/admin/RegisteredCountsCard";
 import { AdminProposalsPanel } from "@/components/admin/AdminProposalsPanel";
 import { SkeletonTableRows } from "@/components/Skeleton";
 import type { SiteAdvice } from "@professionisti/shared";
@@ -132,6 +133,8 @@ function DaFare() {
       <Text color={brand.grafite70} marginTop={-8}>
         Tutto quello che aspetta una decisione, prima i pericoli e quello che scade prima.
       </Text>
+
+      {token ? <RegisteredCountsCard token={token} /> : null}
 
       {/* Modifiche già pronte da approvare con un clic (docs/changelog/2026-11-03-automazioni-admin.md). */}
       {token ? <AdminProposalsPanel token={token} /> : null}

@@ -127,7 +127,6 @@ import type {
   AcceptProfileInviteInput,
   OperatorProfileInviteInput,
   PendingProfileInvite,
-  AdminFounders,
   AdminSubscriptionWithdrawal,
   SubscriptionWithdrawalOption,
   FounderSpots,
@@ -135,6 +134,7 @@ import type {
   AdminProfessionalWithoutCard,
   AdminSignupFunnel,
   AdminProfessionalStats,
+  AdminRegisteredCounts,
   AdminSiteStats,
   ChurnReason,
   AccountClosureCheck,
@@ -2833,7 +2833,9 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
       return response.text();
     },
 
-    /** Primi 100 professionisti dell'offerta di lancio (docs/CHANGELOG.md §363). */
+    /** Iscritti in cima all'Admin (docs/changelog/2026-12-10-contatore-iscritti.md). */
+    adminRegisteredCounts: (token: string) => request<AdminRegisteredCounts>("/admin/registered-counts", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
+
     /** Professionisti in numeri, con i filtri per categoria e città (docs/CHANGELOG.md §368). */
     adminProfessionalStats: (token: string, filters: { category?: string; city?: string } = {}) => {
       const qs = adminUsersParams(filters).toString();
@@ -2919,7 +2921,6 @@ export function createApiClient({ baseUrl: rawBaseUrl, deviceId, trafficSource, 
         body: JSON.stringify({ days }),
       }),
 
-    adminListFounders: (token: string) => request<AdminFounders>("/admin/founders", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
     /** Richieste di recesso dall'abbonamento, col rimborso calcolato (docs/changelog/2026-11-26-recesso-abbonamento.md). */
     adminSubscriptionWithdrawals: (token: string) =>
       request<AdminSubscriptionWithdrawal[]>("/admin/subscription-withdrawals", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),

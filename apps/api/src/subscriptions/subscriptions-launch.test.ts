@@ -345,25 +345,6 @@ describe("SubscriptionsService e primi 100 professionisti", () => {
     await expect(service.claimFounderSpot("pro-1", NOW)).resolves.toBe(true);
     expect(prisma.subscription.update.mock.calls[0]![0].data.founderNumber).toBe(101);
   });
-
-  it("elenco per l'admin: prima del lancio i mesi gratis non hanno ancora una fine", async () => {
-    process.env.LAUNCH_DATE = "2026-11-02";
-    const { service, prisma } = buildService();
-    Object.assign(prisma.subscription, {
-      findMany: vi.fn().mockResolvedValue([
-        {
-          founderNumber: 1,
-          plan: "PLUS",
-          trialEndsAt: new Date("2027-01-30T23:00:00Z"),
-          professionalProfile: { businessName: "Rossi Idraulica", city: "Latina", createdAt: new Date("2026-10-20T10:00:00Z"), deletedAt: null, user: { email: "rossi@example.com" } },
-        },
-      ]),
-    });
-
-    const list = await service.listFounders(new Date("2026-10-26T10:00:00Z"));
-    expect(list).toMatchObject({ total: 100, taken: 1 });
-    expect(list.rows[0]).toMatchObject({ number: 1, businessName: "Rossi Idraulica", freeUntil: null, tier: "PLUS", deleted: false });
-  });
 });
 
 describe("rinnovo non pagato e account chiuso (controllo dell'8/11/2026, E1-01, E3-03)", () => {
