@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { clientToDos, jobByRequest } from "@professionisti/shared";
 import { apiClient } from "@/lib/apiClient";
 
 /**
  * Quante cose ha da fare il cliente ("Tocca a te" in Le mie richieste,
  * docs/changelog/2026-12-01-tocca-a-te-cliente.md), per il pallino su
  * "Richieste" nel menu. Le mie richieste scrive il numero ogni volta che
- * ricarica; dalle altre pagine si chiede all'API al massimo ogni 2 minuti.
+ * ricarica; dalle altre pagine si chiede all'API solo il numero, al massimo
+ * ogni 2 minuti (docs/changelog/2026-12-10-tocca-a-te-sul-server.md).
  */
 let count: number | null = null;
 let fetchedAt = 0;
@@ -40,12 +40,8 @@ async function load(token: string) {
   if (loading || Date.now() - fetchedAt < FRESH_MS) return;
   loading = true;
   try {
-    const [requests, bookings, chats] = await Promise.all([
-      apiClient.myGuidedRequests(token),
-      apiClient.myClientBookings(token),
-      apiClient.myChatsAwaitingMyReply(token).catch(() => []),
-    ]);
-    setClientToDoCount(clientToDos({ requests, jobs: jobByRequest(bookings, "CLIENT"), chats }).length);
+    const { count: value } = await apiClient.myClientToDoCount(token);
+    setClientToDoCount(value);
   } catch {
     // Senza risposta niente pallino: la pagina resta la fonte vera.
   } finally {
