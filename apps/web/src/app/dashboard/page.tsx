@@ -264,7 +264,7 @@ export default function DashboardTodayPage() {
   // `onTheWay`: "Sto arrivando" (§353), solo per un appuntamento confermato a domicilio.
   // `end` e `arrival`: fascia completa e "Arrivo verso le" accanto al nome
   // (docs/changelog/2026-11-18-orari-oggi-e-giro.md, richiesta di Luca).
-  type UpcomingRow = { key: string; href: string; at: string; end: string | null; arrival: string | null; title: string; sub: string; job: DayJobRow; navigateTo: string | null; onTheWay: { bookingId: string; sentAt: string | null } | null; phone: string | null; move: "CLIENT" | "PROFESSIONAL" | null; closeBookingId: string | null };
+  type UpcomingRow = { key: string; href: string; at: string; end: string | null; arrival: string | null; title: string; sub: string; job: DayJobRow; navigateTo: string | null; onTheWay: { bookingId: string; sentAt: string | null } | null; phone: string | null; move: "CLIENT" | "PROFESSIONAL" | "SKIP" | null; closeBookingId: string | null };
   const inWindow = (start: Date) => start >= startToday && start < endTomorrow;
   const upcoming: UpcomingRow[] = [
     ...(bookings ?? [])
@@ -298,7 +298,8 @@ export default function DashboardTodayPage() {
             // Telefono solo a lavoro confermato (CLAUDE.md §5 punto 9).
             phone: booking.status === "CONFIRMED" ? (booking.recipientPhone ?? booking.clientPhone) : null,
             // Spostamento in sospeso: chiesto dal cliente o proposto da te.
-            move: booking.dateChange?.proposedBy ?? null,
+            // Anche "Un giorno non ci sei?" del cliente ancora senza risposta (stessa pillola dell'Agenda).
+            move: booking.dateChange?.proposedBy ?? (booking.skipDayRequestedFor ? ("SKIP" as const) : null),
           })),
       ),
     // Anche i lavori aggiunti a mano in agenda (§333).
@@ -411,7 +412,7 @@ export default function DashboardTodayPage() {
                               <span className="today-row-sub">{sub}</span>
                               {move ? (
                                 <span className="today-move is-asked">
-                                  {move === "CLIENT" ? "Spostamento dal cliente" : "Spostamento da te"}
+                                  {move === "SKIP" ? "Un giorno il cliente non c'è" : move === "CLIENT" ? "Spostamento dal cliente" : "Spostamento da te"}
                                 </span>
                               ) : null}
                             </span>

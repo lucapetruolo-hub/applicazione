@@ -60,3 +60,8 @@
   unita): `main` aveva già una `20261209200000_…`.
 - Verifica: 3 prove API in più in `giorno-saltato.test.ts`; e2e "Domani non ci
   sono dall'email" (foto `giorno-saltato-da-email.png`).
+- **Pillola in Agenda e in Oggi** (10/12, "Effettua miglioria e unisci" di
+  Luca): finché il cliente aspetta la risposta su "Un giorno non ci sei?",
+  l'appuntamento ha la stessa pillola ambra dello spostamento ("Un giorno · il
+  cliente non c'è" nella griglia, "Un giorno il cliente non c'è" in Oggi). Prova
+  e2e in Oggi (foto `giorno-saltato-oggi.png`).

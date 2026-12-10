@@ -45,6 +45,10 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     expect((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).skipDayRequestedFor).toBe(tomorrow);
 
     const page = await pageAsClient(browser, owner.userId, size);
+    // In Oggi la pillola ambra dice che il cliente aspetta una risposta.
+    await page.goto("/dashboard");
+    await expect(page.getByText("Un giorno il cliente non c'è").first()).toBeVisible();
+    if (device === "telefono") await page.screenshot({ path: "test-results/giorno-saltato-oggi.png" });
     await page.goto(`/dashboard/agenda?booking=${booking.id}`);
     const section = page.getByTestId("skip-day-requested");
     await expect(section).toContainText("Domani ho un impegno");

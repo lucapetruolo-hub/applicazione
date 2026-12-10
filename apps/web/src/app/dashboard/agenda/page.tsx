@@ -1729,7 +1729,17 @@ function DashboardAgendaContent() {
                   : null,
               recurring: Boolean(b.recurring),
               // Stessa pillola di Oggi (docs/changelog/2026-11-18-spostamento-in-oggi.md).
-              move: b.status === "CONFIRMED" && b.dateChange ? (b.dateChange.proposedBy === "CLIENT" ? ("asked" as const) : ("waiting" as const)) : undefined,
+              // "Un giorno non ci sei?" del cliente ancora senza risposta: stessa pillola ambra.
+              move:
+                b.status !== "CONFIRMED"
+                  ? undefined
+                  : b.dateChange
+                    ? b.dateChange.proposedBy === "CLIENT"
+                      ? ("asked" as const)
+                      : ("waiting" as const)
+                    : b.skipDayRequestedFor
+                      ? ("skip" as const)
+                      : undefined,
               onPress: () => setSelectedBooking(b),
             })),
           )
