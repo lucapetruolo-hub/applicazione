@@ -282,6 +282,13 @@ produzione):
    revocare quelle di prova. Con le chiavi vere **togliere `DIDIT_SANDBOX`**
    da Render (con `true` il confronto tra documento e dati fiscali viene
    saltato, docs/CHANGELOG.md §272) e mettere `OPENAPI_SANDBOX=false`.
+6quinquies. **Controllo a mano dell'identità** (docs/changelog/2026-12-10-verifica-a-mano.md):
+   nella console Didit (anche quella dell'azienda) creare il secondo flusso
+   "Controllo a mano" (ID Verification senza Liveness, Face Match, NFC e Face
+   Search, più un Questionnaire con una foto "tu con il documento in mano",
+   tutte le risposte In Review) e mettere il suo id in
+   `DIDIT_MANUAL_WORKFLOW_ID` su Render. Provarlo una volta: Approve e Decline
+   dalla console devono arrivare al sito.
 6quater. **Bonifici manuali dei professionisti sull'account Stripe vero**
    (scelta dell'utente del 14/10/2026: soldi bloccati sul conto Stripe del
    professionista fino alla conferma del cliente, al massimo 90 giorni):

@@ -171,6 +171,7 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   ADMIN_JOB_ISSUE_TO_REVIEW: { icon: "⚖️", message: "Una segnalazione su un lavoro è passata al nostro team: apri Problemi segnalati." },
   ADMIN_JOB_ISSUE_APPEAL: { icon: "⚖️", message: "Un professionista ha fatto ricorso su una segnalazione: apri Problemi segnalati." },
   ADMIN_CLAIMED_CASES_DUE: { icon: "⏳", message: "Un caso che hai preso scade entro oggi: aprilo da Da fare." },
+  ADMIN_IDENTITY_MANUAL_REVIEW: { icon: "🪪", message: "Un professionista ha chiesto il controllo a mano dell'identità: guardalo nella console di Didit." },
   ADMIN_SUSPICIOUS_ACCOUNTS: { icon: "🚩", message: "Il controllo di stamattina ha trovato account sospetti, con cosa conviene fare." },
   ADMIN_AI_BUDGET: { icon: "💶", message: "La spesa per l'IA di questo mese è vicina al tetto, o l'ha raggiunto." },
   ADMIN_STRIPE_DISPUTE: { icon: "⚠️", message: "Contestazione in banca su un pagamento: rileggi e manda le prove da Pagamenti." },

@@ -22,7 +22,7 @@ const IDENTITY_LABEL: Record<NonNullable<Row["identity"]>["status"], { text: str
   STARTED: { text: "Documento e selfie: iniziata", tone: "neutral" },
   PROCESSING: { text: "Documento e selfie: in attesa di esito", tone: "neutral" },
   APPROVED: { text: "Documento e selfie: approvata", tone: "ok" },
-  NEEDS_REVIEW: { text: "Documento e selfie: da rifare", tone: "danger" },
+  NEEDS_REVIEW: { text: "Controllo a mano: da fare", tone: "warn" },
   DECLINED: { text: "Documento e selfie: rifiutata", tone: "danger" },
   EXPIRED: { text: "Documento e selfie: scaduta", tone: "neutral" },
 };

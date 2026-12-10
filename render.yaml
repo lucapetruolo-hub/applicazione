@@ -107,6 +107,10 @@ services:
         sync: false
       - key: DIDIT_WORKFLOW_ID
         sync: false
+      # Facoltativa: flusso Didit del controllo a mano (documento + foto, senza
+      # confronto del volto). Senza, il pulsante "Preferisco un controllo a mano" non c'è.
+      - key: DIDIT_MANUAL_WORKFLOW_ID
+        sync: false
       - key: DIDIT_WEBHOOK_SECRET
         sync: false
       # true solo con la chiave di un'applicazione Didit di prova: Didit

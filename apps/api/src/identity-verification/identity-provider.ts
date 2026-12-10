@@ -37,7 +37,9 @@ export interface IdentityProvider {
   readonly sandbox: boolean;
   /** Pagina della console del fornitore dove l'admin vede il caso (null se non c'è un link diretto). */
   consoleUrl(sessionId: string): string | null;
-  createSession(input: { reference: string; callbackUrl: string; expected?: ExpectedDocumentPerson }): Promise<{ sessionId: string; url: string }>;
+  /** Si può chiedere il controllo a mano, senza confronto del volto (docs/changelog/2026-12-10-verifica-a-mano.md). */
+  readonly manualAvailable: boolean;
+  createSession(input: { reference: string; callbackUrl: string; expected?: ExpectedDocumentPerson; manualReview?: boolean }): Promise<{ sessionId: string; url: string }>;
   getDecision(sessionId: string): Promise<IdentityDecision>;
   /**
    * Cancella dal fornitore immagini, selfie e dati della sessione

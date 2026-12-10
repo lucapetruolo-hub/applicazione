@@ -2581,6 +2581,18 @@ const BUILDERS: Record<string, Builder> = {
       cta: { label: "Riprova la verifica", url: `${frontendUrl()}/dashboard/verifica-identita` },
     };
   },
+  // Controllo a mano dell'identità da fare nella console di Didit (docs/changelog/2026-12-10-verifica-a-mano.md).
+  ADMIN_IDENTITY_MANUAL_REVIEW: (payload) => ({
+    kind: "notification",
+    subject: "Verifica dell'identità da controllare a mano",
+    title: "Controllo a mano da fare",
+    paragraphs: [
+      `${str(payload.businessName) ?? "Un professionista"} ha scelto il controllo a mano al posto del selfie: ha caricato il documento e una foto con il documento in mano.`,
+      "Aprilo nella console di Didit, in **In Review**: guarda che il documento sia vero e che la persona nella foto sia la stessa del documento, poi premi Approve o Decline (con il motivo). Il sito si aggiorna da solo e avvisa il professionista.",
+      "Gli abbiamo detto che ci vogliono di solito 2 giorni lavorativi.",
+    ],
+    cta: { label: "Apri la console di Didit", url: str(payload.consoleUrl) ?? "https://business.didit.me" },
+  }),
   // Verifica in attesa ripresa e promemoria (§256).
   IDENTITY_VERIFICATION_READY: (_payload, ctx) => ({
     kind: "account",

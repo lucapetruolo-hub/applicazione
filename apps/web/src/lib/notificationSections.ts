@@ -199,6 +199,7 @@ export function notificationDeepLink(type: string, payload: unknown): string | n
   if (type === "ADMIN_WEEKLY_ADVICE") return "/admin/andamento";
   if (type === "ADMIN_CLAIMED_CASES_DUE") return "/admin?chi=mie";
   if (type === "ADMIN_SUSPICIOUS_ACCOUNTS") return "/admin/account-sospetti";
+  if (type === "ADMIN_IDENTITY_MANUAL_REVIEW") return "/admin/verifiche";
   if (type === "ADMIN_AI_BUDGET") return "/admin/proposte-ia";
   // Documenti contabili (docs/CHANGELOG.md §378).
   if (type === "MONTHLY_DOCUMENTS_READY" || type === "CLIENT_DOCUMENTS_TO_FIX" || type === "WITHHOLDING_CERTIFICATES_REMINDER") return "/dashboard/documenti";

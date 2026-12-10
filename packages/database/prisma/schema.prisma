@@ -2503,7 +2503,7 @@ enum IdentityVerificationStatus {
   STARTED // sessione creata, il professionista non ha ancora finito
   PROCESSING // finita, il fornitore sta decidendo
   APPROVED // documento e selfie validi e intestati alla persona dei dati fiscali
-  NEEDS_REVIEW // caso dubbio: decide un admin in /admin/verifiche
+  NEEDS_REVIEW // controllo a mano in corso: decide una persona nella console del fornitore
   DECLINED // rifiutata dal fornitore o dall'admin: si può riprovare
   EXPIRED // abbandonata o scaduta: si può riprovare
 }
@@ -2521,8 +2521,12 @@ model IdentityVerification {
   // Perché è un caso dubbio o rifiutato, in parole semplici (mai i dati letti dal documento).
   reason                  String?
   // Consenso esplicito al trattamento del selfie (GDPR art. 9), con la versione del testo.
-  biometricConsentAt      DateTime
-  biometricConsentVersion String
+  // Vuoto nel controllo a mano, che non usa il volto (docs/changelog/2026-12-10-verifica-a-mano.md).
+  biometricConsentAt      DateTime?
+  biometricConsentVersion String?
+  // Controllo a mano: documento e foto guardati da una persona nella console
+  // del fornitore, senza riconoscimento del volto (come Airbnb).
+  manualReview            Boolean                    @default(false)
   decidedAt               DateTime?
   reviewedByUserId        String?
   reviewNote              String?

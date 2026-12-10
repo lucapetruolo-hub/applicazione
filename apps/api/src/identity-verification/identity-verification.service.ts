@@ -4,6 +4,7 @@ import { CronExpression } from "@nestjs/schedule";
 import type { IdentityVerification, Prisma, PrismaClient, TaxIdCheck } from "@professionisti/database";
 import {
   BIOMETRIC_CONSENT_VERSION,
+  MANUAL_REVIEW_TIME,
   birthDateFromCodiceFiscale,
   fiscalDataMissing,
   type MyVerificationStatus,
@@ -300,18 +301,23 @@ export class IdentityVerificationService {
         standby: status.identity.standby,
         canStart: status.identity.canStart,
         blockedReason: status.identity.blockedReason,
+        manualAvailable: status.identity.manualAvailable,
+        manualReview: status.identity.manualReview,
       },
     };
   }
 
   /** Il legale rappresentante spunta il consenso sul suo telefono e inizia. */
-  async representativeStart(token: string): Promise<{ url: string | null; standby: boolean }> {
+  async representativeStart(token: string, manualReview = false): Promise<{ url: string | null; standby: boolean }> {
     const profile = await this.loadForRepresentative(token);
     const rep = profile.fiscalProfile!.representative!;
     return this.startFor(profile, {
       actorUserId: null,
       callbackPath: `/verifica-legale/${token}?ritorno=1`,
-      consentReason: `Consenso al confronto del selfie dato da ${rep.firstName} ${rep.lastName}, legale rappresentante, dal link ricevuto dall'azienda.`,
+      consentReason: manualReview
+        ? `Controllo a mano chiesto da ${rep.firstName} ${rep.lastName}, legale rappresentante, dal link ricevuto dall'azienda.`
+        : `Consenso al confronto del selfie dato da ${rep.firstName} ${rep.lastName}, legale rappresentante, dal link ricevuto dall'azienda.`,
+      manualReview,
     });
   }
 
@@ -344,7 +350,9 @@ export class IdentityVerificationService {
             ? "Correggi prima il codice fiscale o la partita IVA nei dati fiscali."
             : status === "PROCESSING"
               ? "Stiamo aspettando l'esito della verifica che hai appena fatto."
-              : null;
+              : status === "NEEDS_REVIEW"
+                ? `Stiamo controllando a mano il tuo documento: ti avvisiamo noi, ${MANUAL_REVIEW_TIME}.`
+                : null;
     return {
       isBusiness: fiscal?.entityType === "BUSINESS",
       representativeName: representative ? `${representative.firstName} ${representative.lastName}`.trim() || null : null,
@@ -361,6 +369,8 @@ export class IdentityVerificationService {
         canStart: !profile.verified && blockedReason === null,
         blockedReason,
         renewal: !profile.verified && !!profile.identityExpiredAt,
+        manualAvailable: available && this.provider!.manualAvailable,
+        manualReview: !profile.verified && !!latest?.manualReview,
       },
       verified: profile.verified,
       publicVisible: !publicVisibilityMissing({
@@ -376,24 +386,39 @@ export class IdentityVerificationService {
    * resta in attesa (`standby`): niente errore, il professionista viene
    * avvisato con una notifica e un'email appena può continuare.
    */
-  async start(userId: string): Promise<{ url: string | null; standby: boolean }> {
-    return this.startFor(await this.loadMine(userId), { actorUserId: userId, callbackPath: "/dashboard/verifica-identita?ritorno=1", consentReason: null });
+  async start(userId: string, manualReview = false): Promise<{ url: string | null; standby: boolean }> {
+    return this.startFor(await this.loadMine(userId), {
+      actorUserId: userId,
+      callbackPath: "/dashboard/verifica-identita?ritorno=1",
+      consentReason: manualReview ? "Controllo a mano chiesto, senza confronto del volto." : null,
+      manualReview,
+    });
   }
 
+  /**
+   * `manualReview`: controllo a mano senza riconoscimento del volto, come
+   * Airbnb (docs/changelog/2026-12-10-verifica-a-mano.md): nessun consenso
+   * biometrico, flusso Didit a parte che finisce sempre a una persona.
+   */
   private async startFor(
     profile: LoadedProfile,
-    options: { actorUserId: string | null; callbackPath: string; consentReason: string | null },
+    options: { actorUserId: string | null; callbackPath: string; consentReason: string | null; manualReview?: boolean },
   ): Promise<{ url: string | null; standby: boolean }> {
+    const manualReview = options.manualReview === true;
     const latest = await this.latest(profile.id);
     const status = this.buildStatus(profile, latest);
     if (!status.identity.canStart || !this.provider) {
       throw new BadRequestException(status.identity.blockedReason ?? "Il tuo profilo è già verificato.");
     }
-    if (latest && isStandby(latest)) {
+    if (manualReview && !this.provider.manualAvailable) {
+      throw new BadRequestException("Il controllo a mano non è ancora attivo: fai la verifica con il selfie oppure scrivici dalla pagina Contatti.");
+    }
+    // Si riprende un tentativo solo se è della stessa strada (selfie o a mano).
+    if (latest && isStandby(latest) && latest.manualReview === manualReview) {
       const url = await this.resumeStandby(latest, options.callbackPath);
       return { url, standby: url === null };
     }
-    if (latest?.status === "STARTED" && latest.sessionUrl && Date.now() - latest.updatedAt.getTime() < REUSE_SESSION_MS) {
+    if (latest?.status === "STARTED" && latest.manualReview === manualReview && latest.sessionUrl && Date.now() - latest.updatedAt.getTime() < REUSE_SESSION_MS) {
       return { url: latest.sessionUrl, standby: false };
     }
     const attemptsToday = await this.prisma.identityVerification.count({ where: { professionalProfileId: profile.id, createdAt: { gte: startOfRomeDay(new Date()) } } });
@@ -401,7 +426,7 @@ export class IdentityVerificationService {
     if (!this.provider.sandbox && attemptsToday >= MAX_IDENTITY_ATTEMPTS_PER_DAY) {
       throw new BadRequestException(`Hai già fatto ${MAX_IDENTITY_ATTEMPTS_PER_DAY} tentativi oggi: riprova domani, oppure scrivici dalla pagina Contatti e ti aiutiamo.`);
     }
-    const session = await this.createSession(profile.id, options.callbackPath);
+    const session = await this.createSession(profile.id, options.callbackPath, manualReview);
     const row = await this.prisma.identityVerification.create({
       data: {
         professionalProfileId: profile.id,
@@ -410,16 +435,17 @@ export class IdentityVerificationService {
         providerSessionId: session?.sessionId ?? `standby-${randomUUID()}`,
         sessionUrl: session?.url ?? null,
         providerStatus: session ? null : STANDBY_PROVIDER_STATUS,
-        biometricConsentAt: new Date(),
-        biometricConsentVersion: BIOMETRIC_CONSENT_VERSION,
+        biometricConsentAt: manualReview ? null : new Date(),
+        biometricConsentVersion: manualReview ? null : BIOMETRIC_CONSENT_VERSION,
+        manualReview,
         sandbox: this.provider.sandbox,
       },
     });
     await this.auditLogService.record({
       entityType: "IdentityVerification",
       entityId: row.id,
-      fieldName: "biometricConsent",
-      newValue: BIOMETRIC_CONSENT_VERSION,
+      fieldName: manualReview ? "manualReview" : "biometricConsent",
+      newValue: manualReview ? "sì" : BIOMETRIC_CONSENT_VERSION,
       changedByUserId: options.actorUserId,
       reason:
         (options.consentReason ?? "Consenso al confronto del selfie.") +
@@ -428,7 +454,7 @@ export class IdentityVerificationService {
     return { url: session?.url ?? null, standby: !session };
   }
 
-  private async createSession(professionalProfileId: string, callbackPath = "/dashboard/verifica-identita?ritorno=1"): Promise<{ sessionId: string; url: string } | null> {
+  private async createSession(professionalProfileId: string, callbackPath = "/dashboard/verifica-identita?ritorno=1", manualReview = false): Promise<{ sessionId: string; url: string } | null> {
     if (!this.provider) return null;
     const fiscal = await this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId }, include: FISCAL_INCLUDE });
     const expected = expectedPerson(fiscal);
@@ -437,6 +463,7 @@ export class IdentityVerificationService {
         reference: professionalProfileId,
         expected: { firstName: expected.firstName, lastName: expected.lastName, dateOfBirth: expected.dateOfBirth },
         callbackUrl: `${this.frontendUrl()}${callbackPath}`,
+        manualReview,
       });
     } catch (error) {
       this.logger.warn(`Sessione di verifica non creata, resta in attesa: ${String(error)}`);
@@ -446,7 +473,7 @@ export class IdentityVerificationService {
 
   /** Riprova un tentativo in attesa: torna il link se il fornitore ora risponde, altrimenti null. */
   private async resumeStandby(row: IdentityVerification, callbackPath?: string): Promise<string | null> {
-    const session = await this.createSession(row.professionalProfileId, callbackPath);
+    const session = await this.createSession(row.professionalProfileId, callbackPath, row.manualReview);
     if (!session) return null;
     await this.prisma.identityVerification.update({
       where: { id: row.id },
@@ -483,7 +510,8 @@ export class IdentityVerificationService {
     // può aver finito sul telefono senza tornare alla pagina).
     const quietSince = new Date(now.getTime() - 10 * 60_000);
     const processing = await this.prisma.identityVerification.findMany({
-      where: { status: "PROCESSING", createdAt: { gte: since }, updatedAt: { lte: quietSince } },
+      // Anche i controlli a mano in corso: se il webhook della decisione si perde, l'esito arriva lo stesso.
+      where: { status: { in: ["PROCESSING", "NEEDS_REVIEW"] }, createdAt: { gte: since }, updatedAt: { lte: quietSince } },
       orderBy: { updatedAt: "asc" },
       take: 50,
     });
@@ -698,7 +726,7 @@ export class IdentityVerificationService {
   async apply(row: IdentityVerification, decision: IdentityDecision): Promise<IdentityVerification> {
     const owner = await this.prisma.professionalProfile.findUnique({
       where: { id: row.professionalProfileId },
-      select: { id: true, userId: true, verified: true, fiscalProfile: { include: FISCAL_INCLUDE } },
+      select: { id: true, userId: true, verified: true, businessName: true, fiscalProfile: { include: FISCAL_INCLUDE } },
     });
     if (!owner) return row;
 
@@ -716,11 +744,12 @@ export class IdentityVerificationService {
       case "DECLINED":
         next = { status: "DECLINED", reason: decision.reason ?? DECLINED_REASON };
         break;
-      // Nessun caso passa all'admin (decisione dell'utente, §255): se il
-      // controllo automatico non conferma, il professionista sa cosa
-      // correggere e rifà la verifica da solo.
+      // Nessun caso del selfie passa all'admin (decisione dell'utente, §255):
+      // se il controllo automatico non conferma, il professionista sa cosa
+      // correggere e rifà la verifica da solo. Il controllo a mano invece
+      // finisce sempre a una persona (docs/changelog/2026-12-10-verifica-a-mano.md).
       case "REVIEW":
-        next = { status: "DECLINED", reason: decision.reason ?? UNCLEAR_REASON };
+        next = row.manualReview ? { status: "NEEDS_REVIEW", reason: null } : { status: "DECLINED", reason: decision.reason ?? UNCLEAR_REASON };
         break;
       case "APPROVED": {
         // Ambiente di prova di Didit: i dati del documento sono finti, il confronto non avrebbe senso.
@@ -765,6 +794,12 @@ export class IdentityVerificationService {
         await this.professionalVerificationService.markVerifiedByProvider(owner.id, row.provider);
       } else if (next.status === "DECLINED") {
         await this.notificationsService.notify(owner.userId, "IDENTITY_VERIFICATION_DECLINED", { reason: next.reason });
+      } else if (next.status === "NEEDS_REVIEW") {
+        // Controllo a mano da fare nella console di Didit: lo sanno tutti gli admin.
+        const admins = await this.prisma.user.findMany({ where: { role: "ADMIN", deletedAt: null }, select: { id: true } });
+        for (const admin of admins) {
+          await this.notificationsService.notify(admin.id, "ADMIN_IDENTITY_MANUAL_REVIEW", { businessName: owner.businessName, consoleUrl: this.provider?.consoleUrl(row.providerSessionId) ?? null });
+        }
       }
     }
     return updated;

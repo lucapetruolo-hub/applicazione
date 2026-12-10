@@ -2877,11 +2877,12 @@ export function createApiClient(config: ApiClientConfig) {
     myVerificationStatus: (token: string) =>
       request<MyVerificationStatus>("/professionals/me/verification", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
     /** Avvia la verifica di documento e selfie: torna il link della pagina del fornitore. */
-    startIdentityVerification: (token: string) =>
+    /** `manualReview`: controllo a mano senza confronto del volto (docs/changelog/2026-12-10-verifica-a-mano.md). */
+    startIdentityVerification: (token: string, manualReview = false) =>
       request<{ url: string | null; standby: boolean }>("/professionals/me/verification/identity", {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ biometricConsent: true }),
+        body: JSON.stringify(manualReview ? { manualReview: true } : { biometricConsent: true }),
       }),
     /** Azienda: link da mandare al legale rappresentante, che fa la verifica dal suo telefono (collaudo E-03). */
     createRepresentativeVerificationLink: (token: string) =>
@@ -2892,10 +2893,10 @@ export function createApiClient(config: ApiClientConfig) {
     /** Pagina del legale rappresentante, aperta dal link firmato: senza accesso. */
     representativeVerificationStatus: (linkToken: string) =>
       request<RepresentativeVerificationView>(`/identity-verification/representative/${encodeURIComponent(linkToken)}`, { cache: "no-store" }),
-    startRepresentativeVerification: (linkToken: string) =>
+    startRepresentativeVerification: (linkToken: string, manualReview = false) =>
       request<{ url: string | null; standby: boolean }>(`/identity-verification/representative/${encodeURIComponent(linkToken)}/start`, {
         method: "POST",
-        body: JSON.stringify({ biometricConsent: true }),
+        body: JSON.stringify(manualReview ? { manualReview: true } : { biometricConsent: true }),
       }),
     getProfileInvite: (code: string) => request<ProfileInvitePreview>(`/auth/invite/${encodeURIComponent(code)}`, { cache: "no-store" }),
     acceptProfileInvite: (input: AcceptProfileInviteInput) =>

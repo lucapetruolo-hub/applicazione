@@ -12,6 +12,10 @@ const WEBHOOK_TOLERANCE_SECONDS = 300;
  * `DIDIT_API_KEY`, `DIDIT_WORKFLOW_ID` (il flusso "documento + selfie"
  * creato nella console Didit) e `DIDIT_WEBHOOK_SECRET`. Foto e selfie
  * restano a Didit: noi leggiamo solo l'esito e i dati per il confronto.
+ * `DIDIT_MANUAL_WORKFLOW_ID` (facoltativo): il flusso del controllo a mano,
+ * documento + foto con il documento in mano, senza prova di vita né confronto
+ * del volto, che finisce sempre "In Review" per una persona
+ * (docs/changelog/2026-12-10-verifica-a-mano.md).
  */
 export class DiditIdentityProvider implements IdentityProvider {
   readonly name = "didit";
@@ -27,7 +31,12 @@ export class DiditIdentityProvider implements IdentityProvider {
      * sempre (docs/CHANGELOG.md §272). Da togliere con la chiave vera.
      */
     readonly sandbox = false,
+    private readonly manualWorkflowId: string | null = null,
   ) {}
+
+  get manualAvailable(): boolean {
+    return this.manualWorkflowId !== null;
+  }
 
   consoleUrl(): string | null {
     return "https://business.didit.me";
@@ -49,7 +58,8 @@ export class DiditIdentityProvider implements IdentityProvider {
     return body;
   }
 
-  async createSession(input: { reference: string; callbackUrl: string; expected?: ExpectedDocumentPerson }): Promise<{ sessionId: string; url: string }> {
+  async createSession(input: { reference: string; callbackUrl: string; expected?: ExpectedDocumentPerson; manualReview?: boolean }): Promise<{ sessionId: string; url: string }> {
+    if (input.manualReview && !this.manualWorkflowId) throw new IdentityProviderError("Didit: flusso del controllo a mano non configurato.");
     // Didit confronta anche lui nome e data con il documento e lo segnala negli avvisi.
     // Non in prova: Didit restituisce sempre la stessa data di nascita finta
     // (15/06/1990) e rifiuterebbe ogni verifica per "data diversa" (§277).
@@ -62,7 +72,7 @@ export class DiditIdentityProvider implements IdentityProvider {
     const body = await this.call("/session/", {
       method: "POST",
       body: JSON.stringify({
-        workflow_id: this.workflowId,
+        workflow_id: input.manualReview ? this.manualWorkflowId : this.workflowId,
         vendor_data: input.reference,
         callback: input.callbackUrl,
         language: "it",
