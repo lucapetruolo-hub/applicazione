@@ -52,3 +52,9 @@ fornitore comincia a ricevere dati, non prima e non dopo.
 - `node scripts/controlla-fornitori.mjs`: 17 fornitori in ordine.
 - `node apps/web/scripts/archivia-testi-legali.mjs`: copia della data nuova presente.
 - Dopo l'unione: giro "Copia del database" lanciato a mano su `main`.
+
+## Aggiunta del 10/12/2026
+
+Su richiesta di Luca la prova "aprire una copia con la frase scritta su carta"
+è anche tra le prove a mano della checklist di lancio (punto 46), così si
+spunta insieme alle altre.
