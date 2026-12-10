@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { AdminConversation } from "@professionisti/api-client";
 import { Text, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminPageHeader, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
@@ -25,7 +25,7 @@ export default function AdminChatPage() {
   useEffect(() => {
     if (!token) return;
     const handle = setTimeout(() => {
-      apiClient
+      adminApiClient
         .adminListConversations(token, query)
         .then((data) => {
           setRows(data);

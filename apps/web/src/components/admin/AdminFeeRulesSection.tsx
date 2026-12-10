@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { PlatformFeeRule } from "@professionisti/api-client";
 import { H2, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { ONLINE_APP_FEE_PERCENT, formatEurCents } from "@professionisti/shared";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { SkeletonTableRows } from "@/components/Skeleton";
 
 /**
@@ -15,7 +15,7 @@ export function AdminFeeRulesSection({ token }: { token: string }) {
   const [feeRules, setFeeRules] = useState<PlatformFeeRule[] | null>(null);
 
   useEffect(() => {
-    apiClient
+    adminApiClient
       .adminListFeeRules(token)
       .then(setFeeRules)
       .catch(() => {});

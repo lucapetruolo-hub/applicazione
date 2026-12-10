@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ADMIN_PROPOSAL_KINDS_INFO, type AdminRejectedProposal } from "@professionisti/shared";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 
 /**
@@ -20,11 +20,11 @@ export function AdminProposalsOverview({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    apiClient
+    adminApiClient
       .adminProposals(token)
       .then((list) => setPending(list.total))
       .catch(() => setPending(null));
-    apiClient
+    adminApiClient
       .adminRejectedProposals(token)
       .then(setRejected)
       .catch(() => setRejected([]));
@@ -36,7 +36,7 @@ export function AdminProposalsOverview({ token }: { token: string }) {
     setError(null);
     setMessage(null);
     try {
-      const res = await apiClient.adminRestoreProposal(token, item.id);
+      const res = await adminApiClient.adminRestoreProposal(token, item.id);
       setMessage(
         res.back
           ? `"${item.title}" è di nuovo in Da approvare.`

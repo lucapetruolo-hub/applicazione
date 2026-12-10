@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { MAX_OFFER_FREE_MONTHS, adminCan, type AdminRoleValue, type AdminSubscriptionOffer } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { AdminCard, AdminPill, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 
 function monthsLabel(months: number): string {
@@ -27,7 +27,7 @@ export function SubscriptionOfferCard({ token, adminRoles }: { token: string; ad
   const canEdit = adminCan(adminRoles, "SUPER");
 
   const load = useCallback(() => {
-    apiClient
+    adminApiClient
       .adminGetSubscriptionOffer(token)
       .then(setOffer)
       .catch((err) => setError(errorMessage(err)));
@@ -102,7 +102,7 @@ export function SubscriptionOfferCard({ token, adminRoles }: { token: string; ad
               <YStack gap="2">
                 <Text color={brand.grafite}>Fermi l&apos;offerta? Da adesso chi si iscrive non ha mesi gratis; chi è già iscritto tiene i suoi. Potrai crearne una nuova quando vuoi.</Text>
                 <XStack gap="2" flexWrap="wrap">
-                  <Button variant="urgent" disabled={busy} opacity={busy ? 0.6 : 1} onPress={() => run(() => apiClient.adminStopSubscriptionOffer(token))}>
+                  <Button variant="urgent" disabled={busy} opacity={busy ? 0.6 : 1} onPress={() => run(() => adminApiClient.adminStopSubscriptionOffer(token))}>
                     {busy ? "Attendi..." : "Sì, ferma l'offerta"}
                   </Button>
                   <Button variant="secondary" onPress={() => setConfirmStop(false)}>
@@ -127,7 +127,7 @@ export function SubscriptionOfferCard({ token, adminRoles }: { token: string; ad
                 </option>
               ))}
             </select>
-            <Button variant="primary" disabled={busy} opacity={busy ? 0.6 : 1} onPress={() => run(() => apiClient.adminStartSubscriptionOffer(token, newMonths))}>
+            <Button variant="primary" disabled={busy} opacity={busy ? 0.6 : 1} onPress={() => run(() => adminApiClient.adminStartSubscriptionOffer(token, newMonths))}>
               {busy ? "Attendi..." : "Avvia"}
             </Button>
           </XStack>

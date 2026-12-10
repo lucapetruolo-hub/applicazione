@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { FiscalSendRow } from "@professionisti/shared";
 import { H2, Text, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { SkeletonTableRows } from "@/components/Skeleton";
 import { AdminTabs, errorMessage, formatAdminDate } from "./adminUi";
 
@@ -34,7 +34,7 @@ export function AdminFiscalSendsSection({ token }: { token: string }) {
   const [filter, setFilter] = useState<Filter>("all");
 
   useEffect(() => {
-    apiClient
+    adminApiClient
       .adminFiscalSends(token)
       .then(setRows)
       .catch((e) => setError(errorMessage(e)));

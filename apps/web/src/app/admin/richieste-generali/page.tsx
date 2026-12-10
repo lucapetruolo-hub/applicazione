@@ -11,7 +11,7 @@ import {
   type ProfessionalCategorySlug,
 } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminCard, AdminPageHeader, AdminPill, TechNote, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
@@ -32,7 +32,7 @@ export default function AdminRichiesteGeneraliPage() {
 
   const load = useCallback(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminGeneralRequests(token)
       .then(setData)
       .catch((err) => setError(errorMessage(err)));
@@ -47,7 +47,7 @@ export default function AdminRichiesteGeneraliPage() {
     setBusy(`${slug}|${zoneCity}`);
     setError(null);
     try {
-      await apiClient.adminCloseGeneralRequests(token, { categorySlug: slug, city: zoneCity, reason });
+      await adminApiClient.adminCloseGeneralRequests(token, { categorySlug: slug, city: zoneCity, reason });
       setCity("");
       setClosing(null);
       load();
@@ -61,7 +61,7 @@ export default function AdminRichiesteGeneraliPage() {
     setBusy(blockId);
     setError(null);
     try {
-      await apiClient.adminReopenGeneralRequests(token, blockId);
+      await adminApiClient.adminReopenGeneralRequests(token, blockId);
       load();
     } catch (err) {
       setError(errorMessage(err));
@@ -275,7 +275,7 @@ function ThresholdsForm({
     setSaving(true);
     setMessage(null);
     try {
-      const saved = await apiClient.adminUpdateGeneralRequestThresholds(token, parsed.data);
+      const saved = await adminApiClient.adminUpdateGeneralRequestThresholds(token, parsed.data);
       setDraft(toDraft(saved));
       onSaved(saved);
       onSavedReload();

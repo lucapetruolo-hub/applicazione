@@ -8,7 +8,7 @@ import type { AdminJobIssue } from "@professionisti/api-client";
 import { JOB_ISSUE_ESCALATION_LABEL, JOB_ISSUE_LABEL, JOB_ISSUE_SANCTION_LABEL, JOB_ISSUE_STATUS_LABEL, adminPersonName, formatEurCents } from "@professionisti/shared";
 import { AppealForm, DecisionForm, PhaseDeadline } from "./JobIssueForms";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminCard, AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { MediaPreview } from "@/components/MediaPreview";
@@ -87,7 +87,7 @@ function ProblemiContent() {
     if (!token) return;
     // Solo la risposta dell'ultima ricerca: una più lenta arrivata dopo non la copre.
     let current = true;
-    apiClient
+    adminApiClient
       .adminListJobIssues(token, view, search)
       .then((list) => {
         if (!current) return;

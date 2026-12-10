@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatEurCents, type AdminCourtesyDocumentRow } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminPageHeader, AdminPill, downloadBlobFile, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
@@ -43,7 +43,7 @@ function DocumentiClientiContent() {
 
   useEffect(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminCourtesyDocuments(token, { q: query.q, year: query.year ?? undefined, bookingId: query.bookingId ?? undefined })
       .then((list) => {
         setLoaded({ query, rows: list });
@@ -64,7 +64,7 @@ function DocumentiClientiContent() {
     setError(null);
     try {
       const fileName = `${row.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.pdf`;
-      downloadBlobFile(fileName, await apiClient.adminCourtesyDocumentPdf(token, row.bookingId));
+      downloadBlobFile(fileName, await adminApiClient.adminCourtesyDocumentPdf(token, row.bookingId));
     } catch (err) {
       setError(errorMessage(err));
     } finally {

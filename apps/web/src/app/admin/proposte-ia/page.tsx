@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { CASE_ADVICE_DECISION_LABEL, CASE_ADVICE_KIND_LABEL, type CaseAdviceDecision, type CaseAdviceOverview } from "@professionisti/shared";
 import { Text, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminPageHeader, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
@@ -24,7 +24,7 @@ export default function AdminProposteIaPage() {
 
   useEffect(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminCaseAdvice(token)
       .then(setData)
       .catch((err) => setError(errorMessage(err)));

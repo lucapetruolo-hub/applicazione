@@ -14,7 +14,7 @@ import {
   moderationActionAdminLabel,
 } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useAdminOverview } from "@/components/admin/AdminOverviewContext";
 import { AdminCard, AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
@@ -55,7 +55,7 @@ function SegnalazioniContent() {
   function reload() {
     if (!token) return;
     advice.reload();
-    apiClient
+    adminApiClient
       .adminListContentReports(token)
       .then((list) => {
         setReports(list);
@@ -161,7 +161,7 @@ function ReportCard({ report, token, onChanged, advice }: { report: AdminContent
     }
     setPreviewOpen(true);
     if (!preview) {
-      apiClient
+      adminApiClient
         .adminReportTarget(token, report.id)
         .then(setPreview)
         .catch((err) => setError(errorMessage(err)));
@@ -487,7 +487,7 @@ function ReportCard({ report, token, onChanged, advice }: { report: AdminContent
               onPress={() =>
                 run(() => {
                   if (mode === "resolve")
-                    return apiClient.adminResolveContentReport(token, report.id, {
+                    return adminApiClient.adminResolveContentReport(token, report.id, {
                       status: "RESOLVED",
                       action: action ?? undefined,
                       ground: (ground || undefined) as ModerationGroundCode | undefined,
@@ -495,9 +495,9 @@ function ReportCard({ report, token, onChanged, advice }: { report: AdminContent
                       authoritiesNotified: authorities,
                     });
                   if (mode === "dismiss")
-                    return apiClient.adminResolveContentReport(token, report.id, { status: "DISMISSED", resolutionNote: note || undefined });
-                  if (mode === "revert") return apiClient.adminRevertContentReport(token, report.id, note);
-                  return apiClient.adminRejectAppeal(token, report.id, note);
+                    return adminApiClient.adminResolveContentReport(token, report.id, { status: "DISMISSED", resolutionNote: note || undefined });
+                  if (mode === "revert") return adminApiClient.adminRevertContentReport(token, report.id, note);
+                  return adminApiClient.adminRejectAppeal(token, report.id, note);
                 })
               }
             >

@@ -10,7 +10,7 @@ import {
   waitingInviteBio,
 } from "@professionisti/shared";
 import { Autocomplete, Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminCard, AdminPageHeader, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
@@ -74,7 +74,7 @@ export default function AdminProfessionistiPage() {
 
   const loadPending = useCallback(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminListProfileInvites(token)
       .then((rows) => {
         setPending(rows);
@@ -109,7 +109,7 @@ export default function AdminProfessionistiPage() {
     setSaving(true);
     setFormError(null);
     try {
-      const created = await apiClient.adminCreateProfileInvite(token, parsed.data);
+      const created = await adminApiClient.adminCreateProfileInvite(token, parsed.data);
       setLink(created);
       setLinkViewed(false);
       setCopied(false);
@@ -129,7 +129,7 @@ export default function AdminProfessionistiPage() {
     setBusyId(userId);
     setListError(null);
     try {
-      setLink(await apiClient.adminViewProfileInviteLink(token, userId));
+      setLink(await adminApiClient.adminViewProfileInviteLink(token, userId));
       setLinkViewed(true);
       setCopied(false);
       loadPending();
@@ -145,7 +145,7 @@ export default function AdminProfessionistiPage() {
     setBusyId(userId);
     setListError(null);
     try {
-      await apiClient.adminDeleteProfileInvite(token, userId);
+      await adminApiClient.adminDeleteProfileInvite(token, userId);
       setConfirmDeleteId(null);
       if (link?.userId === userId) setLink(null);
       loadPending();

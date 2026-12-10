@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ApiError, type AdminOverview, type AdminTwoFactorStatus } from "@professionisti/api-client";
 import { Button, H1, Paragraph, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminNav, AdminSectionTabs, adminTabFor } from "@/components/admin/AdminNav";
 import { AdminCommandPalette } from "@/components/admin/AdminCommandPalette";
@@ -41,7 +41,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (!token || !isAdmin) return;
     let cancelled = false;
-    apiClient
+    adminApiClient
       .adminTwoFactorStatus(token)
       .then((status) => {
         if (cancelled) return;
@@ -78,7 +78,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   // dopo aver gestito una segnalazione o un messaggio.
   function refreshOverview() {
     if (!token || !verified) return;
-    apiClient
+    adminApiClient
       .adminOverview(token)
       .then(setOverview)
       .catch((err: unknown) => {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, H1, Paragraph, Text, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 
 // Pagina di bootstrap per il PRIMO admin: nessun controllo di login qui
 // (sarebbe un problema dell'uovo e della gallina — per vedere /admin serve
@@ -25,7 +25,7 @@ export default function AdminPromuoviPage() {
     }
     setIsSubmitting(true);
     try {
-      const res = await apiClient.adminBootstrapPromote(email.trim(), secret.trim());
+      const res = await adminApiClient.adminBootstrapPromote(email.trim(), secret.trim());
       setResult(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Errore imprevisto, riprova.");

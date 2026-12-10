@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { AdminProfessionalWithoutCard } from "@professionisti/shared";
 import { Text, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { AdminCard, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 
 /**
@@ -17,7 +17,7 @@ export function WithoutCardCard({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    apiClient
+    adminApiClient
       .adminProfessionalsWithoutCard(token)
       .then(setRows)
       .catch((err) => setError(errorMessage(err)));

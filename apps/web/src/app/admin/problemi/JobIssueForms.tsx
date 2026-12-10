@@ -15,7 +15,7 @@ import {
 } from "@professionisti/shared";
 import { AskCaseAdvice, CaseAdviceBox } from "@/components/admin/CaseAdviceBox";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { errorMessage } from "@/components/admin/adminUi";
 import { formatIssueDeadline, isPastDeadline } from "@/lib/leadDeadline";
 import { CancelBookingModal } from "@/components/CancelBookingModal";
@@ -119,7 +119,7 @@ export function DecisionForm({ row, token, onDone, advice }: { row: AdminJobIssu
   }
 
   async function decide(decision: "UPHELD" | "REJECTED") {
-    await apiClient.adminResolveJobIssue(token, row.issue.id, {
+    await adminApiClient.adminResolveJobIssue(token, row.issue.id, {
       decision,
       note: note.trim(),
       ...(decision === "UPHELD" && choosesRefund ? { refundPercent } : {}),
@@ -136,7 +136,7 @@ export function DecisionForm({ row, token, onDone, advice }: { row: AdminJobIssu
     }
     setSaving("INFO");
     try {
-      await apiClient.adminRequestJobIssueInfo(token, row.issue.id, question.trim(), askTo);
+      await adminApiClient.adminRequestJobIssueInfo(token, row.issue.id, question.trim(), askTo);
       onDone();
     } catch (err) {
       setError(errorMessage(err));
@@ -318,7 +318,7 @@ export function AppealForm({ row, token, onDone, advice }: { row: AdminJobIssue;
   }
 
   async function decide(decision: "ACCEPTED" | "REJECTED") {
-    await apiClient.adminDecideJobIssueAppeal(token, row.issue.id, { decision, note: note.trim() });
+    await adminApiClient.adminDecideJobIssueAppeal(token, row.issue.id, { decision, note: note.trim() });
     setConfirming(null);
     onDone();
   }

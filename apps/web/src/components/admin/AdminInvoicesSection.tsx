@@ -16,7 +16,7 @@ import {
   type SdiSandboxTestResult,
 } from "@professionisti/shared";
 import { Button, Field, H2, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { TechNote, downloadBlobFile, downloadTextFile, errorMessage } from "./adminUi";
 import { AdminConfirmModal } from "./AdminConfirmModal";
 import { ConsentCheckbox } from "@/components/ConsentCheckbox";
@@ -100,14 +100,14 @@ export function AdminInvoicesSection({ token, view }: { token: string; view: "in
   const [sdiTest, setSdiTest] = useState<SdiSandboxTestResult | null>(null);
 
   const load = useCallback(() => {
-    apiClient
+    adminApiClient
       .adminInvoiceSettings(token)
       .then((view) => {
         setSettings(view);
         setDraft(Object.fromEntries(FIELDS.map((f) => [f.key, view[f.key] ?? ""])));
       })
       .catch((e) => setError(errorMessage(e)));
-    apiClient
+    adminApiClient
       .adminInvoices(token)
       .then(setInvoices)
       .catch((e) => setError(errorMessage(e)));
@@ -130,7 +130,7 @@ export function AdminInvoicesSection({ token, view }: { token: string; view: "in
     setPending(true);
     setError(null);
     try {
-      setSettings(await apiClient.adminUpdateInvoiceSettings(token, parsed.data));
+      setSettings(await adminApiClient.adminUpdateInvoiceSettings(token, parsed.data));
       setMessage("Dati della società salvati.");
     } catch (e) {
       setError(errorMessage(e));
@@ -145,7 +145,7 @@ export function AdminInvoicesSection({ token, view }: { token: string; view: "in
     setPending(true);
     setError(null);
     try {
-      const { issued, notified, statements, abroad } = await apiClient.adminRunInvoiceMonth(token, month);
+      const { issued, notified, statements, abroad } = await adminApiClient.adminRunInvoiceMonth(token, month);
       const abroadNote = abroad > 0 ? ` ${abroad === 1 ? "Un professionista ha" : `${abroad} professionisti hanno`} la residenza fiscale all'estero: la fattura va fatta a mano.` : "";
       setMonthNotice({ text: `${monthRerunMessage(issued, notified, statements)}${abroadNote}`, error: false });
       setConfirm(null);
@@ -159,7 +159,7 @@ export function AdminInvoicesSection({ token, view }: { token: string; view: "in
     setPending(true);
     setMonthNotice(null);
     try {
-      setReconciliation(await apiClient.adminFeeReconciliation(token, month));
+      setReconciliation(await adminApiClient.adminFeeReconciliation(token, month));
     } catch (e) {
       setMonthNotice({ text: errorMessage(e), error: true });
     } finally {
@@ -172,7 +172,7 @@ export function AdminInvoicesSection({ token, view }: { token: string; view: "in
     setError(null);
     setSdiTest(null);
     try {
-      setSdiTest(await apiClient.adminSdiSandboxTest(token));
+      setSdiTest(await adminApiClient.adminSdiSandboxTest(token));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -182,7 +182,7 @@ export function AdminInvoicesSection({ token, view }: { token: string; view: "in
 
   async function downloadXml(id: string) {
     try {
-      const file = await apiClient.adminInvoiceXml(token, id);
+      const file = await adminApiClient.adminInvoiceXml(token, id);
       downloadTextFile(file.fileName, file.xml, "application/xml;charset=utf-8");
     } catch (e) {
       setError(errorMessage(e));
@@ -194,7 +194,7 @@ export function AdminInvoicesSection({ token, view }: { token: string; view: "in
     setPending(true);
     setMonthNotice(null);
     try {
-      downloadBlobFile(`fatture-${month}.zip`, await apiClient.adminInvoicesMonthZip(token, month));
+      downloadBlobFile(`fatture-${month}.zip`, await adminApiClient.adminInvoicesMonthZip(token, month));
       setMonthNotice({ text: `Fatture di ${month} scaricate. Dentro ci sono i file delle fatture, i PDF e un riepilogo.`, error: false });
     } catch (e) {
       setMonthNotice({ text: errorMessage(e), error: true });
@@ -204,7 +204,7 @@ export function AdminInvoicesSection({ token, view }: { token: string; view: "in
   }
 
   async function resend(id: string) {
-    const row = await apiClient.adminResendInvoice(token, id);
+    const row = await adminApiClient.adminResendInvoice(token, id);
     setInvoices((current) => current?.map((r) => (r.id === id ? row : r)) ?? null);
     setMessage(row.sdiStatus === "SENT" ? "Fattura mandata all'Agenzia delle Entrate." : (row.sdiMessage ?? "Fattura rifatta."));
     setConfirm(null);
@@ -499,7 +499,7 @@ function CompanyAccountantBox({ token, initial }: { token: string; initial: Plat
     setPending(true);
     setError(null);
     try {
-      const result = await apiClient.adminUpdateCompanyAccountant(token, parsed.data);
+      const result = await adminApiClient.adminUpdateCompanyAccountant(token, parsed.data);
       setSaved(result);
       setEmail(result.email ?? "");
       setEnabled(result.enabled);
@@ -515,7 +515,7 @@ function CompanyAccountantBox({ token, initial }: { token: string; initial: Plat
     setPending(true);
     setSendNote(null);
     try {
-      const { result, accountant } = await apiClient.adminSendCompanyAccountantZip(token, month);
+      const { result, accountant } = await adminApiClient.adminSendCompanyAccountantZip(token, month);
       setSaved(accountant);
       setSendNote({ text: `Fatture di ${month}: ${SEND_RESULT[result] ?? result}`, error: result !== "sent" });
     } catch (e) {

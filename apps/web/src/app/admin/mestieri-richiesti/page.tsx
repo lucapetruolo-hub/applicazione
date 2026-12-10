@@ -25,7 +25,7 @@ import {
   type ProblemSuggestionOutcomes,
 } from "@professionisti/shared";
 import { Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminCard, AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
@@ -123,7 +123,7 @@ function DescriptionsTab() {
 
   const load = useCallback(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminProblemMatch(token, filter)
       .then(setData)
       .catch((err) => setError(errorMessage(err)));
@@ -143,7 +143,7 @@ function DescriptionsTab() {
     setError(null);
     try {
       const [kind, value] = target.split(":");
-      await apiClient.adminTeachProblemWord(token, {
+      await adminApiClient.adminTeachProblemWord(token, {
         word,
         ...(kind === "categoria" ? { categorySlug: value } : { outOfService: value }),
       });
@@ -161,7 +161,7 @@ function DescriptionsTab() {
     if (!token) return;
     setError(null);
     try {
-      await apiClient.adminForgetProblemWord(token, id);
+      await adminApiClient.adminForgetProblemWord(token, id);
       load();
     } catch (err) {
       setError(errorMessage(err));
@@ -447,7 +447,7 @@ function ServiceNamesTab() {
 
   const load = useCallback(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminServiceNames(token)
       .then(setData)
       .catch((err) => setError(errorMessage(err)));
@@ -533,7 +533,7 @@ function ServiceNamesTab() {
                         className="mr-remove"
                         disabled={busy !== null}
                         aria-label={`Togli ${row.name} dalle standard di ${category.label}`}
-                        onClick={() => void run(`standard-${row.id}`, (t) => apiClient.adminRemoveStandardService(t, row.id as string))}
+                        onClick={() => void run(`standard-${row.id}`, (t) => adminApiClient.adminRemoveStandardService(t, row.id as string))}
                       >
                         ✕
                       </button>
@@ -560,7 +560,7 @@ function ServiceNamesTab() {
                             title="Aggiungi alle standard"
                             onClick={() =>
                               void run(`add-${targetKey}`, (t) =>
-                                apiClient.adminAddStandardService(t, { name: row.name, categorySlug: category.slug }),
+                                adminApiClient.adminAddStandardService(t, { name: row.name, categorySlug: category.slug }),
                               )
                             }
                           >
@@ -596,7 +596,7 @@ function ServiceNamesTab() {
                               disabled={!targets[targetKey] || busy !== null}
                               onPress={() =>
                                                             void run(`merge-${targetKey}`, (t) =>
-                                                              apiClient.adminMergeServiceName(t, { name: row.name, canonical: targets[targetKey] as string }),
+                                                              adminApiClient.adminMergeServiceName(t, { name: row.name, canonical: targets[targetKey] as string }),
                                                             )
                                                           }
                             >
@@ -625,7 +625,7 @@ function ServiceNamesTab() {
                 size="2"
                 variant="secondary"
                 disabled={busy !== null}
-                onPress={() => void run(`unmerge-${alias.key}`, (t) => apiClient.adminUnmergeServiceName(t, alias.key))}
+                onPress={() => void run(`unmerge-${alias.key}`, (t) => adminApiClient.adminUnmergeServiceName(t, alias.key))}
               >
                 Annulla
               </Button>
@@ -829,7 +829,7 @@ function ExamplesTab() {
 
   const load = useCallback(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminProblemExamples(token)
       .then(setData)
       .catch((err) => setError(errorMessage(err)));
@@ -885,7 +885,7 @@ function ExamplesTab() {
           variant="primary"
           size="3"
           disabled={busy || text.trim().length < 3}
-          onPress={() => void run((t) => apiClient.adminAddProblemExample(t, text), () => setText(""))}
+          onPress={() => void run((t) => adminApiClient.adminAddProblemExample(t, text), () => setText(""))}
         >
           Aggiungi
         </Button>
@@ -917,7 +917,7 @@ function ExamplesTab() {
                       variant="secondary"
                       disabled={busy}
                       aria-label={`Togli la frase ${example.text}`}
-                      onPress={() => void run((t) => apiClient.adminRemoveProblemExample(t, example.text))}
+                      onPress={() => void run((t) => adminApiClient.adminRemoveProblemExample(t, example.text))}
                     >
                       Togli
                     </Button>
@@ -948,7 +948,7 @@ function PopularJobsTab() {
 
   useEffect(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminPopularJobs(token)
       .then(setData)
       .catch((err) => setError(errorMessage(err)));
@@ -1022,7 +1022,7 @@ function PopularJobsTab() {
           variant="primary"
           size="3"
           disabled={busy || !category || !service}
-          onPress={() => void run((t) => apiClient.adminAddPopularJob(t, { service, categorySlug: category }), () => setService(""))}
+          onPress={() => void run((t) => adminApiClient.adminAddPopularJob(t, { service, categorySlug: category }), () => setService(""))}
         >
           Aggiungi
         </Button>
@@ -1060,7 +1060,7 @@ function PopularJobsTab() {
                         disabled={busy || index === 0}
                         aria-label={`Sposta su ${job.service}`}
                         title="Sposta su"
-                        onClick={() => void run((t) => apiClient.adminMovePopularJob(t, { service: job.service, direction: "up" }))}
+                        onClick={() => void run((t) => adminApiClient.adminMovePopularJob(t, { service: job.service, direction: "up" }))}
                       >
                         <Icon name="chevron-up" size={18} color="currentColor" strokeWidth={2} />
                       </button>
@@ -1070,7 +1070,7 @@ function PopularJobsTab() {
                         disabled={busy || index === data.jobs.length - 1}
                         aria-label={`Sposta giù ${job.service}`}
                         title="Sposta giù"
-                        onClick={() => void run((t) => apiClient.adminMovePopularJob(t, { service: job.service, direction: "down" }))}
+                        onClick={() => void run((t) => adminApiClient.adminMovePopularJob(t, { service: job.service, direction: "down" }))}
                       >
                         <Icon name="chevron-down" size={18} color="currentColor" strokeWidth={2} />
                       </button>
@@ -1080,7 +1080,7 @@ function PopularJobsTab() {
                         disabled={busy}
                         aria-label={`Togli ${job.service}`}
                         title="Togli"
-                        onClick={() => void run((t) => apiClient.adminRemovePopularJob(t, job.service))}
+                        onClick={() => void run((t) => adminApiClient.adminRemovePopularJob(t, job.service))}
                       >
                         <Icon name="trash-2" size={17} color="currentColor" strokeWidth={1.8} />
                       </button>
@@ -1106,7 +1106,7 @@ function PopularJobsTab() {
                   variant="secondary"
                   disabled={busy}
                   aria-label={`Aggiungi ${job.service}`}
-                  onPress={() => void run((t) => apiClient.adminAddPopularJob(t, { service: job.service, categorySlug: job.categorySlug }))}
+                  onPress={() => void run((t) => adminApiClient.adminAddPopularJob(t, { service: job.service, categorySlug: job.categorySlug }))}
                 >
                   Aggiungi
                 </Button>

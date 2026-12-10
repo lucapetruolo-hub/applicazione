@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ADMIN_PROPOSAL_KINDS_INFO, type AdminProposal, type AdminProposalAction, type AdminProposalList } from "@professionisti/shared";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { errorMessage } from "@/components/admin/adminUi";
 
 /** Dopo una decisione: una riga che dice cosa è successo, al posto della scheda. */
@@ -28,7 +28,7 @@ export function AdminProposalsPanel({ token }: { token: string }) {
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
 
   const load = useCallback(() => {
-    apiClient
+    adminApiClient
       .adminProposals(token)
       .then(setList)
       .catch(() => setList(null));
@@ -44,7 +44,7 @@ export function AdminProposalsPanel({ token }: { token: string }) {
     setPending(item.id);
     setErrors((e) => ({ ...e, [item.id]: "" }));
     try {
-      const res = await apiClient.adminDecideProposal(token, item.id, action);
+      const res = await adminApiClient.adminDecideProposal(token, item.id, action);
       const text =
         action === "approve"
           ? `Fatto: ${item.title.charAt(0).toLowerCase()}${item.title.slice(1)}.${res.result ? ` ${res.result}.` : ""}`

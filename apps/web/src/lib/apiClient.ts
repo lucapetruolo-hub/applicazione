@@ -1,4 +1,4 @@
-import { createApiClient } from "@professionisti/api-client";
+import { createApiClient, type ApiClientConfig } from "@professionisti/api-client";
 import { countSubmitFailure, visitedBoard } from "./siteCounts";
 import { storedTrafficSource } from "./storedTrafficSource";
 import { storedInviteCode } from "./storedInviteCode";
@@ -38,7 +38,8 @@ function siteServerHeaders(): Record<string, string> {
   return key ? { "X-Site-Key": key } : {};
 }
 
-export const apiClient = createApiClient({
+/** Stessa configurazione anche per il client dell'Admin (`adminApiClient.ts`). */
+export const apiClientConfig: ApiClientConfig = {
   baseUrl: API_URL,
   extraHeaders: siteServerHeaders,
   deviceId,
@@ -49,4 +50,6 @@ export const apiClient = createApiClient({
   onFailure: (failure) => {
     if (typeof window !== "undefined") countSubmitFailure(failure);
   },
-});
+};
+
+export const apiClient = createApiClient(apiClientConfig);

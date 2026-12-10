@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PROFESSIONAL_PLAN_LABEL, type AdminRegisteredCounts } from "@professionisti/shared";
 import { Text, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 
 /**
  * Iscritti in un colpo d'occhio, in cima a "Da fare" (richiesta di Luca del
@@ -17,7 +17,7 @@ export function RegisteredCountsCard({ token }: { token: string }) {
 
   useEffect(() => {
     let active = true;
-    apiClient
+    adminApiClient
       .adminRegisteredCounts(token)
       .then((result) => active && setCounts(result))
       .catch(() => active && setCounts(null));

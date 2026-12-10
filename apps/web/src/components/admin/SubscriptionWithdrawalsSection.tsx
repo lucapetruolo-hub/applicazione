@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { formatEurCents, type AdminSubscriptionWithdrawal } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { AdminCard, AdminPill, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { useAdminOverview } from "@/components/admin/AdminOverviewContext";
 
@@ -42,7 +42,7 @@ export function SubscriptionWithdrawalsSection({ token }: { token: string }) {
 
   useEffect(() => {
     let alive = true;
-    apiClient
+    adminApiClient
       .adminSubscriptionWithdrawals(token)
       .then((r) => alive && setRows(r))
       .catch((err) => alive && setError(errorMessage(err)));
@@ -84,7 +84,7 @@ function WithdrawalCard({ row, token, onChanged }: { row: AdminSubscriptionWithd
     setBusy(true);
     setError(null);
     try {
-      onChanged(await apiClient.adminApproveSubscriptionWithdrawal(token, row.id, { refundEurCents: cents, note: note.trim() || undefined }));
+      onChanged(await adminApiClient.adminApproveSubscriptionWithdrawal(token, row.id, { refundEurCents: cents, note: note.trim() || undefined }));
     } catch (err) {
       setError(errorMessage(err));
     } finally {

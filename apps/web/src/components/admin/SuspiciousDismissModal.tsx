@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CancelBookingModal } from "@/components/CancelBookingModal";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 
 /**
  * "Va bene così" su un account sospetto (docs/changelog/2026-10-30-admin-persone.md):
@@ -13,7 +13,7 @@ export function SuspiciousDismissModal({ userId, label, token, onClose, onDone }
   const [note, setNote] = useState("");
   async function submit() {
     if (note.trim().length < 10) throw new Error("Scrivi perché va bene così (almeno 10 caratteri).");
-    await apiClient.adminDismissSuspiciousUser(token, userId, note.trim());
+    await adminApiClient.adminDismissSuspiciousUser(token, userId, note.trim());
     onDone();
   }
   return (

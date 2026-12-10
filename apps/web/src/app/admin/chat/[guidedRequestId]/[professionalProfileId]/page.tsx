@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import type { AdminConversationDetail } from "@professionisti/api-client";
 import { JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL } from "@professionisti/shared";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminCard, AdminPageHeader, AdminPill, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { MediaPreview } from "@/components/MediaPreview";
@@ -25,7 +25,7 @@ export default function AdminChatDetailPage() {
 
   useEffect(() => {
     if (!token || !params.guidedRequestId || !params.professionalProfileId) return;
-    apiClient
+    adminApiClient
       .adminGetConversation(token, params.guidedRequestId, params.professionalProfileId)
       .then(setChat)
       .catch((err) => setError(errorMessage(err)));

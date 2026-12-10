@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { AdminClientDeletedRequest, AdminHiddenLead } from "@professionisti/api-client";
 import { Text, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminPageHeader, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
@@ -22,11 +22,11 @@ export default function AdminRichiesteEliminatePage() {
 
   useEffect(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminListHiddenLeads(token)
       .then(setRows)
       .catch((err) => setError(errorMessage(err)));
-    apiClient
+    adminApiClient
       .adminListClientDeletedRequests(token)
       .then(setClientRows)
       .catch((err) => setError(errorMessage(err)));
