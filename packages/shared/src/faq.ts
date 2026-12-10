@@ -12,7 +12,7 @@
  * "Scopri di più". Il sito è un intermediario (CLAUDE.md §5 punto 18): mai
  * "garantiamo", mai prezzi decisi da noi, mai come si esegue un lavoro.
  */
-import { BAD_WORK_REPORT_DAYS, JOB_ISSUE_PRO_REPLY_HOURS } from "./jobIssues";
+import { BAD_WORK_REPORT_DAYS, JOB_ISSUE_EVIDENCE_HOURS, JOB_ISSUE_PRO_REPLY_HOURS } from "./jobIssues";
 import { MAX_CHOSEN_PROFESSIONALS, MAX_PROFESSIONAL_CATEGORIES } from "./limits";
 import { ONLINE_APP_FEE_PERCENT, ONLINE_DEPOSIT_PERCENT, ONLINE_RELEASE_DAYS } from "./onlinePayments";
 import { MAX_AWAY_DAYS } from "./away";
@@ -487,7 +487,7 @@ export const FAQ: readonly FaqItem[] = [
     audience: "professionista",
     topic: "Pagamenti e documenti",
     question: "E se il cliente contesta?",
-    answer: `Se segnala un problema sul sito, avete ${JOB_ISSUE_PRO_REPLY_HOURS} ore per accordarvi in chat; se non vi accordate decide il nostro team, dopo aver sentito anche te. Se invece contesta il pagamento con la sua banca, decide la banca: i soldi restano bloccati fino alla risposta e la commissione di Stripe per la contestazione è a tuo carico. Con il pagamento diretto la questione resta tra te e il cliente.`,
+    answer: `Se segnala un problema sul sito, hai ${JOB_ISSUE_PRO_REPLY_HOURS} ore per rispondergli in chat (ti avvisiamo prima). Se non vi accordate decide il nostro team: hai ${JOB_ISSUE_EVIDENCE_HOURS} ore per la tua versione, poi decidiamo entro 2 giorni lavorativi. Se contesta con la sua banca decide la banca: i soldi restano bloccati e la commissione di Stripe è a tuo carico. Con il pagamento diretto resta tra te e il cliente.`,
     onlineOnly: true,
   },
   {

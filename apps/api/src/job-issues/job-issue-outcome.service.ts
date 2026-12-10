@@ -5,11 +5,15 @@ import {
   JOB_ISSUE_AUTO_DECISION_NOTE,
   JOB_ISSUE_SANCTION_DAYS,
   JOB_ISSUE_SANCTION_WINDOW_DAYS,
+  jobIssueAdminReminder,
   jobIssueAutoDecision,
   jobIssueAutoEscalation,
+  jobIssueClientNudge,
   jobIssueAssisted,
   jobIssueCanAppeal,
   jobIssueEvidenceDueAt,
+  jobIssueInfoDueAt,
+  jobIssueProReminder,
   jobIssueOutcomeText,
   jobIssueRefundPercent,
   jobIssueSanctionAfterAppeal,
@@ -23,7 +27,7 @@ import { ProfessionalMetricsService } from "../professional-metrics/professional
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { TimelineService } from "../timeline/timeline.service";
 import { GuidedRequestsService } from "../guided-requests/guided-requests.service";
-import { OnlineMoneyService } from "../job-payments/online-money.service";
+import { OnlineMoneyService, disputeOpen } from "../job-payments/online-money.service";
 import { ScheduledJob } from "../common/scheduled-job";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -97,7 +101,10 @@ export class JobIssueOutcomeService {
    * versione del professionista da decidere, o c'è un ricorso. Prima nessuno
    * lo sapeva, mentre i Termini promettono una decisione entro 2 giorni.
    */
-  async notifyIssueAdmins(type: "ADMIN_JOB_ISSUE_TO_REVIEW" | "ADMIN_JOB_ISSUE_APPEAL", payload: { bookingId: string; issueType: string; stage?: "ESCALATED" | "VERSION" }): Promise<void> {
+  async notifyIssueAdmins(
+    type: "ADMIN_JOB_ISSUE_TO_REVIEW" | "ADMIN_JOB_ISSUE_APPEAL",
+    payload: { bookingId: string; issueType: string; stage?: "ESCALATED" | "VERSION" | "DUE_SOON"; dueAt?: string },
+  ): Promise<void> {
     const admins = await this.prisma.user.findMany({ where: { role: "ADMIN", deletedAt: null }, select: { id: true } });
     for (const admin of admins) await this.notificationsService.notify(admin.id, type, payload);
   }
@@ -147,6 +154,9 @@ export class JobIssueOutcomeService {
         issueType: issue.type,
       });
       await this.requestRefundIfPaidOnline(issueId, booking, refundPercent ?? 100);
+    } else {
+      // Respinta: il saldo fermato dalla segnalazione riparte (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+      await this.resumeHeldBalance(booking.id);
     }
     await this.auditLogService.record({
       entityType: "JobIssue",
@@ -181,6 +191,13 @@ export class JobIssueOutcomeService {
       text: jobIssueOutcomeText({ type: issue.type, decision: input.decision, note: input.note, audience: "professional", paidOnline: online, refundPercent }),
     });
     return { id: issueId, status: input.decision, sanction };
+  }
+
+  /** Il saldo fermato dalla segnalazione riparte (respinta o risolta in chat). Non blocca mai la chiusura. */
+  async resumeHeldBalance(bookingId: string): Promise<void> {
+    await this.onlineMoneyService
+      .resumeHeldBalanceAfterIssue(bookingId)
+      .catch((err) => this.logger.warn(`Saldo non ripartito per ${bookingId}: ${(err as Error).message}`));
   }
 
   /**
@@ -244,6 +261,17 @@ export class JobIssueOutcomeService {
     const payment = booking.jobPayment;
     if (!payment || payment.paymentMethod !== "MANOVIA") return;
     const jp = await this.prisma.jobPayment.findUniqueOrThrow({ where: { id: payment.id } });
+    // Contestazione in banca aperta: decide la banca (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+    if (disputeOpen(jp)) {
+      await this.auditLogService.record({
+        entityType: "JobPayment",
+        entityId: jp.id,
+        fieldName: "refund",
+        newValue: { jobIssueId: issueId, refundPercent: percent, skipped: "BANK_DISPUTE_OPEN" },
+        reason: "Segnalazione accolta con una contestazione in banca aperta: nessun rimborso dal sito, decide la banca.",
+      });
+      return;
+    }
     const available = jp.paidEurCents - jp.refundedEurCents;
     const amount = percent >= 100 ? available : Math.round((available * percent) / 100);
     if (amount <= 0) return;
@@ -273,20 +301,36 @@ export class JobIssueOutcomeService {
     });
   }
 
-  /** L'admin chiede altre informazioni al professionista: 72 ore per rispondere. */
-  async requestInfo(adminUserId: string, issueId: string, text: string): Promise<{ id: string }> {
+  /**
+   * L'admin chiede altre informazioni al professionista o al cliente: 72 ore
+   * per rispondere (al cliente da docs/changelog/2026-12-02-tempi-segnalazioni.md).
+   * Il professionista che non risponde perde la segnalazione; il cliente che
+   * non risponde no: si decide con quello che c'è.
+   */
+  async requestInfo(adminUserId: string, issueId: string, text: string, to: "PROFESSIONAL" | "CLIENT" = "PROFESSIONAL"): Promise<{ id: string }> {
     const issue = await this.prisma.jobIssue.findUnique({ where: { id: issueId }, include: issueInclude });
     if (!issue) throw new NotFoundException("Segnalazione non trovata.");
     if (issue.status !== "OPEN") throw new BadRequestException("La segnalazione non è in esame.");
+    const now = new Date();
     await this.prisma.jobIssue.update({
       where: { id: issueId },
-      data: { infoRequestText: text, infoRequestedAt: new Date(), infoResponse: null, infoRespondedAt: null },
+      data:
+        to === "CLIENT"
+          ? { clientInfoRequestText: text, clientInfoRequestedAt: now, clientInfoResponse: null, clientInfoPhotoUrls: [], clientInfoRespondedAt: null }
+          : { infoRequestText: text, infoRequestedAt: now, infoResponse: null, infoRespondedAt: null },
     });
-    await this.auditLogService.record({ entityType: "JobIssue", entityId: issueId, fieldName: "infoRequest", newValue: text, changedByUserId: adminUserId });
-    await this.notificationsService.notify(issue.booking.professionalProfile.userId, "JOB_ISSUE_INFO_REQUESTED", {
+    await this.auditLogService.record({
+      entityType: "JobIssue",
+      entityId: issueId,
+      fieldName: to === "CLIENT" ? "clientInfoRequest" : "infoRequest",
+      newValue: text,
+      changedByUserId: adminUserId,
+    });
+    await this.notificationsService.notify(to === "CLIENT" ? issue.booking.clientId : issue.booking.professionalProfile.userId, "JOB_ISSUE_INFO_REQUESTED", {
       bookingId: issue.booking.id,
       guidedRequestId: issue.booking.quote?.guidedRequestId ?? null,
-      audience: "PROFESSIONAL",
+      audience: to,
+      dueAt: jobIssueInfoDueAt(now).toISOString(),
     });
     return { id: issueId };
   }
@@ -297,6 +341,15 @@ export class JobIssueOutcomeService {
     if (!issue || issue.booking.professionalProfile.userId !== professionalUserId) throw new ForbiddenException("Questo lavoro non è tuo.");
     if (issue.status !== "OPEN" || !issue.infoRequestedAt) throw new BadRequestException("Non ci sono informazioni da inviare.");
     await this.prisma.jobIssue.update({ where: { id: issue.id }, data: { infoResponse: response, infoRespondedAt: new Date() } });
+    return { bookingId };
+  }
+
+  /** Il cliente risponde alla richiesta di informazioni del nostro team. */
+  async answerClientInfo(clientUserId: string, bookingId: string, response: string, photoUrls: string[] = []): Promise<{ bookingId: string }> {
+    const issue = await this.prisma.jobIssue.findUnique({ where: { bookingId }, include: issueInclude });
+    if (!issue || issue.booking.clientId !== clientUserId) throw new ForbiddenException("Questo lavoro non è tuo.");
+    if (issue.status !== "OPEN" || !issue.clientInfoRequestedAt) throw new BadRequestException("Non ci sono informazioni da inviare.");
+    await this.prisma.jobIssue.update({ where: { id: issue.id }, data: { clientInfoResponse: response, clientInfoPhotoUrls: photoUrls, clientInfoRespondedAt: new Date() } });
     return { bookingId };
   }
 
@@ -463,10 +516,11 @@ export class JobIssueOutcomeService {
    * Scadenze automatiche, ogni ora: in chat senza risposta del professionista
    * entro 48 ore la segnalazione passa al nostro team; in esame senza la
    * versione del professionista entro 72 ore (o senza le informazioni
-   * richieste entro 72 ore) è accolta automaticamente.
+   * richieste entro 72 ore) è accolta automaticamente. Poi i promemoria al
+   * professionista prima di queste scadenze.
    */
   @ScheduledJob(CronExpression.EVERY_HOUR)
-  async runDeadlines(now: Date = new Date()): Promise<{ escalated: number; decided: number }> {
+  async runDeadlines(now: Date = new Date()): Promise<{ escalated: number; decided: number; reminded: number }> {
     let escalated = 0;
     let decided = 0;
     const chats = await this.prisma.jobIssue.findMany({ where: { status: "CHAT" }, include: issueInclude });
@@ -512,7 +566,17 @@ export class JobIssueOutcomeService {
 
     const open = await this.prisma.jobIssue.findMany({
       where: { status: "OPEN" },
-      select: { id: true, status: true, createdAt: true, escalatedAt: true, professionalRespondedAt: true, infoRequestedAt: true, infoRespondedAt: true },
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+        escalatedAt: true,
+        professionalRespondedAt: true,
+        infoRequestedAt: true,
+        infoRespondedAt: true,
+        clientInfoRequestedAt: true,
+        clientInfoRespondedAt: true,
+      },
     });
     for (const issue of open) {
       const auto = jobIssueAutoDecision({ ...issue, escalatedAt: issue.escalatedAt ?? issue.createdAt }, now);
@@ -524,6 +588,142 @@ export class JobIssueOutcomeService {
         this.logger.warn(`Decisione automatica non applicata su ${issue.id}: ${(err as Error).message}`);
       }
     }
-    return { escalated, decided };
+    const reminded = (await this.sendProReminders(now)) + (await this.sendClientNudges(now)) + (await this.sendAdminDueReminders(now));
+    return { escalated, decided, reminded };
+  }
+
+  /**
+   * Promemoria al professionista 24 e 4 ore prima di una scadenza che gli fa
+   * perdere la segnalazione (docs/changelog/2026-12-02-tempi-segnalazioni.md):
+   * risposta in chat, sua versione, informazioni chieste. Per notifica ed
+   * email, mai WhatsApp. `proReminderKey` fa partire ognuno una volta sola,
+   * anche con due copie dell'API.
+   */
+  async sendProReminders(now: Date = new Date()): Promise<number> {
+    const issues = await this.prisma.jobIssue.findMany({ where: { status: { in: ["CHAT", "OPEN"] } }, include: issueInclude });
+    const chats = issues.filter((i) => i.status === "CHAT");
+    const replies = await this.proChatReplies(
+      chats.map((i) => ({
+        id: i.id,
+        createdAt: i.createdAt,
+        professionalRespondedAt: i.professionalRespondedAt,
+        refundOfferedAt: i.refundOfferedAt,
+        guidedRequestId: i.booking.quote?.guidedRequestId ?? null,
+        professionalProfileId: i.booking.professionalProfileId,
+      })),
+    );
+    let sent = 0;
+    for (const issue of issues) {
+      const reminder = jobIssueProReminder(
+        {
+          ...issue,
+          escalatedAt: issue.escalatedAt ?? (issue.status === "OPEN" ? issue.createdAt : null),
+          proRepliedAt: issue.status === "CHAT" ? (replies.get(issue.id) ?? null) : issue.professionalRespondedAt,
+          assisted: jobIssueAssisted(issue.booking.jobPayment?.paymentMethod, issue.late),
+        },
+        now,
+      );
+      if (!reminder) continue;
+      const claimed = await this.prisma.jobIssue.updateMany({
+        where: { id: issue.id, status: issue.status, OR: [{ proReminderKey: null }, { proReminderKey: { not: reminder.key } }] },
+        data: { proReminderKey: reminder.key },
+      });
+      if (claimed.count === 0) continue;
+      sent += 1;
+      await this.notificationsService.notify(issue.booking.professionalProfile.userId, "JOB_ISSUE_DEADLINE_REMINDER", {
+        bookingId: issue.booking.id,
+        guidedRequestId: issue.booking.quote?.guidedRequestId ?? null,
+        issueType: issue.type,
+        reminderKind: reminder.kind,
+        dueAt: reminder.dueAt.toISOString(),
+        audience: "PROFESSIONAL",
+      });
+    }
+    return sent;
+  }
+
+  /**
+   * "Il professionista ti ha risposto: avete risolto?" al cliente, 3 e 7
+   * giorni dopo la prima risposta del professionista in chat
+   * (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md). La chat non
+   * scade: è solo un promemoria. Per notifica ed email, mai WhatsApp.
+   */
+  async sendClientNudges(now: Date = new Date()): Promise<number> {
+    const chats = await this.prisma.jobIssue.findMany({ where: { status: "CHAT" }, include: issueInclude });
+    const replies = await this.proChatReplies(
+      chats.map((i) => ({
+        id: i.id,
+        createdAt: i.createdAt,
+        professionalRespondedAt: i.professionalRespondedAt,
+        refundOfferedAt: i.refundOfferedAt,
+        guidedRequestId: i.booking.quote?.guidedRequestId ?? null,
+        professionalProfileId: i.booking.professionalProfileId,
+      })),
+    );
+    let sent = 0;
+    for (const issue of chats) {
+      const nudge = jobIssueClientNudge({ status: issue.status, proRepliedAt: replies.get(issue.id) ?? null, clientReminderKey: issue.clientReminderKey }, now);
+      if (!nudge) continue;
+      const claimed = await this.prisma.jobIssue.updateMany({
+        where: { id: issue.id, status: "CHAT", clientReminderKey: issue.clientReminderKey },
+        data: { clientReminderKey: nudge.key },
+      });
+      if (claimed.count === 0) continue;
+      sent += 1;
+      await this.notificationsService.notify(issue.booking.clientId, "JOB_ISSUE_CLIENT_NUDGE", {
+        bookingId: issue.booking.id,
+        guidedRequestId: issue.booking.quote?.guidedRequestId ?? null,
+        issueType: issue.type,
+        days: nudge.days,
+        assisted: jobIssueAssisted(issue.booking.jobPayment?.paymentMethod, issue.late),
+        audience: "CLIENT",
+      });
+    }
+    return sent;
+  }
+
+  /**
+   * Avviso agli admin 12 ore prima che scada il tempo per decidere una
+   * segnalazione (2 giorni lavorativi) o un ricorso (5 giorni lavorativi),
+   * mai di notte (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+   */
+  async sendAdminDueReminders(now: Date = new Date()): Promise<number> {
+    const issues = await this.prisma.jobIssue.findMany({
+      where: { OR: [{ status: "OPEN" }, { appealedAt: { not: null }, appealDecision: null }] },
+      select: {
+        id: true,
+        type: true,
+        bookingId: true,
+        status: true,
+        createdAt: true,
+        escalatedAt: true,
+        professionalRespondedAt: true,
+        infoRequestedAt: true,
+        infoRespondedAt: true,
+        clientInfoRequestedAt: true,
+        clientInfoRespondedAt: true,
+        appealedAt: true,
+        appealDecision: true,
+        adminReminderKey: true,
+      },
+    });
+    let sent = 0;
+    for (const issue of issues) {
+      const reminder = jobIssueAdminReminder({ ...issue, escalatedAt: issue.escalatedAt ?? (issue.status === "OPEN" ? issue.createdAt : null) }, now);
+      if (!reminder) continue;
+      const claimed = await this.prisma.jobIssue.updateMany({
+        where: { id: issue.id, adminReminderKey: issue.adminReminderKey },
+        data: { adminReminderKey: reminder.key },
+      });
+      if (claimed.count === 0) continue;
+      sent += 1;
+      await this.notifyIssueAdmins(reminder.kind === "APPEAL" ? "ADMIN_JOB_ISSUE_APPEAL" : "ADMIN_JOB_ISSUE_TO_REVIEW", {
+        bookingId: issue.bookingId,
+        issueType: issue.type,
+        stage: "DUE_SOON",
+        dueAt: reminder.dueAt.toISOString(),
+      });
+    }
+    return sent;
   }
 }

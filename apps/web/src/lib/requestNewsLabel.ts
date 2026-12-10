@@ -36,6 +36,7 @@ const PROFESSIONAL_NEWS: Record<string, Entry> = {
   JOB_INVOICE_REQUESTED: ["Fattura richiesta", true],
   JOB_ISSUE_REPORTED: ["Problema segnalato", true],
   JOB_ISSUE_INFO_REQUESTED: ["Problema segnalato", true],
+  JOB_ISSUE_DEADLINE_REMINDER: ["Problema segnalato", true],
   JOB_ISSUE_ESCALATED: ["Problema segnalato", true],
   JOB_ISSUE_AUTO_ESCALATED: ["Problema segnalato", true],
   JOB_ISSUE_UNRESOLVED: ["Problema segnalato", true],

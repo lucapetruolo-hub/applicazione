@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  addItalianWorkingDays,
+  italianWorkingDay,
   jobIssueAutoDecision,
+  jobIssueChatReplyDueAt,
+  jobIssueDeadlineOutOfNight,
+  jobIssueProReminder,
   jobIssueAutoEscalation,
   jobIssueCanAppeal,
   jobIssueCanEscalate,
@@ -36,9 +41,10 @@ describe("scadenze sul modello Amazon A-Z (§167)", () => {
     expect(jobIssueAutoDecision(open, after(71 * HOUR))).toBeNull();
     expect(jobIssueAutoDecision(open, after(72 * HOUR))).toBe("NO_EVIDENCE");
   });
-  it("con la versione del professionista l'admin decide entro 2 giorni, niente decisione automatica", () => {
+  it("con la versione del professionista l'admin decide entro 2 giorni lavorativi, niente decisione automatica", () => {
+    // Domenica 20/9 alle 21 italiane: si conta da lunedì alle 9, quindi mercoledì 23 alle 9.
     const answered = { ...open, professionalRespondedAt: after(10 * HOUR) };
-    expect(jobIssueReviewPhase(answered)).toEqual({ phase: "TO_DECIDE", dueAt: after(58 * HOUR) });
+    expect(jobIssueReviewPhase(answered)).toEqual({ phase: "TO_DECIDE", dueAt: new Date("2026-09-23T07:00:00Z") });
     expect(jobIssueAutoDecision(answered, after(30 * DAY))).toBeNull();
   });
   it("informazioni richieste: 72 ore, poi accolta automaticamente", () => {
@@ -50,8 +56,71 @@ describe("scadenze sul modello Amazon A-Z (§167)", () => {
   });
   it("la risposta alle informazioni vale come versione del professionista", () => {
     const onlyInfo = { ...open, infoRequestedAt: after(HOUR), infoRespondedAt: after(2 * HOUR) };
-    expect(jobIssueReviewPhase(onlyInfo)).toEqual({ phase: "TO_DECIDE", dueAt: after(50 * HOUR) });
+    expect(jobIssueReviewPhase(onlyInfo)).toEqual({ phase: "TO_DECIDE", dueAt: new Date("2026-09-23T07:00:00Z") });
     expect(jobIssueAutoDecision(onlyInfo, after(10 * DAY))).toBeNull();
+  });
+});
+
+describe("tempi delle segnalazioni (docs/changelog/2026-12-02-tempi-segnalazioni.md)", () => {
+  it("una scadenza tra le 21 e le 8 si sposta alle 9 del mattino, anche al cambio d'ora", () => {
+    expect(jobIssueDeadlineOutOfNight(new Date("2026-12-03T20:30:00Z"))).toEqual(new Date("2026-12-04T08:00:00Z"));
+    expect(jobIssueDeadlineOutOfNight(new Date("2026-12-03T05:00:00Z"))).toEqual(new Date("2026-12-03T08:00:00Z"));
+    expect(jobIssueDeadlineOutOfNight(new Date("2026-12-03T14:00:00Z"))).toEqual(new Date("2026-12-03T14:00:00Z"));
+    // Sabato 27/3/2027 alle 21:30 (ora solare) → domenica 28 alle 9 (ora legale, 07:00 UTC).
+    expect(jobIssueDeadlineOutOfNight(new Date("2027-03-27T20:30:00Z"))).toEqual(new Date("2027-03-28T07:00:00Z"));
+  });
+  it("chat: 48 ore che non finiscono di notte", () => {
+    // Segnalata martedì 1/12 alle 22:30 italiane: scade giovedì 3 alle 9, non alle 22:30.
+    const night = { status: "CHAT", createdAt: new Date("2026-12-01T21:30:00Z"), proRepliedAt: null as Date | null };
+    expect(jobIssueChatReplyDueAt(night.createdAt)).toEqual(new Date("2026-12-04T08:00:00Z"));
+    expect(jobIssueAutoEscalation(night, new Date("2026-12-03T21:30:00Z"))).toBeNull();
+    expect(jobIssueAutoEscalation(night, new Date("2026-12-04T08:00:00Z"))).toBe("PRO_NO_REPLY");
+  });
+  it("giorni lavorativi: niente fine settimana né feste nazionali, Pasquetta compresa", () => {
+    // Venerdì 4/12 alle 18 → lunedì 7 (1), martedì 8 è l'Immacolata, mercoledì 9 (2).
+    expect(addItalianWorkingDays(new Date("2026-12-04T17:00:00Z"), 2)).toEqual(new Date("2026-12-09T17:00:00Z"));
+    expect(italianWorkingDay(new Date("2027-03-29T12:00:00Z"))).toBe(false);
+    expect(italianWorkingDay(new Date("2027-03-30T12:00:00Z"))).toBe(true);
+    expect(italianWorkingDay(new Date("2026-12-26T12:00:00Z"))).toBe(false);
+  });
+  it("informazioni chieste al cliente: 72 ore, poi si decide con quello che c'è (mai accolta o respinta da sola)", () => {
+    const base = { status: "OPEN", escalatedAt: created, infoRequestedAt: null, infoRespondedAt: null, professionalRespondedAt: after(HOUR), clientInfoRequestedAt: after(DAY), clientInfoRespondedAt: null as Date | null };
+    expect(jobIssueReviewPhase(base, after(2 * DAY))).toEqual({ phase: "AWAITING_CLIENT_INFO", dueAt: after(DAY + 72 * HOUR) });
+    expect(jobIssueAutoDecision(base, after(2 * DAY))).toBeNull();
+    const expired = jobIssueReviewPhase(base, after(DAY + 72 * HOUR));
+    expect(expired?.phase).toBe("TO_DECIDE");
+    expect(jobIssueAutoDecision(base, after(30 * DAY))).toBeNull();
+    const answered = jobIssueReviewPhase({ ...base, clientInfoRespondedAt: after(2 * DAY) }, after(2 * DAY + HOUR));
+    expect(answered?.phase).toBe("TO_DECIDE");
+  });
+  it("promemoria al professionista 24 e 4 ore prima, una volta sola, solo dove perde qualcosa", () => {
+    const chatIssue = {
+      status: "CHAT",
+      createdAt: created,
+      escalatedAt: null,
+      professionalRespondedAt: null,
+      infoRequestedAt: null,
+      infoRespondedAt: null,
+      proRepliedAt: null as Date | null,
+      assisted: true,
+      proReminderKey: null as string | null,
+    };
+    expect(jobIssueProReminder(chatIssue, after(10 * HOUR))).toBeNull();
+    expect(jobIssueProReminder(chatIssue, after(25 * HOUR))?.key).toBe("CHAT-24");
+    expect(jobIssueProReminder({ ...chatIssue, proReminderKey: "CHAT-24" }, after(30 * HOUR))).toBeNull();
+    expect(jobIssueProReminder({ ...chatIssue, proReminderKey: "CHAT-24" }, after(45 * HOUR))?.key).toBe("CHAT-4");
+    // A 3 ore dalla scadenza senza nessun promemoria parte solo quello delle 4.
+    expect(jobIssueProReminder(chatIssue, after(45 * HOUR))?.key).toBe("CHAT-4");
+    expect(jobIssueProReminder({ ...chatIssue, proReminderKey: "CHAT-4" }, after(46 * HOUR))).toBeNull();
+    // Già risposto, pagamento diretto o scaduto: niente.
+    expect(jobIssueProReminder({ ...chatIssue, proRepliedAt: after(HOUR) }, after(45 * HOUR))).toBeNull();
+    expect(jobIssueProReminder({ ...chatIssue, assisted: false }, after(45 * HOUR))).toBeNull();
+    expect(jobIssueProReminder(chatIssue, after(49 * HOUR))).toBeNull();
+    // In esame: versione, poi informazioni (una richiesta nuova riparte da capo).
+    const review = { ...chatIssue, status: "OPEN", escalatedAt: created, proReminderKey: "CHAT-4" };
+    expect(jobIssueProReminder(review, after(50 * HOUR))?.key).toBe("EVIDENCE-24");
+    const info = { ...review, professionalRespondedAt: after(HOUR), infoRequestedAt: after(DAY), proReminderKey: "EVIDENCE-24" };
+    expect(jobIssueProReminder(info, after(DAY + 70 * HOUR))?.key).toBe(`INFO${after(DAY).getTime()}-4`);
   });
 });
 

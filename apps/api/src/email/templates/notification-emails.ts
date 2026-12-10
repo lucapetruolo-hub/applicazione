@@ -262,6 +262,14 @@ const subscriptionPage = () => ({ label: "Apri la pagina Abbonamento", url: `${f
 const clientJobUrl = (payload: Payload) =>
   `${frontendUrl()}/le-mie-richieste?tab=lavori${str(payload.guidedRequestId) ? `&open=${str(payload.guidedRequestId)}` : ""}`;
 
+/** Link dei pulsanti "Abbiamo risolto" / "Non abbiamo risolto" del promemoria al cliente. */
+// Stesso link di "Tocca a te" (voce ISSUE, tocco contato dall'email) più la conferma da aprire.
+function issueOutcomeUrl(payload: Payload, esito: "risolto" | "non-risolto"): string {
+  const url = toDoLink(payload, "ISSUE", "open", "").url;
+  const bookingId = str(payload.bookingId);
+  return bookingId ? `${url}${url.includes("?") ? "&" : "?"}segnalazione=${encodeURIComponent(bookingId)}&esito=${esito}` : url;
+}
+
 /**
  * Riepilogo di un acconto o saldo pagato online, per il cliente
  * (docs/changelog/2026-11-03-conferme-pagamento-e-abbonamento.md): come la
@@ -335,6 +343,18 @@ function appealSanctionLine(payload: Record<string, unknown>): string {
 const NOT_BINDING = "Anche dopo la nostra decisione puoi andare da un ente di mediazione o dal giudice.";
 
 /** Fascia { date, timeSlot } dal payload dei cambi di richiesta. */
+/** Avviso agli admin 12 ore prima della scadenza (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md). */
+function adminIssueDueSoon(what: string, promise: string, payload: Payload): EmailContent {
+  return {
+    kind: "notification",
+    tone: "urgent",
+    subject: `Tra poco scade il tempo per decidere ${what}`,
+    title: "Decisione in scadenza",
+    paragraphs: [`Il tempo per decidere ${what} scade${str(payload.dueAt) ? ` **${formatDeadline(str(payload.dueAt))}**` : " tra meno di 12 ore"}.`, promise],
+    cta: { label: "Apri Problemi segnalati", url: `${frontendUrl()}/admin/problemi` },
+  };
+}
+
 function requestSlotOf(value: unknown): RequestSlot | null {
   if (!value || typeof value !== "object") return null;
   const slot = value as { date?: unknown; timeSlot?: unknown };
@@ -1258,11 +1278,13 @@ const BUILDERS: Record<string, Builder> = {
   JOB_ISSUE_ESCALATED: (payload, ctx) => ({
     kind: "notification",
     tone: "urgent",
-    subject: "Il cliente ha chiesto al nostro team di decidere",
+    subject: payload.accountClosed === true ? "La segnalazione è passata al nostro team" : "Il cliente ha chiesto al nostro team di decidere",
     greeting: ctx.name,
     title: "La segnalazione passa al nostro team",
     paragraphs: [
-      `Il cliente ha chiesto al nostro team di decidere sulla segnalazione del lavoro per **${job(ctx)}**.`,
+      payload.accountClosed === true
+        ? `Il cliente ha chiuso l'account mentre la chat della segnalazione sul lavoro per **${job(ctx)}** era aperta: ora la esamina il nostro team.`
+        : `Il cliente ha chiesto al nostro team di decidere sulla segnalazione del lavoro per **${job(ctx)}**.`,
       `Invia la tua versione${str(payload.evidenceDueAt) ? ` **entro ${formatDeadline(str(payload.evidenceDueAt))}**` : " entro 72 ore"}, con foto o documenti se li hai: una persona del nostro team la leggerà prima di decidere.`,
     ],
     cta: proRequests("Invia la tua versione"),
@@ -1290,17 +1312,59 @@ const BUILDERS: Record<string, Builder> = {
     ],
     cta: clientRequests(),
   }),
-  JOB_ISSUE_INFO_REQUESTED: (_payload, ctx) => ({
+  JOB_ISSUE_INFO_REQUESTED: (payload, ctx) => {
+    // Anche al cliente (docs/changelog/2026-12-02-tempi-segnalazioni.md): per lui niente decisione automatica.
+    const client = payload.audience === "CLIENT";
+    const until = str(payload.dueAt) ? `**entro ${formatDeadline(str(payload.dueAt))}**` : `**entro ${JOB_ISSUE_INFO_HOURS} ore** dalla richiesta`;
+    return {
+      kind: "notification",
+      tone: "urgent",
+      subject: "Il nostro team ti chiede altre informazioni",
+      greeting: ctx.name,
+      title: "Ci servono altre informazioni",
+      paragraphs: [
+        `Ci serve qualche informazione in più sulla segnalazione per **${job(ctx)}**. Poi decidiamo.`,
+        client
+          ? `Rispondi ${until}: trovi la domanda nella scheda del lavoro. Se non rispondi, decidiamo con quello che abbiamo.`
+          : `Rispondi ${until}: trovi la domanda nella scheda del lavoro. Se non rispondi, la segnalazione è accolta.`,
+      ],
+      cta: client ? clientRequests() : proRequests("Rispondi"),
+    };
+  },
+  JOB_ISSUE_DEADLINE_REMINDER: (payload, ctx) => {
+    const kind = str(payload.reminderKind);
+    const until = str(payload.dueAt) ? `**entro ${formatDeadline(str(payload.dueAt))}**` : "a breve";
+    return {
+      kind: "notification",
+      tone: "urgent",
+      subject: kind === "CHAT" ? "Promemoria: rispondi al cliente in chat" : kind === "INFO" ? "Promemoria: il nostro team aspetta le tue informazioni" : "Promemoria: invia la tua versione",
+      greeting: ctx.name,
+      title: "Tra poco scade il tempo per rispondere",
+      paragraphs: [
+        kind === "CHAT"
+          ? `Il cliente ha segnalato un problema sul lavoro per **${job(ctx)}** e aspetta una tua risposta in chat ${until}. Se non rispondi, la segnalazione passa al nostro team.`
+          : kind === "INFO"
+            ? `Il nostro team aspetta le informazioni che ti ha chiesto sulla segnalazione per **${job(ctx)}**, ${until}. Se non rispondi, la segnalazione è accolta.`
+            : `Il nostro team aspetta la tua versione sulla segnalazione per **${job(ctx)}**, ${until}. Se non rispondi, la segnalazione è accolta.`,
+      ],
+      cta: proRequests(kind === "CHAT" ? "Rispondi in chat" : "Rispondi"),
+    };
+  },
+  JOB_ISSUE_CLIENT_NUDGE: (payload, ctx) => ({
     kind: "notification",
-    tone: "urgent",
-    subject: "Il nostro team ti chiede altre informazioni",
+    subject: "Avete risolto il problema?",
     greeting: ctx.name,
-    title: "Ci servono altre informazioni",
+    title: `${pro(ctx)} ti ha risposto`,
     paragraphs: [
-      `Ci serve qualche informazione in più sulla segnalazione per **${job(ctx)}**. Poi decidiamo.`,
-      `Rispondi **entro ${JOB_ISSUE_INFO_HOURS} ore** dalla richiesta: trovi la domanda nella scheda del lavoro.`,
+      `Sulla segnalazione del lavoro per **${job(ctx)}**, ${pro(ctx)} ti ha risposto in chat.`,
+      payload.assisted === true
+        ? "Se avete risolto, dicci che è tutto a posto. Se no, il nostro team decide: ti chiediamo conferma sul sito prima di procedere."
+        : "Se avete risolto, dicci che è tutto a posto. Se no, la segnalazione si chiude tra voi e potrai lasciare una recensione: ti chiediamo conferma sul sito.",
     ],
-    cta: proRequests("Rispondi"),
+    // I pulsanti aprono la conferma sulla scheda, mai l'azione da soli
+    // (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+    cta: { label: "Abbiamo risolto", url: issueOutcomeUrl(payload, "risolto") },
+    secondaryLink: { label: "Non abbiamo risolto", url: issueOutcomeUrl(payload, "non-risolto") },
   }),
   JOB_ISSUE_RESOLVED: (payload, ctx) => {
     const client = payload.audience === "CLIENT";
@@ -1397,13 +1461,17 @@ const BUILDERS: Record<string, Builder> = {
     typeof payload.autoChargeAt === "string"
       ? {
           kind: "notification",
-          subject: "Controlla il prezzo finale del lavoro",
+          subject: payload.afterIssue === true ? "Segnalazione chiusa: il saldo del lavoro" : "Controlla il prezzo finale del lavoro",
           greeting: ctx.name,
-          title: "Controlla il prezzo finale",
+          title: payload.afterIssue === true ? "Il saldo riparte" : "Controlla il prezzo finale",
           paragraphs: [
             `**${pro(ctx)}** ha chiuso il lavoro per **${job(ctx)}**${typeof payload.finalAmountEurCents === "number" ? ` a **${formatEur(payload.finalAmountEurCents)}**` : ""}, dentro il preventivo che hai accettato.`,
-            `Se il prezzo va bene non devi fare nulla: ${formatDayTime(payload.autoChargeAt)} addebitiamo il resto sulla carta dell'acconto.${payload.clientConfirmed === true ? "" : ' Se confermi "Lavoro terminato" lo addebitiamo subito.'}`,
-            "Se non sei d'accordo, segnala un problema dalla pagina del lavoro: non addebitiamo nulla finché non si chiarisce.",
+            ...(payload.afterIssue === true
+              ? [`La segnalazione su questo lavoro è chiusa: ${formatDayTime(payload.autoChargeAt)} addebitiamo il resto sulla carta dell'acconto. Se confermi "Lavoro terminato" lo addebitiamo subito.`]
+              : [
+                  `Se il prezzo va bene non devi fare nulla: ${formatDayTime(payload.autoChargeAt)} addebitiamo il resto sulla carta dell'acconto.${payload.clientConfirmed === true ? "" : ' Se confermi "Lavoro terminato" lo addebitiamo subito.'}`,
+                  "Se non sei d'accordo, segnala un problema dalla pagina del lavoro: non addebitiamo nulla finché non si chiarisce.",
+                ]),
           ],
           details: typeof payload.amountEurCents === "number" ? [{ label: "Resto da addebitare", value: formatEur(payload.amountEurCents) }] : undefined,
           cta: { label: "Controlla il lavoro", url: `${frontendUrl()}/le-mie-richieste` },
@@ -1832,8 +1900,11 @@ const BUILDERS: Record<string, Builder> = {
     ],
     cta: { label: "Apri l'area admin", url: `${frontendUrl()}/admin/pagamenti` },
   }),
-  // Segnalazione da decidere o ricorso: i Termini promettono una decisione entro 2 giorni.
-  ADMIN_JOB_ISSUE_TO_REVIEW: (payload) => ({
+  // Segnalazione da decidere o ricorso: i Termini promettono una decisione entro 2 giorni lavorativi.
+  ADMIN_JOB_ISSUE_TO_REVIEW: (payload) =>
+    payload.stage === "DUE_SOON"
+      ? adminIssueDueSoon("una segnalazione", "Ai clienti diciamo che decidiamo entro 2 giorni lavorativi.", payload)
+      : {
     kind: "notification",
     tone: "urgent",
     subject: payload.stage === "VERSION" ? "Segnalazione da decidere" : "Segnalazione passata al nostro team",
@@ -1842,18 +1913,21 @@ const BUILDERS: Record<string, Builder> = {
       payload.stage === "VERSION"
         ? "Il professionista ha mandato la sua versione: la segnalazione è pronta per la decisione."
         : "Una segnalazione su un lavoro è passata al nostro team. Il professionista ha 72 ore per mandare la sua versione, poi si decide.",
-      "Ai clienti diciamo che decidiamo entro 2 giorni.",
+      "Ai clienti diciamo che decidiamo entro 2 giorni lavorativi.",
     ],
     cta: { label: "Apri Problemi segnalati", url: `${frontendUrl()}/admin/problemi` },
-  }),
-  ADMIN_JOB_ISSUE_APPEAL: () => ({
+  },
+  ADMIN_JOB_ISSUE_APPEAL: (payload) =>
+    payload.stage === "DUE_SOON"
+      ? adminIssueDueSoon("un ricorso", "Al professionista diciamo che il ricorso si decide entro 5 giorni lavorativi.", payload)
+      : {
     kind: "notification",
     tone: "urgent",
     subject: "Ricorso su una segnalazione",
     title: "Ricorso da decidere",
     paragraphs: ["Un professionista ha fatto ricorso su una segnalazione accolta. Se c'è un altro admin, lo decide lui."],
     cta: { label: "Apri Problemi segnalati", url: `${frontendUrl()}/admin/problemi` },
-  }),
+  },
   ADMIN_STRIPE_DISPUTE: (payload) => ({
     kind: "notification",
     tone: "urgent",

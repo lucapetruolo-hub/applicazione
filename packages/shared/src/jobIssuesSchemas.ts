@@ -26,6 +26,13 @@ export const jobIssueResponseSchema = z.object({
 });
 export type JobIssueResponseInput = z.infer<typeof jobIssueResponseSchema>;
 
+/** Risposta del cliente alle informazioni chieste dal nostro team, con le foto (docs/changelog/2026-12-02-tempi-segnalazioni.md). */
+export const jobIssueClientInfoSchema = z.object({
+  response: z.string().trim().min(3, "Scrivi la tua risposta.").max(2000),
+  photoUrls: z.array(z.string().url()).max(5).default([]),
+});
+export type JobIssueClientInfoInput = z.infer<typeof jobIssueClientInfoSchema>;
+
 export const jobIssueChatOutcomeSchema = z.object({ outcome: z.enum(["RESOLVED", "ESCALATE"]) });
 
 /** Rimborso proposto dal professionista in chat su un lavoro pagato online (collaudo F-03). */
@@ -47,6 +54,8 @@ export type ResolveJobIssueInput = z.infer<typeof resolveJobIssueSchema>;
 
 export const jobIssueInfoRequestSchema = z.object({
   text: z.string().trim().min(5, "Scrivi quali informazioni servono.").max(1000),
+  /** A chi: al professionista (di serie) o al cliente (docs/changelog/2026-12-02-tempi-segnalazioni.md). */
+  to: z.enum(["PROFESSIONAL", "CLIENT"]).default("PROFESSIONAL"),
 });
 export type JobIssueInfoRequestInput = z.infer<typeof jobIssueInfoRequestSchema>;
 

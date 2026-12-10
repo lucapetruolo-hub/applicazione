@@ -46,7 +46,7 @@ export type ClientToDoBooking = {
   clientConfirmedCompletedAt: string | null;
   earlyCompletionAskedAt?: string | null;
   reopenRequestedBy: "CLIENT" | "PROFESSIONAL" | null;
-  issue: Pick<JobIssueSummary, "status" | "refundOfferEurCents" | "proRepliedInChat"> | null;
+  issue: (Pick<JobIssueSummary, "status" | "refundOfferEurCents" | "proRepliedInChat"> & Partial<Pick<JobIssueSummary, "clientInfoDueAt">>) | null;
   payment: Pick<JobPaymentSummary, "method" | "stage" | "balanceDueEurCents" | "balanceAutoChargeAt" | "balanceDirect" | "depositEurCents"> | null;
   dateChange: Pick<BookingDateChange, "proposedBy" | "start" | "end"> | null;
   serviceMode?: "HOME" | "ONLINE" | null;
@@ -254,6 +254,10 @@ export function clientBookingToDos(request: ClientToDoRequest, booking: ClientTo
   const issueOpen = issue?.status === "OPEN" || issue?.status === "CHAT";
   if (issue?.status === "CHAT" && issue.refundOfferEurCents !== null) {
     list.push({ ...base, kind: "ISSUE", tag: "Rimborso proposto", tone: "danger", text: `Per il problema segnalato ti propone un rimborso di ${eur(issue.refundOfferEurCents)}.`, action: "open", actionLabel: "Rispondi" });
+  }
+  // Il nostro team chiede qualcosa al cliente (docs/changelog/2026-12-02-tempi-segnalazioni.md).
+  if (issue?.status === "OPEN" && issue.clientInfoDueAt) {
+    list.push({ ...base, kind: "ISSUE", tag: "Problema segnalato", tone: "danger", text: "Il nostro team ti chiede qualche informazione in più per decidere.", action: "open", actionLabel: "Rispondi" });
   }
   if (issue?.status === "CHAT" && issue.proRepliedInChat) {
     list.push({ ...base, kind: "ISSUE", tag: "Problema segnalato", tone: "danger", text: "Ti ha risposto in chat: dite se avete risolto o chiedi al nostro team di decidere.", action: "open", actionLabel: "Rispondi" });
