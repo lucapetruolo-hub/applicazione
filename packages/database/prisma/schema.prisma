@@ -1562,6 +1562,9 @@ model Booking {
   // l'offerta originale, l'importo finale è un dato separato.
   finalAmountEurCents Int?
   finalItems          BookingFinalItem[]
+  // "Aggiungi al lavoro": voci proposte dal professionista durante il lavoro,
+  // il cliente le accetta o le rifiuta (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
+  extraItems          BookingExtraItem[]
 
   // Foto/video del lavoro terminato, allegate da ciascuna parte al momento
   // della propria conferma "Lavoro terminato" (richiesta esplicita
@@ -1754,6 +1757,32 @@ model BookingFinalItem {
 
   @@index([bookingId])
   @@map("booking_final_items")
+}
+
+/// Voce aggiunta durante il lavoro (art. 1659-1661 c.c., variazioni concordate):
+/// il professionista la propone con il prezzo, il cliente la accetta o la
+/// rifiuta con un tocco. Le accettate entrano già scritte nella cifra finale,
+/// senza motivo da spiegare (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
+model BookingExtraItem {
+  id            String                 @id @default(uuid())
+  bookingId     String
+  name          String
+  priceEurCents Int
+  status        BookingExtraItemStatus @default(PROPOSED)
+  proposedAt    DateTime               @default(now())
+  answeredAt    DateTime?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@map("booking_extra_items")
+}
+
+enum BookingExtraItemStatus {
+  PROPOSED
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
 }
 
 // Lavoro preso al di fuori della piattaforma (richiesta esplicita

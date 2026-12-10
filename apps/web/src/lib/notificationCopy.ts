@@ -114,6 +114,8 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   JOB_NEXT_DAY_REMINDER: { icon: "📅", message: "Domani si continua il lavoro." },
   JOB_DAY_SKIP_REQUESTED: { icon: "📅", message: "Il cliente non c'è un giorno e chiede di spostarlo in fondo: rispondi in Agenda." },
   JOB_DAY_SKIP_ANSWERED: { icon: "📅", message: "Il professionista ha risposto sul giorno da saltare." },
+  JOB_EXTRA_PROPOSED: { icon: "➕", message: "Il professionista vuole aggiungere una voce al lavoro: accetta o rifiuta dalla richiesta." },
+  JOB_EXTRA_ANSWERED: { icon: "➕", message: "Il cliente ha risposto sulla voce aggiunta al lavoro." },
   JOB_INTERRUPT_REQUESTED: { icon: "✋", message: "Il cliente chiede di interrompere il lavoro: se siete d'accordo, premi \"Interrompi il lavoro\" in Agenda." },
   BOOKING_ARRIVAL_TIME: { icon: "🕙", message: "Il professionista ti ha detto verso che ora arriva: guarda l'appuntamento." },
   AGENDA_TOMORROW_SUMMARY: { icon: "📅", message: "Ecco i tuoi lavori di domani." },
@@ -395,6 +397,14 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     return data.accepted === true
       ? { icon: "📅", message: `${who ?? "Il professionista"} ha spostato in fondo ${day}${jobSuffix}: il lavoro finisce un giorno dopo, stesso orario.` }
       : { icon: "📅", message: `${who ? `A ${who}` : "Al professionista"} serve ${day}${jobSuffix}: il lavoro resta com'è. Se non puoi esserci, scrivigli in chat.` };
+  }
+  // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
+  if ((type === "JOB_EXTRA_PROPOSED" || type === "JOB_EXTRA_ANSWERED") && text(data.name) && typeof data.priceEurCents === "number") {
+    const item = `"${text(data.name)}" per ${formatEur(data.priceEurCents)}`;
+    if (type === "JOB_EXTRA_PROPOSED") return { icon: "➕", message: `${who ?? "Il professionista"} vuole aggiungere ${item}${jobSuffix}. Accetta o rifiuta dalla richiesta.` };
+    return data.accepted === true
+      ? { icon: "➕", message: `${who ?? "Il cliente"} ha accettato ${item}${jobSuffix}: la trovi già scritta quando segni il lavoro come terminato.` }
+      : { icon: "➕", message: `${who ?? "Il cliente"} non vuole aggiungere "${text(data.name)}"${jobSuffix}: il lavoro resta com'era.` };
   }
   // Interrotto a metà, con il motivo (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
   if (type === "JOB_COMPLETED" && data.interrupted === true) {

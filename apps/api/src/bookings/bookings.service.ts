@@ -45,7 +45,7 @@ import {
   type ReportProfessionalJobProblemInput,
   notificationJobLabel,
   CLIENT_ACCOUNT_CLOSED_NOTE,
-  type CancelBookingByProfessionalInput, type ClientConfirmCompleteInput, type CompleteBookingInput, type InterruptRequestInput, type SkipDayRequestInput, addWorkDays, MAX_JOB_SPAN_DAYS, jobSpanDays, formatAppointmentDate,
+  type CancelBookingByProfessionalInput, type ClientConfirmCompleteInput, type CompleteBookingInput, type InterruptRequestInput, type SkipDayRequestInput, type BookingExtraItemInput, MAX_PENDING_EXTRA_ITEMS, quotedWithAcceptedExtras, addWorkDays, MAX_JOB_SPAN_DAYS, jobSpanDays, formatAppointmentDate,
   cancellationNoticeLabel,
   cancellationPhase,
   cancellationTerms,
@@ -72,6 +72,7 @@ import {
   chatContactKind,
   cancelNoteContactMessage, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday, clientBookingToDos, type ClientToDo, type ClientToDoRequest } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
+import { serializeExtraItem } from "./extra-items";
 import { BOOKING_CALENDAR_INCLUDE, bookingCalendar } from "../email/booking-calendar";
 import { readBookingIcsToken } from "./booking-ics-token";
 import { cancellationNoticeFor, hasOtherJob, isOtherJobViolation, lockGuidedRequest } from "./one-job-per-request";
@@ -141,8 +142,8 @@ export function lateCancelDepositNotice(
 export const ACCOUNT_CLOSED_NOTE = "Il professionista ha chiuso il suo account.";
 
 /** L'appuntamento è in un giorno dopo oggi (ora italiana). */
-function startsAfterToday(scheduledAt: Date): boolean {
-  return scheduledAt.toISOString().slice(0, 10) > wallClockNow().toISOString().slice(0, 10);
+function startsAfterToday(scheduledAt: Date, now: Date = new Date()): boolean {
+  return scheduledAt.toISOString().slice(0, 10) > wallClockNow(now).toISOString().slice(0, 10);
 }
 
 /**
@@ -1164,6 +1165,92 @@ export class BookingsService implements OnModuleInit {
   }
 
   /**
+   * "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md,
+   * artt. 1659-1661 c.c.): dal primo giorno del lavoro il professionista
+   * propone una voce con il prezzo, il cliente la accetta o la rifiuta. Non
+   * cambia nulla da sola: le voci accettate entrano già scritte nella cifra
+   * finale, senza motivo da spiegare.
+   */
+  async proposeExtraItem(professionalUserId: string, bookingId: string, input: BookingExtraItemInput, now: Date = new Date()) {
+    const professionalProfile = await this.prisma.professionalProfile.findUnique({ where: { userId: professionalUserId }, select: { id: true } });
+    if (!professionalProfile) throw new NotFoundException("Profilo professionista non trovato.");
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { quote: { select: { guidedRequestId: true } }, extraItems: { where: { status: "PROPOSED" }, select: { id: true } } },
+    });
+    if (!booking || booking.professionalProfileId !== professionalProfile.id) throw new ForbiddenException("Questo lavoro non è tuo.");
+    if (booking.status !== "CONFIRMED") throw new BadRequestException("Si può aggiungere una voce solo a un lavoro in corso.");
+    if (startsAfterToday(booking.scheduledAt, now)) throw new BadRequestException("Si aggiunge una voce dal giorno del lavoro: prima, parlatene in chat.");
+    if (booking.extraItems.length >= MAX_PENDING_EXTRA_ITEMS) {
+      throw new ConflictException(`Il cliente ha già ${MAX_PENDING_EXTRA_ITEMS} voci da guardare: aspetta che risponda.`);
+    }
+    const item = await this.prisma.bookingExtraItem.create({
+      data: { bookingId, name: input.name, priceEurCents: input.priceEurCents, proposedAt: now },
+    });
+    await this.notificationsService.notify(booking.clientId, "JOB_EXTRA_PROPOSED", {
+      bookingId,
+      guidedRequestId: booking.quote?.guidedRequestId ?? null,
+      itemId: item.id,
+      name: item.name,
+      priceEurCents: item.priceEurCents,
+    });
+    if (booking.quote) {
+      await this.timelineService.log(
+        booking.quote.guidedRequestId,
+        professionalProfile.id,
+        "PROFESSIONAL",
+        `Il professionista propone di aggiungere al lavoro "${item.name}" per ${formatEurCents(item.priceEurCents)}.`,
+      );
+    }
+    await this.professionalMetricsService.touchActivity(professionalProfile.id);
+    return serializeExtraItem(item);
+  }
+
+  /** Il professionista ritira una voce che il cliente non ha ancora guardato. */
+  async withdrawExtraItem(professionalUserId: string, bookingId: string, itemId: string, now: Date = new Date()) {
+    const professionalProfile = await this.prisma.professionalProfile.findUnique({ where: { userId: professionalUserId }, select: { id: true } });
+    if (!professionalProfile) throw new NotFoundException("Profilo professionista non trovato.");
+    const item = await this.prisma.bookingExtraItem.findUnique({ where: { id: itemId }, include: { booking: { select: { professionalProfileId: true } } } });
+    if (!item || item.bookingId !== bookingId || item.booking.professionalProfileId !== professionalProfile.id) throw new ForbiddenException("Questo lavoro non è tuo.");
+    const claimed = await this.prisma.bookingExtraItem.updateMany({ where: { id: itemId, status: "PROPOSED" }, data: { status: "WITHDRAWN", answeredAt: now } });
+    if (claimed.count === 0) throw new ConflictException("Il cliente ha già risposto: ricarica la pagina.");
+    return { ...serializeExtraItem(item), status: "WITHDRAWN" as const, answeredAt: now.toISOString() };
+  }
+
+  /** Il cliente accetta o rifiuta una voce aggiunta al lavoro, con un tocco. */
+  async answerExtraItem(clientId: string, bookingId: string, itemId: string, accept: boolean, now: Date = new Date()) {
+    const item = await this.prisma.bookingExtraItem.findUnique({
+      where: { id: itemId },
+      include: { booking: { select: { clientId: true, status: true, professionalProfileId: true, professionalProfile: { select: { userId: true } }, quote: { select: { guidedRequestId: true } } } } },
+    });
+    if (!item || item.bookingId !== bookingId || item.booking.clientId !== clientId) throw new ForbiddenException("Questo lavoro non è tuo.");
+    if (item.booking.status !== "CONFIRMED") throw new BadRequestException("Il lavoro è già chiuso: se serve, scrivi al professionista in chat.");
+    const status = accept ? "ACCEPTED" : "REJECTED";
+    const claimed = await this.prisma.bookingExtraItem.updateMany({ where: { id: itemId, status: "PROPOSED" }, data: { status, answeredAt: now } });
+    if (claimed.count === 0) throw new ConflictException("Questa voce è cambiata: ricarica la pagina.");
+    const guidedRequestId = item.booking.quote?.guidedRequestId ?? null;
+    await this.notificationsService.notify(item.booking.professionalProfile.userId, "JOB_EXTRA_ANSWERED", {
+      bookingId,
+      guidedRequestId,
+      itemId,
+      name: item.name,
+      priceEurCents: item.priceEurCents,
+      accepted: accept,
+    });
+    if (guidedRequestId) {
+      await this.timelineService.log(
+        guidedRequestId,
+        item.booking.professionalProfileId,
+        "CLIENT",
+        accept
+          ? `Il cliente ha accettato di aggiungere "${item.name}" per ${formatEurCents(item.priceEurCents)}.`
+          : `Il cliente non vuole aggiungere "${item.name}": il lavoro resta com'era.`,
+      );
+    }
+    return { ...serializeExtraItem(item), status, answeredAt: now.toISOString() };
+  }
+
+  /**
    * "Sto arrivando" dall'agenda (docs/CHANGELOG.md §288): avvisa il cliente
    * che il professionista è in viaggio. Solo per un lavoro confermato di
    * oggi, una volta sola: un secondo tocco non manda un altro avviso.
@@ -1287,7 +1374,11 @@ export class BookingsService implements OnModuleInit {
 
     const job = await this.prisma.booking.findUnique({
       where: { id: bookingId },
-      include: { quote: { include: { items: { orderBy: { position: "asc" } } } }, recurringJob: { select: { quote: { include: { items: { orderBy: { position: "asc" } } } } } } },
+      include: {
+        quote: { include: { items: { orderBy: { position: "asc" } } } },
+        recurringJob: { select: { quote: { include: { items: { orderBy: { position: "asc" } } } } } },
+        extraItems: { select: { name: true, priceEurCents: true, status: true } },
+      },
     });
     if (!job || job.professionalProfileId !== professionalProfile.id) {
       throw new ForbiddenException("Questo lavoro non è tuo.");
@@ -1327,7 +1418,10 @@ export class BookingsService implements OnModuleInit {
     const finalAmountEurCents = input.items.reduce((sum, item) => sum + item.priceEurCents, 0);
     // Voci aggiunte o totale fuori dal preventivo vanno motivate
     // (docs/CHANGELOG.md §163): stessa regola del modulo, mai fidarsi del client.
-    const deviation = completionDeviation(booking.quote?.items ?? [], input.items);
+    const extraItems = job.extraItems ?? [];
+    // Le voci accettate dal cliente con "Aggiungi al lavoro" valgono come preventivate
+    // (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
+    const deviation = completionDeviation(quotedWithAcceptedExtras(booking.quote?.items ?? [], extraItems), input.items);
     const changeReason = input.changeReason?.trim() || null;
     if (interrupted && !changeReason) {
       throw new BadRequestException("Scrivi perché il lavoro si ferma: lo legge il cliente.");
@@ -1338,6 +1432,10 @@ export class BookingsService implements OnModuleInit {
     const reasonKept = interrupted || deviation?.needsReason ? changeReason : null;
 
     await this.prisma.$transaction([
+      // Voci aggiunte a cui il cliente non ha risposto: con il lavoro chiuso non valgono più.
+      ...(extraItems.some((item) => item.status === "PROPOSED")
+        ? [this.prisma.bookingExtraItem.updateMany({ where: { bookingId, status: "PROPOSED" }, data: { status: "WITHDRAWN", answeredAt: new Date() } })]
+        : []),
       this.prisma.bookingFinalItem.deleteMany({ where: { bookingId } }),
       this.prisma.bookingFinalItem.createMany({
         data: input.items.map((item) => ({ bookingId, name: item.name, priceEurCents: item.priceEurCents })),
@@ -2351,6 +2449,7 @@ export class BookingsService implements OnModuleInit {
         professionalProfile: { include: { user: true } },
         review: true,
         finalItems: { orderBy: { position: "asc" } },
+        extraItems: { orderBy: { proposedAt: "asc" } },
         issue: true,
         jobPayment: true,
         // Pallino "documento nuovo" nella colonna Documenti (docs/changelog/2026-12-01-colonna-documenti.md).
@@ -2467,6 +2566,8 @@ export class BookingsService implements OnModuleInit {
       // come terminato — richiesta esplicita dell'utente.
       finalAmountEurCents: booking.finalAmountEurCents,
       finalItems: booking.finalItems.map((item) => ({ id: item.id, name: item.name, priceEurCents: item.priceEurCents })),
+      // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md): le voci ritirate non si mostrano.
+      extraItems: booking.extraItems.filter((item) => item.status !== "WITHDRAWN").map(serializeExtraItem),
       // Motivo dell'importo diverso dal preventivo: lo legge anche il cliente (richiesta esplicita dell'utente).
       completionChangeReason: booking.completionChangeReason,
       // Nota lasciata dal professionista se ha annullato l'intervento (facoltativa).

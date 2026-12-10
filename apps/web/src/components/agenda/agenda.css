@@ -1046,6 +1046,55 @@
   background: #fff;
   min-width: 0;
 }
+/* "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md). */
+.ag-extra-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.ag-extra-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 14.5px;
+}
+.ag-extra-name {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.ag-extra-price {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ag-extra-form {
+  display: flex;
+  gap: 8px;
+}
+.ag-extra-form > .ag-input {
+  flex: 1;
+}
+.ag-extra-price-field {
+  position: relative;
+  width: 110px;
+  flex: none;
+}
+.ag-extra-price-field .ag-input {
+  width: 100%;
+  padding-right: 28px;
+  text-align: right;
+}
+.ag-extra-price-field span {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ag-muted, #6b6b66);
+  font-size: 14px;
+  pointer-events: none;
+}
 /* "eccezione": parola dove c'è spazio, cerchietto con legenda sul telefono (docs/CHANGELOG.md §328). */
 .ag-ecc-narrow {
   display: none !important;

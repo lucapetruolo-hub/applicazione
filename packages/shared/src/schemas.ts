@@ -789,6 +789,22 @@ export const skipDayAnswerSchema = z.object({ accept: z.boolean() });
 export type SkipDayAnswerInput = z.infer<typeof skipDayAnswerSchema>;
 
 /**
+ * "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md):
+ * durante il lavoro il professionista propone una voce con il prezzo esatto,
+ * il cliente la accetta o la rifiuta. Prezzo maggiore di zero: una voce
+ * gratis non ha bisogno del sì del cliente.
+ */
+export const bookingExtraItemSchema = z.object({
+  name: z.string().trim().min(1, "Scrivi cosa aggiungi al lavoro.").max(120).transform(capitalizeItemName),
+  priceEurCents: z.number().int().positive("Scrivi il prezzo della voce.").max(100_000_00),
+});
+export type BookingExtraItemInput = z.infer<typeof bookingExtraItemSchema>;
+export const bookingExtraItemAnswerSchema = z.object({ accept: z.boolean() });
+export type BookingExtraItemAnswerInput = z.infer<typeof bookingExtraItemAnswerSchema>;
+/** Voci in attesa del cliente alla volta: oltre, si parla in chat. */
+export const MAX_PENDING_EXTRA_ITEMS = 5;
+
+/**
  * Il cliente conferma dal proprio lato che il lavoro è davvero terminato
  * (richiesta esplicita dell'utente: "servono i completed da entrambi") —
  * indipendente dall'importo/stato, che restano pilotati dal professionista.

@@ -2816,6 +2816,32 @@ const BUILDERS: Record<string, Builder> = {
     details: payload.accepted === true ? changeDetails(ctx, payload, "Prima", "Adesso", true) : undefined,
     cta: { label: "Apri la richiesta", url: clientJobUrl(payload) },
   }),
+  // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
+  JOB_EXTRA_PROPOSED: (payload, ctx) => ({
+    kind: "notification",
+    tone: "urgent",
+    subject: `Il professionista vuole aggiungere una voce al lavoro`,
+    greeting: ctx.name,
+    title: "Una voce in più da guardare",
+    paragraphs: [
+      `**${pro(ctx)}** propone di aggiungere **${str(payload.name) ?? "una voce"}** per **${formatEur(payload.priceEurCents)}** a **${job(ctx)}**.`,
+      "Apri la richiesta e premi **Accetta** o **No, grazie**: se accetti, la voce entra nella cifra finale del lavoro. Se hai dubbi, scrivigli prima in chat.",
+    ],
+    details: [{ label: str(payload.name) ?? "Voce", value: formatEur(payload.priceEurCents) }],
+    cta: { label: "Rispondi", url: clientJobUrl(payload) },
+  }),
+  JOB_EXTRA_ANSWERED: (payload, ctx) => ({
+    kind: "notification",
+    subject: payload.accepted === true ? `Il cliente accetta: ${str(payload.name) ?? "voce aggiunta"}` : `Il cliente non vuole: ${str(payload.name) ?? "voce aggiunta"}`,
+    greeting: ctx.name,
+    title: payload.accepted === true ? "Voce accettata" : "Voce non accettata",
+    paragraphs: [
+      payload.accepted === true
+        ? `Il cliente ha accettato **${str(payload.name) ?? "la voce"}** per **${formatEur(payload.priceEurCents)}** in **${job(ctx)}**: la trovi già scritta quando segni il lavoro come terminato.`
+        : `Il cliente non vuole aggiungere **${str(payload.name) ?? "la voce"}** a **${job(ctx)}**: il lavoro resta com'era. Se serve, parlatene in chat.`,
+    ],
+    cta: { label: "Apri l'agenda", url: `${frontendUrl()}/dashboard/agenda${str(payload.bookingId) ? `?booking=${str(payload.bookingId)}` : ""}` },
+  }),
   // Il cliente chiede di interrompere un lavoro su più giorni.
   JOB_INTERRUPT_REQUESTED: (payload, ctx) => ({
     kind: "notification",

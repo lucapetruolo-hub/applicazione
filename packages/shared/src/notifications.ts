@@ -218,6 +218,10 @@ export const NOTIFICATION_TOPIC_INFO: Record<NotificationTopic, NotificationTopi
       "JOB_NEXT_DAY_REMINDER",
       "JOB_DAY_SKIP_REQUESTED",
       "JOB_DAY_SKIP_ANSWERED",
+      // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md):
+      // al cliente la voce proposta, al professionista la risposta. Mai WhatsApp.
+      "JOB_EXTRA_PROPOSED",
+      "JOB_EXTRA_ANSWERED",
       // Al cliente: ora di arrivo indicata dal professionista dentro una fascia lunga (docs/changelog/2026-11-11-fasce-ampie.md).
       "BOOKING_ARRIVAL_TIME",
       "AGENDA_TOMORROW_SUMMARY",
@@ -508,9 +512,9 @@ export const NOTIFICATION_ITEMS: NotificationItem[] = [
   {
     key: "lavori.chiusura",
     topic: "lavori",
-    types: ["JOB_COMPLETED", "JOB_CONFIRM_REMINDER", "JOB_EARLY_DONE_ASKED", "JOB_AUTO_CONFIRMED", "JOB_CLOSE_REMINDER", "JOB_CLOSE_EXPIRED", "JOB_TO_CLOSE", "REVIEW_REMINDER", "JOB_INTERRUPT_REQUESTED"],
-    professional: { label: "Lavoro terminato", description: "La conferma del cliente e la chiusura del lavoro." },
-    client: { label: "Lavoro terminato", description: "Quando il professionista lo segna come finito." },
+    types: ["JOB_COMPLETED", "JOB_CONFIRM_REMINDER", "JOB_EARLY_DONE_ASKED", "JOB_AUTO_CONFIRMED", "JOB_CLOSE_REMINDER", "JOB_CLOSE_EXPIRED", "JOB_TO_CLOSE", "REVIEW_REMINDER", "JOB_INTERRUPT_REQUESTED", "JOB_EXTRA_PROPOSED", "JOB_EXTRA_ANSWERED"],
+    professional: { label: "Lavoro terminato", description: "Le voci aggiunte al lavoro, la conferma del cliente e la chiusura." },
+    client: { label: "Lavoro terminato", description: "Le voci che il professionista aggiunge al lavoro e quando lo segna come finito." },
   },
   {
     key: "lavori.pagamenti",

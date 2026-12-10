@@ -67,6 +67,8 @@ const CLIENT_NEWS: Record<string, Entry> = {
   JOB_NEXT_DAY_REMINDER: ["Domani si continua"],
   JOB_DAY_SKIP_REQUESTED: ["Un giorno non c'è", true],
   JOB_DAY_SKIP_ANSWERED: ["Risposta sul giorno"],
+  JOB_EXTRA_PROPOSED: ["Voce da guardare", true],
+  JOB_EXTRA_ANSWERED: ["Risposta sulla voce"],
   BOOKING_ARRIVAL_TIME: ["Orario di arrivo"],
   JOB_COMPLETED: ["Lavoro terminato"],
   JOB_EARLY_DONE_ASKED: ["Conferma richiesta", true],

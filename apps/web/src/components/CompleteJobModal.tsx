@@ -7,6 +7,7 @@ import {
   completionDeclaration,
   completionDeviation,
   completionDeviationText,
+  quotedWithAcceptedExtras,
   formatAppointmentDate,
   formatAppointmentTime,
   formatEurCents,
@@ -70,7 +71,7 @@ function fixedPrice(priceMinEurCents: number | null, priceMaxEurCents: number | 
   return (priceMinEurCents / 100).toFixed(2).replace(".", ",").replace(",00", "");
 }
 
-function parseEuroToCents(value: string): number | null {
+export function parseEuroToCents(value: string): number | null {
   const normalized = value.trim().replace(",", ".");
   if (!normalized) return null;
   const euros = Number(normalized);
@@ -107,6 +108,7 @@ function summaryDay(scheduledAt: string, scheduledEndAt: string | null | undefin
  */
 export function CompleteJobModal({
   quotedItems,
+  extraItems = [],
   jobName,
   jobSummary,
   paidOnline = false,
@@ -119,6 +121,11 @@ export function CompleteJobModal({
   uploadPhoto,
 }: {
   quotedItems: { name: string; priceMinEurCents: number | null; priceMaxEurCents: number | null }[];
+  /**
+   * "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md):
+   * le voci accettate dal cliente entrano già scritte e valgono come preventivate.
+   */
+  extraItems?: { name: string; priceEurCents: number; status: string }[];
   /** Nome del lavoro (es. "Idraulico"): già scritto nella voce quando il preventivo non ha voci (U2, §310). */
   jobName?: string | null;
   /** Di quale lavoro si tratta, es. "Ornella Bianchi · Idraulico · domenica 29 novembre" (docs/changelog/2026-11-30-lavoro-terminato-chiaro.md). */
@@ -157,16 +164,23 @@ export function CompleteJobModal({
   const nextTime = days ? formatAppointmentTime(days.start) : null;
   const freedDays = midJob ? jobDaysText(midJob.daysAfter) : null;
   const jobDaysLine = days ? formatJobDays(days.start, days.end, days.skipped) : null;
+  const acceptedExtras = extraItems.filter((item) => item.status === "ACCEPTED");
+  // Con il preventivo le voci accettate diventano righe come quelle preventivate.
+  const comparedItems = quotedWithAcceptedExtras(quotedItems, extraItems);
   const [quotedRows, setQuotedRows] = useState<QuotedRow[]>(
     quotedItems.length > 0
-      ? quotedItems.map((item) => ({
+      ? comparedItems.map((item, index) => ({
           name: item.name,
-          hint: formatRangeHint(item.priceMinEurCents, item.priceMaxEurCents),
+          hint: index >= quotedItems.length ? `Aggiunta durante il lavoro: accettata dal cliente a ${formatServicePriceRange(item.priceMinEurCents, item.priceMaxEurCents)}` : formatRangeHint(item.priceMinEurCents, item.priceMaxEurCents),
           price: fixedPrice(item.priceMinEurCents, item.priceMaxEurCents),
         }))
       : [],
   );
-  const [extraRows, setExtraRows] = useState<ExtraRow[]>(quotedItems.length === 0 ? [{ name: jobName ?? "", price: "" }] : []);
+  const [extraRows, setExtraRows] = useState<ExtraRow[]>(
+    quotedItems.length === 0
+      ? [{ name: jobName ?? "", price: "" }, ...acceptedExtras.map((item) => ({ name: item.name, price: fixedPrice(item.priceEurCents, item.priceEurCents) }))]
+      : [],
+  );
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
   // Ordine delle foto: si trascinano col dito, col mouse o con le frecce
   // (richiesta di Luca del 18/11, docs/changelog/2026-11-18-luci-ia-solo-con-ia.md).
@@ -278,7 +292,7 @@ export function CompleteJobModal({
   // preventivo sono compilati, per non chiederlo a metà inserimento.
   const deviation = parsedQuoted.every((row) => row.cents !== null)
     ? completionDeviation(
-        quotedItems,
+        comparedItems,
         [...parsedQuoted, ...parsedExtra].filter((row) => row.name && row.cents !== null).map((row) => ({ name: row.name, priceEurCents: row.cents as number })),
       )
     : null;
