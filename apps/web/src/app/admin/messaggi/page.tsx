@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AdminContactMessage } from "@professionisti/api-client";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useAdminOverview } from "@/components/admin/AdminOverviewContext";
 import { AdminCard, AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
@@ -53,7 +53,7 @@ export default function AdminMessaggiPage() {
     const message = undo;
     setUndo(null);
     try {
-      await apiClient.adminReopenContactMessage(token, message.id);
+      await adminApiClient.adminReopenContactMessage(token, message.id);
       reload();
     } catch (err) {
       setError(errorMessage(err));
@@ -61,7 +61,7 @@ export default function AdminMessaggiPage() {
   }
   useEffect(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminListContactMessages(token, view === "archivio")
       .then((list) => {
         setLoaded({ key: `${view}:${version}`, messages: list });
@@ -149,7 +149,7 @@ function MessageCard({
     setBusy(true);
     setError(null);
     try {
-      await apiClient.adminResolveContactMessage(token, message.id);
+      await adminApiClient.adminResolveContactMessage(token, message.id);
       onResolved();
     } catch (err) {
       setError(errorMessage(err));
@@ -162,7 +162,7 @@ function MessageCard({
     setBusy(true);
     setError(null);
     try {
-      await apiClient.adminReopenContactMessage(token, message.id);
+      await adminApiClient.adminReopenContactMessage(token, message.id);
       onChanged();
     } catch (err) {
       setError(errorMessage(err));

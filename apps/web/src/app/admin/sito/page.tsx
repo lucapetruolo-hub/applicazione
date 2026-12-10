@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { SITE_CHECK_LABEL, SITE_DEADLINE_NOTICE_DAYS, type SiteHealth } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminPageHeader, AdminPill, TechNote, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
@@ -25,7 +25,7 @@ export default function AdminSitoPage() {
 
   const load = useCallback(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminSiteHealth(token)
       .then(setData)
       .catch((err) => setError(errorMessage(err)));
@@ -126,10 +126,10 @@ export default function AdminSitoPage() {
                     </td>
                     <td data-label="Azioni">
                       <XStack gap="2" flexWrap="wrap">
-                        <Button size="2" height={36} disabled={busy !== null} onPress={() => token && run(`done:${d.id}`, () => apiClient.adminSiteDeadlineDone(token, d.id))}>
+                        <Button size="2" height={36} disabled={busy !== null} onPress={() => token && run(`done:${d.id}`, () => adminApiClient.adminSiteDeadlineDone(token, d.id))}>
                           {busy === `done:${d.id}` ? "…" : "Fatto"}
                         </Button>
-                        <Button variant="ghost" size="2" height={36} disabled={busy !== null} onPress={() => token && run(`del:${d.id}`, () => apiClient.adminDeleteSiteDeadline(token, d.id))}>
+                        <Button variant="ghost" size="2" height={36} disabled={busy !== null} onPress={() => token && run(`del:${d.id}`, () => adminApiClient.adminDeleteSiteDeadline(token, d.id))}>
                           Togli
                         </Button>
                       </XStack>
@@ -156,7 +156,7 @@ export default function AdminSitoPage() {
                 onPress={() =>
                   token &&
                   run("add", async () => {
-                    await apiClient.adminAddSiteDeadline(token, { title, dueAt, note: note || undefined });
+                    await adminApiClient.adminAddSiteDeadline(token, { title, dueAt, note: note || undefined });
                     setTitle("");
                     setDueAt("");
                     setNote("");

@@ -15,7 +15,7 @@ import {
   YStack,
   brand,
 } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { SkeletonTableRows } from "@/components/Skeleton";
 import { AdminConfirmModal } from "@/components/admin/AdminConfirmModal";
@@ -64,11 +64,11 @@ export default function AdminDac7Page() {
 
   function reloadAll() {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminListDac7Periods(token)
       .then(setPeriods)
       .catch(() => {});
-    apiClient
+    adminApiClient
       .adminGetDac7Settings(token)
       .then((s) => {
         setPlatformSettings(s);
@@ -86,7 +86,7 @@ export default function AdminDac7Page() {
     setSettingsSaving(true);
     setError(null);
     try {
-      const updated = await apiClient.adminSetDac7Settings(token, {
+      const updated = await adminApiClient.adminSetDac7Settings(token, {
         sendingEntityIn: settingsFields.sendingEntityIn || undefined,
         platformName: settingsFields.platformName || undefined,
         platformIdValue: settingsFields.platformIdValue || undefined,
@@ -110,7 +110,7 @@ export default function AdminDac7Page() {
 
   async function openPeriod(id: string) {
     if (!token) return;
-    const detail = await apiClient.adminGetDac7Period(token, id);
+    const detail = await adminApiClient.adminGetDac7Period(token, id);
     setSelectedPeriod(detail);
   }
 
@@ -119,7 +119,7 @@ export default function AdminDac7Page() {
     setError(null);
     setActionMessage(null);
     try {
-      await apiClient.adminAggregateDac7Now(token);
+      await adminApiClient.adminAggregateDac7Now(token);
       setActionMessage("Conti rifatti.");
       reloadAll();
     } catch (e) {
@@ -133,7 +133,7 @@ export default function AdminDac7Page() {
     if (!token) return;
     setError(null);
     try {
-      const result = await apiClient.adminExportDac7Period(token, id);
+      const result = await adminApiClient.adminExportDac7Period(token, id);
       // Nessun invio/salvataggio file reale in questo giro (CLAUDE.md §88,
       // §17 della specifica: bozza JSON, non il tracciato ufficiale DPI23):
       // mostrata a schermo per revisione manuale, non offerta come download
@@ -153,7 +153,7 @@ export default function AdminDac7Page() {
   async function handleMarkSubmitted(id: string, protocol: string) {
     if (!token) return;
     setError(null);
-    const updated = await apiClient.adminMarkDac7Submitted(token, id, protocol);
+    const updated = await adminApiClient.adminMarkDac7Submitted(token, id, protocol);
     setActionMessage(
       updated.quarter === null
         ? "Fatto. Ogni professionista ha ricevuto un'email con quanto ha preso nell'anno."
@@ -166,7 +166,7 @@ export default function AdminDac7Page() {
   async function handleNotifySellers(id: string) {
     if (!token) return;
     setError(null);
-    const { sent } = await apiClient.adminNotifyDac7Sellers(token, id);
+    const { sent } = await adminApiClient.adminNotifyDac7Sellers(token, id);
     setActionMessage(`Email con i guadagni dell'anno rimandata a ${sent} professionisti.`);
     setConfirming(null);
     if (selectedPeriod?.id === id) openPeriod(id);
@@ -176,7 +176,7 @@ export default function AdminDac7Page() {
     if (!token) return;
     setError(null);
     try {
-      await apiClient.adminCorrectDac7Period(token, id);
+      await adminApiClient.adminCorrectDac7Period(token, id);
       setActionMessage("Corretto: ora scarica di nuovo il file e rimandalo.");
       reloadAll();
     } catch (e) {

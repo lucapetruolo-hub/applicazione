@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AI_BUDGET_WARN_SHARE, AI_FEATURE_LABEL, adminCan, monthLabel, type AiCostOverview } from "@professionisti/shared";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminCard, ShowNumbers, TechNote, errorMessage } from "@/components/admin/adminUi";
 
@@ -33,7 +33,7 @@ export function AiCostPanel() {
 
   useEffect(() => {
     if (!token || !isSuper) return;
-    apiClient
+    adminApiClient
       .adminAiCost(token)
       .then(setData)
       .catch((err) => setError(errorMessage(err)));

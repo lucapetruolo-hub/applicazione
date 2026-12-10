@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { WhatsAppAdminSummary } from "@professionisti/shared";
 import { Text, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import {
   TechNote,
@@ -75,7 +75,7 @@ export default function AdminWhatsAppPage() {
 
   useEffect(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminWhatsApp(token, month)
       .then(setData)
       .catch((err) => setError(errorMessage(err)));

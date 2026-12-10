@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CASE_ADVICE_DECISION_LABEL, moderationGround, type CaseAdvice, type CaseAdviceKind } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { errorMessage } from "@/components/admin/adminUi";
 
 /**
@@ -15,7 +15,7 @@ export function useCaseAdvice(token: string | null) {
   const [byKey, setByKey] = useState<Map<string, CaseAdvice>>(new Map());
   const reload = useCallback(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminCaseAdvice(token)
       .then((overview) => setByKey(new Map(overview.open.map((a) => [`${a.kind}:${a.caseId}`, a]))))
       .catch(() => setByKey(new Map()));
@@ -73,7 +73,7 @@ export function CaseAdviceBox({
     setBusy(true);
     setError(null);
     try {
-      await apiClient.adminApproveCaseAdvice(token, advice.kind, advice.caseId);
+      await adminApiClient.adminApproveCaseAdvice(token, advice.kind, advice.caseId);
       onApproved();
     } catch (err) {
       setError(errorMessage(err));
@@ -87,7 +87,7 @@ export function CaseAdviceBox({
     setBusy(true);
     setError(null);
     try {
-      const result = await apiClient.adminAskCaseAdvice(token, advice.kind, advice.caseId, { ai: true });
+      const result = await adminApiClient.adminAskCaseAdvice(token, advice.kind, advice.caseId, { ai: true });
       if (result.ok) onApproved();
       else setError(`L'IA non ha risposto: ${result.error}.`);
     } catch (err) {
@@ -207,7 +207,7 @@ export function AskCaseAdvice({ kind, caseId, token, onReady }: { kind: CaseAdvi
     setBusy(true);
     setError(null);
     try {
-      const result = await apiClient.adminAskCaseAdvice(token, kind, caseId);
+      const result = await adminApiClient.adminAskCaseAdvice(token, kind, caseId);
       if (result.ok) onReady();
       else setError(result.error);
     } catch (err) {

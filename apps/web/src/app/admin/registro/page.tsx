@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { AdminAuditLogPage } from "@professionisti/api-client";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminPageHeader, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
@@ -44,7 +44,7 @@ export default function AdminRegistroPage() {
 
   useEffect(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminAuditLog(token, page, entityType || undefined)
       .then((d) => {
         setLoaded({ key: `${page}:${entityType}`, data: d });

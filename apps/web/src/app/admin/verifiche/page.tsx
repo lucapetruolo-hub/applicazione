@@ -11,7 +11,7 @@ import {
   type ProfessionalVerificationRow,
 } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminCard, AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
@@ -120,7 +120,7 @@ export default function AdminVerifichePage() {
   const load = useCallback(() => {
     if (!token) return;
     setListError(null);
-    apiClient
+    adminApiClient
       .adminListProfessionalVerifications(token, filter, query.trim())
       .then(setRows)
       .catch((err) => setListError(errorMessage(err)));
@@ -137,7 +137,7 @@ export default function AdminVerifichePage() {
     setRecheckingId(row.professionalProfileId);
     setListError(null);
     try {
-      const checks = await apiClient.adminRecheckTaxIds(token, row.professionalProfileId);
+      const checks = await adminApiClient.adminRecheckTaxIds(token, row.professionalProfileId);
       const pending = checks.filter((check) => check.status === "PENDING").length;
       setDone(
         pending > 0
@@ -175,10 +175,10 @@ export default function AdminVerifichePage() {
           setActionError("Scegli il tipo nuovo.");
           return;
         }
-        await apiClient.adminChangeProfessionalEntityType(token, selected.professionalProfileId, newEntityType, note.trim());
+        await adminApiClient.adminChangeProfessionalEntityType(token, selected.professionalProfileId, newEntityType, note.trim());
         setDone(`${selected.businessName} ora è "${PROFESSIONAL_ENTITY_TYPE_LABEL[newEntityType]}": gli abbiamo scritto di completare i dati fiscali.`);
       } else {
-        await apiClient.adminUnverifyProfessional(token, selected.professionalProfileId, note.trim());
+        await adminApiClient.adminUnverifyProfessional(token, selected.professionalProfileId, note.trim());
         setDone(`Verifica tolta a ${selected.businessName}.`);
       }
       setSelected(null);

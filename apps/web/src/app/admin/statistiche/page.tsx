@@ -7,7 +7,7 @@ import type {
   RevenueAnalyticsSummary,
 } from "@professionisti/api-client";
 import { Paragraph, Text, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { SkeletonRevenuePanel } from "@/components/Skeleton";
 import { RevenueAnalyticsPanel } from "@/components/RevenueAnalyticsPanel";
@@ -41,7 +41,7 @@ export default function AdminStatistichePage() {
 
   useEffect(() => {
     if (!token || user?.role !== "ADMIN") return;
-    apiClient
+    adminApiClient
       .adminRevenueAnalytics(token)
       .then(setData)
       .catch((err) =>
@@ -50,11 +50,11 @@ export default function AdminStatistichePage() {
         ),
       );
     // Pannello a parte: se non risponde, le entrate restano visibili.
-    apiClient
+    adminApiClient
       .adminTrafficSources(token)
       .then(setTraffic)
       .catch(() => setTraffic(null));
-    apiClient
+    adminApiClient
       .adminNotificationOptOuts(token)
       .then(setOptOuts)
       .catch(() => setOptOuts(null));

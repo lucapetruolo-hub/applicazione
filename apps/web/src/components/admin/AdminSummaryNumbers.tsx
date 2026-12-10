@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { AdminTrends } from "@professionisti/api-client";
 import type { UrgencyMetrics } from "@professionisti/shared";
 import { Text, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminTrendTile } from "@/components/admin/AdminTrendTile";
 import { useAdminOverview } from "@/components/admin/AdminOverviewContext";
@@ -24,11 +24,11 @@ export function AdminSummaryNumbers() {
 
   useEffect(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminTrends(token)
       .then(setTrends)
       .catch(() => setTrends(null));
-    apiClient
+    adminApiClient
       .adminUrgencyMetrics(token)
       .then(setUrgency)
       .catch(() => setUrgency(null));

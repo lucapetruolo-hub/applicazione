@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ADMIN_QUEUE_GROUP_LABEL, ADMIN_QUEUE_KINDS, adminCan, formatEurCents, type AdminQueue, type AdminQueueGroup, type AdminQueueItem } from "@professionisti/shared";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useAdminOverview } from "@/components/admin/AdminOverviewContext";
 import { AdminPill, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
@@ -79,7 +79,7 @@ function DaFare() {
 
   const load = useCallback(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminQueue(token)
       .then((q) => {
         setQueue(q);
@@ -90,7 +90,7 @@ function DaFare() {
   useEffect(load, [load]);
   useEffect(() => {
     if (!token || !isSuper) return;
-    apiClient
+    adminApiClient
       .adminSiteStats(token)
       .then((stats) => setAdvice(stats.advice))
       .catch(() => setAdvice(null));
@@ -109,7 +109,7 @@ function DaFare() {
     if (!token) return;
     setPendingKey(item.key);
     try {
-      await apiClient.adminClaimCase(token, item.key, take);
+      await adminApiClient.adminClaimCase(token, item.key, take);
       load();
       refresh();
     } catch (err) {

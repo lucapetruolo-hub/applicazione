@@ -15,7 +15,7 @@ import {
   type AdminProfessionalStats,
 } from "@professionisti/shared";
 import { Button, Text, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminCard, AdminPageHeader, CountingFromNote, ShowNumbers, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { StatsBarChart } from "@/components/StatsBarChart";
@@ -72,7 +72,7 @@ function NumeriContent() {
 
   useEffect(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminProfessionalStats(token, filters)
       .then((stats) => {
         setLoaded({ filters, data: stats });

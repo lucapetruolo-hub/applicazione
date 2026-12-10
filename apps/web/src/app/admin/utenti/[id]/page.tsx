@@ -29,7 +29,7 @@ import {
   type ModerationGroundCode,
 } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { ADVICE_TONE, AdminCard, AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { CancelBookingModal } from "@/components/CancelBookingModal";
@@ -83,7 +83,7 @@ function UserDetail() {
 
   function reload() {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminGetUser(token, params.id)
       .then((d) => {
         setDetail(d);
@@ -207,7 +207,7 @@ function UserDetail() {
                   type="button"
                   className="admin-chip-button"
                   onClick={() => {
-                    apiClient
+                    adminApiClient
                       .adminUndismissSuspiciousUser(token, detail.id)
                       .then(reload)
                       .catch((err) => setError(errorMessage(err)));
@@ -573,7 +573,7 @@ function ReviewsTable({
     setPublishing(review.id);
     setPublishError(null);
     try {
-      await apiClient.adminPublishHeldReview(token, review.id);
+      await adminApiClient.adminPublishHeldReview(token, review.id);
       onChanged();
     } catch (err) {
       setPublishError({ id: review.id, message: err instanceof Error ? err.message : "Non è stato possibile pubblicarla, riprova." });
@@ -764,7 +764,7 @@ function ModerateModal({
     if (!reason) throw new Error("Scegli il motivo.");
     if (!ground) throw new Error("Scegli la regola o la legge violata.");
     if (note.trim().length < 10) throw new Error("Spiega all'autore cosa non va, in almeno una frase.");
-    await apiClient.adminModerateFromUser(token, detail.id, { targetType: kind, targetId, reason, ground, note: note.trim() });
+    await adminApiClient.adminModerateFromUser(token, detail.id, { targetType: kind, targetId, reason, ground, note: note.trim() });
     onDone();
   }
 
@@ -827,7 +827,7 @@ function RevertModal({ title, description, reportId, token, onClose, onDone }: {
   const [note, setNote] = useState("");
   async function submit() {
     if (note.trim().length < 3) throw new Error("Scrivi il motivo.");
-    await apiClient.adminRevertContentReport(token, reportId, note.trim());
+    await adminApiClient.adminRevertContentReport(token, reportId, note.trim());
     onDone();
   }
   return (
@@ -904,8 +904,8 @@ function SuspendPanel({ detail, token, onChanged }: { detail: AdminUserDetail; t
     setBusy(true);
     setError(null);
     try {
-      if (undoing) await apiClient.adminReactivateUser(token, detail.id, note.trim());
-      else if (ground) await apiClient.adminSuspendUser(token, detail.id, { measure, ground, note: note.trim() });
+      if (undoing) await adminApiClient.adminReactivateUser(token, detail.id, note.trim());
+      else if (ground) await adminApiClient.adminSuspendUser(token, detail.id, { measure, ground, note: note.trim() });
       setOpen(false);
       setNote("");
       setGround("");
@@ -1036,7 +1036,7 @@ function TestAccountPanel({ detail, token, onChanged }: { detail: AdminUserDetai
     setMarking(true);
     setError(null);
     try {
-      await apiClient.adminSetTestAccount(token, detail.id, !isTest);
+      await adminApiClient.adminSetTestAccount(token, detail.id, !isTest);
       onChanged();
     } catch (err) {
       setError(errorMessage(err));
@@ -1049,7 +1049,7 @@ function TestAccountPanel({ detail, token, onChanged }: { detail: AdminUserDetai
     setBusy(true);
     setError(null);
     try {
-      await apiClient.adminDeleteTestAccount(token, detail.id);
+      await adminApiClient.adminDeleteTestAccount(token, detail.id);
       router.push("/admin/utenti");
     } catch (err) {
       setError(errorMessage(err));
@@ -1152,7 +1152,7 @@ function TestTimePanel({ detail, token, onChanged }: { detail: AdminUserDetail; 
     setError(null);
     setDone(null);
     try {
-      const result = await apiClient.adminMoveTestTime(token, detail.id, Number(days));
+      const result = await adminApiClient.adminMoveTestTime(token, detail.id, Number(days));
       const requests = result.requests === 1 ? "1 richiesta" : `${result.requests} richieste`;
       const bookings = result.bookings === 1 ? "1 lavoro" : `${result.bookings} lavori`;
       const trial =
@@ -1210,7 +1210,7 @@ function TwoFactorResetPanel({ detail, token, onChanged }: { detail: AdminUserDe
     setBusy(true);
     setError(null);
     try {
-      await apiClient.adminTwoFactorReset(token, detail.id);
+      await adminApiClient.adminTwoFactorReset(token, detail.id);
       setConfirming(false);
       onChanged();
     } catch (err) {
@@ -1282,7 +1282,7 @@ function AdminRolePanel({ detail, token, onChanged }: { detail: AdminUserDetail;
     setBusy(true);
     setError(null);
     try {
-      await apiClient.adminSetAdminRoles(token, detail.id, nextRoles, reason ?? "");
+      await adminApiClient.adminSetAdminRoles(token, detail.id, nextRoles, reason ?? "");
       setConfirming(false);
       onChanged();
     } finally {

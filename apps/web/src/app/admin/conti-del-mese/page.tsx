@@ -15,7 +15,7 @@ import {
   type MonthlyCostLine,
 } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminCard, AdminPageHeader, ShowNumbers, TechNote, errorMessage } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
@@ -58,7 +58,7 @@ export default function AdminContiDelMesePage() {
 
   useEffect(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminMonthlyAccounts(token, month)
       .then((result) => {
         setData(result);
@@ -511,7 +511,7 @@ function TargetEditor({ yearEurCents, token, onSaved }: { yearEurCents: number; 
     setSaving(true);
     setError(null);
     try {
-      await apiClient.adminSaveProfitTarget(token, cents);
+      await adminApiClient.adminSaveProfitTarget(token, cents);
       onSaved();
     } catch (err) {
       setError(errorMessage(err));
@@ -574,7 +574,7 @@ function CostsEditor({ lines, token, saved, onSaved }: { lines: MonthlyCostLine[
     setSaving(true);
     setMessage(null);
     try {
-      await apiClient.adminSaveMonthlyCosts(
+      await adminApiClient.adminSaveMonthlyCosts(
         token,
         parsed.map((line) => ({ label: line.label, monthlyEurCents: line.cents ?? 0 })),
       );

@@ -8,7 +8,7 @@ import type {
   AdminUsersQuery,
 } from "@professionisti/api-client";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import {
   PROFESSIONAL_CATEGORIES,
@@ -72,7 +72,7 @@ export function AdminUsersList({
   const [cityOptions, setCityOptions] = useState<string[]>([]);
   useEffect(() => {
     if (!token || !professionalFilters || cityOptions.length) return;
-    apiClient
+    adminApiClient
       .adminProfessionalStats(token)
       .then((stats) => setCityOptions(stats.cityOptions))
       .catch(() => setCityOptions([]));
@@ -88,7 +88,7 @@ export function AdminUsersList({
 
   useEffect(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminListUsers(token, query)
       .then((page) => {
         setLoaded({ query, data: page });
@@ -139,7 +139,7 @@ export function AdminUsersList({
     setSavingTestId(id);
     setRow(testAccount ? new Date().toISOString() : null);
     try {
-      const result = await apiClient.adminSetTestAccount(
+      const result = await adminApiClient.adminSetTestAccount(
         token,
         id,
         testAccount,
@@ -159,7 +159,7 @@ export function AdminUsersList({
     if (!token) return;
     setExporting(true);
     try {
-      const csv = await apiClient.adminDownloadCsv(token, "users", {
+      const csv = await adminApiClient.adminDownloadCsv(token, "users", {
         q: query.q,
         role: query.role,
         status: query.status,

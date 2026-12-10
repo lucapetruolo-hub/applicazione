@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { AdminFinanceSummary } from "@professionisti/api-client";
 import { H2, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { AdminInvoicesSection } from "@/components/admin/AdminInvoicesSection";
@@ -44,7 +44,7 @@ export default function AdminFinanzaPage() {
 
   useEffect(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminFinanceSummary(token)
       .then(setFinance)
       .catch(() => {});

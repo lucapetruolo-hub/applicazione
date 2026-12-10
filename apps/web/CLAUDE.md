@@ -34,6 +34,10 @@ nel `CLAUDE.md` della radice; il testo qui sotto viene da lì (§2, 10/11/2026).
   ogni pagina prende solo le parti che usa. Un modulo di `packages/shared`
   non deve contare su effetti al solo import (registrazioni, globali). L'API
   usa sempre `dist/`.
+- **Chiamate dell'Admin**: i metodi `admin*` stanno in
+  `packages/api-client/src/admin.ts` e si usano con `adminApiClient`
+  (`src/lib/adminApiClient.ts`), mai con `apiClient`: così le pagine di tutti
+  non scaricano il codice dell'Admin (docs/changelog/2026-12-10-client-api-diviso.md).
 - **React Compiler** acceso su tutto il sito (docs/CHANGELOG.md §345), ma
   rompe gli stili `<style jsx>`: ogni componente che li usa deve iniziare
   con la direttiva `"use no memo"` (lo controlla `pnpm lint`,

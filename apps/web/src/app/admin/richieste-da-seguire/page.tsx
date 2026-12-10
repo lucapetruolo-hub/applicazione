@@ -20,7 +20,7 @@ import {
   type WaitingRequestsAdmin,
 } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
@@ -58,7 +58,7 @@ export default function AdminRichiesteInAttesaPage() {
 
   useEffect(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminWaitingRequests(token)
       .then(setData)
       .catch((err) => setError(errorMessage(err)));
@@ -390,7 +390,7 @@ function OldTakeovers() {
 
   const load = useCallback(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminProblemTakeovers(token, tab === "fatte")
       .then(setRows)
       .catch((err) => setError(errorMessage(err)));
@@ -403,7 +403,7 @@ function OldTakeovers() {
     setBusy(id);
     setError(null);
     try {
-      await apiClient.adminMarkProblemTakeover(token, id, done);
+      await adminApiClient.adminMarkProblemTakeover(token, id, done);
       load();
     } catch (err) {
       setError(errorMessage(err));
@@ -418,7 +418,7 @@ function OldTakeovers() {
     setBusy(id);
     setError(null);
     try {
-      await apiClient.adminClaimCase(token, `PROBLEM_TAKEOVER:${id}`, take);
+      await adminApiClient.adminClaimCase(token, `PROBLEM_TAKEOVER:${id}`, take);
       load();
     } catch (err) {
       setError(errorMessage(err));

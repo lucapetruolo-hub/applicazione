@@ -13,7 +13,7 @@ import {
   type AdminSuspiciousUsers,
 } from "@professionisti/shared";
 import { Text, YStack, XStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { ADVICE_TONE, AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SuspiciousDismissModal } from "@/components/admin/SuspiciousDismissModal";
@@ -56,7 +56,7 @@ function SuspiciousUsers() {
   function reload() {
     if (!token || checkRunning.current) return;
     const round = checkRound.current;
-    apiClient
+    adminApiClient
       .adminSuspiciousUsers(token)
       .then((next) => {
         if (round === checkRound.current) setData(next);
@@ -77,7 +77,7 @@ function SuspiciousUsers() {
     const round = ++checkRound.current;
     checkRunning.current = true;
     try {
-      const next = await apiClient.adminCheckSuspiciousUsers(token);
+      const next = await adminApiClient.adminCheckSuspiciousUsers(token);
       if (round === checkRound.current) setData(next);
     } catch (err) {
       if (round === checkRound.current) setError(errorMessage(err));
@@ -97,7 +97,7 @@ function SuspiciousUsers() {
 
   function reopen(user: AdminSuspiciousUser) {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminUndismissSuspiciousUser(token, user.id)
       .then(reload)
       .catch((err) => setError(errorMessage(err)));

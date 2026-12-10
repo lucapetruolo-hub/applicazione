@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { AdminCompletedJob } from "@professionisti/api-client";
 import { formatEur } from "@professionisti/shared";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { AdminCard, AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { MediaPreview } from "@/components/MediaPreview";
@@ -72,7 +72,7 @@ export default function AdminLavoriPage() {
 
   useEffect(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminListCompletedJobs(token, filter)
       .then((list) => setLoaded({ filter, rows: list }))
       .catch((err) => setError(errorMessage(err)));

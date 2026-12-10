@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AdminRoleName, AdminSearchResult } from "@professionisti/api-client";
 import { adminCan, adminPersonName, CONTENT_REPORT_TARGET_LABEL, isClosedAccountEmail } from "@professionisti/shared";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { ADMIN_NAV_ITEMS } from "./AdminNav";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 
@@ -52,7 +52,7 @@ export function AdminCommandPalette({
     const query = q.trim();
     if (!open || query.length < 2) return;
     const handle = setTimeout(() => {
-      apiClient
+      adminApiClient
         .adminSearch(token, query)
         .then((found) => setAnswer({ query, results: found }))
         .catch(() => setAnswer({ query, results: null }));

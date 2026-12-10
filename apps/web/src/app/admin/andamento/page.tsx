@@ -35,7 +35,7 @@ import {
   type SignupSourceKey,
 } from "@professionisti/shared";
 import { Text, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { SITE_URL } from "@/lib/siteUrl";
 import { useAuth } from "@/lib/AuthContext";
 import { chooseCountingDisabled, isCountingDisabled } from "@/lib/siteCounts";
@@ -68,7 +68,7 @@ export default function AdminAndamentoPage() {
 
   const load = useCallback(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminSiteStats(token)
       .then((stats) => {
         setData(stats);
@@ -129,7 +129,7 @@ export default function AdminAndamentoPage() {
                 pendingKey={pendingKey}
                 onDone={
                   isSuper && token
-                    ? (item) => changeDone(item.key, () => apiClient.adminMarkSiteAdviceDone(token, { key: item.key, title: item.title }))
+                    ? (item) => changeDone(item.key, () => adminApiClient.adminMarkSiteAdviceDone(token, { key: item.key, title: item.title }))
                     : undefined
                 }
               />
@@ -152,7 +152,7 @@ export default function AdminAndamentoPage() {
                             type="button"
                             className="notif-link site-note-delete"
                             disabled={pendingKey === d.key}
-                            onClick={() => changeDone(d.key, () => apiClient.adminUndoSiteAdviceDone(token, d.key))}
+                            onClick={() => changeDone(d.key, () => adminApiClient.adminUndoSiteAdviceDone(token, d.key))}
                             aria-label={`Riapri: ${d.title}`}
                           >
                             Riapri
@@ -1134,7 +1134,7 @@ function FaqFeedbackCard({ data, token, onChanged }: { data: AdminSiteStats; tok
     setPending(true);
     setError(null);
     try {
-      await apiClient.adminResetContactFaq(token);
+      await adminApiClient.adminResetContactFaq(token);
       onChanged();
     } catch (err) {
       setError(errorMessage(err));
@@ -1298,7 +1298,7 @@ function NotesCard({
     setPending(true);
     setError(null);
     try {
-      await apiClient.adminAddSiteNote(token, { day, text });
+      await adminApiClient.adminAddSiteNote(token, { day, text });
       setText("");
       onChanged();
     } catch (err) {
@@ -1311,7 +1311,7 @@ function NotesCard({
   async function remove(id: string) {
     if (!token) return;
     try {
-      await apiClient.adminDeleteSiteNote(token, id);
+      await adminApiClient.adminDeleteSiteNote(token, id);
       onChanged();
     } catch (err) {
       setError(errorMessage(err));
@@ -1392,7 +1392,7 @@ function PartnerLinksCard({ token, isSuper }: { token: string | null; isSuper: b
 
   const load = useCallback(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminInvitePartners(token)
       .then(setPartners)
       .catch((err) => setError(errorMessage(err)));
@@ -1408,7 +1408,7 @@ function PartnerLinksCard({ token, isSuper }: { token: string | null; isSuper: b
     setPending(true);
     setError(null);
     try {
-      await apiClient.adminCreateInvitePartner(token, { name });
+      await adminApiClient.adminCreateInvitePartner(token, { name });
       setName("");
       load();
     } catch (err) {
@@ -1421,7 +1421,7 @@ function PartnerLinksCard({ token, isSuper }: { token: string | null; isSuper: b
   async function archive(partner: AdminInvitePartner) {
     if (!token || !window.confirm(`Togliere il link di «${partner.name}»? Chi lo apre non verrà più contato; gli iscritti di prima restano.`)) return;
     try {
-      await apiClient.adminArchiveInvitePartner(token, partner.id);
+      await adminApiClient.adminArchiveInvitePartner(token, partner.id);
       load();
     } catch (err) {
       setError(errorMessage(err));
@@ -1431,7 +1431,7 @@ function PartnerLinksCard({ token, isSuper }: { token: string | null; isSuper: b
   async function sheet(partner: AdminInvitePartner) {
     if (!token) return;
     try {
-      downloadBlobFile(`scheda-${partner.name.replace(/[^\w.-]+/g, "-")}.pdf`, await apiClient.adminInvitePartnerSheetPdf(token, partner.id));
+      downloadBlobFile(`scheda-${partner.name.replace(/[^\w.-]+/g, "-")}.pdf`, await adminApiClient.adminInvitePartnerSheetPdf(token, partner.id));
     } catch (err) {
       setError(errorMessage(err));
     }

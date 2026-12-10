@@ -10,7 +10,7 @@ import {
   type AiLearningOverview,
 } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import {
   AdminCard,
@@ -37,7 +37,7 @@ export function AiLearningPanel() {
 
   const load = useCallback(() => {
     if (!token) return;
-    apiClient
+    adminApiClient
       .adminAiLearning(token)
       .then(setData)
       .catch((err) => setError(errorMessage(err)));
@@ -150,7 +150,7 @@ export function AiLearningPanel() {
                       onPress={() =>
                         token &&
                         run(`rule:${r.id}`, async () => {
-                          await apiClient.adminRemoveAiRule(token, r.id);
+                          await adminApiClient.adminRemoveAiRule(token, r.id);
                           return "Regola tolta: dalla prossima proposta l'IA non la usa più.";
                         })
                       }
@@ -217,7 +217,7 @@ export function AiLearningPanel() {
               onPress={() =>
                 token &&
                 run("run", async () => {
-                  const results = await apiClient.adminRunAiBank(token);
+                  const results = await adminApiClient.adminRunAiBank(token);
                   if (results.length === 0)
                     return "Niente da rifare: il banco è vuoto o l'IA non risponde.";
                   return results
@@ -281,7 +281,7 @@ export function AiLearningPanel() {
                             onPress={() =>
                               token &&
                               run(`case:${c.id}`, async () => {
-                                await apiClient.adminRemoveAiBankCase(
+                                await adminApiClient.adminRemoveAiBankCase(
                                   token,
                                   c.id,
                                 );

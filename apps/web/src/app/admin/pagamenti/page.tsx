@@ -15,7 +15,7 @@ import {
 } from "@professionisti/shared";
 import Link from "next/link";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useAdminOverview } from "@/components/admin/AdminOverviewContext";
 import { AdminCard, AdminPageHeader, AdminPill, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
@@ -67,7 +67,7 @@ export default function AdminPagamentiPage() {
   // al primo caricamento li chiedono già i loro effetti.
   function reload(withLists = true) {
     if (!token) return;
-    Promise.all([apiClient.adminListUnpaidBalances(token), apiClient.adminListBankDisputes(token)])
+    Promise.all([adminApiClient.adminListUnpaidBalances(token), adminApiClient.adminListBankDisputes(token)])
       .then(([u, b]) => {
         setBankDisputes(b);
         setUnpaid(u);
@@ -84,7 +84,7 @@ export default function AdminPagamentiPage() {
   useEffect(() => {
     if (!token) return;
     let alive = true;
-    apiClient
+    adminApiClient
       .adminListRefunds(token, refundSearch)
       .then((r) => alive && setRefunds(r))
       .catch((err) => alive && setError(errorMessage(err)));
@@ -95,7 +95,7 @@ export default function AdminPagamentiPage() {
   useEffect(() => {
     if (!token) return;
     let alive = true;
-    apiClient
+    adminApiClient
       .adminListDisputes(token, disputeSearch)
       .then((d) => alive && setDisputes(d))
       .catch((err) => alive && setError(errorMessage(err)));
@@ -223,7 +223,7 @@ function RefundCard({
   const professional = refund.jobPayment.booking.professionalProfile.businessName;
 
   async function decide(decision: "APPROVED" | "REJECTED", note: string | undefined) {
-    await apiClient.adminDecideRefund(token, refund.id, { decision, note });
+    await adminApiClient.adminDecideRefund(token, refund.id, { decision, note });
     setConfirming(null);
     onChanged();
     onAdviceDone();
@@ -322,7 +322,7 @@ function DisputeCard({
     setBusy(true);
     setError(null);
     try {
-      await apiClient.adminResolveDispute(token, dispute.id, { status: choice, resolutionNote: note.trim() || undefined });
+      await adminApiClient.adminResolveDispute(token, dispute.id, { status: choice, resolutionNote: note.trim() || undefined });
       setChoice(null);
       onChanged();
       onAdviceDone();
@@ -411,7 +411,7 @@ function UnpaidCard({ row, token, onChanged, advice }: { row: AdminUnpaidBalance
     }
     setBusy(true);
     try {
-      await apiClient.adminCloseUnpaidBalance(token, row.jobPaymentId, note.trim());
+      await adminApiClient.adminCloseUnpaidBalance(token, row.jobPaymentId, note.trim());
       onChanged();
     } catch (err) {
       setError(errorMessage(err));
@@ -496,7 +496,7 @@ function BankDisputeCard({ row, token, onChanged, advice }: { row: AdminBankDisp
     }
     setBusy(true);
     try {
-      await apiClient.adminSaveBankDisputeEvidence(token, row.jobPaymentId, { ...draft, submit });
+      await adminApiClient.adminSaveBankDisputeEvidence(token, row.jobPaymentId, { ...draft, submit });
       setConfirming(false);
       if (submit) onChanged();
       else setSaved(true);
@@ -603,7 +603,7 @@ function BankDisputeCard({ row, token, onChanged, advice }: { row: AdminBankDisp
               <input aria-label="Giorno del lavoro" className="admin-input" value={draft.serviceDate ?? ""} onChange={set("serviceDate")} />
             </label>
           </XStack>
-          <PdfButton load={() => apiClient.adminBankDisputePdf(token, row.jobPaymentId)} fileName="riepilogo-lavoro.pdf" label="Guarda il riepilogo PDF" variant="secondary" />
+          <PdfButton load={() => adminApiClient.adminBankDisputePdf(token, row.jobPaymentId)} fileName="riepilogo-lavoro.pdf" label="Guarda il riepilogo PDF" variant="secondary" />
           {error ? <Text color={brand.urgenza}>{error}</Text> : null}
           {saved ? <Text color={brand.grafite70}>Salvate, non ancora mandate alla banca.</Text> : null}
           {confirming ? (
@@ -654,7 +654,7 @@ function BankDisputeArchive({ token, reloadKey }: { token: string; reloadKey: un
   const search = useDebounced(query);
   useEffect(() => {
     let alive = true;
-    apiClient
+    adminApiClient
       .adminBankDisputesArchive(token, search)
       .then((list) => {
         if (!alive) return;
@@ -795,9 +795,9 @@ function BankDisputeArchiveCard({ row, token }: { row: AdminBankDisputeArchiveRo
           ) : null}
           <XStack gap="2" flexWrap="wrap">
             {row.hasSentPdf ? (
-              <PdfButton load={() => apiClient.adminBankDisputeSentPdf(token, row.jobPaymentId)} fileName="prove-mandate.pdf" label="PDF mandato alla banca" variant="secondary" />
+              <PdfButton load={() => adminApiClient.adminBankDisputeSentPdf(token, row.jobPaymentId)} fileName="prove-mandate.pdf" label="PDF mandato alla banca" variant="secondary" />
             ) : null}
-            <PdfButton load={() => apiClient.adminBankDisputePdf(token, row.jobPaymentId)} fileName="riepilogo-lavoro.pdf" label="Riepilogo del lavoro di oggi" variant="secondary" />
+            <PdfButton load={() => adminApiClient.adminBankDisputePdf(token, row.jobPaymentId)} fileName="riepilogo-lavoro.pdf" label="Riepilogo del lavoro di oggi" variant="secondary" />
             <Button variant="secondary" size="3" onPress={() => setOpen(false)}>
               Chiudi
             </Button>

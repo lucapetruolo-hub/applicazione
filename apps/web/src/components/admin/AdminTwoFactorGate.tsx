@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AdminTwoFactorSetup } from "@professionisti/api-client";
 import { Button, H1, Icon, Paragraph, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { apiClient } from "@/lib/apiClient";
+import { adminApiClient } from "@/lib/adminApiClient";
 import { errorMessage } from "./adminUi";
 
 /**
@@ -62,7 +62,7 @@ function SetupStep({ token, onVerified }: { token: string; onVerified: (token: s
 
   useEffect(() => {
     let cancelled = false;
-    apiClient
+    adminApiClient
       .adminTwoFactorSetup(token)
       .then((value) => {
         if (cancelled) return;
@@ -138,7 +138,7 @@ function SetupStep({ token, onVerified }: { token: string; onVerified: (token: s
         <CodeBoxes
           disabled={!setup}
           submit={async (code) => {
-            await onVerified((await apiClient.adminTwoFactorEnable(token, code)).token);
+            await onVerified((await adminApiClient.adminTwoFactorEnable(token, code)).token);
           }}
         />
       </YStack>
@@ -181,7 +181,7 @@ function VerifyStep({
       <Heading title="Inserisci il codice" text="Apri l'app per i codici sul telefono e scrivi il codice di 6 cifre dell'area admin." />
       <CodeBoxes
         submit={async (code) => {
-          await onVerified((await apiClient.adminTwoFactorVerify(token, code)).token);
+          await onVerified((await adminApiClient.adminTwoFactorVerify(token, code)).token);
         }}
       />
       <YStack gap="2" alignItems="center">
@@ -206,7 +206,7 @@ function LostPhoneStep({ token, email, onReset, onBack }: { token: string; email
     setSending(true);
     setError(null);
     try {
-      setSentTo((await apiClient.adminTwoFactorSendResetCode(token)).email ?? email ?? "la tua email");
+      setSentTo((await adminApiClient.adminTwoFactorSendResetCode(token)).email ?? email ?? "la tua email");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -228,7 +228,7 @@ function LostPhoneStep({ token, email, onReset, onBack }: { token: string; email
         <CodeBoxes
           label="Codice di 6 cifre ricevuto per email"
           submit={async (code) => {
-            await onReset((await apiClient.adminTwoFactorConfirmResetCode(token, code)).token);
+            await onReset((await adminApiClient.adminTwoFactorConfirmResetCode(token, code)).token);
           }}
         />
       ) : (
