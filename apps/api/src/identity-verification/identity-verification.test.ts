@@ -61,6 +61,19 @@ describe("Didit", () => {
     expect(diditDecision({ status: "Declined", warnings: [{ risk: "DOCUMENT_BACK_SIDE_NOT_AVAILABLE", log_type: "information" }] }).warnings).toEqual([]);
   });
 
+  it("controllo a mano: usa il suo flusso, e senza flusso configurato non parte", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ session_id: "s1", url: "https://verify.didit.me/s1" }), { status: 201 }));
+    const withManual = new DiditIdentityProvider("key", "workflow", secret, false, "workflow-a-mano");
+    expect(withManual.manualAvailable).toBe(true);
+    await withManual.createSession({ reference: "pp-1", callbackUrl: "https://x/ritorno", manualReview: true });
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).workflow_id).toBe("workflow-a-mano");
+    await withManual.createSession({ reference: "pp-1", callbackUrl: "https://x/ritorno" });
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body)).workflow_id).toBe("workflow");
+    expect(provider.manualAvailable).toBe(false);
+    await expect(provider.createSession({ reference: "pp-1", callbackUrl: "https://x/ritorno", manualReview: true })).rejects.toThrow("non configurato");
+    fetchMock.mockRestore();
+  });
+
   it("manda a Didit nome e data attesi, così confronta anche lui", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ session_id: "s1", url: "https://verify.didit.me/s1" }), { status: 201 }));
     await provider.createSession({ reference: "pp-1", callbackUrl: "https://x/ritorno", expected: { firstName: "Mario", lastName: "Rossi", dateOfBirth: "1980-01-01" } });
@@ -137,6 +150,7 @@ describe("esito applicato", () => {
         }),
       },
       identityVerification: { update: vi.fn(async ({ data }) => ({ ...row, ...data })) },
+      user: { findMany: vi.fn().mockResolvedValue([{ id: "admin-1" }]) },
     };
     const verification = { markVerifiedByProvider: vi.fn() };
     const notifications = { notify: vi.fn() };
@@ -178,6 +192,29 @@ describe("esito applicato", () => {
     expect(notifications.notify).toHaveBeenCalledWith("u-1", "IDENTITY_VERIFICATION_DECLINED", expect.anything());
     const inReview = await service.apply(row as never, { providerStatus: "In Review", outcome: "REVIEW", person: null, warnings: [], reason: null });
     expect(inReview.status).toBe("DECLINED");
+  });
+
+  it("controllo a mano: \"In Review\" resta in attesa di una persona e avvisa gli admin (docs/changelog/2026-12-10-verifica-a-mano.md)", async () => {
+    const { service, row, notifications } = build();
+    const manual = { ...row, manualReview: true };
+    const inReview = await service.apply(manual as never, { providerStatus: "In Review", outcome: "REVIEW", person: null, warnings: [], reason: null });
+    expect(inReview.status).toBe("NEEDS_REVIEW");
+    expect(notifications.notify).toHaveBeenCalledWith("admin-1", "ADMIN_IDENTITY_MANUAL_REVIEW", expect.objectContaining({}));
+    expect(notifications.notify).not.toHaveBeenCalledWith("u-1", "IDENTITY_VERIFICATION_DECLINED", expect.anything());
+  });
+
+  it("controllo a mano approvato: badge solo se il documento coincide con i dati fiscali", async () => {
+    const { service, row, verification } = build();
+    const manual = { ...row, manualReview: true, status: "NEEDS_REVIEW" };
+    const approved = await service.apply(manual as never, {
+      providerStatus: "Approved",
+      outcome: "APPROVED",
+      person: { firstName: "Mario", lastName: "Rossi", dateOfBirth: "1980-01-01", personalNumber: null },
+      warnings: [],
+      reason: null,
+    });
+    expect(approved.status).toBe("APPROVED");
+    expect(verification.markVerifiedByProvider).toHaveBeenCalledWith("pp-1", "didit");
   });
 
   it("il motivo preciso del fornitore arriva al professionista (§272)", async () => {
@@ -227,10 +264,19 @@ describe("servizio di verifica che non risponde (§256)", () => {
     };
     const notifications = { notify: vi.fn() };
     const service = new IdentityVerificationService(prisma as never, { record: vi.fn() } as never, notifications as never, {} as never);
-    const provider = { name: "didit", sandbox: false, createSession: vi.fn(createSession), getDecision: vi.fn(), verifyWebhook: vi.fn(), consoleUrl: () => null };
+    const provider = { name: "didit", sandbox: false, manualAvailable: false, createSession: vi.fn(createSession), getDecision: vi.fn(), verifyWebhook: vi.fn(), consoleUrl: () => null };
     (service as unknown as { provider: unknown }).provider = provider;
     return { service, rows, provider, notifications };
   }
+
+  it("controllo a mano: niente consenso biometrico salvato, e senza flusso configurato non si può chiedere", async () => {
+    const { service, rows, provider } = build(async () => ({ sessionId: "sess-m", url: "https://didit/sess-m" }));
+    await expect(service.start("u-1", true)).rejects.toThrow("non è ancora attivo");
+    (provider as unknown as { manualAvailable: boolean }).manualAvailable = true;
+    await expect(service.start("u-1", true)).resolves.toEqual({ url: "https://didit/sess-m", standby: false });
+    expect(rows[0]).toMatchObject({ manualReview: true, biometricConsentAt: null, biometricConsentVersion: null });
+    expect(provider.createSession).toHaveBeenCalledWith(expect.objectContaining({ manualReview: true }));
+  });
 
   it("non dà errore: la verifica resta in attesa e si riprende appena il servizio torna, con un avviso", async () => {
     let up = false;

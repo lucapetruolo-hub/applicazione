@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import type { Request } from "express";
-import { startIdentityVerificationSchema } from "@professionisti/shared";
+import { startIdentityVerificationSchema, type StartIdentityVerificationInput } from "@professionisti/shared";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { JwtAuthGuard, type AuthenticatedRequest } from "../auth/jwt-auth.guard";
 import { AdminGuard, RequireAdminScope } from "../admin/admin.guard";
@@ -19,11 +19,14 @@ export class IdentityVerificationController {
     return this.identityVerificationService.myStatus(req.user.userId);
   }
 
-  /** Il consenso al confronto del selfie è obbligatorio: senza, la richiesta non passa. */
+  /**
+   * Con il selfie il consenso al confronto del volto è obbligatorio; in
+   * alternativa il controllo a mano (docs/changelog/2026-12-10-verifica-a-mano.md).
+   */
   @UseGuards(JwtAuthGuard)
   @Post("identity")
-  start(@Req() req: AuthenticatedRequest, @Body(new ZodValidationPipe(startIdentityVerificationSchema)) _body: unknown) {
-    return this.identityVerificationService.start(req.user.userId);
+  start(@Req() req: AuthenticatedRequest, @Body(new ZodValidationPipe(startIdentityVerificationSchema)) body: StartIdentityVerificationInput) {
+    return this.identityVerificationService.start(req.user.userId, body.manualReview === true);
   }
 
   /** Azienda: link per il legale rappresentante, che fa la verifica dal suo telefono (collaudo E-03, M-07). */
@@ -51,8 +54,8 @@ export class RepresentativeVerificationController {
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post(":token/start")
-  start(@Param("token") token: string, @Body(new ZodValidationPipe(startIdentityVerificationSchema)) _body: unknown) {
-    return this.identityVerificationService.representativeStart(token);
+  start(@Param("token") token: string, @Body(new ZodValidationPipe(startIdentityVerificationSchema)) body: StartIdentityVerificationInput) {
+    return this.identityVerificationService.representativeStart(token, body.manualReview === true);
   }
 }
 

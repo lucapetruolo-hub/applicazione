@@ -186,6 +186,8 @@ export const NOTIFICATION_TOPIC_INFO: Record<NotificationTopic, NotificationTopi
       "ADMIN_CLAIMED_CASES_DUE",
       // Account sospetti nuovi con qualcosa da fare, dal controllo delle 7 (docs/changelog/2026-10-30-admin-persone.md).
       "ADMIN_SUSPICIOUS_ACCOUNTS",
+      // Verifica dell'identità a mano da guardare nella console di Didit (docs/changelog/2026-12-10-verifica-a-mano.md).
+      "ADMIN_IDENTITY_MANUAL_REVIEW",
       // Spesa dell'IA del mese all'80% del tetto o al tetto (docs/changelog/2026-11-30-costi-ia-admin.md).
       "ADMIN_AI_BUDGET",
       // Una recensione è finita in controllo, o ci resta da 7 giorni (docs/changelog/2026-11-20-recensioni-in-controllo-avvisi.md).
@@ -613,6 +615,8 @@ export const NOTIFICATION_ITEMS: NotificationItem[] = [
       "ADMIN_WEEKLY_ADVICE",
       "ADMIN_CLAIMED_CASES_DUE",
       "ADMIN_SUSPICIOUS_ACCOUNTS",
+      // Verifica dell'identità a mano da guardare nella console di Didit (docs/changelog/2026-12-10-verifica-a-mano.md).
+      "ADMIN_IDENTITY_MANUAL_REVIEW",
       "ADMIN_AI_BUDGET",
       "ADMIN_REVIEW_HELD",
       "ADMIN_JOB_NOT_CLOSED",

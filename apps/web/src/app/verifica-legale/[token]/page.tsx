@@ -3,13 +3,14 @@
 import { Suspense, use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { representativeConsentText, type RepresentativeVerificationView } from "@professionisti/shared";
+import { MANUAL_REVIEW_TIME, representativeConsentText, type RepresentativeVerificationView } from "@professionisti/shared";
 import { Button, Text, YStack, brand } from "@professionisti/ui";
 import { AuthCard, AuthPageBackground } from "@/components/AuthPageBackground";
 import { AuthIconBadge } from "@/components/AuthStepHeader";
 import { apiClient } from "@/lib/apiClient";
 import { startExternalRedirectProgress, stopProgress } from "@/lib/navigationProgress";
 import { PageLoading } from "@/components/PageLoading";
+import { ManualReviewChoice } from "@/components/verification/ManualReviewChoice";
 
 /** Di ritorno dalla verifica la pagina aspetta l'esito, per al massimo 3 minuti. */
 const POLL_MS = 4000;
@@ -62,8 +63,8 @@ function VerificaLegale({ token }: { token: string }) {
     return () => clearTimeout(timer);
   }, [waiting, state, load]);
 
-  async function start() {
-    if (!consent && !state?.identity.standby) {
+  async function start(manualReview = false) {
+    if (!manualReview && !consent && !state?.identity.standby) {
       setConsentAttempt((n) => n + 1);
       return;
     }
@@ -71,7 +72,7 @@ function VerificaLegale({ token }: { token: string }) {
     setError(null);
     startExternalRedirectProgress();
     try {
-      const { url } = await apiClient.startRepresentativeVerification(token);
+      const { url } = await apiClient.startRepresentativeVerification(token, manualReview);
       if (url) {
         window.location.href = url;
         return;
@@ -141,6 +142,14 @@ function VerificaLegale({ token }: { token: string }) {
         </Button>
       </>
     );
+  } else if (state && status === "NEEDS_REVIEW") {
+    content = (
+      <>
+        <AuthIconBadge icon="clock" />
+        {title("Stiamo controllando a mano")}
+        {paragraph(`Una persona del nostro team sta guardando il tuo documento e la tua foto, ${MANUAL_REVIEW_TIME}. Puoi chiudere la pagina: l'esito lo riceve l'azienda.`)}
+      </>
+    );
   } else if (waiting) {
     content = (
       <>
@@ -205,8 +214,11 @@ function VerificaLegale({ token }: { token: string }) {
           </Text>
         ) : null}
         {state.identity.blockedReason && !error ? paragraph(state.identity.blockedReason) : null}
+        {state.identity.manualAvailable ? (
+          <ManualReviewChoice starting={starting} disabled={!state.identity.canStart && !retry} onStart={() => void start(true)} />
+        ) : null}
         <Text fontSize={13} color={brand.grafite70} textAlign="center">
-          La verifica la fa Didit, il nostro fornitore. Foto e selfie restano a Didit: noi teniamo solo l&apos;esito.
+          La verifica la fa Didit, il nostro fornitore, anche quella a mano. Foto e selfie restano a Didit: noi teniamo solo l&apos;esito.
         </Text>
       </>
     );

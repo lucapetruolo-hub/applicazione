@@ -18,6 +18,9 @@ export const BIOMETRIC_CONSENT_VERSION = "2026-10-20";
  * dell'utente (docs/CHANGELOG.md §272): chi fa la verifica (Didit) e cosa
  * conserviamo (solo l'esito) sono scritti sotto il pulsante e nell'informativa.
  */
+/** Tempo del controllo a mano, detto prima di sceglierlo e mentre si aspetta (richiesta di Luca del 10/12/2026). */
+export const MANUAL_REVIEW_TIME = "di solito entro 2 giorni lavorativi";
+
 export function biometricConsentText(): string {
   return "Acconsento al confronto del mio volto con la foto del documento, solo per verificare la mia identità.";
 }
@@ -65,6 +68,10 @@ export type MyVerificationStatus = {
     blockedReason: string | null;
     /** Badge tolto perché il documento è scaduto: si rifà la verifica, intanto si lavora (§338). */
     renewal: boolean;
+    /** Si può chiedere il controllo a mano, senza riconoscimento del volto (docs/changelog/2026-12-10-verifica-a-mano.md). */
+    manualAvailable: boolean;
+    /** L'ultima verifica è un controllo a mano (NEEDS_REVIEW = una persona la sta guardando). */
+    manualReview: boolean;
   };
   /** Badge "Verificato". */
   verified: boolean;
@@ -79,7 +86,7 @@ export type RepresentativeVerificationView = {
   businessName: string;
   representativeName: string;
   verified: boolean;
-  identity: Pick<MyVerificationStatus["identity"], "available" | "status" | "reason" | "standby" | "canStart" | "blockedReason">;
+  identity: Pick<MyVerificationStatus["identity"], "available" | "status" | "reason" | "standby" | "canStart" | "blockedReason" | "manualAvailable" | "manualReview">;
 };
 
 /**

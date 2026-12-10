@@ -3,13 +3,14 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { biometricConsentText, identityReasonNeedsFiscalFix, representativeConsentText, type MyVerificationStatus } from "@professionisti/shared";
+import { MANUAL_REVIEW_TIME, biometricConsentText, identityReasonNeedsFiscalFix, representativeConsentText, type MyVerificationStatus } from "@professionisti/shared";
 import { Button, Icon, Section, Surface, Text, XStack, YStack, brand, type IconName } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { JourneyProgress, PAYMENTS_ANCHOR, setupJourney, useJourneySubscription } from "@/components/verification/SetupJourney";
 import { startExternalRedirectProgress, stopProgress } from "@/lib/navigationProgress";
 import { PageLoading } from "@/components/PageLoading";
+import { ManualReviewChoice } from "@/components/verification/ManualReviewChoice";
 import { WaitBarSignal } from "@/components/WaitBar";
 
 /** Mentre si aspetta l'esito la pagina si aggiorna da sola, per al massimo 3 minuti. */
@@ -83,13 +84,13 @@ function VerificaIdentitaContent() {
     return () => clearTimeout(timer);
   }, [waiting, status, load]);
 
-  async function start() {
-    if (!token || (!consent && !standby)) return;
+  async function start(manualReview = false) {
+    if (!token || (!consent && !standby && !manualReview)) return;
     setStarting(true);
     setStartError(null);
     startExternalRedirectProgress();
     try {
-      const { url } = await apiClient.startIdentityVerification(token);
+      const { url } = await apiClient.startIdentityVerification(token, manualReview);
       if (url) {
         window.location.href = url;
         return;
@@ -148,7 +149,8 @@ function VerificaIdentitaContent() {
           onConsent={setConsent}
           starting={starting}
           startError={startError}
-          onStart={start}
+          onStart={() => start(false)}
+          onStartManual={() => start(true)}
           stripeVerified={stripeVerified}
         />
       </YStack>
@@ -194,6 +196,7 @@ function ActionPanel({
   starting,
   startError,
   onStart,
+  onStartManual,
   stripeVerified,
 }: {
   token: string | null;
@@ -206,6 +209,7 @@ function ActionPanel({
   starting: boolean;
   startError: string | null;
   onStart: () => void;
+  onStartManual: () => void;
 }) {
   const identity = status.identity;
   // "Inizia la verifica" resta premibile: senza consenso la casella si
@@ -292,9 +296,21 @@ function ActionPanel({
     );
   }
 
+  // Controllo a mano in corso (docs/changelog/2026-12-10-verifica-a-mano.md): ci vuole più tempo, niente rotella.
+  if (identity.status === "NEEDS_REVIEW") {
+    return (
+      <Panel icon="clock" title="Stiamo controllando a mano">
+        <Text color={brand.grafite70}>
+          Una persona del nostro team sta guardando il tuo documento e la tua foto, {MANUAL_REVIEW_TIME}. Non devi fare nulla: ti avvisiamo noi con una
+          notifica e un&apos;email appena è fatto.
+        </Text>
+      </Panel>
+    );
+  }
+
   if (waiting) {
     return (
-      <Panel icon="scan-face" title="Stiamo controllando documento e selfie">
+      <Panel icon="scan-face" title={identity.manualReview ? "Stiamo ricevendo il tuo documento" : "Stiamo controllando documento e selfie"}>
         <XStack gap="3" alignItems="center">
           <span className="verifica-spinner" aria-hidden />
           <Text color={brand.grafite70} flex={1}>
@@ -415,12 +431,13 @@ function ActionPanel({
           </Text>
         ) : null}
       </YStack>
+      {identity.manualAvailable ? <ManualReviewChoice starting={starting} disabled={!identity.canStart} onStart={onStartManual} /> : null}
       </>
       ) : null}
       <XStack gap="2" alignItems="center">
         <Icon name="lock" size={14} color={brand.grafite70} />
         <Text fontSize={13} color={brand.grafite70} flex={1}>
-          La verifica la fa Didit, il nostro fornitore. Foto e selfie restano a Didit: noi teniamo solo l&apos;esito.
+          La verifica la fa Didit, il nostro fornitore, anche quella a mano. Foto e selfie restano a Didit: noi teniamo solo l&apos;esito.
         </Text>
       </XStack>
     </Panel>
