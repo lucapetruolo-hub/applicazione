@@ -245,6 +245,9 @@ jobs:
         run: |
           git fetch --depth=1 origin "$BASE_REF"
           git checkout FETCH_HEAD -- apps/api/src apps/api/scripts/pacchetto-commercialista.ts packages/shared/src
+          # I file nuovi della PR non esistono nel ramo di destinazione: via, altrimenti la sua build li compila
+          # con i vecchi file accanto (tornano col checkout di HEAD qui sotto).
+          git diff --name-only --diff-filter=A FETCH_HEAD HEAD -- apps/api/src packages/shared/src | xargs -r rm -f
           pnpm --filter @professionisti/shared build
           cd apps/api && npx tsx scripts/pacchetto-commercialista.ts /tmp/pdf-prima
           cd ../.. && git checkout HEAD -- apps/api/src apps/api/scripts/pacchetto-commercialista.ts packages/shared/src

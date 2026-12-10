@@ -310,6 +310,7 @@ const owned = {
   "POST /bookings/:id/issue/appeal": booking({ body: () => ({ text: "Non sono d'accordo con la decisione presa." }) }),
   "PATCH /bookings/:id/issue/chat-outcome": booking({ body: () => ({ outcome: "RESOLVED" }) }),
   "PATCH /bookings/:id/issue/info": booking({ body: () => ({ response: "Ecco le informazioni richieste." }) }),
+  "PATCH /bookings/:id/issue/client-info": booking({ body: () => ({ response: "Ecco la foto che mi avete chiesto." }) }),
   "POST /bookings/:id/issue/accept-refund": booking(),
   "POST /bookings/:id/issue/redispatch": booking(),
   "POST /bookings/:id/issue/refund-offer": booking({ body: () => ({ amountEurCents: 1000 }) }),

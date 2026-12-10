@@ -3549,6 +3549,21 @@ model JobIssue {
   infoRequestedAt             DateTime?
   infoResponse                String?
   infoRespondedAt             DateTime?
+  // Informazioni chieste dal nostro team al cliente: 72 ore per rispondere,
+  // poi si decide con quello che c'è (docs/changelog/2026-12-02-tempi-segnalazioni.md).
+  clientInfoRequestText       String?
+  clientInfoRequestedAt       DateTime?
+  clientInfoResponse          String?
+  clientInfoRespondedAt       DateTime?
+  clientInfoPhotoUrls         String[]       @default([])
+  // Ultimo promemoria di scadenza mandato al professionista (24 o 4 ore
+  // prima), es. "CHAT-24": lo stesso parte una volta sola.
+  proReminderKey              String?
+  // Avviso agli admin 12 ore prima della scadenza di decisione o ricorso
+  // (es. "DECIDE-<ms>") e promemoria al cliente dopo 3 e 7 giorni ("D3", "D7"):
+  // docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md.
+  adminReminderKey            String?
+  clientReminderKey           String?
   // Decisione automatica a favore del cliente se il professionista non
   // risponde in tempo: NO_EVIDENCE o NO_INFO (null = decisa da un admin).
   autoDecision                String?

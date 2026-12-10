@@ -107,7 +107,7 @@ function ProblemiContent() {
     <YStack>
       <AdminPageHeader
         title="Problemi segnalati"
-        description="Mancate presentazioni e lavori non andati bene non risolti in chat. Il professionista ha 72 ore per rispondere. Poi la segnalazione è accolta da sola; con le prove complete decidi entro 2 giorni."
+        description="Mancate presentazioni e lavori non andati bene non risolti in chat. Il professionista ha 72 ore per rispondere. Poi la segnalazione è accolta da sola; con le prove complete decidi entro 2 giorni lavorativi."
       />
       <AdminTabs
         tabs={[
@@ -208,6 +208,13 @@ function ProblemiContent() {
                 <Block title="Versione del cliente">
                   <Text color={brand.grafite}>“{row.issue.description}”</Text>
                   <Photos urls={row.issue.photoUrls} />
+                  {row.issue.clientInfoRequestText ? (
+                    <Text fontSize={13} color={brand.grafite}>
+                      Informazioni chieste: “{row.issue.clientInfoRequestText}”
+                      {row.issue.clientInfoResponse ? ` · Risposta: “${row.issue.clientInfoResponse}”` : " · nessuna risposta ancora"}
+                    </Text>
+                  ) : null}
+                  {row.issue.clientInfoPhotoUrls.length > 0 ? <Photos urls={row.issue.clientInfoPhotoUrls} /> : null}
                 </Block>
                 <Block title="Versione del professionista">
                   {row.issue.professionalResponse ? (

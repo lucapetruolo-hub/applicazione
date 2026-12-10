@@ -133,11 +133,14 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     notify: false,
   },
   {
-    // Pulsante di recesso, art. 54-bis del Codice del consumo (docs/changelog/2026-12-02-recesso-54-bis.md).
+    // Pulsante di recesso, art. 54-bis del Codice del consumo (docs/changelog/2026-12-02-recesso-54-bis.md),
+    // e tempi delle segnalazioni (docs/changelog/2026-12-02-tempi-segnalazioni.md).
     version: "2026-12-02",
     publishedAt: "2026-12-02",
     effectiveAt: "2026-12-02",
     summary: [
+      "Sulle segnalazioni decidiamo entro 2 giorni lavorativi, e una scadenza che cade tra le 21 e le 8 si sposta alle 9 del mattino.",
+      "Il nostro team può chiedere informazioni anche al cliente: se non risponde entro 72 ore, decide con quello che ha.",
       "Il recesso dall'abbonamento di chi lavora senza partita IVA si fa con \"Recedi dal contratto qui\" nella pagina Abbonamento: vale subito, l'abbonamento si chiude e il rimborso arriva entro 14 giorni.",
     ],
     // Prima del lancio: nessun avviso agli account di prova.
@@ -149,6 +152,20 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     publishedAt: "2026-12-03",
     effectiveAt: "2026-12-03",
     summary: ["Non c'è più un limite agli importi che un professionista nuovo può chiedere online: né i 2.000 € per lavoro né i 3.000 € non ancora sbloccati."],
+    // Prima del lancio: nessun avviso agli account di prova.
+    notify: false,
+  },
+  {
+    // Migliorie sui tempi delle segnalazioni (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+    version: "2026-12-10",
+    publishedAt: "2026-12-10",
+    effectiveAt: "2026-12-10",
+    summary: [
+      "Il ricorso del professionista si decide entro 5 giorni lavorativi, e le nostre scadenze non cadono mai in un giorno festivo.",
+      "Finché una segnalazione è aperta il professionista non può annullare il lavoro, e il saldo online si addebita 24 ore dopo la sua chiusura.",
+      "Con una contestazione in banca aperta sul pagamento decide la banca: la piattaforma non manda rimborsi finché non ha deciso.",
+      "Se il cliente chiude l'account mentre la chat della segnalazione è aperta, per i lavori pagati online la segnalazione passa al nostro team.",
+    ],
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,
   },
