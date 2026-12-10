@@ -401,6 +401,7 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
   if ((type === "JOB_EXTRA_PROPOSED" || type === "JOB_EXTRA_ANSWERED") && text(data.name) && typeof data.priceEurCents === "number") {
     const item = `"${text(data.name)}" per ${formatEur(data.priceEurCents)}`;
+    if (type === "JOB_EXTRA_PROPOSED" && data.reminder === true) return { icon: "⏰", message: `Promemoria: ${who ?? "il professionista"} aspetta da ieri la tua risposta su ${item}${jobSuffix}.` };
     if (type === "JOB_EXTRA_PROPOSED") return { icon: "➕", message: `${who ?? "Il professionista"} vuole aggiungere ${item}${jobSuffix}. Accetta o rifiuta dalla richiesta.` };
     return data.accepted === true
       ? { icon: "➕", message: `${who ?? "Il cliente"} ha accettato ${item}${jobSuffix}: la trovi già scritta quando segni il lavoro come terminato.` }

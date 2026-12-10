@@ -108,6 +108,17 @@ describe("clientToDos", () => {
     assert.match(list[0]!.text, /sabato 5 dicembre, 08:00–10:00/);
   });
 
+  it("voce in più da accettare (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro-migliorie.md)", () => {
+    const one = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { extraItems: [{ status: "PROPOSED", name: "Rubinetto", priceEurCents: 4500 }, { status: "ACCEPTED", name: "Sifone", priceEurCents: 3000 }] })]]), now: NOW });
+    assert.equal(one[0]?.kind, "EXTRA_ITEM");
+    assert.match(one[0]!.text, /"Rubinetto" per 45,00 €/);
+    const two = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { extraItems: [{ status: "PROPOSED", name: "A", priceEurCents: 1000 }, { status: "PROPOSED", name: "B", priceEurCents: 2000 }] })]]), now: NOW });
+    assert.equal(two[0]?.tag, "2 voci in più");
+    assert.match(two[0]!.text, /30,00 € in tutto/);
+    const closed = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { status: "COMPLETED", hasReview: true, extraItems: [{ status: "PROPOSED", name: "A", priceEurCents: 1000 }] })]]), now: NOW });
+    assert.equal(closed.some((t) => t.kind === "EXTRA_ITEM"), false);
+  });
+
   it("messaggio senza risposta quando non c'è altro da fare", () => {
     const chats = [{ guidedRequestId: "r1", professionalProfileId: "p1", businessName: "Mario Rossi", messageCount: 1 }];
     const [todo] = clientToDos({ requests: [request("r1")], jobs: new Map(), chats, now: NOW });

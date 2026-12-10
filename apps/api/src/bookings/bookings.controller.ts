@@ -248,7 +248,7 @@ export class BookingsController {
   /** "Aggiungi al lavoro": il professionista propone una voce con il prezzo (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md). */
   @UseGuards(JwtAuthGuard)
   @Post(":id/extra-items")
-  proposeExtraItem(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(bookingExtraItemSchema)) body: BookingExtraItemInput) {
+  proposeExtraItem(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(bookingExtraItemSchema), OwnMediaUrlsPipe) body: BookingExtraItemInput) {
     return this.bookingsService.proposeExtraItem(req.user.userId, id, body);
   }
 

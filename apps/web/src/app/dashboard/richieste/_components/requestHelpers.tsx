@@ -280,7 +280,8 @@ export function hasRoomAt(slots: readonly ProfessionalAvailableSlot[], chosen: {
  * cliente accetta. Un lavoro su più giorni ha sempre l'avviso: "In quegli
  * orari sei da Rossi (giorno 3 di 5)" (docs/changelog/2026-12-10-lavori-piu-giorni-agenda-occupata.md).
  */
-export function BusyTimeNotice({ bookings, roomLeft = false }: { bookings: readonly BusyMatch[]; roomLeft?: boolean }) {
+export function BusyTimeNotice({ bookings, roomLeft = false, accepting = false }: { bookings: readonly BusyMatch[]; roomLeft?: boolean; /** Data chiesta dal cliente: "proponi un'altra data o accettala lo stesso". */ accepting?: boolean }) {
+  const advice = accepting ? "Proponi un'altra data o accettala lo stesso." : "Scegli un altro orario o mandalo lo stesso.";
   const multi = bookings.filter((m) => m.day);
   const single = bookings.filter((m) => !m.day).map((m) => m.booking);
   if (multi.length === 0 && single.length === 0) return null;
@@ -300,7 +301,7 @@ export function BusyTimeNotice({ bookings, roomLeft = false }: { bookings: reado
         <XStack gap="2" alignItems="flex-start" role="status" data-testid="busy-multi-day">
           <Icon name="clock" size={16} color={brand.ottoneScuro} />
           <Text fontSize={14} fontWeight="600" color={brand.ottoneScuro} flex={1}>
-            In quegli orari sei da {multiText}. Scegli un altro orario o mandalo lo stesso.
+            In quegli orari sei da {multiText}. {advice}
           </Text>
         </XStack>
       ) : null}
@@ -313,7 +314,7 @@ export function BusyTimeNotice({ bookings, roomLeft = false }: { bookings: reado
             </Text>
           ) : (
             <Text fontSize={14} fontWeight="600" color={brand.ottoneScuro} flex={1}>
-              Ti sovrapponi a {times}. Scegli un altro orario o mandalo lo stesso.
+              Ti sovrapponi a {times}. {advice}
             </Text>
           )}
         </XStack>

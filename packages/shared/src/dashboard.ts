@@ -308,6 +308,8 @@ export type BookingExtraItem = {
   id: string;
   name: string;
   priceEurCents: number;
+  /** Foto facoltative della voce (es. il pezzo rotto). */
+  photoUrls: string[];
   status: "PROPOSED" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
   proposedAt: string;
   answeredAt: string | null;

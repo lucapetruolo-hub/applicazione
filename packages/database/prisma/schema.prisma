@@ -1771,6 +1771,11 @@ model BookingExtraItem {
   status        BookingExtraItemStatus @default(PROPOSED)
   proposedAt    DateTime               @default(now())
   answeredAt    DateTime?
+  // Fino a 3 foto facoltative (es. il pezzo rotto), dal nostro Cloudinary.
+  photoUrls     String[]               @default([])
+  // Promemoria al cliente dopo 24 ore senza risposta, uno solo
+  // (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro-migliorie.md).
+  reminderAt    DateTime?
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 

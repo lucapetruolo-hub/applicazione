@@ -2820,15 +2820,19 @@ const BUILDERS: Record<string, Builder> = {
   JOB_EXTRA_PROPOSED: (payload, ctx) => ({
     kind: "notification",
     tone: "urgent",
-    subject: `Il professionista vuole aggiungere una voce al lavoro`,
+    subject: payload.reminder === true ? "Promemoria: una voce in più aspetta la tua risposta" : `Il professionista vuole aggiungere una voce al lavoro`,
     greeting: ctx.name,
-    title: "Una voce in più da guardare",
+    title: payload.reminder === true ? "Aspetta la tua risposta" : "Una voce in più da guardare",
     paragraphs: [
-      `**${pro(ctx)}** propone di aggiungere **${str(payload.name) ?? "una voce"}** per **${formatEur(payload.priceEurCents)}** a **${job(ctx)}**.`,
+      payload.reminder === true
+        ? typeof payload.count === "number" && payload.count > 1
+          ? `Da ieri **${pro(ctx)}** aspetta la tua risposta su **${payload.count} voci** da aggiungere a **${job(ctx)}**, tra cui **${str(payload.name) ?? "una voce"}** per **${formatEur(payload.priceEurCents)}**.`
+          : `Da ieri **${pro(ctx)}** aspetta la tua risposta: vuole aggiungere **${str(payload.name) ?? "una voce"}** per **${formatEur(payload.priceEurCents)}** a **${job(ctx)}**.`
+        : `**${pro(ctx)}** propone di aggiungere **${str(payload.name) ?? "una voce"}** per **${formatEur(payload.priceEurCents)}** a **${job(ctx)}**.`,
       "Apri la richiesta e premi **Accetta** o **No, grazie**: se accetti, la voce entra nella cifra finale del lavoro. Se hai dubbi, scrivigli prima in chat.",
     ],
     details: [{ label: str(payload.name) ?? "Voce", value: formatEur(payload.priceEurCents) }],
-    cta: { label: "Rispondi", url: clientJobUrl(payload) },
+    cta: payload.reminder === true ? toDoLink(payload, "EXTRA_ITEM", "open", CLIENT_TO_DO_WORDS.answer) : { label: "Rispondi", url: clientJobUrl(payload) },
   }),
   JOB_EXTRA_ANSWERED: (payload, ctx) => ({
     kind: "notification",

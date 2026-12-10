@@ -383,6 +383,16 @@ export function BookingSection({
                   {formatEurCents(item.priceEurCents)}
                 </Text>
               </XStack>
+              {item.photoUrls?.length ? (
+                <XStack gap="2" flexWrap="wrap">
+                  {item.photoUrls.map((url, index) => (
+                    <a key={url} href={url} target="_blank" rel="noreferrer" aria-label={`Foto ${index + 1} di ${item.name}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- miniatura di Cloudinary */}
+                      <img src={url} alt="" width={72} height={72} style={{ display: "block", objectFit: "cover", borderRadius: 10 }} />
+                    </a>
+                  ))}
+                </XStack>
+              ) : null}
               <XStack gap="2" flexWrap="wrap">
                 <CardButton flex="xs:1" fill="#0E7F7A" onPress={() => void answerExtra(item.id, true)} disabled={extraBusy !== null}>
                   {extraBusy === item.id ? "Invio..." : "Accetta"}
