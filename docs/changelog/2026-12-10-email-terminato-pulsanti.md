@@ -17,5 +17,9 @@
   da sole riguardano un acconto **già pagato** ("puoi annullare e riaverlo fino a…"). Non c'era niente da
   allineare: la proposta della #583 partiva da un'idea sbagliata.
 
+**Aggiunta (sì di Luca, 10/12 pomeriggio):** anche la notifica della campanella "Il lavoro è terminato",
+quando ha `confirmAsked`, apre direttamente "Com'è andata?" (`clientToDoPath` con `complete`), come il
+promemoria JOB_CONFIRM_REMINDER. Senza `confirmAsked` resta il link di prima.
+
 **Verifica:** `email-templates.test.ts` (pulsanti, senza "problema", senza la voce) e
 `lavoro-piu-giorni.test.ts` (payload `confirmAsked`/`problemAllowed` solo con la voce, niente se il calcolo fallisce).
