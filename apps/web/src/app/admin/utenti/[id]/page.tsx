@@ -1064,7 +1064,7 @@ function TestAccountPanel({ detail, token, onChanged }: { detail: AdminUserDetai
           <strong>Account di prova</strong>
           <small>
             {isTest
-              ? `Segnato il ${formatAdminDate(detail.testAccountAt)}: non conta nei numeri e non prende un posto dei primi 100.`
+              ? `Segnato il ${formatAdminDate(detail.testAccountAt)}: non conta nei numeri.`
               : "Spento: l'account conta nei numeri. Accendilo per un account di prova. Funziona uguale, ma non conta nei numeri."}
           </small>
         </div>

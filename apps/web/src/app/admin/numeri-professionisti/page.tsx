@@ -4,7 +4,6 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  FOUNDER_SPOTS,
   PROFESSIONAL_ACTIVITY_DAYS,
   PROFESSIONAL_CATEGORIES,
   PROFESSIONAL_COMPLETENESS_LABEL,
@@ -195,7 +194,7 @@ function StatsBody({ data, filters, scope }: { data: AdminProfessionalStats; fil
         </div>
         <div className="admin-kpi">
           <span className="admin-kpi-value">{founders}</span>
-          <span className="admin-kpi-label">Nell&apos;offerta di lancio (su {FOUNDER_SPOTS})</span>
+          <span className="admin-kpi-label">Nei mesi gratis, con la carta</span>
         </div>
       </div>
 

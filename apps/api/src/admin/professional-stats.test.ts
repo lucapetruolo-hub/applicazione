@@ -7,6 +7,7 @@ import {
   buildChurnByMonth,
   buildCoverage,
   buildProfessionalStats,
+  buildRegisteredCounts,
   professionalPlanOf,
   professionalStatusOf,
   type ProfessionalStatsRow,
@@ -238,5 +239,28 @@ describe("Professionisti in numeri (§368)", () => {
       { categoryLabel: "Fabbro", city: "Aprilia", searches: 7, empty: 6 },
       { categoryLabel: "Idraulico", city: "Sezze", searches: 5, empty: 5 },
     ]);
+  });
+});
+
+describe("contatore degli iscritti in cima all'Admin (docs/changelog/2026-12-10-contatore-iscritti.md)", () => {
+  it("conta professionisti per abbonamento, clienti e nuovi della settimana", () => {
+    const day = 24 * 60 * 60 * 1000;
+    const counts = buildRegisteredCounts(
+      [
+        // Mesi gratis senza carta, iscritto ieri.
+        { createdAt: new Date(NOW.getTime() - day), subscription: { plan: "FREE", status: "TRIALING", trialEndsAt: new Date(NOW.getTime() + 60 * day) } },
+        // Plus pagato, iscritto un mese fa.
+        { createdAt: new Date(NOW.getTime() - 30 * day), subscription: { plan: "PLUS", status: "ACTIVE", trialEndsAt: null } },
+        // Senza profilo né abbonamento.
+        { createdAt: new Date(NOW.getTime() - 2 * day), subscription: null },
+      ],
+      { total: 12, new7d: 4 },
+      NOW,
+    );
+    expect(counts.professionals).toBe(3);
+    expect(counts.clients).toBe(12);
+    expect(counts.new7d).toEqual({ professionals: 2, clients: 4 });
+    const plan = Object.fromEntries(counts.professionalsByPlan.map((p) => [p.key, p.count]));
+    expect(plan).toMatchObject({ TRIAL: 1, PLUS: 1, NONE: 1, BASE: 0, PRO: 0, FOUNDER: 0 });
   });
 });

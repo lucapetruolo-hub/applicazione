@@ -2,7 +2,7 @@ import { ACTION_SHORT_LABEL, auditLabel } from "./audit-label";
 import { AdminSecurityAlertsService } from "./admin-security-alerts.service";
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import type { ContentReportTargetType, ModerationAction, Prisma, PrismaClient } from "@professionisti/database";
-import { ACCOUNT_CLOSURE_NOTICE_DAYS, type AccountMeasure, type ModerationGroundCode, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_WITHDRAW_REASON_CLIENT_LABEL, JOB_ISSUE_SANCTION_WINDOW_DAYS, jobPaidOnline, jobPaymentAdminLabel, toJobPaymentSummary, professionalRestrictions, MODERATION_ACTIONS_BY_TARGET, moderationGround, completionDeviation, courtesyDocumentLabel, normalizeAdminRoles, toJobIssueSummary, jobIssueAssisted, type JobIssueSummary, type ResolveJobIssueInput, type AdminRoleValue, type ResolveContentReportInput, TRAFFIC_SOURCES, type TrafficSource, type AdminProfessionalStats, type AdminSignupFunnel, PROFESSIONAL_ACTIVITY_DAYS, BANK_DISPUTE_OPEN_STATUSES, ADMIN_BOOKING_STATUS_LABEL, ADMIN_REQUEST_STATUS_LABEL, contentReportReason, type AdminModerateInput, type AdminSignalArchiveReason, type AdminSignalRole, type AdminUserSignal, adviseSuspiciousUser, type ProfessionalStatusKey, type ReviewHoldReason, csvCell, jobCode } from "@professionisti/shared";
+import { ACCOUNT_CLOSURE_NOTICE_DAYS, type AccountMeasure, type ModerationGroundCode, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_WITHDRAW_REASON_CLIENT_LABEL, JOB_ISSUE_SANCTION_WINDOW_DAYS, jobPaidOnline, jobPaymentAdminLabel, toJobPaymentSummary, professionalRestrictions, MODERATION_ACTIONS_BY_TARGET, moderationGround, completionDeviation, courtesyDocumentLabel, normalizeAdminRoles, toJobIssueSummary, jobIssueAssisted, type JobIssueSummary, type ResolveJobIssueInput, type AdminRoleValue, type ResolveContentReportInput, TRAFFIC_SOURCES, type TrafficSource, type AdminProfessionalStats, type AdminRegisteredCounts, type AdminSignupFunnel, PROFESSIONAL_ACTIVITY_DAYS, BANK_DISPUTE_OPEN_STATUSES, ADMIN_BOOKING_STATUS_LABEL, ADMIN_REQUEST_STATUS_LABEL, contentReportReason, type AdminModerateInput, type AdminSignalArchiveReason, type AdminSignalRole, type AdminUserSignal, adviseSuspiciousUser, type ProfessionalStatusKey, type ReviewHoldReason, csvCell, jobCode } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { CaseAdviceService } from "./case-advice.service";
 import { contentOwnerUserId, ownerHistory } from "./content-owner";
@@ -16,7 +16,7 @@ import { loadNotificationOptOuts } from "../notifications/opt-outs";
 import { COUNTED_USER, countingFrom, daySinceLaunch, sinceLaunch } from "../site-counts/counted";
 import { launchDate } from "../subscriptions/subscription-rules";
 import { buildSignupFunnel, signupFunnelSql, type SignupFunnelRow } from "./signup-funnel";
-import { buildCategoryActivity, buildChurnByMonth, buildCoverage, buildProfessionalStats, buildSearchStats, professionalStatusOf } from "./professional-stats";
+import { buildCategoryActivity, buildChurnByMonth, buildCoverage, buildProfessionalStats, buildRegisteredCounts, buildSearchStats, professionalStatusOf } from "./professional-stats";
 
 export type AdminUserRow = {
   id: string;
@@ -208,6 +208,35 @@ export class AdminService {
     const from = countingFrom(now);
     const rows = await this.prisma.$queryRaw<SignupFunnelRow[]>(signupFunnelSql(from, now));
     return buildSignupFunnel(rows, from);
+  }
+
+  /**
+   * Iscritti in cima all'Admin (docs/changelog/2026-12-10-contatore-iscritti.md):
+   * account aperti, senza account di prova né profili di esempio.
+   */
+  async getRegisteredCounts(now = new Date()): Promise<AdminRegisteredCounts> {
+    const since7 = new Date(now.getTime() - 7 * DAY_MS);
+    const client = { role: "CLIENT" as const, deletedAt: null, ...COUNTED_USER };
+    // Gli stessi professionisti di "In breve" (ruolo, account aperto, niente prova), senza i profili di esempio;
+    // chi non ha ancora il profilo conta tra "Senza abbonamento".
+    const [professionals, clients, newClients] = await Promise.all([
+      this.prisma.user.findMany({
+        where: { role: "PROFESSIONAL", deletedAt: null, ...COUNTED_USER, NOT: { professionalProfile: { is: { isDemo: true } } } },
+        select: {
+          createdAt: true,
+          professionalProfile: {
+            select: { subscription: { select: { plan: true, status: true, trialEndsAt: true, cancelAtPeriodEnd: true, currentPeriodStart: true, currentPeriodEnd: true, pastDueSince: true } } },
+          },
+        },
+      }),
+      this.prisma.user.count({ where: client }),
+      this.prisma.user.count({ where: { ...client, createdAt: { gte: since7 } } }),
+    ]);
+    return buildRegisteredCounts(
+      professionals.map((user) => ({ createdAt: user.createdAt, subscription: user.professionalProfile?.subscription ?? null })),
+      { total: clients, new7d: newClients },
+      now,
+    );
   }
 
   async getProfessionalStats(params: { category?: string; city?: string }): Promise<AdminProfessionalStats> {

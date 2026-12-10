@@ -3426,6 +3426,24 @@ a.admin-kpi:hover {
   color: #5e5a54;
   font-weight: 600;
 }
+/* Professionisti per abbonamento sotto il contatore degli iscritti (docs/changelog/2026-12-10-contatore-iscritti.md). */
+.admin-plan-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: #ffffff;
+  font-size: 14px;
+  color: #5e5a54;
+}
+.admin-plan-item {
+  white-space: nowrap;
+}
+.admin-plan-count {
+  font-weight: 800;
+  color: #1b1a18;
+}
 .admin-kpi.is-urgent .admin-kpi-value {
   color: #dc3545;
 }

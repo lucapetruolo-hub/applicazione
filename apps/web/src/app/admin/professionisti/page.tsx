@@ -3,8 +3,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   allItalianCityNames,
-  subscriptionTierInfo,
-  type AdminFounders,
   operatorProfileInviteSchema,
   type PendingProfileInvite,
   type ProfessionalCategorySlug,
@@ -73,17 +71,6 @@ export default function AdminProfessionistiPage() {
       bio: trade && !current.bio ? waitingInviteBio(trade) : current.bio,
     }));
   }, []);
-
-  // Primi 100 professionisti dell'offerta di lancio (docs/CHANGELOG.md §363).
-  const [founders, setFounders] = useState<AdminFounders | null>(null);
-  const [foundersError, setFoundersError] = useState<string | null>(null);
-  useEffect(() => {
-    if (!token) return;
-    apiClient
-      .adminListFounders(token)
-      .then(setFounders)
-      .catch((err) => setFoundersError(errorMessage(err)));
-  }, [token]);
 
   const loadPending = useCallback(() => {
     if (!token) return;
@@ -188,16 +175,6 @@ export default function AdminProfessionistiPage() {
       {/* Offerta dei mesi gratis con gli iscritti (docs/changelog/2026-10-29-offerta-mesi-gratis.md). */}
       {token ? <SubscriptionOfferCard token={token} adminRoles={user?.adminRoles ?? []} /> : null}
       {token ? <WithoutCardCard token={token} /> : null}
-      {founders ? (
-        // Quanti dei primi 100 ci sono già (§363). Sul sito non si scrive più "primi 100":
-        // i mesi gratis valgono per tutti (docs/changelog/2026-12-09-offerta-per-chi-si-iscrive-ora.md).
-        <Text color={brand.grafite}>
-          Primi 100 professionisti: <Text fontWeight="700">{founders.taken} su {founders.total}</Text>. Non compare sul sito.{" "}
-          <a href="#fondatori" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
-            Vedi l&apos;elenco
-          </a>
-        </Text>
-      ) : null}
 
       {link ? (
         <AdminCard highlight>
@@ -365,50 +342,6 @@ export default function AdminProfessionistiPage() {
                         )}
                       </XStack>
                     </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </YStack>
-
-      <YStack gap="2" id="fondatori" style={{ scrollMarginTop: 96 }}>
-        <Text fontWeight="700" color={brand.grafite}>
-          {founders ? `Offerta di lancio: ${founders.taken} posti presi su ${founders.total}` : "Offerta di lancio"}
-        </Text>
-        <Text color={brand.grafite70}>
-          I primi {founders?.total ?? 100} professionisti con il profilo completo, solo per noi: il sito non lo scrive. I mesi gratis li dà l&apos;offerta qui sopra, a tutti.
-        </Text>
-        {foundersError ? <Text color={brand.urgenza}>{foundersError}</Text> : null}
-        {founders === null && !foundersError ? (
-          <SkeletonTableRows rows={3} cols={5} />
-        ) : founders && founders.rows.length === 0 ? (
-          <Text color={brand.grafite70}>Ancora nessun posto preso.</Text>
-        ) : founders ? (
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>N.</th>
-                  <th>Attività</th>
-                  <th>Email</th>
-                  <th>Comune</th>
-                  <th>Iscritto il</th>
-                  <th>Gratis fino al</th>
-                  <th>Livello scelto</th>
-                </tr>
-              </thead>
-              <tbody>
-                {founders.rows.map((row) => (
-                  <tr key={row.number}>
-                    <td>{row.number}</td>
-                    <td>{row.deleted ? `${row.businessName} (account chiuso)` : row.businessName}</td>
-                    <td>{row.email}</td>
-                    <td>{row.city}</td>
-                    <td>{formatAdminDate(row.joinedAt)}</td>
-                    <td>{row.freeUntil ? formatAdminDate(row.freeUntil) : "Parte al lancio"}</td>
-                    <td>{row.tier ? subscriptionTierInfo(row.tier).label : "Nessuno"}</td>
                   </tr>
                 ))}
               </tbody>

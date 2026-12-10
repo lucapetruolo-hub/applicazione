@@ -15,7 +15,6 @@ import {
   tierPeriodPriceEurCents,
   type MySubscription,
   type BillingInterval,
-  type AdminFounders,
   type AdminSubscriptionOffer,
   type FounderSpots,
   type AdminProfessionalWithoutCard,
@@ -298,31 +297,6 @@ export class SubscriptionsService {
       }
     }
     return false;
-  }
-
-  /** Fondatori in ordine di posto, per l'area admin (§363). */
-  async listFounders(now = new Date()): Promise<AdminFounders> {
-    const subs = await this.prisma.subscription.findMany({
-      where: { founderNumber: { not: null } },
-      orderBy: { founderNumber: "asc" },
-      include: { professionalProfile: { select: { businessName: true, city: true, createdAt: true, deletedAt: true, user: { select: { email: true } } } } },
-    });
-    const waitingLaunch = !hasLaunched(now, launchDate());
-    return {
-      total: FOUNDER_SPOTS,
-      taken: subs.length,
-      // Posizione in elenco, non il numero salvato: dopo un posto liberato da un account di prova (§395) i numeri hanno un buco.
-      rows: subs.map((sub, index) => ({
-        number: index + 1,
-        businessName: sub.professionalProfile.businessName,
-        email: sub.professionalProfile.user.email ?? "",
-        city: sub.professionalProfile.city,
-        joinedAt: sub.professionalProfile.createdAt.toISOString(),
-        freeUntil: waitingLaunch ? null : (sub.trialEndsAt?.toISOString() ?? null),
-        tier: tierOfPlan(sub.plan),
-        deleted: Boolean(sub.professionalProfile.deletedAt),
-      })),
-    };
   }
 
   /** Posti dell'offerta di lancio rimasti (pagina prezzi). */
