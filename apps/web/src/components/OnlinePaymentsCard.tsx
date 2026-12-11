@@ -64,6 +64,11 @@ export function OnlinePaymentsCard({
               Costo: {ONLINE_APP_FEE_PERCENT}% + IVA, commissioni Stripe comprese. Su {formatEurCents(EXAMPLE.amountEurCents)} ti arrivano{" "}
               {formatEurCents(EXAMPLE.netEurCents)}.
             </Text>
+            {/* docs/changelog/2026-12-11-stripe-chiede-di-nuovo-il-documento.md */}
+            <Text fontSize={13} color={brand.grafite70}>
+              Stripe può chiederti un documento anche se lo hai già mostrato per la verifica del profilo: glielo impone la legge sui pagamenti. Noi non lo
+              vediamo.
+            </Text>
             {error ? (
               <Text fontSize={16} color={brand.urgenza} role="alert">
                 {error}
