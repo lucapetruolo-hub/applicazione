@@ -23,6 +23,7 @@ export type AdminQueueKind =
   | "PROBLEM_TAKEOVER"
   | "CONTACT_MESSAGE"
   | "VERIFICATION"
+  | "IDENTITY_MANUAL_REVIEW"
   | "CLOSED_ZONE"
   | "SUSPICIOUS_ACCOUNT"
   | "HELD_REVIEW"
@@ -47,6 +48,8 @@ export const ADMIN_QUEUE_KINDS: Record<AdminQueueKind, { label: string; group: A
   PROBLEM_TAKEOVER: { label: "Richiesta di prima da seguire", group: "richieste", scope: "MODERATION" },
   CONTACT_MESSAGE: { label: "Messaggio dal sito", group: "richieste", scope: "MODERATION" },
   VERIFICATION: { label: "Verifica del profilo", group: "persone", scope: "MODERATION" },
+  // Documento del controllo a mano, da decidere nella console del fornitore (docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md).
+  IDENTITY_MANUAL_REVIEW: { label: "Documento da controllare a mano", group: "persone", scope: "MODERATION" },
   CLOSED_ZONE: { label: "Zona dove le richieste non arrivano più", group: "richieste", scope: "MODERATION" },
   SUSPICIOUS_ACCOUNT: { label: "Account sospetto", group: "persone", scope: "MODERATION" },
   HELD_REVIEW: { label: "Recensione da controllare", group: "reclami", scope: "MODERATION" },

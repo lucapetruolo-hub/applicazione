@@ -2598,7 +2598,7 @@ const BUILDERS: Record<string, Builder> = {
     title: "Controllo a mano da fare",
     paragraphs: [
       `${str(payload.businessName) ?? "Un professionista"} ha scelto il controllo a mano al posto del selfie: ha caricato il documento e una foto con il documento in mano.`,
-      "Aprilo nella console di Didit, in **In Review**: guarda che il documento sia vero e che la persona nella foto sia la stessa del documento, poi premi Approve o Decline (con il motivo). Il sito si aggiorna da solo e avvisa il professionista.",
+      "Aprilo nella console di Didit, in **In Review**: guarda che il documento sia vero e che la persona nella foto sia la stessa del documento, poi premi Approve o Decline. Con Decline scrivi il motivo nel commento: il professionista lo legge sul sito, quindi scrivilo per lui (per esempio «La foto con il documento è sfocata: rifalla con più luce»). Il sito si aggiorna da solo e lo avvisa.",
       "Gli abbiamo detto che ci vogliono di solito 2 giorni lavorativi.",
     ],
     cta: { label: "Apri la console di Didit", url: str(payload.consoleUrl) ?? "https://business.didit.me" },

@@ -26,6 +26,12 @@ export type IdentityDecision = {
   documentExpiresAt?: string | null;
   /** Motivo per il professionista ricavato dagli avvisi (documento scaduto, foto sfocata…), o null se non ce n'è uno preciso. */
   reason: string | null;
+  /**
+   * Motivo scritto da chi ha rifiutato a mano nella console del fornitore
+   * (docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md): lo legge il
+   * professionista. null se il rifiuto è automatico o senza commento.
+   */
+  reviewerNote?: string | null;
 };
 
 /** Persona che ci aspettiamo sul documento, mandata al fornitore perché faccia anche lui il confronto. */

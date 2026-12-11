@@ -20,6 +20,8 @@ import {
   type AdminUserSignal,
   REVIEW_HOLD_DECISION_HOURS,
   jobIssueAppealDueAt,
+  addItalianWorkingDays,
+  jobIssueWorkingDeadline,
   SITE_CHECK_LABEL,
   SITE_DEADLINE_NOTICE_DAYS,
   type SiteCheckKey,
@@ -73,7 +75,7 @@ export class AdminQueueService {
 
     const now = new Date();
     const dac7Year = now.getUTCFullYear() - 1;
-    const [bankDisputes, issues, appeals, refunds, disputes, unpaid, sdi, reports, reportAppeals, takeovers, messages, verifications, zones, chatIssues, suspicious, sdiStuck, dac7Periods, heldReviews] = await Promise.all([
+    const [bankDisputes, issues, appeals, refunds, disputes, unpaid, sdi, reports, reportAppeals, takeovers, messages, verifications, zones, chatIssues, suspicious, sdiStuck, dac7Periods, heldReviews, manualReviews] = await Promise.all([
       can("BANK_DISPUTE")
         ? this.prisma.jobPayment.findMany({ where: { stripeDisputeStatus: { in: [...BANK_DISPUTE_OPEN_STATUSES] } }, include: { booking: { include: bookingInclude } } })
         : [],
@@ -115,6 +117,14 @@ export class AdminQueueService {
         ? this.prisma.review.findMany({
             where: { heldAt: { not: null } },
             select: { id: true, rating: true, comment: true, heldAt: true, heldReasons: true, booking: { select: { clientId: true, client: { select: { name: true, surname: true } }, professionalProfile: { select: { businessName: true, user: { select: { name: true, surname: true } } } } } } },
+          })
+        : [],
+      // Controllo a mano dell'identità: si decide nella console del fornitore
+      // (docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md).
+      can("IDENTITY_MANUAL_REVIEW")
+        ? this.prisma.identityVerification.findMany({
+            where: { status: "NEEDS_REVIEW", professionalProfile: { verified: false, deletedAt: null } },
+            select: { id: true, updatedAt: true, professionalProfile: { select: { businessName: true, user: { select: { name: true, surname: true } } } } },
           })
         : [],
     ]);
@@ -379,6 +389,24 @@ export class AdminQueueService {
         createdAt: (v.verificationRequestedAt ?? new Date()).toISOString(),
         status: "Da controllare",
         danger: false,
+      });
+    }
+    for (const r of manualReviews) {
+      // Al professionista diciamo "di solito entro 2 giorni lavorativi" (MANUAL_REVIEW_TIME).
+      const due = jobIssueWorkingDeadline(addItalianWorkingDays(r.updatedAt, 2));
+      items.push({
+        key: `IDENTITY_MANUAL_REVIEW:${r.id}`,
+        kind: "IDENTITY_MANUAL_REVIEW",
+        href: "/admin/verifiche",
+        title: "Documento da controllare a mano",
+        detail: "Si decide nella console del fornitore della verifica, in In Review: Approve o Decline con il motivo.",
+        who: proName(r.professionalProfile),
+        amountEurCents: null,
+        dueAt: due.toISOString(),
+        dueNote: "Promesso entro 2 giorni lavorativi",
+        createdAt: r.updatedAt.toISOString(),
+        status: "Da controllare",
+        danger: due.getTime() < now.getTime(),
       });
     }
     // Una zona con la proposta di riaprirla in "Da approvare" non compare anche qui: si decide lì, una volta sola.

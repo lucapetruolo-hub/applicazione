@@ -12,7 +12,20 @@ export function identityProviderFromEnv(): IdentityProvider | null {
     process.env.DIDIT_WEBHOOK_SECRET?.trim() || null,
     process.env.DIDIT_SANDBOX?.trim() === "true",
     process.env.DIDIT_MANUAL_WORKFLOW_ID?.trim() || null,
+    e2eDiditUrl(process.env.E2E_DIDIT_URL),
   );
+}
+
+/**
+ * Finto Didit delle prove nel browser (e2e/verifica,
+ * docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md): vale solo un
+ * indirizzo su questa macchina, così la variabile non può mandare le chiavi
+ * altrove anche se finisse per sbaglio su Render.
+ */
+export function e2eDiditUrl(value: string | undefined): string | undefined {
+  const url = value?.trim();
+  if (!url) return undefined;
+  return /^http:\/\/(localhost|127\.0\.0\.1):\d+(\/[\w/-]*)?$/.test(url) ? url.replace(/\/$/, "") : undefined;
 }
 
 /**

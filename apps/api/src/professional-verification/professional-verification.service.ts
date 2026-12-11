@@ -5,6 +5,7 @@ import { PRISMA } from "../prisma/prisma.module";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { verificationValidUntil } from "../identity-verification/validity";
+import { identityProviderFromEnv } from "../identity-verification/identity-provider-env";
 
 /**
  * Badge "Verificato" dei professionisti. Da docs/CHANGELOG.md §253 lo assegna
@@ -60,6 +61,11 @@ export class ProfessionalVerificationService {
       : [];
     const verifierName = new Map(verifiers.map((u) => [u.id, [u.name, u.surname].filter(Boolean).join(" ") || u.email || "Admin"]));
 
+    const provider = identityProviderFromEnv();
+    // Prima i documenti da controllare a mano: hanno una scadenza promessa al professionista.
+    const toCheck = (p: (typeof profiles)[number]) => (p.identityVerifications[0]?.status === "NEEDS_REVIEW" ? 0 : 1);
+    if (filter !== "verified") profiles.sort((a, b) => toCheck(a) - toCheck(b));
+
     return profiles.map((profile) => ({
       professionalProfileId: profile.id,
       userId: profile.user.id,
@@ -91,6 +97,8 @@ export class ProfessionalVerificationService {
             sandbox: profile.identityVerifications[0].sandbox,
             documentExpiresAt: profile.identityVerifications[0].documentExpiresAt?.toISOString() ?? null,
             validUntil: profile.identityVerifications[0].status === "APPROVED" ? verificationValidUntil(profile.identityVerifications[0]).toISOString() : null,
+            manualReview: profile.identityVerifications[0].manualReview,
+            consoleUrl: provider?.consoleUrl(profile.identityVerifications[0].providerSessionId) ?? null,
           }
         : null,
       taxIdChecks: (profile.fiscalProfile?.taxIdChecks ?? []).map((c) => ({ kind: c.kind, status: c.status, detail: c.detail, officialName: c.officialName })),
