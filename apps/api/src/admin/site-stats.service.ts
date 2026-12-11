@@ -42,6 +42,8 @@ import {
   popularJobsFromRows,
   JOB_ISSUE_STATS_DAYS,
   jobIssueStats,
+  IDENTITY_STATS_DAYS,
+  identityVerificationStats,
 } from "@professionisti/shared";
 import { aiLearningWeekly } from "../ai-learning/ai-learning-summary";
 import { PRISMA } from "../prisma/prisma.module";
@@ -463,6 +465,11 @@ export class SiteStatsService {
 
     // Segnalazioni sul lavoro, ultimi 90 giorni dal lancio, senza account di prova
     // (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
+    // Selfie o controllo a mano (docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md).
+    const identityRows = await this.prisma.identityVerification.findMany({
+      where: { createdAt: { gte: fromLaunch(new Date(now.getTime() - IDENTITY_STATS_DAYS * DAY_MS)) }, professionalProfile: proCounted },
+      select: { professionalProfileId: true, manualReview: true, status: true, createdAt: true, decidedAt: true },
+    });
     const issueRows = await this.prisma.jobIssue.findMany({
       where: { createdAt: { gte: fromLaunch(new Date(now.getTime() - JOB_ISSUE_STATS_DAYS * DAY_MS)) }, booking: { client: COUNTED_USER, professionalProfile: proCounted } },
       select: {
@@ -512,6 +519,7 @@ export class SiteStatsService {
       advice,
       doneAdvice,
       jobIssues: jobIssueStats(issueRows),
+      identity: identityVerificationStats(identityRows, now),
     };
   }
 

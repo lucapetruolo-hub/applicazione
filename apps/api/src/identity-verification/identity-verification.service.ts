@@ -742,7 +742,8 @@ export class IdentityVerificationService {
         next = { status: "EXPIRED", reason: "La verifica non è stata completata in tempo: puoi ricominciarla." };
         break;
       case "DECLINED":
-        next = { status: "DECLINED", reason: decision.reason ?? DECLINED_REASON };
+        // Rifiuto a mano con un commento: il professionista legge quello (docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md).
+        next = { status: "DECLINED", reason: decision.reviewerNote ? `Chi ha controllato il documento ha scritto: «${decision.reviewerNote}»` : (decision.reason ?? DECLINED_REASON) };
         break;
       // Nessun caso del selfie passa all'admin (decisione dell'utente, §255):
       // se il controllo automatico non conferma, il professionista sa cosa

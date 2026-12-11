@@ -207,6 +207,7 @@ export default function AdminAndamentoPage() {
             <PartnerLinksCard token={token} isSuper={isSuper} />
             <ChurnReasonsCard data={data} />
             <JobIssuesCard data={data} />
+            <IdentityCard data={data} />
             <ClientToDoUseCard data={data} />
             <FaqFeedbackCard data={data} token={token} onChanged={load} />
             <LaunchCard data={data} />
@@ -1035,6 +1036,79 @@ function JobIssuesCard({ data }: { data: AdminSiteStats }) {
       />
       {s.reported === 0 ? (
         <Text color={brand.grafite70}>Nessuna segnalazione finora.</Text>
+      ) : (
+        <div className="admin-table-wrap">
+          <table className="admin-table admin-table-numbers">
+            <thead>
+              <tr>
+                <th>Voce</th>
+                <th>Numero</th>
+                <th>Segnale</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.key}>
+                  <td>
+                    {row.label}
+                    {row.hint && row.signal && row.signal !== "GREEN" ? (
+                      <Text display="block" fontSize={13} color={brand.grafite70}>
+                        {row.hint}
+                      </Text>
+                    ) : null}
+                  </td>
+                  <td>{row.value}</td>
+                  <td>
+                    {row.signal ? (
+                      <Text fontSize={14} fontWeight="700" color={ISSUE_SIGNAL[row.signal].color}>
+                        {ISSUE_SIGNAL[row.signal].text}
+                      </Text>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </AdminCard>
+  );
+}
+
+/**
+ * Selfie o controllo a mano (docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md):
+ * quanti scelgono il controllo a mano e se teniamo la promessa dei 2 giorni lavorativi.
+ */
+function IdentityCard({ data }: { data: AdminSiteStats }) {
+  const s = data.identity;
+  const rows: { key: string; label: string; value: string; signal?: "GREEN" | "YELLOW" | "RED"; hint?: string }[] = [
+    { key: "pros", label: "Professionisti che hanno fatto la verifica", value: String(s.professionals) },
+    {
+      key: "share",
+      label: "Hanno scelto il controllo a mano",
+      value: ratioLabel(s.manualProfessionals, s.professionals),
+      signal: s.signals.manualShare,
+      hint: "Sopra il 10% è un lavoro fisso. Conviene capire perché non vogliono il selfie.",
+    },
+    { key: "selfie", label: "Con il selfie: approvate / rifiutate", value: `${s.selfie.approved} / ${s.selfie.declined} su ${s.selfie.attempts}` },
+    { key: "manual", label: "A mano: approvate / rifiutate", value: `${s.manual.approved} / ${s.manual.declined} su ${s.manual.attempts}` },
+    { key: "waiting", label: "A mano: da controllare adesso", value: String(s.manual.waiting) },
+    {
+      key: "late",
+      label: "A mano: decise dopo i 2 giorni lavorativi (o ancora ferme)",
+      value: `${s.manual.late} su ${s.manual.attempts}`,
+      signal: s.signals.late,
+      hint: "Anche una sola è una promessa non mantenuta: i casi sono nei Da fare.",
+    },
+  ];
+  return (
+    <AdminCard>
+      <CardTitle
+        title="Verifica dell'identità: selfie o a mano"
+        note={`Quanti scelgono il controllo a mano invece del selfie e quanto lavoro porta. Ultimi ${s.days} giorni, senza account di prova.`}
+      />
+      {s.professionals === 0 ? (
+        <Text color={brand.grafite70}>Nessuna verifica finora.</Text>
       ) : (
         <div className="admin-table-wrap">
           <table className="admin-table admin-table-numbers">

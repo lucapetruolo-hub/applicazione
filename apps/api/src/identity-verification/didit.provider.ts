@@ -32,6 +32,8 @@ export class DiditIdentityProvider implements IdentityProvider {
      */
     readonly sandbox = false,
     private readonly manualWorkflowId: string | null = null,
+    /** Solo per le prove nel browser: un finto Didit su localhost (`E2E_DIDIT_URL`, identity-provider-env.ts). */
+    private readonly apiBase: string = API,
   ) {}
 
   get manualAvailable(): boolean {
@@ -45,7 +47,7 @@ export class DiditIdentityProvider implements IdentityProvider {
   private async call(path: string, init?: RequestInit): Promise<Record<string, unknown>> {
     let response: Response;
     try {
-      response = await fetch(`${API}${path}`, {
+      response = await fetch(`${this.apiBase}${path}`, {
         ...init,
         headers: { "x-api-key": this.apiKey, "Content-Type": "application/json", Accept: "application/json", ...init?.headers },
         signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -95,7 +97,7 @@ export class DiditIdentityProvider implements IdentityProvider {
     const path = `/session/${encodeURIComponent(sessionId)}/delete/`;
     let response: Response;
     try {
-      response = await fetch(`${API}${path}`, {
+      response = await fetch(`${this.apiBase}${path}`, {
         method: "DELETE",
         headers: { "x-api-key": this.apiKey, "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ deletion_instruction: erasure ? "privacy_erasure" : "operational_session_delete" }),
@@ -204,7 +206,30 @@ export function diditDecision(body: Record<string, unknown>): IdentityDecision {
     : null;
   const warnings = diditWarnings(body);
   const documentExpiresAt = entry ? (str(entry.expiration_date) ?? str(entry.date_of_expiry))?.slice(0, 10) ?? null : null;
-  return { providerStatus, outcome, person, warnings, reason: diditReason(warnings), documentExpiresAt };
+  const reviewerNote = outcome === "DECLINED" ? diditReviewerNote(body) : null;
+  return { providerStatus, outcome, person, warnings, reason: diditReason(warnings), documentExpiresAt, reviewerNote };
+}
+
+const REVIEWER_NOTE_MAX = 300;
+
+/**
+ * Commento dell'ultimo rifiuto a mano (`reviews[]`: `new_status`, `comment`,
+ * `created_at`, docs.didit.me "Retrieve session"). Solo testo semplice e
+ * corto: arriva da una persona del nostro team ma finisce in pagina e in email.
+ */
+export function diditReviewerNote(body: Record<string, unknown>): string | null {
+  const list = body.reviews ?? (body.decision as Record<string, unknown> | undefined)?.reviews;
+  if (!Array.isArray(list)) return null;
+  const declines = list
+    .map((item) => item as Record<string, unknown> | null)
+    .filter((item) => item && str(item.new_status)?.toLowerCase().replace(/_/g, " ") === "declined" && str(item.comment))
+    .sort((a, b) => String(a!.created_at ?? "").localeCompare(String(b!.created_at ?? "")));
+  const comment = str(declines.at(-1)?.comment);
+  if (!comment) return null;
+  // eslint-disable-next-line no-control-regex
+  const clean = comment.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!clean) return null;
+  return clean.length > REVIEWER_NOTE_MAX ? `${clean.slice(0, REVIEWER_NOTE_MAX - 1)}…` : clean;
 }
 
 /**

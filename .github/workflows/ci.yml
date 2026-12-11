@@ -342,6 +342,10 @@ jobs:
           - nome: iphone-safari
             progetti: --project=iphone-safari
             browser: webkit
+          # Verifica dell'identità con un finto Didit, API a parte con la verifica
+          # accesa (docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md).
+          - nome: verifica-identita
+            progetti: -c playwright.verifica.config.ts
     services:
       postgres:
         image: postgres:16

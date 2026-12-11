@@ -288,7 +288,12 @@ produzione):
    Search, più un Questionnaire con una foto "tu con il documento in mano",
    tutte le risposte In Review) e mettere il suo id in
    `DIDIT_MANUAL_WORKFLOW_ID` su Render. Provarlo una volta: Approve e Decline
-   dalla console devono arrivare al sito.
+   dalla console devono arrivare al sito. Stato 11/12/2026: fatto da Luca
+   nell'app **Sandbox** ("Verifica manuale documento", questionario "Foto con
+   documento", Revisione manuale sul questionario): al lancio va rifatto uguale
+   nell'app di produzione (con crediti Didit) e l'id nuovo va su Render. Con
+   Decline scrivere sempre il motivo nel commento: lo legge il professionista
+   (docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md).
 6quater. **Bonifici manuali dei professionisti sull'account Stripe vero**
    (scelta dell'utente del 14/10/2026: soldi bloccati sul conto Stripe del
    professionista fino alla conferma del cliente, al massimo 90 giorni):

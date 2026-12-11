@@ -34,6 +34,7 @@ export * from "./notificationSounds";
 export * from "./completion";
 export * from "./jobIssues";
 export * from "./jobIssueStats";
+export * from "./identityVerificationStats";
 export * from "./jobIssuesSchemas";
 export * from "./onlinePayments";
 export * from "./jobStages";
