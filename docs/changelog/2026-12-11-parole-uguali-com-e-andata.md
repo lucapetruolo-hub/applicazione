@@ -14,6 +14,6 @@ Restano come prima, perché lì la domanda è un'altra:
 - "C'è un problema" durante un lavoro di più giorni (al presente: il lavoro non è finito).
 La finestra che si apre è la stessa ("Il lavoro è finito e va bene?").
 
-**Verifica:** typecheck e lint del sito; prove nel browser del cliente passate in locale
+**Verifica:** `schede-lavoro.spec.ts` aggiornata (06 aspetta "Tutto bene"; 14 controlla che non ci sia neanche "Tutto bene"); typecheck e lint del sito; prove nel browser del cliente passate in locale
 (tocca-a-te-cliente, tocca-a-te-dalle-email, sposta-e-terminato-in-anticipo, lavoro-terminato-piu-giorni,
 tempi-compiti, lavori-aggiungi-al-lavoro, lavori-diario-del-giorno, oggi-ti-stanno-aspettando).

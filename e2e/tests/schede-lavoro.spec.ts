@@ -36,7 +36,7 @@ const STATES: State[] = [
   { name: "03-oggi", start: wallFromNow(150), expectText: /Oggi|Domani/ },
   { name: "04-sta-arrivando", start: wallFromNow(30), after: ({ bookingId }) => booking(bookingId, { onTheWayAt: new Date() }), expectText: "sta arrivando" },
   { name: "05-in-corso", start: wallFromNow(-30), end: wallFromNow(90), expectText: "Lavoro in corso", absentText: ["Aggiungi al calendario", "Annulla il lavoro"] },
-  { name: "06-finito-da-confermare", start: wallDay(-1, "10:00"), end: wallDay(-1, "12:00"), expectText: "Lavoro terminato", absentText: ["Annulla il lavoro"] },
+  { name: "06-finito-da-confermare", start: wallDay(-1, "10:00"), end: wallDay(-1, "12:00"), expectText: "Tutto bene", absentText: ["Annulla il lavoro"] },
   {
     name: "07-da-recensire",
     start: wallDay(-2, "10:00"),
@@ -75,7 +75,7 @@ const STATES: State[] = [
     name: "14-segnalazione-aperta",
     start: wallDay(-1, "09:00"),
     after: ({ bookingId }) => prisma.jobIssue.create({ data: { bookingId, type: "BAD_WORK", description: "Il sifone perde ancora.", status: "OPEN" } }),
-    absentText: ["Lavoro terminato", "Annulla il lavoro"],
+    absentText: ["Lavoro terminato", "Tutto bene", "Annulla il lavoro"],
   },
   {
     name: "15-professionista-eliminato",
