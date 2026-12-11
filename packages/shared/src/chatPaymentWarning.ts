@@ -12,9 +12,14 @@ const LINK_ENDINGS = [".it", ".com", ".net", ".org", ".eu", ".ly", ".me", ".io",
 /** Parole che in chat servono quasi solo a mandare soldi fuori dai pulsanti del sito. */
 const PAYMENT_WORDS = new Set(["iban", "bonifico", "bonifici", "paypal", "postepay", "satispay", "revolut", "ricarica", "ricaricare", "western", "moneygram"]);
 
+const TRAILING_PUNCTUATION = new Set([")", ",", ".", ";", ":", "!", "?", '"', "'"]);
+
 function looksLikeLink(word: string): boolean {
   if (word.startsWith("http://") || word.startsWith("https://") || word.startsWith("www.")) return true;
-  const bare = word.replace(/[),.;:!?"']+$/, "");
+  // Punteggiatura in fondo tolta a mano, senza espressione regolare (lenta su "!!!!..." lunghi, CodeQL).
+  let end = word.length;
+  while (end > 0 && TRAILING_PUNCTUATION.has(word[end - 1]!)) end--;
+  const bare = word.slice(0, end);
   const slash = bare.indexOf("/");
   const host = slash >= 0 ? bare.slice(0, slash) : bare;
   // "bit.ly/abc", "paga-ora.com": un nome con un punto e una fine da indirizzo web, mai un'email.

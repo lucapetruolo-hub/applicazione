@@ -501,8 +501,9 @@ export class AuthService {
         if (current) {
           const check = emailChangeCheck(current);
           if (check === "password") {
-            if (!currentPassword) throw new BadRequestException(EMAIL_CHANGE_PASSWORD_MESSAGE);
-            if (!(await bcrypt.compare(currentPassword, current.passwordHash!))) throw new BadRequestException(EMAIL_CHANGE_WRONG_PASSWORD_MESSAGE);
+            // Il confronto si fa sempre, anche senza password scritta: nessun ramo lo salta.
+            const passwordOk = await bcrypt.compare(currentPassword ?? "", current.passwordHash!);
+            if (!passwordOk) throw new BadRequestException(currentPassword ? EMAIL_CHANGE_WRONG_PASSWORD_MESSAGE : EMAIL_CHANGE_PASSWORD_MESSAGE);
           } else if (check === "recent-login" && !isRecentLogin(session.issuedAt)) {
             throw new BadRequestException(EMAIL_CHANGE_GOOGLE_MESSAGE);
           }
