@@ -14,6 +14,8 @@ import {
   passwordResetRequestSchema,
   registerSchema,
   updateAccountSchema,
+  emailChangeUndoSchema,
+  type EmailChangeUndoInput,
   updatePreferencesSchema,
   verifyEmailCodeSchema,
   verifyEmailSchema,
@@ -44,6 +46,8 @@ import { JwtAuthGuard, type AuthenticatedRequest } from "./jwt-auth.guard";
 import { verifyEmailPerMinute } from "./link-rate-limit";
 import { isEmailVerificationRequired } from "./verified-email.guard";
 import { assertTurnstile } from "./turnstile";
+import { EMAIL_STATUS_HOURLY_FREE, LOGIN_FAILURES_HOURLY_ALERT, countSiteWide, requireHumanDuringSurge, siteWideCount } from "../common/site-surge";
+import { LOGIN_FAILURES_SURGE } from "./auth.service";
 import { pdfResponse, renderDocumentPdf } from "../accounting/document-pdf";
 import { dataExportPdfModel } from "./data-export-pdf";
 import { issueGoogleNonce } from "./google-nonce";
@@ -82,13 +86,21 @@ export class AuthController {
   // per rendere lenta la raccolta di email da parte di un bot.
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post("email-status")
-  async emailStatus(@Body(new ZodValidationPipe(emailStatusSchema)) body: EmailStatusInput) {
+  // Oltre un tetto orario di tutto il sito serve anche Turnstile (docs/changelog/2026-12-11-attacchi-altri-siti.md):
+  // chi usa migliaia di indirizzi resta sotto il limite per indirizzo.
+  async emailStatus(@Body(new ZodValidationPipe(emailStatusSchema)) body: EmailStatusInput, @Req() req: Request) {
+    const surge = (await countSiteWide("email-status")) > EMAIL_STATUS_HOURLY_FREE;
+    await requireHumanDuringSurge(surge, body.turnstileToken, clientIp(req));
     return { status: await this.authService.emailStatus(body.email) };
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post("login")
   async login(@Body(new ZodValidationPipe(emailPasswordSchema)) body: EmailPasswordInput, @Req() req: Request) {
+    // Troppi accessi sbagliati in un'ora su tutto il sito: credenziali rubate provate in massa
+    // (docs/changelog/2026-12-11-attacchi-altri-siti.md). Finché dura, l'accesso chiede Turnstile.
+    const surge = (await siteWideCount(LOGIN_FAILURES_SURGE)) > LOGIN_FAILURES_HOURLY_ALERT;
+    await requireHumanDuringSurge(surge, body.turnstileToken, clientIp(req));
     return this.authService.login(body.email, body.password, loginDevice(req));
   }
 
@@ -177,8 +189,15 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Patch("me")
   async updateMe(@Req() req: AuthenticatedRequest, @Body(new ZodValidationPipe(updateAccountSchema)) body: UpdateAccountInput) {
-    const user = await this.authService.updateAccount(req.user.userId, body);
+    const user = await this.authService.updateAccount(req.user.userId, body, { issuedAt: req.user.issuedAt });
     return this.withBusinessName(user);
+  }
+
+  /** "Blocca l'account" dall'avviso di cambio email (docs/changelog/2026-12-11-attacchi-altri-siti.md): senza accesso, link firmato. */
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post("email-change/undo")
+  async undoEmailChange(@Body(new ZodValidationPipe(emailChangeUndoSchema)) body: EmailChangeUndoInput) {
+    return this.authService.undoEmailChange(body.token);
   }
 
   /** Preferenze dell'interfaccia (menu laterale ridotto, docs/CHANGELOG.md §334). */

@@ -125,6 +125,26 @@ export function passwordChangedEmail(name: string | null): RenderedEmail {
   });
 }
 
+/**
+ * Avviso al vecchio indirizzo quando l'email dell'account cambia
+ * (docs/changelog/2026-12-11-attacchi-altri-siti.md): chi ruba un account
+ * cambia per prima cosa l'email. Il pulsante rimette quella di prima.
+ */
+export function emailChangedEmail(name: string | null, change: { newEmail: string; undoUrl: string; days: number }): RenderedEmail {
+  return renderEmail({
+    kind: "account",
+    subject: "L'email del tuo account è cambiata",
+    preheader: `Da ora l'account usa ${change.newEmail}.`,
+    greeting: name,
+    title: "Email dell'account cambiata",
+    paragraphs: [`L'email del tuo account è appena diventata **${change.newEmail}**. Da ora le nostre email arrivano lì.`, "Se sei stato tu, non devi fare nulla."],
+    cta: { label: "Non sono stato io: blocca l'account", url: change.undoUrl },
+    after: [
+      `Il pulsante vale ${change.days} giorni: rimette questa email, fa uscire chiunque sia entrato e ti manda il link per scegliere una password nuova. Per qualsiasi dubbio scrivici a ${EMAIL_BRAND.supportEmail}.`,
+    ],
+  });
+}
+
 const LOGIN_TIME = new Intl.DateTimeFormat("it-IT", {
   timeZone: "Europe/Rome",
   weekday: "long",

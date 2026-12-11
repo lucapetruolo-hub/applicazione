@@ -172,6 +172,9 @@ export default function AccountPage() {
 
   const [isEditingPassword, setIsEditingPassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
+  // Password attuale per cambiare un'email già confermata (docs/changelog/2026-12-11-attacchi-altri-siti.md).
+  const [emailPassword, setEmailPassword] = useState("");
+  const [showEmailPassword, setShowEmailPassword] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   // Richiesta esplicita dell'utente: "occhio" per vedere quanto scritto in
@@ -255,6 +258,12 @@ export default function AccountPage() {
 
   // Modifiche ai dati del profilo non ancora salvate: la barra "Salva" resta
   // in fondo allo schermo (SaveBar, docs/CHANGELOG.md §349).
+  // Email confermata cambiata: con la password chi ce l'ha, con un accesso
+  // recente con Google chi entra solo così (lo controlla l'API).
+  const emailChanged = Boolean(user) && email.trim().toLowerCase() !== (user?.email ?? "").toLowerCase();
+  const emailNeedsPassword = emailChanged && Boolean(user?.emailVerified) && Boolean(user?.hasPassword);
+  const emailNeedsGoogle = emailChanged && Boolean(user?.emailVerified) && !user?.hasPassword;
+
   const profileDirty =
     Boolean(user) &&
     (name !== (user?.name ?? "") ||
@@ -331,12 +340,18 @@ export default function AccountPage() {
       }
     }
 
+    if (emailNeedsPassword && !emailPassword) {
+      setProfileError("Per cambiare email scrivi la tua password attuale.");
+      return;
+    }
+
     setIsSavingProfile(true);
     try {
       await apiClient.updateAccount(token as string, {
         name: name.trim(),
         surname: surname.trim() || undefined,
         email: email.trim(),
+        ...(emailNeedsPassword ? { currentPassword: emailPassword } : {}),
         phone: phone.trim() || undefined,
         street: street.trim() || undefined,
         houseNumber: houseNumber.trim() || undefined,
@@ -346,6 +361,7 @@ export default function AccountPage() {
         province: province.trim() || undefined,
       });
       await refreshUser();
+      setEmailPassword("");
       setProfileSaved(true);
     } catch (err) {
       setProfileError(err instanceof Error ? err.message : "Errore imprevisto, riprova.");
@@ -557,7 +573,26 @@ export default function AccountPage() {
           <SectionTitle>Contatti</SectionTitle>
 
           <FieldRow label="Email" required>
-            <input aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
+            <input aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} autoComplete="email" />
+            {emailNeedsPassword ? (
+              <YStack gap="1" marginTop="2" maxWidth={320}>
+                <PasswordField
+                  value={emailPassword}
+                  onChange={setEmailPassword}
+                  placeholder="Password attuale"
+                  autoComplete="current-password"
+                  visible={showEmailPassword}
+                  onToggleVisible={() => setShowEmailPassword((v) => !v)}
+                />
+                <Text fontSize={13} color={brand.grafite70}>
+                  Per sicurezza serve la password. Avvisiamo anche l'email di prima.
+                </Text>
+              </YStack>
+            ) : emailNeedsGoogle ? (
+              <Text fontSize={13} color={brand.grafite70} marginTop="1">
+                Per sicurezza l'email si cambia entro 10 minuti dall'accesso con Google. Avvisiamo anche l'email di prima.
+              </Text>
+            ) : null}
           </FieldRow>
 
           <FieldRow label="Telefono">

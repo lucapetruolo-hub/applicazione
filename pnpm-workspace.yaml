@@ -2,6 +2,14 @@ packages:
   - "apps/*"
   - "packages/*"
   - "e2e"
+# Una libreria appena pubblicata si installa solo dopo 7 giorni (10.080 minuti):
+# i worm delle librerie npm (Shai-Hulud, settembre e novembre 2025) vengono di
+# solito scoperti e tolti entro pochi giorni
+# (docs/changelog/2026-12-11-attacchi-altri-siti.md). Vale solo quando pnpm
+# sceglie una versione nuova, non per le installazioni dal lockfile. Una
+# correzione di sicurezza più giovane si aggiunge a minimumReleaseAgeExclude
+# con il motivo, e si toglie quando ha 7 giorni.
+minimumReleaseAge: 10080
 allowBuilds:
   '@nestjs/core': true
   '@prisma/client': true

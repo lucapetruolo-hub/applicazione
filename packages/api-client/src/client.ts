@@ -1610,17 +1610,18 @@ export function createApiClient(config: ApiClientConfig) {
         body: JSON.stringify({ email, password, name, role, acceptedLegalTerms, declaredAdult, turnstileToken, categorySlugs, entityType, signupSource: trafficSource?.(), inviteCode: inviteCode?.(), fromBoard: fromBoard?.() || undefined }),
       }),
 
-    emailStatus: (email: string) =>
+    /** `turnstileToken` solo quando l'API l'ha chiesto con un 428 durante un picco (docs/changelog/2026-12-11-attacchi-altri-siti.md). */
+    emailStatus: (email: string, turnstileToken?: string) =>
       request<{ status: EmailStatus }>("/auth/email-status", {
         method: "POST",
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, turnstileToken }),
       }),
 
-    login: (email: string, password: string) =>
+    login: (email: string, password: string, turnstileToken?: string) =>
       request<AuthResult>("/auth/login", {
         method: "POST",
         headers: deviceHeaders(),
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, turnstileToken }),
       }),
 
     /** `nonce` firmato dal server per la pagina di accesso di Google: vale 30 minuti e una volta sola. */
@@ -1653,6 +1654,10 @@ export function createApiClient(config: ApiClientConfig) {
     /** Codice di 6 cifre della stessa email (§245): se è giusto dà il link per la nuova password. */
     exchangePasswordResetCode: (email: string, code: string) =>
       request<{ token: string }>("/auth/password-reset/code", { method: "POST", body: JSON.stringify({ email, code }) }),
+
+    /** "Blocca l'account" dall'avviso di cambio email (docs/changelog/2026-12-11-attacchi-altri-siti.md): rimette l'email di prima. */
+    undoEmailChange: (token: string) =>
+      request<{ email: string }>("/auth/email-change/undo", { method: "POST", body: JSON.stringify({ token }) }),
 
     confirmPasswordReset: (token: string, password: string) =>
       request<AuthResult>("/auth/password-reset/confirm", { method: "POST", body: JSON.stringify({ token, password }) }),

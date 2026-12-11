@@ -47,6 +47,11 @@ export const prismaHitStore: SharedHitStore = {
 
 let sharedHitStore: SharedHitStore | null = prismaHitStore;
 
+/** Falso nelle prove: i conteggi stanno in memoria (`common/site-surge.ts`). */
+export function usesSharedHitStore(): boolean {
+  return sharedHitStore !== null;
+}
+
 /** Solo per le prove (`src/test-setup.ts`): `null` = tutto in memoria. */
 export function setSharedHitStore(store: SharedHitStore | null): void {
   sharedHitStore = store;

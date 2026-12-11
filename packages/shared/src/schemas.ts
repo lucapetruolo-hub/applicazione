@@ -191,6 +191,8 @@ export type ResolveContactMessageInput = z.infer<typeof resolveContactMessageSch
 export const emailPasswordSchema = z.object({
   email: accountEmailSchema,
   password: z.string().min(8, "La password deve avere almeno 8 caratteri"),
+  /** Solo durante un picco di accessi sbagliati su tutto il sito (docs/changelog/2026-12-11-attacchi-altri-siti.md). */
+  turnstileToken: z.string().max(4096).optional(),
 });
 export type EmailPasswordInput = z.infer<typeof emailPasswordSchema>;
 
@@ -201,7 +203,12 @@ export type EmailPasswordInput = z.infer<typeof emailPasswordSchema>;
  */
 export const emailStatusSchema = z.object({
   email: accountEmailSchema,
+  /** Solo oltre il tetto orario di tutto il sito (docs/changelog/2026-12-11-attacchi-altri-siti.md). */
+  turnstileToken: z.string().max(4096).optional(),
 });
+
+/** Risposta 428 dell'API durante un picco: il sito mostra Turnstile e fa premere di nuovo. */
+export const HUMAN_CHECK_REQUIRED_MESSAGE = "Per sicurezza conferma di non essere un robot, poi premi di nuovo.";
 export type EmailStatusInput = z.infer<typeof emailStatusSchema>;
 /** `new`: nessun account; `password`: accesso con password; `google`: account creato con Google, senza password. */
 export type EmailStatus = "new" | "password" | "google";
@@ -272,8 +279,14 @@ export const updateAccountSchema = z.object({
   postalCode: z.string().max(10).optional(),
   city: z.string().max(120).optional(),
   province: z.string().max(50).optional(),
+  /** Serve solo per cambiare un'email già confermata (docs/changelog/2026-12-11-attacchi-altri-siti.md). */
+  currentPassword: z.string().max(200).optional(),
 });
 export type UpdateAccountInput = z.infer<typeof updateAccountSchema>;
+
+/** Link "Blocca l'account" dall'avviso di cambio email (docs/changelog/2026-12-11-attacchi-altri-siti.md). */
+export const emailChangeUndoSchema = z.object({ token: z.string().min(10).max(2000) });
+export type EmailChangeUndoInput = z.infer<typeof emailChangeUndoSchema>;
 
 /**
  * Colonne dell'Elenco di "Richieste e lavori" salvate sull'account, così sono
