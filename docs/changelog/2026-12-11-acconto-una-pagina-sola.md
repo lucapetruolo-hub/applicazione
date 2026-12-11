@@ -53,10 +53,26 @@ la pagina: la seconda richiesta aspetta la prima e riapre la sua pagina.
   di prova collegati a Stripe di prova, due "Accetta e paga" nello stesso
   istante devono dare la stessa pagina di Stripe. Non paga, come la prova di prima.
 
+## Terzo giro (sì di Luca alle migliorie 1, 2 e 4)
+
+- **Pacchetti di visibilità**: una sola pagina per lo stesso pacchetto anche
+  da due schede (blocco per professionista, pagine lette da Stripe come per
+  l'abbonamento, nessuna colonna nuova); "Hai appena comprato questo
+  pacchetto" se è pagato ma non ancora arrivato; un pacchetto comprato con lo
+  stesso ancora attivo parte quando finisce l'altro (`nextBoostPeriod`), così
+  gli stessi giorni non si pagano due volte. Oggi l'acquisto non è ancora
+  acceso sul sito ("In arrivo").
+- **Abbonamento**: lo stesso blocco attorno a "riapri la pagina o creane una"
+  (`subscription-checkout:<profilo>`), per due schede nello stesso istante.
+- **Controllo mensile** `scripts/controlla-pagamenti-doppi.mjs` (sola
+  lettura) e voce in checklist-lancio, "Da fare dopo il lancio". Provato sui
+  conti di prova: 10 conti, 1304 pagine, 43 pagate, l'unico doppio (quello del
+  29/10) risulta già rimborsato.
+
 ## Verifica
 
 - Prova nuova in `destination-charges.test.ts` ("due schede che premono
   insieme"): senza la correzione fallisce (due pagine create), con la
   correzione passa (una sola).
 - Una prova nuova sulle tappe; tre prove nuove sul saldo in `direct-charges.test.ts` (due schede insieme, già pagato, pagina vecchia).
-- Tutte le prove dell'API: 2064 verdi.
+- Prove nuove su abbonamento (due schede insieme) e pacchetti (due schede, già pagato, pacchetto diverso, partenza dopo quello attivo).

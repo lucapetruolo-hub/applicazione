@@ -646,9 +646,26 @@ export class BillingService implements OnModuleInit {
     const discount = plan !== "BASE" && freeRunning ? [{ coupon: await this.freeBaseMonthCoupon(stripe) }] : [];
 
     const customer = await this.ensureCustomer(stripe, profile);
-    // Una sola pagina di pagamento aperta e un solo abbonamento (collaudo dell'8/11/2026, E3-01).
-    const reused = await this.reuseSubscriptionCheckout(stripe, customer, plan, current?.stripeSubscriptionId ?? null);
-    if (reused) return { url: reused };
+    // Due schede che premono insieme: una alla volta, così la seconda trova la
+    // pagina della prima (docs/changelog/2026-12-11-acconto-una-pagina-sola.md).
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`subscription-checkout:${profile.id}`}))`;
+        // Una sola pagina di pagamento aperta e un solo abbonamento (collaudo dell'8/11/2026, E3-01).
+        const reused = await this.reuseSubscriptionCheckout(stripe, customer, plan, current?.stripeSubscriptionId ?? null);
+        if (reused) return { url: reused };
+        return this.openSubscriptionCheckout(stripe, { profileId: profile.id, customer, plan, interval, priceId, taxRates, discount, trialEnd });
+      },
+      { timeout: 30_000, maxWait: 30_000 },
+    );
+  }
+
+  private async openSubscriptionCheckout(
+    stripe: Stripe,
+    p: { profileId: string; customer: string; plan: SubscriptionTier; interval: BillingInterval; priceId: string; taxRates: string[]; discount: { coupon: string }[]; trialEnd: number | undefined },
+  ): Promise<SubscriptionCheckoutResult> {
+    const { customer, plan, interval, priceId, taxRates, discount, trialEnd } = p;
+    const profile = { id: p.profileId };
 
     // Per le Checkout Session in modalità `subscription` Stripe crea un suo
     // documento a ogni addebito: non è la fattura elettronica, che emettiamo
@@ -1036,7 +1053,55 @@ export class BillingService implements OnModuleInit {
       throw new BadRequestException("Tipo di pacchetto visibilità non valido.");
     }
     await this.refuseAbroad(profile.id);
+    const customer = await this.ensureCustomer(stripe, profile);
 
+    // Una sola pagina per lo stesso pacchetto, anche da due schede insieme
+    // (docs/changelog/2026-12-11-acconto-una-pagina-sola.md).
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`boost-checkout:${profile.id}`}))`;
+        const reused = await this.reuseBoostCheckout(stripe, customer, boostType);
+        if (reused) return { url: reused };
+        return this.openBoostCheckout(stripe, customer, profile.id, boostType, priceEurCents);
+      },
+      { timeout: 30_000, maxWait: 30_000 },
+    );
+  }
+
+  /** Giorni del pacchetto nuovo: da oggi, o dalla fine dell'ultimo pacchetto uguale ancora attivo. */
+  async nextBoostPeriod(professionalProfileId: string, type: "BOOST_LOCALE" | "BADGE_REPUTAZIONE" | "STORIA_SUCCESSO", now: Date = new Date()): Promise<{ startsAt: Date; endsAt: Date }> {
+    const last = await this.prisma.visibilityBoost.findFirst({
+      where: { professionalProfileId, type, status: "ACTIVE", endsAt: { gt: now } },
+      orderBy: { endsAt: "desc" },
+      select: { endsAt: true },
+    });
+    const startsAt = last?.endsAt ?? now;
+    const endsAt = new Date(startsAt);
+    endsAt.setDate(endsAt.getDate() + BOOST_DURATION_DAYS);
+    return { startsAt, endsAt };
+  }
+
+  /**
+   * Pagina dello stesso pacchetto già aperta nelle ultime 24 ore: si riapre
+   * quella. Pagata ma non ancora arrivata al sito: lo diciamo invece di farla
+   * pagare di nuovo (docs/changelog/2026-12-11-acconto-una-pagina-sola.md).
+   */
+  private async reuseBoostCheckout(stripe: Stripe, customer: string, boostType: string): Promise<string | null> {
+    const since = Math.floor((Date.now() - CHECKOUT_LOOKBACK_MS) / 1000);
+    const sessions = await stripe.checkout.sessions.list({ customer, created: { gte: since }, limit: 20 });
+    for (const session of sessions.data) {
+      if (session.metadata?.kind !== "boost" || session.metadata?.boostType !== boostType) continue;
+      if (session.status === "open" && session.url) return session.url;
+      if (session.status === "complete" && session.payment_status === "paid") {
+        const paymentIntent = stripeId(session.payment_intent);
+        const recorded = paymentIntent ? await this.prisma.visibilityBoost.findFirst({ where: { stripePaymentId: paymentIntent }, select: { id: true } }) : null;
+        if (!recorded) throw new BadRequestException("Hai appena comprato questo pacchetto: tra pochi secondi lo vedi attivo. Ricarica la pagina.");
+      }
+    }
+    return null;
+  }
+
+  private async openBoostCheckout(stripe: Stripe, customer: string, professionalProfileId: string, boostType: string, priceEurCents: number): Promise<{ url: string | null }> {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       ...EUR_ONLY,
@@ -1050,10 +1115,10 @@ export class BillingService implements OnModuleInit {
           quantity: 1,
         },
       ],
-      customer: await this.ensureCustomer(stripe, profile),
+      customer,
       success_url: `${this.frontendUrl()}/dashboard?boost=attivato`,
       cancel_url: `${this.frontendUrl()}/dashboard`,
-      metadata: { kind: "boost", boostType, professionalProfileId: profile.id },
+      metadata: { kind: "boost", boostType, professionalProfileId },
       // Niente fattura di Stripe: la fattura elettronica la emettiamo noi al
       // pagamento (docs/CHANGELOG.md §378), una ricevuta di Stripe in più
       // sembrerebbe un secondo documento fiscale.
@@ -1188,13 +1253,17 @@ export class BillingService implements OnModuleInit {
       }
 
       if (metadata.kind === "boost" && metadata.professionalProfileId && metadata.boostType) {
-        const endsAt = new Date();
-        endsAt.setDate(endsAt.getDate() + BOOST_DURATION_DAYS);
+        const boostType = metadata.boostType as "BOOST_LOCALE" | "BADGE_REPUTAZIONE" | "STORIA_SUCCESSO";
+        // Pacchetto comprato con lo stesso ancora attivo: parte quando finisce
+        // l'altro, così non si pagano due volte gli stessi giorni
+        // (docs/changelog/2026-12-11-acconto-una-pagina-sola.md).
+        const { startsAt, endsAt } = await this.nextBoostPeriod(metadata.professionalProfileId, boostType);
         await this.prisma.visibilityBoost.create({
           data: {
             professionalProfileId: metadata.professionalProfileId,
-            type: metadata.boostType as "BOOST_LOCALE" | "BADGE_REPUTAZIONE" | "STORIA_SUCCESSO",
+            type: boostType,
             status: "ACTIVE",
+            startsAt,
             endsAt,
             stripePaymentId: typeof session.payment_intent === "string" ? session.payment_intent : undefined,
           },
