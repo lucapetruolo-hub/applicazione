@@ -9,10 +9,13 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directories:
-      - "/"
-      - "/apps/*"
-      - "/packages/*"
+    # Solo la cartella principale: è lì che sta pnpm-lock.yaml. Da "/" Dependabot
+    # vede tutto il workspace pnpm (apps/*, packages/*, e2e) e aggiorna insieme
+    # i package.json e il lockfile. Con anche "/apps/*" e "/packages/*" apriva
+    # una PR per cartella che toccava solo il package.json, senza lockfile, e
+    # non poteva diventare verde (#540, #621 rifatte a mano; #526-#533
+    # doppioni della #523) (docs/changelog/2026-12-11-dependabot-solo-cartella-principale.md).
+    directory: "/"
     schedule:
       interval: monthly
     open-pull-requests-limit: 5
