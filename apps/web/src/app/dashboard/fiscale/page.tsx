@@ -13,7 +13,6 @@ import {
   normalizePartitaIva,
   fiscalFieldErrors,
   parseInvoiceRecipient,
-  professionalFiscalProfileSchema,
   sexFromCodiceFiscale,
   taxIdCheckMessage,
   type MyVerificationStatus,
@@ -26,6 +25,7 @@ import { apiClient } from "@/lib/apiClient";
 import { LoadErrorNotice } from "@/components/LoadErrorNotice";
 import { ProfileMissingNotice, isProfileMissingError } from "@/components/ProfileMissingNotice";
 import { useAuth } from "@/lib/AuthContext";
+import { loadFormSchemas, usePreloadFormSchemas } from "@/lib/formSchemasLazy";
 import { useStepFocus } from "@/lib/useStepFocus";
 import { JourneyProgress, journeyCurrent, setupJourney, useJourneySubscription } from "@/components/verification/SetupJourney";
 import { FiscoArea } from "@/components/fisco/FiscoArea";
@@ -216,6 +216,7 @@ function DashboardFiscaleContent() {
   const comuni = useComuni(true);
   const birthPlace = useBirthPlaceLookup();
   const { user, token, isLoading } = useAuth();
+  usePreloadFormSchemas();
   const router = useRouter();
   const searchParams = useSearchParams();
   // Tipo scelto in registrazione (o via ?entityType= dai vecchi link a
@@ -490,8 +491,10 @@ function DashboardFiscaleContent() {
     // stesso motivo — nessun messaggio Zod grezzo arriva mai fino all'utente,
     // sostituito con il nome esatto del campo (stessa etichetta del form
     // sopra) e il motivo in italiano.
-    const parsed = professionalFiscalProfileSchema.safeParse(payload);
-    if (!parsed.success) {
+    // Schema scaricato al primo tocco (formSchemasLazy.ts); se non arriva
+    // decide il server.
+    const parsed = (await loadFormSchemas())?.professionalFiscalProfileSchema.safeParse(payload);
+    if (parsed && !parsed.success) {
       const issue = parsed.error.issues[0];
       if (!issue) {
         setSaveError("Alcuni dati inseriti non sono validi.");
@@ -525,7 +528,7 @@ function DashboardFiscaleContent() {
     }
 
     try {
-      const updated = await apiClient.updateMyFiscalProfile(token, parsed.data);
+      const updated = await apiClient.updateMyFiscalProfile(token, parsed?.data ?? payload);
       setProfile(updated);
       // Salvati: la bozza non serve più, e quanto salvato è il nuovo punto di partenza.
       if (userId) writeFiscalDraft(userId, null);

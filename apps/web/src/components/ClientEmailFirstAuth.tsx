@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { loadAuthSchemas, usePreloadAuthSchemas } from "@/lib/authSchemasLazy";
+import { loadFormSchemas, usePreloadFormSchemas } from "@/lib/formSchemasLazy";
 import { PASSWORD_CONTAINS_EMAIL_MESSAGE, isMissingRulesProblem, passwordProblem, type EmailStatus } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { AuthField } from "@/components/AuthField";
@@ -87,7 +87,7 @@ export function ClientEmailFirstAuth({
   onAuthenticated: (isNewUser: boolean) => void;
 }) {
   const { login } = useAuth();
-  usePreloadAuthSchemas();
+  usePreloadFormSchemas();
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
   // Uscita dal campo: da lì in poi si propone la correzione del dominio.
@@ -152,7 +152,7 @@ export function ClientEmailFirstAuth({
   }
 
   async function handleContinue() {
-    const schemas = await loadAuthSchemas();
+    const schemas = await loadFormSchemas();
     const parsed = schemas?.emailStatusSchema.safeParse({ email: email.trim() });
     if (parsed && !parsed.success) {
       fieldError("email", parsed.error.issues[0]?.message ?? "Email non valida", "email");

@@ -116,6 +116,7 @@ export * from "./adminNames";
 export * from "./reviewHold";
 export * from "./sameTimeBooking";
 export * from "./professionalClients";
+export * from "./professionalClientsSchemas";
 export * from "./rebookReminder";
 export * from "./recurringJobs";
 export * from "./quoteQuickFill";

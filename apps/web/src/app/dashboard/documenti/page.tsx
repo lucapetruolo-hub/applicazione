@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   INVOICE_SOURCE_LABEL,
-  accountantSettingsSchema,
   accountingMonthLabel,
   courtesyYearTotals,
   occasionalIncomeNotice,
@@ -21,6 +20,7 @@ import { ConsentCheckbox } from "@/components/ConsentCheckbox";
 import { LearnMore } from "@/components/LearnMore";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { loadFormSchemas, usePreloadFormSchemas } from "@/lib/formSchemasLazy";
 import { downloadTextFile } from "@/components/admin/adminUi";
 import { PdfButton, documentDate } from "./_components/DocumentParts";
 import { ButtonWaitBar } from "@/components/WaitBar";
@@ -329,6 +329,7 @@ function YearDownloads({ token, year }: { token: string; year: number }) {
 function AccountantCard({ token, initial }: { token: string; initial: DocumentsOverview["accountant"] }) {
   const [email, setEmail] = useState(initial.email ?? "");
   const [enabled, setEnabled] = useState(initial.enabled);
+  usePreloadFormSchemas();
   const [saved, setSaved] = useState(initial);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -336,15 +337,16 @@ function AccountantCard({ token, initial }: { token: string; initial: DocumentsO
   const dirty = email.trim().toLowerCase() !== (saved.email ?? "") || enabled !== saved.enabled;
 
   async function save() {
-    const parsed = accountantSettingsSchema.safeParse({ email: email.trim() || undefined, enabled });
-    if (!parsed.success) {
+    const input = { email: email.trim() || undefined, enabled };
+    const parsed = (await loadFormSchemas())?.accountantSettingsSchema.safeParse(input);
+    if (parsed && !parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Controlla l'email.");
       return;
     }
     setPending(true);
     setError(null);
     try {
-      const result = await apiClient.updateAccountant(token, parsed.data);
+      const result = await apiClient.updateAccountant(token, parsed?.data ?? input);
       setSaved(result);
       setEmail(result.email ?? "");
       setEnabled(result.enabled);
