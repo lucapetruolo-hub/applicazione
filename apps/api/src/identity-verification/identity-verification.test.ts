@@ -1,9 +1,9 @@
 import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DiditIdentityProvider, canonicalJson, diditDecision, diditReason } from "./didit.provider";
+import { DiditIdentityProvider, canonicalJson, diditDecision, diditReason, diditReviewerNote } from "./didit.provider";
 import { matchDocumentToFiscal } from "./identity-match";
 import { parseRepresentativeLinkToken, representativeLinkToken, representativeLinkValid } from "./representative-link-token";
-import { identityVerificationNeeded } from "./identity-provider-env";
+import { e2eDiditUrl, identityVerificationNeeded } from "./identity-provider-env";
 import { EXPIRED_BADGE_REASON, IdentityVerificationService, SANDBOX_BADGE_REASON, STANDBY_PROVIDER_STATUS, badgeOverTime, documentExpiry, expectedPerson, startOfRomeDay, profileSetupMissing, reminderDue, setupReminderDue } from "./identity-verification.service";
 
 /** Verifica di documento e selfie con Didit (docs/CHANGELOG.md §253). */
@@ -92,6 +92,41 @@ describe("Didit", () => {
       face_matches: [{ warnings: [{ risk: "LOW_FACE_MATCH_SIMILARITY" }] }],
     });
     expect(decision.warnings).toEqual(["DOCUMENT_EXPIRED", "LOW_FACE_MATCH_SIMILARITY"]);
+  });
+});
+
+describe("commento di chi rifiuta a mano (docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md)", () => {
+  it("prende l'ultimo rifiuto con un commento, anche dentro decision", () => {
+    const reviews = [
+      { user: "a@x.it", new_status: "Declined", comment: "Prima volta", created_at: "2026-12-10T09:00:00Z" },
+      { user: "a@x.it", new_status: "Approved", comment: "", created_at: "2026-12-10T10:00:00Z" },
+      { user: "b@x.it", new_status: "Declined", comment: "  Foto\nsfocata:\trifalla  ", created_at: "2026-12-11T09:00:00Z" },
+    ];
+    expect(diditReviewerNote({ reviews })).toBe("Foto sfocata: rifalla");
+    expect(diditReviewerNote({ decision: { reviews } })).toBe("Foto sfocata: rifalla");
+    expect(diditDecision({ status: "Declined", reviews }).reviewerNote).toBe("Foto sfocata: rifalla");
+  });
+
+  it("niente commento, niente nota: resta il motivo dagli avvisi", () => {
+    expect(diditReviewerNote({ reviews: [] })).toBeNull();
+    expect(diditReviewerNote({ reviews: [{ new_status: "Declined", comment: "   " }] })).toBeNull();
+    expect(diditReviewerNote({})).toBeNull();
+    // Un commento di un'approvazione non diventa un motivo di rifiuto.
+    expect(diditDecision({ status: "Approved", reviews: [{ new_status: "Declined", comment: "x" }] }).reviewerNote).toBeNull();
+  });
+
+  it("commento lungo: tagliato a 300 caratteri", () => {
+    const note = diditReviewerNote({ reviews: [{ new_status: "Declined", comment: "a".repeat(500) }] });
+    expect(note).toHaveLength(300);
+    expect(note!.endsWith("…")).toBe(true);
+  });
+
+  it("finto Didit delle prove: solo un indirizzo su questa macchina", () => {
+    expect(e2eDiditUrl("http://localhost:3009/v3")).toBe("http://localhost:3009/v3");
+    expect(e2eDiditUrl("http://127.0.0.1:3009/v3/")).toBe("http://127.0.0.1:3009/v3");
+    expect(e2eDiditUrl("https://attacker.example/v3")).toBeUndefined();
+    expect(e2eDiditUrl("http://localhost.example.com:80/v3")).toBeUndefined();
+    expect(e2eDiditUrl(undefined)).toBeUndefined();
   });
 });
 
@@ -215,6 +250,21 @@ describe("esito applicato", () => {
     });
     expect(approved.status).toBe("APPROVED");
     expect(verification.markVerifiedByProvider).toHaveBeenCalledWith("pp-1", "didit");
+  });
+
+  it("rifiuto a mano con un commento: il professionista legge il commento (docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md)", async () => {
+    const { service, row, notifications } = build();
+    const manual = { ...row, manualReview: true, status: "NEEDS_REVIEW" };
+    const updated = await service.apply(manual as never, {
+      providerStatus: "Declined",
+      outcome: "DECLINED",
+      person: null,
+      warnings: ["DOCUMENT_EXPIRED"],
+      reason: "Il documento è scaduto.",
+      reviewerNote: "La foto con il documento in mano è sfocata.",
+    });
+    expect(updated.reason).toBe("Chi ha controllato il documento ha scritto: «La foto con il documento in mano è sfocata.»");
+    expect(notifications.notify).toHaveBeenCalledWith("u-1", "IDENTITY_VERIFICATION_DECLINED", { reason: updated.reason });
   });
 
   it("il motivo preciso del fornitore arriva al professionista (§272)", async () => {

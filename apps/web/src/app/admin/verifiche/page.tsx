@@ -75,6 +75,15 @@ function AutomaticChecks({ row, onRecheck, rechecking }: { row: Row; onRecheck?:
         <div>
           <AdminPill tone={identity.tone}>{identity.text}</AdminPill>
           {row.identity.reason ? <div style={{ color: brand.grafite70, fontSize: 13 }}>{row.identity.reason}</div> : null}
+          {/* Controllo a mano: si decide nella console del fornitore, il sito si aggiorna da solo. */}
+          {row.identity.status === "NEEDS_REVIEW" && row.identity.consoleUrl ? (
+            <div style={{ fontSize: 13 }}>
+              <a href={row.identity.consoleUrl} target="_blank" rel="noopener noreferrer" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
+                Apri la console della verifica
+              </a>
+              <span style={{ color: brand.grafite70 }}> · in In Review, poi Approve o Decline con il motivo (lo legge il professionista)</span>
+            </div>
+          ) : null}
           {/* Badge nel tempo (§338): fino a quando vale e se è solo una prova. */}
           {row.identity.validUntil ? (
             <div style={{ color: brand.grafite70, fontSize: 13 }}>

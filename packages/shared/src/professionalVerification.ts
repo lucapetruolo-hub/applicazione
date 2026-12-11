@@ -67,6 +67,9 @@ export type ProfessionalVerificationRow = {
     documentExpiresAt: string | null;
     /** Solo se approvata: fino a quando tiene il badge (scadenza del documento o 5 anni). */
     validUntil: string | null;
+    /** Controllo a mano (docs/changelog/2026-12-10-verifica-a-mano.md): pagina della console dove si decide. */
+    manualReview: boolean;
+    consoleUrl: string | null;
   } | null;
   /** Verifiche di codice fiscale e partita IVA (VIES, Openapi). */
   taxIdChecks: { kind: "CODICE_FISCALE" | "PARTITA_IVA"; status: "PENDING" | "VALID" | "INVALID" | "REVIEW"; detail: string | null; officialName: string | null }[];
