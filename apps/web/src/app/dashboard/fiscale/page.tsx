@@ -746,10 +746,7 @@ function DashboardFiscaleContent() {
               Prima la carta, poi i dati fiscali
             </Text>
             <Text fontSize={16} color={brand.grafite70}>
-              {cardFirst.text}
-            </Text>
-            <Text fontSize={16} color={brand.grafite70}>
-              Appena la carta è salvata torni qui: servono circa 2 minuti.
+              {cardFirst.text} Appena la carta è salvata torni qui: servono circa 2 minuti.
             </Text>
             <Link href={cardFirst.action.href} style={{ textDecoration: "none", alignSelf: "flex-start" }}>
               <Button tabIndex={-1} variant="primary">{cardFirst.action.label}</Button>
