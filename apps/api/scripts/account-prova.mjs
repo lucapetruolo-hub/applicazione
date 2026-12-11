@@ -144,6 +144,8 @@ const CLIENTI = [
   { chiave: "deluca", nome: "Francesca", cognome: "De Luca", citta: "Firenze", via: "Via Gioberti", civico: "34", tel: "+39 3000000104" },
   { chiave: "greco", nome: "Alessandro", cognome: "Greco", citta: "Roma", via: "Via Tuscolana", civico: "512", tel: "+39 3000000105" },
   { chiave: "marino", nome: "Elena", cognome: "Marino", citta: "Bari", via: "Via Fanelli", civico: "9", tel: "+39 3000000106" },
+  // Per il giro 2 del foglio di collaudo: lavoro di più giorni già in corso con Ricci.
+  { chiave: "russo", nome: "Marta", cognome: "Russo", citta: "Roma", via: "Via Appia Nuova", civico: "220", tel: "+39 3000000107" },
 ];
 
 // --- Lavori passati con recensione: [professionista, cliente, giorni fa, voto, testo, risposta?]
@@ -322,9 +324,17 @@ async function crea() {
   // 6) Elena (Bari): richiesta urgente aperta a tutti i traslocatori, Lorusso ha rifiutato per date.
   await richiesta({ pro: null, cliente: clienti.get("marino"), categorie, categoria: "traslochi", descrizione: "Devo spostare un divano e un armadio dal secondo piano a un box nello stesso quartiere, entro sabato.", fra: 2, stato: "aperta", urgente: true, rifiutoDa: lead("lorusso") });
 
+  // 7) Marta (Roma): imbiancatura di 4 giorni con Ricci iniziata ieri, oggi è il giorno 2 di 4.
+  // Ieri Ricci ha chiuso la giornata con "No, solo per oggi" e una riga nel diario
+  // (docs/changelog/2026-12-11-account-prova-piu-giorni.md).
+  await lavoro({ pro: lead("ricci"), cliente: clienti.get("russo"), categorie, giorniFa: 1, stato: "in-corso", giorniLavoro: 4,
+    descrizione: "Imbiancare tutto l'appartamento (tre stanze, cucina, bagno e corridoio), circa 85 metri quadri di pavimento. Prima va stuccata qualche crepa.",
+    voci: [["Stuccatura crepe e preparazione pareti", 250, 350], ["Imbiancatura appartamento (circa 85 m²)", 1100, 1500]],
+    diario: "Coperti mobili e pavimenti, stuccate le crepe di soggiorno e corridoio. Domani prima mano." });
+
   for (const p of pro.values()) await aggiornaNumeri(p.profileId);
 
-  console.log(`Creati ${PROFESSIONISTI.length} professionisti e ${CLIENTI.length} clienti di prova, ${RECENSIONI.length} recensioni e 6 storie in corso.`);
+  console.log(`Creati ${PROFESSIONISTI.length} professionisti e ${CLIENTI.length} clienti di prova, ${RECENSIONI.length} recensioni e 7 storie in corso.`);
   await elenco();
   // Con PROVA_PASSWORD (GitHub) non si stampa: i registri del repo pubblico li vede chiunque.
   console.log(process.env.PROVA_PASSWORD?.trim() ? "\nPassword di tutti: quella del segreto PROVA_PASSWORD." : `\nPassword di tutti (salvala, non si rivede): ${PASSWORD}`);
@@ -526,12 +536,15 @@ function vociDa(p, voci) {
  * lavoro (pagamento diretto) -> eventuale recensione.
  * giorniFa > 0 = nel passato, < 0 = nel futuro.
  */
-async function lavoro({ pro, cliente, categorie, giorniFa, stato, voto, testo, risposta, descrizione, voci }) {
+async function lavoro({ pro, cliente, categorie, giorniFa, stato, voto, testo, risposta, descrizione, voci, giorniLavoro = 1, diario }) {
   const p = pro.dati;
   const items = vociDa(pro, voci);
   const totMin = items.reduce((s, [, min]) => s + min * 100, 0);
   const totMax = items.reduce((s, [, , max]) => s + max * 100, 0);
-  const quando = giorni(-giorniFa, 9);
+  const inCorso = stato === "in-corso";
+  const quando = giorni(-giorniFa, inCorso ? 8 : 9);
+  // Più giorni: stessa fascia ogni giorno, la fine è l'ultimo giorno alle 16 (come lo salva il sito).
+  const fine = giorniLavoro > 1 ? new Date(quando.getTime() + (giorniLavoro - 1) * DAY + 8 * 60 * 60 * 1000) : new Date(quando.getTime() + 3 * 60 * 60 * 1000);
   const creata = new Date(quando.getTime() - 6 * DAY);
   const richiesta = await prisma.guidedRequest.create({
     data: { ...datiRichiesta(cliente, categorie, p.categoria, descrizione), status: "CLOSED", closedReason: "COMPLETED", professionalProfileId: pro.profileId, createdAt: creata, updatedAt: creata },
@@ -543,7 +556,8 @@ async function lavoro({ pro, cliente, categorie, giorniFa, stato, voto, testo, r
       guidedRequestId: richiesta.id,
       professionalProfileId: pro.profileId,
       estimatedStartDate: quando,
-      arrivalTime: "09:00",
+      estimatedEndDate: giorniLavoro > 1 ? fine : null,
+      arrivalTime: inCorso ? "08:00" : "09:00",
       paymentOptions: ["DIRECT"],
       cancellationNoticeHours: 24,
       status: "ACCEPTED",
@@ -569,13 +583,13 @@ async function lavoro({ pro, cliente, categorie, giorniFa, stato, voto, testo, r
       clientId: cliente.userId,
       professionalProfileId: pro.profileId,
       scheduledAt: quando,
-      scheduledEndAt: new Date(quando.getTime() + 3 * 60 * 60 * 1000),
-      arrivalTime: "09:00",
+      scheduledEndAt: fine,
+      arrivalTime: inCorso ? "08:00" : "09:00",
       cancellationNoticeHours: 24,
       serviceMode: "HOME",
       status: finito ? "COMPLETED" : "CONFIRMED",
       acceptedTerms: shared.buildAcceptedTerms({
-        start: quando, hours: 24, lateCancelKeepsDeposit: false, paymentMethod: "DIRECT",
+        start: quando, end: fine, hours: 24, lateCancelKeepsDeposit: false, paymentMethod: "DIRECT",
         totals: { totalMinEurCents: totMin, totalMaxEurCents: totMax }, depositPercent: 0, onlyPaymentOption: true, now: inviato,
       }),
       recipientName: c.nome,
@@ -591,9 +605,14 @@ async function lavoro({ pro, cliente, categorie, giorniFa, stato, voto, testo, r
       professionalCompletionNote: finito || daConfermare ? "Lavoro terminato, tutto funzionante." : null,
       completionDeclarationAcceptedAt: finito || daConfermare ? new Date(quando.getTime() + 3 * 60 * 60 * 1000) : null,
       clientConfirmedCompletedAt: finito ? new Date(quando.getTime() + 8 * 60 * 60 * 1000) : null,
+      // Primo giorno chiuso con "No, solo per oggi" alle 15:30.
+      dayDoneAt: inCorso && diario ? new Date(quando.getTime() + 7.5 * 60 * 60 * 1000) : null,
       createdAt: new Date(inviato.getTime() + 2 * 60 * 60 * 1000),
     },
   });
+  if (inCorso && diario) {
+    await prisma.bookingDayLog.create({ data: { bookingId: booking.id, date: quando.toISOString().slice(0, 10), note: diario, createdAt: new Date(quando.getTime() + 7.5 * 60 * 60 * 1000) } });
+  }
   await prisma.jobPayment.create({
     data: {
       bookingId: booking.id,
