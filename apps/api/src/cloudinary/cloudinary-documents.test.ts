@@ -68,8 +68,14 @@ describe("ownCloudinaryMedia e deleteOwnMedia", () => {
   });
 
   it("riconosce solo foto e video del nostro Cloudinary", () => {
-    expect(ownCloudinaryMedia("https://res.cloudinary.com/demo/image/upload/v17/guided-requests/abc.jpg", "demo")).toEqual({ resourceType: "image", publicId: "guided-requests/abc" });
-    expect(ownCloudinaryMedia("https://res.cloudinary.com/demo/video/upload/v17/guided-requests/clip.mp4", "demo")).toEqual({ resourceType: "video", publicId: "guided-requests/clip" });
+    expect(ownCloudinaryMedia("https://res.cloudinary.com/demo/image/upload/v17/guided-requests/abc.jpg", "demo")).toEqual({ resourceType: "image", publicId: "guided-requests/abc", type: "upload" });
+    expect(ownCloudinaryMedia("https://res.cloudinary.com/demo/video/upload/v17/guided-requests/clip.mp4", "demo")).toEqual({ resourceType: "video", publicId: "guided-requests/clip", type: "upload" });
+    // Foto privata (docs/changelog/2026-12-11-foto-private.md).
+    expect(ownCloudinaryMedia("https://res.cloudinary.com/demo/image/authenticated/v17/timeline-updates/abc.jpg", "demo")).toEqual({
+      resourceType: "image",
+      publicId: "timeline-updates/abc",
+      type: "authenticated",
+    });
     expect(ownCloudinaryMedia("https://res.cloudinary.com/altro/image/upload/v17/a.jpg", "demo")).toBeNull();
     expect(ownCloudinaryMedia("https://res.cloudinary.com/demo/raw/upload/v17/x-fattura.pdf", "demo")).toBeNull();
     expect(ownCloudinaryMedia("https://sito.example/copertine/idraulico-1.jpg", "demo")).toBeNull();
@@ -118,6 +124,6 @@ describe("ownCloudinaryMedia e deleteOwnMedia", () => {
 
     const mine = `receipts/${ownedPublicId("user-1")}`;
     expect(await service.deleteImageByUrl("user-1", `https://res.cloudinary.com/demo/image/upload/v1/${mine}.jpg`)).toBe(true);
-    expect(single).toHaveBeenCalledWith(mine, { resource_type: "image", invalidate: true });
+    expect(single).toHaveBeenCalledWith(mine, { resource_type: "image", type: "upload", invalidate: true });
   });
 });

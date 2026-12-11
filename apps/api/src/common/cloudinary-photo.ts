@@ -1,3 +1,5 @@
+import { v2 as cloudinary } from "cloudinary";
+import { privateMediaRef } from "../cloudinary/private-media";
 /**
  * Scarica una foto del nostro Cloudinary in JPEG ridotto (un video come
  * fotogramma iniziale). Solo dal nostro cloud, mai da un indirizzo qualsiasi,
@@ -22,7 +24,19 @@ export async function fetchCloudinaryPhoto(url: string, onError?: (message: stri
   const videoPrefix = `${prefix}video/upload/`;
   const path = (url.split("?")[0] ?? "").split("#")[0] ?? "";
   let source: string;
-  if (path.startsWith(imagePrefix)) {
+  const privateRef = privateMediaRef(path);
+  if (privateRef) {
+    // Foto privata (docs/changelog/2026-12-11-foto-private.md): indirizzo firmato dalla nostra
+    // chiave Cloudinary, costruito dall'SDK con l'host fisso di Cloudinary.
+    source = cloudinary.url(privateRef.publicId, {
+      resource_type: privateRef.resourceType,
+      type: "authenticated",
+      sign_url: true,
+      secure: true,
+      format: "jpg",
+      raw_transformation: privateRef.resourceType === "video" ? `${PHOTO_TRANSFORM},so_0` : PHOTO_TRANSFORM,
+    });
+  } else if (path.startsWith(imagePrefix)) {
     source = `https://res.cloudinary.com/${encodeURIComponent(cloud)}/image/upload/${PHOTO_TRANSFORM}/${path.slice(imagePrefix.length)}`;
   } else if (path.startsWith(videoPrefix)) {
     // Fotogramma iniziale in JPEG: estensione cambiata con le stringhe, senza

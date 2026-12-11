@@ -9,6 +9,7 @@ import { opsAlert } from "../common/ops-alert";
 import { v2 as cloudinary } from "cloudinary";
 import { MEDIA_VIDEO_MAX_SECONDS } from "@professionisti/shared";
 import { isMediaOwnedBy, ownedPublicId } from "./media-owner";
+import { isPrivateMediaFolder } from "./private-media";
 
 /**
  * Manda il file a Cloudinary: dal disco a pezzi se Multer l'ha scritto lì
@@ -50,8 +51,13 @@ export function cloudinaryPublicId(url: string | null | undefined): string | nul
     return null;
   }
   if (parsed.hostname !== "res.cloudinary.com") return null;
-  const match = /^\/[^/]+\/image\/upload\/(?:v\d+\/)?(.+?)(?:\.[a-z0-9]+)?$/i.exec(parsed.pathname);
+  const match = /^\/[^/]+\/image\/(?:upload|authenticated)\/(?:v\d+\/)?(.+?)(?:\.[a-z0-9]+)?$/i.exec(parsed.pathname);
   return match?.[1] ? decodeURIComponent(match[1]) : null;
+}
+
+/** "authenticated" per le foto private (private-media.ts), "upload" per le pubbliche. */
+export function cloudinaryDeliveryType(url: string | null | undefined): "upload" | "authenticated" {
+  return url?.includes("/authenticated/") ? "authenticated" : "upload";
 }
 
 /**
@@ -59,7 +65,10 @@ export function cloudinaryPublicId(url: string | null | undefined): string | nul
  * `public_id` per cancellarli. `null` per tutto il resto (altri siti, un altro
  * Cloudinary, le copertine pronte del sito, i documenti "raw").
  */
-export function ownCloudinaryMedia(url: string | null | undefined, cloudName: string | undefined): { resourceType: "image" | "video"; publicId: string } | null {
+export function ownCloudinaryMedia(
+  url: string | null | undefined,
+  cloudName: string | undefined,
+): { resourceType: "image" | "video"; publicId: string; type: "upload" | "authenticated" } | null {
   if (!url || !cloudName) return null;
   let parsed: URL;
   try {
@@ -69,9 +78,13 @@ export function ownCloudinaryMedia(url: string | null | undefined, cloudName: st
   }
   if (parsed.hostname !== "res.cloudinary.com") return null;
   // Gli indirizzi salvati sono i `secure_url` di Cloudinary: versione e nome, senza trasformazioni.
-  const match = /^\/([^/]+)\/(image|video)\/upload\/(?:v\d+\/)?(.+?)(?:\.[a-z0-9]+)?$/i.exec(parsed.pathname);
-  if (!match || match[1] !== cloudName || !match[3]) return null;
-  return { resourceType: match[2]!.toLowerCase() as "image" | "video", publicId: decodeURIComponent(match[3]) };
+  const match = /^\/([^/]+)\/(image|video)\/(upload|authenticated)\/(?:v\d+\/)?(.+?)(?:\.[a-z0-9]+)?$/i.exec(parsed.pathname);
+  if (!match || match[1] !== cloudName || !match[4]) return null;
+  return {
+    resourceType: match[2]!.toLowerCase() as "image" | "video",
+    publicId: decodeURIComponent(match[4]),
+    type: match[3]!.toLowerCase() as "upload" | "authenticated",
+  };
 }
 
 /** Toglie il file temporaneo dal disco, anche se il caricamento non è riuscito. */
@@ -162,6 +175,8 @@ export class CloudinaryService {
             // Nome con l'impronta di chi carica: si potrà cancellare solo da lui (media-owner.ts).
             public_id: ownedPublicId(ownerId),
             resource_type: "image",
+            // Scontrini: privati, si vedono solo con un indirizzo firmato che scade (private-media.ts).
+            ...(isPrivateMediaFolder(folder) ? { type: "authenticated" } : {}),
             allowed_formats: [...ALLOWED_IMAGE_FORMATS],
             // quality/fetch_format "auto": Cloudinary sceglie la compressione
             // migliore per contenuto e il formato più leggero supportato dal
@@ -208,18 +223,23 @@ export class CloudinaryService {
   async deleteOwnMedia(ownerId: string, urls: readonly (string | null | undefined)[]): Promise<number> {
     if (!this.isConfigured) return 0;
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-    const byType: Record<"image" | "video", Set<string>> = { image: new Set(), video: new Set() };
+    // Per tipo di file e di consegna (pubblica o privata, private-media.ts): una chiamata per gruppo.
+    const groups = new Map<string, { resourceType: "image" | "video"; type: "upload" | "authenticated"; ids: Set<string> }>();
     for (const url of urls) {
       const media = ownCloudinaryMedia(url, cloudName);
-      if (media && isMediaOwnedBy(media.publicId, ownerId)) byType[media.resourceType].add(media.publicId);
+      if (!media || !isMediaOwnedBy(media.publicId, ownerId)) continue;
+      const key = `${media.resourceType}:${media.type}`;
+      const group = groups.get(key) ?? { resourceType: media.resourceType, type: media.type, ids: new Set<string>() };
+      group.ids.add(media.publicId);
+      groups.set(key, group);
     }
     let requested = 0;
-    for (const resourceType of ["image", "video"] as const) {
-      const ids = [...byType[resourceType]];
+    for (const { resourceType, type, ids: idSet } of groups.values()) {
+      const ids = [...idSet];
       for (let start = 0; start < ids.length; start += 100) {
         const chunk = ids.slice(start, start + 100);
         try {
-          await cloudinary.api.delete_resources(chunk, { resource_type: resourceType, type: "upload", invalidate: true });
+          await cloudinary.api.delete_resources(chunk, { resource_type: resourceType, type, invalidate: true });
           requested += chunk.length;
         } catch (error) {
           const message = typeof error === "object" && error !== null && "message" in error ? String((error as { message: unknown }).message) : String(error);
@@ -234,7 +254,7 @@ export class CloudinaryService {
     const publicId = cloudinaryPublicId(url);
     if (!this.isConfigured || !publicId || !isMediaOwnedBy(publicId, ownerId)) return false;
     try {
-      const result = (await cloudinary.uploader.destroy(publicId, { resource_type: "image", invalidate: true })) as { result?: string };
+      const result = (await cloudinary.uploader.destroy(publicId, { resource_type: "image", type: cloudinaryDeliveryType(url), invalidate: true })) as { result?: string };
       return result.result === "ok" || result.result === "not found";
     } catch {
       return false;
@@ -295,6 +315,8 @@ export class CloudinaryService {
       public_id: ownedPublicId(ownerId),
       timestamp: String(Math.floor(Date.now() / 1000)),
       transformation: `c_limit,w_854,h_854,du_${maxSeconds + 5},q_auto`,
+      // Video della chat e della richiesta: privati, anche questo dentro la firma (private-media.ts).
+      ...(isPrivateMediaFolder(folder) ? { type: "authenticated" } : {}),
     };
     const signature = cloudinary.utils.api_sign_request(params, apiSecret);
     return {
@@ -392,6 +414,9 @@ export class CloudinaryService {
           {
             folder,
             resource_type: resourceType,
+            // Chat, richiesta e fine lavoro: foto e video privati (private-media.ts). I documenti
+            // restano come prima: si scaricano già solo dalla nostra API.
+            ...(resourceType !== "raw" && isPrivateMediaFolder(folder) ? { type: "authenticated" } : {}),
             ...(resourceType === "image" ? { allowed_formats: [...ALLOWED_IMAGE_FORMATS] } : resourceType === "raw" ? { allowed_formats: [...ALLOWED_DOCUMENT_FORMATS] } : {}),
             ...(transformation ? { transformation } : {}),
             // Foto e video col nome che porta l'impronta di chi carica (media-owner.ts).

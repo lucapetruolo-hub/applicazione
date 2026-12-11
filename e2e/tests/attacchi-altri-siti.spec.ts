@@ -99,3 +99,79 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await page.close();
   });
 }
+
+/** Codice a 6 cifre dell'app (RFC 6238), come `apps/api/src/admin/admin-two-factor.ts`. */
+function appCode(groupedKey: string, stepOffset = 0): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0;
+  let value = 0;
+  const bytes: number[] = [];
+  for (const char of groupedKey.replace(/\s/g, "")) {
+    value = (value << 5) | alphabet.indexOf(char);
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + stepOffset));
+  const hmac = createHmac("sha1", Buffer.from(bytes)).update(counter).digest();
+  const offset = hmac.readUInt8(hmac.length - 1) & 15;
+  return String((hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
+  test(`verifica in due passaggi a scelta del professionista (${device})`, async ({ browser }) => {
+    const pro = await createProfessional(prisma, `Elettricista Codice ${device}`);
+    const user = await prisma.user.update({ where: { id: pro.userId }, data: { passwordHash: await bcrypt.hash("Password-Giusta1", 4) } });
+
+    // Attivazione dal profilo: codice QR, chiave a mano, primo codice.
+    const page = await pageAsClient(browser, pro.userId, size);
+    await page.goto("/account");
+    await page.getByRole("button", { name: "Attiva la verifica in due passaggi" }).click();
+    await expect(page.getByRole("img", { name: "Codice QR da inquadrare con l'app per i codici" })).toBeVisible();
+    await page.getByRole("button", { name: "Non riesci a inquadrarlo? Scrivi la chiave" }).click();
+    const key = (await page.locator("code.admin-2fa-key").textContent()) ?? "";
+    await page.screenshot({ path: `test-results/due-passaggi-attiva-${device}.png`, fullPage: false });
+    await page.getByLabel("Codice di 6 cifre dell'app").fill(appCode(key));
+    await expect(page.getByText("Attiva", { exact: true })).toBeVisible();
+    await expect.poll(async () => (await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).adminTotpEnabledAt).not.toBeNull();
+    await page.context().close();
+
+    // Accesso con la password: la pagina chiede il codice dell'app.
+    const context = await browser.newContext({
+      baseURL: process.env.E2E_WEB_URL ?? "http://localhost:3000",
+      locale: "it-IT",
+      viewport: size.viewport,
+      isMobile: size.isMobile,
+      hasTouch: size.isMobile,
+      deviceScaleFactor: 2,
+      storageState: { cookies: [], origins: [{ origin: process.env.E2E_WEB_URL ?? "http://localhost:3000", localStorage: [{ name: "cookie-consent-v1", value: "denied" }] }] },
+    });
+    const login = await context.newPage();
+    await login.goto("/accedi");
+    await login.getByRole("textbox", { name: "Email" }).fill(user.email!);
+    await login.getByRole("textbox", { name: "Password" }).fill("Password-Giusta1");
+    await login.getByRole("button", { name: "Accedi", exact: true }).click();
+    const gate = login.getByRole("dialog", { name: "Scrivi il codice dell'app" });
+    await expect(gate).toBeVisible();
+    await expect(gate.getByLabel("Codice di 6 cifre dell'app")).toBeFocused();
+    await login.waitForTimeout(600);
+    await login.screenshot({ path: `test-results/due-passaggi-accesso-${device}.png` });
+    const axe = await new AxeBuilder({ page: login }).include(".second-step-gate").analyze();
+    expect(axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual([]);
+    // Con il token a metà nessun'altra pagina risponde.
+    expect(await login.evaluate(() => window.localStorage.getItem("professionisti_token"))).toBeNull();
+    // Codice sbagliato una volta sola: la rotta accetta 5 codici al minuto dallo stesso indirizzo.
+    if (device === "telefono") {
+      await gate.getByLabel("Codice di 6 cifre dell'app").fill("000000");
+      await expect(gate.getByText("Codice non corretto.", { exact: false })).toBeVisible();
+    }
+    await gate.getByLabel("Codice di 6 cifre dell'app").fill(appCode(key, 1));
+    await expect(gate).toBeHidden();
+    await expect(login).toHaveURL(/\/dashboard/);
+    expect(await login.evaluate(() => window.localStorage.getItem("professionisti_token"))).not.toBeNull();
+    await context.close();
+  });
+}

@@ -1,3 +1,4 @@
+import { EMAIL_MEDIA_LINK_SECONDS, privateMediaRef, signedPrivateMediaUrl } from "../../cloudinary/private-media";
 import { calendarDetail } from "../booking-calendar";
 import { frontendUrl } from "../email-brand";
 import { renderEmail, type RenderedEmail } from "../email-layout";
@@ -144,6 +145,15 @@ function requestPlaceDetail(summary: RequestSummary, city: string | null): { lab
  */
 export function requestPhotos(urls: string[] | undefined): { label: string; images: { src: string; href: string }[] } | undefined {
   const images = (urls ?? []).flatMap((url) => {
+    const ref = privateMediaRef(url);
+    if (ref) {
+      // Foto private (docs/changelog/2026-12-11-foto-private.md): nell'email indirizzi firmati
+      // che valgono 7 giorni, la miniatura ritagliata da Cloudinary e la foto intera.
+      const seconds = EMAIL_MEDIA_LINK_SECONDS;
+      const isVideo = ref.resourceType === "video";
+      const thumb = signedPrivateMediaUrl({ ...ref, format: "jpg", preset: isVideo ? "frame176" : "thumb176" }, { seconds });
+      return [{ src: thumb, href: signedPrivateMediaUrl(ref, { seconds, ...(isVideo ? {} : { width: 1080 }) }) }];
+    }
     const thumb = cloudinaryThumbnail(url);
     return thumb ? [{ src: thumb, href: url }] : [];
   });

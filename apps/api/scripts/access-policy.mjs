@@ -22,6 +22,8 @@ const BOTH = ["clientA", "proA"];
 const STRANGERS = ["clientB", "proB"];
 
 const publicRoutes = [
+  // Foto private: il biglietto firmato che scade è il permesso (docs/changelog/2026-12-11-foto-private.md).
+  "GET /media/:token/:name",
   "GET /address/place/:id",
   "GET /address/postal-code",
   "GET /address/postal-code/check",
@@ -147,6 +149,17 @@ const selfAny = [
   // "Ce ne occupiamo noi" (§392): la richiesta di chi chiama.
   "POST /problem-match/takeover",
   "POST /auth/change-password",
+  // Anteprima firmata di un video appena caricato su Cloudinary (docs/changelog/2026-12-11-foto-private.md).
+  "POST /guided-requests/video-upload/done",
+  // Verifica in due passaggi a scelta (docs/changelog/2026-12-11-attacchi-altri-siti.md): le "login" servono al token a metà.
+  "GET /auth/2fa",
+  "POST /auth/2fa/setup",
+  "POST /auth/2fa/enable",
+  "POST /auth/2fa/disable",
+  "GET /auth/2fa/login",
+  "POST /auth/2fa/login",
+  "POST /auth/2fa/login/email-code",
+  "POST /auth/2fa/login/email-code/confirm",
   "POST /auth/logout",
   "POST /auth/logout-others",
   "DELETE /auth/me",

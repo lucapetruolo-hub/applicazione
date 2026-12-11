@@ -7710,6 +7710,23 @@ body:has([aria-modal="true"]) .toast-stack {
 
 /* Verifica in due passaggi dell'area admin (AdminTwoFactorGate,
    docs/CHANGELOG.md §359). */
+.second-step-gate {
+  /* Secondo passaggio dell'accesso (docs/changelog/2026-12-11-attacchi-altri-siti.md): copre la pagina sul fondo crema. */
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 72px 16px 32px;
+  background: #faf2e8;
+}
+@media (max-width: 600px) {
+  .second-step-gate {
+    padding-top: 32px;
+  }
+}
 .admin-2fa-qr {
   padding: 12px;
   background: #ffffff;

@@ -1,5 +1,6 @@
 "use client";
 
+import { API_URL } from "@/lib/apiUrl";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Icon, brand } from "@professionisti/ui";
@@ -10,13 +11,14 @@ import { notificationTopicStyle } from "@/lib/notificationTopicStyle";
 /**
  * Foto del lavoro nel popup di un nuovo messaggio, al posto dell'icona
  * (docs/changelog/2026-11-03-foto-richiesta-nei-messaggi.md). Solo un
- * indirizzo di Cloudinary, l'unico da cui il sito carica le foto.
+ * indirizzo di Cloudinary o una foto privata firmata dalla nostra API
+ * (docs/changelog/2026-12-11-foto-private.md).
  */
 function chatToastPhoto(type: string, payload: unknown): string | null {
   if (type !== "TIMELINE_MESSAGE_FROM_CLIENT" && type !== "TIMELINE_MESSAGE_FROM_PROFESSIONAL") return null;
   if (!payload || typeof payload !== "object") return null;
   const url = (payload as Record<string, unknown>).requestPhotoUrl;
-  return typeof url === "string" && url.startsWith("https://res.cloudinary.com/") ? url : null;
+  return typeof url === "string" && (url.startsWith("https://res.cloudinary.com/") || url.startsWith(`${API_URL}/media/`)) ? url : null;
 }
 
 function ToastCard({

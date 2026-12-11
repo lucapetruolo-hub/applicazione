@@ -17,6 +17,8 @@ export type AuthenticatedRequest = Request & {
     session?: { jti?: string; exp?: number };
     /** Quando (secondi) è stato emesso il token: il cambio email chiede un accesso recente a chi entra solo con Google. */
     issuedAt?: number;
+    /** Password (o Google) giusta ma manca ancora il codice della verifica in due passaggi (ACCOUNT_2FA_PENDING_ROUTES). */
+    secondStepPending?: boolean;
   };
 };
 
@@ -25,7 +27,23 @@ export type AuthenticatedRequest = Request & {
  * quando è stato emesso (controllo sicurezza, docs/CHANGELOG.md §292). I token
  * emessi prima non hanno `sv` e valgono come versione 0.
  */
-export type SessionTokenPayload = { sub: string; sv?: number; amfa?: number; jti?: string; exp?: number; iat?: number };
+export type SessionTokenPayload = { sub: string; sv?: number; amfa?: number; jti?: string; exp?: number; iat?: number; mfa?: "pending" };
+
+/**
+ * Verifica in due passaggi a scelta di chi lavora sul sito
+ * (docs/changelog/2026-12-11-attacchi-altri-siti.md): dopo la password o
+ * Google il token porta `mfa: "pending"`, dura pochi minuti e apre solo
+ * queste rotte, quelle che servono a dare il codice o a uscire.
+ */
+export const ACCOUNT_2FA_PENDING_ROUTES = new Set([
+  "GET /auth/2fa/login",
+  "POST /auth/2fa/login",
+  "POST /auth/2fa/login/email-code",
+  "POST /auth/2fa/login/email-code/confirm",
+  "POST /auth/logout",
+]);
+export const SECOND_STEP_PENDING_MESSAGE = "Per entrare scrivi prima il codice dell'app sul telefono.";
+export const SECOND_STEP_TOKEN_MINUTES = 10;
 
 /**
  * `jti`: codice casuale di questo accesso, che "Esci" mette tra gli accessi
@@ -96,12 +114,17 @@ export class JwtAuthGuard implements CanActivate {
     if (user.suspendedAt) {
       throw new ForbiddenException(SUSPENDED_ACCOUNT_MESSAGE);
     }
+    const secondStepPending = payload.mfa === "pending";
+    if (secondStepPending && !ACCOUNT_2FA_PENDING_ROUTES.has(`${request.method} ${request.path}`)) {
+      throw new UnauthorizedException(SECOND_STEP_PENDING_MESSAGE);
+    }
 
     (request as AuthenticatedRequest).user = {
       userId,
       ...(typeof payload.amfa === "number" ? { adminVerifiedAt: payload.amfa } : {}),
       ...(payload.jti ? { session: { jti: payload.jti, exp: payload.exp } } : {}),
       ...(typeof payload.iat === "number" ? { issuedAt: payload.iat } : {}),
+      ...(secondStepPending ? { secondStepPending: true } : {}),
     };
     return true;
   }

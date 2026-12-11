@@ -1,3 +1,4 @@
+import { PrivateMediaInterceptor } from "./cloudinary/private-media.interceptor";
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, DiscoveryModule, Reflector } from "@nestjs/core";
 import { SentryGlobalFilter, SentryModule } from "@sentry/nestjs/setup";
@@ -169,6 +170,8 @@ import { RequestBoardModule } from "./request-board/request-board.module";
     { provide: APP_GUARD, useClass: ClientIpThrottlerGuard },
     // Foto e video scritti sul disco da Multer: tolti a fine richiesta (docs/changelog/2026-11-16-traffico-elevato.md).
     { provide: APP_INTERCEPTOR, useClass: TemporaryUploadCleanupInterceptor },
+    // Foto private: indirizzi firmati che scadono (docs/changelog/2026-12-11-foto-private.md).
+    { provide: APP_INTERCEPTOR, useClass: PrivateMediaInterceptor },
     // Invia a Sentry le eccezioni non gestite (i 4xx voluti no), poi
     // risponde come il filtro di default di Nest.
     { provide: APP_FILTER, useClass: SentryGlobalFilter },

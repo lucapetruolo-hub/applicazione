@@ -1,3 +1,4 @@
+import { privateMediaRef } from "../cloudinary/private-media";
 import {
   BadRequestException,
   Body,
@@ -200,6 +201,20 @@ export class GuidedRequestsController {
       throw new HttpException(VIDEO_LIMIT_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
     }
     return ticket;
+  }
+
+  /**
+   * Video caricato direttamente su Cloudinary: l'indirizzo è privato
+   * (docs/changelog/2026-12-11-foto-private.md), quindi il sito chiede qui
+   * quello firmato per l'anteprima. Il controllo che il video sia di chi
+   * chiede e la firma li fa PrivateMediaInterceptor.
+   */
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard)
+  @Post("video-upload/done")
+  videoUploaded(@Body() body?: { url?: unknown }) {
+    if (!privateMediaRef(body?.url)) throw new BadRequestException("Video non trovato: caricalo di nuovo.");
+    return { url: body?.url as string };
   }
 
   // Proxy di download server-to-server per un documento allegato in chat

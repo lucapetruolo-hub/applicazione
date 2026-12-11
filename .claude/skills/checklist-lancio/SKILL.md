@@ -884,7 +884,9 @@ Città, pagine vuote fuori da Google.
     - **Servizi esterni dal vivo**: flusso Didit con documento e selfie
       (punto 15), segnalazione DSA con le tre email (punto 41), pagamento con
       una carta vera sul conto Live di Stripe, confronto delle pagine da
-      telefono e computer (punto 38).
+      telefono e computer (punto 38), foto e video privati della chat (una
+      foto e un video si aprono nella chat; lo stesso link copiato e aperto
+      dopo un'ora dà "scaduto", docs/changelog/2026-12-11-foto-private.md).
 
 47. **Iscrizione al ROC dell'AGCOM** (aggiunto il 24/11/2026,
     docs/changelog/2026-11-24-checklist-roc-e-polizza.md): le piattaforme di
@@ -968,11 +970,6 @@ Cose decise con Luca da non fare prima del lancio, ma da non dimenticare:
 - **Elenchi admin con totale e pagine** (revisione esterna del piano,
   21/10/2026): oggi alcuni elenchi si fermano a 50 o 200 righe senza dirlo.
   Con pochi utenti non pesa; da fare quando crescono.
-- **Secondo codice all'accesso** (22/10/2026, docs/CHANGELOG.md §289):
-  per i professionisti con i pagamenti online attivi, dopo la password un
-  codice da un'app di autenticazione (o via email). Protegge i soldi se la
-  password viene rubata. Oggi c'è già l'email "Nuovo accesso al tuo
-  account" da un dispositivo mai usato.
 - **Link da altri siti verso il nostro** (thread "Visibilità su Google
   (SEO)", 22/10/2026): scheda Google Business del sito, elenchi di attività
   locali, un link "Trovami su …" che i professionisti mettono sul loro sito

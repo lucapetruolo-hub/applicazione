@@ -271,6 +271,74 @@ export function adminMaintenanceEmail(name: string | null, notice: { title: stri
   });
 }
 
+/**
+ * Verifica in due passaggi scelta da chi lavora sul sito
+ * (docs/changelog/2026-12-11-attacchi-altri-siti.md): attivata, tolta o
+ * azzerata con il codice via email. Chi non l'ha fatto lo vede subito.
+ */
+export function accountTwoFactorEmail(
+  name: string | null,
+  change: { event: "enabled" | "disabled" | "reset-by-email"; label: string; at: Date },
+): RenderedEmail {
+  const site = frontendUrl();
+  const when = `**${change.label}**, ${LOGIN_TIME.format(change.at)}`;
+  const title = change.event === "enabled" ? "Verifica in due passaggi attivata" : "Verifica in due passaggi tolta";
+  return renderEmail({
+    kind: "account",
+    subject: title,
+    preheader: `Da ${change.label}.`,
+    greeting: name,
+    title,
+    paragraphs: [
+      change.event === "enabled"
+        ? `Hai attivato la verifica in due passaggi da ${when}. Da ora per entrare servirà anche il codice dell'app sul telefono.`
+        : change.event === "disabled"
+          ? `La verifica in due passaggi del tuo account è stata tolta da ${when}. Da ora per entrare basta la password.`
+          : `Con il codice ricevuto per email è stata tolta la verifica in due passaggi, da ${when}. Se vuoi, riattivala dal tuo account con il telefono nuovo.`,
+      "Se eri tu, non devi fare nulla.",
+    ],
+    cta: { label: "Non ero io: cambia la password", url: `${site}/password-dimenticata` },
+    after: [`Cambiare la password chiude l'accesso su tutti i dispositivi. Per qualsiasi dubbio scrivici a ${EMAIL_BRAND.supportEmail}.`],
+  });
+}
+
+/** Telefono perso all'accesso: codice per entrare e togliere la verifica in due passaggi. */
+export function accountTwoFactorCodeEmail(name: string | null, code: string, minutes: number): RenderedEmail {
+  const site = frontendUrl();
+  return renderEmail({
+    kind: "account",
+    subject: `${code} è il codice per entrare`,
+    preheader: `Vale ${minutes} minuti.`,
+    greeting: name,
+    title: "Hai perso il telefono?",
+    paragraphs: [
+      `Scrivi questo codice per entrare senza l'app. Vale ${minutes} minuti. La verifica in due passaggi verrà tolta: potrai riattivarla con il telefono nuovo.`,
+      `**${code}**`,
+      "Se non l'hai chiesto tu, qualcuno conosce la tua password: cambiala subito.",
+    ],
+    cta: { label: "Cambia la password", url: `${site}/password-dimenticata` },
+    after: [`Per qualsiasi dubbio scrivici a ${EMAIL_BRAND.supportEmail}.`],
+  });
+}
+
+/** Troppi codici sbagliati all'accesso: fermo per qualche minuto. */
+export function accountCodeLockedEmail(name: string | null, minutes: number): RenderedEmail {
+  const site = frontendUrl();
+  return renderEmail({
+    kind: "account",
+    subject: "Troppi codici sbagliati per entrare nel tuo account",
+    preheader: `Per sicurezza l'accesso è fermo per ${minutes} minuti.`,
+    greeting: name,
+    title: "Troppi codici sbagliati",
+    paragraphs: [
+      `Con il tuo account sono stati scritti più volte codici sbagliati della verifica in due passaggi. Per sicurezza l'accesso è fermo per ${minutes} minuti.`,
+      "Chi ci prova conosce già la tua password: se non eri tu, cambiala subito.",
+    ],
+    cta: { label: "Cambia la password", url: `${site}/password-dimenticata` },
+    after: [`Per qualsiasi dubbio scrivici a ${EMAIL_BRAND.supportEmail}.`],
+  });
+}
+
 /** Troppi codici sbagliati per l'area admin: accesso fermo per qualche minuto (§359). */
 export function adminCodeLockedEmail(name: string | null, minutes: number): RenderedEmail {
   const site = frontendUrl();

@@ -1659,6 +1659,24 @@ export function createApiClient(config: ApiClientConfig) {
     undoEmailChange: (token: string) =>
       request<{ email: string }>("/auth/email-change/undo", { method: "POST", body: JSON.stringify({ token }) }),
 
+    /**
+     * Verifica in due passaggi a scelta (docs/changelog/2026-12-11-attacchi-altri-siti.md).
+     * Le `twoFactorLogin*` si chiamano con il token "a metà" dato da login, Google o password nuova.
+     */
+    twoFactorStatus: (token: string) => request<{ enabled: boolean }>("/auth/2fa", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
+    twoFactorSetup: (token: string) => request<AdminTwoFactorSetup>("/auth/2fa/setup", { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
+    twoFactorEnable: (token: string, code: string) =>
+      request<{ token: string }>("/auth/2fa/enable", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ code }) }),
+    twoFactorDisable: (token: string, code: string) =>
+      request<{ enabled: boolean }>("/auth/2fa/disable", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ code }) }),
+    twoFactorLoginStatus: (token: string) => request<{ email: string | null }>("/auth/2fa/login", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
+    twoFactorLogin: (token: string, code: string) =>
+      request<{ token: string }>("/auth/2fa/login", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ code }) }),
+    twoFactorLoginEmailCode: (token: string) =>
+      request<{ email: string | null }>("/auth/2fa/login/email-code", { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
+    twoFactorLoginConfirmEmailCode: (token: string, code: string) =>
+      request<{ token: string }>("/auth/2fa/login/email-code/confirm", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ code }) }),
+
     confirmPasswordReset: (token: string, password: string) =>
       request<AuthResult>("/auth/password-reset/confirm", { method: "POST", body: JSON.stringify({ token, password }) }),
 
@@ -1971,6 +1989,9 @@ export function createApiClient(config: ApiClientConfig) {
      * (docs/changelog/2026-11-18-video-che-carica-ancora.md). `forChat`: cartella della chat.
      * 503 se Cloudinary non è configurato: allora si carica dal nostro server.
      */
+    /** Video privato appena caricato: l'indirizzo firmato per vederlo (docs/changelog/2026-12-11-foto-private.md). */
+    signUploadedVideo: (token: string, url: string) =>
+      request<{ url: string }>("/guided-requests/video-upload/done", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ url }) }),
     getVideoUploadTicket: (token: string, forChat = false) =>
       request<{ uploadUrl: string; fields: Record<string, string> }>("/guided-requests/video-upload", {
         method: "POST",
