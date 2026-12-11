@@ -423,6 +423,11 @@ prima del lancio"):
    mesi gratis (docs/changelog/2026-10-29-offerta-mesi-gratis.md): va
    fissata appena si conosce il giorno, così la danno prima del lancio e
    non finiscono in pausa ("Aggiungi la carta") il giorno stesso.
+   Dal giorno dopo, alle 11:05, i professionisti già iscritti senza carta
+   ricevono da soli un avviso (sito ed email) con la data di apertura
+   (docs/changelog/2026-12-11-avviso-data-del-lancio.md): non serve
+   scriverglielo a mano. Da quel giorno i dati fiscali si compilano solo
+   dopo la carta (punto 5bis).
 0ter. **Offerta mesi gratis** (Admin → Profili da confermare): controllare
    che sia quella voluta (di partenza 3 mesi) e, sul conto Stripe vero,
    provare una volta "Attiva i mesi gratis" e il passaggio a Plus (coupon

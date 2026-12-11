@@ -22,7 +22,7 @@ import { identityProviderFromEnv, identityVerificationNeeded } from "./identity-
 import { matchDocumentToFiscal, type ExpectedPerson } from "./identity-match";
 import { verificationValidUntil } from "./validity";
 import { parseRepresentativeLinkToken, representativeLinkToken, representativeLinkValid } from "./representative-link-token";
-import { cardCanBeGiven } from "../subscriptions/subscription-rules";
+import { cardCanBeGiven, hasLaunched, launchDate } from "../subscriptions/subscription-rules";
 import { ScheduledJob } from "../common/scheduled-job";
 
 export { VERIFICATION_VALID_YEARS, verificationValidUntil } from "./validity";
@@ -64,6 +64,8 @@ const SETUP_REMINDER_WINDOWS: [number, number][] = [
  * Senza la carta per l'abbonamento lo stesso avviso parte il giorno dopo e
  * dopo 3 giorni (docs/changelog/2026-10-30-iscrizione-carta-solida.md).
  */
+/** Avviso della data del lancio solo a chi è iscritto da almeno 5 giorni: prima valgono i promemoria della carta. */
+const LAUNCH_NOTICE_MIN_AGE_DAYS = 5;
 const CARD_REMINDER_WINDOWS: [number, number][] = [
   [1, 3],
   [3, 5],
@@ -663,6 +665,50 @@ export class IdentityVerificationService {
       if (missing.length === 0) continue;
       await this.notificationsService.notify(profile.userId, "PROFILE_SETUP_REMINDER", { missing });
     }
+  }
+
+  /**
+   * Il giorno in cui si fissa `LAUNCH_DATE` (scelta di Luca dell'11/12/2026,
+   * docs/changelog/2026-12-11-avviso-data-del-lancio.md): ai professionisti già
+   * iscritti senza carta un solo avviso "Completa il profilo" con la data di
+   * apertura. I promemoria normali contano dai giorni dall'iscrizione, quindi
+   * chi si è iscritto prima che la carta si potesse dare non ne riceveva più
+   * nessuno, e senza carta non può compilare i dati fiscali (checklist 5bis).
+   * Uno per data: se la data cambia, arriva di nuovo. Solo prima del lancio:
+   * dopo c'è la pausa "Aggiungi la carta".
+   */
+  @ScheduledJob("5 11 * * *", { timeZone: "Europe/Rome" })
+  async remindCardAtLaunchDate(now: Date = new Date()): Promise<number> {
+    const launch = launchDate();
+    if (!cardCanBeGiven() || !launch || hasLaunched(now, launch)) return 0;
+    // Il giorno di Roma: `LAUNCH_DATE` è la mezzanotte italiana, in UTC sarebbe il giorno prima.
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" }).format(launch);
+    const profiles = await this.prisma.professionalProfile.findMany({
+      where: {
+        isDemo: false,
+        deletedAt: null,
+        invitePendingAt: null,
+        suspendedAt: null,
+        user: { suspendedAt: null, deletedAt: null },
+        // I nuovi hanno già i loro promemoria della carta (giorno 1 e 3).
+        createdAt: { lte: new Date(now.getTime() - LAUNCH_NOTICE_MIN_AGE_DAYS * DAY_MS) },
+        subscription: { status: "TRIALING", stripeSubscriptionId: null },
+      },
+      select: SETUP_PROFILE_SELECT,
+      take: 500,
+    });
+    let sent = 0;
+    for (const profile of profiles) {
+      const already = await this.prisma.notification.count({
+        where: { userId: profile.userId, type: "PROFILE_SETUP_REMINDER", payload: { path: ["launchDate"], equals: day } },
+      });
+      if (already > 0) continue;
+      const missing = await this.missingFor(profile);
+      if (!missing.includes("CARD")) continue;
+      await this.notificationsService.notify(profile.userId, "PROFILE_SETUP_REMINDER", { missing, launchDate: day });
+      sent++;
+    }
+    return sent;
   }
 
   /** Cosa manca, come nell'email "Completa il profilo": la carta dei mesi gratis prima di tutto il resto. */

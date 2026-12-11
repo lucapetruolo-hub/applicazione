@@ -381,3 +381,16 @@ describe("promemoria del giorno prima (docs/CHANGELOG.md §234)", () => {
   });
 });
 
+
+describe("avviso della data del lancio (docs/changelog/2026-12-11-avviso-data-del-lancio.md)", () => {
+  it("dice il giorno di apertura, la carta e poi i dati fiscali", () => {
+    const content = notificationEmail("PROFILE_SETUP_REMINDER", { missing: ["CARD", "SEARCH"], launchDate: "2027-02-01" }, ctx)!;
+    expect(content.subject).toBe("Il sito apre il 1 febbraio 2027: attiva i mesi gratis");
+    const text = renderEmail(content).text;
+    expect(text).toContain("Il sito apre ai clienti il 1 febbraio 2027.");
+    expect(text).toContain("dati fiscali");
+  });
+  it("senza data resta il promemoria della carta di sempre", () => {
+    expect(notificationEmail("PROFILE_SETUP_REMINDER", { missing: ["CARD"] }, ctx)!.subject).toBe("Attiva i tuoi mesi gratis");
+  });
+});
