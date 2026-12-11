@@ -42,7 +42,8 @@ test.afterEach(async () => {
   await removeProLeads();
 });
 
-test("richiesta, preventivo e accettazione fino alla pagina di Stripe", async ({ browser }) => {
+/** Richiesta diretta al professionista di prova e il suo preventivo con acconto online del 30%. */
+async function requestWithQuote(): Promise<{ quoteId: string }> {
   const proToken = await loginPro();
   const pro = await api<{ id: string }>("/professionals/me", proToken);
 
@@ -89,11 +90,15 @@ test("richiesta, preventivo e accettazione fino alla pagina di Stripe", async ({
     cancellationNoticeHours: 24,
     lateCancelKeepsDeposit: true,
   });
+  return { quoteId: quote.id };
+}
 
+test("richiesta, preventivo e accettazione fino alla pagina di Stripe", async ({ browser }) => {
+  const { quoteId } = await requestWithQuote();
   const { page, errors } = await pageAs(browser, clientToken);
   await page.goto(`/le-mie-richieste?open=${requestId}`);
   const card = page.locator(`#request-${requestId}`);
-  await card.locator(`#quote-${quote.id}`).getByText("Accetta preventivo", { exact: true }).click();
+  await card.locator(`#quote-${quoteId}`).getByText("Accetta preventivo", { exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Accetta il preventivo" });
   await expect(dialog.getByRole("heading", { name: "Accetta il preventivo" })).toBeVisible();
   await dialog.getByText(/Con la carta, sul sito/).last().click();
@@ -104,4 +109,17 @@ test("richiesta, preventivo e accettazione fino alla pagina di Stripe", async ({
   await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
   expect(errors, "errori del browser sul sito").toEqual([]);
   await page.context().close();
+});
+
+/**
+ * Due schede che premono "Accetta e paga" nello stesso istante, con Stripe di
+ * prova vero (docs/changelog/2026-12-11-acconto-una-pagina-sola.md, collaudo
+ * I-02): devono arrivare alla stessa pagina di pagamento, mai a due. Non paga.
+ */
+test("due schede insieme: una sola pagina di pagamento dell'acconto", async () => {
+  const { quoteId } = await requestWithQuote();
+  const accept = () => api<{ checkoutUrl: string | null }>(`/bookings/from-quote/${quoteId}`, clientToken, "POST", { paymentMethod: "ONLINE" });
+  const [first, second] = await Promise.all([accept(), accept()]);
+  expect(first.checkoutUrl).toMatch(/checkout\.stripe\.com/);
+  expect(second.checkoutUrl, "le due schede hanno aperto due pagine di pagamento diverse").toBe(first.checkoutUrl);
 });

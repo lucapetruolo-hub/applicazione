@@ -287,6 +287,25 @@ export class OnlineMoneyService {
       }
     }
 
+    // Una sola pagina di pagamento per lo stesso acconto o saldo, anche da due
+    // schede insieme (docs/changelog/2026-12-11-acconto-una-pagina-sola.md):
+    // una richiesta alla volta per lavoro, la seconda riapre la pagina della prima.
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`job-checkout:${jp.id}`}))`;
+        return this.openJobCheckout(booking, jp, part, amount);
+      },
+      { timeout: 30_000, maxWait: 30_000 },
+    );
+  }
+
+  private async openJobCheckout(
+    booking: { id: string; professionalProfileId: string; quote: { guidedRequestId: string } | null; professionalProfile: { businessName: string } },
+    jp: NonNullable<Prisma.BookingGetPayload<{ include: { jobPayment: true } }>["jobPayment"]>,
+    part: "deposit" | "balance",
+    amount: number,
+  ): Promise<{ url: string | null }> {
+    const bookingId = booking.id;
     const back = booking.quote
       ? `${this.frontendUrl()}/le-mie-richieste?tab=lavori&open=${booking.quote.guidedRequestId}`
       : `${this.frontendUrl()}/le-mie-richieste?tab=lavori`;
@@ -298,6 +317,8 @@ export class OnlineMoneyService {
     const viaDestination = jp.paidEurCents > 0 && !!jp.stripeDestinationAccountId && !jp.stripeDirectCharge;
     const account = legacy ? null : await this.professionalAccount(booking.professionalProfileId, { direct: !viaDestination });
     const direct = !!account && !viaDestination;
+    const reused = await this.reuseJobCheckout(jp.id, part, amount, direct ? account : null);
+    if (reused) return { url: reused };
     const saveCard = saveCardForBalance(part === "deposit" && !jp.balanceDirect && !!account);
     const metadata = { kind: "job_payment", part, jobPaymentId: jp.id, bookingId, ...(direct ? { stripeAccount: account } : {}) };
     const session = await this.requireStripe().checkout.sessions.create({
@@ -328,7 +349,38 @@ export class OnlineMoneyService {
       cancel_url: back,
       metadata,
     }, onAccount(direct ? account : null));
+    await this.prisma.jobPayment.update({ where: { id: jp.id }, data: { checkoutSessionId: session.id } });
     return { url: session.url };
+  }
+
+  /**
+   * Pagina di acconto o saldo già aperta per lo stesso lavoro: da una seconda
+   * scheda si riapre quella (docs/changelog/2026-12-11-acconto-una-pagina-sola.md).
+   * Già pagata: lo diciamo. Importo o parte cambiati: la vecchia si chiude.
+   */
+  private async reuseJobCheckout(jobPaymentId: string, part: "deposit" | "balance", amount: number, account: string | null): Promise<string | null> {
+    // Riletto a blocco preso: la pagina salvata dalla scheda che è passata prima.
+    const now = await this.prisma.jobPayment.findUnique({
+      where: { id: jobPaymentId },
+      select: { checkoutSessionId: true, stripePaymentIntentId: true, balancePaymentIntentId: true },
+    });
+    if (!now?.checkoutSessionId) return null;
+    const stripe = this.requireStripe();
+    const previous = await stripe.checkout.sessions.retrieve(now.checkoutSessionId, {}, onAccount(account)).catch(() => null);
+    if (!previous || previous.metadata?.jobPaymentId !== jobPaymentId) return null;
+    const samePart = previous.metadata?.part === part;
+    // Pagata ma non ancora registrata (l'avviso di Stripe è in arrivo). Se è già
+    // registrata, il controllo sull'importo dovuto ha già deciso che c'è altro da pagare.
+    const paidIntent = idOf(previous.payment_intent);
+    const recorded = !!paidIntent && (paidIntent === now.stripePaymentIntentId || paidIntent === now.balancePaymentIntentId);
+    if (previous.status === "complete" && samePart && !recorded) {
+      throw new BadRequestException(part === "deposit" ? "Hai già pagato l'acconto: tra pochi secondi lo vedi qui. Ricarica la pagina." : "Hai già pagato il saldo: tra pochi secondi lo vedi qui. Ricarica la pagina.");
+    }
+    if (previous.status !== "open") return null;
+    if (samePart && previous.amount_total === amount && previous.url) return previous.url;
+    // Se intanto viene pagata, il pagamento doppio torna da solo al cliente.
+    await stripe.checkout.sessions.expire(previous.id, {}, onAccount(account)).catch(() => undefined);
+    return null;
   }
 
   /**

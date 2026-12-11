@@ -30,7 +30,16 @@ function buildService() {
     professionalProfile: { findUnique: vi.fn(), findMany: vi.fn().mockResolvedValue([]), update: vi.fn(), updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     quote: { findUnique: vi.fn(), update: vi.fn() },
     user: { findMany: vi.fn().mockResolvedValue([]) },
+    // Blocco per lavoro finto: le transazioni passano una alla volta, come pg_advisory_xact_lock.
+    $transaction: vi.fn(),
   };
+  let queue: Promise<unknown> = Promise.resolve();
+  prisma.$transaction.mockImplementation((arg: unknown) => {
+    if (typeof arg !== "function") return Promise.all(arg as unknown[]);
+    const run = queue.then(() => (arg as (tx: unknown) => Promise<unknown>)({ $executeRaw: vi.fn() }));
+    queue = run.catch(() => undefined);
+    return run;
+  });
   const stripe = {
     v2: {
       core: {
@@ -178,6 +187,60 @@ describe("pagamenti sul conto del professionista", () => {
       idempotencyKey: "quote-deposit-refund-pi_dep",
       stripeAccount: "acct_1",
     });
+  });
+});
+
+describe("una sola pagina per il saldo (docs/changelog/2026-12-11-acconto-una-pagina-sola.md)", () => {
+  function balanceJob(service: ReturnType<typeof buildService>, overrides: Record<string, unknown> = {}) {
+    const { prisma } = service;
+    const jp = directJob({ onlineStage: "AWAITING_BALANCE", paidEurCents: 2000, releasedAt: null, balanceDirect: false, depositEurCents: 2000, stripePaymentIntentId: "pi_dep", balancePaymentIntentId: null, checkoutSessionId: null, ...overrides });
+    prisma.booking.findUnique.mockResolvedValue({
+      id: "bk-1", clientId: "client-1", status: "COMPLETED", finalAmountEurCents: 10000, professionalProfileId: "pro-1",
+      quote: { guidedRequestId: "gr-1" }, professionalProfile: { businessName: "Rossi" }, jobPayment: jp,
+    });
+    prisma.professionalFiscalProfile.findUnique.mockResolvedValue({ id: "fp-1", stripeConnectAccountId: "acct_1", stripePayoutsEnabled: true, stripeManualPayoutsAt: new Date(), stripeNegativeDebitAt: new Date() });
+    // Il database finto ricorda la pagina salvata.
+    let saved = (overrides.checkoutSessionId as string | null) ?? null;
+    prisma.jobPayment.findUnique.mockImplementation(async () => ({ checkoutSessionId: saved, stripePaymentIntentId: "pi_dep", balancePaymentIntentId: (overrides.balancePaymentIntentId as string | null) ?? null }));
+    prisma.jobPayment.update.mockImplementation(async ({ data }: { data: { checkoutSessionId?: string } }) => {
+      if (data.checkoutSessionId) saved = data.checkoutSessionId;
+    });
+  }
+
+  it("due schede che premono insieme \"Paga il saldo\": una sola pagina", async () => {
+    const built = buildService();
+    const { service, stripe } = built;
+    balanceJob(built);
+    stripe.checkout.sessions.create.mockResolvedValue({ id: "cs_b1", url: "https://checkout.stripe.test/cs_b1" });
+    stripe.checkout.sessions.retrieve.mockResolvedValue({ id: "cs_b1", status: "open", url: "https://checkout.stripe.test/cs_b1", amount_total: 8000, metadata: { jobPaymentId: "jp-1", part: "balance" } });
+
+    const [a, b] = await Promise.all([service.createCheckout("client-1", "bk-1", "balance"), service.createCheckout("client-1", "bk-1", "balance")]);
+
+    expect(a).toEqual({ url: "https://checkout.stripe.test/cs_b1" });
+    expect(b).toEqual({ url: "https://checkout.stripe.test/cs_b1" });
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("saldo già pagato ma non ancora registrato: lo dice invece di aprire un'altra pagina", async () => {
+    const built = buildService();
+    const { service, stripe } = built;
+    balanceJob(built, { checkoutSessionId: "cs_b1" });
+    stripe.checkout.sessions.retrieve.mockResolvedValue({ id: "cs_b1", status: "complete", payment_intent: "pi_bal", amount_total: 8000, metadata: { jobPaymentId: "jp-1", part: "balance" } });
+
+    await expect(service.createCheckout("client-1", "bk-1", "balance")).rejects.toThrow("Hai già pagato il saldo");
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("pagina vecchia già registrata o con un altro importo: se ne apre una nuova", async () => {
+    const built = buildService();
+    const { service, prisma, stripe } = built;
+    balanceJob(built, { checkoutSessionId: "cs_old" });
+    stripe.checkout.sessions.retrieve.mockResolvedValue({ id: "cs_old", status: "open", url: "https://checkout.stripe.test/cs_old", amount_total: 5000, metadata: { jobPaymentId: "jp-1", part: "balance" } });
+    stripe.checkout.sessions.create.mockResolvedValue({ id: "cs_new", url: "https://checkout.stripe.test/cs_new" });
+
+    await expect(service.createCheckout("client-1", "bk-1", "balance")).resolves.toEqual({ url: "https://checkout.stripe.test/cs_new" });
+    expect(stripe.checkout.sessions.expire).toHaveBeenCalledWith("cs_old", {}, { stripeAccount: "acct_1" });
+    expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { checkoutSessionId: "cs_new" } });
   });
 });
 

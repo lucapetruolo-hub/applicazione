@@ -38,9 +38,22 @@ addebiti e un rimborso sull'estratto conto.
 (`pg_advisory_xact_lock`, come `lockGuidedRequest`) prima di cercare o creare
 la pagina: la seconda richiesta aspetta la prima e riapre la sua pagina.
 
+## Secondo giro (sì di Luca, stesso giorno)
+
+- **Saldo**: anche la pagina di acconto o saldo di un lavoro già nato
+  (`createCheckout`) è una sola. Nuova colonna `JobPayment.checkoutSessionId`
+  (migrazione solo additiva `20261211100000_pagina_pagamento_lavoro`), blocco
+  sul lavoro, pagina riaperta se stessa parte e stesso importo, "Hai già pagato
+  il saldo" se è pagata ma l'avviso di Stripe non è ancora arrivato; se è già
+  registrata o l'importo è cambiato se ne apre una nuova (e la vecchia si chiude).
+- **Prova notturna** (`e2e/notte/percorso.spec.ts`): con Nino e Nora, i conti
+  di prova collegati a Stripe di prova, due "Accetta e paga" nello stesso
+  istante devono dare la stessa pagina di Stripe. Non paga, come la prova di prima.
+
 ## Verifica
 
 - Prova nuova in `destination-charges.test.ts` ("due schede che premono
   insieme"): senza la correzione fallisce (due pagine create), con la
   correzione passa (una sola).
-- `destination-charges.test.ts` e `direct-charges.test.ts`: 70 prove verdi.
+- Tre prove nuove sul saldo in `direct-charges.test.ts` (due schede insieme, già pagato, pagina vecchia).
+- Tutte le prove dell'API: 2064 verdi.
