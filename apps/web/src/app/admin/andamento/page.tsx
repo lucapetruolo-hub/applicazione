@@ -1088,7 +1088,7 @@ function IdentityCard({ data }: { data: AdminSiteStats }) {
       label: "Hanno scelto il controllo a mano",
       value: ratioLabel(s.manualProfessionals, s.professionals),
       signal: s.signals.manualShare,
-      hint: "Sopra il 10% il controllo a mano diventa un lavoro fisso: conviene capire perché evitano il selfie.",
+      hint: "Sopra il 10% è un lavoro fisso. Conviene capire perché non vogliono il selfie.",
     },
     { key: "selfie", label: "Con il selfie: approvate / rifiutate", value: `${s.selfie.approved} / ${s.selfie.declined} su ${s.selfie.attempts}` },
     { key: "manual", label: "A mano: approvate / rifiutate", value: `${s.manual.approved} / ${s.manual.declined} su ${s.manual.attempts}` },
