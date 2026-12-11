@@ -46,6 +46,9 @@ la pagina: la seconda richiesta aspetta la prima e riapre la sua pagina.
   sul lavoro, pagina riaperta se stessa parte e stesso importo, "Hai già pagato
   il saldo" se è pagata ma l'avviso di Stripe non è ancora arrivato; se è già
   registrata o l'importo è cambiato se ne apre una nuova (e la vecchia si chiude).
+- **Tappe** (sì di Luca): anche la pagina di una tappa (`createStageCheckout`) è
+  una sola, con lo stesso blocco e la stessa colonna; "Hai già pagato questa
+  tappa" se l'avviso di Stripe non è ancora arrivato.
 - **Prova notturna** (`e2e/notte/percorso.spec.ts`): con Nino e Nora, i conti
   di prova collegati a Stripe di prova, due "Accetta e paga" nello stesso
   istante devono dare la stessa pagina di Stripe. Non paga, come la prova di prima.
@@ -55,5 +58,5 @@ la pagina: la seconda richiesta aspetta la prima e riapre la sua pagina.
 - Prova nuova in `destination-charges.test.ts` ("due schede che premono
   insieme"): senza la correzione fallisce (due pagine create), con la
   correzione passa (una sola).
-- Tre prove nuove sul saldo in `direct-charges.test.ts` (due schede insieme, già pagato, pagina vecchia).
+- Una prova nuova sulle tappe; tre prove nuove sul saldo in `direct-charges.test.ts` (due schede insieme, già pagato, pagina vecchia).
 - Tutte le prove dell'API: 2064 verdi.

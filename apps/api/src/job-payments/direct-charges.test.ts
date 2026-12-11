@@ -12,7 +12,7 @@ import { OnlineMoneyService } from "./online-money.service";
 function buildService() {
   const prisma = {
     // Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md): nessuna tappa in queste prove.
-    jobPaymentStage: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+    jobPaymentStage: { findUnique: vi.fn(), findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     jobPayment: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
@@ -241,6 +241,34 @@ describe("una sola pagina per il saldo (docs/changelog/2026-12-11-acconto-una-pa
     await expect(service.createCheckout("client-1", "bk-1", "balance")).resolves.toEqual({ url: "https://checkout.stripe.test/cs_new" });
     expect(stripe.checkout.sessions.expire).toHaveBeenCalledWith("cs_old", {}, { stripeAccount: "acct_1" });
     expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { checkoutSessionId: "cs_new" } });
+  });
+});
+
+describe("una sola pagina per la tappa (docs/changelog/2026-12-11-acconto-una-pagina-sola.md)", () => {
+  it("due schede che pagano la stessa tappa insieme: una sola pagina", async () => {
+    const { service, prisma, stripe } = buildService();
+    prisma.jobPaymentStage.findUnique.mockResolvedValue({
+      id: "st-2", number: 2, amountEurCents: 3000, status: "AWAITING_PAYMENT",
+      jobPayment: { ...directJob({ onlineStage: "DEPOSIT_PAID", releasedAt: null }), booking: { id: "bk-1", clientId: "client-1", status: "CONFIRMED", professionalProfileId: "pro-1", professionalProfile: { businessName: "Rossi" }, quote: { guidedRequestId: "gr-1" } } },
+    });
+    prisma.professionalFiscalProfile.findUnique.mockResolvedValue({ id: "fp-1", stripeConnectAccountId: "acct_1", stripePayoutsEnabled: true, stripeManualPayoutsAt: new Date(), stripeNegativeDebitAt: new Date() });
+    let saved: string | null = null;
+    prisma.jobPayment.findUnique.mockImplementation(async () => ({ checkoutSessionId: saved, stripePaymentIntentId: "pi_dep", balancePaymentIntentId: null }));
+    prisma.jobPayment.update.mockImplementation(async ({ data }: { data: { checkoutSessionId?: string } }) => {
+      if (data.checkoutSessionId) saved = data.checkoutSessionId;
+    });
+    stripe.checkout.sessions.create.mockResolvedValue({ id: "cs_t2", url: "https://checkout.stripe.test/cs_t2" });
+    stripe.checkout.sessions.retrieve.mockResolvedValue({ id: "cs_t2", status: "open", url: "https://checkout.stripe.test/cs_t2", amount_total: 3000, metadata: { jobPaymentId: "jp-1", part: "stage", stageId: "st-2" } });
+
+    const [a, b] = await Promise.all([service.createStageCheckout("client-1", "st-2"), service.createStageCheckout("client-1", "st-2")]);
+
+    expect(a).toEqual({ url: "https://checkout.stripe.test/cs_t2" });
+    expect(b).toEqual({ url: "https://checkout.stripe.test/cs_t2" });
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
+
+    // Già pagata ma l'avviso di Stripe non è ancora arrivato: lo dice.
+    stripe.checkout.sessions.retrieve.mockResolvedValue({ id: "cs_t2", status: "complete", payment_intent: "pi_t2", amount_total: 3000, metadata: { jobPaymentId: "jp-1", part: "stage", stageId: "st-2" } });
+    await expect(service.createStageCheckout("client-1", "st-2")).rejects.toThrow("Hai già pagato questa tappa");
   });
 });
 

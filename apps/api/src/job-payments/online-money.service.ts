@@ -358,7 +358,7 @@ export class OnlineMoneyService {
    * scheda si riapre quella (docs/changelog/2026-12-11-acconto-una-pagina-sola.md).
    * Già pagata: lo diciamo. Importo o parte cambiati: la vecchia si chiude.
    */
-  private async reuseJobCheckout(jobPaymentId: string, part: "deposit" | "balance", amount: number, account: string | null): Promise<string | null> {
+  private async reuseJobCheckout(jobPaymentId: string, part: "deposit" | "balance" | "stage", amount: number, account: string | null, stageId?: string): Promise<string | null> {
     // Riletto a blocco preso: la pagina salvata dalla scheda che è passata prima.
     const now = await this.prisma.jobPayment.findUnique({
       where: { id: jobPaymentId },
@@ -368,13 +368,14 @@ export class OnlineMoneyService {
     const stripe = this.requireStripe();
     const previous = await stripe.checkout.sessions.retrieve(now.checkoutSessionId, {}, onAccount(account)).catch(() => null);
     if (!previous || previous.metadata?.jobPaymentId !== jobPaymentId) return null;
-    const samePart = previous.metadata?.part === part;
+    const samePart = previous.metadata?.part === part && (part !== "stage" || previous.metadata?.stageId === stageId);
     // Pagata ma non ancora registrata (l'avviso di Stripe è in arrivo). Se è già
     // registrata, il controllo sull'importo dovuto ha già deciso che c'è altro da pagare.
     const paidIntent = idOf(previous.payment_intent);
     const recorded = !!paidIntent && (paidIntent === now.stripePaymentIntentId || paidIntent === now.balancePaymentIntentId);
     if (previous.status === "complete" && samePart && !recorded) {
-      throw new BadRequestException(part === "deposit" ? "Hai già pagato l'acconto: tra pochi secondi lo vedi qui. Ricarica la pagina." : "Hai già pagato il saldo: tra pochi secondi lo vedi qui. Ricarica la pagina.");
+      const what = part === "deposit" ? "l'acconto" : part === "balance" ? "il saldo" : "questa tappa";
+      throw new BadRequestException(`Hai già pagato ${what}: tra pochi secondi lo vedi qui. Ricarica la pagina.`);
     }
     if (previous.status !== "open") return null;
     if (samePart && previous.amount_total === amount && previous.url) return previous.url;
@@ -1463,7 +1464,29 @@ export class OnlineMoneyService {
     const account = jp.stripeDestinationAccountId ? await this.professionalAccount(booking.professionalProfileId, { direct: !viaDestination }) : null;
     if (!account) throw new BadRequestException("Il pagamento online di questo lavoro non è disponibile: scrivi al professionista.");
     const direct = !viaDestination;
-    const metadata = { kind: "job_payment", part: "stage", stageId: stage.id, jobPaymentId: jp.id, bookingId: booking.id, ...(direct ? { stripeAccount: account } : {}) };
+    // Una sola pagina per la stessa tappa, anche da due schede insieme
+    // (docs/changelog/2026-12-11-acconto-una-pagina-sola.md): stesso blocco del saldo.
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`job-checkout:${jp.id}`}))`;
+        const reused = await this.reuseJobCheckout(jp.id, "stage", stage.amountEurCents, direct ? account : null, stage.id);
+        if (reused) return { url: reused };
+        return this.openStageCheckout(stage, jp.id, booking, account, direct, back, suffix);
+      },
+      { timeout: 30_000, maxWait: 30_000 },
+    );
+  }
+
+  private async openStageCheckout(
+    stage: { id: string; number: number; amountEurCents: number },
+    jobPaymentId: string,
+    booking: { id: string; professionalProfile: { businessName: string } },
+    account: string,
+    direct: boolean,
+    back: string,
+    suffix: string | null,
+  ): Promise<{ url: string | null }> {
+    const metadata = { kind: "job_payment", part: "stage", stageId: stage.id, jobPaymentId, bookingId: booking.id, ...(direct ? { stripeAccount: account } : {}) };
     const session = await this.requireStripe().checkout.sessions.create(
       {
         mode: "payment",
@@ -1486,6 +1509,7 @@ export class OnlineMoneyService {
       },
       onAccount(direct ? account : null),
     );
+    await this.prisma.jobPayment.update({ where: { id: jobPaymentId }, data: { checkoutSessionId: session.id } });
     return { url: session.url };
   }
 
