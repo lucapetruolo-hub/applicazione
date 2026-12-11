@@ -89,16 +89,14 @@ produzione):
    `professionisti-api-eu` su **Standard** (1 CPU, 2 GB), il piano che ha
    retto le prove di carico (docs/changelog/2026-11-16-traffico-elevato.md).
    Per più traffico basta alzare il numero di istanze dell'API.
-5bis. **Prima di mettere le chiavi Stripe vere: dati fiscali solo dopo la carta**
-   (richiesta di Luca del 30/10/2026, docs/changelog/2026-10-30-iscrizione-carta-solida.md).
-   Oggi il lucchetto "Dopo il piano" sui dati fiscali c'è solo nel percorso
-   "Completa il profilo": dal menu Fisco e pagamenti la pagina si apre e il
-   server accetta i dati anche senza carta, quindi prima del lancio chi salta
-   la carta può comparire nella ricerca e ricevere richieste. Da fare: il
-   server rifiuta i dati fiscali finché manca la carta, solo quando la carta
-   si può dare (Stripe acceso e `LAUNCH_DATE` fissata), e la pagina lo dice
-   con il pulsante "Attiva i mesi gratis". Dopo il lancio la pausa
-   `CARD_NEEDED` copre già il caso.
+5bis. ~~**Dati fiscali solo dopo la carta**~~ — fatto l'11/12/2026
+   (docs/changelog/2026-12-11-dati-fiscali-dopo-la-carta.md): con Stripe acceso
+   e `LAUNCH_DATE` fissata il server rifiuta i dati fiscali finché manca la
+   carta (`cardStepPending`), e la pagina Dati fiscali mostra "Prima la carta,
+   poi i dati fiscali" con il pulsante "Attiva i mesi gratis". Chi ha già i
+   dati completi può sempre correggerli. Da guardare il giorno in cui si
+   fissa `LAUNCH_DATE`: da lì i professionisti senza carta non possono più
+   compilare i dati fiscali.
 5ter. **Dashboard Stripe dell'abbonamento** (controllo dell'8/11/2026,
    docs/changelog/2026-11-08-abbonamento-chiusure-e-rinnovi.md):
    Impostazioni → Fatturazione → Abbonamenti ed email → "Gestisci pagamenti
@@ -430,6 +428,11 @@ prima del lancio"):
    mesi gratis (docs/changelog/2026-10-29-offerta-mesi-gratis.md): va
    fissata appena si conosce il giorno, così la danno prima del lancio e
    non finiscono in pausa ("Aggiungi la carta") il giorno stesso.
+   Dal giorno dopo, alle 11:05, i professionisti già iscritti senza carta
+   ricevono da soli un avviso (sito ed email) con la data di apertura
+   (docs/changelog/2026-12-11-avviso-data-del-lancio.md): non serve
+   scriverglielo a mano. Da quel giorno i dati fiscali si compilano solo
+   dopo la carta (punto 5bis).
 0ter. **Offerta mesi gratis** (Admin → Profili da confermare): controllare
    che sia quella voluta (di partenza 3 mesi) e, sul conto Stripe vero,
    provare una volta "Attiva i mesi gratis" e il passaggio a Plus (coupon
@@ -535,7 +538,12 @@ aperti solo:
 20. Postgres free che scade ogni 30 giorni — vedi punto 4bis più sopra
     (voce principale di questo problema, in cima alla checklist perché è
     un rischio operativo ricorrente, non solo tecnico).
-26. **Prove automatiche nel browser dei percorsi principali** (revisione
+26. ~~**Prove automatiche nel browser dei percorsi principali**~~ — fatto
+    (controllo dell'11/12/2026): le prove Playwright in `e2e/tests/` coprono
+    richiesta, preventivo, accettazione, segnalazioni, API spenta con
+    "Riprova" (`errore-di-rete.spec.ts`) e orari con il browser in un altro
+    fuso (`date-preventivo.spec.ts`), e girano nella CI. Testo di allora:
+    (revisione
     esterna del piano, 21/10/2026, thread "Revisione esterna del piano CEO"):
     la CI prova solo l'API. Servono 3-4 prove (Playwright, già nel
     container) con account di prova: cliente che cerca e manda la richiesta,
@@ -547,7 +555,11 @@ aperti solo:
     riquadro dell'appuntamento, in Oggi e lato cliente, con il browser in
     un fuso diverso dall'Italia (es. `timezoneId: "America/New_York"` di
     Playwright) e d'estate e d'inverno (prima e dopo il 25/10).
-27. **Misure del percorso** (stessa revisione): contare ricerca → profilo →
+27. ~~**Misure del percorso**~~ — fatto (controllo dell'11/12/2026): in
+    Admin → Andamento i passi del cliente (`clientFunnel` in
+    `apps/api/src/admin/site-stats.service.ts`) e del professionista
+    ("Iscrizione passo per passo", `apps/api/src/admin/signup-funnel.ts`), dal
+    lancio e senza account di prova. Testo di allora: contare ricerca → profilo →
     richiesta inviata → preventivo → accettato, e per i professionisti
     iscrizione → profilo pubblico → primo preventivo → primo lavoro. Nel
     nostro database, come le ricerche della PR #92 (gli eventi di Vercel
@@ -755,13 +767,14 @@ Città, pagine vuote fuori da Google.
     di Resend che siano partite le tre email (presa in carico, esito a chi
     segnala, decisione all'autore). Far vedere all'avvocato i punti 32-35 di
     `domande-commercialista-avvocato.md` e il punto 8 dei Termini.
-42. **Dal problema ai mestieri: da OpenRouter ad Anthropic** (docs/CHANGELOG.md
-    §394, decisione di Luca): fino al lancio l'IA dei casi dubbi passa da
-    OpenRouter (`OPENROUTER_API_KEY` su Render). Prima del lancio: creare
-    l'account Anthropic intestato all'azienda, mettere `ANTHROPIC_API_KEY`
-    su Render e togliere `OPENROUTER_API_KEY` (e `OPENROUTER_MODEL` se c'è).
-    Il codice non cambia. Da docs/changelog/2026-10-28-ia-gratuita-fino-al-lancio.md OpenRouter usa un modello gratuito, che
-    può tenere i testi: al lancio non deve restare acceso.
+42. **Dal problema ai mestieri: chiave Anthropic della società** (docs/CHANGELOG.md
+    §394, decisione di Luca): dall'11/11/2026 su Render c'è già
+    `ANTHROPIC_API_KEY` (Claude Haiku) con l'account di Luca e OpenRouter è
+    stato tolto. Resta solo il passaggio all'account della società, al
+    punto 50. Controllare comunque che su Render non siano rimaste
+    `OPENROUTER_API_KEY` e `OPENROUTER_MODEL`: OpenRouter usava un modello
+    gratuito che può tenere i testi
+    (docs/changelog/2026-10-28-ia-gratuita-fino-al-lancio.md).
 43. **Dopo il collaudo con gli agenti** (docs/changelog/2026-10-29-collaudo-tempo.md,
     prompt in `/mnt/project-files/analisi/collaudo-completo-prompt.md`): se per
     il collaudo si sono messe le chiavi di prova di Turnstile (quelle che

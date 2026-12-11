@@ -605,3 +605,51 @@ describe("foto e selfie cancellati da Didit (docs/changelog/2026-12-02-dati-didi
     expect(update).not.toHaveBeenCalled();
   });
 });
+
+describe("avviso della data del lancio (docs/changelog/2026-12-11-avviso-data-del-lancio.md)", () => {
+  const NOW = new Date("2026-12-15T10:05:00Z");
+  function buildLaunch(alreadySent = 0) {
+    const profile = { id: "pp-1", userId: "u-1", createdAt: new Date("2026-11-01T10:00:00Z"), isDemo: false, verified: false, identityExpiredAt: null, fiscalProfile: null, subscription: { status: "TRIALING", stripeSubscriptionId: null } };
+    const prisma = {
+      professionalProfile: { findMany: vi.fn().mockResolvedValue([profile]) },
+      notification: { count: vi.fn().mockResolvedValue(alreadySent) },
+      identityVerification: { findFirst: vi.fn().mockResolvedValue(null) },
+    };
+    const notifications = { notify: vi.fn() };
+    const service = new IdentityVerificationService(prisma as never, { record: vi.fn() } as never, notifications as never, {} as never);
+    return { service, prisma, notifications };
+  }
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("con Stripe e LAUNCH_DATE fissata avvisa una volta chi non ha la carta, con il giorno di Roma", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
+    vi.stubEnv("LAUNCH_DATE", "2027-02-01");
+    const { service, prisma, notifications } = buildLaunch();
+    expect(await service.remindCardAtLaunchDate(NOW)).toBe(1);
+    expect(prisma.notification.count.mock.calls[0]?.[0].where.payload).toEqual({ path: ["launchDate"], equals: "2027-02-01" });
+    expect(notifications.notify).toHaveBeenCalledWith("u-1", "PROFILE_SETUP_REMINDER", expect.objectContaining({ launchDate: "2027-02-01", missing: expect.arrayContaining(["CARD"]) }));
+    // Solo chi si è iscritto da almeno 5 giorni e ha i mesi gratis senza carta.
+    expect(prisma.professionalProfile.findMany.mock.calls[0]?.[0].where).toMatchObject({ subscription: { status: "TRIALING", stripeSubscriptionId: null } });
+  });
+
+  it("già avvisato per quella data: niente di nuovo", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
+    vi.stubEnv("LAUNCH_DATE", "2027-02-01");
+    const { service, notifications } = buildLaunch(1);
+    expect(await service.remindCardAtLaunchDate(NOW)).toBe(0);
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it("senza data, senza Stripe o a lancio avvenuto non parte", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
+    vi.stubEnv("LAUNCH_DATE", "");
+    expect(await buildLaunch().service.remindCardAtLaunchDate(NOW)).toBe(0);
+    vi.stubEnv("LAUNCH_DATE", "2026-12-01");
+    expect(await buildLaunch().service.remindCardAtLaunchDate(NOW)).toBe(0);
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
+    vi.stubEnv("LAUNCH_DATE", "2027-02-01");
+    const { service, prisma } = buildLaunch();
+    expect(await service.remindCardAtLaunchDate(NOW)).toBe(0);
+    expect(prisma.professionalProfile.findMany).not.toHaveBeenCalled();
+  });
+});

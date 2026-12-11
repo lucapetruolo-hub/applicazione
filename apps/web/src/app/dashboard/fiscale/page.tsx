@@ -675,6 +675,10 @@ function DashboardFiscaleContent() {
   const showForm = editing || !fiscalComplete || toFix;
   const steps = verification && subscription !== undefined ? setupJourney(verification, !!profile?.stripeChargesEnabled, subscription) : null;
   const nextStep = steps ? journeyCurrent(steps) : null;
+  // Prima la carta, poi i dati fiscali (checklist del lancio punto 5bis,
+  // docs/changelog/2026-12-11-dati-fiscali-dopo-la-carta.md): il server li
+  // rifiuta finché la carta si può dare e manca, quindi qui niente modulo.
+  const cardFirst = !fiscalComplete && nextStep?.key === "plan" && nextStep.action ? nextStep : null;
   const typeLabel = isEntityType(entityType) ? ENTITY_TYPE_LABELS[entityType] : null;
   const invalidChecks = (verification?.taxIdChecks ?? []).filter((check) => check.status === "INVALID");
 
@@ -736,7 +740,19 @@ function DashboardFiscaleContent() {
           </YStack>
         ) : null}
 
-        {showForm ? (
+        {cardFirst?.action ? (
+          <Surface gap="3" borderLeftWidth={4} borderLeftColor={brand.cianografia}>
+            <Text render="h2" margin={0} fontFamily="heading" fontWeight="800" fontSize="6" color={brand.inchiostro}>
+              Prima la carta, poi i dati fiscali
+            </Text>
+            <Text fontSize={16} color={brand.grafite70}>
+              {cardFirst.text} Appena la carta è salvata torni qui: servono circa 2 minuti.
+            </Text>
+            <Link href={cardFirst.action.href} style={{ textDecoration: "none", alignSelf: "flex-start" }}>
+              <Button tabIndex={-1} variant="primary">{cardFirst.action.label}</Button>
+            </Link>
+          </Surface>
+        ) : showForm ? (
           <Surface gap="4">
             <YStack gap="1">
               {/* Niente "Parte N di 2" sotto "Passo N di 3": due contatori uno dentro l'altro confondevano (docs/changelog/2026-11-08-prova-persone-simulate.md). */}

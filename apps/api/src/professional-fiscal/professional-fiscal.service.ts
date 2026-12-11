@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
 import Stripe from "stripe";
 import type { Prisma, PrismaClient } from "@professionisti/database";
 import {
@@ -72,6 +72,9 @@ const DOCUMENT_FIELDS = ["chargesVat", "sdiRecipientCode", "pecEmail"] as const;
  * della specifica: "mai sovrascrivere un dato fiscale senza uno storico
  * versionato".
  */
+/** Dati fiscali prima della carta (checklist del lancio punto 5bis). */
+export const FISCAL_DATA_AFTER_CARD = "Prima attiva i mesi gratis con la carta dalla pagina Abbonamento: poi compili i dati fiscali.";
+
 @Injectable()
 export class ProfessionalFiscalService {
   private readonly stripe: Stripe | null;
@@ -215,6 +218,13 @@ export class ProfessionalFiscalService {
       where: { professionalProfileId },
       include: { representative: true },
     });
+    // Prima la carta, poi i dati fiscali (checklist del lancio punto 5bis,
+    // docs/changelog/2026-12-11-dati-fiscali-dopo-la-carta.md): senza, chi
+    // salta la carta comparirebbe nella ricerca. Chi li ha già completi può
+    // sempre correggerli.
+    if (!existing?.fiscalDataCompleteAt && (await this.subscriptionsService?.fiscalDataWaitsForCard(professionalProfileId))) {
+      throw new ForbiddenException(FISCAL_DATA_AFTER_CARD);
+    }
     // Partita IVA senza "IT" davanti e numero REA nella forma "LT-123456"
     // (collaudo D-12, E-05, E-07), solo per i dati italiani.
     const italianIds = (rawInput.fiscalIdIssuingCountry ?? existing?.fiscalIdIssuingCountry ?? "IT").trim().toUpperCase() === "IT";

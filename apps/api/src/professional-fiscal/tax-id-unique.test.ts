@@ -72,7 +72,7 @@ describe("ProfessionalFiscalService.upsertMine — mesi gratis una volta per par
       subscription: { findUnique: vi.fn().mockResolvedValue(mine) },
       user: { findUnique: vi.fn().mockResolvedValue({ testAccountAt: null }) },
     };
-    const subscriptions = { revokeUsedFreeMonths: vi.fn() };
+    const subscriptions = { revokeUsedFreeMonths: vi.fn(), fiscalDataWaitsForCard: vi.fn().mockResolvedValue(false) };
     const service = new ProfessionalFiscalService(
       prisma as never,
       { record: vi.fn() } as never,

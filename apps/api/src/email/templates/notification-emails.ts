@@ -2643,6 +2643,10 @@ const BUILDERS: Record<string, Builder> = {
   PROFILE_SETUP_REMINDER: (payload, ctx) => {
     const missing = Array.isArray(payload.missing) ? payload.missing : [];
     const lines: string[] = [];
+    // Avviso del giorno in cui si fissa la data del lancio (docs/changelog/2026-12-11-avviso-data-del-lancio.md).
+    const launchDay = str(payload.launchDate);
+    if (launchDay && missing.includes("CARD"))
+      lines.push(`**Il sito apre ai clienti il ${dayLabel(launchDay)}.** Da oggi puoi attivare i mesi gratis: partono da quel giorno. Subito dopo compili i dati fiscali, che servono per comparire nelle ricerche.`);
     // Carta per i mesi gratis (docs/changelog/2026-10-30-iscrizione-carta-solida.md): va detto il rinnovo automatico.
     if (missing.includes("CARD"))
       lines.push("**Aggiungi la carta per attivare i mesi gratis**: oggi non paghi nulla. Alla fine dei mesi gratis parte Base a 19 € + IVA al mese, in automatico, e puoi annullare quando vuoi.");
@@ -2652,7 +2656,7 @@ const BUILDERS: Record<string, Builder> = {
     if (lines.length === 0) lines.push("Ti mancano ancora alcuni passi per comparire nelle ricerche e rispondere ai clienti.");
     return {
       kind: "account",
-      subject: missing.includes("CARD") ? "Attiva i tuoi mesi gratis" : "Completa il tuo profilo",
+      subject: launchDay && missing.includes("CARD") ? `Il sito apre il ${dayLabel(launchDay)}: attiva i mesi gratis` : missing.includes("CARD") ? "Attiva i tuoi mesi gratis" : "Completa il tuo profilo",
       greeting: ctx.name,
       title: missing.includes("CARD") ? "Manca solo la carta per i mesi gratis" : "Ti manca poco per iniziare",
       paragraphs: [...lines, "Trovi tutto in Oggi, con il prossimo passo da fare."],

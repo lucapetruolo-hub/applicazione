@@ -316,6 +316,11 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     return { icon: "🧾", message: `Un cliente ti chiede la ricevuta${jobSuffix}: la prepari dalla scheda del lavoro dopo "Lavoro terminato".` };
   }
   // Promemoria della carta (docs/changelog/2026-10-30-iscrizione-carta-solida.md).
+  if (type === "PROFILE_SETUP_REMINDER" && Array.isArray(data.missing) && data.missing.includes("CARD") && typeof data.launchDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data.launchDate)) {
+    // Data del lancio appena fissata (docs/changelog/2026-12-11-avviso-data-del-lancio.md).
+    const day = new Date(`${data.launchDate}T12:00:00Z`).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Rome" });
+    return { icon: "📅", message: `Il sito apre ai clienti il ${day}: attiva ora i mesi gratis, poi compila i dati fiscali.` };
+  }
   if (type === "PROFILE_SETUP_REMINDER" && Array.isArray(data.missing) && data.missing.includes("CARD")) {
     return { icon: "💳", message: "Aggiungi la carta per attivare i mesi gratis: oggi non paghi nulla." };
   }
