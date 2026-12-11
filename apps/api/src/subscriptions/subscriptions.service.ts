@@ -27,6 +27,7 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { COUNTED_USER } from "../site-counts/counted";
 import {
+  cardStepPending,
   countsClientsOnce,
   freeMonthsLeftAfterCurrent,
   freeMonthsOf,
@@ -407,6 +408,13 @@ export class SubscriptionsService {
       await this.notificationsService.notify(profile.userId, "SUBSCRIPTION_PAUSED", { reason });
     }
     return { reason, limitReached };
+  }
+
+  /** Dati fiscali in attesa della carta (checklist del lancio punto 5bis): vedi `cardStepPending`. */
+  async fiscalDataWaitsForCard(professionalProfileId: string, now = new Date()): Promise<boolean> {
+    if (!paymentsActive()) return false;
+    const sub = await this.prisma.subscription.findUnique({ where: { professionalProfileId } });
+    return cardStepPending(sub, now, launchDate(), true);
   }
 
   async getMySubscription(userId: string): Promise<MySubscription> {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { freeMonthUpgradeEurCents, paidUpgradeEurCents } from "@professionisti/shared";
 import {
   addMonthsUtc,
+  cardStepPending,
   countsClientsOnce,
   freeMonthsLeftAfterCurrent,
   freeMonthsProgress,
@@ -273,5 +274,30 @@ describe("mesi gratis dell'offerta (docs/changelog/2026-10-29-offerta-mesi-grati
     const period = usagePeriod({ plan: "FREE", status: "TRIALING", trialEndsAt, freeMonthsGranted: 3 }, NOW);
     expect(period.start.toISOString()).toBe(new Date(trialEndsAt.getTime() - 90 * DAY).toISOString());
     expect(period.end.toISOString()).toBe(new Date(trialEndsAt.getTime() - 60 * DAY).toISOString());
+  });
+});
+
+describe("cardStepPending: dati fiscali dopo la carta (checklist 5bis)", () => {
+  const launch = new Date("2026-10-01T00:00:00Z");
+  const trialing = { plan: "FREE", status: "TRIALING", trialEndsAt: null };
+  it("senza Stripe non aspetta mai", () => {
+    expect(cardStepPending(trialing, NOW, launch, false)).toBe(false);
+  });
+  it("prima del lancio senza LAUNCH_DATE la carta non si può dare: non aspetta", () => {
+    expect(cardStepPending(trialing, NOW, null, true)).toBe(false);
+    expect(cardStepPending(null, NOW, null, true)).toBe(false);
+  });
+  it("prima del lancio con LAUNCH_DATE fissata e senza carta: aspetta", () => {
+    expect(cardStepPending(trialing, NOW, launch, true)).toBe(true);
+    expect(cardStepPending(null, NOW, launch, true)).toBe(true);
+  });
+  it("con la carta data (abbonamento attivo o in ritardo) non aspetta", () => {
+    expect(cardStepPending({ plan: "BASE", status: "ACTIVE", trialEndsAt: future }, NOW, launch, true)).toBe(false);
+    expect(cardStepPending({ plan: "BASE", status: "PAST_DUE", trialEndsAt: null }, NOW, launch, true)).toBe(false);
+  });
+  it("dopo il lancio: prova finita o abbonamento chiuso aspettano la carta", () => {
+    const launched = new Date("2026-09-01T00:00:00Z");
+    expect(cardStepPending({ plan: "FREE", status: "TRIALING", trialEndsAt: past }, NOW, launched, true)).toBe(true);
+    expect(cardStepPending({ plan: "BASE", status: "CANCELED", trialEndsAt: null }, NOW, launched, true)).toBe(true);
   });
 });

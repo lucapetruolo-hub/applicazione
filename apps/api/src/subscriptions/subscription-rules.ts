@@ -356,3 +356,19 @@ export function upgradeQuotes(input: {
 export function cardCanBeGiven(): boolean {
   return Boolean(process.env.STRIPE_SECRET_KEY) && launchDate() !== null;
 }
+
+/**
+ * Il passo "Piano e carta" è ancora da fare (checklist del lancio punto 5bis,
+ * docs/changelog/2026-12-11-dati-fiscali-dopo-la-carta.md): la carta si può
+ * già dare (Stripe acceso e, prima del lancio, `LAUNCH_DATE` fissata) ma non
+ * c'è un abbonamento attivo. Stessa regola del percorso del sito
+ * (`planStep` in `SetupJourney.tsx`): finché vale, i dati fiscali aspettano
+ * la carta, così chi la salta non compare nella ricerca.
+ */
+export function cardStepPending(row: SubscriptionRow | null, now: Date, launch: Date | null, paymentsOn: boolean): boolean {
+  if (!paymentsOn) return false;
+  const waitingLaunch = !hasLaunched(now, launch) && (!row || row.status === "TRIALING");
+  if (waitingLaunch) return launch !== null;
+  const state = subscriptionState(row, now);
+  return state !== "ACTIVE" && state !== "PAST_DUE";
+}
