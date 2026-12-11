@@ -12,7 +12,6 @@ import {
   isProfessionalCategorySlug,
   passwordContainsEmail,
   passwordProblem,
-  registerSchema,
   subscriptionTierInfo,
   type ProfessionalCategorySlug,
   type ProfessionalEntityTypeValue,
@@ -21,6 +20,7 @@ import {
 import { Button, ButtonArrow, Icon, Surface, Text, XStack, YStack, brand, radiusDocLg, type IconName } from "@professionisti/ui";
 import { MagneticButton } from "@/components/MagneticButton";
 import { AuthField } from "@/components/AuthField";
+import { loadFormSchemas, usePreloadFormSchemas } from "@/lib/formSchemasLazy";
 import { EmailCodeForm } from "@/components/EmailCodeForm";
 import { isNetworkError, retryOnNetworkError } from "@professionisti/api-client";
 import { registerDespiteNetwork } from "@/lib/registerDespiteNetwork";
@@ -396,6 +396,7 @@ function RegistratiForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { login, refreshUser } = useAuth();
+  usePreloadFormSchemas();
 
   const roleParam = searchParams.get("ruolo");
   const isProfessional = roleParam === "professionista";
@@ -404,7 +405,7 @@ function RegistratiForm() {
   const chosenTier = parseSubscriptionTier(searchParams.get("livello"));
   // Mensile o annuale scelto insieme al livello (docs/CHANGELOG.md §361).
   const chosenInterval = parseBillingInterval(searchParams.get("rinnovo"));
-  const role = isProfessional ? "PROFESSIONAL" : "CLIENT";
+  const role: "CLIENT" | "PROFESSIONAL" = isProfessional ? "PROFESSIONAL" : "CLIENT";
   const entityChoice = entityChoiceFromParam(searchParams.get("tipo"));
   // "Rispondi" dalla bacheca: la richiesta scelta, portata fino a dopo l'iscrizione o l'accesso.
   const boardRequestParam = searchParams.get("richiesta");
@@ -567,7 +568,9 @@ function RegistratiForm() {
     setNetworkFailed(false);
     // Dall'alto in basso: categorie, email, password, conferma, spunta. Il
     // consenso si controlla per ultimo, qui vale come già dato.
-    const result = registerSchema.safeParse({
+    // Controlli scaricati al primo tocco (formSchemasLazy.ts); se non arrivano
+    // si manda lo stesso: l'API rifà gli stessi controlli.
+    const input = {
       email: email.trim(),
       password,
       role,
@@ -575,8 +578,9 @@ function RegistratiForm() {
       declaredAdult: true,
       categorySlugs,
       entityType: entityChoice?.value,
-    });
-    if (!result.success) {
+    };
+    const result = (await loadFormSchemas())?.registerSchema.safeParse(input);
+    if (result && !result.success) {
       const issue = result.error.issues[0];
       const message = issue?.message ?? "Dati non validi.";
       const path = issue?.path[0];
@@ -590,7 +594,9 @@ function RegistratiForm() {
       else setError(message);
       return;
     }
-    if (passwordContainsEmail(password, result.data.email)) {
+    const data: { email: string; password: string; name?: string; role: typeof role; categorySlugs?: string[]; entityType?: typeof input.entityType } =
+      result?.data ?? input;
+    if (passwordContainsEmail(password, data.email)) {
       setPasswordAttempted(true);
       fieldError("password", PASSWORD_CONTAINS_EMAIL_MESSAGE);
       return;
@@ -613,21 +619,21 @@ function RegistratiForm() {
     try {
       const send = () =>
         apiClient.register(
-          result.data.email,
-          result.data.password,
-          result.data.name,
-          result.data.role,
+          data.email,
+          data.password,
+          data.name,
+          data.role,
           legalConsent,
           legalConsent,
           turnstileToken ?? undefined,
-          result.data.categorySlugs,
-          result.data.entityType,
+          data.categorySlugs,
+          data.entityType,
         );
-      const { token, isNewUser } = await registerDespiteNetwork(send, result.data.email, result.data.password);
+      const { token, isNewUser } = await registerDespiteNetwork(send, data.email, data.password);
       writeSignupDraft(null);
       const me = await login(token);
       if (isNewUser && me && !me.emailVerified) {
-        setCodeStep({ token, email: me.email ?? result.data.email, resendIn: me.emailCodeResendInSeconds ?? 60, required: me.emailVerificationRequired });
+        setCodeStep({ token, email: me.email ?? data.email, resendIn: me.emailCodeResendInSeconds ?? 60, required: me.emailVerificationRequired });
         window.scrollTo({ top: 0 });
         return;
       }

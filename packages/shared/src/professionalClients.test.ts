@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { externalClientKey, matchesClientSearch, professionalClientNoteSchema } from "./professionalClients";
+import { externalClientKey, matchesClientSearch } from "./professionalClients";
+import { professionalClientNoteSchema } from "./professionalClientsSchemas";
 
 test("rubrica: lo stesso telefono scritto in modi diversi è lo stesso cliente", () => {
   assert.equal(externalClientKey("Maria", "+39 333 111 2222"), externalClientKey("Maria Rossi", "3331112222"));

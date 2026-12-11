@@ -1,6 +1,3 @@
-import { z } from "zod";
-import "./zod";
-
 /**
  * Rubrica "I miei clienti" del professionista
  * (docs/changelog/2026-11-08-rubrica-clienti.md): i clienti dei lavori presi
@@ -41,12 +38,6 @@ export type ProfessionalClient = {
 };
 
 export const PROFESSIONAL_CLIENT_NOTE_MAX = 2000;
-
-export const professionalClientNoteSchema = z.object({
-  clientKey: z.string().regex(/^(u|e):\S.{0,199}$/),
-  note: z.string().max(PROFESSIONAL_CLIENT_NOTE_MAX),
-});
-export type ProfessionalClientNoteInput = z.infer<typeof professionalClientNoteSchema>;
 
 /**
  * Chiave di un cliente dei lavori esterni: le ultime 9 cifre del telefono

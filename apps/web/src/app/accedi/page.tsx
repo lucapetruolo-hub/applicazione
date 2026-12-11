@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { BRAND, safeInternalPath } from "@professionisti/shared";
-import { loadAuthSchemas, usePreloadAuthSchemas } from "@/lib/authSchemasLazy";
+import { loadFormSchemas, usePreloadFormSchemas } from "@/lib/formSchemasLazy";
 import { Button, Text, YStack, brand } from "@professionisti/ui";
 import { isNetworkError, retryOnNetworkError } from "@professionisti/api-client";
 import { FormErrorNotice } from "@/components/FormErrorNotice";
@@ -28,7 +28,7 @@ export default function AccediPage() {
 }
 
 function AccediForm() {
-  usePreloadAuthSchemas();
+  usePreloadFormSchemas();
   const router = useRouter();
   const searchParams = useSearchParams();
   // Un redirect esplicito in URL (es. "Accedi come professionista" da
@@ -64,7 +64,7 @@ function AccediForm() {
     setError(null);
     setErrorField(null);
     setNetworkFailed(false);
-    const schemas = await loadAuthSchemas();
+    const schemas = await loadFormSchemas();
     const result = schemas?.emailPasswordSchema.safeParse({ email: email.trim(), password });
     if (result && !result.success) {
       const issue = result.error.issues[0];

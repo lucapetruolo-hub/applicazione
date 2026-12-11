@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { passwordResetRequestSchema } from "@professionisti/shared";
+import { loadFormSchemas, usePreloadFormSchemas } from "@/lib/formSchemasLazy";
 import { Button, Text, YStack, brand } from "@professionisti/ui";
 import { AuthField } from "@/components/AuthField";
 import { EmailCodeForm } from "@/components/EmailCodeForm";
@@ -28,11 +28,13 @@ export function PasswordDimenticataContent() {
   const [turnstileReset, setTurnstileReset] = useState(0);
   const router = useRouter();
   const resetToken = useRef<string | null>(null);
+  usePreloadFormSchemas();
 
   async function handleSubmit() {
     setError(null);
-    const parsed = passwordResetRequestSchema.safeParse({ email });
-    if (!parsed.success) {
+    // Controllo scaricato al primo tocco; se non arriva decide l'API.
+    const parsed = (await loadFormSchemas())?.passwordResetRequestSchema.safeParse({ email });
+    if (parsed && !parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Email non valida");
       return;
     }
@@ -40,10 +42,11 @@ export function PasswordDimenticataContent() {
       setError(TURNSTILE_PENDING_MESSAGE);
       return;
     }
+    const cleanEmail = parsed?.data.email ?? email.trim();
     setIsSubmitting(true);
     try {
-      await apiClient.requestPasswordReset(parsed.data.email, turnstileToken ?? undefined);
-      setSentTo(parsed.data.email);
+      await apiClient.requestPasswordReset(cleanEmail, turnstileToken ?? undefined);
+      setSentTo(cleanEmail);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Errore imprevisto, riprova.");
     } finally {
