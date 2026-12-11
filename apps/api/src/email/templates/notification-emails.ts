@@ -2849,16 +2849,17 @@ const BUILDERS: Record<string, Builder> = {
   JOB_STAGE_DONE: (payload, ctx) => ({
     kind: "notification",
     tone: "urgent",
-    subject: `Tappa ${typeof payload.stageNumber === "number" ? payload.stageNumber : ""} finita: confermala`.replace("  ", " "),
+    subject: payload.reminder === true ? `Promemoria: la tappa ${typeof payload.stageNumber === "number" ? payload.stageNumber : ""} aspetta la tua risposta` : `Tappa ${typeof payload.stageNumber === "number" ? payload.stageNumber : ""} finita: confermala`,
     greeting: ctx.name,
-    title: "Una tappa del lavoro è finita",
+    title: payload.reminder === true ? "La tappa aspetta la tua risposta" : "Una tappa del lavoro è finita",
     paragraphs: [
       `**${pro(ctx)}** dice di aver finito la **tappa ${typeof payload.stageNumber === "number" ? payload.stageNumber : ""}** di **${job(ctx)}**.`,
       `Se va bene premi **Va bene, paga la tappa**: addebitiamo **${formatEur(payload.amountEurCents)}** sulla carta dell'acconto. Se non rispondi, lo facciamo da soli ${typeof payload.autoConfirmAt === "string" ? formatDayTime(payload.autoConfirmAt) : "tra 48 ore"}.`,
       "Pagando una tappa accetti la parte di lavoro fatta fin qui (art. 1666 del Codice civile). Se manca qualcosa premi **Non ancora** e scrivi cosa: la tappa torna al professionista.",
     ],
     details: [{ label: `Tappa ${typeof payload.stageNumber === "number" ? payload.stageNumber : ""}`.trim(), value: formatEur(payload.amountEurCents) }],
-    cta: { label: "Controlla la tappa", url: clientJobUrl(payload) },
+    // Promemoria (docs/changelog/2026-12-11-lavori-tappe-migliorie.md): stesso pulsante di "Tocca a te".
+    cta: payload.reminder === true ? toDoLink(payload, "STAGE", "open", CLIENT_TO_DO_WORDS.answer) : { label: "Controlla la tappa", url: clientJobUrl(payload) },
   }),
   JOB_STAGE_CHARGED: (payload, ctx) => ({
     kind: "notification",

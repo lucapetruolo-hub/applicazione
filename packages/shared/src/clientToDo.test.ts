@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clientToDoKey, clientToDos, nextClientAppointment, refundDeadlineDay, type ClientToDoBooking, type ClientToDoRequest } from "./clientToDo";
+import { clientHeldEmailKind, clientReminderKind, clientToDoKey, clientToDos, nextClientAppointment, refundDeadlineDay, type ClientToDoBooking, type ClientToDoRequest } from "./clientToDo";
 
 const NOW = new Date("2026-12-01T10:00:00Z"); // 11:00 a Roma
 
@@ -117,6 +117,21 @@ describe("clientToDos", () => {
     assert.match(two[0]!.text, /30,00 € in tutto/);
     const closed = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { status: "COMPLETED", hasReview: true, extraItems: [{ status: "PROPOSED", name: "A", priceEurCents: 1000 }] })]]), now: NOW });
     assert.equal(closed.some((t) => t.kind === "EXTRA_ITEM"), false);
+  });
+
+  it("tappa da confermare o da pagare (docs/changelog/2026-12-11-lavori-tappe-migliorie.md)", () => {
+    const done = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { jobStages: [{ status: "PAID", number: 1, amountEurCents: 10000 }, { status: "DONE", number: 2, amountEurCents: 20000 }] })]]), now: NOW });
+    assert.equal(done[0]?.kind, "STAGE");
+    assert.equal(done[0]?.tag, "Tappa 2 finita");
+    assert.match(done[0]!.text, /200,00 €/);
+    const due = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { jobStages: [{ status: "AWAITING_PAYMENT", number: 1, amountEurCents: 10000 }] })]]), now: NOW });
+    assert.equal(due[0]?.tag, "Tappa 1 da pagare");
+    assert.equal(due[0]?.actionLabel, "Paga la tappa");
+    const none = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { jobStages: [{ status: "PENDING", number: 1, amountEurCents: 10000 }] })]]), now: NOW });
+    assert.equal(none.some((t) => t.kind === "STAGE"), false);
+    assert.equal(clientReminderKind("JOB_STAGE_DONE", { bookingId: "b1", reminder: true }), "STAGE");
+    assert.equal(clientReminderKind("JOB_STAGE_DONE", { bookingId: "b1" }), null);
+    assert.equal(clientHeldEmailKind("JOB_STAGE_PAYMENT_DUE", { bookingId: "b1" }), "STAGE");
   });
 
   it("messaggio senza risposta quando non c'è altro da fare", () => {

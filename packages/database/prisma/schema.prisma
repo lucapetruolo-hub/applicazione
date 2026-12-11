@@ -2819,6 +2819,9 @@ model JobPaymentStage {
   // "Non ancora" del cliente, con il motivo: la tappa torna da fare.
   rejectedAt            DateTime?
   rejectNote            String?
+  // Promemoria al cliente dopo 24 ore senza risposta, uno per ogni "Tappa finita"
+  // (docs/changelog/2026-12-11-lavori-tappe-migliorie.md).
+  reminderAt            DateTime?
   paidAt                DateTime?
   stripePaymentIntentId String?               @unique
   createdAt             DateTime              @default(now())
