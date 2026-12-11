@@ -932,6 +932,14 @@ Città, pagine vuote fuori da Google.
 ## Da fare dopo il lancio
 
 Cose decise con Luca da non fare prima del lancio, ma da non dimenticare:
+- **Controllo mensile dei pagamenti doppi** (11/12/2026, sì di Luca,
+  docs/changelog/2026-12-11-acconto-una-pagina-sola.md): dal primo mese dopo
+  il lancio, una volta al mese, `STRIPE_KEY=<chiave live in sola lettura>
+  node scripts/controlla-pagamenti-doppi.mjs`. Cerca acconti, saldi e tappe
+  pagati due volte su ogni conto dei professionisti: "ok" se il doppio è già
+  rimborsato, "DA RESTITUIRE" se va rimborsato a mano da Stripe. Serve una
+  chiave con restrizioni in sola lettura (Connect, Checkout Sessions,
+  Rimborsi) creata nell'account Stripe Live.
 - **Meteo in Agenda e in Oggi** (19/11/2026,
   docs/changelog/2026-11-18-meteo-tre-giorni.md): spento per non pagare
   l'abbonamento Open-Meteo (circa 30 € al mese). Il codice è pronto: per

@@ -2637,6 +2637,10 @@ model JobPayment {
   // professionista dopo i soliti giorni di blocco, come un lavoro finito.
   depositKeptAt            DateTime?
   balancePaymentIntentId   String?   @unique
+  // Ultima pagina di pagamento di acconto o saldo aperta dal cliente: una
+  // seconda scheda la riapre invece di crearne un'altra
+  // (docs/changelog/2026-12-11-acconto-una-pagina-sola.md).
+  checkoutSessionId        String?
   balancePaidAt            DateTime?
   paidEurCents             Int       @default(0)
   // Costo della carta a carico del professionista: solo per i pagamenti

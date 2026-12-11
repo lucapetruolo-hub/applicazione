@@ -12,7 +12,7 @@ function buildService() {
   const prisma = {
     stripeWebhookEvent: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn(), delete: vi.fn().mockResolvedValue({}) },
     payment: { create: vi.fn() },
-    visibilityBoost: { create: vi.fn() },
+    visibilityBoost: { create: vi.fn(), findFirst: vi.fn().mockResolvedValue(null) },
   };
   const jobPaymentsService = { handleManoviaCheckoutCompleted: vi.fn(), handleStripeDispute: vi.fn().mockResolvedValue(true), notifyFinanceAdmins: vi.fn(), retryPayoutsForAccount: vi.fn(), handlePayoutEvent: vi.fn() };
   const professionalFiscalService = { refreshStripeConnectStatus: vi.fn() };
@@ -170,5 +170,25 @@ describe("BillingService.handleWebhookEvent", () => {
 
     expect(jobPaymentsService.notifyFinanceAdmins).not.toHaveBeenCalled();
     expect(prisma.stripeWebhookEvent.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("pacchetto di visibilità comprato con lo stesso ancora attivo (docs/changelog/2026-12-11-acconto-una-pagina-sola.md)", () => {
+  it("parte quando finisce l'altro: gli stessi giorni non si pagano due volte", async () => {
+    const { service, prisma } = buildService();
+    const end = new Date("2027-01-20T10:00:00Z");
+    prisma.visibilityBoost.findFirst.mockResolvedValue({ endsAt: end });
+
+    const period = await service.nextBoostPeriod("pro-1", "BOOST_LOCALE", new Date("2027-01-01T10:00:00Z"));
+
+    expect(period.startsAt).toEqual(end);
+    expect(period.endsAt.getTime() - end.getTime()).toBe(30 * 24 * 60 * 60 * 1000);
+  });
+
+  it("senza un pacchetto uguale attivo parte da oggi", async () => {
+    const { service } = buildService();
+    const now = new Date("2027-01-01T10:00:00Z");
+    const period = await service.nextBoostPeriod("pro-1", "BOOST_LOCALE", now);
+    expect(period.startsAt).toEqual(now);
   });
 });
