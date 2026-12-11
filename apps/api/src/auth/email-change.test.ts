@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import * as bcrypt from "bcryptjs";
 import { AuthService } from "./auth.service";
-import { emailChangeUndoToken, isRecentLogin, maskEmail, readEmailChangeUndoToken } from "./email-change";
+import { emailChangeUndoToken, isFreshToken, maskEmail, readEmailChangeUndoToken } from "./email-change";
 
 /** Cambio email protetto (docs/changelog/2026-12-11-attacchi-altri-siti.md). */
 function buildService(current: Record<string, unknown>) {
@@ -96,8 +96,8 @@ describe("Blocca l'account", () => {
 
 describe("aiuti", () => {
   it("accesso recente e email nascosta", () => {
-    expect(isRecentLogin(undefined)).toBe(false);
-    expect(isRecentLogin(Math.floor(Date.now() / 1000) - 60)).toBe(true);
+    expect(isFreshToken(undefined)).toBe(false);
+    expect(isFreshToken(Math.floor(Date.now() / 1000) - 60)).toBe(true);
     expect(maskEmail("mario.rossi@gmail.com")).toBe("ma•••@gmail.com");
   });
 });

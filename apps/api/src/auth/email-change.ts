@@ -35,7 +35,7 @@ export function emailChangeCheck(user: { emailVerifiedAt: Date | null; passwordH
 }
 
 /** Il token di accesso è stato emesso da poco (`iat` in secondi). */
-export function isRecentLogin(issuedAt: number | undefined, now: number = Date.now()): boolean {
+export function isFreshToken(issuedAt: number | undefined, now: number = Date.now()): boolean {
   if (typeof issuedAt !== "number") return false;
   return now - issuedAt * 1000 <= EMAIL_CHANGE_RECENT_LOGIN_MINUTES * 60 * 1000;
 }

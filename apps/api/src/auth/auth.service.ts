@@ -37,7 +37,7 @@ import {
   EMAIL_CHANGE_WRONG_PASSWORD_MESSAGE,
   emailChangeCheck,
   emailChangeUndoToken,
-  isRecentLogin,
+  isFreshToken,
   maskEmail,
   readEmailChangeUndoToken,
 } from "./email-change";
@@ -504,7 +504,7 @@ export class AuthService {
             // Il confronto si fa sempre, anche senza password scritta: nessun ramo lo salta.
             const passwordOk = await bcrypt.compare(currentPassword ?? "", current.passwordHash!);
             if (!passwordOk) throw new BadRequestException(currentPassword ? EMAIL_CHANGE_WRONG_PASSWORD_MESSAGE : EMAIL_CHANGE_PASSWORD_MESSAGE);
-          } else if (check === "recent-login" && !isRecentLogin(session.issuedAt)) {
+          } else if (check === "recent-login" && !isFreshToken(session.issuedAt)) {
             throw new BadRequestException(EMAIL_CHANGE_GOOGLE_MESSAGE);
           }
           previous = current;
