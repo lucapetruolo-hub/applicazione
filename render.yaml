@@ -195,6 +195,10 @@ services:
       # vecchio, dal dominio nuovo nessuna chiamata all'API passa.
       - key: FRONTEND_URL
         value: https://applicazione-web.vercel.app
+      # Indirizzo pubblico dell'API per le foto private (docs/changelog/2026-12-11-foto-private.md).
+      # Vuota va bene: Render dà già RENDER_EXTERNAL_URL. Serve solo con un dominio nostro per l'API.
+      - key: API_PUBLIC_URL
+        sync: false
       # Chiave segreta delle pagine del sito preparate su Vercel (almeno 32
       # caratteri, la stessa in SITE_SERVER_KEY su Vercel): le loro chiamate non
       # contano nel limite al minuto, che le contava tutte sull'indirizzo di

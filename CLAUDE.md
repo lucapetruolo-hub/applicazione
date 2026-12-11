@@ -224,7 +224,11 @@ delle funzioni in `docs/STATO.md`; le operazioni in `docs/ops/`.
     video nei corpi solo con `OwnMediaUrlsPipe`, e si cancellano da Cloudinary
     solo se caricati da chi chiede (`apps/api/src/cloudinary/media-owner.ts`)
     (docs/changelog/2026-11-25-correzioni-test-sicurezza.md,
-    docs/changelog/2026-12-01-correzioni-security-review.md).
+    docs/changelog/2026-12-01-correzioni-security-review.md). Foto e video di
+    chat, richieste, fine lavoro e scontrini sono privati: una cartella nuova
+    con foto delle persone va in `PRIVATE_MEDIA_FOLDERS`, e l'API le mostra solo
+    con indirizzi firmati che scadono (`PrivateMediaInterceptor`,
+    docs/changelog/2026-12-11-foto-private.md).
 12. **Ogni nuova rotta admin dichiara `@RequireAdminScope`**
     (`apps/api/src/admin/admin.guard.ts`): senza decoratore è aperta a
     qualunque admin.

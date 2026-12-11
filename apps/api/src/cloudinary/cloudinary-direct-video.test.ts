@@ -33,7 +33,9 @@ describe("signDirectVideoUpload", () => {
     expect(isMediaOwnedBy(`guided-requests/${fields.public_id}`, "user-2")).toBe(false);
     expect(new CloudinaryService().signDirectVideoUpload("guided-requests", 60, "user-1")!.fields.public_id).not.toBe(fields.public_id);
     // La firma di Cloudinary: parametri in ordine alfabetico, poi il segreto, SHA-1.
-    const toSign = `folder=${fields.folder}&overwrite=false&public_id=${fields.public_id}&timestamp=${fields.timestamp}&transformation=${fields.transformation}segreto`;
+    // Video privato (docs/changelog/2026-12-11-foto-private.md): anche `type` è dentro la firma.
+    expect(fields.type).toBe("authenticated");
+    const toSign = `folder=${fields.folder}&overwrite=false&public_id=${fields.public_id}&timestamp=${fields.timestamp}&transformation=${fields.transformation}&type=authenticated` + "segreto";
     expect(fields.signature).toBe(createHash("sha1").update(toSign).digest("hex"));
   });
 });

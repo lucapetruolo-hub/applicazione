@@ -29,7 +29,8 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  "media-src 'self' blob: https://res.cloudinary.com",
+  // Video privati della chat passano dalla nostra API (docs/changelog/2026-12-11-foto-private.md).
+  `media-src 'self' blob: https://res.cloudinary.com ${apiOrigin()}`,
   `connect-src 'self' ${apiOrigin()} https://*.googleapis.com https://*.google.com https://*.gstatic.com https://challenges.cloudflare.com https://res.cloudinary.com https://api.cloudinary.com data: blob:`,
   "frame-src https://*.google.com https://challenges.cloudflare.com",
   "worker-src 'self' blob:",

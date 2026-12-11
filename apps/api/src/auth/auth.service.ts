@@ -27,7 +27,7 @@ import {
 import { CloudinaryService } from "../cloudinary/cloudinary.service";
 import { GeocodingService } from "../geocoding/geocoding.service";
 import { SiteCountsService } from "../site-counts/site-counts.service";
-import { SUSPENDED_ACCOUNT_MESSAGE, sessionExpiresIn, sessionTokenPayload } from "./jwt-auth.guard";
+import { SECOND_STEP_TOKEN_MINUTES, SUSPENDED_ACCOUNT_MESSAGE, sessionExpiresIn, sessionTokenPayload } from "./jwt-auth.guard";
 import { googleNameFields, googleNameRepair } from "./google-name";
 import { assertPasswordWithoutEmail } from "./password-checks";
 import {
@@ -267,7 +267,7 @@ export class AuthService {
 
     await this.touchProfessionalActivity(user.id, user.role);
     await this.checkLoginDevice(user, device);
-    return { token: this.issueToken(user), isNewUser: false };
+    return { token: this.issueLoginToken(user), isNewUser: false };
   }
 
   /**
@@ -464,7 +464,7 @@ export class AuthService {
       await this.emailService.send({ to: user.email, ...(user.role === "PROFESSIONAL" ? welcomeProfessionalEmail(name, null) : welcomeClientEmail(name)) });
     }
     await this.checkLoginDevice(user, device);
-    return { token: this.issueToken(user), isNewUser: !existingUser };
+    return { token: this.issueLoginToken(user), isNewUser: !existingUser };
   }
 
   async updateAccount(
@@ -861,7 +861,7 @@ export class AuthService {
     if (user.suspendedAt) {
       throw new ForbiddenException(SUSPENDED_ACCOUNT_MESSAGE);
     }
-    return { token: this.issueToken(updated), isNewUser: false };
+    return { token: this.issueLoginToken(updated), isNewUser: false };
   }
 
   /**
@@ -1173,5 +1173,16 @@ export class AuthService {
 
   private issueToken(user: { id: string; sessionVersion: number; role: string }): string {
     return this.jwt.sign(sessionTokenPayload(user), { expiresIn: sessionExpiresIn(user.role) });
+  }
+
+  /**
+   * Accesso con password, Google o password nuova: chi ha attivato la verifica
+   * in due passaggi riceve un token "a metà" di pochi minuti, buono solo per
+   * dare il codice (ACCOUNT_2FA_PENDING_ROUTES). Gli admin hanno la loro
+   * verifica nell'area admin (§359).
+   */
+  private issueLoginToken(user: { id: string; sessionVersion: number; role: string; adminTotpEnabledAt: Date | null }): string {
+    if (user.role === "ADMIN" || !user.adminTotpEnabledAt) return this.issueToken(user);
+    return this.jwt.sign({ ...sessionTokenPayload(user), mfa: "pending" }, { expiresIn: `${SECOND_STEP_TOKEN_MINUTES}m` });
   }
 }

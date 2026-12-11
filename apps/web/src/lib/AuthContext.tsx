@@ -11,6 +11,26 @@ import { isConversationOnScreen } from "./openConversations";
 import { isCountingDisabled, setCountingDisabled } from "./siteCounts";
 
 export const TOKEN_STORAGE_KEY = "professionisti_token";
+/**
+ * Token "a metà" della verifica in due passaggi (docs/changelog/2026-12-11-attacchi-altri-siti.md):
+ * password giusta, manca il codice dell'app. Sta a parte, in sessionStorage,
+ * così nessun'altra chiamata lo usa come accesso.
+ */
+const SECOND_STEP_STORAGE_KEY = "professionisti_second_step";
+
+/** Il token porta `mfa: "pending"`: si legge senza chiamare il server (la firma la controlla l'API). */
+export function isSecondStepToken(token: string): boolean {
+  try {
+    const part = token.split(".")[1];
+    if (!part) return false;
+    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "="));
+    return (JSON.parse(json) as { mfa?: unknown }).mfa === "pending";
+  } catch {
+    return false;
+  }
+}
+
+export const SECOND_STEP_CANCELLED_MESSAGE = "Accesso non completato: serve il codice dell'app sul telefono.";
 
 /** `type` porta la notifica di origine — usato da ToastStack per sapere dove navigare al click (richiesta esplicita dell'utente). */
 export type NotificationToast = { id: string; icon: string; message: string; type: string; payload: unknown };
@@ -55,6 +75,10 @@ type AuthContextValue = {
   /** Preferenze di notifica (argomenti, canali, popup, suono) — docs/CHANGELOG.md §152. `null` finché non caricate. */
   notificationPrefs: NotificationPreferences | null;
   setNotificationPrefs: (prefs: NotificationPreferences) => void;
+  /** Password giusta, manca il codice dell'app: SecondStepGate copre la pagina finché non arriva. */
+  secondStepToken: string | null;
+  completeSecondStep: (token: string) => Promise<void>;
+  cancelSecondStep: () => void;
 };
 
 /** Messaggio di una chat aperta a schermo in questo momento (§332). */
@@ -71,6 +95,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [secondStepToken, setSecondStepToken] = useState<string | null>(null);
+  // Chi ha chiamato `login` aspetta il codice: riceve l'utente quando arriva.
+  const secondStepWaiterRef = useRef<{ resolve: (user: CurrentUser | null) => void; reject: (err: Error) => void } | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const [toasts, setToasts] = useState<NotificationToast[]>([]);
   const [unreadNotifications, setUnreadNotifications] = useState<UnreadNotification[]>([]);
@@ -168,10 +195,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // server localStorage non esiste e la pagina non combacerebbe.
   useEffect(() => {
     const storedToken = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+    const pendingToken = window.sessionStorage.getItem(SECOND_STEP_STORAGE_KEY);
+    // Pagina ricaricata mentre si scriveva il codice: la richiesta torna a schermo.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage esiste solo nel browser
+    if (!storedToken && pendingToken) setSecondStepToken(pendingToken);
     if (storedToken) {
       // Nella stessa transizione dell'utente (vedi loadUser): React le
       // disegna insieme, così non si vede mai "caricato" senza l'utente.
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- loadUser aggiorna lo stato solo dopo la risposta dell'API
       loadUser(storedToken).finally(() => startTransition(() => setIsLoading(false)));
     } else {
       setIsLoading(false);
@@ -180,11 +210,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (newToken: string) => {
+      if (isSecondStepToken(newToken)) {
+        window.sessionStorage.setItem(SECOND_STEP_STORAGE_KEY, newToken);
+        setSecondStepToken(newToken);
+        return new Promise<CurrentUser | null>((resolve, reject) => {
+          secondStepWaiterRef.current = { resolve, reject };
+        });
+      }
       window.localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
       return loadUser(newToken);
     },
     [loadUser],
   );
+
+  const completeSecondStep = useCallback(
+    async (fullToken: string) => {
+      window.sessionStorage.removeItem(SECOND_STEP_STORAGE_KEY);
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, fullToken);
+      const currentUser = await loadUser(fullToken);
+      setSecondStepToken(null);
+      secondStepWaiterRef.current?.resolve(currentUser);
+      secondStepWaiterRef.current = null;
+    },
+    [loadUser],
+  );
+
+  const cancelSecondStep = useCallback(() => {
+    const pending = window.sessionStorage.getItem(SECOND_STEP_STORAGE_KEY);
+    if (pending) void apiClient.logout(pending).catch(() => undefined);
+    window.sessionStorage.removeItem(SECOND_STEP_STORAGE_KEY);
+    setSecondStepToken(null);
+    secondStepWaiterRef.current?.reject(new Error(SECOND_STEP_CANCELLED_MESSAGE));
+    secondStepWaiterRef.current = null;
+  }, []);
 
   const logout = useCallback(() => {
     // Chiude l'accesso anche sul server (controllo pre-lancio dell'08/11): su
@@ -471,6 +529,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         unreadNotifications,
         notificationPrefs: user ? notificationPrefs : null,
         setNotificationPrefs,
+        secondStepToken,
+        completeSecondStep,
+        cancelSecondStep,
       }}
     >
       {children}

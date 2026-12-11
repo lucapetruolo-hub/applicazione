@@ -77,3 +77,27 @@ describe("JwtAuthGuard — accesso chiuso con \"Esci\" (controllo dell'08/11)", 
     expect(request.user).toEqual({ userId: "user-1", session: { jti: "b", exp: 123 } });
   });
 });
+
+describe("JwtAuthGuard — token a metà della verifica in due passaggi (docs/changelog/2026-12-11-attacchi-altri-siti.md)", () => {
+  const prisma = { user: { findUnique: vi.fn().mockResolvedValue({ suspendedAt: null, sessionVersion: 0 }) } };
+  const jwt = { verify: vi.fn().mockReturnValue({ sub: "user-1", sv: 0, mfa: "pending" }) };
+
+  function pendingContext(method: string, path: string) {
+    const request: { headers: Record<string, string>; method: string; path: string; user?: unknown } = { headers: { authorization: "Bearer token" }, method, path };
+    return { request, context: { switchToHttp: () => ({ getRequest: () => request }) } as never };
+  }
+
+  it("apre solo le rotte per dare il codice", async () => {
+    const guard = new JwtAuthGuard(jwt as never, prisma as never);
+    const { request, context } = pendingContext("POST", "/auth/2fa/login");
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(request.user).toEqual({ userId: "user-1", secondStepPending: true });
+  });
+
+  it("rifiuta tutto il resto, anche il profilo", async () => {
+    const guard = new JwtAuthGuard(jwt as never, prisma as never);
+    for (const [method, path] of [["GET", "/auth/me"], ["POST", "/auth/2fa/disable"], ["GET", "/dashboard"]] as const) {
+      await expect(guard.canActivate(pendingContext(method, path).context)).rejects.toBeInstanceOf(UnauthorizedException);
+    }
+  });
+});

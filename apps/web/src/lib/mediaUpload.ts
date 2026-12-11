@@ -151,8 +151,10 @@ async function uploadVideoDirect(
   form.append("file", file);
   try {
     const body = (await postWithProgress(ticket.uploadUrl, form, onProgress, signal)) as { secure_url?: unknown } | null;
-    if (typeof body?.secure_url === "string" && body.secure_url.startsWith("https://res.cloudinary.com/")) return body.secure_url;
-    return null;
+    if (typeof body?.secure_url !== "string" || !body.secure_url.startsWith("https://res.cloudinary.com/")) return null;
+    // Video privato (docs/changelog/2026-12-11-foto-private.md): l'anteprima usa l'indirizzo firmato dall'API.
+    if (body.secure_url.includes("/authenticated/")) return (await apiClient.signUploadedVideo(token, body.secure_url)).url;
+    return body.secure_url;
   } catch (err) {
     // 400/401 da Cloudinary (firma scaduta, formato non accettato): si riprova dall'API, che dice il motivo.
     if (err instanceof ApiError && err.status >= 400 && err.status < 500) return null;

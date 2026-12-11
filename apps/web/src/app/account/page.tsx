@@ -20,6 +20,7 @@ import { ADDRESS_NOT_CHOSEN_MESSAGE, useChosenAddress } from "@/lib/useChosenAdd
 import { cleanPostalCode, postalCodeCityProblem, usePostalCodeLookup } from "@/lib/usePostalCodeLookup";
 import { SaveBar } from "@/components/SaveBar";
 import { ClientEmailVerificationCard } from "@/components/ClientEmailVerificationCard";
+import { TwoFactorSettings } from "@/components/TwoFactorSettings";
 import { PASSWORD_RULES_ATTRIBUTE, PasswordMatchHint, PasswordRules } from "@/components/PasswordRules";
 import { localPreviewUrl } from "@/lib/media";
 import { downloadBlobFile } from "@/components/admin/adminUi";
@@ -104,9 +105,9 @@ function SectionTitle({ children }: { children: string }) {
   );
 }
 
-function FieldRow({ label, required, children }: { label: string; required?: boolean; children: ReactNode }) {
+function FieldRow({ label, required, alignTop, children }: { label: string; required?: boolean; alignTop?: boolean; children: ReactNode }) {
   return (
-    <XStack flexDirection="column gtSm:row" alignItems="gtSm:center" gap="2">
+    <XStack flexDirection="column gtSm:row" alignItems={alignTop ? undefined : "gtSm:center"} gap="2">
       <YStack width={200} flexShrink={0}>
         <Text fontFamily="body" fontSize={13} fontWeight="700" color={brand.grafite70}>
           {label}
@@ -797,6 +798,12 @@ export default function AccountPage() {
               </Text>
             ) : null}
           </FieldRow>
+
+          {user.isProfessional && user.role !== "ADMIN" && token ? (
+            <FieldRow label="Verifica in due passaggi" alignTop>
+              <TwoFactorSettings token={token} />
+            </FieldRow>
+          ) : null}
 
           <FieldRow label="Dispositivi">
             {confirmingLogoutOthers ? (
