@@ -17,9 +17,9 @@
   "dependencies": {
     "@tamagui/config": "3.1.10",
     "@tamagui/core": "3.1.10",
-    "lucide-react": "^1.83.0",
-    "lucide-react-native": "^1.83.0",
-    "react-native-svg": "^15.16.1",
+    "lucide-react": "^1.88.0",
+    "lucide-react-native": "^1.88.0",
+    "react-native-svg": "^15.16.2",
     "react-native-web": "^0.21.4",
     "tamagui": "3.1.10"
   },
