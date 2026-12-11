@@ -92,6 +92,25 @@ jobs:
           fi
           echo "Migrazioni in ordine"
 
+  # File dei giri automatici validi (docs/changelog/2026-12-11-controllo-file-dei-giri.md):
+  # un file di .github/workflows scritto male non fa partire nessun job e
+  # nessun controllo diventa rosso (account-prova.yml è rimasto rotto dal 9
+  # al 10 dicembre 2026). actionlint lo ferma qui, prima dell'unione. Versione
+  # fissata, scaricata dal registro di Go che ne verifica l'impronta.
+  giri-automatici:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: File dei giri automatici validi
+        env:
+          GOBIN: ${{ runner.temp }}/bin
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          # Solo la forma dei file: i comandi dentro "run" li provano già i giri stessi.
+          "$GOBIN/actionlint" -shellcheck= -pyflakes=
+
   typecheck-build-test:
     runs-on: ubuntu-latest
     steps:
