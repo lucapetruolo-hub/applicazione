@@ -366,6 +366,26 @@ export class OnlineMoneyService {
       ...(params.seenCancellationPhase ? { seenCancellationPhase: params.seenCancellationPhase } : {}),
       ...(params.seenTermsAt ? { seenTermsAt: params.seenTermsAt } : {}),
     };
+    // Due schede che premono "Accetta e paga" nello stesso istante: una alla
+    // volta, così la seconda trova la pagina della prima e la riapre invece
+    // di crearne un'altra (docs/changelog/2026-12-11-acconto-una-pagina-sola.md).
+    // La pagina si crea su Stripe a blocco preso: poche centinaia di ms.
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`quote-deposit:${params.quoteId}`}))`;
+        return this.openQuoteDepositCheckout(params, account, metadata, back, suffix);
+      },
+      { timeout: 30_000, maxWait: 30_000 },
+    );
+  }
+
+  private async openQuoteDepositCheckout(
+    params: Parameters<OnlineMoneyService["createQuoteDepositCheckout"]>[0],
+    account: string,
+    metadata: Record<string, string>,
+    back: string,
+    suffix: string | null,
+  ): Promise<{ url: string | null }> {
     const reused = await this.reuseQuoteDepositCheckout(params, account);
     if (reused) return { url: reused };
     // Col saldo online la carta resta salvata per il saldo (§267); col saldo diretto (MIXED) no.

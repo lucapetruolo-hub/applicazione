@@ -30,7 +30,16 @@ function buildService() {
     professionalProfile: { findUnique: vi.fn(), findMany: vi.fn().mockResolvedValue([]), update: vi.fn(), updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     quote: { findUnique: vi.fn(), update: vi.fn() },
     user: { findMany: vi.fn().mockResolvedValue([]) },
+    // Blocco per preventivo finto (collaudo I-02): le transazioni passano una alla volta, come pg_advisory_xact_lock.
+    $transaction: vi.fn(),
   };
+  let queue: Promise<unknown> = Promise.resolve();
+  prisma.$transaction.mockImplementation((arg: unknown) => {
+    if (typeof arg !== "function") return Promise.all(arg as unknown[]);
+    const run = queue.then(() => (arg as (tx: unknown) => Promise<unknown>)({ $executeRaw: vi.fn() }));
+    queue = run.catch(() => undefined);
+    return run;
+  });
   const auditLogService = { record: vi.fn() };
   const notificationsService = { notify: vi.fn() };
   const stripe = {
@@ -134,6 +143,26 @@ describe("OnlineMoneyService.createQuoteDepositCheckout", () => {
     await expect(service.createQuoteDepositCheckout(params)).resolves.toEqual({ url: "https://checkout.stripe.test/cs_2" });
     expect(stripe.checkout.sessions.expire).toHaveBeenCalledWith("cs_1", {}, { stripeAccount: "acct_1" });
     expect(prisma.quote.update).toHaveBeenCalledWith({ where: { id: "q-1" }, data: { depositCheckoutSessionId: "cs_2" } });
+  });
+
+  it("due schede che premono insieme: una sola pagina di pagamento (docs/changelog/2026-12-11-acconto-una-pagina-sola.md)", async () => {
+    const { service, prisma, stripe } = buildService();
+    prisma.professionalFiscalProfile.findUnique.mockResolvedValue({ id: "fp-1", stripeConnectAccountId: "acct_1", stripePayoutsEnabled: true, stripeManualPayoutsAt: new Date(), stripeNegativeDebitAt: new Date() });
+    // Il database finto ricorda la pagina salvata dalla prima scheda.
+    let saved: string | null = null;
+    prisma.quote.findUnique.mockImplementation(async () => ({ depositCheckoutSessionId: saved }));
+    prisma.quote.update.mockImplementation(async ({ data }: { data: { depositCheckoutSessionId: string } }) => {
+      saved = data.depositCheckoutSessionId;
+    });
+    stripe.checkout.sessions.create.mockResolvedValue({ id: "cs_1", url: "https://checkout.stripe.test/cs_1" });
+    stripe.checkout.sessions.retrieve.mockResolvedValue({ id: "cs_1", status: "open", url: "https://checkout.stripe.test/cs_1", amount_total: 10000, metadata: { clientUserId: "c-1", paymentMethod: "ONLINE" } });
+    const params = { clientUserId: "c-1", quoteId: "q-1", guidedRequestId: "gr-1", paymentMethod: "ONLINE", amountEurCents: 10000, businessName: "Rossi", professionalProfileId: "pro-1" };
+
+    const [a, b] = await Promise.all([service.createQuoteDepositCheckout(params), service.createQuoteDepositCheckout(params)]);
+
+    expect(a).toEqual({ url: "https://checkout.stripe.test/cs_1" });
+    expect(b).toEqual({ url: "https://checkout.stripe.test/cs_1" });
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
   });
 
   it("non fa partire il pagamento se i bonifici non si possono bloccare", async () => {
