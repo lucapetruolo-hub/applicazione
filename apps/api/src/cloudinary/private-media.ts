@@ -188,15 +188,13 @@ export function signPrivateMediaDeep<T>(value: T, now: Date = new Date(), depth 
     return (changed ? next : value) as T;
   }
   if (typeof value === "object" && isPlainObject(value)) {
-    let next: Record<string, unknown> | null = null;
-    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    let changed = false;
+    const entries = Object.entries(value as Record<string, unknown>).map(([key, item]) => {
       const signed = signPrivateMediaDeep(item, now, depth + 1);
-      if (signed !== item) {
-        next ??= { ...(value as Record<string, unknown>) };
-        next[key] = signed;
-      }
-    }
-    return (next ?? value) as T;
+      if (signed !== item) changed = true;
+      return [key, signed] as const;
+    });
+    return (changed ? Object.fromEntries(entries) : value) as T;
   }
   return value;
 }
@@ -234,15 +232,15 @@ export function unsignPrivateMediaDeep<T>(value: T, userId: string | undefined, 
     return (changed ? next : value) as T;
   }
   if (typeof value === "object" && isPlainObject(value)) {
-    let next: Record<string, unknown> | null = null;
-    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    // Object.fromEntries crea proprietà proprie: una chiave "__proto__" nel
+    // corpo non cambia il prototipo (CodeQL "remote property injection").
+    let changed = false;
+    const entries = Object.entries(value as Record<string, unknown>).map(([key, item]) => {
       const plain = unsignPrivateMediaDeep(item, userId, depth + 1);
-      if (plain !== item) {
-        next ??= { ...(value as Record<string, unknown>) };
-        next[key] = plain;
-      }
-    }
-    return (next ?? value) as T;
+      if (plain !== item) changed = true;
+      return [key, plain] as const;
+    });
+    return (changed ? Object.fromEntries(entries) : value) as T;
   }
   return value;
 }

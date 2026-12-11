@@ -81,6 +81,17 @@ describe("indirizzi privati", () => {
     expect(unsignPrivateMediaDeep({ mediaUrls: [mine] }, owner).mediaUrls[0]).toBe(mine);
   });
 
+  it("una chiave __proto__ nel corpo resta un campo qualunque e non cambia il prototipo", () => {
+    const signed = signedPrivateMediaUrl(privateMediaRef(rawUrl())!);
+    const body = JSON.parse(`{"__proto__":{"mediaUrls":["${signed}"]},"other":["${signed}"]}`) as Record<string, unknown>;
+    const plain = unsignPrivateMediaDeep(body, owner);
+    expect(Object.getPrototypeOf(plain)).toBe(Object.prototype);
+    expect(Object.prototype.hasOwnProperty.call(plain, "__proto__")).toBe(true);
+    const back = signPrivateMediaDeep(plain);
+    expect(Object.getPrototypeOf(back)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).mediaUrls).toBeUndefined();
+  });
+
   it("larghezze dalla lista fissa", () => {
     expect(privateMediaWidth("300")).toBe(320);
     expect(privateMediaWidth("5000")).toBe(1600);
