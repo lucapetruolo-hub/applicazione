@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
-import { bookingCancellationMoney, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
+import { bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
 import { AppointmentWhen, useAppointmentMoment } from "./AppointmentWhen";
 import { AddToCalendar } from "./AddToCalendar";
 import { WhatsAppReminderLink } from "@/components/WhatsAppReminderLink";
@@ -736,8 +736,10 @@ export function BookingSection({
                 ? `${booking.businessName} ha interrotto il lavoro, come vi siete detti. Se è così, confermalo qui.`
                 : canConfirmDone && earlyDoneAsked
                 ? `${booking.businessName} dice di averlo già finito. Se è così, confermalo; se no, l'appuntamento resta com'è.`
-                : canConfirmDone
+                : canConfirmDone && moment?.kind === "inProgress"
                   ? "Quando ha finito, confermalo qui."
+                  : canConfirmDone
+                  ? "Se è tutto a posto confermalo; se qualcosa non va, segnalalo."
                   : "Una recensione aiuta altri clienti a scegliere."}
             </Text>
           </YStack>
@@ -745,7 +747,8 @@ export function BookingSection({
             {canConfirmDone ? (
               // Turchese come dal lato del professionista (richiesta esplicita dell'utente).
               <CardButton fill="#0E7F7A" flex="xs:1" onPress={() => setShowClientCompleteModal(true)}>
-                {interrupted ? "Conferma" : "Lavoro terminato"}
+                {/* Dopo l'orario le stesse parole di "Tocca a te" e delle email (docs/changelog/2026-12-11-parole-uguali-com-e-andata.md). */}
+                {interrupted ? "Conferma" : earlyDoneAsked || moment?.kind === "inProgress" ? "Lavoro terminato" : CLIENT_TO_DO_WORDS.allGood}
               </CardButton>
             ) : (
               <CardButton tone="primary" flex="xs:1" onPress={() => setShowReviewModal(true)}>
@@ -754,7 +757,7 @@ export function BookingSection({
             )}
             {canConfirmDone && onReportProblem ? (
               <CardButton flex="xs:1" onPress={onReportProblem}>
-                C&apos;è un problema
+                {CLIENT_TO_DO_WORDS.problem}
               </CardButton>
             ) : null}
           </XStack>
