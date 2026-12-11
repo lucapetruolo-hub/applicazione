@@ -10,7 +10,7 @@ import { diditOutcome, diditSession } from "./finto-didit";
  * docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md): parte il
  * flusso senza volto, il caso compare nei "Da fare" dell'Admin, il rifiuto
  * mostra al professionista il commento di chi ha controllato, e al secondo
- * giro l'approvazione dà il badge.
+ * giro l'approvazione dà il badge; in Andamento si contano le due strade.
  */
 const prisma = new PrismaClient();
 const stamp = Date.now();
@@ -155,4 +155,18 @@ test("controllo a mano: Da fare dell'Admin, rifiuto con il motivo, poi approvato
   });
   await expect(pro.getByText("Identità verificata")).toBeVisible({ timeout: 30_000 });
   expect((await prisma.professionalProfile.findUniqueOrThrow({ where: { id: profileId } })).verified).toBe(true);
+
+  // 6. In Andamento del sito: quanti scelgono il controllo a mano e se teniamo i tempi.
+  await admin.goto("/admin/andamento");
+  await admin.getByText("Vedi tutti i numeri").click();
+  await expect(admin.getByText("Verifica dell'identità: selfie o a mano", { exact: true })).toBeVisible();
+  const card = admin
+    .locator("div")
+    .filter({ has: admin.getByText("Verifica dell'identità: selfie o a mano", { exact: true }) })
+    .filter({ hasText: "A mano: approvate / rifiutate" })
+    .last();
+  await expect(card).toContainText("Hanno scelto il controllo a mano");
+  await expect(card).toContainText("A mano: approvate / rifiutate");
+  await admin.getByText("Verifica dell'identità: selfie o a mano", { exact: true }).scrollIntoViewIfNeeded();
+  await admin.screenshot({ path: "test-results/verifica-a-mano-andamento.png" });
 });

@@ -4,7 +4,8 @@
 verifica a mano (docs/changelog/2026-12-10-verifica-a-mano.md): mostrare al
 professionista il motivo scritto da chi controlla e una prova automatica di
 tutto il percorso con un finto Didit. In più: "si può fare in modo che esce
-anche in admin quando ci sono dei documenti da verificare".
+anche in admin quando ci sono dei documenti da verificare", e sì al conteggio
+in Andamento di quanti scelgono il controllo a mano rispetto al selfie.
 
 **Decisione e cosa cambia**
 - Motivo del rifiuto: dall'esito di Didit si legge `reviews[]` (`new_status`,
@@ -29,6 +30,13 @@ anche in admin quando ci sono dei documenti da verificare".
   controllando a mano" → voce in "Da fare" e in Verifiche → rifiuto con
   commento letto dal professionista → secondo giro approvato con il badge.
   Gira nella CI come `agenda-browser (verifica-identita)`.
+- Andamento del sito, sotto "Vedi tutti i numeri": scheda **Verifica
+  dell'identità: selfie o a mano** (`identityVerificationStats` in
+  `packages/shared/src/identityVerificationStats.ts`), ultimi 90 giorni dal
+  lancio senza account di prova: professionisti che hanno fatto la verifica,
+  quota che sceglie il controllo a mano (gialla dal 10%, rossa dal 25%),
+  approvate e rifiutate per strada, casi da controllare adesso e casi decisi
+  (o ancora fermi) dopo i 2 giorni lavorativi dall'avvio, feste comprese.
 - `E2E_DIDIT_URL` (solo prove) porta l'API al finto Didit; vale solo un
   indirizzo `http://localhost` o `127.0.0.1`, così anche se finisse su Render
   non manderebbe la chiave altrove.
