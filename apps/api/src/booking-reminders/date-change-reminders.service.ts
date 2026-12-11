@@ -16,6 +16,8 @@ export const DATE_CHANGE_LAST_CALL_HOURS = 3;
 export const INTERRUPT_REMINDER_HOURS = 24;
 /** "Aggiungi al lavoro": promemoria al cliente dopo 24 ore senza risposta (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro-migliorie.md). */
 export const EXTRA_ITEM_REMINDER_HOURS = 24;
+/** Ore dopo "Tappa finita" prima del promemoria al cliente (docs/changelog/2026-12-11-lavori-tappe-migliorie.md). */
+export const STAGE_REMINDER_HOURS = 24;
 /** Alle 20 si avvisa già per gli appuntamenti del mattino dopo fino alle 11. */
 const EVENING_HOUR = 20;
 const MORNING_LIMIT_HOUR = 11;
@@ -309,6 +311,48 @@ export class DateChangeRemindersService {
         priceEurCents: first.priceEurCents,
         reminder: true,
         ...(group.length > 1 ? { count: group.length } : {}),
+      });
+      sent++;
+    }
+    return sent;
+  }
+
+  /**
+   * Pagamento a tappe (docs/changelog/2026-12-11-lavori-tappe-migliorie.md):
+   * il cliente non ha risposto a "Tappa finita" in 24 ore. Un promemoria per
+   * tappa finita, mai di notte; parte solo se "Tocca a te" la chiede ancora.
+   */
+  @ScheduledJob(CronExpression.EVERY_HOUR)
+  async remindStagesUnanswered(now: Date = new Date()): Promise<number> {
+    const hour = wallClockNow(now).getUTCHours();
+    if (hour < 8 || hour >= 21) return 0;
+    const stages = await this.prisma.jobPaymentStage.findMany({
+      where: {
+        status: "DONE",
+        reminderAt: null,
+        doneAt: { lte: new Date(now.getTime() - STAGE_REMINDER_HOURS * HOUR_MS) },
+        jobPayment: { booking: { status: "CONFIRMED" } },
+      },
+      select: {
+        id: true,
+        number: true,
+        amountEurCents: true,
+        autoConfirmAt: true,
+        jobPayment: { select: { bookingId: true, booking: { select: { clientId: true, quote: { select: { guidedRequestId: true } } } } } },
+      },
+    });
+    let sent = 0;
+    for (const stage of stages) {
+      const claimed = await this.prisma.jobPaymentStage.updateMany({ where: { id: stage.id, status: "DONE", reminderAt: null }, data: { reminderAt: now } });
+      if (claimed.count === 0) continue;
+      await this.notificationsService.notify(stage.jobPayment.booking.clientId, "JOB_STAGE_DONE", {
+        bookingId: stage.jobPayment.bookingId,
+        guidedRequestId: stage.jobPayment.booking.quote?.guidedRequestId ?? null,
+        stageId: stage.id,
+        stageNumber: stage.number,
+        amountEurCents: stage.amountEurCents,
+        ...(stage.autoConfirmAt ? { autoConfirmAt: stage.autoConfirmAt.toISOString() } : {}),
+        reminder: true,
       });
       sent++;
     }

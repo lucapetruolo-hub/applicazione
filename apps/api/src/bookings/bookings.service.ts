@@ -1254,7 +1254,7 @@ export class BookingsService implements OnModuleInit {
     const autoConfirmAt = new Date(now.getTime() + STAGE_AUTO_CONFIRM_HOURS * 60 * 60 * 1000);
     const claimed = await this.prisma.jobPaymentStage.updateMany({
       where: { id: stage.id, status: "PENDING" },
-      data: { status: "DONE", doneAt: now, autoConfirmAt, rejectedAt: null, rejectNote: null },
+      data: { status: "DONE", doneAt: now, autoConfirmAt, rejectedAt: null, rejectNote: null, reminderAt: null },
     });
     if (claimed.count === 0) throw new ConflictException("Questa tappa è cambiata: ricarica la pagina.");
     const guidedRequestId = booking.quote?.guidedRequestId ?? null;

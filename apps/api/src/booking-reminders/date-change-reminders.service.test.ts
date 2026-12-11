@@ -261,3 +261,62 @@ describe("promemoria di una voce in più senza risposta (docs/changelog/2026-12-
     expect(notify).not.toHaveBeenCalled();
   });
 });
+
+describe("promemoria di una tappa senza risposta (docs/changelog/2026-12-11-lavori-tappe-migliorie.md)", () => {
+  const DAY = new Date("2026-10-29T10:00:00.000Z");
+  function setupStage() {
+    const rows = [
+      {
+        id: "s1",
+        number: 1,
+        amountEurCents: 20000,
+        status: "DONE",
+        autoConfirmAt: new Date("2026-10-30T09:00:00.000Z"),
+        reminderAt: null as Date | null,
+        jobPayment: { bookingId: "b1", booking: { clientId: "c1", quote: { guidedRequestId: "r1" } } },
+      },
+    ];
+    const findMany = vi.fn(async () => rows.filter((row) => !row.reminderAt));
+    const prisma = {
+      jobPaymentStage: {
+        findMany,
+        updateMany: vi.fn(async ({ where }: { where: { id: string } }) => {
+          const hit = rows.filter((row) => row.id === where.id && !row.reminderAt);
+          hit.forEach((row) => (row.reminderAt = new Date()));
+          return { count: hit.length };
+        }),
+      },
+    };
+    const notify = vi.fn(async () => undefined);
+    const service = new DateChangeRemindersService(
+      prisma as unknown as PrismaClient,
+      { notify } as unknown as NotificationsService,
+      { log: vi.fn() } as unknown as TimelineService,
+    );
+    return { service, notify, findMany };
+  }
+
+  it("un avviso dopo 24 ore, una volta sola", async () => {
+    const { service, notify, findMany } = setupStage();
+    expect(await service.remindStagesUnanswered(DAY)).toBe(1);
+    expect(notify).toHaveBeenCalledWith("c1", "JOB_STAGE_DONE", {
+      bookingId: "b1",
+      guidedRequestId: "r1",
+      stageId: "s1",
+      stageNumber: 1,
+      amountEurCents: 20000,
+      autoConfirmAt: "2026-10-30T09:00:00.000Z",
+      reminder: true,
+    });
+    const where = (findMany.mock.calls[0] as unknown as [{ where: { doneAt: { lte: Date } } }])[0].where;
+    expect(where.doneAt.lte.toISOString()).toBe("2026-10-28T10:00:00.000Z");
+    expect(await service.remindStagesUnanswered(DAY)).toBe(0);
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it("mai di notte", async () => {
+    const { service, notify } = setupStage();
+    expect(await service.remindStagesUnanswered(new Date("2026-10-29T22:00:00.000Z"))).toBe(0);
+    expect(notify).not.toHaveBeenCalled();
+  });
+});

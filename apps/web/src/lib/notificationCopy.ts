@@ -422,6 +422,7 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   // Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md).
   if (type.startsWith("JOB_STAGE_") && typeof data.stageNumber === "number") {
     const stage = `la tappa ${data.stageNumber}${typeof data.amountEurCents === "number" ? ` (${formatEur(data.amountEurCents)})` : ""}`;
+    if (type === "JOB_STAGE_DONE" && data.reminder === true) return { icon: "⏰", message: `Promemoria: ${who ?? "il professionista"} aspetta da ieri la tua risposta su ${stage}${jobSuffix}.` };
     if (type === "JOB_STAGE_DONE") return { icon: "🧱", message: `${who ?? "Il professionista"} ha finito ${stage}${jobSuffix}: confermala o di' cosa manca entro 48 ore, poi si paga da sola con la carta dell'acconto.` };
     if (type === "JOB_STAGE_CHARGED") return { icon: "💳", message: `Hai pagato ${stage}${jobSuffix} con la carta dell'acconto.` };
     if (type === "JOB_STAGE_PAYMENT_DUE") return { icon: "💳", message: `La carta non ha pagato ${stage}${jobSuffix}: pagala dalla richiesta.` };

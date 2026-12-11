@@ -56,6 +56,8 @@ export type ClientToDoBooking = {
   issueTypesAllowed?: readonly string[];
   /** "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md): le voci in attesa del sì del cliente. */
   extraItems?: readonly { status: string; name: string; priceEurCents: number }[];
+  /** Pagamento a tappe (docs/changelog/2026-12-11-lavori-tappe-migliorie.md): la tappa finita da confermare o da pagare. */
+  jobStages?: readonly { status: string; number: number; amountEurCents: number }[];
 };
 
 /** Chat in cui il professionista ha scritto e il cliente non ha ancora risposto. */
@@ -69,7 +71,7 @@ export type ClientChatToDo = { guidedRequestId: string; professionalProfileId: s
 export type ClientToDoAction = "open" | "complete" | "review" | "pay-balance" | "pay-deposit" | "chat";
 
 /** Tipi di voce, dalla più urgente (anche l'ordine del riquadro). */
-export const CLIENT_TODO_KINDS = ["ISSUE", "DATE_CHANGE", "EXTRA_ITEM", "EARLY_DONE", "DEPOSIT", "BALANCE", "REOPEN", "QUOTES", "CONFIRM_DONE", "REVIEW", "REVIEW_UPDATE", "CHAT"] as const;
+export const CLIENT_TODO_KINDS = ["ISSUE", "DATE_CHANGE", "EXTRA_ITEM", "STAGE", "EARLY_DONE", "DEPOSIT", "BALANCE", "REOPEN", "QUOTES", "CONFIRM_DONE", "REVIEW", "REVIEW_UPDATE", "CHAT"] as const;
 export type ClientToDoKind = (typeof CLIENT_TODO_KINDS)[number];
 
 /** Nome di ogni tipo di voce per l'Admin (Andamento del sito, contatori di "Tocca a te"). */
@@ -77,6 +79,7 @@ export const CLIENT_TODO_KIND_LABEL: Record<ClientToDoKind, string> = {
   ISSUE: "Problema segnalato",
   DATE_CHANGE: "Nuova data proposta",
   EXTRA_ITEM: "Voce in più da accettare",
+  STAGE: "Tappa da confermare o pagare",
   EARLY_DONE: "Lavoro finito prima del giorno",
   DEPOSIT: "Acconto da pagare",
   BALANCE: "Saldo da pagare",
@@ -180,7 +183,10 @@ export function clientHeldEmailKind(type: string, payload: unknown): ClientToDoK
   const kind = clientReminderKind(type, payload);
   if (kind) return kind;
   const data = payload && typeof payload === "object" && !Array.isArray(payload) ? (payload as Record<string, unknown>) : {};
-  if (typeof data.bookingId !== "string" || data.audience !== "CLIENT") return null;
+  if (typeof data.bookingId !== "string") return null;
+  // Va solo al cliente: niente `audience` nel payload.
+  if (type === "JOB_STAGE_PAYMENT_DUE") return "STAGE";
+  if (data.audience !== "CLIENT") return null;
   if (type === "JOB_BALANCE_DUE" && typeof data.autoChargeAt !== "string") return "BALANCE";
   if (type === "JOB_BALANCE_UNPAID") return "BALANCE";
   return null;
@@ -205,6 +211,8 @@ export function clientReminderKind(type: string, payload: unknown): ClientToDoKi
       return data.booked === true && data.reminder === true && data.extraDay !== true ? "DATE_CHANGE" : null;
     case "JOB_EXTRA_PROPOSED":
       return data.reminder === true ? "EXTRA_ITEM" : null;
+    case "JOB_STAGE_DONE":
+      return data.reminder === true ? "STAGE" : null;
     case "BOOKING_DATE_CHANGE_UNANSWERED":
       return data.audience === "client" && data.proposedBy === "PROFESSIONAL" ? "DATE_CHANGE" : null;
     default:
@@ -296,6 +304,16 @@ export function clientBookingToDos(request: ClientToDoRequest, booking: ClientTo
       action: "open",
       actionLabel: CLIENT_TO_DO_WORDS.answer,
     });
+  }
+
+  // Pagamento a tappe: la tappa finita da confermare, o da pagare se la carta non è passata.
+  const stage = booking.status === "CONFIRMED" ? (booking.jobStages ?? []).find((st) => st.status === "DONE" || st.status === "AWAITING_PAYMENT") : undefined;
+  if (stage) {
+    list.push(
+      stage.status === "DONE"
+        ? { ...base, kind: "STAGE", tag: `Tappa ${stage.number} finita`, tone: "warn", text: `Conferma la tappa da ${eur(stage.amountEurCents)} o di' cosa manca: dopo 48 ore si paga da sola con la carta dell'acconto.`, action: "open", actionLabel: CLIENT_TO_DO_WORDS.answer }
+        : { ...base, kind: "STAGE", tag: `Tappa ${stage.number} da pagare`, tone: "danger", text: `La carta dell'acconto non ha pagato la tappa da ${eur(stage.amountEurCents)}: pagala con una carta.`, action: "open", actionLabel: "Paga la tappa" },
+    );
   }
 
   const moment = live ? appointmentMoment(booking.scheduledAt, booking.scheduledEndAt, booking.onTheWayAt, now) : null;

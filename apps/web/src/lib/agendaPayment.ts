@@ -9,7 +9,20 @@ import { formatEurCents, formatServicePriceRange, quotePriceTotals, type Profess
 export type AgendaPaymentRow = { label: string; value: string; strong?: boolean; done?: boolean };
 export type AgendaPayment = { rows: AgendaPaymentRow[]; note: string; paid: boolean };
 
-type BookingPaymentInput = Pick<ProfessionalBooking, "status" | "items" | "finalAmountEurCents" | "payment">;
+type BookingPaymentInput = Pick<ProfessionalBooking, "status" | "items" | "finalAmountEurCents" | "payment" | "jobStages">;
+
+/**
+ * Pagamento a tappe (docs/changelog/2026-12-11-lavori-tappe-migliorie.md): una riga per ogni
+ * tappa pagata, sotto l'acconto. `paidEurCents` le comprende già, quindi l'acconto è il resto.
+ */
+function stageRows(booking: BookingPaymentInput, paid: number): { depositPaid: number; rows: AgendaPaymentRow[] } {
+  const stages = (booking.jobStages ?? []).filter((st) => st.status === "PAID").sort((a, b) => a.number - b.number);
+  const stagesPaid = stages.reduce((sum, st) => sum + st.amountEurCents, 0);
+  return {
+    depositPaid: Math.max(0, paid - stagesPaid),
+    rows: stages.map((st) => ({ label: `Tappa ${st.number} pagata online`, value: formatEurCents(st.amountEurCents), done: true })),
+  };
+}
 
 function quoteRange(items: BookingPaymentInput["items"], minusCents = 0): string | null {
   if (items.length === 0) return null;
@@ -49,7 +62,16 @@ export function agendaPayment(booking: BookingPaymentInput): AgendaPayment {
   if (booking.status === "COMPLETED" && booking.finalAmountEurCents !== null) {
     rows.push({ label: "Importo finale", value: formatEurCents(booking.finalAmountEurCents) });
     if (!online) return { rows, note: "Pagamento diretto: ti paga il cliente.", paid: false };
-    if (paid > 0) rows.push({ label: "Pagato online", value: formatEurCents(paid), done: true });
+    if (paid > 0) {
+      const staged = stageRows(booking, paid);
+      if (staged.rows.length > 0) {
+        // A lavoro finito `paidEurCents` comprende anche il saldo: acconto, tappe, saldo, ognuno con la sua riga.
+        const deposit = Math.min(staged.depositPaid, payment?.depositEurCents ?? staged.depositPaid);
+        rows.push({ label: "Acconto pagato online", value: formatEurCents(deposit), done: true });
+        rows.push(...staged.rows);
+        if (staged.depositPaid > deposit) rows.push({ label: "Saldo pagato online", value: formatEurCents(staged.depositPaid - deposit), done: true });
+      } else rows.push({ label: "Pagato online", value: formatEurCents(paid), done: true });
+    }
     const due = payment?.balanceDueEurCents ?? 0;
     if (due > 0) {
       rows.push({ label: payment?.balanceDirect ? "Resta da incassare" : "Resta da pagare online", value: formatEurCents(due), strong: true });
@@ -64,7 +86,9 @@ export function agendaPayment(booking: BookingPaymentInput): AgendaPayment {
   if (!online) return { rows, note: "Pagamento diretto: ti paga il cliente a fine lavoro.", paid: false };
 
   if (paid > 0) {
-    rows.push({ label: "Acconto pagato online", value: formatEurCents(paid), done: true });
+    const staged = stageRows(booking, paid);
+    rows.push({ label: "Acconto pagato online", value: formatEurCents(staged.depositPaid), done: true });
+    rows.push(...staged.rows);
     const rest = quoteRange(booking.items, paid);
     if (rest) rows.push({ label: "Resta a fine lavoro", value: rest, strong: true });
     return { rows, note: payment?.balanceDirect ? "Il saldo te lo paga il cliente a fine lavoro." : "Il saldo lo paga online a fine lavoro.", paid: true };
