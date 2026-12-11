@@ -3,7 +3,8 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { BRAND, safeInternalPath } from "@professionisti/shared";
+import { BRAND, HUMAN_CHECK_REQUIRED_MESSAGE, safeInternalPath } from "@professionisti/shared";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import { loadFormSchemas, usePreloadFormSchemas } from "@/lib/formSchemasLazy";
 import { Button, Text, YStack, brand } from "@professionisti/ui";
 import { isNetworkError, retryOnNetworkError } from "@professionisti/api-client";
@@ -54,6 +55,11 @@ function AccediForm() {
   // Accesso fatto, la pagina successiva sta arrivando: il pulsante resta in attesa.
   const [leaving, startLeaving] = useLeavingWait();
   const [helpOpen, setHelpOpen] = useState(false);
+  // Turnstile solo quando l'API lo chiede durante un picco di accessi sbagliati
+  // su tutto il sito (docs/changelog/2026-12-11-attacchi-altri-siti.md).
+  const [humanCheck, setHumanCheck] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   function destinationAfterLogin(isProfessional: boolean | undefined) {
     if (explicitRedirect) return explicitRedirect;
@@ -78,13 +84,16 @@ function AccediForm() {
     setIsSubmitting(true);
     try {
       // Rete caduta o sito che si aggiorna: si riprova da soli una volta dopo 2 secondi.
-      const { token } = await retryOnNetworkError(() => apiClient.login(result?.data.email ?? email.trim(), result?.data.password ?? password));
+      const { token } = await retryOnNetworkError(() => apiClient.login(result?.data.email ?? email.trim(), result?.data.password ?? password, turnstileToken ?? undefined));
       const currentUser = await login(token);
       startLeaving();
       router.push(destinationAfterLogin(currentUser?.isProfessional));
     } catch (err) {
       setNetworkFailed(isNetworkError(err));
       setError(err instanceof Error ? err.message : "Errore imprevisto, riprova.");
+      if (err instanceof Error && err.message === HUMAN_CHECK_REQUIRED_MESSAGE) setHumanCheck(true);
+      // Il token anti-bot vale una volta sola.
+      if (turnstileToken) setTurnstileReset((n) => n + 1);
     } finally {
       setIsSubmitting(false);
     }
@@ -183,6 +192,7 @@ function AccediForm() {
             onSubmitEditing={handleLogin}
           />
 
+          {humanCheck ? <TurnstileWidget onTokenChange={setTurnstileToken} resetSignal={turnstileReset} /> : null}
           {error && !errorField ? <FormErrorNotice message={error} onRetry={networkFailed ? () => void handleLogin() : undefined} retrying={busy} /> : null}
 
           <Button variant="primary" onPress={handleLogin} disabled={busy || googleBusy} opacity={googleBusy ? 0.6 : 1}>

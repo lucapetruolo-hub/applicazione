@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { loadFormSchemas, usePreloadFormSchemas } from "@/lib/formSchemasLazy";
-import { PASSWORD_CONTAINS_EMAIL_MESSAGE, isMissingRulesProblem, passwordProblem, type EmailStatus } from "@professionisti/shared";
+import { HUMAN_CHECK_REQUIRED_MESSAGE, PASSWORD_CONTAINS_EMAIL_MESSAGE, isMissingRulesProblem, passwordProblem, type EmailStatus } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { AuthField } from "@/components/AuthField";
 import { EmailSuggestion } from "@/components/EmailSuggestion";
@@ -114,6 +114,7 @@ export function ClientEmailFirstAuth({
   useWaitBar(busy && viaGoogle);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
+  const [humanCheck, setHumanCheck] = useState(false);
 
   function editEmail() {
     setStep("email");
@@ -144,6 +145,11 @@ export function ClientEmailFirstAuth({
       // La chiamata non è arrivata al sito: "Riprova" accanto all'errore
       // (docs/changelog/2026-11-19-errore-di-rete-in-italiano.md).
       if (again && isNetworkError(err)) setRetry(() => again);
+      // Picco di richieste su tutto il sito: serve Turnstile anche qui (docs/changelog/2026-12-11-attacchi-altri-siti.md).
+      if (message === HUMAN_CHECK_REQUIRED_MESSAGE) {
+        setHumanCheck(true);
+        setTurnstileReset((n) => n + 1);
+      }
       if (message === PASSWORD_CONTAINS_EMAIL_MESSAGE) fieldError("password", message, "new-password");
       else setError(message);
     } finally {
@@ -160,7 +166,7 @@ export function ClientEmailFirstAuth({
     }
     void run(async () => {
       const cleanEmail = parsed?.data.email ?? email.trim();
-      const { status } = await retryOnNetworkError(() => apiClient.emailStatus(cleanEmail));
+      const { status } = await retryOnNetworkError(() => apiClient.emailStatus(cleanEmail, humanCheck ? (turnstileToken ?? undefined) : undefined));
       setEmail(cleanEmail);
       setStep(status);
     }, false, handleContinue);
@@ -192,13 +198,13 @@ export function ClientEmailFirstAuth({
         const { token, isNewUser } =
           step === "new"
             ? await registerDespiteNetwork(() => apiClient.register(email, password, undefined, "CLIENT", true, true, turnstileToken ?? undefined), email, password)
-            : await retryOnNetworkError(() => apiClient.login(email, password));
+            : await retryOnNetworkError(() => apiClient.login(email, password, humanCheck ? (turnstileToken ?? undefined) : undefined));
         await login(token);
         startLeaving();
         onAuthenticated(isNewUser);
       } catch (err) {
         // Il token anti-bot vale una volta sola: ne serve uno nuovo per riprovare.
-        if (step === "new") setTurnstileReset((n) => n + 1);
+        if (step === "new" || humanCheck) setTurnstileReset((n) => n + 1);
         throw err;
       }
     }, false, handlePassword);
@@ -256,6 +262,7 @@ export function ClientEmailFirstAuth({
               footer={<EmailSuggestion id="email-suggestion" email={email} checked={emailChecked} onApply={setEmail} />}
               footerId="email-suggestion"
             />
+            {humanCheck ? <TurnstileWidget onTokenChange={setTurnstileToken} resetSignal={turnstileReset} /> : null}
             {errorText}
             <Button variant="primary" onPress={handleContinue} disabled={busy} opacity={busy && viaGoogle ? 0.6 : 1}>
               Continua
@@ -336,7 +343,7 @@ export function ClientEmailFirstAuth({
               onSubmitEditing={handlePassword}
             />
           ) : null}
-          {isNew ? <TurnstileWidget onTokenChange={setTurnstileToken} resetSignal={turnstileReset} /> : null}
+          {isNew || humanCheck ? <TurnstileWidget onTokenChange={setTurnstileToken} resetSignal={turnstileReset} /> : null}
           {errorText}
           <Button variant="primary" onPress={handlePassword} disabled={busy} opacity={busy && viaGoogle ? 0.6 : 1}>
             {`${isNew ? "Crea account" : "Accedi"}${submitSuffix}`}

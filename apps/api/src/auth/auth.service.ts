@@ -6,6 +6,7 @@ import { checkGoogleNonce, redeemGoogleNonce } from "./google-nonce";
 import { OAuth2Client } from "google-auth-library";
 import { CronExpression } from "@nestjs/schedule";
 import { ScheduledJob } from "../common/scheduled-job";
+import { countSiteWide } from "../common/site-surge";
 import { EMAIL_CODE_LENGTH, LEGAL_CONSENT_VERSION, NO_CATEGORY_MESSAGE, NO_ENTITY_TYPE_MESSAGE, formatEurCents, isInvitePartnerCode, isPersonalLinkCode, spansMultipleDays, wallClockNow, type AccountClosureCheck, type ChurnReason, type EmailStatus, type ProfessionalEntityTypeValue, type TrafficSource } from "@professionisti/shared";
 import type { PrismaClient } from "@professionisti/database";
 import { PRISMA } from "../prisma/prisma.module";
@@ -14,6 +15,7 @@ import { EmailService } from "../email/email.service";
 import { frontendUrl } from "../email/email-brand";
 import {
   accountDeletedEmail,
+  emailChangedEmail,
   loginLockedEmail,
   newDeviceLoginEmail,
   passwordChangedEmail,
@@ -28,6 +30,17 @@ import { SiteCountsService } from "../site-counts/site-counts.service";
 import { SUSPENDED_ACCOUNT_MESSAGE, sessionExpiresIn, sessionTokenPayload } from "./jwt-auth.guard";
 import { googleNameFields, googleNameRepair } from "./google-name";
 import { assertPasswordWithoutEmail } from "./password-checks";
+import {
+  EMAIL_CHANGE_GOOGLE_MESSAGE,
+  EMAIL_CHANGE_PASSWORD_MESSAGE,
+  EMAIL_CHANGE_UNDO_DAYS,
+  EMAIL_CHANGE_WRONG_PASSWORD_MESSAGE,
+  emailChangeCheck,
+  emailChangeUndoToken,
+  isFreshToken,
+  maskEmail,
+  readEmailChangeUndoToken,
+} from "./email-change";
 import { loginDeviceHash, loginDeviceLabel, type LoginDeviceInfo } from "./login-device";
 import { emailFingerprint } from "../common/email-fingerprint";
 import { isEmailVerificationRequired } from "./verified-email.guard";
@@ -48,6 +61,8 @@ export const EMAIL_CODE_MAX_ATTEMPTS = 5;
 export const EMAIL_CODE_RESEND_SECONDS = 60;
 /** Password sbagliate di fila sullo stesso account prima della pausa (§289). */
 export const LOGIN_MAX_FAILURES = 10;
+/** Nome del conteggio degli accessi sbagliati di tutto il sito (`common/site-surge.ts`). */
+export const LOGIN_FAILURES_SURGE = "login-failures";
 export const LOGIN_LOCK_MINUTES = 15;
 
 function loginLockedMessage(lockedUntil: Date): string {
@@ -228,6 +243,7 @@ export class AuthService {
   async login(email: string, password: string, device?: LoginDeviceInfo): Promise<AuthResult> {
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user?.passwordHash) {
+      await countSiteWide(LOGIN_FAILURES_SURGE);
       throw new UnauthorizedException("Email o password non corretti.");
     }
     // In pausa anche con la password giusta: altrimenti chi prova a indovinarla
@@ -238,6 +254,7 @@ export class AuthService {
 
     const isValid = await bcrypt.compare(password, user.passwordHash);
     if (!isValid) {
+      await countSiteWide(LOGIN_FAILURES_SURGE);
       await this.recordFailedLogin(user);
       throw new UnauthorizedException("Email o password non corretti.");
     }
@@ -463,15 +480,36 @@ export class AuthService {
       postalCode?: string;
       city?: string;
       province?: string;
+      currentPassword?: string;
     },
+    session: { issuedAt?: number } = {},
   ) {
+    const { currentPassword, ...fields } = data;
+    data = fields;
     let emailChanged = false;
+    let previous: { email: string | null; name: string | null; emailVerifiedAt: Date | null } | null = null;
     if (data.email) {
       const existing = await this.prisma.user.findUnique({ where: { email: data.email } });
       if (existing && existing.id !== userId) {
         throw new ConflictException("Esiste già un account con questa email.");
       }
       emailChanged = existing === null;
+      if (emailChanged) {
+        // Cambio email protetto (docs/changelog/2026-12-11-attacchi-altri-siti.md):
+        // è il primo passo di chi ruba un account.
+        const current = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, name: true, emailVerifiedAt: true, passwordHash: true } });
+        if (current) {
+          const check = emailChangeCheck(current);
+          if (check === "password") {
+            // Il confronto si fa sempre, anche senza password scritta: nessun ramo lo salta.
+            const passwordOk = await bcrypt.compare(currentPassword ?? "", current.passwordHash!);
+            if (!passwordOk) throw new BadRequestException(currentPassword ? EMAIL_CHANGE_WRONG_PASSWORD_MESSAGE : EMAIL_CHANGE_PASSWORD_MESSAGE);
+          } else if (check === "recent-login" && !isFreshToken(session.issuedAt)) {
+            throw new BadRequestException(EMAIL_CHANGE_GOOGLE_MESSAGE);
+          }
+          previous = current;
+        }
+      }
     }
     if (data.phone) {
       const existing = await this.prisma.user.findUnique({ where: { phone: data.phone } });
@@ -501,6 +539,13 @@ export class AuthService {
     // (docs/changelog/2026-11-05-verifica-email-cliente.md): l'email nuova gli serve subito.
     if (emailChanged && updated.email && (updated.role !== "CLIENT" || isEmailVerificationRequired())) {
       await this.sendVerificationEmail(updated.id, updated.email, updated.name, "verify");
+    }
+    // Avviso al vecchio indirizzo, solo se era confermato (uno scritto male
+    // all'iscrizione non è di nessuno): con "Blocca l'account" lo riprende.
+    if (previous?.email && previous.emailVerifiedAt && updated.email) {
+      const token = emailChangeUndoToken({ userId, oldEmail: previous.email, newEmail: updated.email });
+      const undoUrl = `${frontendUrl()}/blocca-account?token=${encodeURIComponent(token)}`;
+      await this.emailService.send({ to: previous.email, ...emailChangedEmail(previous.name, { newEmail: maskEmail(updated.email), undoUrl, days: EMAIL_CHANGE_UNDO_DAYS }) });
     }
     return updated;
   }
@@ -663,6 +708,46 @@ export class AuthService {
     } catch (error) {
       this.logger.warn(`Pulizia degli accessi chiusi non riuscita: ${error instanceof Error ? error.message : error}`);
     }
+  }
+
+  /**
+   * "Blocca l'account" dall'avviso al vecchio indirizzo
+   * (docs/changelog/2026-12-11-attacchi-altri-siti.md): rimette l'email di
+   * prima, fa uscire tutti, toglie la password e il collegamento a Google che
+   * chi ha preso l'account potrebbe aver aggiunto, e manda al titolare il link
+   * per sceglierne una nuova. Vale solo finché l'account ha ancora l'email
+   * scritta nel cambio. Google si ricollega da solo al prossimo accesso con
+   * l'email di prima.
+   */
+  async undoEmailChange(token: string): Promise<{ email: string }> {
+    const payload = readEmailChangeUndoToken(token);
+    if (!payload) throw new BadRequestException("Il link non è valido o è scaduto. Scrivici e blocchiamo noi l'account.");
+    const user = await this.prisma.user.findUnique({ where: { id: payload.userId }, select: { id: true, email: true, deletedAt: true } });
+    if (!user || user.deletedAt || user.email !== payload.newEmail) {
+      throw new BadRequestException("L'account è già stato bloccato o l'email è cambiata di nuovo. Scrivici e lo controlliamo insieme.");
+    }
+    const taken = await this.prisma.user.findUnique({ where: { email: payload.oldEmail }, select: { id: true } });
+    if (taken && taken.id !== user.id) {
+      throw new ConflictException("La tua email di prima ora è usata da un altro account. Scrivici e lo sistemiamo insieme.");
+    }
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        email: payload.oldEmail,
+        emailVerifiedAt: new Date(),
+        emailTokenHash: null,
+        emailTokenExpiresAt: null,
+        emailCodeHash: null,
+        passwordHash: null,
+        googleId: null,
+        failedLoginCount: 0,
+        loginLockedUntil: null,
+        sessionVersion: { increment: 1 },
+      },
+    });
+    this.logger.warn(`Cambio email annullato dal vecchio indirizzo per l'account ${user.id}`);
+    await this.requestPasswordReset(payload.oldEmail);
+    return { email: payload.oldEmail };
   }
 
   /** "Esci dagli altri dispositivi" (§294): come dopo un cambio password, questo resta dentro col token nuovo. */

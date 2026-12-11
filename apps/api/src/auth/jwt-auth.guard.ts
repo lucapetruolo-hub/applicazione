@@ -15,6 +15,8 @@ export type AuthenticatedRequest = Request & {
     adminVerifiedAt?: number;
     /** Codice e scadenza (secondi) di questo token, per "Esci" (`POST /auth/logout`). */
     session?: { jti?: string; exp?: number };
+    /** Quando (secondi) è stato emesso il token: il cambio email chiede un accesso recente a chi entra solo con Google. */
+    issuedAt?: number;
   };
 };
 
@@ -23,7 +25,7 @@ export type AuthenticatedRequest = Request & {
  * quando è stato emesso (controllo sicurezza, docs/CHANGELOG.md §292). I token
  * emessi prima non hanno `sv` e valgono come versione 0.
  */
-export type SessionTokenPayload = { sub: string; sv?: number; amfa?: number; jti?: string; exp?: number };
+export type SessionTokenPayload = { sub: string; sv?: number; amfa?: number; jti?: string; exp?: number; iat?: number };
 
 /**
  * `jti`: codice casuale di questo accesso, che "Esci" mette tra gli accessi
@@ -99,6 +101,7 @@ export class JwtAuthGuard implements CanActivate {
       userId,
       ...(typeof payload.amfa === "number" ? { adminVerifiedAt: payload.amfa } : {}),
       ...(payload.jti ? { session: { jti: payload.jti, exp: payload.exp } } : {}),
+      ...(typeof payload.iat === "number" ? { issuedAt: payload.iat } : {}),
     };
     return true;
   }

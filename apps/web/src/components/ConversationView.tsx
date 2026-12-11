@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, useState, type ChangeEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { JOB_LIMIT_REACHED_MESSAGE, type ConversationEvent, type MySubscription } from "@professionisti/shared";
+import { JOB_LIMIT_REACHED_MESSAGE, chatPaymentWarning, chatPaymentWarningText, type ConversationEvent, type MySubscription } from "@professionisti/shared";
 import { ApiError } from "@professionisti/api-client";
 import { Avatar, Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -840,6 +840,31 @@ export function ConversationView({
                       ) : null}
                       {renderEventMedia(event)}
                     </YStack>
+                    {/* Link, IBAN o bonifico chiesti dall'altra parte: una riga di avviso, non un blocco
+                        (docs/changelog/2026-12-11-attacchi-altri-siti.md, la truffa "paga qui" di Booking.com). */}
+                    {!isMine && !event.hidden && event.message && chatPaymentWarning(event.message) ? (
+                      // Stesso aspetto della riga "Resta in questa chat" in cima.
+                      <XStack
+                        gap="2"
+                        alignItems="center"
+                        maxWidth="85%"
+                        paddingHorizontal="3"
+                        paddingVertical="2"
+                        borderRadius="3"
+                        backgroundColor={brand.cianografiaVelo}
+                        role="note"
+                      >
+                        <YStack flexShrink={0}>
+                          <Icon name="shield-check" size={16} color={brand.cianografiaScuro} strokeWidth={1.75} />
+                        </YStack>
+                        <Text fontSize={13} color={brand.grafite} flexShrink={1}>
+                          {chatPaymentWarningText(viewerRole)}{" "}
+                          <Link href="/sicurezza" target="_blank" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
+                            Scopri di più
+                          </Link>
+                        </Text>
+                      </XStack>
+                    ) : null}
                     <XStack gap="1-5" alignItems="center" paddingHorizontal="1">
                       <Text fontSize={10} color={brand.grafite70}>
                         {formatEventTime(event.createdAt)}

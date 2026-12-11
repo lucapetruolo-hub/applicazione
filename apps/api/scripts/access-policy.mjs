@@ -36,6 +36,7 @@ const publicRoutes = [
   "POST /auth/login",
   "POST /auth/password-reset/code",
   "POST /auth/password-reset/confirm",
+  "POST /auth/email-change/undo",
   "POST /auth/password-reset/request",
   "POST /auth/register",
   "POST /auth/verify-email",
