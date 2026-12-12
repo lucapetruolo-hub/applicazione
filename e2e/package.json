@@ -16,6 +16,6 @@
     "bcryptjs": "^3.0.3",
     "ical.js": "^2.2.1",
     "lighthouse": "^13.6.0",
-    "typescript": "^5.9.3"
+    "typescript": "^7.0.2"
   }
 }
