@@ -109,6 +109,10 @@ const COUNTED_BOOKING_ORIGIN = { OR: [{ quoteId: null }, { quote: { is: { guided
  * (`jobLimitReachedAt`, §362). Rinnovo automatico via Stripe con avviso
  * prima di ogni rinnovo.
  */
+/** Professionisti per blocco nel giro orario delle pause, e pausa fra i blocchi. */
+export const PAUSE_SWEEP_BATCH = 200;
+const PAUSE_SWEEP_REST_MS = 100;
+
 @Injectable()
 export class SubscriptionsService {
   private readonly logger = new Logger(SubscriptionsService.name);
@@ -648,16 +652,28 @@ export class SubscriptionsService {
   @ScheduledJob(CronExpression.EVERY_HOUR)
   async runPauseSweep(now = new Date()): Promise<void> {
     await this.alignTrialsToLaunch(now);
-    const profiles = await this.prisma.professionalProfile.findMany({
-      where: { deletedAt: null, isDemo: false },
-      select: { id: true },
-    });
-    for (const profile of profiles) {
-      try {
-        await this.syncPause(profile.id, now);
-      } catch (error) {
-        this.logger.error(`Pausa abbonamento non aggiornata per ${profile.id}`, error as Error);
+    // A blocchi, con una breve pausa fra un blocco e l'altro: con migliaia di
+    // professionisti il giro tutto insieme rallentava le pagine dei visitatori
+    // per qualche secondo ogni ora (docs/changelog/2026-12-14-mille-persone-insieme.md).
+    let cursor: string | undefined;
+    for (;;) {
+      const profiles = await this.prisma.professionalProfile.findMany({
+        where: { deletedAt: null, isDemo: false },
+        select: { id: true },
+        orderBy: { id: "asc" },
+        take: PAUSE_SWEEP_BATCH,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      });
+      for (const profile of profiles) {
+        try {
+          await this.syncPause(profile.id, now);
+        } catch (error) {
+          this.logger.error(`Pausa abbonamento non aggiornata per ${profile.id}`, error as Error);
+        }
       }
+      if (profiles.length < PAUSE_SWEEP_BATCH) break;
+      cursor = profiles[profiles.length - 1]!.id;
+      await new Promise((resolve) => setTimeout(resolve, PAUSE_SWEEP_REST_MS));
     }
   }
 

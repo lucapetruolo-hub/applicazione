@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Headers,
   Param,
   Patch,
@@ -66,7 +67,7 @@ import { PlaceLookupService } from "../geocoding/place-lookup.service";
 import { CoverImageCheckService, coverRejectedMessage } from "./cover-image-check";
 import { photoMediaType } from "../problem-match/problem-match.service";
 import { MEDIA_UPLOAD_DIR } from "../common/media-upload";
-import { ShortCache, SUMMARY_CACHE_MS } from "../common/short-cache";
+import { ShortCache, SUMMARY_BROWSER_CACHE_CONTROL, SUMMARY_CACHE_MS } from "../common/short-cache";
 
 /** Parametri di ricerca come arrivano nell'indirizzo (tutti facoltativi). */
 type SearchQuery = Record<string, string | undefined>;
@@ -233,6 +234,7 @@ export class ProfessionalsController {
   // Pubblico, solo numeri: professionisti visibili per categoria, per
   // ordinare la scelta dei lavori (docs/changelog/2026-11-02-categorie-telefono.md).
   @Get("category-counts")
+  @Header("Cache-Control", SUMMARY_BROWSER_CACHE_CONTROL)
   getCategoryProfessionalCounts(@Query("city") city?: string) {
     const place = typeof city === "string" ? city.slice(0, 100) : undefined;
     return this.summaryCache.counts.get((place ?? "").trim().toLowerCase(), () => this.professionalsService.getCategoryProfessionalCounts(place));

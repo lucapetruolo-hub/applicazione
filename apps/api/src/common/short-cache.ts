@@ -47,6 +47,15 @@ export class ShortCache<T> {
  */
 export const SUMMARY_CACHE_MS = summaryCacheMs(process.env.E2E_SUMMARY_CACHE_SECONDS);
 
+/**
+ * Lo stesso minuto anche nel browser, per i riepiloghi chiesti a ogni pagina
+ * aperta (ordine dei mestieri): riaprendo il sito non si richiama l'API
+ * (docs/changelog/2026-12-14-mille-persone-insieme.md). Solo numeri uguali per
+ * tutti, mai profili o risultati.
+ */
+export const SUMMARY_BROWSER_CACHE_CONTROL =
+  SUMMARY_CACHE_MS > 0 ? `public, max-age=${Math.floor(SUMMARY_CACHE_MS / 1000)}` : "no-store";
+
 export function summaryCacheMs(seconds: string | undefined): number {
   const value = Number(seconds);
   return seconds !== undefined && seconds !== "" && Number.isFinite(value) && value >= 0 ? value * 1000 : 60_000;
