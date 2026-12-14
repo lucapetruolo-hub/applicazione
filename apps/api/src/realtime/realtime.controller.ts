@@ -1,6 +1,6 @@
 import { CanActivate, Controller, ExecutionContext, Inject, Injectable, MessageEvent, Post, Req, Sse, UnauthorizedException, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import { Throttle } from "@nestjs/throttler";
+import { InjectThrottlerStorage, Throttle, ThrottlerException, type ThrottlerStorage } from "@nestjs/throttler";
 import { filter, from, interval, map, merge, Observable, switchMap, take, takeUntil } from "rxjs";
 import type { PrismaClient } from "@professionisti/database";
 import type { RealtimeEvent } from "@professionisti/shared";
@@ -25,6 +25,10 @@ async function sessionClosed(prisma: PrismaClient, ticket: RealtimeTicket): Prom
   ]);
   return !user || !!closed || user.suspendedAt !== null || isRevokedSession({ sub: ticket.userId, sv: ticket.sessionVersion }, user.sessionVersion);
 }
+
+/** Biglietti per il tempo reale al minuto: per persona e, più largo, per indirizzo. */
+export const TICKETS_PER_USER_PER_MINUTE = 20;
+export const TICKETS_PER_ADDRESS_PER_MINUTE = 120;
 
 /**
  * Controlla il biglietto prima che lo stream parta (§293): un errore dentro
@@ -55,6 +59,7 @@ export class RealtimeController {
     private readonly realtimeService: RealtimeService,
     private readonly tickets: RealtimeTickets,
     @Inject(PRISMA) private readonly prisma: PrismaClient,
+    @InjectThrottlerStorage() private readonly throttlerStorage: ThrottlerStorage,
   ) {}
 
   /**
@@ -63,9 +68,16 @@ export class RealtimeController {
    * accesso non finisce mai in un indirizzo.
    */
   @UseGuards(JwtAuthGuard)
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Throttle({ default: { limit: TICKETS_PER_ADDRESS_PER_MINUTE, ttl: 60_000 } })
   @Post("ticket")
   async ticket(@Req() req: AuthenticatedRequest): Promise<{ ticket: string }> {
+    // 20 al minuto per persona, non per indirizzo: dietro lo stesso indirizzo
+    // dell'operatore stanno molti telefoni, e con 20 per indirizzo una persona
+    // vera poteva restare senza aggiornamenti in tempo reale
+    // (docs/changelog/2026-12-14-mille-persone-insieme.md). Per indirizzo resta
+    // un tetto più largo.
+    const perUser = await this.throttlerStorage.increment(`realtime-ticket:${req.user.userId}`, 60_000, TICKETS_PER_USER_PER_MINUTE, 0, "default");
+    if (perUser.isBlocked) throw new ThrottlerException();
     const user = await this.prisma.user.findUnique({ where: { id: req.user.userId }, select: { sessionVersion: true } });
     if (!user) throw new UnauthorizedException("Accesso non valido.");
     const jti = req.user.session?.jti;

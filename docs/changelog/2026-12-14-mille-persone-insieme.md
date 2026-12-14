@@ -47,3 +47,12 @@ terzo di core; la home da ~100 ms a ~14 ms. Prove in `apps/api/src/reviews/revie
 - 2 e 4 tolgono circa il 45% delle chiamate dal browser; sulla CPU dell'API non si vede differenza (gli
   `OPTIONS` costavano poco), conta per la rete del telefono e per i limiti per indirizzo.
 - Prove: `load-shedding.test.ts`, `pause-sweep-batches.test.ts`.
+
+## Biglietti del tempo reale contati per persona
+
+- `POST /realtime/ticket` ammetteva 20 biglietti al minuto **per indirizzo**. Dietro lo stesso indirizzo
+  dell'operatore telefonico stanno molti telefoni: con tanta gente insieme una persona vera poteva restare
+  senza aggiornamenti in tempo reale. Ora il limite di 20 al minuto è **per persona** (contato nel database,
+  vale per tutte le copie) e per indirizzo resta un tetto più largo di 120.
+- Trovato perché le prove nel browser, che girano tutte dallo stesso indirizzo, superavano i 20 al minuto
+  in un gruppo di prove più fitto. Prova: `apps/api/src/realtime/ticket-per-user.test.ts`.
