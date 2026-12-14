@@ -28,7 +28,10 @@ export function Avatar({ name, imageUrl, size = 40 }: AvatarProps) {
     );
   }
   return (
-    <div className={`is_View ${styles.initials}`} style={box}>
+    // Iniziali solo da vedere: il nome è sempre scritto accanto o nel nome del
+    // pulsante, e lette ad alta voce ("R B") non dicevano nulla
+    // (docs/changelog/2026-12-14-migliorie-attacchi.md).
+    <div className={`is_View ${styles.initials}`} style={box} aria-hidden="true">
       <span className={`is_Text font_heading ${styles.letters}`} style={{ fontSize: size * 0.4 }}>
         {initials(name)}
       </span>

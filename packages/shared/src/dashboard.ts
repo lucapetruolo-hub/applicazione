@@ -553,6 +553,12 @@ export type ConversationEvent = {
   automatic?: boolean;
   /** Nascosto da una segnalazione accolta: testo e allegati vuoti, in chat "Messaggio nascosto". */
   hidden?: boolean;
+  /**
+   * Foto o video del cliente tolti per il professionista perché il lavoro è
+   * stato annullato (quanti erano): in chat una riga grigia al loro posto.
+   * Tornano se il lavoro si riapre (docs/changelog/2026-12-14-migliorie-attacchi.md).
+   */
+  mediaWithheld?: number;
   createdAt: string;
 };
 

@@ -74,8 +74,8 @@ describe("contatti nelle note prima dell'accettazione", () => {
 
 describe("allegati della chat per l'admin", () => {
   function attachmentService(user: Record<string, unknown>) {
-    const findFirst = vi.fn().mockResolvedValue({ id: "e" });
-    const prisma = { user: { findUnique: vi.fn().mockResolvedValue(user) }, conversationEvent: { findFirst } };
+    const findFirst = vi.fn().mockResolvedValue({ id: "e", guidedRequestId: "r", professionalProfileId: "p", actor: "CLIENT", createdAt: new Date(), guidedRequest: { clientId: "c" } });
+    const prisma = { user: { findUnique: vi.fn().mockResolvedValue(user) }, conversationEvent: { findFirst }, booking: { findMany: vi.fn().mockResolvedValue([]) } };
     return { svc: new TimelineService(prisma as unknown as PrismaClient, {} as never, {} as never), findFirst };
   }
   const now = Math.floor(Date.now() / 1000);

@@ -542,6 +542,15 @@ export function ConversationView({
   // messaggi automatici (che possono averne, es. la segnalazione del
   // professionista, §197).
   function renderEventMedia(event: ConversationEvent) {
+    // Lavoro annullato: il professionista non vede più foto e file del cliente
+    // mandati mentre il lavoro era preso (docs/changelog/2026-12-14-migliorie-attacchi.md).
+    if (event.mediaWithheld) {
+      return (
+        <Text color={brand.grafite70} fontSize={14} fontStyle="italic">
+          {event.mediaWithheld === 1 ? "Allegato non più visibile" : `${event.mediaWithheld} allegati non più visibili`}: il lavoro è stato annullato.
+        </Text>
+      );
+    }
     if (event.mediaUrls.length === 0) return null;
     return (
       <XStack gap="2" flexWrap="wrap">
@@ -635,41 +644,34 @@ export function ConversationView({
               altrove (i 5 punti di montaggio esistenti come popup, dove
               questo comportamento è invariato rispetto a prima). */}
           {otherPartyName ? (
-            <>
+            // Foto e nome sono un solo comando (docs/changelog/2026-12-14-migliorie-attacchi.md):
+            // prima erano due ("Apri il profilo di …" sulla foto e sul nome),
+            // due tappe uguali con la tastiera, e il nome detto non conteneva
+            // quello scritto (WCAG 2.5.3). Ora il nome è il testo che si vede.
+            <XStack
+              flex={1}
+              minWidth={0}
+              alignItems="center"
+              gap="3"
+              cursor={headerOnPress ? "pointer" : undefined}
+              onPress={headerOnPress}
+              role={headerOnPress ? "button" : undefined}
+              className={headerOnPress ? "chat-header-profile" : undefined}
+            >
               {/* Foto a 40px in una zona da toccare di 44px, comoda dal telefono (§226). */}
-              <XStack
-                width={44}
-                height={44}
-                alignItems="center"
-                justifyContent="center"
-                flexShrink={0}
-                cursor={headerOnPress ? "pointer" : undefined}
-                onPress={headerOnPress}
-                role={headerOnPress ? "button" : undefined}
-                aria-label={headerOnPress ? `Apri il profilo di ${otherPartyName}` : undefined}
-              >
+              <XStack width={44} height={44} alignItems="center" justifyContent="center" flexShrink={0}>
                 <Avatar name={otherPartyName} imageUrl={otherPartyImageUrl} size={40} />
               </XStack>
               <YStack minWidth={0} flex={1}>
-                <Text
-                  fontFamily="heading"
-                  fontWeight="800"
-                  fontSize="5"
-                  color={brand.grafite}
-                  numberOfLines={1}
-                  cursor={headerOnPress ? "pointer" : undefined}
-                  {...(headerOnPress ? { textDecorationLine: "none hover:underline" } : null)}
-                  onPress={headerOnPress}
-                  role={headerOnPress ? "link" : undefined}
-                  aria-label={headerOnPress ? `Apri il profilo di ${otherPartyName}` : undefined}
-                >
+                <Text fontFamily="heading" fontWeight="800" fontSize="5" color={brand.grafite} numberOfLines={1} className="chat-header-name">
+                  {headerOnPress ? <span className="sr-only">Apri il profilo di </span> : null}
                   {otherPartyName}
                 </Text>
                 <Text fontSize={13} color={brand.grafite70} numberOfLines={1}>
                   {headerDescription?.trim() || "Cronologia della richiesta"}
                 </Text>
               </YStack>
-            </>
+            </XStack>
           ) : (
             <Text fontFamily="heading" fontWeight="800" fontSize="6" color={brand.grafite} numberOfLines={1}>
               {title}

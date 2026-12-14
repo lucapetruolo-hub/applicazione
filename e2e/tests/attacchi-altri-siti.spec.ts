@@ -42,9 +42,35 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(notes).toHaveCount(1);
     await expect(notes.getByRole("link", { name: "Scopri di più" })).toHaveAttribute("href", "/sicurezza");
     await page.screenshot({ path: `test-results/avviso-pagamento-chat-${device}.png` });
-    // Solo l'avviso nuovo: l'intestazione della chat ha già un avviso di axe a parte (nome del pulsante del profilo).
-    const axe = await new AxeBuilder({ page }).include('[role="note"]').analyze();
+    const axe = await new AxeBuilder({ page }).analyze();
     expect(axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual([]);
+    await page.context().close();
+  });
+}
+
+for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
+  test(`chat: lavoro annullato, il professionista non vede più le foto del cliente (${device})`, async ({ browser }) => {
+    const pro = await createProfessional(prisma, `Elettrica Annullo ${device}`);
+    const client = await createClient(prisma, "Rita");
+    const { request, quotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallDay(3, "09:00") });
+    expect((await acceptQuote(client.id, quotes[0]!.id)).status).toBe(201);
+    const photo = "https://res.cloudinary.com/demo/image/upload/v1/portone.jpg";
+    await prisma.conversationEvent.create({
+      data: { guidedRequestId: request.id, professionalProfileId: pro.id, actor: "CLIENT", message: "Questo è il portone di casa", mediaUrls: [photo] },
+    });
+    await prisma.booking.updateMany({ where: { guidedRequestId: request.id, professionalProfileId: pro.id }, data: { status: "CANCELED", canceledAt: new Date(Date.now() + 1000), canceledBy: "CLIENT" } });
+
+    const page = await pageAsClient(browser, pro.userId, size);
+    await page.goto("/chat");
+    if (size.isMobile) await page.getByText("Rita").first().click();
+    const log = page.getByRole("log", { name: "Messaggi" });
+    await expect(log.getByText("Questo è il portone di casa")).toBeVisible();
+    await expect(log.getByText("Allegato non più visibile: il lavoro è stato annullato.")).toBeVisible();
+    await expect(page.locator(`img[src*="portone"]`)).toHaveCount(0);
+    await page.screenshot({ path: `test-results/foto-annullato-chat-${device}.png` });
+    // Tutta la chat, intestazione compresa (prima foto e nome del profilo avevano un nome diverso dal testo, WCAG 2.5.3).
+    const axe = await new AxeBuilder({ page }).analyze();
+    expect(axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious").map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" | ")}`)).toEqual([]);
     await page.context().close();
   });
 }

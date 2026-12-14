@@ -10,6 +10,7 @@ function service({ lead = false, quote = false, systemEvent = false } = {}) {
     professionalProfile: { findUnique: vi.fn().mockResolvedValue({ userId: "professionista" }) },
     lead: { findUnique: vi.fn().mockResolvedValue(lead ? { id: "l" } : null) },
     quote: { findFirst: vi.fn().mockResolvedValue(quote ? { id: "q" } : null) },
+    booking: { findMany: vi.fn().mockResolvedValue([]) },
     conversationEvent: {
       findFirst: vi.fn().mockResolvedValue(systemEvent ? { id: "e" } : null),
       findMany: vi.fn().mockResolvedValue([]),
@@ -45,6 +46,7 @@ describe("messaggio nascosto da una segnalazione", () => {
       professionalProfile: { findUnique: vi.fn().mockResolvedValue({ userId: "professionista" }) },
       lead: { findUnique: vi.fn().mockResolvedValue({ id: "l" }) },
       quote: { findFirst: vi.fn().mockResolvedValue(null) },
+      booking: { findMany: vi.fn().mockResolvedValue([]) },
       conversationEvent: {
         findFirst: vi.fn().mockResolvedValue(null),
         findMany: vi.fn().mockResolvedValue([

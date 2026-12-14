@@ -13219,3 +13219,16 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* Intestazione della chat: foto e nome sono un solo comando che apre il
+   profilo (docs/changelog/2026-12-14-migliorie-attacchi.md). */
+@media (hover: hover) {
+  .chat-header-profile:hover .chat-header-name {
+    text-decoration: underline;
+  }
+}
+.chat-header-profile:focus-visible {
+  outline: 2px solid #1e6b6e;
+  outline-offset: 2px;
+  border-radius: 10px;
+}
