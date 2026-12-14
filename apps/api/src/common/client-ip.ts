@@ -72,6 +72,20 @@ function describeOnce(req: { headers?: Record<string, string | string[] | undefi
   );
 }
 
+/**
+ * Messaggio del limite al minuto in italiano, con l'attesa in parole
+ * (docs/changelog/2026-12-14-migliorie-attacchi.md): prima arrivava al sito
+ * l'inglese "ThrottlerException: Too Many Requests".
+ */
+export function tooManyRequestsMessage(detail: { timeToExpire?: number; timeToBlockExpire?: number; isBlocked?: boolean }): string {
+  const raw = detail.isBlocked ? detail.timeToBlockExpire : detail.timeToExpire;
+  const seconds = Math.ceil(Number(raw));
+  if (!Number.isFinite(seconds) || seconds <= 0) return "Troppi tentativi in poco tempo. Aspetta un momento e riprova.";
+  if (seconds < 60) return `Troppi tentativi in poco tempo. Riprova tra ${seconds} ${seconds === 1 ? "secondo" : "secondi"}.`;
+  const minutes = Math.ceil(seconds / 60);
+  return `Troppi tentativi in poco tempo. Riprova tra ${minutes} ${minutes === 1 ? "minuto" : "minuti"}.`;
+}
+
 /** Limite al minuto contato sull'indirizzo vero del cliente (`clientIp`). */
 @Injectable()
 export class ClientIpThrottlerGuard extends ThrottlerGuard {

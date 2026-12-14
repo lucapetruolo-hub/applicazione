@@ -22,6 +22,7 @@ import { RealtimeService } from "../realtime/realtime.service";
 import { clientNameForProfessional } from "../common/client-name.util";
 import { JOB_LIMIT_REACHED_MESSAGE } from "../subscriptions/subscription-rules";
 import { isAdminVerificationFresh } from "../admin/admin-two-factor";
+import { canceledMediaWindowOf, isInWithheldWindow, type MediaWithheldWindow } from "./canceled-media";
 
 export type TimelineActor = "CLIENT" | "PROFESSIONAL" | "SYSTEM";
 
@@ -172,8 +173,14 @@ export class TimelineService {
       user?.role === "ADMIN" && isAdminVerificationFresh(adminVerifiedAt, user.adminTotpEnabledAt) && adminCan(user.adminRoles, "MODERATION");
     // Un allegato di un messaggio nascosto lo apre solo l'admin.
     const participant = moderator ? {} : { hiddenAt: null, OR: [{ guidedRequest: { clientId: userId } }, { professionalProfile: { userId } }] };
-    const event = await this.prisma.conversationEvent.findFirst({ where: { mediaUrls: { has: url }, ...participant }, select: { id: true } });
-    return event !== null;
+    const event = await this.prisma.conversationEvent.findFirst({
+      where: { mediaUrls: { has: url }, ...participant },
+      select: { id: true, guidedRequestId: true, professionalProfileId: true, actor: true, createdAt: true, guidedRequest: { select: { clientId: true } } },
+    });
+    if (!event) return false;
+    // Lavoro annullato: il professionista non riapre più gli allegati del cliente (`canceledMediaWindow`).
+    if (!moderator && event.guidedRequest.clientId !== userId && (await this.isWithheldFromProfessional(event))) return false;
+    return true;
   }
 
   /**
@@ -440,26 +447,53 @@ export class TimelineService {
    * stesso motivo non espone mai gli altri candidati al cliente).
    */
   async listForUser(userId: string, guidedRequestId: string, professionalProfileId: string): Promise<ConversationEvent[]> {
-    await this.resolveActor(userId, guidedRequestId, professionalProfileId);
+    const actor = await this.resolveActor(userId, guidedRequestId, professionalProfileId);
 
     const events = await this.prisma.conversationEvent.findMany({
       where: { guidedRequestId, professionalProfileId },
       orderBy: { createdAt: "asc" },
     });
-    return events.map((event) => this.serializeEvent(event));
+    const withheld = actor === "PROFESSIONAL" ? await this.canceledMediaWindow(guidedRequestId, professionalProfileId) : null;
+    return events.map((event) => this.serializeEvent(event, withheld));
   }
 
-  private serializeEvent(event: ConversationEventRow): ConversationEvent {
+  /**
+   * Lavoro annullato: le foto e i video che il cliente ha mandato in chat da
+   * quando ha accettato fino all'annullamento non si vedono più dal
+   * professionista, come telefono e indirizzo (CLAUDE.md §5 punto 9, scelta di
+   * Luca del 14/12/2026, docs/changelog/2026-12-14-migliorie-attacchi.md).
+   * Restano le foto della richiesta e quelle mandate prima di accettare (le
+   * vede ogni professionista che riceve la richiesta) e quelle mandate dopo
+   * l'annullamento (il cliente le manda sapendolo). Se il lavoro si riapre
+   * tornano tutte. null = niente da togliere.
+   */
+  async canceledMediaWindow(guidedRequestId: string, professionalProfileId: string): Promise<MediaWithheldWindow | null> {
+    const bookings = await this.prisma.booking.findMany({
+      where: { guidedRequestId, professionalProfileId },
+      select: { status: true, createdAt: true, canceledAt: true, updatedAt: true },
+    });
+    return canceledMediaWindowOf(bookings);
+  }
+
+  /** Un allegato del cliente che il professionista non vede più (lavoro annullato, vedi `canceledMediaWindow`). */
+  private async isWithheldFromProfessional(event: { guidedRequestId: string; professionalProfileId: string; actor: string; createdAt: Date }): Promise<boolean> {
+    if (event.actor !== "CLIENT") return false;
+    return isInWithheldWindow(event, await this.canceledMediaWindow(event.guidedRequestId, event.professionalProfileId));
+  }
+
+  private serializeEvent(event: ConversationEventRow, withheld: MediaWithheldWindow | null = null): ConversationEvent {
     // Messaggio nascosto da una segnalazione accolta: né testo né allegati
     // (docs/changelog/2026-11-02-collaudo-recensioni-abusi.md).
     const hidden = event.hiddenAt !== null;
+    const withheldCount = !hidden && event.mediaUrls.length > 0 && isInWithheldWindow(event, withheld) ? event.mediaUrls.length : 0;
     return {
       id: event.id,
       actor: event.actor,
       message: hidden ? "" : event.message,
-      mediaUrls: hidden ? [] : event.mediaUrls,
+      mediaUrls: hidden || withheldCount > 0 ? [] : event.mediaUrls,
       automatic: event.automatic,
       ...(hidden ? { hidden: true } : {}),
+      ...(withheldCount > 0 ? { mediaWithheld: withheldCount } : {}),
       createdAt: event.createdAt.toISOString(),
     };
   }

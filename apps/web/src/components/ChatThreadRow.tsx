@@ -75,18 +75,10 @@ export function ChatThreadRow({
     : thread.lastMessageHasMedia
       ? "Foto/video allegati"
       : "Nessun messaggio ancora";
-  const rowLabel = [
-    `Conversazione con ${thread.otherPartyName}`,
-    effectiveUnreadCount ? `${effectiveUnreadCount} ${effectiveUnreadCount === 1 ? "messaggio non letto" : "messaggi non letti"}` : null,
-    `${thread.lastMessageIsMine ? "tu: " : "ultimo messaggio: "}${previewText}`,
-  ]
-    .filter(Boolean)
-    .join(", ");
 
   return (
     // Due comandi uno accanto all'altro, mai uno dentro l'altro (E7-04 del
-    // controllo dell'8/11): la conversazione, con un nome breve per il
-    // lettore di schermo, e "Vai alla richiesta".
+    // controllo dell'8/11): la conversazione e "Vai alla richiesta".
     <XStack
       alignItems="center"
       gap="3"
@@ -102,7 +94,10 @@ export function ChatThreadRow({
       paddingVertical="3"
       cursor="pointer"
       role="button"
-      aria-label={rowLabel}
+      // Il nome lo dà il testo che si vede (nome, lavoro, ultimo messaggio,
+      // ora): un nome scritto a parte non conteneva lavoro e ora, e chi usa
+      // la voce non poteva dire "apri" con le parole che legge
+      // (WCAG 2.5.3, docs/changelog/2026-12-14-migliorie-attacchi.md).
       aria-current={active ? "true" : undefined}
       onPress={() => {
             onOpen();

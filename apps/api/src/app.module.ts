@@ -3,7 +3,7 @@ import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, DiscoveryModule, Reflector } from "@nestjs/core";
 import { SentryGlobalFilter, SentryModule } from "@sentry/nestjs/setup";
 import { ThrottlerModule } from "@nestjs/throttler";
-import { ClientIpThrottlerGuard } from "./common/client-ip";
+import { ClientIpThrottlerGuard, tooManyRequestsMessage } from "./common/client-ip";
 import { SharedThrottlerStorage } from "./common/shared-throttler-storage";
 import { TemporaryUploadCleanupInterceptor } from "./common/media-upload";
 import { ScheduleModule } from "@nestjs/schedule";
@@ -80,6 +80,7 @@ import { RequestBoardModule } from "./request-board/request-board.module";
     ThrottlerModule.forRoot({
       throttlers: [{ name: "default", ttl: 60_000, limit: Number(process.env.RATE_LIMIT_PER_MINUTE) || 60 }],
       storage: new SharedThrottlerStorage(),
+      errorMessage: (_context, detail) => tooManyRequestsMessage(detail),
     }),
     // Scadenza/espansione automatica dei Lead e delle richieste guidate
     // (CLAUDE.md §14, GuidedRequestsService.runExpiryCheck): nessuna coda

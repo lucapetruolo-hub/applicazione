@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { clientIp, isSiteServerRequest } from "./client-ip";
+import { clientIp, isSiteServerRequest, tooManyRequestsMessage } from "./client-ip";
 
 describe("clientIp (controllo dell'08/11, E2-02)", () => {
   afterEach(() => {
@@ -38,5 +38,14 @@ describe("Chiamate dal server del sito (docs/changelog/2026-11-16-traffico-eleva
     expect(isSiteServerRequest({ headers: { "x-site-key": "" } }, "")).toBe(false);
     expect(isSiteServerRequest({ headers: { "x-site-key": "corta" } }, "corta")).toBe(false);
     expect(isSiteServerRequest({ headers: { "x-site-key": key } }, undefined)).toBe(false);
+  });
+});
+
+describe("Messaggio del limite al minuto (docs/changelog/2026-12-14-migliorie-attacchi.md)", () => {
+  it("in italiano, con l'attesa in secondi o minuti", () => {
+    expect(tooManyRequestsMessage({ timeToExpire: 1, isBlocked: false })).toBe("Troppi tentativi in poco tempo. Riprova tra 1 secondo.");
+    expect(tooManyRequestsMessage({ timeToExpire: 42.3, isBlocked: false })).toBe("Troppi tentativi in poco tempo. Riprova tra 43 secondi.");
+    expect(tooManyRequestsMessage({ timeToExpire: 5, timeToBlockExpire: 61, isBlocked: true })).toBe("Troppi tentativi in poco tempo. Riprova tra 2 minuti.");
+    expect(tooManyRequestsMessage({})).toBe("Troppi tentativi in poco tempo. Aspetta un momento e riprova.");
   });
 });
