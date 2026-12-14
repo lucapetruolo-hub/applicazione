@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { PrismaClient } from "@professionisti/database";
+import type { Prisma, PrismaClient } from "@professionisti/database";
 import { clientCanReview, clientCanUpdateReview, type ReviewInput, type ReviewUpdateInput } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { publicVisibilityWhere } from "../professional-fiscal/public-visibility";
@@ -121,31 +121,39 @@ export class ReviewsService {
    * accanto c'è la media di tutte le recensioni (linee guida AGCM n. 32067).
    */
   async getRecentPublic(limit = HOME_LIMIT, place?: { category: string; city: string }) {
+    const profileWhere: Prisma.ProfessionalProfileWhereInput = {
+      isDemo: false,
+      deletedAt: null,
+      suspendedAt: null,
+      pausedAt: null,
+      invitePendingAt: null,
+      // In un AND: publicVisibilityWhere può portare un suo OR.
+      AND: [
+        publicVisibilityWhere(),
+        place
+          ? {
+              city: { equals: place.city, mode: "insensitive" },
+              OR: [{ category: { slug: place.category } }, { extraCategories: { some: { slug: place.category } } }],
+            }
+          : {},
+      ],
+    };
+    // Mestiere e città: prima i professionisti (pochi, con gli indici su
+    // mestiere e città), poi le loro recensioni. Partire dalle recensioni
+    // più recenti di tutta Italia e scartare quelle di altre città costava
+    // mezzo secondo di database a ogni pagina città
+    // (docs/changelog/2026-12-14-mille-persone-insieme.md).
+    const placeProfileIds = place
+      ? (await this.prisma.professionalProfile.findMany({ where: profileWhere, select: { id: true } })).map((p) => p.id)
+      : null;
+    if (placeProfileIds && placeProfileIds.length === 0) return [];
     const reviews = await this.prisma.review.findMany({
       where: {
         hiddenAt: null,
         rating: { gte: HOME_MIN_RATING },
         comment: { not: null },
         NOT: { comment: "" },
-        booking: {
-          professionalProfile: {
-            isDemo: false,
-            deletedAt: null,
-            suspendedAt: null,
-            pausedAt: null,
-            invitePendingAt: null,
-            // In un AND: publicVisibilityWhere può portare un suo OR.
-            AND: [
-              publicVisibilityWhere(),
-              place
-                ? {
-                    city: { equals: place.city, mode: "insensitive" },
-                    OR: [{ category: { slug: place.category } }, { extraCategories: { some: { slug: place.category } } }],
-                  }
-                : {},
-            ],
-          },
-        },
+        booking: placeProfileIds ? { professionalProfileId: { in: placeProfileIds } } : { professionalProfile: profileWhere },
       },
       include: {
         booking: {
