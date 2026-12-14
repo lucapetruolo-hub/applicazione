@@ -154,6 +154,34 @@ describe("ReviewsService.getRecentPublic — filtri della home", () => {
   });
 });
 
+/**
+ * Pagina città con un mestiere (docs/changelog/2026-12-14-mille-persone-insieme.md):
+ * prima i professionisti di quella città e quel mestiere, poi le loro
+ * recensioni, invece di scorrere le recensioni di tutta Italia.
+ */
+describe("ReviewsService.getRecentPublic — mestiere e città", () => {
+  it("cerca prima i professionisti con gli stessi filtri, poi le recensioni per id", async () => {
+    const { service, prisma } = buildService({});
+    const findProfiles = vi.fn().mockResolvedValue([{ id: "pro-1" }, { id: "pro-2" }]);
+    (prisma as Record<string, unknown>).professionalProfile = { findMany: findProfiles };
+    await service.getRecentPublic(3, { category: "idraulico", city: "Bologna" });
+    const profileArgs = findProfiles.mock.calls[0]?.[0];
+    expect(profileArgs.select).toEqual({ id: true });
+    expect(profileArgs.where).toMatchObject({ isDemo: false, deletedAt: null, suspendedAt: null, pausedAt: null, invitePendingAt: null });
+    expect(profileArgs.where.AND[1]).toMatchObject({ city: { equals: "Bologna", mode: "insensitive" } });
+    const reviewArgs = prisma.review.findMany.mock.calls[0]?.[0];
+    expect(reviewArgs.where.booking).toEqual({ professionalProfileId: { in: ["pro-1", "pro-2"] } });
+    expect(reviewArgs.where).toMatchObject({ hiddenAt: null, rating: { gte: 4 } });
+  });
+
+  it("nessun professionista in quella città: nessuna recensione e niente seconda query", async () => {
+    const { service, prisma } = buildService({});
+    (prisma as Record<string, unknown>).professionalProfile = { findMany: vi.fn().mockResolvedValue([]) };
+    expect(await service.getRecentPublic(3, { category: "idraulico", city: "Nessuna" })).toEqual([]);
+    expect(prisma.review.findMany).not.toHaveBeenCalled();
+  });
+});
+
 /** Foto del cliente in home (docs/changelog/2026-11-19-foto-recensioni-in-home.md). */
 describe("ReviewsService.getRecentPublic — foto del cliente", () => {
   const row = (id: string, rating: number, daysAgo: number, over: Record<string, unknown> = {}) => ({

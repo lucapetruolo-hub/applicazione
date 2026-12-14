@@ -1921,6 +1921,8 @@ model Review {
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   @@index([heldAt])
+  // "Recensioni recenti" in home ordinate per data (docs/changelog/2026-12-14-mille-persone-insieme.md).
+  @@index([createdAt])
   @@map("reviews")
 }
 
