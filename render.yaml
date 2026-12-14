@@ -206,6 +206,11 @@ services:
       # come prima.
       - key: SITE_SERVER_KEY
         sync: false
+      # Facoltativa: richieste in corso per copia oltre le quali l'API risponde
+      # subito 503 "riprova" invece di metterle in coda (di serie 150,
+      # docs/changelog/2026-12-14-mille-persone-insieme.md).
+      - key: API_MAX_IN_FLIGHT
+        sync: false
 
       # --- Variabili lette dal codice che prima mancavano qui ------------------
       # (docs/changelog/2026-11-08-infrastruttura-lancio.md, controllo E9-03):

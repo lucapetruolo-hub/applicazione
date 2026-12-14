@@ -99,10 +99,16 @@ export default async function ProfessionalDetailPage(props: { params: Promise<Pa
   // Agenda chiesta insieme al profilo e scritta dal server: arrivando dopo
   // spingeva giù la pagina (collaudo N-09, docs/changelog/2026-10-30-velocita-telefono.md).
   // Accessoria: se non risponde il profilo si apre lo stesso e il browser riprova.
-  const agendaPromise = apiClient.getProfessionalAgenda(professionalId).then(
-    (agenda) => (agenda && Array.isArray(agenda.days) ? agenda : null),
-    () => null,
-  );
+  const loadAgenda = () =>
+    apiClient.getProfessionalAgenda(professionalId).then(
+      (agenda) => (agenda && Array.isArray(agenda.days) ? agenda : null),
+      () => null,
+    );
+  // Link vecchio col solo id: va quasi sempre all'indirizzo col nome, che
+  // chiede di nuovo profilo e agenda. L'agenda si chiede solo dopo, se la
+  // pagina resta questa (docs/changelog/2026-12-14-mille-persone-insieme.md).
+  const linkWithName = params.id.length > professionalId.length;
+  let agendaPromise = linkWithName ? loadAgenda() : null;
   let professional: ProfessionalDetail;
   try {
     professional = await loadProfessional(professionalId);
@@ -123,6 +129,7 @@ export default async function ProfessionalDetailPage(props: { params: Promise<Pa
   if (params.id !== professionalSlug(professional)) {
     permanentRedirect(`${professionalPath(professional)}${queryString(searchParams)}`);
   }
+  agendaPromise ??= loadAgenda();
 
   // JSON-LD (Fase 6, SEO): LocalBusiness è il tipo schema.org corretto per
   // un professionista/attività locale — abilita rich result (stelle, zona)

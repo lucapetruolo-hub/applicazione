@@ -8,6 +8,7 @@ import "reflect-metadata";
 import { Module } from "@nestjs/common";
 import { APP_FILTER, NestFactory } from "@nestjs/core";
 import { JwtModule } from "@nestjs/jwt";
+import { ThrottlerModule } from "@nestjs/throttler";
 import { SentryGlobalFilter, SentryModule } from "@sentry/nestjs/setup";
 import { createRequire } from "node:module";
 
@@ -47,7 +48,8 @@ const prisma = {
 
 class CheckModule {}
 Module({
-  imports: [SentryModule.forRoot(), JwtModule.register({ secret: "check-realtime" })],
+  // ThrottlerModule: il controller conta i biglietti per persona (docs/changelog/2026-12-14-mille-persone-insieme.md).
+  imports: [SentryModule.forRoot(), JwtModule.register({ secret: "check-realtime" }), ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }])],
   controllers: [RealtimeController],
   providers: [RealtimeService, RealtimeTickets, RealtimeTicketGuard, { provide: PRISMA, useValue: prisma }, { provide: APP_FILTER, useClass: SentryGlobalFilter }],
 })(CheckModule);

@@ -1,11 +1,15 @@
 import * as express from "express";
 import type { NestExpressApplication } from "@nestjs/platform-express";
+import { createLoadShedder, maxInFlightFromEnv } from "./common/load-shedding";
 
 /**
  * Impostazioni dell'app comuni all'avvio vero (main.ts) e al test dei
  * permessi nella CI (scripts/access-matrix.mjs, docs/CHANGELOG.md §312):
  * il test deve vedere l'API esattamente come la vede Render.
  */
+/** Quanto il browser ricorda il permesso CORS (secondi). */
+export const CORS_PREFLIGHT_MAX_AGE_SECONDS = 7200;
+
 export function configureApp(app: NestExpressApplication): void {
   // Render (come ogni hosting dietro un proxy) inoltra le richieste da un
   // solo IP interno: senza "trust proxy" il rate limiting (ThrottlerGuard,
@@ -54,7 +58,14 @@ export function configureApp(app: NestExpressApplication): void {
   // accetta qualunque origine, un'API con JWT in localStorage letto da
   // qualsiasi sito. Stesso fallback a localhost:3000 già usato altrove
   // nel progetto quando FRONTEND_URL non è impostata (sviluppo locale).
-  app.enableCors({ origin: process.env.FRONTEND_URL ?? "http://localhost:3000", credentials: true });
+  // `maxAge`: il browser ricorda il permesso per 2 ore (il massimo di Chrome)
+  // invece di chiederlo con un OPTIONS prima di quasi ogni chiamata: era metà
+  // delle chiamate dal browser (docs/changelog/2026-12-14-mille-persone-insieme.md).
+  app.enableCors({ origin: process.env.FRONTEND_URL ?? "http://localhost:3000", credentials: true, maxAge: CORS_PREFLIGHT_MAX_AGE_SECONDS });
+  // Dopo CORS (così il browser legge il 503) e prima delle rotte: in un picco
+  // una copia piena risponde subito "riprova" invece di mettere in coda
+  // (docs/changelog/2026-12-14-mille-persone-insieme.md).
+  app.use(createLoadShedder(maxInFlightFromEnv(process.env.API_MAX_IN_FLIGHT)).middleware);
 }
 
 /** Un testo con il carattere nullo, anche dentro oggetti e liste (i corpi grezzi dei webhook restano fuori). */
