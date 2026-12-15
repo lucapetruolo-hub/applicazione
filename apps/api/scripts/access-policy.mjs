@@ -123,6 +123,8 @@ const publicRoutes = [
   "POST /site/todo",
   // "Ti è stata utile?" sotto le domande frequenti (docs/changelog/2026-11-16-domande-frequenti.md), senza account.
   "POST /site/faq-feedback",
+  // "Non c'è il tuo lavoro? Scrivilo" (docs/changelog/2026-12-15-cerca-il-tuo-lavoro.md), senza account.
+  "POST /site/missing-job",
   // Le tre domande frequenti mostrate in Contatti, uguali per tutti.
   "GET /site/contact-faq",
   "GET /professionals/category-counts",
