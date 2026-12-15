@@ -63,3 +63,42 @@ describe("foto del cliente dopo un annullamento", () => {
     await expect(svc.canDownloadAttachment("professionista", "https://x/e.jpg")).resolves.toBe(true);
   });
 });
+
+describe("anteprima nell'elenco delle chat dopo un annullamento", () => {
+  function list(bookings: unknown[], message: string) {
+    const event = {
+      guidedRequestId: "r",
+      professionalProfileId: "p",
+      actor: "CLIENT",
+      automatic: false,
+      hiddenAt: null,
+      message,
+      mediaUrls: ["https://x/b.jpg"],
+      createdAt: at("11:00"),
+      guidedRequest: {
+        clientId: "cliente",
+        description: "Perdita",
+        photoUrls: [],
+        deletedByClientAt: null,
+        client: { name: "Anna", surname: "Rossi", imageUrl: null, deletedAt: null },
+        category: { label: "Idraulico" },
+        quotes: [{ professionalProfileId: "p" }],
+      },
+      professionalProfile: { businessName: "Idraulica Bianchi", imageUrl: null, userId: "professionista" },
+    };
+    const prisma = { conversationEvent: { findMany: vi.fn().mockResolvedValue([event]) }, booking: { findMany: vi.fn().mockResolvedValue(bookings) } };
+    return new TimelineService(prisma as unknown as PrismaClient, {} as never, {} as never);
+  }
+
+  it("il professionista non legge più \"Foto/video allegati\" per un allegato nascosto", async () => {
+    const [onlyPhoto] = await list([canceled], "").listThreadsForUser("professionista");
+    expect(onlyPhoto).toMatchObject({ lastMessage: "Allegato non più visibile", lastMessageHasMedia: false });
+    const [withText] = await list([canceled], "Il portone").listThreadsForUser("professionista");
+    expect(withText).toMatchObject({ lastMessage: "Il portone", lastMessageHasMedia: false });
+  });
+
+  it("il cliente e un lavoro non annullato restano come prima", async () => {
+    expect((await list([canceled], "").listThreadsForUser("cliente"))[0]).toMatchObject({ lastMessageHasMedia: true });
+    expect((await list([{ ...canceled, status: "CONFIRMED" }], "").listThreadsForUser("professionista"))[0]).toMatchObject({ lastMessageHasMedia: true });
+  });
+});

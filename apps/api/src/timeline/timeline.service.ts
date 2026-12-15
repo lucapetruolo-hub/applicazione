@@ -22,7 +22,7 @@ import { RealtimeService } from "../realtime/realtime.service";
 import { clientNameForProfessional } from "../common/client-name.util";
 import { JOB_LIMIT_REACHED_MESSAGE } from "../subscriptions/subscription-rules";
 import { isAdminVerificationFresh } from "../admin/admin-two-factor";
-import { canceledMediaWindowOf, isInWithheldWindow, type MediaWithheldWindow } from "./canceled-media";
+import { WITHHELD_MEDIA_PREVIEW, canceledMediaWindowOf, isInWithheldWindow, type MediaWithheldWindow } from "./canceled-media";
 
 export type TimelineActor = "CLIENT" | "PROFESSIONAL" | "SYSTEM";
 
@@ -216,6 +216,10 @@ export class TimelineService {
     });
 
     const threads: ChatThreadSummary[] = [];
+    // Ultimi messaggi del cliente con allegati letti dal professionista: se il
+    // lavoro è annullato l'anteprima non dice "Foto/video allegati"
+    // (docs/changelog/2026-12-15-anteprima-allegati-nascosti.md).
+    const toCheck: { thread: ChatThreadSummary; event: (typeof events)[number] }[] = [];
     const seen = new Set<string>();
     for (const event of events) {
       const key = `${event.guidedRequestId}:${event.professionalProfileId}`;
@@ -258,7 +262,17 @@ export class TimelineService {
         // ("Tu: Il professionista ha annullato…" non si legge bene).
         lastMessageIsMine: !event.automatic && event.actor !== "SYSTEM" && event.actor === viewerRole,
       });
+      if (viewerRole === "PROFESSIONAL" && event.actor === "CLIENT" && !event.hiddenAt && event.mediaUrls.length > 0) {
+        toCheck.push({ thread: threads[threads.length - 1]!, event });
+      }
     }
+    await Promise.all(
+      toCheck.map(async ({ thread, event }) => {
+        if (!isInWithheldWindow(event, await this.canceledMediaWindow(event.guidedRequestId, event.professionalProfileId))) return;
+        thread.lastMessageHasMedia = false;
+        thread.lastMessage ??= WITHHELD_MEDIA_PREVIEW;
+      }),
+    );
     return threads;
   }
 
