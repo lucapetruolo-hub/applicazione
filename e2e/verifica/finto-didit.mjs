@@ -40,6 +40,12 @@ createServer(async (req, res) => {
       return send(res, 201, { session_id: id, url: `${BASE}/sessione/${id}` });
     }
 
+    // Elenco dei flussi (controllo all'avvio dell'API): i due delle prove, pubblicati.
+    if (req.method === "GET" && path === "/v3/workflows/") {
+      const flow = (id) => ({ uuid: id, workflow_id: id, workflow_label: id, status: "published", is_archived: false, version: 1 });
+      return send(res, 200, { count: 2, next: null, previous: null, results: [flow("flusso-selfie"), flow("flusso-a-mano")] });
+    }
+
     let match = /^\/v3\/session\/([\w-]+)\/decision\/$/.exec(path);
     if (req.method === "GET" && match) {
       const s = sessions.get(match[1]);

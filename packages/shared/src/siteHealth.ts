@@ -27,13 +27,15 @@ export const siteDeadlineSchema = z.object({
 export type SiteDeadlineInput = z.infer<typeof siteDeadlineSchema>;
 
 /** I controlli della notte, con il nome che legge l'admin. */
-export type SiteCheckKey = "SITE" | "SEARCH_PAGE" | "SCHEDULED_JOBS" | "PAYMENTS_EVENTS";
+export type SiteCheckKey = "SITE" | "SEARCH_PAGE" | "SCHEDULED_JOBS" | "PAYMENTS_EVENTS" | "IDENTITY_FLOWS";
 
 export const SITE_CHECK_LABEL: Record<SiteCheckKey, string> = {
   SITE: "Il sito si apre",
   SEARCH_PAGE: "La pagina di ricerca si apre",
   SCHEDULED_JOBS: "I lavori automatici della notte",
   PAYMENTS_EVENTS: "Arrivano le notizie dei pagamenti",
+  // docs/changelog/2026-12-15-motivo-didit-e-controllo-flussi.md
+  IDENTITY_FLOWS: "La verifica dell'identità si può avviare",
 };
 
 export type SiteCheck = {

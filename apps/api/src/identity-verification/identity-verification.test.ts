@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DiditIdentityProvider, canonicalJson, diditDecision, diditReason, diditReviewerNote } from "./didit.provider";
+import { DiditIdentityProvider, canonicalJson, diditDecision, diditErrorDetail, diditReason, diditReviewerNote, workflowProblems } from "./didit.provider";
 import { matchDocumentToFiscal } from "./identity-match";
 import { IdentityProviderError } from "./identity-provider";
 import { parseRepresentativeLinkToken, representativeLinkToken, representativeLinkValid } from "./representative-link-token";
@@ -93,6 +93,42 @@ describe("Didit", () => {
       face_matches: [{ warnings: [{ risk: "LOW_FACE_MATCH_SIMILARITY" }] }],
     });
     expect(decision.warnings).toEqual(["DOCUMENT_EXPIRED", "LOW_FACE_MATCH_SIMILARITY"]);
+  });
+});
+
+describe("motivo di Didit e flussi configurati (docs/changelog/2026-12-15-motivo-didit-e-controllo-flussi.md)", () => {
+  it("il motivo dell'errore, corto e senza i valori mandati", async () => {
+    expect(diditErrorDetail({ detail: "Workflow not found." })).toBe("Workflow not found.");
+    expect(diditErrorDetail({ workflow_id: ["Invalid UUID."], callback: "Enter a valid URL." })).toBe("workflow_id: Invalid UUID.; callback: Enter a valid URL.");
+    expect(diditErrorDetail(null)).toBeNull();
+    expect(diditErrorDetail({ detail: "x".repeat(500) })).toHaveLength(200);
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ workflow_id: ["Invalid workflow."] }), { status: 400 }));
+    await expect(new DiditIdentityProvider("key", "workflow", null).createSession({ reference: "pp-1", callbackUrl: "https://x/r" })).rejects.toThrow("risposta 400 (workflow_id: Invalid workflow.)");
+    fetchMock.mockRestore();
+  });
+
+  it("flussi: pubblicato va bene; bozza, ID di una versione o flusso che non c'è danno il motivo", () => {
+    const items = [
+      { uuid: "v2", workflow_id: "selfie", status: "published", is_archived: false },
+      { uuid: "selfie", workflow_id: "selfie", status: "published", is_archived: false },
+      { uuid: "bozza", workflow_id: "bozza", status: "draft", is_archived: false },
+      { uuid: "mano-v2", workflow_id: "mano", status: "published", is_archived: false },
+    ];
+    expect(workflowProblems(items, [{ label: "selfie", id: "selfie", variable: "DIDIT_WORKFLOW_ID" }])).toEqual([]);
+    expect(workflowProblems(items, [{ label: "selfie", id: "bozza", variable: "DIDIT_WORKFLOW_ID" }])[0]).toContain("non è pubblicato");
+    expect(workflowProblems(items, [{ label: "controllo a mano", id: "mano-v2", variable: "DIDIT_MANUAL_WORKFLOW_ID" }])[0]).toContain("usa l'ID del flusso, mano");
+    expect(workflowProblems(items, [{ label: "controllo a mano", id: "nessuno", variable: "DIDIT_MANUAL_WORKFLOW_ID" }])[0]).toContain("non esiste");
+  });
+
+  it("legge l'elenco dei flussi da Didit, anche su più pagine", async () => {
+    const pages = [
+      { results: [{ uuid: "a", workflow_id: "selfie", status: "published" }], next: "pagina-2" },
+      { results: [{ uuid: "b", workflow_id: "mano", status: "published" }], next: null },
+    ];
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify(pages.shift()), { status: 200 }));
+    expect(await new DiditIdentityProvider("key", "selfie", null, false, "mano").checkWorkflows()).toEqual([]);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/workflows/?limit=100&offset=0");
+    fetchMock.mockRestore();
   });
 });
 
@@ -492,6 +528,15 @@ describe("servizio di verifica che non risponde (§256)", () => {
     expect(notifications.notify).toHaveBeenCalledWith("u-1", "IDENTITY_VERIFICATION_READY", {});
     expect(rows).toHaveLength(1);
     expect(provider.createSession).toHaveBeenCalledTimes(3);
+  });
+
+  it("in attesa: il motivo del fornitore finisce nel registro azioni (docs/changelog/2026-12-15-motivo-didit-e-controllo-flussi.md)", async () => {
+    const { service } = build(async () => {
+      throw new IdentityProviderError("Didit /session/: risposta 400 (workflow_id: Invalid.)");
+    });
+    const record = (service as unknown as { auditLogService: { record: ReturnType<typeof vi.fn> } }).auditLogService.record;
+    await service.start("u-1");
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ reason: expect.stringContaining("risposta 400 (workflow_id: Invalid.)") }));
   });
 
   it("riprovando a mano dalla pagina si riusa lo stesso tentativo", async () => {

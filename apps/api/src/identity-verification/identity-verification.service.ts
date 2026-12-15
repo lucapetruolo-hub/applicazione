@@ -452,7 +452,7 @@ export class IdentityVerificationService {
     if (!this.provider.sandbox && attemptsToday >= MAX_IDENTITY_ATTEMPTS_PER_DAY) {
       throw new BadRequestException(`Hai già fatto ${MAX_IDENTITY_ATTEMPTS_PER_DAY} tentativi oggi: riprova domani, oppure scrivici dalla pagina Contatti e ti aiutiamo.`);
     }
-    const session = await this.createSession(profile.id, options.callbackPath, manualReview);
+    const { session, error: sessionError } = await this.createSessionWithError(profile.id, options.callbackPath, manualReview);
     const row = await this.prisma.identityVerification.create({
       data: {
         professionalProfileId: profile.id,
@@ -475,25 +475,38 @@ export class IdentityVerificationService {
       changedByUserId: options.actorUserId,
       reason:
         (options.consentReason ?? "Consenso al confronto del selfie.") +
-        (session ? " Verifica avviata." : " Verifica in attesa, il servizio non risponde."),
+        // Il motivo del fornitore, per capirlo dall'Admin senza aprire i log
+        // (docs/changelog/2026-12-15-motivo-didit-e-controllo-flussi.md).
+        (session ? " Verifica avviata." : ` Verifica in attesa, il servizio non risponde${sessionError ? `: ${sessionError}` : ""}.`),
     });
     return { url: session?.url ?? null, standby: !session };
   }
 
   private async createSession(professionalProfileId: string, callbackPath = "/dashboard/verifica-identita?ritorno=1", manualReview = false): Promise<{ sessionId: string; url: string } | null> {
-    if (!this.provider) return null;
+    return (await this.createSessionWithError(professionalProfileId, callbackPath, manualReview)).session;
+  }
+
+  /** Come `createSession`, con il motivo del fornitore se non va (per il registro azioni). */
+  private async createSessionWithError(
+    professionalProfileId: string,
+    callbackPath = "/dashboard/verifica-identita?ritorno=1",
+    manualReview = false,
+  ): Promise<{ session: { sessionId: string; url: string } | null; error: string | null }> {
+    if (!this.provider) return { session: null, error: null };
     const fiscal = await this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId }, include: FISCAL_INCLUDE });
     const expected = expectedPerson(fiscal);
     try {
-      return await this.provider.createSession({
+      const session = await this.provider.createSession({
         reference: professionalProfileId,
         expected: { firstName: expected.firstName, lastName: expected.lastName, dateOfBirth: expected.dateOfBirth },
         callbackUrl: `${this.frontendUrl()}${callbackPath}`,
         manualReview,
       });
+      return { session, error: null };
     } catch (error) {
-      this.logger.warn(`Sessione di verifica non creata, resta in attesa: ${String(error)}`);
-      return null;
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Sessione di verifica non creata${manualReview ? " (controllo a mano)" : ""}, resta in attesa: ${message}`);
+      return { session: null, error: message };
     }
   }
 

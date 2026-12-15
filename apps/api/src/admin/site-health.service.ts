@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, Logger, NotFoundException, type OnApplicationBootstrap } from "@nestjs/common";
 import type { PrismaClient } from "@professionisti/database";
 import type { SiteCheck, SiteCheckKey, SiteDeadline, SiteDeadlineInput, SiteHealth } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
@@ -6,6 +6,8 @@ import { ScheduledJob } from "../common/scheduled-job";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { frontendUrl } from "../email/email-brand";
 import { hasLaunched, launchDate } from "../subscriptions/subscription-rules";
+import { identityProviderFromEnv } from "../identity-verification/identity-provider-env";
+import type { IdentityProvider } from "../identity-verification/identity-provider";
 
 /** Esito di un controllo: `null` se va tutto bene. */
 type Outcome = { problem: string; techNote?: string } | null;
@@ -50,6 +52,30 @@ export function paymentsOutcome(lastEventAt: Date | null, now: Date, active: boo
   };
 }
 
+/**
+ * I flussi della verifica dell'identità esistono in Didit e sono pubblicati:
+ * con un ID sbagliato su Render ogni professionista resta "in attesa" senza
+ * che nessuno lo sappia (docs/changelog/2026-12-15-motivo-didit-e-controllo-flussi.md).
+ */
+export async function identityFlowsOutcome(provider: Pick<IdentityProvider, "checkWorkflows"> | null): Promise<Outcome> {
+  if (!provider) return null;
+  try {
+    const problems = await provider.checkWorkflows();
+    if (problems.length === 0) return null;
+    return {
+      problem: "La verifica dell'identità non può partire: i professionisti restano in attesa. Chiedi a Claude di guardarla.",
+      // scritte-admin: ok (si legge dentro "Per il tecnico", solo super admin)
+      techNote: problems.join(" "),
+    };
+  } catch (error) {
+    return {
+      problem: "Non riusciamo a controllare la verifica dell'identità. Chiedi a Claude di guardarla.",
+      // scritte-admin: ok (si legge dentro "Per il tecnico", solo super admin)
+      techNote: `Elenco dei flussi Didit non letto: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+}
+
 const toDeadline = (row: { id: string; title: string; note: string | null; dueAt: Date; doneAt: Date | null }): SiteDeadline => ({
   id: row.id,
   title: row.title,
@@ -64,8 +90,10 @@ const toDeadline = (row: { id: string; title: string; note: string | null; dueAt
  * le scadenze vicine compaiono in cima a Da fare ai super admin.
  */
 @Injectable()
-export class SiteHealthService {
+export class SiteHealthService implements OnApplicationBootstrap {
   private readonly logger = new Logger(SiteHealthService.name);
+  /** Sostituibile nelle prove. */
+  identityProvider: () => Pick<IdentityProvider, "checkWorkflows"> | null = identityProviderFromEnv;
 
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClient,
@@ -114,6 +142,32 @@ export class SiteHealthService {
     await this.auditLogService.record({ entityType: "SiteDeadline", entityId: id, fieldName: "deleted", newValue: "DELETED", changedByUserId: adminUserId });
   }
 
+  /**
+   * All'avvio dell'API (cioè dopo ogni deploy, anche quando cambia una
+   * variabile su Render) si controllano subito i flussi della verifica: un ID
+   * sbagliato si vede in Da fare in un minuto, non alla notte dopo.
+   */
+  onApplicationBootstrap(): void {
+    if (process.env.NODE_ENV === "test" || process.env.VITEST) return;
+    setTimeout(() => {
+      void this.checkIdentityFlows().catch((error) => this.logger.warn(`Controllo dei flussi della verifica non riuscito: ${String(error)}`));
+    }, 30_000).unref();
+  }
+
+  async checkIdentityFlows(now: Date = new Date()): Promise<Outcome> {
+    const outcome = await identityFlowsOutcome(this.identityProvider());
+    await this.saveCheck("IDENTITY_FLOWS", outcome, now);
+    if (outcome) this.logger.warn(`Verifica dell'identità: ${outcome.techNote}`);
+    return outcome;
+  }
+
+  private async saveCheck(key: SiteCheckKey, outcome: Outcome, now: Date): Promise<void> {
+    const previous = await this.prisma.siteCheck.findUnique({ where: { key }, select: { failingSince: true } });
+    const failingSince = outcome ? (previous?.failingSince ?? now) : null;
+    const data = { ok: outcome === null, problem: outcome?.problem ?? null, techNote: outcome?.techNote ?? null, failingSince, checkedAt: now };
+    await this.prisma.siteCheck.upsert({ where: { key }, create: { key, ...data }, update: data });
+  }
+
   /** Ogni notte alle 4 (ora di Roma), quando il sito è quasi vuoto. */
   @ScheduledJob("0 4 * * *", { timeZone: "Europe/Rome" })
   async nightlyCheck(now: Date = new Date(), fetcher: typeof fetch = fetch): Promise<Record<SiteCheckKey, Outcome>> {
@@ -128,13 +182,9 @@ export class SiteHealthService {
       SEARCH_PAGE: await pageOutcome(`${site}/cerca`, fetcher),
       SCHEDULED_JOBS: scheduledJobsOutcome(runs, now, self),
       PAYMENTS_EVENTS: paymentsOutcome(lastEvent?.receivedAt ?? null, now, Boolean(process.env.STRIPE_SECRET_KEY) && hasLaunched(now, launchDate())),
+      IDENTITY_FLOWS: await identityFlowsOutcome(this.identityProvider()),
     };
-    for (const [key, outcome] of Object.entries(outcomes) as [SiteCheckKey, Outcome][]) {
-      const previous = await this.prisma.siteCheck.findUnique({ where: { key }, select: { failingSince: true } });
-      const failingSince = outcome ? (previous?.failingSince ?? now) : null;
-      const data = { ok: outcome === null, problem: outcome?.problem ?? null, techNote: outcome?.techNote ?? null, failingSince, checkedAt: now };
-      await this.prisma.siteCheck.upsert({ where: { key }, create: { key, ...data }, update: data });
-    }
+    for (const [key, outcome] of Object.entries(outcomes) as [SiteCheckKey, Outcome][]) await this.saveCheck(key, outcome, now);
     const failed = Object.entries(outcomes).filter(([, o]) => o !== null).map(([k]) => k);
     if (failed.length) this.logger.warn(`Controllo della notte: non va ${failed.join(", ")}`);
     return outcomes;
