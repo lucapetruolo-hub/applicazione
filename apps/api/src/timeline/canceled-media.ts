@@ -4,6 +4,9 @@
  * docs/changelog/2026-12-14-migliorie-attacchi.md; stesso principio di
  * CLAUDE.md §5 punto 9 per telefono e indirizzo).
  */
+/** Anteprima nell'elenco delle chat quando l'ultimo messaggio era solo un allegato nascosto. */
+export const WITHHELD_MEDIA_PREVIEW = "Allegato non più visibile";
+
 export type MediaWithheldWindow = { from: Date; until: Date };
 
 type BookingTimes = { status: string; createdAt: Date; canceledAt: Date | null; updatedAt: Date };
