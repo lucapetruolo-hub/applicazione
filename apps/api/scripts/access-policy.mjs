@@ -63,6 +63,8 @@ const publicRoutes = [
   // Attività a orario partite? Per l'uptime, solo nomi e orari (docs/changelog/2026-11-24-scadenze-fiscali-attivita.md).
   "GET /health/cron",
   "GET /health/features",
+  // Commit in linea, per sapere se un'unione è già rilasciata (docs/changelog/2026-12-15-versione-in-linea.md).
+  "GET /health/version",
   // Verifica del legale rappresentante di una società: link firmato, senza accedere (docs/changelog/2026-11-02-iscrizione-verifica-professionisti.md).
   "GET /identity-verification/representative/:token",
   "POST /identity-verification/representative/:token/start",
