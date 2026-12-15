@@ -14,6 +14,11 @@ describe("requestThumbnailUrl", () => {
       "https://res.cloudinary.com/demo/video/upload/so_0,c_fill,w_112,h_112/v1/r/clip.jpg",
     );
   });
+  it("video privato: fotogramma ritagliato senza la firma di Cloudinary del caricamento", () => {
+    expect(requestThumbnailUrl(["https://res.cloudinary.com/demo/video/authenticated/s--4VHrs6KV--/v17/guided-requests/clip.mp4"])).toBe(
+      "https://res.cloudinary.com/demo/video/authenticated/so_0,c_fill,w_112,h_112/v17/guided-requests/clip.jpg",
+    );
+  });
   it("senza foto né video di Cloudinary non c'è miniatura", () => {
     expect(requestThumbnailUrl([])).toBeNull();
     expect(requestThumbnailUrl(["https://altro.it/clip.mp4"])).toBeNull();

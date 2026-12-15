@@ -68,6 +68,8 @@ function signingKey(): string {
   return `private-media:${process.env.FISCAL_DATA_KEY?.trim() || process.env.JWT_SECRET || "dev-secret-change-me"}`;
 }
 
+/** Firma di Cloudinary dentro un indirizzo: `s--` + 8 caratteri (o 32 con la firma lunga) + `--`. */
+export const CLOUDINARY_SIGNATURE = /^s--[A-Za-z0-9_-]{8,32}--$/;
 const NAME = /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/;
 const FORMAT = /^[a-z0-9]{2,5}$/;
 
@@ -84,12 +86,21 @@ export function privateMediaRef(url: unknown): PrivateMediaRef | null {
   const parts = url.slice(prefix.length).split("/");
   const resourceType = parts.shift();
   if ((resourceType !== "image" && resourceType !== "video") || parts.shift() !== "authenticated") return null;
+  // Il `secure_url` di un caricamento "authenticated" porta la firma di
+  // Cloudinary (`s--xxxxxxxx--`) prima della versione: non fa parte del nome
+  // (docs/changelog/2026-12-15-foto-private-firma-cloudinary.md). Prima finiva
+  // dentro il `public_id` e Cloudinary rispondeva 404.
+  const skipSignature = () => {
+    if (parts[0] && CLOUDINARY_SIGNATURE.test(parts[0])) parts.shift();
+  };
+  skipSignature();
   let preset: PrivateMediaPreset | undefined;
   const maybePreset = Object.entries(PRIVATE_MEDIA_PRESETS).find(([, value]) => value === parts[0]);
   if (maybePreset) {
     preset = maybePreset[0] as PrivateMediaPreset;
     parts.shift();
   }
+  skipSignature();
   if (parts[0] && /^v\d+$/.test(parts[0])) parts.shift();
   const last = parts.pop();
   if (!last) return null;

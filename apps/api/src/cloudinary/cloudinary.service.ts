@@ -51,7 +51,7 @@ export function cloudinaryPublicId(url: string | null | undefined): string | nul
     return null;
   }
   if (parsed.hostname !== "res.cloudinary.com") return null;
-  const match = /^\/[^/]+\/image\/(?:upload|authenticated)\/(?:v\d+\/)?(.+?)(?:\.[a-z0-9]+)?$/i.exec(parsed.pathname);
+  const match = /^\/[^/]+\/image\/(?:upload|authenticated)\/(?:s--[A-Za-z0-9_-]{8,32}--\/)?(?:v\d+\/)?(.+?)(?:\.[a-z0-9]+)?$/i.exec(parsed.pathname);
   return match?.[1] ? decodeURIComponent(match[1]) : null;
 }
 
@@ -77,8 +77,9 @@ export function ownCloudinaryMedia(
     return null;
   }
   if (parsed.hostname !== "res.cloudinary.com") return null;
-  // Gli indirizzi salvati sono i `secure_url` di Cloudinary: versione e nome, senza trasformazioni.
-  const match = /^\/([^/]+)\/(image|video)\/(upload|authenticated)\/(?:v\d+\/)?(.+?)(?:\.[a-z0-9]+)?$/i.exec(parsed.pathname);
+  // Gli indirizzi salvati sono i `secure_url` di Cloudinary: versione e nome, senza trasformazioni
+  // (quelli privati con la firma `s--…--` davanti, docs/changelog/2026-12-15-foto-private-firma-cloudinary.md).
+  const match = /^\/([^/]+)\/(image|video)\/(upload|authenticated)\/(?:s--[A-Za-z0-9_-]{8,32}--\/)?(?:v\d+\/)?(.+?)(?:\.[a-z0-9]+)?$/i.exec(parsed.pathname);
   if (!match || match[1] !== cloudName || !match[4]) return null;
   return {
     resourceType: match[2]!.toLowerCase() as "image" | "video",

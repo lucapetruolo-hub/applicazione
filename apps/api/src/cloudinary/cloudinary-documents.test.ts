@@ -76,6 +76,12 @@ describe("ownCloudinaryMedia e deleteOwnMedia", () => {
       publicId: "timeline-updates/abc",
       type: "authenticated",
     });
+    // Il secure_url di un caricamento privato porta la firma di Cloudinary prima della versione.
+    expect(ownCloudinaryMedia("https://res.cloudinary.com/demo/image/authenticated/s--4VHrs6KV--/v17/timeline-updates/abc.jpg", "demo")).toEqual({
+      resourceType: "image",
+      publicId: "timeline-updates/abc",
+      type: "authenticated",
+    });
     expect(ownCloudinaryMedia("https://res.cloudinary.com/altro/image/upload/v17/a.jpg", "demo")).toBeNull();
     expect(ownCloudinaryMedia("https://res.cloudinary.com/demo/raw/upload/v17/x-fattura.pdf", "demo")).toBeNull();
     expect(ownCloudinaryMedia("https://sito.example/copertine/idraulico-1.jpg", "demo")).toBeNull();
