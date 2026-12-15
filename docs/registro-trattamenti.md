@@ -222,10 +222,10 @@
 - **Decisione automatizzata**: l'esito Didit sblocca l'invio dei preventivi;
   il professionista riceve il motivo e la rifà da solo; su sua richiesta scritta una persona la rivede (art. 22 GDPR, §255).
 - **Conservazione**: esiti finché l'account esiste; immagini presso Didit
-  cancellate su nostra richiesta 30 giorni dopo l'esito, o il giorno dopo la
+  cancellate su nostra richiesta 3 anni dopo l'esito (decisione del 15/12/2026), o il giorno dopo la
   chiusura dell'account (`deleteFromProvider`, ogni notte alle 4:30,
   docs/changelog/2026-12-02-dati-didit-e-ia.md); nella console Didit
-  conservazione a 1 mese e "miglioramento dei modelli" spento (2/12/2026).
+  conservazione a 1 mese e "miglioramento dei modelli" spento (2/12/2026); la conservazione va portata a 3 anni (serve il piano Growth, il gratuito arriva a 1 anno).
 - **Prima del lancio**: valutazione d'impatto (DPIA, art. 35) per il dato
   biometrico (bozza in analisi/mappa-dati-e-dpia-selfie.md), DPA con Didit e
   Openapi firmati dalla società (checklist del lancio, punto 51).

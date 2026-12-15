@@ -47,12 +47,16 @@ const REMINDER_AGAIN_AFTER_DAYS = 7;
 const MAX_REMINDERS = 2;
 const DAY_MS = 24 * 60 * 60_000;
 /**
- * Giorni dopo l'esito in cui foto, selfie e dati della sessione si
- * cancellano da Didit (docs/changelog/2026-12-02-dati-didit-e-ia.md): il
- * tempo per un ricontrollo dell'admin o una contestazione. Lo dice la
- * Privacy al punto 8: cambiarli insieme.
+ * Anni dopo l'esito in cui foto, selfie e dati della sessione si cancellano
+ * da Didit: il tempo per una contestazione, come Airbnb (decisione di Luca del
+ * 15/12/2026, docs/changelog/2026-12-15-documenti-tenuti-3-anni.md; prima 30
+ * giorni). Lo dice la Privacy ai punti 5 e 8: cambiarli insieme.
  */
-export const PROVIDER_RETENTION_DAYS = 30;
+export const PROVIDER_RETENTION_YEARS = 3;
+/** Sessione scaduta senza esito: niente da contestare, si cancella dopo 30 giorni. */
+const EXPIRED_SESSION_DAYS = 30;
+/** Iniziata e mai finita: dopo 60 giorni nessuno la riprende. */
+const UNFINISHED_SESSION_DAYS = 60;
 /** Sessioni cancellate al massimo per giro: le verifiche vere sono poche. */
 const PROVIDER_DELETE_PER_RUN = 100;
 /** Email "Completa il profilo": il giorno dopo la creazione del profilo, poi dopo una settimana (finestre di 2 giorni). */
@@ -528,15 +532,19 @@ export class IdentityVerificationService {
   }
 
   /**
-   * Cancella da Didit foto, selfie e dati delle sessioni finite da più di
-   * 30 giorni (PROVIDER_RETENTION_DAYS), e subito quelle degli account chiusi
+   * Cancella da Didit foto, selfie e dati delle sessioni con un esito da più
+   * di 3 anni (PROVIDER_RETENTION_YEARS), quelle senza esito dopo 30 o 60
+   * giorni, e subito quelle degli account chiusi
    * (come richiesta di cancellazione della persona). Da noi resta solo
    * l'esito. Una sessione non cancellata (Didit fermo) si riprova il giorno dopo.
    */
   @ScheduledJob("30 4 * * *", { timeZone: "Europe/Rome" })
   async deleteFromProvider(now: Date = new Date()): Promise<number> {
     if (!this.provider) return 0;
-    const before = new Date(now.getTime() - PROVIDER_RETENTION_DAYS * DAY_MS);
+    const before = new Date(now);
+    before.setUTCFullYear(before.getUTCFullYear() - PROVIDER_RETENTION_YEARS);
+    const expiredBefore = new Date(now.getTime() - EXPIRED_SESSION_DAYS * DAY_MS);
+    const unfinishedBefore = new Date(now.getTime() - UNFINISHED_SESSION_DAYS * DAY_MS);
     const rows = await this.prisma.identityVerification.findMany({
       where: {
         providerDeletedAt: null,
@@ -544,9 +552,8 @@ export class IdentityVerificationService {
         OR: [
           { professionalProfile: { OR: [{ deletedAt: { not: null } }, { user: { deletedAt: { not: null } } }] } },
           { status: { in: ["APPROVED", "DECLINED"] }, OR: [{ decidedAt: { lte: before } }, { decidedAt: null, updatedAt: { lte: before } }] },
-          { status: "EXPIRED", updatedAt: { lte: before } },
-          // Iniziata e mai finita: dopo il doppio del tempo nessuno la riprende.
-          { status: { in: ["STARTED", "PROCESSING"] }, updatedAt: { lte: new Date(before.getTime() - PROVIDER_RETENTION_DAYS * DAY_MS) } },
+          { status: "EXPIRED", updatedAt: { lte: expiredBefore } },
+          { status: { in: ["STARTED", "PROCESSING"] }, updatedAt: { lte: unfinishedBefore } },
         ],
       },
       orderBy: { createdAt: "asc" },

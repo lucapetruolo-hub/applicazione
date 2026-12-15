@@ -578,7 +578,7 @@ describe("foto e selfie cancellati da Didit (docs/changelog/2026-12-02-dati-didi
     return { service, deleteSession, update, findMany };
   }
 
-  it("cancella le sessioni finite da più di 30 giorni e subito quelle degli account chiusi, poi lo segna", async () => {
+  it("cancella le sessioni con esito da più di 3 anni, quelle senza esito dopo 30 o 60 giorni e subito quelle degli account chiusi, poi lo segna", async () => {
     const now = new Date("2026-12-02T03:30:00Z");
     const { service, deleteSession, update, findMany } = build([
       { id: "a", providerSessionId: "s-a", professionalProfile: { deletedAt: null, user: { deletedAt: null } } },
@@ -596,7 +596,11 @@ describe("foto e selfie cancellati da Didit (docs/changelog/2026-12-02-dati-didi
     expect(where.providerDeletedAt).toBeNull();
     expect(JSON.stringify(where.OR)).not.toContain("REVIEW");
     const decided = where.OR.find((o) => JSON.stringify(o.status)?.includes("APPROVED")) as { OR: { decidedAt?: { lte: Date } }[] };
-    expect(decided.OR[0]?.decidedAt?.lte).toEqual(new Date("2026-11-02T03:30:00Z"));
+    expect(decided.OR[0]?.decidedAt?.lte).toEqual(new Date("2023-12-02T03:30:00Z"));
+    const expired = where.OR.find((o) => o.status === "EXPIRED") as { updatedAt: { lte: Date } };
+    expect(expired.updatedAt.lte).toEqual(new Date("2026-11-02T03:30:00Z"));
+    const unfinished = where.OR.find((o) => JSON.stringify(o.status)?.includes("STARTED")) as { updatedAt: { lte: Date } };
+    expect(unfinished.updatedAt.lte).toEqual(new Date("2026-10-03T03:30:00Z"));
   });
 
   it("con Didit fermo non segna nulla e riprova il giorno dopo", async () => {
