@@ -152,6 +152,8 @@ export function PhoneHandoff({
             try {
               media = await apiClient.downloadPhotoHandoffVideo(result.videoUrl);
             } catch {
+              // Il posto torna libero: il telefono può rimandarlo con lo stesso codice.
+              void apiClient.releasePhotoHandoff(handoff.code, handoff.key).catch(() => undefined);
               if (alive) setVideoPerso(true);
               return;
             } finally {
