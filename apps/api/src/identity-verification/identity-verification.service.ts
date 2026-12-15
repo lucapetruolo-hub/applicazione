@@ -138,6 +138,8 @@ const UNCLEAR_REASON =
 
 export const SANDBOX_BADGE_REASON = "Il badge era stato dato con una verifica di prova: rifai la verifica con documento e selfie.";
 export const EXPIRED_BADGE_REASON = "Il documento della tua verifica è scaduto: rifalla con un documento valido. Intanto puoi continuare a inviare preventivi.";
+/** Esito positivo fermato: lo legge il professionista mentre aspetta. */
+const DUPLICATE_DOCUMENT_REASON = "Questo documento risulta già su un altro account: lo controlla una persona del nostro team prima di darti il badge.";
 const DECLINED_REASON =
   "Il documento o il selfie non sono stati accettati. Usa un documento valido e non scaduto, con buona luce e senza riflessi, e riprova.";
 
@@ -778,6 +780,73 @@ export class IdentityVerificationService {
     return buildDocumentCheck({ decision, expected: expectedPerson(profile?.fiscalProfile ?? null), sameDocumentAccounts, sandbox: this.provider.sandbox });
   }
 
+  /**
+   * "Approva" o "Rifiuta" in /admin/verifiche per un documento da controllare
+   * a mano: controllo chiesto dal professionista o esito fermato per lo stesso
+   * documento su un altro account. La decisione vale subito sul sito e si
+   * scrive anche nel fornitore, con il motivo
+   * (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+   */
+  async adminDecide(adminUserId: string, professionalProfileId: string, input: { decision: "APPROVE" } | { decision: "DECLINE"; reason: string }): Promise<{ status: "APPROVED" | "DECLINED" }> {
+    const row = await this.prisma.identityVerification.findFirst({ where: { professionalProfileId }, orderBy: { createdAt: "desc" } });
+    if (!row || row.status !== "NEEDS_REVIEW" || row.reviewedByUserId) throw new BadRequestException("Non c'è un documento da decidere per questo professionista: aggiorna la pagina.");
+    const owner = await this.prisma.professionalProfile.findUnique({ where: { id: professionalProfileId }, select: { id: true, userId: true, verified: true, deletedAt: true } });
+    if (!owner || owner.deletedAt) throw new NotFoundException("Professionista non trovato.");
+    const approve = input.decision === "APPROVE";
+    const reason = approve ? null : `Chi ha controllato il documento ha scritto: «${input.reason.trim()}»`;
+    // Nel fornitore: il controllo a mano è fermo "In Review" e senza questa
+    // chiamata resterebbe aperto nella sua console. Se non risponde, la
+    // decisione non parte e l'admin riprova (meglio che due esiti diversi).
+    const comment = approve ? "Approvato in Admin dopo il controllo a mano." : input.reason.trim();
+    const mustSync = row.manualReview;
+    if (this.provider && !row.providerDeletedAt) {
+      try {
+        await this.provider.updateStatus(row.providerSessionId, approve ? "Approved" : "Declined", comment);
+      } catch (error) {
+        if (!(error instanceof IdentityProviderError)) throw error;
+        this.logger.warn(`Decisione in Admin sulla verifica ${row.id} non scritta nel fornitore: ${error.message}`);
+        if (mustSync) throw new ServiceUnavailableException("Il servizio di verifica non risponde: riprova tra poco.");
+      }
+    }
+    // Scadenza del documento per il badge: già salvata se l'esito era stato fermato, altrimenti si legge ora.
+    let documentExpiresAt = row.documentExpiresAt;
+    if (approve && !documentExpiresAt && this.provider && !row.providerDeletedAt) {
+      documentExpiresAt = await this.provider
+        .getDecision(row.providerSessionId)
+        .then((d) => documentExpiry(d.documentExpiresAt))
+        .catch(() => null);
+    }
+    const status = approve ? "APPROVED" : "DECLINED";
+    const done = await this.prisma.identityVerification.updateMany({
+      where: { id: row.id, status: "NEEDS_REVIEW", reviewedByUserId: null },
+      data: {
+        status,
+        reason,
+        reviewNote: reason,
+        reviewedByUserId: adminUserId,
+        decidedAt: new Date(),
+        ...(approve ? { documentExpiresAt, expiryRemindedAt: null } : {}),
+      },
+    });
+    // Due admin insieme: vale la prima decisione.
+    if (done.count === 0) throw new BadRequestException("Un altro admin ha appena deciso questo documento: aggiorna la pagina.");
+    await this.auditLogService.record({
+      entityType: "IdentityVerification",
+      entityId: row.id,
+      fieldName: "status",
+      oldValue: row.status,
+      newValue: status,
+      changedByUserId: adminUserId,
+      reason: approve ? `Approvato in Admin dopo il controllo a mano${row.duplicateHeldAt ? " (stesso documento su un altro account)" : ""}` : reason,
+    });
+    if (approve) {
+      if (!owner.verified) await this.professionalVerificationService.markVerifiedByProvider(owner.id, row.provider, adminUserId);
+    } else {
+      await this.notificationsService.notify(owner.userId, "IDENTITY_VERIFICATION_DECLINED", { reason });
+    }
+    return { status };
+  }
+
   /** Webhook del fornitore: firma verificata, poi l'esito si rilegge dalla sua API (mai fidarsi del solo contenuto). */
   async handleWebhook(rawBody: Buffer, headers: Record<string, string | string[] | undefined>): Promise<{ received: true }> {
     if (!this.provider) return { received: true };
@@ -807,6 +876,10 @@ export class IdentityVerificationService {
       select: { id: true, userId: true, verified: true, businessName: true, fiscalProfile: { include: FISCAL_INCLUDE } },
     });
     if (!owner) return row;
+    // Deciso in Admin: l'esito è quello, il fornitore ci arriva dopo con la stessa decisione.
+    if (row.reviewedByUserId) {
+      return decision.providerStatus !== row.providerStatus ? this.prisma.identityVerification.update({ where: { id: row.id }, data: { providerStatus: decision.providerStatus } }) : row;
+    }
 
     let next: { status: IdentityVerification["status"]; reason: string | null };
     switch (decision.outcome) {
@@ -855,6 +928,14 @@ export class IdentityVerificationService {
     // Impronta del numero del documento (mai il numero): serve a trovare lo stesso documento su più account.
     const documentNumberHash = this.provider?.sandbox ? null : documentFingerprint(decision.person?.documentNumber);
     const newHash = documentNumberHash && documentNumberHash !== row.documentNumberHash ? documentNumberHash : null;
+    // Stesso documento già su un altro account: niente badge da solo, decide una
+    // persona in Admin (decisione di Luca del 15/12/2026, unica eccezione a
+    // "niente admin sui casi dubbi"; docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+    let duplicateHeld = false;
+    if (next.status === "APPROVED" && documentNumberHash && (await countOtherAccountsWithDocument(this.prisma, documentNumberHash, row.professionalProfileId)) > 0) {
+      next = { status: "NEEDS_REVIEW", reason: DUPLICATE_DOCUMENT_REASON };
+      duplicateHeld = true;
+    }
     if (next.status === row.status && decision.providerStatus === row.providerStatus) {
       return newHash ? this.prisma.identityVerification.update({ where: { id: row.id }, data: { documentNumberHash: newHash } }) : row;
     }
@@ -872,8 +953,9 @@ export class IdentityVerificationService {
         providerStatus: decision.providerStatus,
         decidedAt: decided ? new Date() : row.decidedAt,
         ...(newHash ? { documentNumberHash: newHash } : {}),
-        // Dal documento si conserva solo la scadenza (§338).
-        ...(next.status === "APPROVED" ? { documentExpiresAt: documentExpiry(decision.documentExpiresAt), expiryRemindedAt: null } : {}),
+        ...(duplicateHeld && !row.duplicateHeldAt ? { duplicateHeldAt: new Date() } : {}),
+        // Dal documento si conserva solo la scadenza (§338), anche se l'esito aspetta una persona.
+        ...(next.status === "APPROVED" || duplicateHeld ? { documentExpiresAt: documentExpiry(decision.documentExpiresAt), expiryRemindedAt: null } : {}),
       },
     });
     if (next.status !== row.status) {
@@ -890,10 +972,10 @@ export class IdentityVerificationService {
       } else if (next.status === "DECLINED") {
         await this.notificationsService.notify(owner.userId, "IDENTITY_VERIFICATION_DECLINED", { reason: next.reason });
       } else if (next.status === "NEEDS_REVIEW") {
-        // Controllo a mano da fare nella console di Didit: lo sanno tutti gli admin.
+        // Controllo a mano da fare in Admin, Verifica profili: lo sanno tutti gli admin.
         const admins = await this.prisma.user.findMany({ where: { role: "ADMIN", deletedAt: null }, select: { id: true } });
         for (const admin of admins) {
-          await this.notificationsService.notify(admin.id, "ADMIN_IDENTITY_MANUAL_REVIEW", { businessName: owner.businessName, consoleUrl: this.provider?.consoleUrl(row.providerSessionId) ?? null });
+          await this.notificationsService.notify(admin.id, "ADMIN_IDENTITY_MANUAL_REVIEW", { businessName: owner.businessName, duplicate: duplicateHeld });
         }
       }
     }

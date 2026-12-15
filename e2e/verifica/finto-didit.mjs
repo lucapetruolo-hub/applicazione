@@ -47,6 +47,18 @@ createServer(async (req, res) => {
       return send(res, 200, { session_id: match[1], status: s.status, workflow_id: s.workflow_id, vendor_data: s.vendor_data, reviews: s.reviews, id_verifications: s.id_verifications });
     }
 
+    // Decisione presa in Admin (PATCH update-status): cambia l'esito e la scrive nel registro.
+    match = /^\/v3\/session\/([\w-]+)\/update-status\/$/.exec(path);
+    if (req.method === "PATCH" && match) {
+      const s = sessions.get(match[1]);
+      if (!s) return send(res, 404, { detail: "sessione non trovata" });
+      const body = await readJson(req);
+      if (!["Approved", "Declined"].includes(body.new_status)) return send(res, 400, { detail: "stato non valido" });
+      s.status = body.new_status;
+      s.reviews.push({ user: "admin", new_status: body.new_status, comment: body.comment ?? "", created_at: new Date().toISOString() });
+      return send(res, 200, { session_id: match[1] });
+    }
+
     match = /^\/v3\/session\/([\w-]+)\/delete\/$/.exec(path);
     if (req.method === "DELETE" && match) {
       const s = sessions.get(match[1]);

@@ -9,6 +9,26 @@ export const unverifyProfessionalSchema = z.object({
 export type UnverifyProfessionalInput = z.infer<typeof unverifyProfessionalSchema>;
 
 /**
+ * Decisione sul controllo a mano presa in /admin/verifiche
+ * (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md): con
+ * "Rifiuta" il motivo arriva al professionista, che rifà la verifica.
+ */
+export const identityManualDecisionSchema = z.discriminatedUnion("decision", [
+  z.object({ decision: z.literal("APPROVE") }),
+  z.object({ decision: z.literal("DECLINE"), reason: z.string().trim().min(10, "Scrivi il motivo: lo legge il professionista.").max(400) }),
+]);
+export type IdentityManualDecisionInput = z.infer<typeof identityManualDecisionSchema>;
+
+/** Motivi pronti per "Rifiuta": si possono cambiare prima di mandarli. */
+export const IDENTITY_DECLINE_REASONS: { label: string; text: string }[] = [
+  { label: "Foto sfocata", text: "La foto del documento non si legge bene: rifalla con più luce e senza riflessi." },
+  { label: "Documento scaduto", text: "Il documento è scaduto: rifai la verifica con un documento valido." },
+  { label: "Dati diversi", text: "Nome o data di nascita sul documento non sono gli stessi dei tuoi dati fiscali: correggili o usa il documento giusto." },
+  { label: "Persona diversa", text: "La persona nella foto non sembra quella del documento: rifai la foto tenendo il documento accanto al viso." },
+  { label: "Documento già usato", text: "Questo documento è già usato da un altro account: scrivici dalla pagina Contatti se è un errore." },
+];
+
+/**
  * "Cambia tipo" in /admin/verifiche (migliorie del collaudo, gruppo 8): chi si
  * è iscritto col tipo sbagliato (es. una S.R.L. come privato) non può
  * cambiarlo da sé dopo il primo salvataggio dei dati fiscali.
@@ -75,6 +95,10 @@ export type ProfessionalVerificationRow = {
      * docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
      */
     sameDocumentAccounts: number;
+    /** Esito positivo fermato perché il documento è già su un altro account: decide una persona. */
+    duplicateHeld: boolean;
+    /** Controllo a mano da decidere: entro quando (2 giorni lavorativi promessi al professionista). */
+    decideBy: string | null;
   } | null;
   /** Verifiche di codice fiscale e partita IVA (VIES, Openapi). */
   taxIdChecks: { kind: "CODICE_FISCALE" | "PARTITA_IVA"; status: "PENDING" | "VALID" | "INVALID" | "REVIEW"; detail: string | null; officialName: string | null }[];

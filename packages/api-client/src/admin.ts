@@ -42,6 +42,7 @@ import type {
   ProfessionalVerificationFilter,
   ProfessionalVerificationRow,
   IdentityDocumentCheck,
+  IdentityManualDecisionInput,
   TaxIdCheckView,
   UrgencyMetrics,
   WhatsAppAdminSummary,
@@ -491,6 +492,12 @@ export function createAdminApiClient(config: ApiClientConfig) {
       request<IdentityDocumentCheck>(`/admin/professional-verifications/${encodeURIComponent(professionalProfileId)}/document-check`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
+      }),
+    adminDecideIdentity: (token: string, professionalProfileId: string, input: IdentityManualDecisionInput) =>
+      request<{ status: "APPROVED" | "DECLINED" }>(`/admin/professional-verifications/${encodeURIComponent(professionalProfileId)}/identity-decision`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(input),
       }),
     adminChangeProfessionalEntityType: (token: string, professionalProfileId: string, entityType: ProfessionalEntityTypeValue, note: string) =>
       request<{ professionalProfileId: string; entityType: ProfessionalEntityTypeValue }>(

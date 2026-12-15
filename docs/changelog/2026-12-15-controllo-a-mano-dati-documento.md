@@ -35,3 +35,46 @@ del numero". Domanda (f) all'avvocato: non serve (nessuna IA sul volto).
 `identity-verification.test.ts` (approvazione a mano con e senza dati,
 impronta mai in chiaro); typecheck di API e sito; build del sito e archivio
 dei testi legali.
+
+## Seconda parte: si decide in Admin, e il documento doppio ferma il badge (15/12/2026)
+
+**Richiesta (Luca, 15/12/2026)**: sì a "voce rossa nei Da fare quando il
+documento è già su un altro account" e a "bloccare il badge anche nella
+verifica automatica quando il documento è già su un altro account, e passare
+il caso a una persona" (va contro "niente admin sui casi dubbi": eccezione
+scelta da Luca). Poi: "i controlli a mano non si capiscono molto, rendiamo
+più userfriendly il tutto e più comprensibile e gestibile; poi controlla
+come funzionano e se funzionano sia le risposte positive che negative".
+
+**Cosa cambia**
+- `/admin/verifiche`: in alto la sezione **Da decidere**, una scheda per
+  documento in tre passi: 1) Confronta i dati (si leggono da soli), 2) Guarda
+  le foto (link alla pagina del fornitore), 3) **Approva** o **Rifiuta**. Con
+  "Rifiuta" si sceglie un motivo pronto (`IDENTITY_DECLINE_REASONS`) o lo si
+  scrive, e si vede la frase che leggerà il professionista. Se il confronto
+  trova qualcosa, "Approva" chiede conferma. Scadenza dei 2 giorni
+  lavorativi sulla scheda, in rosso se passata. Prima si decideva nella
+  console del fornitore e l'Admin dava solo il link.
+- `POST /admin/professional-verifications/:id/identity-decision`
+  (`MODERATION`): vale subito sul sito, con il registro azioni e
+  `verifiedByUserId`; la decisione si scrive anche nel fornitore
+  (`PATCH /v3/session/{id}/update-status/` di Didit, con il motivo). Nel
+  controllo a mano, se il fornitore non risponde la decisione non parte
+  (così non restano due esiti diversi). Dopo una decisione in Admin
+  (`reviewedByUserId`) il webhook del fornitore non cambia più lo stato. Due
+  admin insieme: vale la prima decisione.
+- Verifica automatica riuscita ma con lo stesso documento su un altro
+  account: stato `NEEDS_REVIEW`, `duplicateHeldAt`, niente badge; il
+  professionista legge che lo controlla una persona; email agli admin e voce
+  rossa "Documento già usato da un altro account" nei Da fare.
+- Voce dei Da fare: rossa anche quando il documento di un controllo a mano è
+  già su un altro account. Email agli admin: porta a Verifica profili, non
+  più alla console del fornitore.
+
+**Verifica**: 7 prove nuove in `identity-verification.test.ts` (doppio
+fermato, senza doppio badge come sempre, Approva, Rifiuta, fornitore fermo,
+già deciso); prova nel browser `e2e/verifica/verifica-a-mano.spec.ts` con il
+finto Didit: Rifiuta con il motivo pronto (il professionista lo legge, il
+fornitore è "Declined", il webhook dopo non cambia nulla), poi secondo giro
+con Approva (badge subito, "Verificato da" l'admin); foto da telefono e
+computer.

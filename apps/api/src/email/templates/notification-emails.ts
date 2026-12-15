@@ -2591,17 +2591,20 @@ const BUILDERS: Record<string, Builder> = {
       cta: { label: "Riprova la verifica", url: `${frontendUrl()}/dashboard/verifica-identita` },
     };
   },
-  // Controllo a mano dell'identità da fare nella console di Didit (docs/changelog/2026-12-10-verifica-a-mano.md).
+  // Controllo a mano dell'identità: si decide in Admin, Verifica profili
+  // (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
   ADMIN_IDENTITY_MANUAL_REVIEW: (payload) => ({
     kind: "notification",
     subject: "Verifica dell'identità da controllare a mano",
     title: "Controllo a mano da fare",
     paragraphs: [
-      `${str(payload.businessName) ?? "Un professionista"} ha scelto il controllo a mano al posto del selfie: ha caricato il documento e una foto con il documento in mano.`,
-      "Aprilo nella console di Didit, in **In Review**: guarda che il documento sia vero e che la persona nella foto sia la stessa del documento, poi premi Approve o Decline. Con Decline scrivi il motivo nel commento: il professionista lo legge sul sito, quindi scrivilo per lui (per esempio «La foto con il documento è sfocata: rifalla con più luce»). Il sito si aggiorna da solo e lo avvisa.",
-      "Gli abbiamo detto che ci vogliono di solito 2 giorni lavorativi.",
+      payload.duplicate === true
+        ? `La verifica di ${str(payload.businessName) ?? "un professionista"} è andata bene, ma lo stesso documento è già su un altro account: il badge è fermo finché non decide una persona.`
+        : `${str(payload.businessName) ?? "Un professionista"} ha scelto il controllo a mano al posto del selfie: ha caricato il documento e una foto con il documento in mano.`,
+      "Apri Verifica profili: trovi i dati scritti accanto a quelli letti dal documento e il link alle foto. Poi premi **Approva** o **Rifiuta**. Se rifiuti, scegli il motivo: il professionista lo legge sul sito e rifà la verifica.",
+      payload.duplicate === true ? "Il professionista vede che stiamo controllando il suo documento." : "Gli abbiamo detto che ci vogliono di solito 2 giorni lavorativi.",
     ],
-    cta: { label: "Apri la console di Didit", url: str(payload.consoleUrl) ?? "https://business.didit.me" },
+    cta: { label: "Apri Verifica profili", url: `${frontendUrl()}/admin/verifiche` },
   }),
   // Verifica in attesa ripresa e promemoria (§256).
   IDENTITY_VERIFICATION_READY: (_payload, ctx) => ({

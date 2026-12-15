@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import type { Request } from "express";
-import { startIdentityVerificationSchema, type StartIdentityVerificationInput } from "@professionisti/shared";
+import { identityManualDecisionSchema, startIdentityVerificationSchema, type IdentityManualDecisionInput, type StartIdentityVerificationInput } from "@professionisti/shared";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { JwtAuthGuard, type AuthenticatedRequest } from "../auth/jwt-auth.guard";
 import { AdminGuard, RequireAdminScope } from "../admin/admin.guard";
@@ -72,7 +72,7 @@ export class IdentityVerificationWebhookController {
   }
 }
 
-/** Casi dubbi in /admin/verifiche: l'approvazione passa da "Segna come verificato". */
+/** Verifica profili in Admin: confronto del documento e decisione sui controlli a mano. */
 @UseGuards(JwtAuthGuard, AdminGuard)
 @Controller("admin/professional-verifications")
 export class AdminIdentityVerificationController {
@@ -86,6 +86,15 @@ export class AdminIdentityVerificationController {
   @Get(":id/document-check")
   documentCheck(@Param("id") id: string) {
     return this.identityVerificationService.documentCheck(id);
+  }
+
+  /** Controllo a mano: "Approva" o "Rifiuta" con il motivo per il professionista (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md). */
+  @RequireAdminScope("MODERATION")
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post(":id/identity-decision")
+  @HttpCode(200)
+  decide(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(identityManualDecisionSchema)) body: IdentityManualDecisionInput) {
+    return this.identityVerificationService.adminDecide(req.user.userId, id, body);
   }
 
   /** "Ricontrolla ora": rifà subito la verifica di codice fiscale e partita IVA (§254). */

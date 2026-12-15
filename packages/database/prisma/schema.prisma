@@ -2549,6 +2549,9 @@ model IdentityVerification {
   // trova lo stesso documento su più account
   // (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
   documentNumberHash      String?
+  // Esito positivo fermato perché lo stesso documento è già su un altro
+  // account: decide una persona in Admin (Approva o Rifiuta).
+  duplicateHeldAt         DateTime?
   createdAt               DateTime                   @default(now())
   updatedAt               DateTime                   @updatedAt
 

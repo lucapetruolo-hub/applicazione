@@ -51,6 +51,8 @@ export interface IdentityProvider {
   readonly manualAvailable: boolean;
   createSession(input: { reference: string; callbackUrl: string; expected?: ExpectedDocumentPerson; manualReview?: boolean }): Promise<{ sessionId: string; url: string }>;
   getDecision(sessionId: string): Promise<IdentityDecision>;
+  /** Decisione presa in Admin: la scrive anche nel fornitore, con il motivo (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md). */
+  updateStatus(sessionId: string, status: "Approved" | "Declined", comment: string): Promise<void>;
   /**
    * Cancella dal fornitore immagini, selfie e dati della sessione
    * (docs/changelog/2026-12-02-dati-didit-e-ia.md). `erasure` = richiesta

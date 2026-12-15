@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@professionisti/database";
-import { PROFESSIONAL_ENTITY_TYPE_LABEL, type ProfessionalEntityTypeValue, type ProfessionalVerificationFilter, type ProfessionalVerificationRow } from "@professionisti/shared";
+import { PROFESSIONAL_ENTITY_TYPE_LABEL, addItalianWorkingDays, jobIssueWorkingDeadline, type ProfessionalEntityTypeValue, type ProfessionalVerificationFilter, type ProfessionalVerificationRow } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -108,6 +108,12 @@ export class ProfessionalVerificationService {
             manualReview: profile.identityVerifications[0].manualReview,
             consoleUrl: provider?.consoleUrl(profile.identityVerifications[0].providerSessionId) ?? null,
             sameDocumentAccounts: otherAccounts(profile.identityVerifications[0].documentNumberHash, profile.id),
+            duplicateHeld: profile.identityVerifications[0].status === "NEEDS_REVIEW" && !!profile.identityVerifications[0].duplicateHeldAt,
+            // Stessa scadenza dei "Da fare" (admin-queue.service.ts): 2 giorni lavorativi promessi al professionista.
+            decideBy:
+              profile.identityVerifications[0].status === "NEEDS_REVIEW"
+                ? jobIssueWorkingDeadline(addItalianWorkingDays(profile.identityVerifications[0].updatedAt, 2)).toISOString()
+                : null,
           }
         : null,
       taxIdChecks: (profile.fiscalProfile?.taxIdChecks ?? []).map((c) => ({ kind: c.kind, status: c.status, detail: c.detail, officialName: c.officialName })),
@@ -118,12 +124,12 @@ export class ProfessionalVerificationService {
    * Documento e selfie approvati dal fornitore e intestati alla persona dei
    * dati fiscali (docs/CHANGELOG.md §253): badge "Verificato" senza admin.
    */
-  async markVerifiedByProvider(professionalProfileId: string, provider: string): Promise<void> {
+  async markVerifiedByProvider(professionalProfileId: string, provider: string, reviewedByUserId: string | null = null): Promise<void> {
     const profile = await this.prisma.professionalProfile.findUnique({ where: { id: professionalProfileId }, select: { id: true, userId: true, verified: true } });
     if (!profile || profile.verified) return;
     await this.prisma.professionalProfile.update({
       where: { id: profile.id },
-      data: { verified: true, verifiedAt: new Date(), verifiedByUserId: null, verificationNote: null, verificationRequestedAt: null, identityExpiredAt: null },
+      data: { verified: true, verifiedAt: new Date(), verifiedByUserId: reviewedByUserId, verificationNote: null, verificationRequestedAt: null, identityExpiredAt: null },
     });
     await this.auditLogService.record({
       entityType: "ProfessionalProfile",
@@ -131,7 +137,10 @@ export class ProfessionalVerificationService {
       fieldName: "verified",
       oldValue: false,
       newValue: true,
-      reason: `Documento e selfie verificati da ${provider}, intestati alla persona dei dati fiscali`,
+      changedByUserId: reviewedByUserId,
+      reason: reviewedByUserId
+        ? `Documento controllato a mano in Admin (fornitore ${provider})`
+        : `Documento e selfie verificati da ${provider}, intestati alla persona dei dati fiscali`,
     });
     await this.notificationsService.notify(profile.userId, "PROFILE_VERIFIED", {});
   }
