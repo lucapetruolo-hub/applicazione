@@ -93,6 +93,7 @@ import { bookingDateChange, proposedByProfessionalFirst } from "../quotes/booked
 import { quoteExecutor } from "../guided-requests/guided-requests.service";
 import { RecurringJobsService, recurringVisitInfo } from "./recurring-jobs.service";
 import { formatSlotForTimeline } from "../common/format-date.util";
+import { slotCapacity } from "../common/availability.util";
 import { arrivalTimeProblem } from "../quotes/arrival-time";
 
 /** Il cliente ha già un lavoro per questa richiesta (docs/CHANGELOG.md §346). */
@@ -2153,7 +2154,7 @@ export class BookingsService implements OnModuleInit {
     const matchingSlot = candidateSlots.find((s) => timeStr >= s.startTime && timeStr < s.endTime);
     const requestServiceMode = booking.serviceMode;
     if (matchingSlot) {
-      const modeCapacity = requestServiceMode === "ONLINE" ? matchingSlot.onlineMaxBookings : matchingSlot.homeMaxBookings;
+      const modeCapacity = slotCapacity(matchingSlot, requestServiceMode === "ONLINE" ? "ONLINE" : "HOME");
       if (modeCapacity === null) {
         throw new ConflictException(
           requestServiceMode === "ONLINE"
@@ -2162,8 +2163,7 @@ export class BookingsService implements OnModuleInit {
         );
       }
     }
-    const maxBookings =
-      requestServiceMode === "ONLINE" ? (matchingSlot?.onlineMaxBookings ?? 1) : (matchingSlot?.homeMaxBookings ?? 1);
+    const maxBookings = (matchingSlot && slotCapacity(matchingSlot, requestServiceMode === "ONLINE" ? "ONLINE" : "HOME")) ?? 1;
     return { scheduledAt, dayStart, dayEnd, requestServiceMode, maxBookings };
   }
 

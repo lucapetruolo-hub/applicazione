@@ -435,7 +435,7 @@ async function creaProfessionista(p, passwordHash, categorie) {
       pausedReason: p.pausa ?? null,
       createdAt: user.createdAt,
       services: { create: p.prestazioni.map(([name, min, max, unit]) => ({ name, priceMinEurCents: min * 100, priceMaxEurCents: max * 100, priceUnit: unit, categorySlug: p.categoria })) },
-      availabilitySlots: { create: p.orari.map(([dayOfWeek, startTime, endTime]) => ({ dayOfWeek, startTime, endTime, allowsHome: true, allowsOnline: !!p.online })) },
+      availabilitySlots: { create: p.orari.map(([dayOfWeek, startTime, endTime]) => ({ dayOfWeek, startTime, endTime, allowsHome: true, allowsOnline: !!p.online, homeMaxBookings: 1, onlineMaxBookings: p.online ? 1 : null })) },
     },
   });
   if (!nuovo) {

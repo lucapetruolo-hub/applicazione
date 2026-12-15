@@ -10,6 +10,7 @@ import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWher
 import { jobStagesEnabled } from "../job-payments/job-stages-enabled";
 import { NOT_ACCEPTING_REQUESTS } from "../subscriptions/subscription-rules";
 import { calculateDistanceKm } from "../common/geo.util";
+import { slotCapacity } from "../common/availability.util";
 import { requestMatchPoint, workAreaMatch } from "../common/work-area";
 import { boardReplyProblem } from "../request-board/board-rules";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -2371,7 +2372,7 @@ export class GuidedRequestsService {
     // dell'utente: "differenzia sempre se si è partiti con una consulenza
     // online... in base a quale casella il professionista ha flaggato") —
     // capienza indipendente per tipo, mai un fallback sull'altro.
-    const maxBookings = serviceMode === "HOME" ? slot.homeMaxBookings : slot.onlineMaxBookings;
+    const maxBookings = slotCapacity(slot, serviceMode);
     if (maxBookings === null) {
       throw new BadRequestException(
         serviceMode === "HOME"
