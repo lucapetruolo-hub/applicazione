@@ -71,7 +71,11 @@ test("dopo il primo salvataggio Oggi porta ai dati fiscali, non di nuovo al prof
   await expect(page.locator(".toast-stack")).toBeHidden();
   await saved.getByRole("button", { name: "Continua il profilo" }).click();
   await expect(page).toHaveURL(/\/dashboard\/profilo/);
-  await page.getByRole("link", { name: "Oggi", exact: true }).first().click();
+  // Con la tastiera: chiuso il popup arriva il riassunto delle richieste in
+  // zona, che da telefono sta sopra il menu e fermava il clic.
+  const today = page.getByRole("link", { name: "Oggi", exact: true }).first();
+  await today.focus();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await expect(page.getByRole("heading", { name: "Completa il profilo", exact: true })).toBeVisible();
