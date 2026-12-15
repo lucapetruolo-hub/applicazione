@@ -840,10 +840,12 @@ Città, pagine vuote fuori da Google.
       Mac con `gpg --decrypt`, leggendo la frase dal foglio di carta. Il giro
       prova già il ripristino a ogni copia, ma non può provare che la frase
       su carta sia quella giusta. Passi in `docs/ops/copia-esterna.md`.
-      **FATTA il 15/12/2026** da Luca sul Mac con la copia del 13/12
-      (GPG Suite, `file copia.dump`: "PostgreSQL custom database dump"). Da
-      rifare solo se cambia la frase o se Backblaze passa alla società con
-      contenitore o chiavi nuove
+      **Fatta a metà il 15/12/2026**: Luca ha aperto sul Mac la copia del
+      13/12 scrivendo la frase a memoria (GPG Suite, `file copia.dump`:
+      "PostgreSQL custom database dump"). La frase però non era scritta da
+      nessuna parte: **resta da scriverla su carta e nel gestore delle
+      password e riaprire la copia leggendola dal foglio**. Poi si rifà
+      solo se cambia la frase o se Backblaze passa alla società
       (docs/changelog/2026-12-15-copia-aperta-con-la-frase.md).
     - **Recesso dall'abbonamento nella sandbox di Stripe** (aggiunto il
       30/11/2026, docs/changelog/2026-11-26-recesso-abbonamento.md): con un

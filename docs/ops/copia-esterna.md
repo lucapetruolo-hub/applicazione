@@ -65,7 +65,10 @@ lancio Luca scarica una volta un file dal bucket e lo apre con la frase**
 (solo il primo comando qui sopra): così è provato anche che la frase scritta
 su carta è quella giusta.
 
-Fatto il 15/12/2026 con la copia del 13/12. Sul Mac `gpg` non c'è di serie
+Il 15/12/2026 Luca ha aperto la copia del 13/12 scrivendo la frase a
+memoria: la frase è giusta, ma non era ancora scritta su carta né nel gestore
+delle password. Resta da scriverla e riaprire la copia leggendola dal foglio.
+Sul Mac `gpg` non c'è di serie
 e senza Homebrew si installa con GPG Suite (gpgtools.org, basta la parte
 "MacGPG"; la finestra "Create new key pair" si chiude con Annulla, la frase
 non va salvata nel portachiavi). Si rifà solo se cambia la frase o se
