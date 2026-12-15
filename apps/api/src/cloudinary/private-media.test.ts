@@ -38,6 +38,15 @@ describe("indirizzi privati", () => {
     expect(privateMediaRef("https://res.cloudinary.com/demo/image/authenticated/../x.jpg")).toBeNull();
   });
 
+  it("toglie la firma di Cloudinary (s--…--) che il caricamento mette nell'indirizzo: non fa parte del nome", () => {
+    const plain = rawUrl();
+    const signed = plain.replace("/authenticated/", "/authenticated/s--4VHrs6KV--/");
+    const ref = privateMediaRef(signed)!;
+    expect(ref.publicId).toBe(privateMediaRef(plain)!.publicId);
+    expect(ref.publicId.startsWith("timeline-updates/")).toBe(true);
+    expect(privateMediaRef(signed.replace("/authenticated/", "/authenticated/so_0,c_fill,w_112,h_112/"))).toMatchObject({ preset: "frame112", publicId: ref.publicId });
+  });
+
   it("il biglietto scade tra 30 e 60 minuti e resta uguale nella stessa mezz'ora", () => {
     const at = new Date("2026-12-11T10:05:00Z");
     const expiry = privateMediaExpiry(at) * 1000;

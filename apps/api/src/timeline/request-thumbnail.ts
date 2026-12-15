@@ -15,7 +15,9 @@ export function requestThumbnailUrl(photoUrls: string[]): string | null {
   // Video privato (docs/changelog/2026-12-11-foto-private.md): stesso ritaglio, scelto da un elenco
   // fisso che l'API sa firmare (PRIVATE_MEDIA_PRESETS.frame112).
   if (video.includes("/video/authenticated/")) {
-    return (video.split("?")[0] ?? video).replace("/video/authenticated/", "/video/authenticated/so_0,c_fill,w_112,h_112/").replace(VIDEO_EXTENSION, ".jpg");
+    // Senza la firma di Cloudinary (`s--…--`) del caricamento: l'API firma da sé.
+    const clean = (video.split("?")[0] ?? video).replace(/\/video\/authenticated\/s--[A-Za-z0-9_-]{8,32}--\//, "/video/authenticated/");
+    return clean.replace("/video/authenticated/", "/video/authenticated/so_0,c_fill,w_112,h_112/").replace(VIDEO_EXTENSION, ".jpg");
   }
   // Fotogramma iniziale già ritagliato a 112 px (la miniatura è 56 px, doppio
   // per gli schermi del telefono): non si scarica il fotogramma intero.
