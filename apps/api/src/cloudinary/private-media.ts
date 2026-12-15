@@ -13,7 +13,7 @@ import { isMediaOwnedBy } from "./media-owner";
  */
 
 /** Cartelle private: tutto il resto (profilo, copertina, vetrina, recensioni) resta pubblico. */
-export const PRIVATE_MEDIA_FOLDERS = new Set(["guided-requests", "timeline-updates", "booking-completions", "receipts"]);
+export const PRIVATE_MEDIA_FOLDERS = new Set(["guided-requests", "timeline-updates", "booking-completions", "receipts", "phone-handoff"]);
 
 export function isPrivateMediaFolder(folder: string): boolean {
   return PRIVATE_MEDIA_FOLDERS.has(folder);

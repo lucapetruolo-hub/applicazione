@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,6 +17,7 @@ import { ClientProfileModal } from "@/components/ClientProfileModal";
 import { MediaPreview } from "@/components/MediaPreview";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { UploadingDots } from "@/components/UploadingDots";
+import { PhoneHandoff } from "@/components/PhoneHandoff";
 import { JobLimitModal } from "@/components/JobLimitModal";
 import { attachmentFileName, documentTypeLabel, isDocumentUrl } from "@/lib/media";
 import { personalizeEventMessage } from "@/lib/conversationText";
@@ -76,6 +78,8 @@ function formatDayLabel(iso: string): string {
 /** Voci del menu "allega" accanto al campo del messaggio. */
 const ATTACH_OPTIONS = [
   { kind: "camera", icon: "camera", label: "Fotocamera", hint: null },
+  // Solo da computer, come nella richiesta di preventivo (docs/changelog/2026-12-15-video-dal-telefono.md).
+  { kind: "phone", icon: "smartphone", label: "Dal telefono", hint: "Foto o video con il codice QR" },
   // I video al massimo 1 minuto (docs/changelog/2026-11-18-video-che-carica-ancora.md).
   { kind: "gallery", icon: "video", label: "Foto o video", hint: "Video al massimo 1 minuto" },
   { kind: "document", icon: "file-text", label: "File", hint: null },
@@ -262,6 +266,28 @@ export function ConversationView({
   // chiesto in anticipo senza un'azione esplicita dell'utente).
   const videoRef = useRef<HTMLVideoElement>(null);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  // "Dal telefono" (Luca 15/12/2026, docs/changelog/2026-12-15-video-dal-telefono.md):
+  // da computer un codice QR, come nella richiesta di preventivo; foto e video
+  // arrivano qui come file e si caricano come quelli scelti dal computer.
+  const [isPhoneHandoffOpen, setIsPhoneHandoffOpen] = useState(false);
+  const [isComputer, setIsComputer] = useState(false);
+  const attachButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // Dopo il primo disegno: il server non sa se è un telefono.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsComputer(!(/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || navigator.maxTouchPoints > 2));
+  }, []);
+  const attachOptions = ATTACH_OPTIONS.filter((item) => item.kind !== "phone" || isComputer);
+
+  function closePhoneHandoff() {
+    setIsPhoneHandoffOpen(false);
+    attachButtonRef.current?.focus();
+  }
+
+  /** Più file insieme dal telefono: uno dopo l'altro, come se si fossero scelti uno alla volta. */
+  async function uploadFiles(files: File[]) {
+    for (const file of files) await uploadFile(file);
+  }
 
   function stopCameraStream() {
     cameraStream?.getTracks().forEach((track) => track.stop());
@@ -320,6 +346,16 @@ export function ConversationView({
       return;
     }
     await uploadFile(new File([blob], `foto-${new Date().getTime()}.jpg`, { type: "image/jpeg" }));
+  }
+
+  function openAttachOption(kind: (typeof ATTACH_OPTIONS)[number]["kind"]) {
+    if (kind === "camera") return void handleCameraOption();
+    if (kind === "phone") {
+      setIsAttachMenuOpen(false);
+      setIsPhoneHandoffOpen(true);
+      return;
+    }
+    openAttachPicker(kind);
   }
 
   function openAttachPicker(kind: "gallery" | "document") {
@@ -399,6 +435,10 @@ export function ConversationView({
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
+      if (isPhoneHandoffOpen) {
+        closePhoneHandoff();
+        return;
+      }
       // Stesso principio già in uso per `openPhoto`: un Escape mentre la
       // cattura fotocamera è aperta deve chiudere solo quella, non anche
       // il resto (stesso bug del "doppio Escape" già corretto altrove per
@@ -412,7 +452,7 @@ export function ConversationView({
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onBack, escapeToBack, openPhoto, cameraStream]);
+  }, [onBack, escapeToBack, openPhoto, cameraStream, isPhoneHandoffOpen]);
 
   useEffect(() => {
     if (!isAttachMenuOpen) return;
@@ -1026,6 +1066,7 @@ export function ConversationView({
               verso il basso finirebbe tagliato dal bordo. */}
           <YStack ref={attachMenuContainerRef as never} position="relative" flexShrink={0}>
             <button
+              ref={attachButtonRef}
               type="button"
               className="composer-round composer-attach"
               disabled={isUploadingMedia || mediaUrls.length >= MAX_UPDATE_MEDIA}
@@ -1053,7 +1094,7 @@ export function ConversationView({
                 borderWidth={1}
                 borderColor={brand.filetto}
               >
-                {ATTACH_OPTIONS.map((item) => (
+                {attachOptions.map((item) => (
                   <XStack
                     key={item.label}
                     paddingHorizontal="4"
@@ -1062,7 +1103,7 @@ export function ConversationView({
                     gap="2"
                     cursor="pointer"
                     backgroundColor={`hover:${brand.gesso}`}
-                    onPress={() => (item.kind === "camera" ? void handleCameraOption() : openAttachPicker(item.kind))}
+                    onPress={() => openAttachOption(item.kind)}
                     role="button"
                   >
                     <Icon name={item.icon} size={16} color={brand.grafite} />
@@ -1106,6 +1147,29 @@ export function ConversationView({
             </button>
           </div>
         </XStack>
+        {isPhoneHandoffOpen
+          ? createPortal(
+              <div className="photo-sheet-layer photo-sheet-layer-center">
+                <button type="button" className="photo-sheet-backdrop" aria-label="Chiudi" onClick={closePhoneHandoff} />
+                <div className="photo-sheet photo-sheet-webcam" role="dialog" aria-modal="true" aria-label="Scatta dal telefono">
+                  <PhoneHandoff
+                    maxPhotos={Math.max(1, MAX_UPDATE_MEDIA - mediaUrls.length)}
+                    allowVideo
+                    forChat
+                    onPhoto={(file) => void uploadFile(file)}
+                    onPhotos={(files) => void uploadFiles(files)}
+                    onDone={closePhoneHandoff}
+                    onChooseFile={() => {
+                      setIsPhoneHandoffOpen(false);
+                      galleryInputRef.current?.click();
+                    }}
+                    onClose={closePhoneHandoff}
+                  />
+                </div>
+              </div>,
+              document.body,
+            )
+          : null}
         <input
           ref={cameraInputRef}
           type="file"
