@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { SiteHealthService, pageOutcome, paymentsOutcome, scheduledJobsOutcome } from "./site-health.service";
+import { SiteHealthService, identityFlowsOutcome, pageOutcome, paymentsOutcome, scheduledJobsOutcome } from "./site-health.service";
 
 /** Scadenze del sito e controllo della notte (docs/changelog/2026-11-13-admin-scadenze-controlli.md). */
 const now = new Date("2026-11-20T03:00:00Z");
@@ -63,5 +63,29 @@ describe("controllo della notte", () => {
     expect(outcomes.SEARCH_PAGE).not.toBeNull();
     expect(saved.get("SITE")).toMatchObject({ ok: true, failingSince: null });
     expect(saved.get("SEARCH_PAGE")).toMatchObject({ ok: false, failingSince: hoursAgo(48) });
+  });
+
+  it("flussi della verifica: avviso con il motivo se uno non va, o se l'elenco non si legge (docs/changelog/2026-12-15-motivo-didit-e-controllo-flussi.md)", async () => {
+    expect(await identityFlowsOutcome(null)).toBeNull();
+    expect(await identityFlowsOutcome({ checkWorkflows: async () => [] })).toBeNull();
+    const bad = await identityFlowsOutcome({ checkWorkflows: async () => ["Il flusso del controllo a mano (DIDIT_MANUAL_WORKFLOW_ID) non esiste"] });
+    expect(bad?.problem).toContain("non può partire");
+    expect(bad?.techNote).toContain("DIDIT_MANUAL_WORKFLOW_ID");
+    const unread = await identityFlowsOutcome({
+      checkWorkflows: async () => {
+        throw new Error("Didit /workflows/: risposta 403");
+      },
+    });
+    expect(unread?.techNote).toContain("403");
+  });
+
+  it("controllo dei flussi all'avvio: salva solo il suo esito", async () => {
+    const upsert = vi.fn();
+    const prisma = { siteCheck: { findUnique: vi.fn(async () => null), upsert } };
+    const service = new SiteHealthService(prisma as never, { record: vi.fn() } as never);
+    service.identityProvider = () => ({ checkWorkflows: async () => ["sbagliato"] });
+    await service.checkIdentityFlows(now);
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(upsert.mock.calls[0]?.[0]).toMatchObject({ where: { key: "IDENTITY_FLOWS" }, update: { ok: false, techNote: "sbagliato" } });
   });
 });

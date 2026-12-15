@@ -56,8 +56,31 @@ export class DiditIdentityProvider implements IdentityProvider {
       throw new IdentityProviderError(`Didit non raggiungibile: ${error instanceof Error ? error.message : String(error)}`);
     }
     const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!response.ok || !body) throw new IdentityProviderError(`Didit ${path}: risposta ${response.status}`);
+    if (!response.ok || !body) {
+      const detail = diditErrorDetail(body);
+      throw new IdentityProviderError(`Didit ${path}: risposta ${response.status}${detail ? ` (${detail})` : ""}`);
+    }
     return body;
+  }
+
+  /**
+   * I due flussi configurati su Render esistono in Didit e sono pubblicati?
+   * `GET /v3/workflows/` (docs.didit.me/management-api/workflows/list): il
+   * `workflow_id` è l'ID fisso del flusso, `uuid` quello di una sola versione
+   * (docs/changelog/2026-12-15-motivo-didit-e-controllo-flussi.md).
+   */
+  async checkWorkflows(): Promise<string[]> {
+    const items: Record<string, unknown>[] = [];
+    for (let offset = 0; offset < 500; offset += 100) {
+      const page = await this.call(`/workflows/?limit=100&offset=${offset}`);
+      const results = Array.isArray(page.results) ? (page.results as Record<string, unknown>[]) : [];
+      items.push(...results);
+      if (!page.next || results.length === 0) break;
+    }
+    return workflowProblems(items, [
+      { label: "selfie", id: this.workflowId, variable: "DIDIT_WORKFLOW_ID" },
+      ...(this.manualWorkflowId ? [{ label: "controllo a mano", id: this.manualWorkflowId, variable: "DIDIT_MANUAL_WORKFLOW_ID" }] : []),
+    ]);
   }
 
   async createSession(input: { reference: string; callbackUrl: string; expected?: ExpectedDocumentPerson; manualReview?: boolean }): Promise<{ sessionId: string; url: string }> {
@@ -153,6 +176,38 @@ export class DiditIdentityProvider implements IdentityProvider {
     const sessionId = (parsed as Record<string, unknown>)?.session_id;
     return typeof sessionId === "string" ? sessionId : null;
   }
+}
+
+/**
+ * Il motivo che Didit scrive in una risposta d'errore, corto e senza i valori
+ * mandati: `detail`, oppure "campo: messaggio" per gli errori dei campi.
+ */
+export function diditErrorDetail(body: Record<string, unknown> | null): string | null {
+  if (!body) return null;
+  const text = (value: unknown): string | null => (typeof value === "string" ? value : Array.isArray(value) ? value.filter((v) => typeof v === "string").join(" ") : null);
+  const parts =
+    typeof body.detail === "string"
+      ? [body.detail]
+      : Object.entries(body)
+          .map(([key, value]) => (text(value) ? `${key}: ${text(value)}` : null))
+          .filter((part): part is string => !!part);
+  const joined = parts.join("; ").replace(/\s+/g, " ").trim();
+  return joined ? joined.slice(0, 200) : null;
+}
+
+/** Cosa non va nei flussi configurati, in parole semplici (vuoto se va tutto bene). */
+export function workflowProblems(items: Record<string, unknown>[], wanted: { label: string; id: string; variable: string }[]): string[] {
+  const problems: string[] = [];
+  for (const flow of wanted) {
+    const group = items.filter((item) => item.workflow_id === flow.id && item.is_archived !== true);
+    if (group.some((item) => item.status === "published")) continue;
+    const version = items.find((item) => item.uuid === flow.id);
+    if (group.length > 0) problems.push(`Il flusso del ${flow.label} non è pubblicato in Didit: pubblicalo (${flow.variable}).`);
+    else if (version && typeof version.workflow_id === "string")
+      problems.push(`${flow.variable} è l'ID di una sola versione del flusso del ${flow.label}: usa l'ID del flusso, ${version.workflow_id}.`);
+    else problems.push(`Il flusso del ${flow.label} (${flow.variable}) non esiste nell'app Didit di questa chiave: copia l'ID giusto dalla console.`);
+  }
+  return problems;
 }
 
 function safeEqual(a: string, b: string): boolean {
