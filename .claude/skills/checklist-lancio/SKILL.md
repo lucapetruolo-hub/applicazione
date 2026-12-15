@@ -602,11 +602,13 @@ aperti solo:
     - **Verifica in due passaggi degli admin** (§359): attivarla appena va in
       linea (telefono perso: codice via email); prima del lancio avere almeno due
       super admin, così uno può azzerare la verifica dell'altro.
-    - **Repo GitHub privato** (Settings → General → Danger Zone).
+    - **Repo GitHub pubblico** (decisione di Luca del 15/12/2026): resta
+      pubblico, niente da fare. Con il piano gratuito un repo privato avrebbe
+      solo 2.000 minuti al mese di controlli automatici e niente CodeQL
+      gratis. Quindi nel repo mai segreti né testi dei clienti.
     - ~~**Avvisi di sicurezza di Dependabot**~~ — fatto (24/10/2026,
       docs/CHANGELOG.md §302): accesi "Dependabot alerts" e "Dependabot
-      security updates" (raggruppati). Passando il repo a privato
-      controllare che restino accesi. Gli aggiornamenti mensili partono dal
+      security updates" (raggruppati). Gli aggiornamenti mensili partono dal
       file `.github/dependabot.yml`.
     - **Chiavi Google**: la chiave del browser (`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`)
       limitata ai siti `https://<dominio>/*` in Google Cloud → Credenziali;
