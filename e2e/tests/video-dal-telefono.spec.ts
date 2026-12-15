@@ -27,7 +27,9 @@ test("chat da computer: Dal telefono, la foto arriva e il telefono offre anche i
   const page = await pageAsClient(browser, client.id, COMPUTER);
   await page.goto("/chat");
   await page.getByRole("button", { name: "Allega foto, video o documento" }).click();
-  await expect(page.getByText("Foto o video con il codice QR")).toBeVisible();
+  await expect(page.getByText("Con il codice QR")).toBeVisible();
+  await expect(page.getByText("Dal computer, video al massimo 1 minuto")).toBeVisible();
+  await page.screenshot({ path: "test-results/chat-menu-allega-computer.png" });
   await page.getByRole("button", { name: /Dal telefono/ }).click();
   const dialog = page.getByRole("dialog", { name: "Scatta dal telefono" });
   const qr = dialog.getByRole("img", { name: "Codice QR da inquadrare con il telefono" });

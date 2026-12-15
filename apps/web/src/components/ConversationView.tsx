@@ -79,7 +79,7 @@ function formatDayLabel(iso: string): string {
 const ATTACH_OPTIONS = [
   { kind: "camera", icon: "camera", label: "Fotocamera", hint: null },
   // Solo da computer, come nella richiesta di preventivo (docs/changelog/2026-12-15-video-dal-telefono.md).
-  { kind: "phone", icon: "smartphone", label: "Dal telefono", hint: "Foto o video con il codice QR" },
+  { kind: "phone", icon: "smartphone", label: "Dal telefono", hint: "Con il codice QR" },
   // I video al massimo 1 minuto (docs/changelog/2026-11-18-video-che-carica-ancora.md).
   { kind: "gallery", icon: "video", label: "Foto o video", hint: "Video al massimo 1 minuto" },
   { kind: "document", icon: "file-text", label: "File", hint: null },
@@ -277,7 +277,10 @@ export function ConversationView({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsComputer(!(/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || navigator.maxTouchPoints > 2));
   }, []);
-  const attachOptions = ATTACH_OPTIONS.filter((item) => item.kind !== "phone" || isComputer);
+  // Da computer "Foto o video" vuol dire i file del computer: lo si dice, così non sembra un doppione di "Dal telefono".
+  const attachOptions = ATTACH_OPTIONS.filter((item) => item.kind !== "phone" || isComputer).map((item) =>
+    item.kind === "gallery" && isComputer ? { ...item, hint: "Dal computer, video al massimo 1 minuto" } : item,
+  );
 
   function closePhoneHandoff() {
     setIsPhoneHandoffOpen(false);
@@ -1086,7 +1089,9 @@ export function ConversationView({
                 bottom="100%"
                 left={0}
                 marginBottom="2"
-                minWidth={190}
+                // Larghezza fissa: il menu sta sopra un pulsante piccolo e, a
+                // misura libera, si stringeva fino a schiacciare icone e scritte.
+                width={300}
                 backgroundColor={brand.calce}
                 borderRadius="3"
                 overflow="hidden"
@@ -1106,8 +1111,10 @@ export function ConversationView({
                     onPress={() => openAttachOption(item.kind)}
                     role="button"
                   >
-                    <Icon name={item.icon} size={16} color={brand.grafite} />
-                    <YStack>
+                    <YStack flexShrink={0} width={18} alignItems="center">
+                      <Icon name={item.icon} size={18} color={brand.grafite} />
+                    </YStack>
+                    <YStack flex={1} minWidth={0}>
                       <Text fontSize={16} color={brand.grafite} fontWeight="600">
                         {item.label}
                       </Text>
