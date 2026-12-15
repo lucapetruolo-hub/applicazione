@@ -36,6 +36,9 @@ export const DEFAULT_POPULAR_JOBS: readonly PopularJob[] = [
   { service: "Pulizie di casa", categorySlug: "pulizie" },
   { service: "Tinteggiatura interni", categorySlug: "imbianchino" },
   { service: "Apertura porte bloccate", categorySlug: "fabbro" },
+  // "porte blindate" 10.000-100.000 ricerche al mese su Google (Keyword Planner
+  // del 15/12/2026, sì di Luca, docs/changelog/2026-12-15-mestiere-infissi.md).
+  { service: "Installazione porta blindata", categorySlug: "infissi" },
   { service: "Riparazione lavatrice", categorySlug: "elettrodomestici" },
   { service: "Installazione tende da sole", categorySlug: "tende-da-sole" },
   { service: "Installazione pompa di calore", categorySlug: "climatizzazione" },

@@ -35,6 +35,9 @@
  * - tende-da-sole: Ian MacKay, pexels.com/photo/18348172 (scelta di Luca del
  *   06/11/2026, controllata con TinEye: nessuna copia a pagamento altrove,
  *   docs/changelog/2026-11-06-mestiere-elettrodomestici.md)
+ * - infissi: Ksenia Chernaya, pexels.com/photo/5691521 (scelta di Luca del
+ *   15/12/2026 tra tre, controllata con TinEye: solo riusi su altri siti,
+ *   docs/changelog/2026-12-15-mestiere-infissi.md)
  *
  * - per-professionisti (pagina): pexels.com/photo/4792521, galleria 6195125, 6231851, 7464702, 5463575
  *
@@ -58,6 +61,7 @@ export const CATEGORY_PHOTOS: Partial<Record<string, string>> = {
   babysitter: "/category-photos/babysitter.webp",
   elettrodomestici: "/category-photos/elettrodomestici.webp",
   "tende-da-sole": "/category-photos/tende-da-sole.webp",
+  infissi: "/category-photos/infissi.webp",
 };
 
 /**

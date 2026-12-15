@@ -63,10 +63,16 @@ specializzazione del Falegname, una PR per mestiere nuovo, prima Infissi.
    "(dichiarato)". Si salva nella stessa lista delle abilitazioni DM 37/08
    (`TRADE_CERTIFICATIONS`, nessuna migrazione) ma non entra nella riga
    "Abilitazioni impianti (DM 37/08)".
-7. Foto della scheda: 3 proposte da Pexels controllate con TinEye, sceglie Luca.
+7. Foto della scheda: 3 proposte da Pexels controllate con TinEye; Luca ha scelto
+   la 1 (Ksenia Chernaya, pexels.com/photo/5691521, `categoryPhotos.ts`).
 8. Codice attività per Stripe: 1799 (altri lavori specializzati), come Tende da sole.
 9. Un mese dopo la data ufficiale del lancio: controllo di "Mestieri che non
    abbiamo" in Admin (skill `checklist-lancio`, "Da fare dopo il lancio").
+
+Miglioria in più (sì di Luca): "Installazione porta blindata" entra tra i
+lavori più cercati di partenza in home, all'8° posto (`DEFAULT_POPULAR_JOBS`):
+"Riparazione lavatrice" passa al 9° posto, di riserva.
+L'ordine si cambia in Admin, e con almeno 50 ricerche conta quello del sito.
 
 ## Verifica
 
@@ -80,5 +86,4 @@ specializzazione del Falegname, una PR per mestiere nuovo, prima Infissi.
 
 ## Non fatto qui
 
-- Foto della categoria (`categoryPhotos.ts`): la sceglie Luca tra le proposte.
 - Antennista e il resto del piano: PR successive.
