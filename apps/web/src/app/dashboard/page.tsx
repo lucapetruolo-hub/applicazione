@@ -1117,7 +1117,17 @@ function Suggestion({ insights }: { insights: ProfessionalInsights }) {
   let text: string | null = null;
   let href = "/dashboard/profilo";
   let cta = "Vai al profilo";
-  if (insights.avgResponseTimeMinutes !== null && insights.areaAvgResponseTimeMinutes !== null && insights.avgResponseTimeMinutes > insights.areaAvgResponseTimeMinutes) {
+  const far = insights.farRequests;
+  if (far) {
+    // Prima degli altri: è il più concreto, e si sistema in un attimo
+    // (docs/changelog/2026-12-15-zona-di-lavoro-35-km.md).
+    text =
+      far.unanswered === far.far
+        ? `Non hai risposto a nessuna delle ultime ${far.far} richieste arrivate da oltre ${far.beyondKm} km: se per te sono troppo lontane, restringi la zona di lavoro.`
+        : `Non hai risposto a ${far.unanswered} delle ultime ${far.far} richieste arrivate da oltre ${far.beyondKm} km: se per te sono troppo lontane, restringi la zona di lavoro.`;
+    href = "/dashboard/profilo#raggio-di-ingaggio";
+    cta = "Cambia la zona";
+  } else if (insights.avgResponseTimeMinutes !== null && insights.areaAvgResponseTimeMinutes !== null && insights.avgResponseTimeMinutes > insights.areaAvgResponseTimeMinutes) {
     text = "Rispondi più in fretta della media della tua zona: chi risponde per primo vince più spesso il lavoro.";
     href = "/dashboard/richieste?stage=da_quotare";
     cta = "Vedi le richieste";

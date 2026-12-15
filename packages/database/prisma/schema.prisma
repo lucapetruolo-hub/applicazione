@@ -380,7 +380,8 @@ model ProfessionalProfile {
   // Consulenza a distanza (video/telefono) oltre all'intervento a domicilio
   // (CLAUDE.md §1: "eventualmente consulenza da remoto" nei piani SaaS).
   remoteAvailable              Boolean   @default(false)
-  // Raggio (km, max 25) entro cui il professionista riceve richieste dal
+  // Raggio (km: standard 1-50, di partenza 35 dal 15/12/2026; urgenti 1-25,
+  // di partenza 25 — DEFAULT_ENGAGEMENT_RADIUS_KM in packages/shared) entro cui il professionista riceve richieste dal
   // fan-out delle richieste guidate — richiesta esplicita dell'utente: due
   // raggi indipendenti, uno per le richieste standard e uno per quelle
   // urgenti (GuidedRequest.isUrgent), così un professionista può scegliere
@@ -388,7 +389,7 @@ model ProfessionalProfile {
   // viceversa) invece di un unico raggio fisso per tutti. Editabili in
   // /dashboard/profilo (EngagementRadiusMap), usati da
   // GuidedRequestsService per il filtro geografico del fan-out.
-  engagementRadiusKm           Float     @default(25)
+  engagementRadiusKm           Float     @default(35)
   urgentEngagementRadiusKm     Float     @default(25)
   // Lingue parlate (richiesta esplicita dell'utente, filtro "Lingua parlata"
   // nel pannello filtri di ricerca): pre-compilato con "Italiano" come unica

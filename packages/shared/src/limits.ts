@@ -74,8 +74,17 @@ export function capitalizeItemName(name: string): string {
 export const MAX_PENDING_EXTRA_ITEMS = 5;
 
 /** Raggio massimo di intervento (standard e urgente), vedi updateEngagementRadiusSchema in schemas.ts. */
-export const MAX_ENGAGEMENT_RADIUS_KM = 35;
+export const MAX_ENGAGEMENT_RADIUS_KM = 50;
 export const MAX_URGENT_ENGAGEMENT_RADIUS_KM = 25;
+/**
+ * Raggio di partenza di un profilo nuovo, uguale al `@default` di
+ * `ProfessionalProfile.engagementRadiusKm` nello schema Prisma (una prova lo
+ * controlla): 35 km per le standard dal 15/12/2026 (massimo 50), le urgenti
+ * restano 25
+ * (docs/changelog/2026-12-15-zona-di-lavoro-35-km.md).
+ */
+export const DEFAULT_ENGAGEMENT_RADIUS_KM = 35;
+export const DEFAULT_URGENT_ENGAGEMENT_RADIUS_KM = 25;
 
 /** Testo della dichiarazione del profilo, versione PROFILE_DECLARATION_VERSION in schemas.ts. */
 export const PROFILE_DECLARATION_TEXT =

@@ -11,7 +11,7 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { Button, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { MAX_ENGAGEMENT_RADIUS_KM, MAX_URGENT_ENGAGEMENT_RADIUS_KM } from "@professionisti/shared";
+import { DEFAULT_ENGAGEMENT_RADIUS_KM, MAX_ENGAGEMENT_RADIUS_KM, MAX_URGENT_ENGAGEMENT_RADIUS_KM } from "@professionisti/shared";
 import { WaitBarSignal } from "@/components/WaitBar";
 
 const EngagementRadiusMap = dynamic(() => import("./EngagementRadiusMap").then((mod) => mod.EngagementRadiusMap), {
@@ -86,8 +86,8 @@ export function EngagementRadiusSection({
           <summary>Scopri di più</summary>
           <YStack gap="1" paddingTop="1">
             <Text fontSize={13} color={brand.grafite70}>
-              Di partenza sono 25 km, per le richieste standard puoi arrivare fino a {MAX_ENGAGEMENT_RADIUS_KM} km. Per le richieste
-              urgenti puoi scegliere un raggio diverso.
+              Di partenza sono {DEFAULT_ENGAGEMENT_RADIUS_KM} km per le richieste standard, e puoi scegliere da 1 a {MAX_ENGAGEMENT_RADIUS_KM} km. Per le
+              richieste urgenti puoi scegliere un raggio diverso, fino a {MAX_URGENT_ENGAGEMENT_RADIUS_KM} km.
             </Text>
             <Text fontSize={13} color={brand.grafite70}>
               Il raggio non ti limita: nella ricerca del sito resti visibile a tutti i clienti, e chiunque, anche da più lontano, può

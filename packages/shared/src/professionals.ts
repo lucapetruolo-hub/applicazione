@@ -1,4 +1,5 @@
 import type { ProfessionalCategorySlug } from "./categories";
+import { DEFAULT_ENGAGEMENT_RADIUS_KM } from "./limits";
 import type { ProfessionalKind, ProfessionalTraderStatus } from "./fiscalCompleteness";
 
 export type PlaceholderProfessional = {
@@ -390,9 +391,10 @@ export type ProfessionalSearchResult = {
  * città cercata compaiono i professionisti entro questa distanza dal centro
  * del comune, non solo quelli di quel comune. Se non ce n'è nessuno, la
  * ricerca si allarga fino al professionista più vicino. Stesso valore del
- * raggio di ingaggio predefinito del professionista (`engagementRadiusKm`).
+ * raggio di ingaggio predefinito del professionista (`engagementRadiusKm`):
+ * oggi conta solo per chi non ha una zona di lavoro (`workAreaMatch`).
  */
-export const SEARCH_RADIUS_KM = 25;
+export const SEARCH_RADIUS_KM = DEFAULT_ENGAGEMENT_RADIUS_KM;
 
 /**
  * Fin dove si allarga la ricerca per trovare il professionista più vicino
