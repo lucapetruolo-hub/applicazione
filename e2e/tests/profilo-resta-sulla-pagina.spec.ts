@@ -158,3 +158,16 @@ test("la copertina si sceglie già prima di salvare e si salva con il profilo", 
   await page.getByRole("button", { name: "Scegli tra quelle pronte" }).click();
   await expect(page.getByRole("group", { name: "Copertine pronte" }).getByRole("button", { name: label, pressed: true })).toBeVisible();
 });
+
+test("la città ha gli angoli tondi come gli altri campi", async ({ page }) => {
+  // Il campo bianco con angoli da 6 px copriva gli angoli da 10 px del bordo:
+  // la città sembrava squadrata (docs/changelog/2026-12-15-citta-angoli-tondi.md).
+  await newProfessional(page, "7");
+  const city = page.getByRole("combobox", { name: "Città" }).or(page.getByLabel("Città", { exact: true })).first();
+  const radius = await city.evaluate((field) => Number.parseFloat(getComputedStyle(field).borderTopLeftRadius));
+  const frame = await city.evaluate((field) => {
+    const box = field.closest(".guided-city-inline") as HTMLElement;
+    return { radius: Number.parseFloat(getComputedStyle(box).borderTopLeftRadius), border: Number.parseFloat(getComputedStyle(box).borderTopWidth) };
+  });
+  expect(radius).toBeGreaterThanOrEqual(frame.radius - frame.border);
+});

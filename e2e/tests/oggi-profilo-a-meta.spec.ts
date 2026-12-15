@@ -53,6 +53,16 @@ async function professionalWithProfile(page: Page, suffix: string, extra: { imag
   await page.goto("/dashboard");
 }
 
+/** La parte giusta si vede intera, sotto l'indice del profilo che resta fermo in alto. */
+async function expectBelowIndex(page: Page, target: ReturnType<Page["locator"]>) {
+  await page.waitForTimeout(400);
+  const indexBottom = await page.locator("[data-barra-ferma]").first().evaluate((el) => el.getBoundingClientRect().bottom);
+  const box = await target.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(indexBottom - 1);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+}
+
 test("Oggi dice cosa manca del profilo e porta alla prima parte", async ({ page }) => {
   await professionalWithProfile(page, "1");
   const notice = page.getByRole("region", { name: "Profilo a metà" });
@@ -61,6 +71,7 @@ test("Oggi dice cosa manca del profilo e porta alla prima parte", async ({ page 
   await expect(page).toHaveURL(/\/dashboard\/profilo\?campo=foto/);
   await expect(page.getByRole("heading", { name: "Modifica profilo" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Carica immagine" })).toBeInViewport();
+  await expectBelowIndex(page, page.getByRole("button", { name: "Carica immagine" }));
 });
 
 test("con la foto il pulsante porta alla presentazione, con il cursore dentro", async ({ page }) => {
@@ -70,6 +81,9 @@ test("con la foto il pulsante porta alla presentazione, con il cursore dentro", 
   await notice.getByRole("link", { name: "Continua il profilo" }).click();
   await expect(page).toHaveURL(/campo=presentazione/);
   await expect(page.getByLabel("Presentazione")).toBeFocused();
+  // Luca (iPhone): si apriva su "Esperienza e affidabilità", con la scritta
+  // "Presentazione" nascosta sotto l'indice fisso in alto.
+  await expectBelowIndex(page, page.getByText("Presentazione", { exact: true }).first());
 });
 
 test("con foto, presentazione e una prestazione il riquadro non c'è", async ({ page }) => {

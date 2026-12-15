@@ -494,12 +494,19 @@ export default function DashboardProfiloPage() {
   }, [focusBusinessName, mode, isLoadingProfile]);
   useEffect(() => {
     if (!focusSectionRef.current || mode !== "edit" || isLoadingProfile) return;
-    const section = document.getElementById(focusSectionRef.current);
+    const target = focusSectionRef.current;
+    const section = document.getElementById(target === "profilo-campo-presentazione" ? "profilo-presentazione" : target);
     if (!section) return;
     focusSectionRef.current = null;
-    section.scrollIntoView({ block: "start" });
+    // Sotto l'indice dei riquadri che resta in alto, come "Vai al campo":
+    // con scrollIntoView la presentazione finiva sotto l'indice e in vista
+    // c'era già "Esperienza e affidabilità" (prova di Luca del 15/12,
+    // docs/changelog/2026-12-15-citta-angoli-tondi.md).
+    const index = document.querySelector<HTMLElement>("[data-barra-ferma]");
+    const indexBottom = index ? (Number.parseFloat(getComputedStyle(index).top) || 0) + index.offsetHeight : 0;
+    window.scrollTo({ top: Math.max(0, window.scrollY + section.getBoundingClientRect().top - indexBottom - 16), behavior: "instant" });
     // La presentazione è un campo: ci si mette subito il cursore.
-    if (section.matches("textarea")) section.focus({ preventScroll: true });
+    if (target === "profilo-campo-presentazione") document.getElementById(target)?.focus({ preventScroll: true });
   }, [mode, isLoadingProfile]);
   const [preview, setPreview] = useState<MyProfilePreview | null>(null);
   // Cosa manca per comparire nelle ricerche e inviare preventivi (richiesta
@@ -1450,7 +1457,7 @@ export default function DashboardProfiloPage() {
                 sembrava già scelto o non modificabile
                 (docs/changelog/2026-11-19-campi-obbligatori-profilo.md). */}
             <YStack
-              className="guided-city guided-city-inline"
+              className="guided-city guided-city-inline guided-city-round"
               borderWidth={1}
               borderColor={invalid("citta") ? brand.urgenza : brand.bordoCampo}
               borderRadius={10}
@@ -1643,7 +1650,7 @@ export default function DashboardProfiloPage() {
             </YStack>
           ) : null}
 
-          <YStack gap="2">
+          <YStack gap="2" id="profilo-presentazione">
             <FieldLabel>Presentazione</FieldLabel>
             <YStack gap="2" padding="3" backgroundColor={brand.gesso} borderRadius="4">
               {/* Chiusi di serie (docs/CHANGELOG.md §349): sei righe sempre
