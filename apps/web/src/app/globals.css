@@ -12966,11 +12966,28 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   background: #f3efe9;
 }
 .scatta-grid-item img,
-.handoff-thumb img {
+.scatta-grid-item video,
+.handoff-thumb img,
+.handoff-thumb video {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+/* Video dal telefono (docs/changelog/2026-12-15-video-dal-telefono.md): un triangolo in basso a sinistra. */
+.handoff-thumb-play {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: rgba(15, 59, 59, 0.78);
+  color: #fff;
+  pointer-events: none;
 }
 .handoff-thumb-remove {
   position: absolute;

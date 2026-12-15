@@ -2776,14 +2776,15 @@ export function createApiClient(config: ApiClientConfig) {
      * apre un codice QR, il telefono manda la foto, il computer la prende.
      */
     /** `maxPhotos`: quante foto può mandare il telefono (1-10, docs/changelog/2026-11-17-piu-foto-dal-telefono.md). */
-    createPhotoHandoff: (maxPhotos = 1) =>
-      request<{ code: string; key: string; url: string; qrSvg: string; maxPhotos: number; expiresAt: string }>("/photo-handoff", {
+    /** `allowVideo`: il telefono può mandare anche video (docs/changelog/2026-12-15-video-dal-telefono.md). */
+    createPhotoHandoff: (maxPhotos = 1, allowVideo = false) =>
+      request<{ code: string; key: string; url: string; qrSvg: string; maxPhotos: number; allowVideo: boolean; expiresAt: string }>("/photo-handoff", {
         method: "POST",
-        body: JSON.stringify({ maxPhotos }),
+        body: JSON.stringify({ maxPhotos, allowVideo }),
         cache: "no-store",
       }),
     openPhotoHandoff: (code: string) =>
-      request<{ status: "opened" | "sent" | "expired"; sent: number; max: number }>(`/photo-handoff/${encodeURIComponent(code)}/open`, {
+      request<{ status: "opened" | "sent" | "expired"; sent: number; max: number; allowVideo?: boolean }>(`/photo-handoff/${encodeURIComponent(code)}/open`, {
         method: "POST",
         cache: "no-store",
       }),
@@ -2806,7 +2807,25 @@ export function createApiClient(config: ApiClientConfig) {
       const body = (await readBody(response, { method: "POST" }, path)) as { sent?: number; max?: number };
       return { sent: body?.sent ?? 1, max: body?.max ?? 1 };
     },
-    /** Una foto se è arrivata (ognuna una volta sola), altrimenti a che punto è il telefono; "done" quando le ha prese tutte. */
+    /** Permesso firmato per mandare un video dal telefono direttamente a Cloudinary. */
+    getPhotoHandoffVideoTicket: (code: string) =>
+      request<{ uploadUrl: string; fields: Record<string, string> }>(`/photo-handoff/${encodeURIComponent(code)}/video-upload`, {
+        method: "POST",
+        cache: "no-store",
+      }),
+    /** Il video è su Cloudinary: nome e formato, il server prende il posto. */
+    sendPhotoHandoffVideo: (code: string, publicId: string, format: string) =>
+      request<{ sent: number; max: number }>(`/photo-handoff/${encodeURIComponent(code)}/video`, {
+        method: "POST",
+        body: JSON.stringify({ publicId, format }),
+        cache: "no-store",
+      }),
+    /**
+     * Una foto o un video se è arrivato (ognuno una volta sola), altrimenti a che
+     * punto è il telefono; "done" quando li ha presi tutti. Un video arriva come
+     * indirizzo firmato della nostra API e si scarica qui, così chi lo usa riceve
+     * un file come per una foto.
+     */
     takePhotoHandoff: async (
       code: string,
       key: string,
@@ -2820,7 +2839,20 @@ export function createApiClient(config: ApiClientConfig) {
       });
       if (!response.ok) throw new ApiError(`Richiesta API fallita: ${response.status}`, response.status);
       if ((response.headers.get("content-type") ?? "").startsWith("image/")) return { status: "sent", photo: await response.blob() };
-      return (await response.json()) as { status: "waiting" | "opened" | "expired" | "done" };
+      const body = (await response.json()) as { status: "waiting" | "opened" | "expired" | "done" | "sent"; video?: unknown };
+      if (body.status !== "sent") return { status: body.status };
+      // Solo un indirizzo /media/ della nostra API (private-media.ts), con due tentativi.
+      const video = typeof body.video === "string" ? body.video : "";
+      if (!/^https?:\/\/[^/]+\/media\//.test(video)) throw new ApiError("Il video non è arrivato. Rimandalo dal telefono.", 502);
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const download = await fetchOrNetworkError(video, { cache: "no-store" });
+          if (download.ok) return { status: "sent", photo: await download.blob() };
+          if (attempt >= 1) throw new ApiError("Il video non è arrivato. Rimandalo dal telefono.", download.status);
+        } catch (err) {
+          if (attempt >= 1) throw err;
+        }
+      }
     },
     /** Il computer toglie una foto arrivata: il posto torna libero per il telefono (docs/changelog/2026-11-18-foto-dal-telefono-anteprime.md). */
     releasePhotoHandoff: (code: string, key: string) =>

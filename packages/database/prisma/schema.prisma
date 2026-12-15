@@ -4291,17 +4291,19 @@ model RealtimeEvent {
 /// (docs/changelog/2026-11-17-piu-foto-dal-telefono.md).
 model PhotoHandoff {
   /// Impronta (sha256) del codice nel QR: il codice vero non si salva.
-  codeHash  String    @id
+  codeHash   String    @id
   /// Impronta della chiave che solo il computer conosce: serve per prendere la foto.
-  keyHash   String
+  keyHash    String
   /// Quando il telefono ha aperto il link: il computer scrive "Telefono collegato".
-  openedAt  DateTime?
+  openedAt   DateTime?
   /// Quante foto può mandare il telefono con questo codice (dove si usa: 1 nella ricerca, fino a 10 nel portfolio).
-  maxPhotos Int       @default(1)
+  maxPhotos  Int       @default(1)
   /// Quante ne ha già mandate.
-  sentCount Int       @default(0)
-  createdAt DateTime  @default(now())
-  expiresAt DateTime
+  sentCount  Int       @default(0)
+  /// Il telefono può mandare anche video (chat e richiesta di preventivo, Luca 15/12/2026).
+  allowVideo Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
 
   @@index([expiresAt])
   @@map("photo_handoffs")
@@ -4312,9 +4314,14 @@ model PhotoHandoff {
 model PhotoHandoffPhoto {
   id        BigInt   @id @default(autoincrement())
   codeHash  String
+  /// Vuoto per un video: il video sta su Cloudinary (`videoUrl`), non nel database.
   photo     Bytes
   mediaType String
-  createdAt DateTime @default(now())
+  /// Video mandato dal telefono direttamente a Cloudinary, privato, cartella "phone-handoff".
+  videoUrl  String?
+  /// Quando il computer ha preso il video: si cancella da Cloudinary alla chiusura o dopo 10 minuti.
+  takenAt   DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([codeHash])
   @@index([createdAt])

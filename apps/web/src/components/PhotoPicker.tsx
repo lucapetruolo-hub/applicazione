@@ -160,6 +160,7 @@ export function PhotoPicker({
                 <div className="photo-sheet photo-sheet-webcam" role="dialog" aria-modal="true" aria-label="Scatta dal telefono">
                   <PhoneHandoff
                     maxPhotos={maxPhotos}
+                    allowVideo={allowVideo}
                     onPhoto={onFile}
                     onPhotos={onFiles}
                     onDone={close}

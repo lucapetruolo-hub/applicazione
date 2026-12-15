@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ServiceUnavailableException,
   Body,
   ConflictException,
   Controller,
@@ -22,6 +23,7 @@ import { PROBLEM_PHOTO_MAX_BYTES } from "@professionisti/shared";
 import { MulterExceptionFilter } from "../common/multer-exception.filter";
 import { clientIp } from "../common/client-ip";
 import { photoMediaType } from "../problem-match/problem-match.service";
+import { VIDEO_LIMIT_MESSAGE } from "../cloudinary/cloudinary.service";
 import { PhotoHandoffService, clampMaxPhotos, validCode } from "./photo-handoff.service";
 
 const EXPIRED = "Questo codice è scaduto. Dal computer apri di nuovo \"Scatta dal telefono\".";
@@ -38,11 +40,11 @@ export class PhotoHandoffController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post()
   @HttpCode(200)
-  async create(@Req() req: Parameters<typeof clientIp>[0], @Body() body: { maxPhotos?: unknown } | undefined) {
+  async create(@Req() req: Parameters<typeof clientIp>[0], @Body() body: { maxPhotos?: unknown; allowVideo?: unknown } | undefined) {
     if (!(await this.photoHandoffService.takeForIp(clientIp(req)))) {
       throw new HttpException("Per oggi hai aperto molti codici: scegli la foto dal computer.", HttpStatus.TOO_MANY_REQUESTS);
     }
-    return this.photoHandoffService.create(clampMaxPhotos(body?.maxPhotos));
+    return this.photoHandoffService.create(clampMaxPhotos(body?.maxPhotos), new Date(), body?.allowVideo === true);
   }
 
   /** Il telefono apre il link. */
@@ -74,6 +76,39 @@ export class PhotoHandoffController {
   }
 
   /**
+   * Il telefono sta per mandare un video (docs/changelog/2026-12-15-video-dal-telefono.md):
+   * permesso firmato per caricarlo direttamente su Cloudinary, come in chat.
+   */
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post(":code/video-upload")
+  @HttpCode(200)
+  async signVideoUpload(@Req() req: Parameters<typeof clientIp>[0], @Param("code") code: string) {
+    if (!validCode(code)) throw new GoneException(EXPIRED);
+    const ticket = await this.photoHandoffService.signVideoUpload(code, clientIp(req));
+    if (ticket === "expired") throw new GoneException(EXPIRED);
+    if (ticket === "full") throw new ConflictException("Hai già mandato tutte le foto e i video di questo codice.");
+    if (ticket === "photos-only") throw new BadRequestException("Qui si possono mandare solo foto.");
+    if (ticket === "limit") throw new HttpException(VIDEO_LIMIT_MESSAGE, HttpStatus.TOO_MANY_REQUESTS);
+    if (ticket === "unavailable") throw new ServiceUnavailableException("Per ora i video dal telefono non si possono mandare: scegli una foto.");
+    return ticket;
+  }
+
+  /** Il video è arrivato su Cloudinary: il telefono manda nome e formato, il server prende il posto. */
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  @Post(":code/video")
+  @HttpCode(200)
+  async uploadVideo(@Param("code") code: string, @Body() body: { publicId?: unknown; format?: unknown } | undefined) {
+    if (!validCode(code)) throw new GoneException(EXPIRED);
+    const outcome = await this.photoHandoffService.uploadVideo(code, body?.publicId, body?.format);
+    if (outcome.result !== "ok") {
+      if (outcome.result === "invalid") throw new BadRequestException("Video non arrivato: riprova.");
+      if (outcome.result === "expired") throw new GoneException(EXPIRED);
+      throw new ConflictException("Hai già mandato tutte le foto e i video di questo codice.");
+    }
+    return { status: "sent", sent: outcome.sent, max: outcome.max };
+  }
+
+  /**
    * Il computer chiede le foto ogni pochi secondi: 200 con un'immagine quando
    * ce n'è una (ognuna una volta sola), altrimenti lo stato in JSON.
    */
@@ -90,6 +125,11 @@ export class PhotoHandoffController {
     const result = await this.photoHandoffService.take(code, key);
     if (result.status !== "sent") {
       res.json({ status: result.status });
+      return;
+    }
+    // Un video arriva come indirizzo firmato da scaricare (scade come le altre foto private).
+    if ("video" in result) {
+      res.json({ status: "sent", video: result.video });
       return;
     }
     res.type(result.mediaType).send(result.photo);

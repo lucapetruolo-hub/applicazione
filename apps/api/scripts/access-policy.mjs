@@ -92,6 +92,8 @@ const publicRoutes = [
   "POST /photo-handoff/:code/photo",
   "POST /photo-handoff/:code/release",
   "POST /photo-handoff/:code/take",
+  "POST /photo-handoff/:code/video",
+  "POST /photo-handoff/:code/video-upload",
   // "Lavori più cercati" della home (docs/changelog/2026-11-07-lavori-piu-cercati-home.md).
   "GET /popular-jobs",
   "GET /request-board",
