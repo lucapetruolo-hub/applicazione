@@ -7,6 +7,7 @@ import { MANUAL_REVIEW_TIME, biometricConsentText, identityReasonNeedsFiscalFix,
 import { Button, Icon, Section, Surface, Text, XStack, YStack, brand, type IconName } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { JourneyProgress, PAYMENTS_ANCHOR, setupJourney, useJourneySubscription } from "@/components/verification/SetupJourney";
 import { startExternalRedirectProgress, stopProgress } from "@/lib/navigationProgress";
 import { PageLoading } from "@/components/PageLoading";
@@ -71,6 +72,12 @@ function VerificaIdentitaContent() {
   }, [token]);
 
   useEffect(load, [load]);
+  // Esito arrivato mentre la pagina è aperta (per un'azienda lo dà il legale
+  // rappresentante dal suo telefono): si rilegge con la notifica, al ritorno
+  // sulla scheda e ogni due minuti. Prima arrivava il popup "Identità
+  // verificata" ma la pagina restava al "Link pronto" finché non la si
+  // ricaricava (docs/changelog/2026-12-15-verifica-legale-pagina-ferma.md).
+  useLiveRefresh(load, Boolean(token) && status?.verified !== true);
 
   // Di ritorno da Didit, o con l'esito in arrivo: si aggiorna da sola.
   const identityStatus = status?.identity.status;
