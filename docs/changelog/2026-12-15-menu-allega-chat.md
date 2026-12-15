@@ -11,3 +11,9 @@ cosa fanno i vari nell'elenco".
 computer, "Foto o video · Dal computer, video al massimo 1 minuto" (dal telefono resta "Video al massimo 1 minuto").
 
 **Verifica**: e2e `video-dal-telefono.spec.ts` con schermata del menu da computer.
+
+**Miglioria (Luca "si", 15/12)**: il "+" ha solo "Foto o video" e "File". "Foto o video" apre la stessa scelta della richiesta di
+preventivo (`PhotoPicker` con `allowVideo`, `forChat`, posti liberi = 5 meno gli allegati già messi): dal telefono "Scatta una foto",
+"Fai un video" (Massimo 1 minuto) e "Scegli dalla galleria"; dal computer "Scatta con la webcam" (se c'è), "Scatta dal telefono" e
+"Scegli foto o video dal computer". Tolte dalla chat la sua finestra della webcam e la voce "Dal telefono" separata: una sola strada.
+Esc con la scelta aperta chiude solo quella. Verifica: e2e `video-dal-telefono.spec.ts` (telefono e computer) e `attacchi-altri-siti.spec.ts`.
