@@ -3,7 +3,7 @@ import { HANDOFF_TTL_MS, PhotoHandoffService, clampMaxPhotos, handoffVideoOwner,
 import { ownedPublicId } from "../cloudinary/media-owner";
 import { readPrivateMediaTicket } from "../cloudinary/private-media";
 
-type Row = { codeHash: string; keyHash: string; openedAt: Date | null; maxPhotos: number; sentCount: number; allowVideo: boolean; expiresAt: Date };
+type Row = { codeHash: string; keyHash: string; openedAt: Date | null; maxPhotos: number; sentCount: number; allowVideo: boolean; forChat: boolean; expiresAt: Date };
 type PhotoRow = { id: bigint; codeHash: string; photo: Uint8Array; mediaType: string; videoUrl: string | null; takenAt: Date | null; createdAt: Date };
 
 function matches<T extends object>(row: T, where: Record<string, unknown>) {
@@ -47,7 +47,7 @@ function tables() {
     },
     photoHandoff: {
       create: async ({ data }: { data: Pick<Row, "codeHash" | "keyHash" | "expiresAt" | "maxPhotos"> & { allowVideo?: boolean } }) => {
-        rows.push({ openedAt: null, sentCount: 0, allowVideo: false, ...data });
+        rows.push({ openedAt: null, sentCount: 0, allowVideo: false, forChat: false, ...data });
       },
       findUnique: async ({ where }: { where: { codeHash: string } }) => rows.find((r) => r.codeHash === where.codeHash) ?? null,
       updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
@@ -96,7 +96,7 @@ describe("Scatta dal telefono (docs/changelog/2026-11-16-scatta-dal-telefono.md)
     expect(db.rows[0]!.codeHash).not.toBe(code);
 
     expect(await service.take(code, key)).toEqual({ status: "waiting" });
-    expect(await service.open(code)).toEqual({ status: "opened", sent: 0, max: 1, allowVideo: false });
+    expect(await service.open(code)).toEqual({ status: "opened", sent: 0, max: 1, allowVideo: false, forChat: false });
     expect(await service.take(code, key)).toEqual({ status: "opened" });
 
     expect(await service.upload(code, JPEG, "image/jpeg")).toEqual({ result: "ok", sent: 1, max: 1 });
@@ -126,7 +126,7 @@ describe("Scatta dal telefono (docs/changelog/2026-11-16-scatta-dal-telefono.md)
     // Solo con la chiave del computer.
     expect(await service.release(code, code)).toBeNull();
     expect(await service.release(code, key)).toEqual({ sent: 1, max: 2 });
-    expect(await service.open(code)).toEqual({ status: "opened", sent: 1, max: 2, allowVideo: false });
+    expect(await service.open(code)).toEqual({ status: "opened", sent: 1, max: 2, allowVideo: false, forChat: false });
     expect(await service.upload(code, JPEG, "image/jpeg")).toEqual({ result: "ok", sent: 2, max: 2 });
     // Mai sotto zero.
     await service.release(code, key);
@@ -225,6 +225,8 @@ describe("Scatta dal telefono (docs/changelog/2026-11-16-scatta-dal-telefono.md)
       expect(await service.signVideoUpload(photosOnly.code, "1.2.3.4")).toBe("photos-only");
       const withVideo = await service.create(2, new Date(), true);
       expect((await service.open(withVideo.code)).allowVideo).toBe(true);
+      const fromChat = await service.create(5, new Date(), true, true);
+      expect(await service.open(fromChat.code)).toMatchObject({ allowVideo: true, forChat: true });
       const ticket = await service.signVideoUpload(withVideo.code, "1.2.3.4");
       expect(typeof ticket === "object" && ticket.fields.folder).toBe("phone-handoff");
     });

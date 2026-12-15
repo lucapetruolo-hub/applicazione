@@ -40,11 +40,11 @@ export class PhotoHandoffController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post()
   @HttpCode(200)
-  async create(@Req() req: Parameters<typeof clientIp>[0], @Body() body: { maxPhotos?: unknown; allowVideo?: unknown } | undefined) {
+  async create(@Req() req: Parameters<typeof clientIp>[0], @Body() body: { maxPhotos?: unknown; allowVideo?: unknown; forChat?: unknown } | undefined) {
     if (!(await this.photoHandoffService.takeForIp(clientIp(req)))) {
       throw new HttpException("Per oggi hai aperto molti codici: scegli la foto dal computer.", HttpStatus.TOO_MANY_REQUESTS);
     }
-    return this.photoHandoffService.create(clampMaxPhotos(body?.maxPhotos), new Date(), body?.allowVideo === true);
+    return this.photoHandoffService.create(clampMaxPhotos(body?.maxPhotos), new Date(), body?.allowVideo === true, body?.forChat === true);
   }
 
   /** Il telefono apre il link. */

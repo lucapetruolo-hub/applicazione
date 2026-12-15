@@ -46,6 +46,7 @@ type Stato = "creo" | "attesa" | "collegato" | "scaduto" | "errore";
 export function PhoneHandoff({
   maxPhotos = 1,
   allowVideo = false,
+  forChat = false,
   onPhoto,
   onPhotos,
   onDone,
@@ -56,6 +57,8 @@ export function PhoneHandoff({
   maxPhotos?: number;
   /** Il telefono può mandare anche video (chat e richiesta di preventivo). */
   allowVideo?: boolean;
+  /** Aperto dalla chat: sul telefono niente "Niente persone o documenti". */
+  forChat?: boolean;
   /** Ogni foto arrivata: subito con una foto sola, con "Aggiungi" (o alla chiusura) con più foto. */
   onPhoto: (file: File) => void;
   /** Se c'è, con più foto le passa tutte insieme in una volta (come la scelta di più file). */
@@ -69,6 +72,9 @@ export function PhoneHandoff({
   // Fissato all'apertura: mentre arrivano le foto i posti liberi calano, ma il codice resta lo stesso.
   const [max] = useState(() => Math.max(1, Math.min(10, Math.floor(maxPhotos) || 1)));
   const [arrivate, setArrivate] = useState<Arrivata[]>([]);
+  /** Video arrivati e ancora in download: un posto con "Arriva il video…". */
+  const [inArrivo, setInArrivo] = useState(0);
+  const [videoPerso, setVideoPerso] = useState(false);
   /** Le foto arrivate e non ancora passate al modulo, anche per la chiusura della finestra. */
   const arrivateRef = useRef<Arrivata[]>([]);
   const nextIdRef = useRef(1);
@@ -102,7 +108,7 @@ export function PhoneHandoff({
     chiudiCodice();
     const generation = generationRef.current;
     try {
-      const created = await apiClient.createPhotoHandoff(max, allowVideo);
+      const created = await apiClient.createPhotoHandoff(max, allowVideo, forChat);
       if (generation !== generationRef.current) {
         // La finestra si è chiusa o ha chiesto un altro codice nel frattempo.
         void apiClient.cancelPhotoHandoff(created.code, created.key);
@@ -116,7 +122,7 @@ export function PhoneHandoff({
       setErrore(error instanceof Error ? error.message : "Ora non riusciamo a preparare il codice. Scegli la foto dal computer.");
       setStato("errore");
     }
-  }, [chiudiCodice, max, allowVideo]);
+  }, [chiudiCodice, max, allowVideo, forChat]);
 
   useEffect(() => {
     // Il codice si chiede all'apertura: lo stato cambia solo dopo la risposta dell'API.
@@ -137,10 +143,26 @@ export function PhoneHandoff({
         const result = await apiClient.takePhotoHandoff(handoff.code, handoff.key);
         if (!alive) return;
         if (result.status === "sent") {
-          const isVideo = result.photo.type.startsWith("video/");
-          const type = result.photo.type || "image/jpeg";
+          let media: Blob;
+          if ("videoUrl" in result) {
+            // Il video si scarica dalla nostra API: intanto si vede "Arriva il video…".
+            setStato("collegato");
+            setVideoPerso(false);
+            setInArrivo((n) => n + 1);
+            try {
+              media = await apiClient.downloadPhotoHandoffVideo(result.videoUrl);
+            } catch {
+              if (alive) setVideoPerso(true);
+              return;
+            } finally {
+              if (alive) setInArrivo((n) => Math.max(0, n - 1));
+            }
+            if (!alive) return;
+          } else media = result.photo;
+          const isVideo = media.type.startsWith("video/");
+          const type = media.type || "image/jpeg";
           const name = isVideo ? `video-dal-telefono-${Date.now()}.${type.split("/")[1] || "mp4"}` : `foto-dal-telefono-${Date.now()}.jpg`;
-          const file = new File([result.photo], name, { type });
+          const file = new File([media], name, { type });
           setStato("collegato");
           if (max === 1) {
             // Con una sola foto la finestra si chiude da sola: il telefono l'ha già vista prima di mandarla.
@@ -252,7 +274,7 @@ export function PhoneHandoff({
         </div>
       )}
 
-      {quante > 0 && (stato === "attesa" || stato === "collegato") ? (
+      {quante + inArrivo > 0 && (stato === "attesa" || stato === "collegato") ? (
         <>
           <ul className="handoff-thumbs" aria-label={allowVideo ? "Foto e video arrivati dal telefono" : "Foto arrivate dal telefono"}>
             {arrivate.map((arrivata, index) => (
@@ -278,17 +300,37 @@ export function PhoneHandoff({
                 </button>
               </li>
             ))}
+            {Array.from({ length: inArrivo }, (_, index) => (
+              <li key={`arriva-${index}`} className="handoff-thumb handoff-thumb-loading">
+                <span className="handoff-dot" aria-hidden="true" />
+              </li>
+            ))}
           </ul>
           <p className="handoff-status handoff-status-ok" role="status" aria-live="polite">
-            <CheckCircle2 size={18} strokeWidth={2} aria-hidden="true" />
-            {arrivedText(foto, video)}
-            {max - quante > 0 ? ` · puoi mandarne ancora ${max - quante}` : ""}
+            {inArrivo > 0 ? (
+              <>
+                <span className="handoff-dot" aria-hidden="true" />
+                Arriva il video…
+              </>
+            ) : (
+              <>
+                <CheckCircle2 size={18} strokeWidth={2} aria-hidden="true" />
+                {arrivedText(foto, video)}
+                {max - quante > 0 ? ` · puoi mandarne ancora ${max - quante}` : ""}
+              </>
+            )}
           </p>
         </>
       ) : stato === "attesa" || stato === "collegato" ? (
         <p className="handoff-status" role="status" aria-live="polite">
           <span className="handoff-dot" aria-hidden="true" />
           {stato === "collegato" ? (allowVideo ? "Telefono collegato: aspetto foto o video…" : "Telefono collegato: aspetto la foto…") : "Aspetto il telefono… Il codice vale 10 minuti."}
+        </p>
+      ) : null}
+
+      {videoPerso ? (
+        <p className="handoff-status handoff-status-error" role="alert">
+          Un video non è arrivato: rimandalo dal telefono.
         </p>
       ) : null}
 
@@ -313,7 +355,7 @@ export function PhoneHandoff({
             </button>
           )
         ) : quante > 0 ? (
-          <button type="button" className="webcam-primary" onClick={aggiungi}>
+          <button type="button" className="webcam-primary" onClick={aggiungi} disabled={inArrivo > 0}>
             {addText(foto, video)}
           </button>
         ) : (

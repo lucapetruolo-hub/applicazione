@@ -23,3 +23,9 @@ riusciva a mandare un video fatto col telefono, perché il "+" della chat era di
 **Verifica**: prove API (`photo-handoff.service.test.ts`, 2.166 verdi), e2e `video-dal-telefono.spec.ts` (computer: QR in chat,
 foto che arriva, telefono con "Fai un video", Esc; telefono: niente "Dal telefono"), `webcam-da-computer.spec.ts` ancora verde.
 Il giro completo del video con Cloudinary vero va provato sul sito pubblicato.
+
+**Migliorie (Luca "si", 15/12)**
+1. `PhotoHandoff.forChat`: aperto dalla chat, il telefono non scrive "Niente persone o documenti" (in chat un documento è normale);
+   nella richiesta resta.
+2. Il computer riceve dal `take` solo l'indirizzo del video e lo scarica a parte (`downloadPhotoHandoffVideo`): intanto la finestra
+   mostra un posto con "Arriva il video…" e "Aggiungi" resta fermo; se il download non riesce, "Un video non è arrivato: rimandalo dal telefono."

@@ -43,6 +43,8 @@ test("chat da computer: Dal telefono, la foto arriva e il telefono offre anche i
   await tel.goto(new URL(new URL(url).pathname, page.url()).toString());
   await expect(tel.getByRole("button", { name: "Fai un video" })).toBeEnabled({ timeout: 20_000 });
   await expect(tel.getByRole("heading", { name: "Foto o video del problema" })).toBeVisible();
+  // Dalla chat un documento è normale: niente "Niente persone o documenti".
+  await expect(tel.getByText("Niente persone o documenti", { exact: false })).toHaveCount(0);
   await expect(tel.locator('input[accept="video/*"]')).toHaveCount(1);
   await tel.screenshot({ path: "test-results/scatta-con-video-telefono.png" });
   const axeTel = await new AxeBuilder({ page: tel }).analyze();

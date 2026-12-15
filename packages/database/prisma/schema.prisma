@@ -4302,6 +4302,8 @@ model PhotoHandoff {
   sentCount  Int       @default(0)
   /// Il telefono può mandare anche video (chat e richiesta di preventivo, Luca 15/12/2026).
   allowVideo Boolean   @default(false)
+  /// Aperto dalla chat: sul telefono niente "Niente persone o documenti" (in chat un documento è normale).
+  forChat    Boolean   @default(false)
   createdAt  DateTime  @default(now())
   expiresAt  DateTime
 

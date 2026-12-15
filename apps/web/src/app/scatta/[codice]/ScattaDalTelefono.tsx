@@ -10,7 +10,7 @@ import { checkMediaFile, postWithProgress } from "@/lib/mediaUpload";
 type Stato = "apro" | "pronto" | "anteprima" | "invio" | "fatto" | "scaduto";
 
 /** Quante foto ha mandato e quante ne può mandare (docs/changelog/2026-11-17-piu-foto-dal-telefono.md). */
-type Conto = { sent: number; max: number; allowVideo: boolean };
+type Conto = { sent: number; max: number; allowVideo: boolean; forChat: boolean };
 
 /** Una foto pronta da mandare, già rimpicciolita, o un video (com'è: lo rimpicciolisce Cloudinary). */
 type Pronta = { id: number; blob: Blob; url: string; isVideo: boolean };
@@ -49,7 +49,7 @@ export function ScattaDalTelefono({ code }: { code: string }) {
   /** Durante l'invio: quale foto sta partendo, su quante. */
   const [invio, setInvio] = useState<{ n: number; di: number; video: boolean; percento: number | null } | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
-  const [conto, setConto] = useState<Conto>({ sent: 0, max: 1, allowVideo: false });
+  const [conto, setConto] = useState<Conto>({ sent: 0, max: 1, allowVideo: false, forChat: false });
   const conVideo = conto.allowVideo;
 
   useEffect(() => {
@@ -58,7 +58,7 @@ export function ScattaDalTelefono({ code }: { code: string }) {
       .openPhotoHandoff(code)
       .then((result) => {
         if (!alive) return;
-        if (result.max > 0) setConto({ sent: result.sent, max: result.max, allowVideo: result.allowVideo === true });
+        if (result.max > 0) setConto({ sent: result.sent, max: result.max, allowVideo: result.allowVideo === true, forChat: result.forChat === true });
         setStato(result.status === "opened" ? "pronto" : result.status === "sent" ? "fatto" : "scaduto");
       })
       .catch(() => {
@@ -92,7 +92,7 @@ export function ScattaDalTelefono({ code }: { code: string }) {
         .then((result) => {
           if (result.status === "expired") setStato("scaduto");
           else if (result.max > 0) {
-            setConto({ sent: result.sent, max: result.max, allowVideo: result.allowVideo === true });
+            setConto({ sent: result.sent, max: result.max, allowVideo: result.allowVideo === true, forChat: result.forChat === true });
             setStato((attuale) => (attuale === "fatto" && result.sent < result.max ? "pronto" : attuale));
           }
         })
@@ -348,7 +348,7 @@ export function ScattaDalTelefono({ code }: { code: string }) {
                 {conto.sent === 0 ? (
                   <p className="scatta-text">
                     {conVideo
-                      ? `Puoi mandare fino a ${conto.max} foto o video (al massimo 1 minuto l'uno), uno dopo l'altro o più insieme dalla galleria. Arrivano da soli sul computer.`
+                      ? `Puoi mandare fino a ${conto.max} foto o video (al massimo 1 minuto l'uno), uno dopo l'altro o più insieme dalla galleria. Arrivano da soli sul computer.${conto.forChat ? "" : " Niente persone o documenti."}`
                       : conto.max > 1
                       ? `Puoi mandare fino a ${conto.max} foto: scattale una dopo l'altra o scegline più insieme dalla galleria. Arrivano da sole sul computer. Niente persone o documenti.`
                       : "Inquadra il problema da vicino, con buona luce. Niente persone o documenti. La foto arriva da sola sul computer."}

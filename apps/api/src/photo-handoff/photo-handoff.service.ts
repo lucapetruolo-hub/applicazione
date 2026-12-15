@@ -100,24 +100,25 @@ export class PhotoHandoffService {
     }
   }
 
-  async create(maxPhotos = 1, now: Date = new Date(), allowVideo = false) {
+  async create(maxPhotos = 1, now: Date = new Date(), allowVideo = false, forChat = false) {
     const code = secret();
     const key = secret();
     const expiresAt = new Date(now.getTime() + HANDOFF_TTL_MS);
     const max = clampMaxPhotos(maxPhotos);
-    await this.prisma.photoHandoff.create({ data: { codeHash: hash(code), keyHash: hash(key), maxPhotos: max, allowVideo, expiresAt } });
+    await this.prisma.photoHandoff.create({ data: { codeHash: hash(code), keyHash: hash(key), maxPhotos: max, allowVideo, forChat, expiresAt } });
     const url = `${frontendUrl()}/scatta/${code}`;
     return { code, key, url, qrSvg: personalLinkQrSvg(url), maxPhotos: max, allowVideo, expiresAt: expiresAt.toISOString() };
   }
 
   /** Il telefono apre il link: si segna, così il computer scrive "Telefono collegato". */
-  async open(code: string, now: Date = new Date()): Promise<{ status: HandoffStatus; sent: number; max: number; allowVideo: boolean }> {
+  async open(code: string, now: Date = new Date()): Promise<{ status: HandoffStatus; sent: number; max: number; allowVideo: boolean; forChat: boolean }> {
     const codeHash = hash(code);
-    const row = await this.prisma.photoHandoff.findUnique({ where: { codeHash }, select: { openedAt: true, expiresAt: true, sentCount: true, maxPhotos: true, allowVideo: true } });
-    if (!row || row.expiresAt <= now) return { status: "expired", sent: 0, max: 0, allowVideo: false };
-    if (row.sentCount >= row.maxPhotos) return { status: "sent", sent: row.sentCount, max: row.maxPhotos, allowVideo: row.allowVideo };
+    const row = await this.prisma.photoHandoff.findUnique({ where: { codeHash }, select: { openedAt: true, expiresAt: true, sentCount: true, maxPhotos: true, allowVideo: true, forChat: true } });
+    if (!row || row.expiresAt <= now) return { status: "expired", sent: 0, max: 0, allowVideo: false, forChat: false };
+    const kind = { allowVideo: row.allowVideo, forChat: row.forChat };
+    if (row.sentCount >= row.maxPhotos) return { status: "sent", sent: row.sentCount, max: row.maxPhotos, ...kind };
     if (!row.openedAt) await this.prisma.photoHandoff.updateMany({ where: { codeHash, openedAt: null }, data: { openedAt: now } });
-    return { status: "opened", sent: row.sentCount, max: row.maxPhotos, allowVideo: row.allowVideo };
+    return { status: "opened", sent: row.sentCount, max: row.maxPhotos, ...kind };
   }
 
   /**

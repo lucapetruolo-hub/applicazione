@@ -2777,14 +2777,14 @@ export function createApiClient(config: ApiClientConfig) {
      */
     /** `maxPhotos`: quante foto può mandare il telefono (1-10, docs/changelog/2026-11-17-piu-foto-dal-telefono.md). */
     /** `allowVideo`: il telefono può mandare anche video (docs/changelog/2026-12-15-video-dal-telefono.md). */
-    createPhotoHandoff: (maxPhotos = 1, allowVideo = false) =>
+    createPhotoHandoff: (maxPhotos = 1, allowVideo = false, forChat = false) =>
       request<{ code: string; key: string; url: string; qrSvg: string; maxPhotos: number; allowVideo: boolean; expiresAt: string }>("/photo-handoff", {
         method: "POST",
-        body: JSON.stringify({ maxPhotos, allowVideo }),
+        body: JSON.stringify({ maxPhotos, allowVideo, forChat }),
         cache: "no-store",
       }),
     openPhotoHandoff: (code: string) =>
-      request<{ status: "opened" | "sent" | "expired"; sent: number; max: number; allowVideo?: boolean }>(`/photo-handoff/${encodeURIComponent(code)}/open`, {
+      request<{ status: "opened" | "sent" | "expired"; sent: number; max: number; allowVideo?: boolean; forChat?: boolean }>(`/photo-handoff/${encodeURIComponent(code)}/open`, {
         method: "POST",
         cache: "no-store",
       }),
@@ -2823,13 +2823,13 @@ export function createApiClient(config: ApiClientConfig) {
     /**
      * Una foto o un video se è arrivato (ognuno una volta sola), altrimenti a che
      * punto è il telefono; "done" quando li ha presi tutti. Un video arriva come
-     * indirizzo firmato della nostra API e si scarica qui, così chi lo usa riceve
-     * un file come per una foto.
+     * indirizzo firmato della nostra API (`videoUrl`): lo scarica
+     * `downloadPhotoHandoffVideo`, così intanto la finestra mostra "Arriva il video…".
      */
     takePhotoHandoff: async (
       code: string,
       key: string,
-    ): Promise<{ status: "waiting" | "opened" | "expired" | "done" } | { status: "sent"; photo: Blob }> => {
+    ): Promise<{ status: "waiting" | "opened" | "expired" | "done" } | { status: "sent"; photo: Blob } | { status: "sent"; videoUrl: string }> => {
       const path = `/photo-handoff/${encodeURIComponent(code)}/take`;
       const response = await fetchOrNetworkError(`${baseUrl}${path}`, {
         method: "POST",
@@ -2841,13 +2841,18 @@ export function createApiClient(config: ApiClientConfig) {
       if ((response.headers.get("content-type") ?? "").startsWith("image/")) return { status: "sent", photo: await response.blob() };
       const body = (await response.json()) as { status: "waiting" | "opened" | "expired" | "done" | "sent"; video?: unknown };
       if (body.status !== "sent") return { status: body.status };
-      // Solo un indirizzo /media/ della nostra API (private-media.ts), con due tentativi.
+      // Solo un indirizzo /media/ della nostra API (private-media.ts).
       const video = typeof body.video === "string" ? body.video : "";
+      if (!/^https?:\/\/[^/]+\/media\//.test(video)) throw new ApiError("Il video non è arrivato. Rimandalo dal telefono.", 502);
+      return { status: "sent", videoUrl: video };
+    },
+    /** Scarica il video arrivato dal telefono, con due tentativi. */
+    downloadPhotoHandoffVideo: async (video: string): Promise<Blob> => {
       if (!/^https?:\/\/[^/]+\/media\//.test(video)) throw new ApiError("Il video non è arrivato. Rimandalo dal telefono.", 502);
       for (let attempt = 0; ; attempt++) {
         try {
           const download = await fetchOrNetworkError(video, { cache: "no-store" });
-          if (download.ok) return { status: "sent", photo: await download.blob() };
+          if (download.ok) return await download.blob();
           if (attempt >= 1) throw new ApiError("Il video non è arrivato. Rimandalo dal telefono.", download.status);
         } catch (err) {
           if (attempt >= 1) throw err;

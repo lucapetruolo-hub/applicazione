@@ -1155,6 +1155,7 @@ export function ConversationView({
                   <PhoneHandoff
                     maxPhotos={Math.max(1, MAX_UPDATE_MEDIA - mediaUrls.length)}
                     allowVideo
+                    forChat
                     onPhoto={(file) => void uploadFile(file)}
                     onPhotos={(files) => void uploadFiles(files)}
                     onDone={closePhoneHandoff}

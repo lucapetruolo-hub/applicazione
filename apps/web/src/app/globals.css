@@ -12865,6 +12865,16 @@ textarea[id^="contatti-"][aria-invalid="true"] {
 .handoff-status-ok svg {
   color: #1e6b6e;
 }
+/* Video dal telefono che si sta scaricando (docs/changelog/2026-12-15-video-dal-telefono.md). */
+.handoff-thumb-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.handoff-status-error {
+  color: #b42318;
+  font-weight: 600;
+}
 .handoff-done {
   display: flex;
   flex-direction: column;
