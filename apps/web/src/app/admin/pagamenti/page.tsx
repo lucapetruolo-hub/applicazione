@@ -17,6 +17,7 @@ import Link from "next/link";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { useAdminOverview } from "@/components/admin/AdminOverviewContext";
 import { AdminCard, AdminPageHeader, AdminPill, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { PdfButton } from "@/app/dashboard/documenti/_components/DocumentParts";
@@ -81,6 +82,8 @@ export default function AdminPagamentiPage() {
     reload(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+  // Contestazioni, rimborsi e avvisi nuovi senza ricaricare (docs/changelog/2026-12-15-pagine-che-si-aggiornano.md).
+  useLiveRefresh(() => reload(true), Boolean(token));
   useEffect(() => {
     if (!token) return;
     let alive = true;

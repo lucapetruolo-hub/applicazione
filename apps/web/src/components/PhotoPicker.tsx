@@ -22,6 +22,7 @@ import { WebcamCapture } from "./WebcamCapture";
 export function PhotoPicker({
   accept,
   allowVideo = false,
+  forChat = false,
   videoHint,
   disabled = false,
   maxPhotos = 1,
@@ -36,6 +37,8 @@ export function PhotoPicker({
   /** Tipi ammessi dalla galleria. */
   accept: string;
   allowVideo?: boolean;
+  /** Dalla chat: col codice QR il telefono non scrive "Niente persone o documenti". */
+  forChat?: boolean;
   /**
    * Riga piccola sotto "Fai un video", per esempio "Massimo 1 minuto": la
    * fotocamera del telefono non si ferma da sola, così il cliente lo sa prima
@@ -160,6 +163,8 @@ export function PhotoPicker({
                 <div className="photo-sheet photo-sheet-webcam" role="dialog" aria-modal="true" aria-label="Scatta dal telefono">
                   <PhoneHandoff
                     maxPhotos={maxPhotos}
+                    allowVideo={allowVideo}
+                    forChat={forChat}
                     onPhoto={onFile}
                     onPhotos={onFiles}
                     onDone={close}

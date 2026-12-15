@@ -111,7 +111,7 @@ import { acceptedQuoteStats, declaredServiceStats, quoteMidpointEurCents } from 
 import { buildServicePriceIndex } from "./service-price-index";
 import { type ServiceCanonicalizer, serviceGroupKey } from "./service-group-key";
 import { ServiceNamesService } from "../problem-match/service-names.service";
-import { slotAppliesOnDate } from "../common/availability.util";
+import { slotAppliesOnDate, slotCapacity } from "../common/availability.util";
 import { AgendaService } from "../agenda/agenda.service";
 import { countBookingsInSlot, loadCommitments, lockProfessionalAgenda, type Commitment } from "../agenda/commitments";
 import { countCompletedThisMonth } from "../common/completed-jobs.util";
@@ -3060,15 +3060,13 @@ export class ProfessionalsService {
               // PENDING/CONFIRMED/COMPLETED), quindi libera la fascia da sola.
               // Capienza indipendente per tipo (CLAUDE.md §22): `home`/`online`
               // null quando quel tipo non è offerto su questa fascia.
-              const home = slot.allowsHome
-                ? { maxBookings: slot.homeMaxBookings ?? 1, bookedCount: countBookingsInSlot(bookings, dateStr, slot.startTime, slot.endTime, "HOME") }
-                : null;
-              const online = slot.allowsOnline
-                ? {
-                    maxBookings: slot.onlineMaxBookings ?? 1,
-                    bookedCount: countBookingsInSlot(bookings, dateStr, slot.startTime, slot.endTime, "ONLINE"),
-                  }
-                : null;
+              // Stessa regola dei controlli all'invio (slotCapacity).
+              const homeMax = slotCapacity(slot, "HOME");
+              const onlineMax = slotCapacity(slot, "ONLINE");
+              const home =
+                homeMax === null ? null : { maxBookings: homeMax, bookedCount: countBookingsInSlot(bookings, dateStr, slot.startTime, slot.endTime, "HOME") };
+              const online =
+                onlineMax === null ? null : { maxBookings: onlineMax, bookedCount: countBookingsInSlot(bookings, dateStr, slot.startTime, slot.endTime, "ONLINE") };
               return { startTime: slot.startTime, endTime: slot.endTime, home, online };
             });
 

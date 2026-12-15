@@ -103,3 +103,71 @@ test("con il profilo completo resta Più tardi, e lascia sul profilo", async ({ 
   await expect(page).toHaveURL(/\/dashboard\/profilo/);
   await expect(page.getByRole("status").filter({ hasText: "Profilo salvato, puoi continuare a completarlo" })).toBeVisible();
 });
+
+test("il popup si apre già completo e i campi non si spostano chiudendolo", async ({ page }) => {
+  // Anteprima lenta come su una rete da telefono: prima il popup si apriva
+  // subito e la riga sui dati fiscali arrivava dopo, spostando i pulsanti
+  // (prova di Luca, docs/changelog/2026-12-15-profilo-rifiniture.md).
+  // La risposta dice "mancano i dati fiscali" come sul sito vero (in prova i
+  // dati fiscali non servono per comparire).
+  await page.route("**/professionals/me/preview", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fulfill({ response, json: body ? { ...body, visibility: "FISCAL_DATA_MISSING" } : body });
+  });
+  await newProfessional(page, "5");
+  const name = page.getByLabel("Nome attività");
+  // Il nome in alto nello schermo, come chi sta compilando.
+  await name.evaluate((field) => window.scrollTo({ top: window.scrollY + field.getBoundingClientRect().top - 160, behavior: "instant" }));
+  await page.getByRole("button", { name: "Salva profilo" }).last().click();
+
+  const saved = page.getByRole("dialog", { name: "Profilo salvato" });
+  await expect(saved).toBeVisible();
+  // Letto una volta sola, senza attendere: deve esserci già all'apertura.
+  expect(await saved.textContent()).toContain("manca un passo: i dati fiscali");
+
+  // Come Safari, che non tiene ferma la pagina da solo quando un riquadro sopra
+  // si allunga (Chrome lo fa con lo "scroll anchoring" e nascondeva il difetto).
+  await page.addStyleTag({ content: "html, body { overflow-anchor: none !important; }" });
+  const before = await name.evaluate((field) => field.getBoundingClientRect().top);
+  await saved.getByRole("button", { name: "Continua il profilo" }).click();
+  await expect(saved).toBeHidden();
+  // Ora c'è il riquadro grande della copertina sopra il nome, ma il nome resta dov'era.
+  await expect(page.getByText("Nessuna copertina: resta lo sfondo del sito")).toBeVisible();
+  const after = await name.evaluate((field) => field.getBoundingClientRect().top);
+  expect(Math.abs(after - before)).toBeLessThan(3);
+});
+
+test("la copertina si sceglie già prima di salvare e si salva con il profilo", async ({ page }) => {
+  // Prima c'era solo "Salva il profilo, poi potrai aggiungere un'immagine di
+  // copertina" (docs/changelog/2026-12-15-copertina-subito.md).
+  await newProfessional(page, "6");
+  await page.getByRole("button", { name: "Scegli tra quelle pronte" }).click();
+  const presets = page.getByRole("group", { name: "Copertine pronte" });
+  const first = presets.getByRole("button").first();
+  const label = (await first.textContent())?.trim();
+  await first.click();
+  await expect(page.getByText("Nessuna copertina: resta lo sfondo del sito")).toHaveCount(0);
+  await page.getByRole("button", { name: "Salva profilo" }).last().click();
+  await page.getByRole("dialog", { name: "Profilo salvato" }).getByRole("button", { name: "Continua il profilo" }).click();
+
+  // Salvata davvero: ricaricando la pagina la copertina scelta c'è ancora.
+  await page.reload();
+  await page.getByRole("button", { name: "Modifica profilo" }).click();
+  await page.getByRole("button", { name: "Scegli tra quelle pronte" }).click();
+  await expect(page.getByRole("group", { name: "Copertine pronte" }).getByRole("button", { name: label, pressed: true })).toBeVisible();
+});
+
+test("la città ha gli angoli tondi come gli altri campi", async ({ page }) => {
+  // Il campo bianco con angoli da 6 px copriva gli angoli da 10 px del bordo:
+  // la città sembrava squadrata (docs/changelog/2026-12-15-citta-angoli-tondi.md).
+  await newProfessional(page, "7");
+  const city = page.getByRole("combobox", { name: "Città" }).or(page.getByLabel("Città", { exact: true })).first();
+  const radius = await city.evaluate((field) => Number.parseFloat(getComputedStyle(field).borderTopLeftRadius));
+  const frame = await city.evaluate((field) => {
+    const box = field.closest(".guided-city-inline") as HTMLElement;
+    return { radius: Number.parseFloat(getComputedStyle(box).borderTopLeftRadius), border: Number.parseFloat(getComputedStyle(box).borderTopWidth) };
+  });
+  expect(radius).toBeGreaterThanOrEqual(frame.radius - frame.border);
+});

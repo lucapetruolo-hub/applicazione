@@ -97,6 +97,7 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   // Verifica fiscale e d'identità (docs/CHANGELOG.md §253).
   IDENTITY_VERIFICATION_DECLINED: { icon: "🪪", message: "La verifica dell'identità non è andata a buon fine: puoi riprovare subito." },
   // Verifica in attesa ripresa e promemoria (§256).
+  IDENTITY_VERIFICATION_HELD: { icon: "🪪", message: "Il tuo documento risulta già su un altro account: lo controlla una persona del nostro team." },
   IDENTITY_VERIFICATION_READY: { icon: "🪪", message: "La verifica dell'identità è di nuovo disponibile: riprendi da dove eri." },
   IDENTITY_VERIFICATION_EXPIRING: { icon: "🪪", message: "Il documento della tua verifica sta per scadere: rinnovala per tenere il badge Verificato." },
   IDENTITY_VERIFICATION_REMINDER: { icon: "🪪", message: "Ti manca la verifica dell'identità per inviare preventivi: bastano 2 minuti." },
@@ -314,6 +315,12 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   if (type === "JOB_INVOICE_REQUESTED" && data.receipt === true) {
     // Chi lavora senza partita IVA fa una ricevuta (collaudo C-01).
     return { icon: "🧾", message: `Un cliente ti chiede la ricevuta${jobSuffix}: la prepari dalla scheda del lavoro dopo "Lavoro terminato".` };
+  }
+  // Verifica dell'identità non riuscita: il motivo nella riga, non solo nell'email
+  // (dati diversi dal documento, foto illeggibile, commento di chi ha controllato;
+  // docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+  if (type === "IDENTITY_VERIFICATION_DECLINED" && text(data.reason)) {
+    return { icon: "🪪", message: `Verifica dell'identità da rifare. ${text(data.reason)!.replace(/[.!?…\s]*$/u, ".")}` };
   }
   // Promemoria della carta (docs/changelog/2026-10-30-iscrizione-carta-solida.md).
   if (type === "PROFILE_SETUP_REMINDER" && Array.isArray(data.missing) && data.missing.includes("CARD") && typeof data.launchDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data.launchDate)) {

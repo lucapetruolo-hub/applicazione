@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useCaseAdvice } from "@/components/admin/CaseAdviceBox";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -10,6 +10,7 @@ import { AppealForm, DecisionForm, PhaseDeadline } from "./JobIssueForms";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { AdminCard, AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { MediaPreview } from "@/components/MediaPreview";
 import { SkeletonTableRows } from "@/components/Skeleton";
@@ -66,6 +67,12 @@ function ProblemiContent() {
   const [view, setView] = useState<View>(initialView && VIEWS.includes(initialView) ? initialView : "open");
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  // Rilettura in sottofondo (notifica, ritorno sulla scheda, ogni 2 minuti):
+  // non cambia la chiave delle righe, quindi niente scheletro e una
+  // motivazione già scritta resta (docs/changelog/2026-12-15-pagine-che-si-aggiornano.md).
+  const [backgroundTick, setBackgroundTick] = useState(0);
+  const refreshInBackground = useCallback(() => setBackgroundTick((tick) => tick + 1), []);
+  useLiveRefresh(refreshInBackground, Boolean(token));
   // Ricerca in tutte le segnalazioni, aperte e chiuse (docs/changelog/2026-10-28-stripe-prova.md).
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -101,7 +108,7 @@ function ProblemiContent() {
     return () => {
       current = false;
     };
-  }, [token, view, reload, search]);
+  }, [token, view, reload, search, backgroundTick]);
 
   return (
     <YStack>

@@ -71,13 +71,20 @@ test("dopo il primo salvataggio Oggi porta ai dati fiscali, non di nuovo al prof
   await expect(page.locator(".toast-stack")).toBeHidden();
   await saved.getByRole("button", { name: "Continua il profilo" }).click();
   await expect(page).toHaveURL(/\/dashboard\/profilo/);
-  await page.getByRole("link", { name: "Oggi", exact: true }).first().click();
+  // Con la tastiera: chiuso il popup arriva il riassunto delle richieste in
+  // zona, che da telefono sta sopra il menu e fermava il clic.
+  const today = page.getByRole("link", { name: "Oggi", exact: true }).first();
+  await today.focus();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await expect(page.getByRole("heading", { name: "Completa il profilo", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Crea il profilo pubblico" })).toHaveCount(0);
   // Il profilo resta in testa come passo fatto: "1 di N", non di nuovo "0 di N".
   await expect(page.getByRole("region", { name: "Completa il profilo" })).toContainText(/1 di \d fatti/);
+  // La tappa che non conta nel "N di M fatti" lo dice anche nella barra
+  // (docs/changelog/2026-12-15-profilo-rifiniture.md).
+  await expect(page.getByRole("list", { name: "Passi per completare il profilo" }).getByRole("listitem").last()).toContainText("facoltativo");
   // Al primo profilo arrivano insieme le richieste già aperte in zona: un solo
   // popup che le conta, non uno per giro fino a coprire lo schermo. Lo si
   // chiude come farebbe la persona prima di andare avanti.

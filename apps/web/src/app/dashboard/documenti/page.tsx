@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   INVOICE_SOURCE_LABEL,
@@ -20,6 +20,7 @@ import { ConsentCheckbox } from "@/components/ConsentCheckbox";
 import { LearnMore } from "@/components/LearnMore";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { loadFormSchemas, usePreloadFormSchemas } from "@/lib/formSchemasLazy";
 import { downloadTextFile } from "@/components/admin/adminUi";
 import { PdfButton, documentDate } from "./_components/DocumentParts";
@@ -38,7 +39,7 @@ export default function DocumentsPage() {
   const [sub, setSub] = useState<MySubscription | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!token) return;
     apiClient
       .documentsOverview(token)
@@ -52,6 +53,9 @@ export default function DocumentsPage() {
       .then(setSub)
       .catch(() => setSub(null));
   }, [token]);
+  useEffect(load, [load]);
+  // Documenti del mese pronti, fattura chiesta da un cliente: compaiono senza ricaricare (docs/changelog/2026-12-15-pagine-che-si-aggiornano.md).
+  useLiveRefresh(load, Boolean(token));
 
   const free = sub ? freePeriodSummary(sub, new Date()) : null;
 

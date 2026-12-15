@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { CronExpression } from "@nestjs/schedule";
 import type { IdentityVerification, Prisma, PrismaClient, TaxIdCheck } from "@professionisti/database";
 import {
@@ -7,8 +7,10 @@ import {
   MANUAL_REVIEW_TIME,
   birthDateFromCodiceFiscale,
   fiscalDataMissing,
+  type IdentityDocumentCheck,
   type MyVerificationStatus,
   type RepresentativeVerificationView,
+  displayPersonName,
 } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { AuditLogService } from "../audit-log/audit-log.service";
@@ -20,8 +22,9 @@ import { toTaxIdCheckView } from "../tax-id-check/tax-id-check.service";
 import { IdentityProviderError, type IdentityDecision, type IdentityProvider } from "./identity-provider";
 import { identityProviderFromEnv, identityVerificationNeeded } from "./identity-provider-env";
 import { matchDocumentToFiscal, type ExpectedPerson } from "./identity-match";
+import { buildDocumentCheck, documentFingerprint } from "./document-check";
 import { verificationValidUntil } from "./validity";
-import { parseRepresentativeLinkToken, representativeLinkToken, representativeLinkValid } from "./representative-link-token";
+import { parseRepresentativeLinkToken, representativeLinkToken, representativeLinkTokenUntil, representativeLinkValid } from "./representative-link-token";
 import { cardCanBeGiven, hasLaunched, launchDate } from "../subscriptions/subscription-rules";
 import { ScheduledJob } from "../common/scheduled-job";
 
@@ -136,6 +139,8 @@ const UNCLEAR_REASON =
 
 export const SANDBOX_BADGE_REASON = "Il badge era stato dato con una verifica di prova: rifai la verifica con documento e selfie.";
 export const EXPIRED_BADGE_REASON = "Il documento della tua verifica è scaduto: rifalla con un documento valido. Intanto puoi continuare a inviare preventivi.";
+/** Esito positivo fermato: lo legge il professionista mentre aspetta. */
+const DUPLICATE_DOCUMENT_REASON = `Questo documento risulta già su un altro account: lo controlla una persona del nostro team prima di darti il badge, ${MANUAL_REVIEW_TIME}.`;
 const DECLINED_REASON =
   "Il documento o il selfie non sono stati accettati. Usa un documento valido e non scaduto, con buona luce e senza riflessi, e riprova.";
 
@@ -279,7 +284,10 @@ export class IdentityVerificationService {
     if (!status.identity.available || (!status.identity.canStart && !status.identity.standby)) {
       throw new BadRequestException(status.identity.blockedReason ?? "La verifica non si può ancora fare.");
     }
-    const { token, expiresAt } = representativeLinkToken(profile.id, rep);
+    const createdAt = new Date();
+    const { token, expiresAt } = representativeLinkToken(profile.id, rep, createdAt);
+    // Si rimostra dopo un ricaricamento finché vale (docs/changelog/2026-12-15-verifica-legale-pagina-ferma.md).
+    await this.prisma.fiscalRepresentative.update({ where: { id: rep.id }, data: { linkCreatedAt: createdAt, linkExpiresAt: expiresAt } });
     await this.auditLogService.record({
       entityType: "IdentityVerification",
       entityId: profile.id,
@@ -288,7 +296,11 @@ export class IdentityVerificationService {
       changedByUserId: userId,
       reason: "Link per la verifica dell'identità creato per il legale rappresentante.",
     });
-    return { url: `${this.frontendUrl()}/verifica-legale/${token}`, expiresAt: expiresAt.toISOString(), name: `${rep.firstName} ${rep.lastName}`.trim() };
+    return { url: this.representativeLinkUrl(token), expiresAt: expiresAt.toISOString(), name: displayPersonName(`${rep.firstName} ${rep.lastName}`) };
+  }
+
+  private representativeLinkUrl(token: string): string {
+    return `${this.frontendUrl()}/verifica-legale/${token}`;
   }
 
   /** Cosa vede il legale rappresentante aprendo il link: chi è, per quale azienda e a che punto è la verifica. */
@@ -298,7 +310,7 @@ export class IdentityVerificationService {
     const rep = profile.fiscalProfile!.representative!;
     return {
       businessName: profile.fiscalProfile?.businessName || profile.businessName,
-      representativeName: `${rep.firstName} ${rep.lastName}`.trim(),
+      representativeName: displayPersonName(`${rep.firstName} ${rep.lastName}`),
       verified: status.verified,
       identity: {
         available: status.identity.available,
@@ -328,7 +340,7 @@ export class IdentityVerificationService {
   }
 
   private buildStatus(
-    profile: { isDemo: boolean; verified: boolean; identityExpiredAt: Date | null; fiscalProfile: FiscalWithChecks | null },
+    profile: { id: string; isDemo: boolean; verified: boolean; identityExpiredAt: Date | null; fiscalProfile: FiscalWithChecks | null },
     latest: IdentityVerification | null,
   ): MyVerificationStatus {
     const representative = profile.fiscalProfile?.entityType === "BUSINESS" ? profile.fiscalProfile.representative : null;
@@ -361,7 +373,15 @@ export class IdentityVerificationService {
                 : null;
     return {
       isBusiness: fiscal?.entityType === "BUSINESS",
-      representativeName: representative ? `${representative.firstName} ${representative.lastName}`.trim() || null : null,
+      representativeName: representative ? displayPersonName(`${representative.firstName} ${representative.lastName}`) || null : null,
+      representativeLink:
+        representative?.linkCreatedAt && representative.linkExpiresAt && representative.linkExpiresAt.getTime() > Date.now() && !profile.verified
+          ? {
+              url: this.representativeLinkUrl(representativeLinkTokenUntil(profile.id, representative, representative.linkExpiresAt)),
+              createdAt: representative.linkCreatedAt.toISOString(),
+              expiresAt: representative.linkExpiresAt.toISOString(),
+            }
+          : null,
       fiscalDataComplete,
       fiscalMissing,
       taxIdState,
@@ -753,6 +773,96 @@ export class IdentityVerificationService {
     return true;
   }
 
+  /**
+   * Confronto per il controllo a mano in /admin/verifiche: dati letti dal
+   * documento accanto a quelli scritti, avvisi e suggerimento. Si chiede al
+   * fornitore ogni volta e non si salva nulla (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+   */
+  async documentCheck(professionalProfileId: string): Promise<IdentityDocumentCheck> {
+    const row = await this.prisma.identityVerification.findFirst({ where: { professionalProfileId }, orderBy: { createdAt: "desc" } });
+    if (!row || row.providerSessionId.startsWith("standby-")) throw new NotFoundException("Nessuna verifica del documento per questo professionista.");
+    if (!this.provider || row.providerDeletedAt) throw new BadRequestException("Le foto e i dati di questa verifica non sono più disponibili.");
+    const profile = await this.prisma.professionalProfile.findUnique({ where: { id: professionalProfileId }, select: { fiscalProfile: { include: FISCAL_INCLUDE } } });
+    let decision: IdentityDecision;
+    try {
+      decision = await this.provider.getDecision(row.providerSessionId);
+    } catch (error) {
+      if (error instanceof IdentityProviderError) throw new ServiceUnavailableException("Il servizio di verifica non risponde: riprova tra poco.");
+      throw error;
+    }
+    const hash = this.provider.sandbox ? null : (documentFingerprint(decision.person?.documentNumber) ?? row.documentNumberHash);
+    if (hash && hash !== row.documentNumberHash) await this.prisma.identityVerification.update({ where: { id: row.id }, data: { documentNumberHash: hash } });
+    const sameDocumentAccounts = hash ? await countOtherAccountsWithDocument(this.prisma, hash, professionalProfileId) : 0;
+    return buildDocumentCheck({ decision, expected: expectedPerson(profile?.fiscalProfile ?? null), sameDocumentAccounts, sandbox: this.provider.sandbox });
+  }
+
+  /**
+   * "Approva" o "Rifiuta" in /admin/verifiche per un documento da controllare
+   * a mano: controllo chiesto dal professionista o esito fermato per lo stesso
+   * documento su un altro account. La decisione vale subito sul sito e si
+   * scrive anche nel fornitore, con il motivo
+   * (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+   */
+  async adminDecide(adminUserId: string, professionalProfileId: string, input: { decision: "APPROVE" } | { decision: "DECLINE"; reason: string }): Promise<{ status: "APPROVED" | "DECLINED" }> {
+    const row = await this.prisma.identityVerification.findFirst({ where: { professionalProfileId }, orderBy: { createdAt: "desc" } });
+    if (!row || row.status !== "NEEDS_REVIEW" || row.reviewedByUserId) throw new BadRequestException("Non c'è un documento da decidere per questo professionista: aggiorna la pagina.");
+    const owner = await this.prisma.professionalProfile.findUnique({ where: { id: professionalProfileId }, select: { id: true, userId: true, verified: true, deletedAt: true } });
+    if (!owner || owner.deletedAt) throw new NotFoundException("Professionista non trovato.");
+    const approve = input.decision === "APPROVE";
+    const reason = approve ? null : `Chi ha controllato il documento ha scritto: «${input.reason.trim()}»`;
+    // Nel fornitore: il controllo a mano è fermo "In Review" e senza questa
+    // chiamata resterebbe aperto nella sua console. Se non risponde, la
+    // decisione non parte e l'admin riprova (meglio che due esiti diversi).
+    const comment = approve ? "Approvato in Admin dopo il controllo a mano." : input.reason.trim();
+    const mustSync = row.manualReview;
+    if (this.provider && !row.providerDeletedAt) {
+      try {
+        await this.provider.updateStatus(row.providerSessionId, approve ? "Approved" : "Declined", comment);
+      } catch (error) {
+        if (!(error instanceof IdentityProviderError)) throw error;
+        this.logger.warn(`Decisione in Admin sulla verifica ${row.id} non scritta nel fornitore: ${error.message}`);
+        if (mustSync) throw new ServiceUnavailableException("Il servizio di verifica non risponde: riprova tra poco.");
+      }
+    }
+    // Scadenza del documento per il badge: già salvata se l'esito era stato fermato, altrimenti si legge ora.
+    let documentExpiresAt = row.documentExpiresAt;
+    if (approve && !documentExpiresAt && this.provider && !row.providerDeletedAt) {
+      documentExpiresAt = await this.provider
+        .getDecision(row.providerSessionId)
+        .then((d) => documentExpiry(d.documentExpiresAt))
+        .catch(() => null);
+    }
+    const status = approve ? "APPROVED" : "DECLINED";
+    const done = await this.prisma.identityVerification.updateMany({
+      where: { id: row.id, status: "NEEDS_REVIEW", reviewedByUserId: null },
+      data: {
+        status,
+        reason,
+        reviewNote: reason,
+        reviewedByUserId: adminUserId,
+        decidedAt: new Date(),
+        ...(approve ? { documentExpiresAt, expiryRemindedAt: null } : {}),
+      },
+    });
+    // Due admin insieme: vale la prima decisione.
+    if (done.count === 0) throw new BadRequestException("Un altro admin ha appena deciso questo documento: aggiorna la pagina.");
+    await this.auditLogService.record({
+      entityType: "IdentityVerification",
+      entityId: row.id,
+      fieldName: "status",
+      oldValue: row.status,
+      newValue: status,
+      changedByUserId: adminUserId,
+      reason: approve ? `Approvato in Admin dopo il controllo a mano${row.duplicateHeldAt ? " (stesso documento su un altro account)" : ""}` : reason,
+    });
+    if (approve) {
+      if (!owner.verified) await this.professionalVerificationService.markVerifiedByProvider(owner.id, row.provider, adminUserId);
+    } else {
+      await this.notificationsService.notify(owner.userId, "IDENTITY_VERIFICATION_DECLINED", { reason });
+    }
+    return { status };
+  }
+
   /** Webhook del fornitore: firma verificata, poi l'esito si rilegge dalla sua API (mai fidarsi del solo contenuto). */
   async handleWebhook(rawBody: Buffer, headers: Record<string, string | string[] | undefined>): Promise<{ received: true }> {
     if (!this.provider) return { received: true };
@@ -782,6 +892,10 @@ export class IdentityVerificationService {
       select: { id: true, userId: true, verified: true, businessName: true, fiscalProfile: { include: FISCAL_INCLUDE } },
     });
     if (!owner) return row;
+    // Deciso in Admin: l'esito è quello, il fornitore ci arriva dopo con la stessa decisione.
+    if (row.reviewedByUserId) {
+      return decision.providerStatus !== row.providerStatus ? this.prisma.identityVerification.update({ where: { id: row.id }, data: { providerStatus: decision.providerStatus } }) : row;
+    }
 
     let next: { status: IdentityVerification["status"]; reason: string | null };
     switch (decision.outcome) {
@@ -813,11 +927,34 @@ export class IdentityVerificationService {
           break;
         }
         const match = matchDocumentToFiscal(decision.person, expectedPerson(owner.fiscalProfile));
+        // Controllo a mano senza dati letti dal documento (flusso senza il passo
+        // di lettura): ha deciso una persona del team guardando il documento, e
+        // non c'è nulla da confrontare. Se i dati ci sono, il confronto resta e
+        // ferma anche un "Approva" dato per sbaglio
+        // (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+        if (row.manualReview && !decision.person) {
+          this.logger.warn(`Verifica ${row.id} approvata a mano senza dati letti dal documento: confronto con i dati fiscali fatto dalla persona.`);
+          next = { status: "APPROVED", reason: null };
+          break;
+        }
         next = match.matched ? { status: "APPROVED", reason: null } : { status: "DECLINED", reason: match.reason };
         break;
       }
     }
-    if (next.status === row.status && decision.providerStatus === row.providerStatus) return row;
+    // Impronta del numero del documento (mai il numero): serve a trovare lo stesso documento su più account.
+    const documentNumberHash = this.provider?.sandbox ? null : documentFingerprint(decision.person?.documentNumber);
+    const newHash = documentNumberHash && documentNumberHash !== row.documentNumberHash ? documentNumberHash : null;
+    // Stesso documento già su un altro account: niente badge da solo, decide una
+    // persona in Admin (decisione di Luca del 15/12/2026, unica eccezione a
+    // "niente admin sui casi dubbi"; docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+    let duplicateHeld = false;
+    if (next.status === "APPROVED" && documentNumberHash && (await countOtherAccountsWithDocument(this.prisma, documentNumberHash, row.professionalProfileId)) > 0) {
+      next = { status: "NEEDS_REVIEW", reason: DUPLICATE_DOCUMENT_REASON };
+      duplicateHeld = true;
+    }
+    if (next.status === row.status && decision.providerStatus === row.providerStatus) {
+      return newHash ? this.prisma.identityVerification.update({ where: { id: row.id }, data: { documentNumberHash: newHash } }) : row;
+    }
     // Perché non è andata: i codici degli avvisi del fornitore (mai i dati della persona), per capirlo dai log.
     const why = decision.warnings.length > 0 ? ` (avvisi: ${decision.warnings.join(", ")})` : "";
     if (next.status === "DECLINED" && next.status !== row.status) {
@@ -831,8 +968,10 @@ export class IdentityVerificationService {
         reason: next.reason,
         providerStatus: decision.providerStatus,
         decidedAt: decided ? new Date() : row.decidedAt,
-        // Dal documento si conserva solo la scadenza (§338).
-        ...(next.status === "APPROVED" ? { documentExpiresAt: documentExpiry(decision.documentExpiresAt), expiryRemindedAt: null } : {}),
+        ...(newHash ? { documentNumberHash: newHash } : {}),
+        ...(duplicateHeld && !row.duplicateHeldAt ? { duplicateHeldAt: new Date() } : {}),
+        // Dal documento si conserva solo la scadenza (§338), anche se l'esito aspetta una persona.
+        ...(next.status === "APPROVED" || duplicateHeld ? { documentExpiresAt: documentExpiry(decision.documentExpiresAt), expiryRemindedAt: null } : {}),
       },
     });
     if (next.status !== row.status) {
@@ -849,11 +988,13 @@ export class IdentityVerificationService {
       } else if (next.status === "DECLINED") {
         await this.notificationsService.notify(owner.userId, "IDENTITY_VERIFICATION_DECLINED", { reason: next.reason });
       } else if (next.status === "NEEDS_REVIEW") {
-        // Controllo a mano da fare nella console di Didit: lo sanno tutti gli admin.
+        // Controllo a mano da fare in Admin, Verifica profili: lo sanno tutti gli admin.
         const admins = await this.prisma.user.findMany({ where: { role: "ADMIN", deletedAt: null }, select: { id: true } });
         for (const admin of admins) {
-          await this.notificationsService.notify(admin.id, "ADMIN_IDENTITY_MANUAL_REVIEW", { businessName: owner.businessName, consoleUrl: this.provider?.consoleUrl(row.providerSessionId) ?? null });
+          await this.notificationsService.notify(admin.id, "ADMIN_IDENTITY_MANUAL_REVIEW", { businessName: owner.businessName, duplicate: duplicateHeld });
         }
+        // Il professionista sa perché il badge non arriva ancora.
+        if (duplicateHeld) await this.notificationsService.notify(owner.userId, "IDENTITY_VERIFICATION_HELD", {});
       }
     }
     return updated;
@@ -874,4 +1015,14 @@ export function expectedPerson(fiscal: FiscalWithChecks | null): ExpectedPerson 
     dateOfBirth: fiscal.dateOfBirth ? fiscal.dateOfBirth.toISOString().slice(0, 10) : null,
     codiceFiscale: fiscal.fiscalCodiceFiscale?.trim().toUpperCase() || null,
   };
+}
+
+/** Altri account (anche chiusi) con una verifica dello stesso documento. */
+export async function countOtherAccountsWithDocument(prisma: Pick<PrismaClient, "identityVerification">, hash: string, professionalProfileId: string): Promise<number> {
+  const others = await prisma.identityVerification.findMany({
+    where: { documentNumberHash: hash, professionalProfileId: { not: professionalProfileId } },
+    distinct: ["professionalProfileId"],
+    select: { professionalProfileId: true },
+  });
+  return others.length;
 }

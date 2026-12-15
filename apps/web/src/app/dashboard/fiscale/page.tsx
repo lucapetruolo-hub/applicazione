@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button, Field, Icon, Surface, Text, XStack, YStack, brand, Badge, radiusDoc, type IconName } from "@professionisti/ui";
@@ -25,6 +25,7 @@ import { apiClient } from "@/lib/apiClient";
 import { LoadErrorNotice } from "@/components/LoadErrorNotice";
 import { ProfileMissingNotice, isProfileMissingError } from "@/components/ProfileMissingNotice";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { loadFormSchemas, usePreloadFormSchemas } from "@/lib/formSchemasLazy";
 import { useStepFocus } from "@/lib/useStepFocus";
 import { JourneyProgress, journeyCurrent, setupJourney, useJourneySubscription } from "@/components/verification/SetupJourney";
@@ -318,6 +319,11 @@ function DashboardFiscaleContent() {
       .then(setVerification)
       .catch(() => setVerification(null));
   }, [token, verificationKey]);
+  // "In verifica" → esito del controllo di codice fiscale e partita IVA senza
+  // ricaricare; si rilegge solo lo stato, mai il modulo che si sta compilando
+  // (docs/changelog/2026-12-15-pagine-che-si-aggiornano.md).
+  const refreshVerification = useCallback(() => setVerificationKey((key) => key + 1), []);
+  useLiveRefresh(refreshVerification, Boolean(token));
 
   useEffect(() => {
     if (!token) return;

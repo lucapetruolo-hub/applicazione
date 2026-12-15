@@ -7,6 +7,7 @@ import { CONTENT_REPORT_TARGET_LABEL, moderationActionOwnerText, moderationGroun
 import { Button, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { PageLoading } from "@/components/PageLoading";
 import { WaitBarSignal } from "@/components/WaitBar";
 
@@ -35,6 +36,8 @@ export default function SegnalazioniPage() {
     reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+  // La decisione arriva mentre la pagina è aperta (docs/changelog/2026-12-15-pagine-che-si-aggiornano.md).
+  useLiveRefresh(reload, Boolean(token));
 
   if (isLoading) return <PageLoading />;
 

@@ -6879,6 +6879,13 @@ body:has([aria-modal="true"]) .toast-stack {
   font-size: 16px !important;
   line-height: normal !important;
 }
+/* Dentro un bordo con angoli da 10 px il campo bianco deve curvare con lui
+   (10 - 1 px di bordo): con 6 px copriva gli angoli tondi del bordo e la città
+   sembrava avere gli angoli dritti (segnalazione di Luca del 15/12,
+   docs/changelog/2026-12-15-citta-angoli-tondi.md). */
+.guided-city-round input {
+  border-radius: 9px !important;
+}
 @media (max-width: 599px) {
   .guided-steps button {
     flex-direction: column;
@@ -12865,6 +12872,16 @@ textarea[id^="contatti-"][aria-invalid="true"] {
 .handoff-status-ok svg {
   color: #1e6b6e;
 }
+/* Video dal telefono che si sta scaricando (docs/changelog/2026-12-15-video-dal-telefono.md). */
+.handoff-thumb-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.handoff-status-error {
+  color: #b42318;
+  font-weight: 600;
+}
 .handoff-done {
   display: flex;
   flex-direction: column;
@@ -12966,11 +12983,28 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   background: #f3efe9;
 }
 .scatta-grid-item img,
-.handoff-thumb img {
+.scatta-grid-item video,
+.handoff-thumb img,
+.handoff-thumb video {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+/* Video dal telefono (docs/changelog/2026-12-15-video-dal-telefono.md): un triangolo in basso a sinistra. */
+.handoff-thumb-play {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: rgba(15, 59, 59, 0.78);
+  color: #fff;
+  pointer-events: none;
 }
 .handoff-thumb-remove {
   position: absolute;
@@ -13255,4 +13289,16 @@ textarea[id^="contatti-"][aria-invalid="true"] {
 }
 .profile-continue-notice svg {
   flex-shrink: 0;
+}
+/* "facoltativo" sotto il nome della tappa nella barra del percorso
+   (docs/changelog/2026-12-15-profilo-rifiniture.md). */
+.journey-bar-label {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.journey-bar-optional {
+  font-size: 13px;
+  font-weight: 600;
+  color: #5e5a54;
 }

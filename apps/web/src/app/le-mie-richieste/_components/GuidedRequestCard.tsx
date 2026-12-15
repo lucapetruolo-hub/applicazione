@@ -712,7 +712,7 @@ export function GuidedRequestCard({
           ) : null}
           {/* Bianca con il bordo degli altri campi: grigia sembrava già scelta
               (docs/changelog/2026-11-19-campi-obbligatori-profilo.md). */}
-          <YStack className="guided-city guided-city-inline" borderWidth={1} borderColor={brand.bordoCampo} borderRadius={10} backgroundColor="#ffffff">
+          <YStack className="guided-city guided-city-inline guided-city-round" borderWidth={1} borderColor={brand.bordoCampo} borderRadius={10} backgroundColor="#ffffff">
             <Autocomplete items={comuni?.allItalianCityNames() ?? NO_CITIES} getKey={(item) => item} getLabel={(item) => item} onSelect={changeCity} value={city} onChangeText={changeCity} aria-label="Città" placeholder="Città" minChars={3} />
           </YStack>
           {request.serviceMode === "ONLINE" ? (

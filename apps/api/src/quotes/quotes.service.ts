@@ -52,6 +52,7 @@ import {
 import { ACTIVE_QUOTE_STATUSES } from "../request-board/board-rules";
 import { PRISMA } from "../prisma/prisma.module";
 import { formatSlotForTimeline } from "../common/format-date.util";
+import { slotCapacity } from "../common/availability.util";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ProfessionalMetricsService } from "../professional-metrics/professional-metrics.service";
 import { TimelineService } from "../timeline/timeline.service";
@@ -920,7 +921,7 @@ export class QuotesService {
     // che la fascia non offre, stessa cautela già applicata in
     // resolveFreeExactSlot.
     if (matchingSlot) {
-      const modeCapacity = requestServiceMode === "ONLINE" ? matchingSlot.onlineMaxBookings : matchingSlot.homeMaxBookings;
+      const modeCapacity = slotCapacity(matchingSlot, requestServiceMode === "ONLINE" ? "ONLINE" : "HOME");
       if (modeCapacity === null) {
         throw new ConflictException(
           requestServiceMode === "ONLINE"
@@ -929,7 +930,7 @@ export class QuotesService {
         );
       }
     }
-    return requestServiceMode === "ONLINE" ? (matchingSlot?.onlineMaxBookings ?? 1) : (matchingSlot?.homeMaxBookings ?? 1);
+    return (matchingSlot && slotCapacity(matchingSlot, requestServiceMode === "ONLINE" ? "ONLINE" : "HOME")) ?? 1;
   }
 
   /**
@@ -1586,7 +1587,7 @@ export class QuotesService {
     // della data e ora") — null (richieste precedenti a questa
     // funzionalità) ricade sulla capienza a domicilio, comportamento
     // storico.
-    const maxBookings = serviceMode === "ONLINE" ? slot.onlineMaxBookings : slot.homeMaxBookings;
+    const maxBookings = slotCapacity(slot, serviceMode === "ONLINE" ? "ONLINE" : "HOME");
     if (maxBookings === null) {
       throw new BadRequestException(
         serviceMode === "ONLINE"

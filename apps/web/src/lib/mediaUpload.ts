@@ -99,7 +99,7 @@ export async function checkMediaFile(file: Blob): Promise<void> {
 }
 
 /** Invio di un modulo con la percentuale (fetch non la sa dire). Stato 0 = rete. */
-function postWithProgress(url: string, form: FormData, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<unknown> {
+export function postWithProgress(url: string, form: FormData, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", url);

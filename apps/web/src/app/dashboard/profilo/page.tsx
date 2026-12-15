@@ -334,6 +334,10 @@ export default function DashboardProfiloPage() {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   // Copertina del profilo pubblico: si salva subito, come la foto (docs/changelog/2026-11-13-copertina-profilo.md).
   const [cover, setCover] = useState<CoverValue>({ coverImageUrl: null, coverPreset: null });
+  // Primo profilo: la foto di copertina scelta prima di salvare, caricata
+  // subito dopo il primo salvataggio (docs/changelog/2026-12-15-copertina-subito.md).
+  const pendingCoverFileRef = useRef<Blob | null>(null);
+  const [coverError, setCoverError] = useState<string | null>(null);
   // Foto reali di lavori svolti (fino a MAX_PORTFOLIO_PHOTOS), mostrate in
   // una galleria sul profilo pubblico — richiesta esplicita dell'utente:
   // "un'idea dei lavori svolti". Distinte da imageUrl (la foto profilo
@@ -490,12 +494,19 @@ export default function DashboardProfiloPage() {
   }, [focusBusinessName, mode, isLoadingProfile]);
   useEffect(() => {
     if (!focusSectionRef.current || mode !== "edit" || isLoadingProfile) return;
-    const section = document.getElementById(focusSectionRef.current);
+    const target = focusSectionRef.current;
+    const section = document.getElementById(target === "profilo-campo-presentazione" ? "profilo-presentazione" : target);
     if (!section) return;
     focusSectionRef.current = null;
-    section.scrollIntoView({ block: "start" });
+    // Sotto l'indice dei riquadri che resta in alto, come "Vai al campo":
+    // con scrollIntoView la presentazione finiva sotto l'indice e in vista
+    // c'era già "Esperienza e affidabilità" (prova di Luca del 15/12,
+    // docs/changelog/2026-12-15-citta-angoli-tondi.md).
+    const index = document.querySelector<HTMLElement>("[data-barra-ferma]");
+    const indexBottom = index ? (Number.parseFloat(getComputedStyle(index).top) || 0) + index.offsetHeight : 0;
+    window.scrollTo({ top: Math.max(0, window.scrollY + section.getBoundingClientRect().top - indexBottom - 16), behavior: "instant" });
     // La presentazione è un campo: ci si mette subito il cursore.
-    if (section.matches("textarea")) section.focus({ preventScroll: true });
+    if (target === "profilo-campo-presentazione") document.getElementById(target)?.focus({ preventScroll: true });
   }, [mode, isLoadingProfile]);
   const [preview, setPreview] = useState<MyProfilePreview | null>(null);
   // Cosa manca per comparire nelle ricerche e inviare preventivi (richiesta
@@ -510,16 +521,22 @@ export default function DashboardProfiloPage() {
   const [onlineSlotsPrompt, setOnlineSlotsPrompt] = useState(false);
   const [removingOnlineSlots, setRemovingOnlineSlots] = useState(false);
 
-  const loadPreview = useCallback(() => {
+  // Restituisce la promessa: dopo il primo salvataggio il popup si apre solo
+  // con l'anteprima già arrivata, altrimenti la riga sui dati fiscali compariva
+  // un secondo dopo e spostava il pulsante sotto il dito
+  // (docs/changelog/2026-12-15-profilo-rifiniture.md).
+  const loadPreview = useCallback(async () => {
     if (!token) return;
-    apiClient
-      .getMyProfilePreview(token)
-      .then(setPreview)
-      .catch(() => setPreview(null));
-    apiClient
-      .myVerificationStatus(token)
-      .then(setVerification)
-      .catch(() => setVerification(null));
+    await Promise.all([
+      apiClient
+        .getMyProfilePreview(token)
+        .then(setPreview)
+        .catch(() => setPreview(null)),
+      apiClient
+        .myVerificationStatus(token)
+        .then(setVerification)
+        .catch(() => setVerification(null)),
+    ]);
   }, [token]);
 
   /** Riempie il modulo con i dati salvati (al caricamento e quando si annullano le modifiche). */
@@ -858,6 +875,7 @@ export default function DashboardProfiloPage() {
       // profilo" riportava qui invece che al passo che manca, i dati fiscali
       // (docs/changelog/2026-11-19-completa-profilo-passo-giusto.md).
       if (user?.professionalProfileId === null) await refreshUser().catch(() => undefined);
+      if (isFirstProfileSave) await savePendingCover();
       setSaved(true);
       setSavedRemoteAvailable(remoteAvailable);
       setNeedsConfirmation(false);
@@ -868,6 +886,27 @@ export default function DashboardProfiloPage() {
       return false;
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  /**
+   * Copertina scelta prima del primo salvataggio: ora che il profilo c'è si
+   * salva come una scelta normale. Se il controllo rifiuta la foto il profilo
+   * resta salvato e sotto la copertina compare il motivo.
+   */
+  async function savePendingCover() {
+    if (!token) return;
+    const file = pendingCoverFileRef.current;
+    const preset = cover.coverPreset;
+    if (!file && !preset) return;
+    try {
+      const saved = file ? await apiClient.uploadMyCover(token, file) : await apiClient.setMyCoverPreset(token, preset);
+      pendingCoverFileRef.current = null;
+      setCover(saved);
+    } catch (err) {
+      pendingCoverFileRef.current = null;
+      setCover({ coverImageUrl: null, coverPreset: null });
+      setCoverError(`Copertina non salvata: ${err instanceof Error ? err.message : "riprova."}`);
     }
   }
 
@@ -917,10 +956,9 @@ export default function DashboardProfiloPage() {
     // il ciclo di vita dell'account, appena dopo essersi iscritti.
     if (isFirstProfileSave) {
       // Il piano con la carta prima degli orari: senza carta, dal lancio il profilo resta in pausa.
-      const sub = token ? await apiClient.getMySubscription(token).catch(() => null) : null;
+      const [sub] = await Promise.all([token ? apiClient.getMySubscription(token).catch(() => null) : null, loadPreview()]);
       if (sub && sub.cardNeeded && sub.checkoutAvailable && sub.trialEndsAt) setShowPlanPrompt(true);
       else setShowAgendaPrompt(true);
-      loadPreview();
     } else if (backToFiscalRef.current) {
       router.push("/dashboard/fiscale");
     } else {
@@ -948,11 +986,23 @@ export default function DashboardProfiloPage() {
 
   /** Chiude i popup del primo salvataggio e lascia il profilo aperto dov'era. */
   function stayOnProfile() {
-    setShowAgendaPrompt(false);
-    setShowPlanPrompt(false);
-    // Il profilo ora c'è: il prossimo salvataggio è una modifica come le altre.
-    setIsFirstProfileSave(false);
-    setShowContinueNotice(true);
+    // Il primo campo in vista resta dove era: con il profilo salvato la riga
+    // "Salva il profilo, poi potrai aggiungere un'immagine di copertina"
+    // diventa il riquadro della copertina, ~250 px più alto, e spingeva giù
+    // nome e città (prova di Luca, docs/changelog/2026-12-15-profilo-rifiniture.md).
+    const anchor = [...document.querySelectorAll<HTMLElement>(".profile-section input, .profile-section textarea")].find((field) => {
+      const rect = field.getBoundingClientRect();
+      return rect.height > 0 && rect.top >= 0;
+    });
+    const before = anchor?.getBoundingClientRect().top;
+    flushSync(() => {
+      setShowAgendaPrompt(false);
+      setShowPlanPrompt(false);
+      // Il profilo ora c'è: il prossimo salvataggio è una modifica come le altre.
+      setIsFirstProfileSave(false);
+      setShowContinueNotice(true);
+    });
+    if (anchor && before !== undefined) window.scrollBy({ top: anchor.getBoundingClientRect().top - before, behavior: "instant" });
   }
 
   function showSavedPreview() {
@@ -1347,7 +1397,11 @@ export default function DashboardProfiloPage() {
             <FieldLabel>Immagine di copertina</FieldLabel>
             <CoverPicker
               token={token as string}
-              canEdit={!isFirstProfileSave}
+              deferred={isFirstProfileSave}
+              onDeferredFile={(file) => {
+                pendingCoverFileRef.current = file;
+              }}
+              externalError={coverError}
               categorySlugs={categorySlugs}
               owner={{
                 name: businessName.trim(),
@@ -1357,7 +1411,9 @@ export default function DashboardProfiloPage() {
               value={cover}
               onChange={(next) => {
                 setCover(next);
-                loadPreview();
+                setCoverError(null);
+                // Prima del primo salvataggio non c'è un'anteprima da ricaricare.
+                if (!isFirstProfileSave) loadPreview();
               }}
             />
           </YStack>
@@ -1401,7 +1457,7 @@ export default function DashboardProfiloPage() {
                 sembrava già scelto o non modificabile
                 (docs/changelog/2026-11-19-campi-obbligatori-profilo.md). */}
             <YStack
-              className="guided-city guided-city-inline"
+              className="guided-city guided-city-inline guided-city-round"
               borderWidth={1}
               borderColor={invalid("citta") ? brand.urgenza : brand.bordoCampo}
               borderRadius={10}
@@ -1594,7 +1650,7 @@ export default function DashboardProfiloPage() {
             </YStack>
           ) : null}
 
-          <YStack gap="2">
+          <YStack gap="2" id="profilo-presentazione">
             <FieldLabel>Presentazione</FieldLabel>
             <YStack gap="2" padding="3" backgroundColor={brand.gesso} borderRadius="4">
               {/* Chiusi di serie (docs/CHANGELOG.md §349): sei righe sempre

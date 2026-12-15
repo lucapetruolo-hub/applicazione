@@ -31,6 +31,7 @@ import { ChurnReasonPicker } from "@/components/ChurnReasonPicker";
 import { Button, ButtonArrow, Surface, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { LoadErrorNotice } from "@/components/LoadErrorNotice";
 import { ProfileMissingNotice, isProfileMissingError } from "@/components/ProfileMissingNotice";
 import { SubscriptionPauseBanner, upgradeQuoteOf } from "@/components/SubscriptionPauseBanner";
@@ -415,6 +416,8 @@ function AbbonamentoContent() {
   useEffect(() => {
     if (user?.isProfessional) load();
   }, [user, load]);
+  // Pagamento confermato da Stripe, pausa, mesi gratis: la pagina si rilegge da sola (docs/changelog/2026-12-15-pagine-che-si-aggiornano.md).
+  useLiveRefresh(load, Boolean(token && user?.isProfessional));
 
   // Carta salvata e ultime fatture dell'abbonamento (docs/changelog/2026-11-03-conferme-pagamento-e-abbonamento.md):
   // se non arrivano la pagina resta com'era, con "Cambia la carta" e il link a Fatture e documenti.

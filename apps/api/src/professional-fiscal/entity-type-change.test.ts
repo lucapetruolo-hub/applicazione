@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ProfessionalFiscalService } from "./professional-fiscal.service";
+import { ProfessionalFiscalService, samePerson } from "./professional-fiscal.service";
 
 /** Il tipo lo cambia il professionista, ma non con Stripe già collegato (docs/changelog/2026-11-05-registrazione-colonna-unica.md). */
 function build(existing: { entityType: string; stripeConnectAccountId: string | null }) {
@@ -55,5 +55,13 @@ describe("ProfessionalFiscalService.upsertMine — passaggio a Privato", () => {
     await service.upsertMine("user-1", { entityType: "PRIVATE_INDIVIDUAL", vatNumber: "12345678903" } as never).catch(() => undefined);
     const data = prisma.professionalFiscalProfile.update.mock.calls[0]?.[0].data;
     expect(data).toMatchObject({ entityType: "PRIVATE_INDIVIDUAL", vatNumber: null, businessRegistrationNumber: null, chargesVat: null });
+  });
+});
+
+describe("link del legale rappresentante quando cambia (docs/changelog/2026-12-15-verifica-legale-pagina-ferma.md)", () => {
+  it("resta solo per la stessa persona, maiuscole e spazi a parte", () => {
+    expect(samePerson({ firstName: "marco", lastName: "rossi" }, { firstName: " Marco", lastName: "ROSSI" })).toBe(true);
+    expect(samePerson({ firstName: "Marco", lastName: "Rossi" }, { firstName: "Anna", lastName: "Rossi" })).toBe(false);
+    expect(samePerson(null, { firstName: "Marco", lastName: "Rossi" })).toBe(false);
   });
 });

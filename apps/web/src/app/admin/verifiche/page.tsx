@@ -1,18 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   PROFESSIONAL_ENTITY_TYPES,
   PROFESSIONAL_ENTITY_TYPE_LABEL,
   TAX_ID_KIND_LABEL,
+  IDENTITY_DECLINE_REASONS,
   type ProfessionalEntityTypeValue,
+  type IdentityDocumentCheck,
   type ProfessionalVerificationFilter,
   type ProfessionalVerificationRow,
 } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { AdminCard, AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
 
@@ -22,7 +25,7 @@ const IDENTITY_LABEL: Record<NonNullable<Row["identity"]>["status"], { text: str
   STARTED: { text: "Documento e selfie: iniziata", tone: "neutral" },
   PROCESSING: { text: "Documento e selfie: in attesa di esito", tone: "neutral" },
   APPROVED: { text: "Documento e selfie: approvata", tone: "ok" },
-  NEEDS_REVIEW: { text: "Controllo a mano: da fare", tone: "warn" },
+  NEEDS_REVIEW: { text: "Documento da decidere a mano", tone: "warn" },
   DECLINED: { text: "Documento e selfie: rifiutata", tone: "danger" },
   EXPIRED: { text: "Documento e selfie: scaduta", tone: "neutral" },
 };
@@ -40,6 +43,283 @@ const TAX_TEXT: Record<Row["taxIdChecks"][number]["status"], string> = {
   INVALID: "non valido",
   PENDING: "in controllo",
 };
+
+const CHECK_TONE: Record<IdentityDocumentCheck["suggestion"]["tone"], { bg: string; fg: string }> = {
+  // Stessi colori di AdminPill.
+  ok: { bg: "#E6F4EA", fg: "#1E7B34" },
+  warn: { bg: "#FFF3CD", fg: "#7A5F00" },
+  danger: { bg: "#FDE7E9", fg: "#B02A37" },
+};
+
+const DAY = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
+
+/**
+ * Dati scritti accanto a quelli letti dal documento, avvisi e un suggerimento
+ * (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md). Si leggono
+ * dal servizio di verifica quando si apre la scheda e non si salvano. Il volto
+ * lo guarda la persona, nelle foto: nessuna foto passa da un'IA.
+ */
+function DocumentCheckView({ check, loading, error, onRetry }: { check: IdentityDocumentCheck | null; loading: boolean; error: string | null; onRetry: () => void }) {
+  if (loading) return <div style={{ color: brand.grafite70, fontSize: 14 }}>Leggo i dati del documento…</div>;
+  if (error || !check) {
+    return (
+      <div role="alert" style={{ fontSize: 14, color: "#B02A37" }}>
+        {error ?? "Dati del documento non disponibili."}{" "}
+        <button type="button" onClick={onRetry} style={{ background: "none", border: "none", padding: 0, color: brand.cianografiaScuro, fontWeight: 700, fontSize: 14, textDecoration: "underline", cursor: "pointer", minHeight: 24 }}>
+          Riprova
+        </button>
+      </div>
+    );
+  }
+  const tone = CHECK_TONE[check.suggestion.tone];
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%" }}>
+      <div role="status" style={{ background: tone.bg, color: tone.fg, borderRadius: 10, padding: "8px 12px", fontSize: 14, fontWeight: 600 }}>
+        {check.suggestion.text}
+      </div>
+      {check.sandbox ? <div style={{ color: brand.grafite70, fontSize: 13 }}>Verifica di prova: i dati del documento sono finti.</div> : null}
+      {/* Ruoli ARIA su div: righe semplici che vanno a capo bene anche da telefono. */}
+      <div role="table" aria-label="Scritto dal professionista e letto dal documento" style={{ fontSize: 14, width: "100%" }}>
+        <div role="row" style={{ display: "grid", gridTemplateColumns: "minmax(90px, 1.1fr) 1fr 1.3fr", gap: 8, color: brand.grafite70, fontWeight: 600, padding: "4px 0" }}>
+          <span role="columnheader">Dato</span>
+          <span role="columnheader">Scritto da lui</span>
+          <span role="columnheader">Sul documento</span>
+        </div>
+        {check.fields.map((field) => (
+          <div key={field.label} role="row" style={{ display: "grid", gridTemplateColumns: "minmax(90px, 1.1fr) 1fr 1.3fr", gap: 8, padding: "6px 0", borderTop: "1px solid #E5E0D8", overflowWrap: "anywhere" }}>
+            <span role="rowheader" style={{ fontWeight: 600 }}>{field.label}</span>
+            <span role="cell">{field.written ?? "—"}</span>
+            <span role="cell" style={{ color: field.same === false ? "#B02A37" : field.same === true ? "#1E7B34" : undefined, fontWeight: field.same === false ? 700 : 400 }}>
+              {field.document ?? "non letto"}
+              {field.same === true ? " ✓ uguale" : field.same === false ? " ✗ diverso" : ""}
+            </span>
+          </div>
+        ))}
+      </div>
+      {check.warnings.length > 0 ? (
+        <div style={{ fontSize: 14 }}>
+          <div style={{ fontWeight: 600 }}>Avvisi del controllo automatico</div>
+          <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+            {check.warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <li style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+      <span aria-hidden="true" style={{ flex: "0 0 28px", height: 28, borderRadius: 14, background: brand.cianografiaScuro, color: "#fff", fontWeight: 700, fontSize: 14, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        {n}
+      </span>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6, minWidth: 0, flex: 1, maxWidth: 720 }}>
+        <div style={{ fontWeight: 700, fontSize: 15, color: brand.grafite }}>{title}</div>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Un documento da decidere, in tre passi: confronta i dati, guarda le foto,
+ * Approva o Rifiuta (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+ * La decisione vale subito sul sito e arriva anche al servizio di verifica.
+ */
+function ManualReviewCard({ row, onDecided }: { row: Row; onDecided: (message: string) => void }) {
+  const { token } = useAuth();
+  const identity = row.identity!;
+  const [check, setCheck] = useState<IdentityDocumentCheck | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<"idle" | "approve" | "decline">("idle");
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // I dati del documento si leggono da soli all'apertura della scheda.
+  const fetchCheck = useCallback(() => {
+    if (!token) return;
+    adminApiClient
+      .adminIdentityDocumentCheck(token, row.professionalProfileId)
+      .then((value) => {
+        setCheck(value);
+        setError(null);
+      })
+      .catch((err) => setError(errorMessage(err)))
+      .finally(() => setLoading(false));
+  }, [token, row.professionalProfileId]);
+  useEffect(fetchCheck, [fetchCheck]);
+  const retry = () => {
+    setLoading(true);
+    setError(null);
+    fetchCheck();
+  };
+  const [openedAt] = useState(() => Date.now());
+
+  const duplicate = identity.duplicateHeld || identity.sameDocumentAccounts > 0;
+  const allGood = !!check && check.suggestion.tone === "ok" && !duplicate;
+  const decideBy = identity.decideBy ? new Date(identity.decideBy) : null;
+  const late = decideBy ? decideBy.getTime() < openedAt : false;
+
+  async function decide(decision: "APPROVE" | "DECLINE") {
+    if (!token) return;
+    if (decision === "DECLINE" && reason.trim().length < 10) {
+      setSaveError("Scrivi il motivo: lo legge il professionista.");
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await adminApiClient.adminDecideIdentity(token, row.professionalProfileId, decision === "APPROVE" ? { decision } : { decision, reason: reason.trim() });
+      onDecided(
+        decision === "APPROVE"
+          ? `${row.businessName} ora è verificato: gli abbiamo scritto.`
+          : `Documento di ${row.businessName} rifiutato: gli abbiamo scritto il motivo, può rifare la verifica.`,
+      );
+    } catch (err) {
+      setSaveError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const titleId = `manuale-${row.professionalProfileId}`;
+  return (
+    <section aria-labelledby={titleId}>
+      <AdminCard highlight={duplicate || late}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
+          <div style={{ minWidth: 0 }}>
+            <h3 id={titleId} style={{ margin: 0, fontSize: 17, color: brand.grafite }}>
+              <Link href={`/professionista/${row.professionalProfileId}`} target="_blank">
+                {row.businessName}
+              </Link>
+            </h3>
+            <div style={{ color: brand.grafite70, fontSize: 14 }}>
+              {[row.ownerName, row.email].filter(Boolean).join(" · ")}
+            </div>
+          </div>
+          {decideBy ? (
+            <AdminPill tone={late ? "danger" : "warn"}>
+              {late ? `In ritardo: era entro ${DAY.format(decideBy)}` : `Da decidere entro ${DAY.format(decideBy)}`}
+            </AdminPill>
+          ) : null}
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4 }}>
+          {identity.duplicateHeld ? (
+            <AdminPill tone="danger">Verifica riuscita, ma il documento è già su un altro account</AdminPill>
+          ) : (
+            <AdminPill tone="neutral">Ha scelto il controllo a mano, senza selfie</AdminPill>
+          )}
+          {!identity.duplicateHeld && identity.sameDocumentAccounts > 0 ? (
+            <div>
+              <AdminPill tone="danger">
+                Stesso documento di {identity.sameDocumentAccounts === 1 ? "un altro account" : `altri ${identity.sameDocumentAccounts} account`}
+              </AdminPill>
+            </div>
+          ) : null}
+          {identity.sameDocumentProfiles.length > 0 ? (
+            <div style={{ fontSize: 14 }}>
+              <span style={{ color: brand.grafite70 }}>{identity.sameDocumentProfiles.length === 1 ? "L'altro account: " : "Gli altri account: "}</span>
+              {identity.sameDocumentProfiles.map((other, index) => (
+                <span key={other.professionalProfileId}>
+                  {index > 0 ? ", " : null}
+                  <Link href={`/admin/utenti/${other.userId}`} target="_blank" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
+                    {other.businessName}
+                  </Link>
+                  {other.closed ? " (chiuso)" : null}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
+        <ol style={{ listStyle: "none", margin: "8px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+          <Step n={1} title="Confronta i dati">
+            <DocumentCheckView check={check} loading={loading} error={error} onRetry={retry} />
+          </Step>
+          <Step n={2} title="Guarda le foto">
+            <div style={{ fontSize: 14, color: brand.grafite70 }}>
+              {identity.manualReview
+                ? "Il documento deve essere vero e leggibile. Nella foto con il documento in mano, la persona deve essere la stessa del documento."
+                : "Il documento deve essere vero e leggibile. Se è di un'altra persona, rifiuta."}
+            </div>
+            {identity.consoleUrl ? (
+              <a href={identity.consoleUrl} target="_blank" rel="noopener noreferrer" style={{ color: brand.cianografiaScuro, fontWeight: 700, fontSize: 14, minHeight: 24, display: "inline-block" }}>
+                Apri le foto del documento ↗
+              </a>
+            ) : (
+              <div style={{ fontSize: 14, color: brand.grafite70 }}>Le foto non sono più disponibili.</div>
+            )}
+          </Step>
+          <Step n={3} title="Decidi">
+            {mode === "idle" ? (
+              <XStack gap="2" flexWrap="wrap">
+                <Button size="3" variant="primary" disabled={saving || loading} onPress={() => setMode("approve")}>
+                  {saving ? "…" : "Approva"}
+                </Button>
+                <Button size="3" variant="secondary" disabled={saving} onPress={() => setMode("decline")}>
+                  Rifiuta
+                </Button>
+              </XStack>
+            ) : null}
+            {mode === "approve" ? (
+              <YStack gap="2" width="100%">
+                <Text fontSize={14} color={brand.grafite}>
+                  {duplicate
+                    ? "Lo stesso documento è già su un altro account. Approvi solo se sei sicuro che sia della stessa persona."
+                    : error || !check
+                      ? "Non hai visto il confronto dei dati. Approvi solo se hai controllato le foto."
+                      : allGood
+                        ? "Il professionista riceve subito il badge Verificato. Hai guardato le foto?"
+                        : "Il confronto ha trovato qualcosa da guardare. Approvi lo stesso?"}
+                </Text>
+                <XStack gap="2" flexWrap="wrap">
+                  <Button size="3" variant="primary" disabled={saving} onPress={() => void decide("APPROVE")}>
+                    {saving ? "…" : "Sì, approva"}
+                  </Button>
+                  <Button size="3" variant="secondary" disabled={saving} onPress={() => setMode("idle")}>
+                    Annulla
+                  </Button>
+                </XStack>
+              </YStack>
+            ) : null}
+            {mode === "decline" ? (
+              <YStack gap="2" width="100%">
+                <Text fontSize={14} color={brand.grafite70}>Scegli un motivo o scrivilo tu. Lo legge il professionista, che poi rifà la verifica.</Text>
+                <XStack gap="2" flexWrap="wrap" role="group" aria-label="Motivi pronti">
+                  {IDENTITY_DECLINE_REASONS.map((r) => (
+                    <Button key={r.label} size="2" variant={reason === r.text ? "primary" : "secondary"} aria-pressed={reason === r.text} onPress={() => setReason(r.text)}>
+                      {r.label}
+                    </Button>
+                  ))}
+                </XStack>
+                <textarea aria-label="Motivo del rifiuto" className="admin-input" rows={3} placeholder="Motivo per il professionista *" value={reason} onChange={(e) => setReason(e.target.value)} />
+                {reason.trim() ? (
+                  <div style={{ fontSize: 14, color: brand.grafite70 }}>
+                    Leggerà: «{reason.trim()}»
+                  </div>
+                ) : null}
+                <XStack gap="2" flexWrap="wrap">
+                  <Button size="3" backgroundColor={brand.urgenza} disabled={saving} onPress={() => void decide("DECLINE")}>
+                    {saving ? "…" : "Rifiuta e avvisa"}
+                  </Button>
+                  <Button size="3" variant="secondary" disabled={saving} onPress={() => setMode("idle")}>
+                    Annulla
+                  </Button>
+                </XStack>
+              </YStack>
+            ) : null}
+            {saveError ? <div role="alert" style={{ color: "#B02A37", fontSize: 14 }}>{saveError}</div> : null}
+          </Step>
+        </ol>
+      </AdminCard>
+    </section>
+  );
+}
 
 /** Esiti dei controlli automatici: documento e selfie (Didit), codice fiscale e partita IVA (VIES, Openapi). */
 function AutomaticChecks({ row, onRecheck, rechecking }: { row: Row; onRecheck?: () => void; rechecking?: boolean }) {
@@ -75,13 +355,12 @@ function AutomaticChecks({ row, onRecheck, rechecking }: { row: Row; onRecheck?:
         <div>
           <AdminPill tone={identity.tone}>{identity.text}</AdminPill>
           {row.identity.reason ? <div style={{ color: brand.grafite70, fontSize: 13 }}>{row.identity.reason}</div> : null}
-          {/* Controllo a mano: si decide nella console del fornitore, il sito si aggiorna da solo. */}
-          {row.identity.status === "NEEDS_REVIEW" && row.identity.consoleUrl ? (
-            <div style={{ fontSize: 13 }}>
-              <a href={row.identity.consoleUrl} target="_blank" rel="noopener noreferrer" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
-                Apri la console della verifica
-              </a>
-              <span style={{ color: brand.grafite70 }}> · in In Review, poi Approve o Decline con il motivo (lo legge il professionista)</span>
+          {row.identity.status === "NEEDS_REVIEW" ? <div style={{ color: brand.grafite70, fontSize: 13 }}>Si decide in alto, in Da decidere.</div> : null}
+          {row.identity.sameDocumentAccounts > 0 ? (
+            <div>
+              <AdminPill tone="danger">
+                Stesso documento di {row.identity.sameDocumentAccounts === 1 ? "un altro account" : `altri ${row.identity.sameDocumentAccounts} account`}
+              </AdminPill>
             </div>
           ) : null}
           {/* Badge nel tempo (§338): fino a quando vale e se è solo una prova. */}
@@ -102,11 +381,12 @@ function AutomaticChecks({ row, onRecheck, rechecking }: { row: Row; onRecheck?:
 }
 
 /**
- * Verifica dei professionisti (docs/CHANGELOG.md §200, §253, §255): tutto
- * automatico, documento e selfie con Didit, codice fiscale e P.IVA con VIES
- * e Openapi. L'admin non accetta né rifiuta nessuno (decisione dell'utente):
- * qui vede a che punto è ciascuno, può ricontrollare i dati fiscali e
- * togliere il badge. Nessun documento viene caricato o conservato sul sito.
+ * Verifica dei professionisti (docs/CHANGELOG.md §200, §253, §255): di norma
+ * tutto automatico, documento e selfie con Didit, codice fiscale e P.IVA con
+ * VIES e Openapi. Una persona decide solo i documenti da controllare a mano:
+ * controllo chiesto dal professionista o stesso documento su un altro
+ * account (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+ * Nessun documento viene caricato o conservato sul sito.
  */
 export default function AdminVerifichePage() {
   const { token } = useAuth();
@@ -135,11 +415,18 @@ export default function AdminVerifichePage() {
       .catch((err) => setListError(errorMessage(err)));
   }, [token, filter, query]);
 
+  // Casi nuovi senza ricaricare (docs/changelog/2026-12-15-pagine-che-si-aggiornano.md).
+  useLiveRefresh(load, Boolean(token));
+
   // La ricerca parte poco dopo l'ultima lettera, non a ogni tasto.
   useEffect(() => {
     const timer = setTimeout(load, 250);
     return () => clearTimeout(timer);
   }, [load]);
+
+  // Documenti da controllare a mano: schede in alto, fuori dalla tabella.
+  const toDecide = filter === "pending" ? (rows ?? []).filter((row) => row.identity?.status === "NEEDS_REVIEW") : [];
+  const others = (rows ?? []).filter((row) => !toDecide.includes(row));
 
   async function recheck(row: Row) {
     if (!token) return;
@@ -203,7 +490,7 @@ export default function AdminVerifichePage() {
     <YStack gap="4">
       <AdminPageHeader
         title="Verifica profili"
-        description="Il sito controlla da solo documento, selfie, codice fiscale e partita IVA. Se qualcosa non va, il professionista legge il motivo e rifà il controllo da solo. Qui vedi a che punto è ognuno, puoi ricontrollare i dati fiscali o togliere il badge a chi non lo merita più."
+        description="Il sito controlla da solo documento, selfie, codice fiscale e partita IVA. Tu decidi solo i documenti da controllare a mano: li trovi in alto, in Da decidere. Qui puoi anche ricontrollare i dati fiscali o togliere il badge."
       />
 
       <AdminTabs
@@ -270,11 +557,29 @@ export default function AdminVerifichePage() {
         onChange={(e) => setQuery(e.target.value)}
       />
 
+      {toDecide.length > 0 ? (
+        <section aria-labelledby="da-decidere" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <h2 id="da-decidere" style={{ margin: 0, fontSize: 19, color: brand.grafite }}>
+            Da decidere ({toDecide.length})
+          </h2>
+          {toDecide.map((row) => (
+            <ManualReviewCard
+              key={`${row.professionalProfileId}:${row.identity?.id}`}
+              row={row}
+              onDecided={(message) => {
+                setDone(message);
+                load();
+              }}
+            />
+          ))}
+        </section>
+      ) : null}
+
       {listError ? <Text color={brand.urgenza}>{listError}</Text> : null}
       {rows === null && !listError ? (
         <SkeletonTableRows rows={4} cols={5} />
-      ) : rows && rows.length === 0 ? (
-        <Text color={brand.grafite70}>{filter === "pending" ? "Tutti i professionisti sono verificati." : "Nessun profilo verificato."}</Text>
+      ) : rows && others.length === 0 ? (
+        <Text color={brand.grafite70}>{filter === "pending" ? (toDecide.length > 0 ? "Nessun altro profilo da verificare." : "Tutti i professionisti sono verificati.") : "Nessun profilo verificato."}</Text>
       ) : rows ? (
         <div className="admin-table-wrap">
           <table className="admin-table">
@@ -289,7 +594,7 @@ export default function AdminVerifichePage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
+              {others.map((row) => (
                 <tr key={row.professionalProfileId}>
                   <td>
                     <Link href={`/professionista/${row.professionalProfileId}`} target="_blank">

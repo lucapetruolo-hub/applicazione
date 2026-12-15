@@ -43,7 +43,7 @@ const SAME = {
   photoUrls: [] as string[],
 };
 
-function buildService({ quotes = 0, taken = 0, recentEdits = 0, slot = { homeMaxBookings: 1, onlineMaxBookings: null as number | null }, request = {} as Partial<typeof BASE> } = {}) {
+function buildService({ quotes = 0, taken = 0, recentEdits = 0, slot = { allowsHome: true, allowsOnline: false, homeMaxBookings: 1 as number | null, onlineMaxBookings: null as number | null }, request = {} as Partial<typeof BASE> } = {}) {
   const row = { ...BASE, ...request };
   const updateCalls: { data: Record<string, unknown> }[] = [];
   const tx = {
@@ -112,8 +112,17 @@ describe("GuidedRequestsService.update con data e orario", () => {
   });
 
   it("rifiuta un orario che il professionista non offre a domicilio", async () => {
-    const { service } = buildService({ slot: { homeMaxBookings: null as never, onlineMaxBookings: 1 } });
+    const { service } = buildService({ slot: { allowsHome: false, allowsOnline: true, homeMaxBookings: null, onlineMaxBookings: 1 } });
     await expect(service.update("client-1", "gr-1", { ...SAME, preferredDate: "2026-12-05", preferredTimeSlot: "15:00-16:00" })).rejects.toThrow("a domicilio");
+  });
+
+  // Fascia scelta dall'agenda e poi rifiutata all'invio (segnalazione di Luca del 15/12/2026,
+  // docs/changelog/2026-12-15-fascia-scelta-poi-rifiutata.md): casella "A domicilio"
+  // spuntata ma capienza non scritta. L'agenda la mostra libera (vale 1), il server deve accettarla.
+  it("accetta una fascia a domicilio senza capienza scritta, come la mostra l'agenda", async () => {
+    const { service, updateCalls } = buildService({ slot: { allowsHome: true, allowsOnline: false, homeMaxBookings: null, onlineMaxBookings: null } });
+    await service.update("client-1", "gr-1", { ...SAME, preferredDate: "2026-12-05", preferredTimeSlot: "15:00-16:00" });
+    expect(updateCalls[0]?.data).toMatchObject({ preferredTimeSlot: "15:00-16:00" });
   });
 
   it("\"Nessuna preferenza\" toglie data e orario", async () => {

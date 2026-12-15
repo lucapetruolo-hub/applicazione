@@ -292,6 +292,14 @@ produzione):
    nell'app di produzione (con crediti Didit) e l'id nuovo va su Render. Con
    Decline scrivere sempre il motivo nel commento: lo legge il professionista
    (docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md).
+   Il passo **ID Verification** (solo documento) serve davvero: senza, in
+   /admin/verifiche "Confronta i dati del documento" dice che i dati non sono
+   stati letti, e niente avvisi né impronta del numero
+   (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md). Prova: un
+   controllo a mano in Sandbox, poi "Confronta i dati del documento" deve
+   mostrare nome e cognome letti.
+   Conservazione nella console Didit: 1 anno (piano gratuito, scelta di Luca
+   del 15/12/2026); il codice cancella dopo 3 anni, vedi "Da fare dopo il lancio".
 6quater. **Bonifici manuali dei professionisti sull'account Stripe vero**
    (scelta dell'utente del 14/10/2026: soldi bloccati sul conto Stripe del
    professionista fino alla conferma del cliente, al massimo 90 giorni):
@@ -840,6 +848,14 @@ Città, pagine vuote fuori da Google.
       Mac con `gpg --decrypt`, leggendo la frase dal foglio di carta. Il giro
       prova già il ripristino a ogni copia, ma non può provare che la frase
       su carta sia quella giusta. Passi in `docs/ops/copia-esterna.md`.
+      **FATTA il 15/12/2026**: Luca ha aperto sul Mac la copia del 13/12
+      (GPG Suite, `file copia.dump`: "PostgreSQL custom database dump").
+      Decisione di Luca dello stesso giorno: la frase NON si scrive su carta,
+      la tiene a memoria ("non posso dimenticarla"). Vuol dire che oggi le
+      copie le può aprire solo lui: da riparlarne quando c'è la società, per
+      l'accesso di emergenza di una seconda persona. Si rifà solo se cambia
+      la frase o se Backblaze passa alla società
+      (docs/changelog/2026-12-15-copia-aperta-con-la-frase.md).
     - **Recesso dall'abbonamento nella sandbox di Stripe** (aggiunto il
       30/11/2026, docs/changelog/2026-11-26-recesso-abbonamento.md): con un
       account professionista "Lavoro occasionale" scegliere un livello con la
@@ -954,7 +970,17 @@ Cose decise con Luca da non fare prima del lancio, ma da non dimenticare:
   ufficiale del lancio (non prima: prima i numeri sono pochi) guardare in Admin
   "Mestieri richiesti" → "Mestieri che non abbiamo" e "Cercati ma non capiti",
   e dire a Luca se serve un mestiere nuovo (soglia dello studio: circa 3.000
-  clienti l'anno su ProntoPro, `analisi/mestieri-mancanti-italia.md`).
+  clienti l'anno su ProntoPro, `analisi/mestieri-mancanti-italia.md`). Nello
+  stesso controllo rivedere il limite di 3 mestieri per professionista per i
+  mestieri vicini (es. Falegname e parquet + Infissi), con i primi iscritti
+  veri (scelta di Luca del 15/12/2026).
+- **Didit Growth entro 11 mesi dal lancio** (15/12/2026, scelta di Luca,
+  docs/changelog/2026-12-15-documenti-tenuti-3-anni.md): documenti e selfie si
+  tengono 3 anni, ma il piano gratuito di Didit li tiene al massimo 1 anno.
+  Prima che le prime verifiche vere compiano un anno: passare a Growth (99 $
+  al mese o 1.128 $ l'anno, senza vincoli) e portare la conservazione a 3
+  anni nella console. Se si decide di non pagare: Privacy e
+  `PROVIDER_RETENTION_YEARS` a 1 anno.
 - **Controllo mensile dei pagamenti doppi** (11/12/2026, sì di Luca,
   docs/changelog/2026-12-11-acconto-una-pagina-sola.md): dal primo mese dopo
   il lancio, una volta al mese, `STRIPE_KEY=<chiave live in sola lettura>
