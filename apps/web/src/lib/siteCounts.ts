@@ -69,7 +69,7 @@ export function chooseCountingDisabled(disabled: boolean): void {
   setCountingDisabled(disabled);
 }
 
-function send(path: "step" | "failure" | "profile-view" | "price-tool" | "faq-feedback" | "board" | "todo", body: object): void {
+function send(path: "step" | "failure" | "profile-view" | "price-tool" | "faq-feedback" | "board" | "todo" | "missing-job", body: object): void {
   if (isCountingDisabled()) return;
   // `keepalive`: parte anche se la pagina cambia subito dopo (invio riuscito).
   void fetch(`${API_URL}/site/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true }).catch(
@@ -89,6 +89,12 @@ export function deviceKind(): DeviceKind {
  */
 export function countRequestStep(step: RequestStepKey, categorySlug?: string | null, origin: RequestOrigin = "GENERAL", source?: ProfileRequestSource): void {
   send("step", { step, origin, ...(categorySlug ? { categorySlug } : {}), ...(origin === "PROFILE" ? { source: source ?? "ALTRO", device: deviceKind() } : {}) });
+}
+
+/** "Non c'è il tuo lavoro? Scrivilo": solo la parola, contata come le ricerche senza risultato. */
+export function countMissingJob(term: string): void {
+  const clean = term.trim().slice(0, 40);
+  if (clean.length >= 3) send("missing-job", { term: clean });
 }
 
 /** Profilo pubblico aperto, solo il dispositivo (§402). */

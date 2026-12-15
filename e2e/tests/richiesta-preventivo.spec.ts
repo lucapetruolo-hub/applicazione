@@ -145,6 +145,26 @@ test("la descrizione sceglie la categoria suggerita: scheda con Cambia e pannell
   await expect(card.getByText("Pulizie", { exact: true })).toBeVisible();
 });
 
+test("Cerca il tuo lavoro sopra le pillole: trova dentro i mestieri, dice perché, tiene le scelte", async ({ page }) => {
+  // docs/changelog/2026-12-15-cerca-il-tuo-lavoro.md
+  await page.goto("/preventivo");
+  const pills = page.getByRole("group", { name: "Chi ti serve" });
+  await pills.getByRole("button", { name: "Tuttofare" }).click();
+  const search = page.getByRole("searchbox", { name: "Cerca il tuo lavoro" });
+  await search.fill("stagnaro");
+  await expect(page.getByRole("status").filter({ hasText: "1 mestiere trovato." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Idraulico, Si chiama anche stagnaro" })).toBeVisible();
+  // La scelta già fatta resta in vista.
+  await expect(page.getByRole("group", { name: "Già scelti" }).getByRole("button", { name: "Tuttofare", pressed: true })).toBeVisible();
+  await search.fill("porte blindate");
+  await expect(page.getByRole("button", { name: /^Infissi e serramenti, / })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(pills.getByRole("button", { name: "Babysitter" })).toBeVisible();
+  const results = await new AxeBuilder({ page }).include(".cat-search-wrap").analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+});
+
 test("pannello Cambia: la ricerca capisce le parole del problema, Esc chiude, nessun errore di accessibilità", async ({ page }) => {
   await page.goto("/preventivo");
   await page.getByLabel("Descrivi il lavoro").fill("Il rubinetto del bagno gocciola");

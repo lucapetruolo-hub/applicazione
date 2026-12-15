@@ -1,0 +1,80 @@
+parola;mestiere;mestiere2;note
+idraulico;idraulico;;nome
+idraulici;idraulico;;plurale
+idraulco;idraulico;;errore di battitura
+stagnino;idraulico;;nome regionale
+stagnaro;idraulico;;nome regionale (Roma)
+trombaio;idraulico;;nome regionale (Toscana)
+fontaniere;idraulico;;nome regionale
+termoidraulico;idraulico;climatizzazione;due mestieri insieme
+impiantista;idraulico;elettricista;nome generico
+spurgo scarichi;idraulico;;prestazione
+elettricista;elettricista;;nome
+eletricista;elettricista;;errore di battitura
+impianti elettrici;elettricista;;specializzazione
+domotica;elettricista;;specializzazione
+quadri elettrici;elettricista;;prestazione
+fotovoltaico;elettricista;;decisione: fotovoltaico all'elettricista
+wallbox;elettricista;;prestazione
+citofoni;elettricista;;prestazione
+pittore;imbianchino;;nome regionale
+imbianchino;imbianchino;;nome
+decoratore;imbianchino;;nome
+cartongessista;muratore;imbianchino;nome
+verniciatore;imbianchino;;nome
+pulizie;pulizie;;nome
+impresa di pulizie;pulizie;;nome
+colf;pulizie;;nome
+stiro;pulizie;;prestazione
+lavaggio divani;pulizie;;prestazione
+giardiniere;giardiniere;;nome
+manutentore del verde;giardiniere;;nome
+potatura;giardiniere;;prestazione
+irrigazione;giardiniere;idraulico;prestazione
+traslocatore;traslochi;;nome
+sgomberi;traslochi;;prestazione
+svuota cantine;traslochi;;prestazione
+facchino;traslochi;;nome
+fabbro;fabbro;;nome
+ferraiolo;fabbro;;nome regionale
+apertura porte;fabbro;;prestazione
+cancelli;fabbro;;prestazione
+serrature;fabbro;;prestazione
+condizionatori;climatizzazione;;prestazione
+caldaista;climatizzazione;;nome
+frigorista;climatizzazione;elettrodomestici;nome
+termotecnico;climatizzazione;;nome
+pompe di calore;climatizzazione;;prestazione
+manutenzione caldaie;climatizzazione;;prestazione
+muratore;muratore;;nome
+piastrellista;muratore;;nome
+edile;muratore;;nome generico
+ristrutturazioni;muratore;;specializzazione
+conciatetti;muratore;;nome regionale
+impermeabilizzazioni;muratore;;prestazione
+falegname;falegname;;nome
+mobiliere;falegname;;nome regionale
+mobili su misura;falegname;;specializzazione
+montaggio mobili;tuttofare;falegname;prestazione
+tuttofare;tuttofare;;nome
+manutentore;tuttofare;;nome generico
+piccole riparazioni;tuttofare;;prestazione
+dog sitter;dogsitter;;nome
+toelettatura;dogsitter;;prestazione (vicina)
+babysitter;babysitter;;nome
+tata;babysitter;;nome
+riparazione lavatrici;elettrodomestici;;prestazione
+tecnico elettrodomestici;elettrodomestici;;nome
+frigoriferi;elettrodomestici;;prestazione
+tende da sole;tende-da-sole;;nome
+tendista;tende-da-sole;;nome
+zanzariere;tende-da-sole;;specializzazione
+serramentista;infissi;;nome
+infissista;infissi;;nome
+posatore di infissi;infissi;;nome (ATECO)
+porte blindate;infissi;fabbro;prestazione
+tapparelle;infissi;tuttofare;prestazione
+finestre in pvc;infissi;;prestazione
+vetraio;infissi;;nome vicino
+parquettista;falegname;;dopo la PR Falegname e parquet
+antennista;antennista;;dopo la PR Antennista (oggi nessun risultato giusto)

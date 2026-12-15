@@ -200,6 +200,11 @@ const VARIANT_KEYS_BY_NAME = Object.entries(SYNONYMS).reduce((byName, [key, cano
   return byName;
 }, new Map<string, string[]>());
 
+/** Varianti di un nome suggerito, già come chiave (`serviceNameKey`), per "Cerca il tuo lavoro" (`tradeSearch.ts`). */
+export function serviceVariantKeys(name: string): readonly string[] {
+  return VARIANT_KEYS_BY_NAME.get(name) ?? [];
+}
+
 /**
  * La voce `name` risponde a quello che si sta scrivendo (docs/changelog/2026-10-28-quanto-costa-sinonimi.md): senza badare
  * ad accenti, maiuscole e plurali ("perdite" trova "Riparazione perdita
@@ -221,7 +226,7 @@ export const ALL_SUGGESTED_SERVICES: readonly string[] = [...new Set(Object.valu
 );
 
 /** Lettere da cambiare per passare da una parola all'altra (distanza di Levenshtein). */
-function editDistance(a: string, b: string): number {
+export function editDistance(a: string, b: string): number {
   let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     const current = [i];
