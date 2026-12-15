@@ -138,3 +138,23 @@ test("il popup si apre già completo e i campi non si spostano chiudendolo", asy
   const after = await name.evaluate((field) => field.getBoundingClientRect().top);
   expect(Math.abs(after - before)).toBeLessThan(3);
 });
+
+test("la copertina si sceglie già prima di salvare e si salva con il profilo", async ({ page }) => {
+  // Prima c'era solo "Salva il profilo, poi potrai aggiungere un'immagine di
+  // copertina" (docs/changelog/2026-12-15-copertina-subito.md).
+  await newProfessional(page, "6");
+  await page.getByRole("button", { name: "Scegli tra quelle pronte" }).click();
+  const presets = page.getByRole("group", { name: "Copertine pronte" });
+  const first = presets.getByRole("button").first();
+  const label = (await first.textContent())?.trim();
+  await first.click();
+  await expect(page.getByText("Nessuna copertina: resta lo sfondo del sito")).toHaveCount(0);
+  await page.getByRole("button", { name: "Salva profilo" }).last().click();
+  await page.getByRole("dialog", { name: "Profilo salvato" }).getByRole("button", { name: "Continua il profilo" }).click();
+
+  // Salvata davvero: ricaricando la pagina la copertina scelta c'è ancora.
+  await page.reload();
+  await page.getByRole("button", { name: "Modifica profilo" }).click();
+  await page.getByRole("button", { name: "Scegli tra quelle pronte" }).click();
+  await expect(page.getByRole("group", { name: "Copertine pronte" }).getByRole("button", { name: label, pressed: true })).toBeVisible();
+});

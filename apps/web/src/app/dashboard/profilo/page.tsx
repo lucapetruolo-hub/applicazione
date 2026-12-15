@@ -334,6 +334,10 @@ export default function DashboardProfiloPage() {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   // Copertina del profilo pubblico: si salva subito, come la foto (docs/changelog/2026-11-13-copertina-profilo.md).
   const [cover, setCover] = useState<CoverValue>({ coverImageUrl: null, coverPreset: null });
+  // Primo profilo: la foto di copertina scelta prima di salvare, caricata
+  // subito dopo il primo salvataggio (docs/changelog/2026-12-15-copertina-subito.md).
+  const pendingCoverFileRef = useRef<Blob | null>(null);
+  const [coverError, setCoverError] = useState<string | null>(null);
   // Foto reali di lavori svolti (fino a MAX_PORTFOLIO_PHOTOS), mostrate in
   // una galleria sul profilo pubblico — richiesta esplicita dell'utente:
   // "un'idea dei lavori svolti". Distinte da imageUrl (la foto profilo
@@ -864,6 +868,7 @@ export default function DashboardProfiloPage() {
       // profilo" riportava qui invece che al passo che manca, i dati fiscali
       // (docs/changelog/2026-11-19-completa-profilo-passo-giusto.md).
       if (user?.professionalProfileId === null) await refreshUser().catch(() => undefined);
+      if (isFirstProfileSave) await savePendingCover();
       setSaved(true);
       setSavedRemoteAvailable(remoteAvailable);
       setNeedsConfirmation(false);
@@ -874,6 +879,27 @@ export default function DashboardProfiloPage() {
       return false;
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  /**
+   * Copertina scelta prima del primo salvataggio: ora che il profilo c'è si
+   * salva come una scelta normale. Se il controllo rifiuta la foto il profilo
+   * resta salvato e sotto la copertina compare il motivo.
+   */
+  async function savePendingCover() {
+    if (!token) return;
+    const file = pendingCoverFileRef.current;
+    const preset = cover.coverPreset;
+    if (!file && !preset) return;
+    try {
+      const saved = file ? await apiClient.uploadMyCover(token, file) : await apiClient.setMyCoverPreset(token, preset);
+      pendingCoverFileRef.current = null;
+      setCover(saved);
+    } catch (err) {
+      pendingCoverFileRef.current = null;
+      setCover({ coverImageUrl: null, coverPreset: null });
+      setCoverError(`Copertina non salvata: ${err instanceof Error ? err.message : "riprova."}`);
     }
   }
 
@@ -1364,7 +1390,11 @@ export default function DashboardProfiloPage() {
             <FieldLabel>Immagine di copertina</FieldLabel>
             <CoverPicker
               token={token as string}
-              canEdit={!isFirstProfileSave}
+              deferred={isFirstProfileSave}
+              onDeferredFile={(file) => {
+                pendingCoverFileRef.current = file;
+              }}
+              externalError={coverError}
               categorySlugs={categorySlugs}
               owner={{
                 name: businessName.trim(),
@@ -1374,7 +1404,9 @@ export default function DashboardProfiloPage() {
               value={cover}
               onChange={(next) => {
                 setCover(next);
-                loadPreview();
+                setCoverError(null);
+                // Prima del primo salvataggio non c'è un'anteprima da ricaricare.
+                if (!isFirstProfileSave) loadPreview();
               }}
             />
           </YStack>
