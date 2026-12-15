@@ -17,6 +17,10 @@ export type FiscalCompletenessInput = {
   dateOfBirth: Date | string | null;
   businessName: string | null;
   vatNumber: string | null;
+  /** Numero REA: obbligatorio per un'azienda italiana (art. 2250 c.c.), non per P.IVA e privati. */
+  businessRegistrationNumber: string | null;
+  taxResidenceCountry?: string | null;
+  registeredCountry?: string | null;
   registeredStreet: string | null;
   registeredCity: string | null;
   registeredPostalCode: string | null;
@@ -31,6 +35,10 @@ export function fiscalDataMissing(p: FiscalCompletenessInput | null): string[] {
   if (p.entityType === "BUSINESS") {
     if (!filled(p.businessName)) missing.push("Ragione sociale");
     if (!filled(p.vatNumber)) missing.push("Partita IVA");
+    // Solo per le aziende italiane: un'azienda estera non ha il REA
+    // (docs/changelog/2026-12-15-rea-solo-aziende-italiane.md).
+    const abroad = [p.taxResidenceCountry, p.registeredCountry].some((c) => !!c && c.trim().toUpperCase() !== "IT");
+    if (!abroad && !filled(p.businessRegistrationNumber)) missing.push("Numero REA");
   } else {
     if (!filled(p.fiscalFirstName)) missing.push("Nome");
     if (!filled(p.fiscalLastName)) missing.push("Cognome");

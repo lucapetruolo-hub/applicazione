@@ -658,7 +658,7 @@ function DashboardFiscaleContent() {
   } else if (entityType === "BUSINESS") {
     if (!filled("businessName")) step1Missing.push("Ragione sociale");
     if (!filled("vatNumber") || (vatWrong && !vatJudged)) step1Missing.push("Partita IVA");
-    if (!filled("businessRegistrationNumber")) step1Missing.push("Numero REA");
+    if (!abroad && !filled("businessRegistrationNumber")) step1Missing.push("Numero REA");
     if (!repFields.firstName.trim() || !repFields.lastName.trim()) step1Missing.push("Legale rappresentante");
   } else {
     step1Missing.push("Tipo");
@@ -940,13 +940,13 @@ function DashboardFiscaleContent() {
                     <Field label="Ragione sociale" aria-label="Ragione sociale" value={fields.businessName ?? ""} onChangeText={(v) => setField("businessName", v)} />
                     {vatField}
                     <Field
-                      label="Numero REA"
-                      aria-label="Numero REA"
+                      label={abroad ? "Numero nel registro delle imprese (se ce l'hai)" : "Numero REA"}
+                      aria-label={abroad ? "Numero nel registro delle imprese" : "Numero REA"}
                       value={fields.businessRegistrationNumber ?? ""}
                       onChangeText={(v) => setField("businessRegistrationNumber", v.toUpperCase())}
                       autoCapitalize="characters"
-                      placeholder="es. LT-123456"
-                      hint={liveError("businessRegistrationNumber") ? undefined : "Sigla della provincia e numero. Lo trovi nella visura camerale."}
+                      placeholder={abroad ? undefined : "es. LT-123456"}
+                      hint={liveError("businessRegistrationNumber") || abroad ? undefined : "Lo trovi nella visura camerale, es. LT-123456."}
                       error={liveError("businessRegistrationNumber")}
                     />
                     <YStack gap="1" marginTop="2">
