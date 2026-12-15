@@ -64,6 +64,19 @@ export class HealthController {
   }
 
   /**
+   * Quale versione dell'API è in linea
+   * (docs/changelog/2026-12-15-versione-in-linea.md): il commit che Render ha
+   * rilasciato (`RENDER_GIT_COMMIT`, messo da Render a ogni rilascio) e da
+   * quando gira. Dopo un'unione si confronta con il commit di `main` per
+   * sapere se la correzione è già in linea. Il repository è pubblico: il
+   * commit non rivela nulla di nuovo.
+   */
+  @Get("version")
+  version() {
+    return versionInfo(process.env.RENDER_GIT_COMMIT);
+  }
+
+  /**
    * Funzioni attive su questo ambiente, lette dal sito per non promettere ciò
    * che non funziona (docs/CHANGELOG.md §170): senza chiave Stripe il
    * pagamento online dei lavori non viene offerto.
@@ -72,4 +85,12 @@ export class HealthController {
   features() {
     return { onlinePayments: onlinePaymentsEnabled(), jobStages: jobStagesEnabled() };
   }
+}
+
+/** Avvio di questo processo: un rilascio nuovo riparte da qui. */
+const STARTED_AT = new Date().toISOString();
+
+export function versionInfo(commit: string | undefined): { commit: string | null; startedAt: string } {
+  const clean = commit?.trim();
+  return { commit: clean && /^[0-9a-f]{7,40}$/i.test(clean) ? clean.slice(0, 7).toLowerCase() : null, startedAt: STARTED_AT };
 }
