@@ -13232,3 +13232,27 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   outline-offset: 2px;
   border-radius: 10px;
 }
+/* "Più tardi" dopo il primo salvataggio: si resta sul profilo e una scritta
+   verde in fondo allo schermo dice che è salvato
+   (docs/changelog/2026-12-15-profilo-resta-sulla-pagina.md). */
+.profile-continue-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 40;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 12px 18px;
+  border-radius: 20px;
+  background: #dff0f0;
+  color: #186163;
+  font-weight: 700;
+  font-size: 16px;
+  box-shadow: 0 8px 24px rgba(27, 26, 24, 0.12);
+}
+.profile-continue-notice svg {
+  flex-shrink: 0;
+}

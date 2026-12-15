@@ -17,6 +17,7 @@ export function SaveBar({
   onSave,
   onCancel,
   saveLabel = "Salva",
+  dirtyLabel = "Modifiche non salvate",
   error,
   onErrorPress,
   children,
@@ -26,6 +27,12 @@ export function SaveBar({
   onSave: () => void;
   onCancel?: () => void;
   saveLabel?: string;
+  /**
+   * Scritta accanto al pulsante con modifiche da salvare. Mentre si crea il
+   * profilo invita a salvare anche a metà invece di suonare come un allarme
+   * (docs/changelog/2026-12-15-profilo-resta-sulla-pagina.md).
+   */
+  dirtyLabel?: string;
   /** Riga sopra i pulsanti (es. la dichiarazione del profilo), solo nella posizione normale. */
   children?: ReactNode;
   /**
@@ -55,7 +62,7 @@ export function SaveBar({
       <XStack gap="3" alignItems="center" flexWrap="wrap" justifyContent={dirty ? "space-between" : "flex-start"}>
         {dirty ? (
           <Text fontSize={16} fontWeight="700" color={brand.grafite} role="status">
-            Modifiche non salvate
+            {dirtyLabel}
           </Text>
         ) : null}
         <XStack gap="3" alignItems="center" marginLeft={dirty ? "auto" : 0}>

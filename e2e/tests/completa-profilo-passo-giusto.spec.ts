@@ -60,13 +60,18 @@ test("dopo il primo salvataggio Oggi porta ai dati fiscali, non di nuovo al prof
   await city.press("Escape");
   await page.getByRole("button", { name: "Salva profilo" }).last().click();
 
-  // Senza Stripe nella prova niente piano: la domanda sugli orari, poi "Più tardi" torna su Oggi senza ricaricare.
+  // Senza Stripe nella prova niente piano: la domanda sugli orari. Con il
+  // profilo ancora a metà si resta sulla pagina
+  // (docs/changelog/2026-12-15-profilo-resta-sulla-pagina.md), poi si torna su
+  // Oggi dal menu, senza ricaricare.
   const saved = page.getByRole("dialog", { name: "Profilo salvato" });
   await expect(saved).toBeVisible();
   // Con la finestra aperta i popup delle notifiche di benvenuto aspettano:
-  // prima da telefono coprivano "Più tardi".
+  // prima da telefono coprivano i pulsanti.
   await expect(page.locator(".toast-stack")).toBeHidden();
-  await saved.getByRole("button", { name: "Più tardi" }).click();
+  await saved.getByRole("button", { name: "Continua il profilo" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/profilo/);
+  await page.getByRole("link", { name: "Oggi", exact: true }).first().click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await expect(page.getByRole("heading", { name: "Completa il profilo", exact: true })).toBeVisible();

@@ -421,6 +421,27 @@ export default function DashboardProfiloPage() {
   const [showAgendaPrompt, setShowAgendaPrompt] = useState(false);
   // Dopo il primo salvataggio, se la carta si può già dare: si sceglie il piano (docs/changelog/2026-10-29-piano-in-registrazione.md).
   const [showPlanPrompt, setShowPlanPrompt] = useState(false);
+  // "Più tardi" sui popup del primo salvataggio: si resta sul profilo, nel
+  // punto in cui si era, per finire di compilarlo. Prima "Più tardi" portava
+  // su Oggi a metà del lavoro (docs/changelog/2026-12-15-profilo-resta-sulla-pagina.md).
+  const [showContinueNotice, setShowContinueNotice] = useState(false);
+  // Esc sui popup del primo salvataggio vale "Più tardi", come il tocco fuori.
+  useEffect(() => {
+    if (!showAgendaPrompt && !showPlanPrompt) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") stayOnProfile();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showAgendaPrompt, showPlanPrompt]);
+
+  // La scritta verde sparisce alla prima modifica o dopo qualche secondo.
+  useEffect(() => {
+    if (!showContinueNotice) return;
+    const timer = window.setTimeout(() => setShowContinueNotice(false), 8000);
+    return () => window.clearTimeout(timer);
+  }, [showContinueNotice]);
+
   // Livello toccato su /per-professionisti, portato qui dall'iscrizione
   // (?livello=, docs/changelog/2026-11-02-registrazione-pro-grafica.md):
   // ricordato in cima e passato alla pagina Abbonamento dopo il primo salvataggio.
@@ -643,6 +664,13 @@ export default function DashboardProfiloPage() {
     if (!isLoadingProfile && savedSnapshot === null) setSavedSnapshot(formSnapshot);
   }, [isLoadingProfile, savedSnapshot, formSnapshot]);
   const isDirty = savedSnapshot !== null && formSnapshot !== savedSnapshot;
+  const listaItaliana = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`);
+  // Le parti che i clienti guardano di più, ancora vuote dopo il primo salvataggio.
+  const missingAfterFirstSave = [
+    ...(imageUrl ? [] : ["foto"]),
+    ...(bio.trim() ? [] : ["presentazione"]),
+    ...(services.some((service) => service.name.trim()) ? [] : ["prestazioni"]),
+  ];
   const { pendingHref, cancelLeave } = useUnsavedChangesGuard(isDirty);
   const [isSavingBeforeLeave, setIsSavingBeforeLeave] = useState(false);
 
@@ -906,6 +934,15 @@ export default function DashboardProfiloPage() {
     }
     setOnlineSlotsPrompt(false);
     showSavedPreview();
+  }
+
+  /** Chiude i popup del primo salvataggio e lascia il profilo aperto dov'era. */
+  function stayOnProfile() {
+    setShowAgendaPrompt(false);
+    setShowPlanPrompt(false);
+    // Il profilo ora c'è: il prossimo salvataggio è una modifica come le altre.
+    setIsFirstProfileSave(false);
+    setShowContinueNotice(true);
   }
 
   function showSavedPreview() {
@@ -2041,11 +2078,18 @@ export default function DashboardProfiloPage() {
 
         {/* Con modifiche non salvate "Salva profilo" resta in fondo allo
             schermo (SaveBar, docs/CHANGELOG.md §349): la pagina è lunga 2.600 px. */}
+        {showContinueNotice && !isDirty ? (
+          <div className="profile-continue-notice" role="status">
+            <Icon name="check" size={16} strokeWidth={2.5} color={brand.cianografiaScuro} />
+            Profilo salvato, puoi continuare a completarlo
+          </div>
+        ) : null}
         <SaveBar
           dirty={isDirty}
           saving={isSubmitting}
           onSave={handleSubmit}
           saveLabel="Salva profilo"
+          dirtyLabel={isFirstProfileSave ? "Puoi salvare anche a metà e continuare dopo" : undefined}
           error={shownError}
           onErrorPress={fieldError ? () => goToField(fieldError) : undefined}
         />
@@ -2156,6 +2200,7 @@ export default function DashboardProfiloPage() {
       {showPlanPrompt ? (
         <div
           role="presentation"
+          onClick={closeOnBackdrop(stayOnProfile)}
           style={{
             position: "fixed",
             inset: 0,
@@ -2183,6 +2228,9 @@ export default function DashboardProfiloPage() {
               <Button variant="primary" onPress={() => router.push(chosenTier ? `/dashboard/abbonamento?livello=${chosenTier}#livelli` : "/dashboard/abbonamento#livelli")}>
                 {chosenTier ? `Attiva ${subscriptionTierInfo(chosenTier).label}` : "Scegli il piano"}
               </Button>
+              <Button variant="ghost" onPress={stayOnProfile}>
+                Più tardi
+              </Button>
             </YStack>
           </div>
         </div>
@@ -2196,7 +2244,7 @@ export default function DashboardProfiloPage() {
         // disponibilità, portando poi ad /dashboard/agenda.
         <div
           role="presentation"
-          onClick={closeOnBackdrop(() => router.push("/dashboard"))}
+          onClick={closeOnBackdrop(stayOnProfile)}
           style={{
             position: "fixed",
             inset: 0,
@@ -2217,9 +2265,14 @@ export default function DashboardProfiloPage() {
                     Profilo salvato!
                   </Text>
                 </XStack>
+                {missingAfterFirstSave.length > 0 ? (
+                  <Text fontSize={16} fontWeight="700" color={brand.grafite}>
+                    Ti mancano ancora: {listaItaliana(missingAfterFirstSave)}. I clienti le guardano per scegliere.
+                  </Text>
+                ) : null}
                 <Text fontSize={16} color={brand.grafite70}>
                   Nella tua agenda ci sono già degli orari di partenza: dal lunedì al sabato, 8–13 e 14–20. I clienti li
-                  vedono sul tuo profilo. Vuoi controllarli adesso?
+                  vedono sul tuo profilo. {missingAfterFirstSave.length > 0 ? "Puoi controllarli anche dopo." : "Vuoi controllarli adesso?"}
                 </Text>
                 {preview?.visibility === "FISCAL_DATA_MISSING" ? (
                   <Text fontSize={16} color={brand.grafite70}>
@@ -2227,14 +2280,27 @@ export default function DashboardProfiloPage() {
                   </Text>
                 ) : null}
               </YStack>
-              <XStack gap="3" flexWrap="wrap">
-                <Button variant="primary" onPress={() => router.push("/dashboard/agenda?tab=orari")}>
-                  Controlla gli orari
-                </Button>
-                <Button variant="ghost" onPress={() => router.push("/dashboard")}>
-                  Più tardi
-                </Button>
-              </XStack>
+              {/* Con il profilo ancora a metà il pulsante principale riporta
+                  al modulo; gli orari restano a un tocco. */}
+              {missingAfterFirstSave.length > 0 ? (
+                <XStack gap="3" flexWrap="wrap">
+                  <Button variant="primary" onPress={stayOnProfile}>
+                    Continua il profilo
+                  </Button>
+                  <Button variant="ghost" onPress={() => router.push("/dashboard/agenda?tab=orari")}>
+                    Controlla gli orari
+                  </Button>
+                </XStack>
+              ) : (
+                <XStack gap="3" flexWrap="wrap">
+                  <Button variant="primary" onPress={() => router.push("/dashboard/agenda?tab=orari")}>
+                    Controlla gli orari
+                  </Button>
+                  <Button variant="ghost" onPress={stayOnProfile}>
+                    Più tardi
+                  </Button>
+                </XStack>
+              )}
             </YStack>
           </div>
         </div>
