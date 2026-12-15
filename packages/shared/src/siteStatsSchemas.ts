@@ -59,6 +59,15 @@ export type SiteProfileViewEvent = z.infer<typeof siteProfileViewEventSchema>;
 export const faqFeedbackEventSchema = z.object({ faqId: z.string().regex(/^[a-z0-9-]{1,60}$/), helpful: z.boolean() });
 export type FaqFeedbackEvent = z.infer<typeof faqFeedbackEventSchema>;
 
+/**
+ * "Non c'è il tuo lavoro? Scrivilo" sotto "Cerca il tuo lavoro"
+ * (docs/changelog/2026-12-15-cerca-il-tuo-lavoro.md): una parola corta, contata
+ * come le ricerche senza risultato (`recordUnknownJobSearch`), che si vede in
+ * Admin solo se ripetuta in più giorni.
+ */
+export const missingJobEventSchema = z.object({ term: z.string().trim().min(3).max(40) });
+export type MissingJobEvent = z.infer<typeof missingJobEventSchema>;
+
 export const siteNoteSchema = z.object({
   day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data non valida."),
   text: z.string().trim().min(2, "Scrivi la nota.").max(140, "Al massimo 140 caratteri."),

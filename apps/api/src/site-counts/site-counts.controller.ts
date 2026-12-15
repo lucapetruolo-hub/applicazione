@@ -5,6 +5,7 @@ import {
   clientToDoUseEventSchema,
   faqFeedbackEventSchema,
   isBotUserAgent,
+  missingJobEventSchema,
   priceToolStepEventSchema,
   siteFailureEventSchema,
   siteProfileViewEventSchema,
@@ -12,6 +13,7 @@ import {
   type BoardUseEvent,
   type ClientToDoUseEvent,
   type FaqFeedbackEvent,
+  type MissingJobEvent,
   type PriceToolStepEvent,
   type SiteFailureEvent,
   type SiteProfileViewEvent,
@@ -94,6 +96,19 @@ export class SiteCountsController {
   async faqFeedback(@Body(new ZodValidationPipe(faqFeedbackEventSchema)) body: FaqFeedbackEvent, @Headers("user-agent") userAgent?: string): Promise<void> {
     if (isBotUserAgent(userAgent)) return;
     await this.siteCounts.recordFaqFeedback(body.faqId, body.helpful).catch(() => undefined);
+  }
+
+  /**
+   * "Non c'è il tuo lavoro? Scrivilo" (docs/changelog/2026-12-15-cerca-il-tuo-lavoro.md):
+   * come una ricerca senza risultato, si salva solo l'impronta del giorno e la
+   * parola compare in Admin quando torna in più giorni diversi.
+   */
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post("missing-job")
+  @HttpCode(204)
+  async missingJob(@Body(new ZodValidationPipe(missingJobEventSchema)) body: MissingJobEvent, @Headers("user-agent") userAgent?: string): Promise<void> {
+    if (isBotUserAgent(userAgent)) return;
+    await this.siteCounts.recordUnknownJobSearch(body.term).catch(() => undefined);
   }
 
   /** Le tre domande frequenti sotto "Chi sei?" in Contatti, per chi cerca e per i professionisti. */

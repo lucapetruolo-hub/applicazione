@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { PROFESSIONAL_CATEGORIES, type ProfessionalCategorySlug } from "@professionisti/shared";
+import { PROFESSIONAL_CATEGORIES, tradeSearchReason, type ProfessionalCategorySlug } from "@professionisti/shared";
 import { Icon } from "@professionisti/ui";
 import { CATEGORY_ACCENT, CategoryIcon } from "@/components/icons/CategoryIcons";
 import { CategoryTiles } from "@/components/CategoryTiles";
 import { cachedPopularOrder } from "@/lib/categoryOrder";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { searchCategories } from "@/lib/categorySearch";
-import { useProblemMatch } from "@/lib/problemMatchLazy";
+import { useTradeSearch } from "@/lib/tradeSearchLazy";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 
 const CATALOG = PROFESSIONAL_CATEGORIES.map((category) => category.slug);
@@ -189,9 +189,16 @@ function CategoryPanel({
     const base = cachedPopularOrder(city?.trim() || undefined) ?? CATALOG;
     return [...new Set([...suggested, ...value, ...base])];
   });
-  // Il campo di ricerca del pannello è il primo che si tocca: il dizionario arriva subito.
-  const matchProblem = useProblemMatch(true);
-  const shown = searchCategories(query, order, matchProblem);
+  // Il campo di ricerca del pannello è il primo che si tocca: la ricerca
+  // ("Cerca il tuo lavoro", docs/changelog/2026-12-15-cerca-il-tuo-lavoro.md)
+  // arriva subito; finché non c'è si cerca solo nei nomi.
+  const trade = useTradeSearch(true);
+  const found = query.trim() && trade.search ? trade.search(query) : null;
+  const shown = found ? found.map((result) => result.slug) : searchCategories(query, order, null);
+  const reasonOf = (slug: ProfessionalCategorySlug) => {
+    const result = found?.find((item) => item.slug === slug);
+    return result ? tradeSearchReason(result) : null;
+  };
   const isFull = value.length >= max;
 
   // Da telefono il pannello si chiude anche trascinandolo in giù dalla
@@ -268,7 +275,7 @@ function CategoryPanel({
             shown.map((slug) => {
               const accent = CATEGORY_ACCENT[slug];
               const active = value.includes(slug);
-              const note = slug === autoSlug ? "Suggerita" : !active && suggested.includes(slug) ? "Può servire" : null;
+              const note = reasonOf(slug) ?? (slug === autoSlug ? "Suggerita" : !active && suggested.includes(slug) ? "Può servire" : null);
               return (
                 <button key={slug} type="button" className="cat-sheet-option" aria-pressed={active} disabled={!active && isFull} onClick={() => onToggle(slug)}>
                   <span className="cat-sheet-option-icon" style={{ background: accent.bg, color: accent.fg }} aria-hidden="true">

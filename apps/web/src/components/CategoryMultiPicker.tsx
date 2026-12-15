@@ -74,6 +74,7 @@ export function CategoryMultiPicker({
         showPrimary
         ariaLabel="Che lavori fai?"
         orderBy="professionals"
+        allowMissingJob
       />
 
       {combined ? (

@@ -101,6 +101,8 @@ export * from "./problemExamplesMatch";
 export * from "./popularJobs";
 export * from "./popularJobsSchemas";
 export * from "./serviceNames";
+export * from "./tradeSearch";
+export * from "./tradeSearchReason";
 export * from "./serviceCatalog";
 export * from "./problemMatchSchemas";
 export * from "./problemSafetyTexts";
