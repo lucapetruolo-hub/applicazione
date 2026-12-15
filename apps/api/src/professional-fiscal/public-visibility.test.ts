@@ -12,6 +12,7 @@ const complete = {
   dateOfBirth: new Date("1980-01-01"),
   businessName: null,
   vatNumber: null,
+  businessRegistrationNumber: null,
   registeredStreet: "Via Roma",
   registeredCity: "Latina",
   registeredPostalCode: "04100",
@@ -58,8 +59,18 @@ describe("visibilità pubblica con i dati fiscali (§241)", () => {
     expect(fiscalDataMissing(complete)).toEqual([]);
     expect(fiscalDataMissing({ ...complete, fiscalCodiceFiscale: null, foreignTin: "X123" })).toEqual([]);
     expect(fiscalDataMissing({ ...complete, entityType: "SOLE_PROPRIETOR" })).toEqual(["Partita IVA"]);
-    expect(fiscalDataMissing({ ...complete, entityType: "BUSINESS", businessName: "Rossi Srl", vatNumber: "01234567890" })).toEqual([]);
+    expect(fiscalDataMissing({ ...complete, entityType: "BUSINESS", businessName: "Rossi Srl", vatNumber: "01234567890", businessRegistrationNumber: "LT-123456" })).toEqual([]);
     expect(fiscalDataMissing({ ...complete, fiscalDeclarationAcceptedAt: null, registeredCity: " " })).toEqual(["Comune dell'indirizzo", "Dichiarazione di correttezza dei dati"]);
+  });
+
+  it("il numero REA serve solo all'azienda italiana (docs/changelog/2026-12-15-rea-solo-aziende-italiane.md)", () => {
+    const azienda = { ...complete, entityType: "BUSINESS", businessName: "Rossi Srl", vatNumber: "01234567890" };
+    expect(fiscalDataMissing(azienda)).toEqual(["Numero REA"]);
+    expect(fiscalDataMissing({ ...azienda, businessRegistrationNumber: "  " })).toEqual(["Numero REA"]);
+    expect(fiscalDataMissing({ ...azienda, taxResidenceCountry: "IT", registeredCountry: "IT" })).toEqual(["Numero REA"]);
+    expect(fiscalDataMissing({ ...azienda, taxResidenceCountry: "DE", registeredCountry: "DE" })).toEqual([]);
+    expect(fiscalDataMissing({ ...complete, entityType: "SOLE_PROPRIETOR", vatNumber: "01234567890" })).toEqual([]);
+    expect(fiscalDataMissing(complete)).toEqual([]);
   });
 
   it("privato o professionista per il cliente", () => {
