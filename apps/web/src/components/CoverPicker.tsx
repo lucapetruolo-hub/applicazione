@@ -66,15 +66,27 @@ function CustomerView({ src, owner, phone }: { src: string; owner: CoverOwner; p
  */
 export function CoverPicker({
   token,
-  canEdit,
+  deferred = false,
+  onDeferredFile,
+  externalError,
   categorySlugs,
   owner,
   value,
   onChange,
 }: {
   token: string;
-  /** Falso al primissimo profilo: la copertina si aggiunge dopo il primo salvataggio. */
-  canEdit: boolean;
+  /**
+   * Primo profilo, non ancora salvato: la scelta resta nel browser e la pagina
+   * la salva subito dopo il profilo, come la foto profilo. Prima qui c'era solo
+   * "Salva il profilo, poi potrai aggiungere un'immagine di copertina", che dopo
+   * il salvataggio diventava un riquadro alto ~250 px e spingeva giù i campi
+   * (docs/changelog/2026-12-15-copertina-subito.md).
+   */
+  deferred?: boolean;
+  /** Con `deferred`: la foto ritagliata da caricare dopo il salvataggio (null = nessuna). */
+  onDeferredFile?: (file: Blob | null) => void;
+  /** Errore arrivato dopo il salvataggio (per esempio foto rifiutata dal controllo dei contatti). */
+  externalError?: string | null;
   categorySlugs: readonly string[];
   owner: CoverOwner;
   value: CoverValue;
@@ -102,6 +114,13 @@ export function CoverPicker({
 
   async function handleCropConfirm(blob: Blob) {
     closeCrop();
+    if (deferred) {
+      setError(null);
+      onDeferredFile?.(blob);
+      onChange({ coverImageUrl: localPreviewUrl(blob), coverPreset: null });
+      setShowPresets(false);
+      return;
+    }
     setBusy("upload");
     setError(null);
     try {
@@ -115,6 +134,13 @@ export function CoverPicker({
   }
 
   async function choosePreset(preset: string | null) {
+    if (deferred) {
+      setError(null);
+      onDeferredFile?.(null);
+      onChange({ coverImageUrl: null, coverPreset: preset });
+      if (preset) setShowPresets(false);
+      return;
+    }
     setBusy("preset");
     setError(null);
     try {
@@ -127,9 +153,7 @@ export function CoverPicker({
     }
   }
 
-  if (!canEdit) {
-    return <p className={styles.note}>Salva il profilo, poi potrai aggiungere un&apos;immagine di copertina.</p>;
-  }
+  const shownError = error ?? externalError ?? null;
 
   return (
     <div className={styles.picker}>
@@ -194,9 +218,9 @@ export function CoverPicker({
       </div>
 
       <p className={styles.note}>Niente telefono, email o siti nell&apos;immagine: i contatti si scambiano dopo che il cliente accetta il preventivo.</p>
-      {error ? (
+      {shownError ? (
         <p className={styles.error} role="alert">
-          {error}
+          {shownError}
         </p>
       ) : null}
 
