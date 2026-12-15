@@ -1,9 +1,9 @@
-# Copertina scegliibile già prima del primo salvataggio
+# Copertina sceglibile già prima del primo salvataggio
 
 **Richiesta** (Luca, 15/12/2026): al primo profilo la copertina non si poteva
 scegliere ("Salva il profilo, poi potrai aggiungere un'immagine di
 copertina"); dopo il salvataggio la riga diventava il riquadro della
-copertina e spingeva giù nome e città. Luca sceglie: copertina scegliibile
+copertina e spingeva giù nome e città. Luca sceglie: copertina sceglibile
 subito, salvata insieme al profilo come la foto.
 
 **Decisione**: `CoverPicker` con `deferred` al primo profilo: copertina pronta
