@@ -965,6 +965,15 @@ Città, pagine vuote fuori da Google.
 ## Da fare dopo il lancio
 
 Cose decise con Luca da non fare prima del lancio, ma da non dimenticare:
+- **Mestieri che mancano ancora** (15/12/2026, sì di Luca,
+  docs/changelog/2026-12-15-mestiere-infissi.md): un mese dopo la data
+  ufficiale del lancio (non prima: prima i numeri sono pochi) guardare in Admin
+  "Mestieri richiesti" → "Mestieri che non abbiamo" e "Cercati ma non capiti",
+  e dire a Luca se serve un mestiere nuovo (soglia dello studio: circa 3.000
+  clienti l'anno su ProntoPro, `analisi/mestieri-mancanti-italia.md`). Nello
+  stesso controllo rivedere il limite di 3 mestieri per professionista per i
+  mestieri vicini (es. Falegname e parquet + Infissi), con i primi iscritti
+  veri (scelta di Luca del 15/12/2026).
 - **Didit Growth entro 11 mesi dal lancio** (15/12/2026, scelta di Luca,
   docs/changelog/2026-12-15-documenti-tenuti-3-anni.md): documenti e selfie si
   tengono 3 anni, ma il piano gratuito di Didit li tiene al massimo 1 anno.

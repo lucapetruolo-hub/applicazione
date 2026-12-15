@@ -27,6 +27,7 @@ export const CATEGORY_SEO_NOUN: Record<ProfessionalCategorySlug, { costQuestion:
   falegname: { costQuestion: "Quanto costa un falegname", findQuestion: "un falegname", workTitle: "Lavoro per falegnami" },
   tuttofare: { costQuestion: "Quanto costa un tuttofare", findQuestion: "un tuttofare", workTitle: "Lavoro come tuttofare" },
   elettrodomestici: { costQuestion: "Quanto costa riparare un elettrodomestico", findQuestion: "un tecnico per elettrodomestici", workTitle: "Lavoro per tecnici di elettrodomestici" },
+  infissi: { costQuestion: "Quanto costa sostituire gli infissi", findQuestion: "un serramentista", workTitle: "Lavoro come serramentista" },
   "tende-da-sole": { costQuestion: "Quanto costa una tenda da sole", findQuestion: "chi installa tende da sole e zanzariere", workTitle: "Lavoro come installatore di tende da sole" },
   dogsitter: { costQuestion: "Quanto costa un dogsitter", findQuestion: "un dogsitter", workTitle: "Lavoro come dogsitter" },
   babysitter: { costQuestion: "Quanto costa una babysitter", findQuestion: "una babysitter", workTitle: "Lavoro come babysitter" },

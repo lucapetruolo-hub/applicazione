@@ -18,7 +18,38 @@ export const INSTALLER_QUALIFICATIONS = [
 
 export type InstallerQualification = (typeof INSTALLER_QUALIFICATIONS)[number]["letter"];
 
-export const INSTALLER_QUALIFICATION_LETTERS = INSTALLER_QUALIFICATIONS.map((item) => item.letter) as [InstallerQualification, ...InstallerQualification[]];
+/**
+ * Certificazioni di mestiere che non sono lettere del DM 37/2008 (miglioria 6
+ * scelta da Luca, docs/changelog/2026-12-15-mestiere-infissi.md): il posatore
+ * qualificato di serramenti (norma UNI 11673-2). Si salvano nella stessa lista
+ * delle abilitazioni, ma sul profilo hanno una riga loro, sempre "dichiarata".
+ */
+export const TRADE_CERTIFICATIONS = [
+  {
+    code: "uni-11673",
+    category: "infissi",
+    label: "Posatore qualificato di serramenti (UNI 11673-2)",
+    profileText: "Posatore qualificato di serramenti, norma UNI 11673-2 (dichiarato)",
+  },
+] as const satisfies readonly { code: string; category: ProfessionalCategorySlug; label: string; profileText: string }[];
+
+export type TradeCertification = (typeof TRADE_CERTIFICATIONS)[number]["code"];
+
+/** Valori accettati nella lista delle abilitazioni: lettere del DM 37/08 e certificazioni di mestiere. */
+export const INSTALLER_QUALIFICATION_LETTERS = [
+  ...INSTALLER_QUALIFICATIONS.map((item) => item.letter),
+  ...TRADE_CERTIFICATIONS.map((item) => item.code),
+] as [InstallerQualification | TradeCertification, ...(InstallerQualification | TradeCertification)[]];
+
+/** Certificazioni di mestiere da proporre per i mestieri scelti. */
+export function tradeCertificationsFor(categorySlugs: readonly ProfessionalCategorySlug[]): (typeof TRADE_CERTIFICATIONS)[number][] {
+  return TRADE_CERTIFICATIONS.filter((item) => categorySlugs.includes(item.category));
+}
+
+/** Righe del profilo pubblico per le certificazioni dichiarate. */
+export function tradeCertificationTexts(values: readonly string[]): string[] {
+  return TRADE_CERTIFICATIONS.filter((item) => values.includes(item.code)).map((item) => item.profileText);
+}
 
 /**
  * Lettere che hanno senso per ciascun mestiere: il termoidraulico (Idraulico +
@@ -55,12 +86,20 @@ export function installerQualificationsFor(categorySlugs: readonly ProfessionalC
   return INSTALLER_QUALIFICATIONS.filter((item) => allowed.has(item.letter));
 }
 
-/** Tiene solo le lettere dei mestieri scelti, senza doppioni e in ordine. */
-export function validInstallerQualifications(letters: readonly string[], categorySlugs: readonly ProfessionalCategorySlug[]): InstallerQualification[] {
+/** Tiene solo le lettere (e le certificazioni) dei mestieri scelti, senza doppioni e in ordine. */
+export function validInstallerQualifications(
+  letters: readonly string[],
+  categorySlugs: readonly ProfessionalCategorySlug[],
+): (InstallerQualification | TradeCertification)[] {
   const chosen = new Set(letters);
-  return installerQualificationsFor(categorySlugs)
-    .filter((item) => chosen.has(item.letter))
-    .map((item) => item.letter);
+  return [
+    ...installerQualificationsFor(categorySlugs)
+      .filter((item) => chosen.has(item.letter))
+      .map((item) => item.letter),
+    ...tradeCertificationsFor(categorySlugs)
+      .filter((item) => chosen.has(item.code))
+      .map((item) => item.code),
+  ];
 }
 
 /** "riscaldamento e clima, acqua e sanitari e gas" per il profilo pubblico. */

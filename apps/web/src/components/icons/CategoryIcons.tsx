@@ -175,6 +175,18 @@ function TendeDaSole(props: IconProps) {
   );
 }
 
+// Finestra a due ante con il davanzale (docs/changelog/2026-12-15-mestiere-infissi.md).
+function Infissi(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4.5" y="2.5" width="15" height="17" rx="1.5" />
+      <path d="M12 2.5v17M4.5 11h15" />
+      <path d="M3 21.5h18" />
+      <path d="M10 8.5v1.5M14 8.5v1.5" strokeWidth={2.2} />
+    </svg>
+  );
+}
+
 const CATEGORY_ICONS: Record<ProfessionalCategorySlug, (props: IconProps) => JSX.Element> = {
   idraulico: Idraulico,
   elettricista: Elettricista,
@@ -189,6 +201,7 @@ const CATEGORY_ICONS: Record<ProfessionalCategorySlug, (props: IconProps) => JSX
   tuttofare: TuttoFare,
   elettrodomestici: Elettrodomestici,
   "tende-da-sole": TendeDaSole,
+  infissi: Infissi,
   dogsitter: Dogsitter,
   babysitter: Babysitter,
 };
@@ -213,6 +226,8 @@ export const CATEGORY_ACCENT: Record<ProfessionalCategorySlug, { bg: string; fg:
   elettrodomestici: { bg: "#DDE3EC", fg: "#34496B" },
   // Tela da tenda color sabbia.
   "tende-da-sole": { bg: "#F1E3C8", fg: "#6E4E14" },
+  // Vetro e telaio grigio-azzurro degli infissi.
+  infissi: { bg: "#E0EAEE", fg: "#2F5563" },
   dogsitter: { bg: "#F8E6D6", fg: "#9A4E12" },
   babysitter: { bg: "#F6E1E8", fg: "#A13D5E" },
 };

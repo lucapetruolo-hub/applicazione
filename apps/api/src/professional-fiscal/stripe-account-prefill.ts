@@ -18,6 +18,7 @@ const CATEGORY_MCC: Record<string, string> = {
   fabbro: "7699", // riparazioni varie (serrature)
   tuttofare: "7699",
   "tende-da-sole": "1799", // altri lavori specializzati (tende e zanzariere)
+  infissi: "1799", // altri lavori specializzati (posa di infissi e serramenti)
   elettrodomestici: "7629", // riparazione di elettrodomestici e piccoli apparecchi elettrici
   pulizie: "7349", // pulizia e manutenzione
   giardiniere: "0780", // giardinaggio e paesaggistica

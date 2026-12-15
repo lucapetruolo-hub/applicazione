@@ -40,7 +40,7 @@ G038;Infiltrazioni terrazzo 150 mq;muratore;;no;;;lavoro
 G039;Infiltrazioni da terrazzo in zona pluviale;muratore;;no;;;chiuso
 G040;Problema bocche di lupo piene di terra e umidità in cantina/box;muratore;;no;;;lavoro
 G041;Impermeabilizzazione terrazzo con umidita in risalita con piastrelle klinker;muratore;;no;;;lavoro
-G042;Cambio infissi con vecchio telaio;falegname;fabbro;no;;;lavoro
+G042;Cambio infissi con vecchio telaio;infissi;falegname;no;;;lavoro
 G043;Zanzariera difettosa;tende-da-sole;tuttofare;no;;;lavoro
 G044;Smontaggio cassonetto per sostituzione elemento;tuttofare;falegname;no;;;lavoro
 G045;Creazione armadietto in balcone;falegname;;no;;;lavoro
@@ -95,14 +95,14 @@ G093;IMPERMEBILIZZAZIONE TERRAZZO;muratore;;no;;;chiuso
 G094;Chiudere buco su solaio;muratore;;no;;;chiuso
 G095;Cosa fare su questo muro?;muratore;;no;;;lavoro
 G096;Mattonelle scheggiate;muratore;;no;;;chiuso
-G097;Condensa pazzesca sugli infissi: che fare?;falegname;muratore;no;;;lavoro
+G097;Condensa pazzesca sugli infissi: che fare?;infissi;muratore;no;;;lavoro
 G098;riempimento traccia termosifone;muratore;;no;;;lavoro
 G099;Rivestire una parete con cartongesso;muratore;;no;;;lavoro
 G100;Pulizia gress fine cantiere;pulizie;;no;;;lavoro
 G101;Riverniciare la saracinesca di un preciso colore: come fare?;imbianchino;;no;;;lavoro
 G102;Consiglio prodotti anti muffa;imbianchino;;no;;;lavoro
 G103;Lisciare il marciapiede;muratore;;no;;;lavoro
-G104;Finestre ferro;fabbro;falegname;no;;;lavoro
+G104;Finestre ferro;fabbro;infissi;no;;;lavoro
 G105;Condensa;muratore;imbianchino;no;;;lavoro
 G106;Rappezzi intonaci e chiusura tracce impianti;muratore;;no;;;lavoro
 G107;Eliminare intonaco residuo da muretto con mattoni a vista;muratore;;no;;;lavoro
@@ -127,11 +127,11 @@ G125;Ripristino sedia a ''fisarmonica'' in legno;falegname;;no;;;lavoro
 G126;"Aiuto per allineare guide laterali per cassetti di un como""";falegname;;no;;;lavoro
 G127;Riparazione tavolino intarsiato;falegname;;no;;;lavoro
 G128;Come restaurare questa porta interna?;falegname;;no;;;lavoro
-G129;Restauro persiane;falegname;;no;;;lavoro
+G129;Restauro persiane;falegname;infissi;no;;;lavoro
 G130;Cerniere ammortizzanti anta mobile;tuttofare;falegname;no;;;chiuso
 G131;come ovviare a una fessura tra due mobili base cucina;tuttofare;falegname;no;;;chiuso
 G132;Smontare vecchio cardine;fabbro;falegname;no;;;lavoro
-G133;Finestra vasistas;falegname;fabbro;no;;;lavoro
+G133;Finestra vasistas;infissi;falegname;no;;;lavoro
 G134;Zanzariera;tende-da-sole;tuttofare;no;;;lavoro
 G135;casetta in legno ad incastro da sistemare;falegname;;no;;;chiuso
 G136;Perché il salvavita scatta senza un motivo apparente?;elettricista;;no;;;lavoro
@@ -186,9 +186,9 @@ G184;Come sbloccare una serratura bloccata?;fabbro;;no;;;chiuso
 G185;Cosa devo fare se la chiave non gira nella serratura?;fabbro;;no;;;lavoro
 G186;Come si smonta una serratura bloccata?;fabbro;;no;;;lavoro
 G187;Cosa posso fare se il cilindro della mia serratura è bloccato?;fabbro;;no;;;lavoro
-G188;Come tirare giù una tapparella bloccata?;tuttofare;falegname;no;;;lavoro
-G189;Cosa fare quando si incastra la tapparella?;tuttofare;falegname;no;;;chiuso
-G190;Come posso risolvere il problema di una tapparella bloccata che non sale e non scende?;tuttofare;falegname;no;;;lavoro
+G188;Come tirare giù una tapparella bloccata?;tuttofare;infissi;no;;;lavoro
+G189;Cosa fare quando si incastra la tapparella?;tuttofare;infissi;no;;;chiuso
+G190;Come posso risolvere il problema di una tapparella bloccata che non sale e non scende?;tuttofare;infissi;no;;;lavoro
 G191;Come sbloccare lo scarico intasato?;idraulico;;no;;;lavoro
 G192;Come rompere i blocchi di calcare nello scarico?;idraulico;;no;;;chiuso
 G193;Come pulire un tubo di scarico intasato?;idraulico;;no;;;lavoro
@@ -200,10 +200,10 @@ G198;Serratura bloccata aiuto;fabbro;;no;;;lavoro
 G199;Serratura bloccata, avete qualche consiglio?;fabbro;;no;;;lavoro
 G200;Sblocco serratura doppia mappa;fabbro;;no;;;lavoro
 G201;Riparare tapparella elettrica;elettricista;tuttofare;no;;;chiuso
-G202;Tapparella bloccata e storta...;tuttofare;falegname;no;;;lavoro
-G203;Tapparella che non si alza del tutto;tuttofare;falegname;no;;;lavoro
-G204;Salve, l altro giorno per pulire le tapparelle ho avuto un ...;tuttofare;falegname;no;;;lavoro
-G205;Tapparella incastrata cosa fare;tuttofare;falegname;no;;;lavoro
+G202;Tapparella bloccata e storta...;tuttofare;infissi;no;;;lavoro
+G203;Tapparella che non si alza del tutto;tuttofare;infissi;no;;;lavoro
+G204;Salve, l altro giorno per pulire le tapparelle ho avuto un ...;tuttofare;infissi;no;;;lavoro
+G205;Tapparella incastrata cosa fare;tuttofare;infissi;no;;;lavoro
 G206;Scarico intasato da far paura!!! Come lo sturo???;idraulico;;no;;;chiuso
 G207;Scarico cucina intasato e sonda non si muove;idraulico;;no;;;lavoro
 G208;scarico cucina intasato?;idraulico;;no;;;lavoro
@@ -310,7 +310,7 @@ G308;Quanto costa uno spurgo di un pozzo nero?;;;no;spurghi;;chiuso
 G309;Ogni quanto tempo devo svuotare il mio pozzo nero?;;;no;spurghi;;lavoro
 G310;Come sterminare le blatte dentro casa?;;;no;disinfestazione;;lavoro
 G311;Quanto costa disinfestare un appartamento dalle blatte?;;;no;disinfestazione;;chiuso
-G312;Come si chiama quello che ripara le finestre?;falegname;;no;;;lavoro
+G312;Come si chiama quello che ripara le finestre?;infissi;falegname;no;;;lavoro
 G313;Quando si rompe un vetro, cosa fare?;;;no;vetraio;;lavoro
 G314;È possibile riparare un vetro rotto?;;;no;vetraio;;chiuso
 G315;Cosa bisogna fare quando la lavatrice non scarica l'acqua?;elettrodomestici;;no;;;lavoro
@@ -330,7 +330,7 @@ G328;Crepa nel solaio;muratore;;no;;;lavoro
 G329;Fughe pavimento che si polverizzano;muratore;;no;;;lavoro
 G330;Impianto elettrico in cantina e muri portanti;elettricista;muratore;no;;;lavoro
 G331;Costo muro di cinta;muratore;;no;;;lavoro
-G332;Eliminare anta porta finestre;falegname;fabbro;no;;;lavoro
+G332;Eliminare anta porta finestre;infissi;falegname;no;;;lavoro
 G333;Infiltrazione box;muratore;idraulico;no;;;chiuso
 G334;Umidità;muratore;imbianchino;no;;;chiuso
 G335;Pulizia autobloccanti giardino;pulizie;giardiniere;no;;;lavoro
@@ -358,7 +358,7 @@ G356;Recinzione cane su prato;giardiniere;fabbro;no;;;lavoro
 G357;Efficienza scarico cappa cucina;tuttofare;elettricista;no;;;chiuso
 G358;Sistemazione intonaco facciata;muratore;;no;;;lavoro
 G359;Strano strato di carta ?;imbianchino;;no;;;lavoro
-G360;Aiuto a sbloccare portafinestra;falegname;fabbro;no;;;lavoro
+G360;Aiuto a sbloccare portafinestra;infissi;falegname;no;;;lavoro
 G361;Crepe su colonne cancello;muratore;;no;;;lavoro
 G362;Nicchia doccia da adeguare;muratore;;no;;;lavoro
 G363;Cattivo odore muro;muratore;idraulico;no;;;lavoro
@@ -368,7 +368,7 @@ G366;Riduttore per tapparelle;tuttofare;;no;;;chiuso
 G367;Isolare pareti e soffitto caldissime;muratore;;no;;;lavoro
 G368;Riparazioni da infiltrazioni zoccolino del balcone;muratore;;no;;;lavoro
 G369;Ripristino bucciato;imbianchino;;no;;;chiuso
-G370;Parere problema infissi pvc;falegname;;no;;;lavoro
+G370;Parere problema infissi pvc;infissi;;no;;;lavoro
 G371;Problema ristrutturazione;muratore;;no;;;lavoro
 G372;Installazione pergotenda su balcone;tende-da-sole;;no;;;lavoro
 G373;Problemi di infiltrazione acqua dopo sostituzione piatto doccia;idraulico;muratore;no;;;lavoro
@@ -377,7 +377,7 @@ G375;Ripresentazione delle crepe nei muri dopo iniezione di resine;muratore;;no;
 G376;Consiglio pittura;imbianchino;;no;;;lavoro
 G377;Garanzia binario porta scorrevole;falegname;;no;;;lavoro
 G378;Come aggiustare una porta che non si chiude bene?;falegname;;no;;;chiuso
-G379;Come posso risolvere il problema della mia porta finestra in legno che non si chiude?;falegname;;no;;;lavoro
+G379;Come posso risolvere il problema della mia porta finestra in legno che non si chiude?;falegname;infissi;no;;;lavoro
 G380;Come posso raddrizzare una porta in legno?;falegname;;no;;;chiuso
 G381;Cosa devo fare se il mio condizionatore perde acqua dallo split?;climatizzazione;;no;;;lavoro
 G382;Come far smettere di gocciolare il condizionatore?;climatizzazione;;no;;;lavoro
@@ -669,8 +669,8 @@ S167;Cerco un elettricista per far chiudere e isolare una presa elettrica singol
 S168;Vorrei chiudere con grigliati legno un balcone , eventualmente anche tamponare lo stesso con pannelli pvc trasparenti o credo si chiami policarbonato...;falegname;tuttofare;no;;;chiuso
 S169;Tuttofare per sistemazione pittura sopra finestrelle taverna, l’area interessata è circa cm 120 x 30...;imbianchino;tuttofare;no;;;chiuso
 S170;Devo spostare un termosifone di un metro dagli attacchi generali sostituendo uno verticale con uno orizzontale per recuperare spazio ad una parete . .;idraulico;climatizzazione;no;;;lavoro
-S171;Sono 4 persiane che sono state montate all'esterno ed alcune per il vento si sono rotte , andrebbero smontate e montate all'interno...;falegname;fabbro;no;;;chiuso
-S172;La porta a vetro scorrevole si è disallineata per la seconda volta e andrebbe risistemata. La guarnizione a contatto della parte inferiore della porta...;falegname;tuttofare;no;;;lavoro
+S171;Sono 4 persiane che sono state montate all'esterno ed alcune per il vento si sono rotte , andrebbero smontate e montate all'interno...;infissi;falegname;no;;;chiuso
+S172;La porta a vetro scorrevole si è disallineata per la seconda volta e andrebbe risistemata. La guarnizione a contatto della parte inferiore della porta...;infissi;falegname;no;;;lavoro
 S173;Avevo preso contatti con una persona ma purtroppo non è stato possibile svolgere il lavoro perché dopo un primo preventivo adeguato in fase di appuntamento...;tuttofare;;no;;;chiuso
 S174;Salve, cerco persona prestante ed in forma per svuotare 7 sacchi enormi di terra in 35 mq di area con la vanga in mio possesso e poi rastrellare...;giardiniere;tuttofare;no;;;lavoro
 S175;Buongiorno devo finire il lavoro del pittore che non ha finito mettere alcuni battiscopa montate due zanzariere cambiare una finestra montare un motore...;tuttofare;;no;;;chiuso
@@ -692,7 +692,7 @@ S190;In cucina è necessario togliere lo scolapiatti della parete per poter lavo
 S191;"In particolare ci sarebbe da: - Riparare una tenda a scorrimento; - ⁠riparare/sostituire un diffusore di un termosifone; - ⁠stringere un rubinetto...";tuttofare;;no;;;chiuso
 S192;C'era del biadesivo sul muro e dei buchi per degli stop, andrebbe stuccato e ritinteggiato in breve tempo...;imbianchino;;no;;;chiuso
 S193;"Casa vacanza a [omesso]. Settimana scorsa c'è stata una perdita d'acqua dall'appartamento sopra che ha ""allagato"" la mia cucina e la m...";idraulico;muratore;no;;;lavoro
-S194;Salve, Vi contatto perchè mi servirebbe una riparazione di una tapparella che non sale più su in quanto la corda per aprire e chiudere la medesima è i...;tuttofare;falegname;no;;;lavoro
+S194;Salve, Vi contatto perchè mi servirebbe una riparazione di una tapparella che non sale più su in quanto la corda per aprire e chiudere la medesima è i...;tuttofare;infissi;no;;;lavoro
 S195;Non ho un trapano, ma ho bisogno di fissare al muro 3 ganci appendiabiti, 3 piccole mensole, e una tenda sulla finestra del bagno...;tuttofare;;no;;;lavoro
 S196;Dovrei sostituire una zanzariera rotta in cucina e riagganciare al muro una piccola mensola con tasselli che ha ceduto (quindi trapano e tasselli)...;tuttofare;;no;;;lavoro
 S197;Buongiorno, ho un problema con il piano cottura a gas. Due fuochi su quattro hanno smesso di funzionare. La fiamma si spegne quando mollo la manopola.;climatizzazione;idraulico;no;;;chiuso
@@ -712,15 +712,15 @@ S210;Buongiorno,ho ristrutturato la mia casa con un'impresa edile che ha install
 S211;Ciao a tutti/e.Ho acquistato uno scaldabagno elettrico AristonAndris Elite Wifi (Dimensioni: 44,6l x 44,6H cm. Peso: 11,2 Kg).Devo installarlo all'esterno e mi serve quindi...;idraulico;elettricista;no;;;chiuso
 S212;Buongiorno a tutti,sto eseguendo una ristrutturazione abbastanza completa (rimosso vecchio massetto rifatto impianti e rifatto massetto nuovo con riscaldamento a pavimento)...;muratore;;no;;;lavoro
 S213;Per convertire un impianto di illuminazione tradizionale in uno smart è necessario rifare anche l'impianto?...;elettricista;;no;;;chiuso
-S214;Da cosa può dipendere la presenza di muffa in corrispondenza infissi ?...;imbianchino;falegname;no;;;chiuso
+S214;Da cosa può dipendere la presenza di muffa in corrispondenza infissi ?...;imbianchino;infissi;no;;;chiuso
 S215;Circa 3 anni fa hanno fatto dei lavori nei solai e, per un malinteso, gli operai hanno aperto il mio solaio forzando la serratura della porta. Me ne sono accorta quasi su...;fabbro;;no;;;chiuso
 S216;Buonasera, ho appena finito di trasformare un solaio in una mansarda. Tutto ok se non che in questi giorni con l'arrivo del freddo si sta formando la condensa in basso a...;imbianchino;falegname;no;;;lavoro
 S217;Salve,probabilmente non è il canale adatto questo per questo genere di informazioni. In caso di lieve perdita di gas da uno dei fornelli del piano cucina, ovviamente...;idraulico;climatizzazione;gas;;;chiuso
 S218;Buongiorno, vorrei provare a risanare il vespaio della casa di mia figlia. Qualcuno mi può dare qualche dritta? La costruzione ha circa 45 anni.;muratore;;no;;;lavoro
 S219;Buon pomeriggio a tutti,sono nuovo del forum, quindi spero di non andare OT o di sbagliare la modalità di presentazione del mio quesito.Il mio problema è regolare un...;falegname;tuttofare;no;;;lavoro
-S220;Buongiorno, avrei un problema con due porte finestre del che affacciano su un terrazzino ad un 1 piano. Sono a [omesso] ed il problema l'ho avuto solo quest'anno...;falegname;tuttofare;no;;;lavoro
+S220;Buongiorno, avrei un problema con due porte finestre del che affacciano su un terrazzino ad un 1 piano. Sono a [omesso] ed il problema l'ho avuto solo quest'anno...;infissi;falegname;no;;;lavoro
 S221;Buongiorno,ho dovuto, con CILA aperta, sistemre un cancello elettrico perchè il precedente proprietario ha pensato bene di spaccare tutte le fotocellule e togliere i moto...;elettricista;fabbro;no;;;lavoro
-S222;Buongiorno,dovrei smontare questo cassonetto della tapparella ma non capisco come si debba aprire. Ho visto che ci sono due fori ma all'interno non vedo delle viti.;tuttofare;falegname;no;;;lavoro
+S222;Buongiorno,dovrei smontare questo cassonetto della tapparella ma non capisco come si debba aprire. Ho visto che ci sono due fori ma all'interno non vedo delle viti.;tuttofare;infissi;no;;;lavoro
 S223;Buongiorno,vorrei info su un balcone con infiltrazioni visibili nella parte sottostante con sfogliamento della vernice.Le piastrelle del mio balcone sono senza crepe...;muratore;imbianchino;no;;;lavoro
 S224;Salve, questa estate ho ristrutturato e montato la cucina nuova. Ci sono stata pochissimo in casa fino ad oggi forse 1 mese, sento comunque puzza di gas in cucina ...;idraulico;climatizzazione;gas;;;lavoro
 S225;Salve ho un problema di condensa con fughe nere nel muretto in vetrocemento del mio bagno.È ben aerato quindi non ci dovrebbero essere problemi di ventilazione, ma in...;muratore;imbianchino;no;;;lavoro

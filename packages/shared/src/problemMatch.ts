@@ -95,7 +95,15 @@ const RULES: readonly Rule[] = [
   { words: ["cardin", "maniglia"], weights: { fabbro: 1, falegname: 1 } },
 
   // Falegname
-  { words: ["falegnam", "legno", "parquet", "compensato", "mdf", "osb", "intarsi", "restaur", "su misura", "scrigno", "porta scorrevole", "porte scorrevoli", "anta scorrevole", "vasistas", "persiane", "persiana", "infissi", "infisso", "serramenti", "finestra", "finestre", "portafinestra", "porta finestra", "porte finestre", "cassonetto", "casetta in legno", "lucernari", "sedia", "tavolo", "tavolino", "como", "cassetti", "cassetto"], weights: { falegname: 3 } },
+  { words: ["falegnam", "legno", "parquet", "compensato", "mdf", "osb", "intarsi", "restaur", "su misura", "scrigno", "porta scorrevole", "porte scorrevoli", "anta scorrevole", "casetta in legno", "sedia", "tavolo", "tavolino", "como", "cassetti", "cassetto"], weights: { falegname: 3 } },
+
+  // Infissi e serramenti (scelta di Luca del 15/12/2026,
+  // docs/changelog/2026-12-15-mestiere-infissi.md): finestre, persiane e
+  // porte vanno prima al serramentista; in legno ("legno" qui sopra) passa
+  // avanti il falegname. Porta blindata bloccata o serratura: resta il fabbro.
+  { words: ["vasistas", "persiane", "persiana", "infissi", "infisso", "serramenti", "serramento", "finestra", "finestre", "portafinestra", "porta finestra", "porte finestre", "cassonetto", "lucernari", "scuri "], weights: { infissi: 3, falegname: 2 } },
+  { words: ["in pvc", "in alluminio", "taglio termico", "vetrocamera", "doppio vetro", "doppi vetri", "triplo vetro", "porte interne", "porta interna", "spiffer", "bonus infissi", "ecobonus"], weights: { infissi: 3 } },
+  { words: ["porta blindata nuova", "nuova porta blindata", "installare una porta blindata", "installare la porta blindata", "montare una porta blindata", "sostituire la porta blindata", "cambiare la porta blindata", "tapparelle nuove", "nuove tapparelle", "sostituire le tapparell", "cambiare le tapparell", "sostituzione tapparell", "sostituzione delle tapparell"], weights: { infissi: 8 } },
   // Battiscopa: di solito in ceramica o marmo, si rimette con la colla del
   // muratore; in legno ("legno" qui sopra) passa avanti il falegname (giro di
   // prova del 17/11, docs/changelog/2026-11-17-ricerca-home-in-attesa.md).
@@ -142,7 +150,9 @@ export const TRADE_NAMES: readonly { words: readonly string[]; categories: reado
   { words: ["piastrellist", "cartongessist", "capomastro", "pavimentist", "lattonier"], categories: ["muratore"] },
   { words: ["pittore edile", "tinteggiator", "decorator"], categories: ["imbianchino"] },
   { words: ["fabbri ", "fabbro ferraio", "carpenteria metallica"], categories: ["fabbro"] },
-  { words: ["ebanist", "serramentist", "mobilier"], categories: ["falegname"] },
+  { words: ["ebanist", "mobilier"], categories: ["falegname"] },
+  { words: ["serramentist", "infissist", "posatore di infissi", "posatore infissi", "posatori di infissi", "installatore di infissi", "installatore infissi", "installatore di serramenti", "installatore di porte blindate"], categories: ["infissi"] },
+  { words: ["tapparellist"], categories: ["tuttofare", "infissi"] },
   { words: ["giardinagg", "manutenzione del verde", "manutentore del verde", "vivaist", "potator"], categories: ["giardiniere"] },
   { words: ["traslocator", "sgomberator"], categories: ["traslochi"] },
   { words: ["handyman", "factotum", "manutentore", "uomo di fatica", "montator"], categories: ["tuttofare"] },
