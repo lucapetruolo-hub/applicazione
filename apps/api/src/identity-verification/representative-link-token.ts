@@ -26,7 +26,16 @@ function signature(profileId: string, expiresAtMs: number, person: { firstName: 
 
 export function representativeLinkToken(profileId: string, person: { firstName: string; lastName: string }, now: Date = new Date()): { token: string; expiresAt: Date } {
   const expiresAt = new Date(now.getTime() + REPRESENTATIVE_LINK_DAYS * 24 * 60 * 60_000);
-  return { token: `${profileId}.${expiresAt.getTime()}.${signature(profileId, expiresAt.getTime(), person)}`, expiresAt };
+  return { token: representativeLinkTokenUntil(profileId, person, expiresAt), expiresAt };
+}
+
+/**
+ * Lo stesso link di prima, dalla sua scadenza salvata: la pagina dell'azienda
+ * lo rimostra dopo un ricaricamento senza tenere il link nel database
+ * (docs/changelog/2026-12-15-verifica-legale-pagina-ferma.md).
+ */
+export function representativeLinkTokenUntil(profileId: string, person: { firstName: string; lastName: string }, expiresAt: Date): string {
+  return `${profileId}.${expiresAt.getTime()}.${signature(profileId, expiresAt.getTime(), person)}`;
 }
 
 /** Id del profilo e scadenza, se il link ha la forma giusta (la firma si controlla con `representativeLinkValid`). */

@@ -2449,6 +2449,11 @@ model FiscalRepresentative {
   lastName        String
   codiceFiscale   String?
   role            String? // es. "Amministratore unico"
+  /// Ultimo link per la verifica dell'identità creato per lui: si rimostra
+  /// dopo un ricaricamento finché vale; si toglie se cambia nome o cognome
+  /// (docs/changelog/2026-12-15-verifica-legale-pagina-ferma.md).
+  linkCreatedAt   DateTime?
+  linkExpiresAt   DateTime?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

@@ -25,6 +25,21 @@ export function biometricConsentText(): string {
   return "Acconsento al confronto del mio volto con la foto del documento, solo per verificare la mia identità.";
 }
 
+/**
+ * Nome di una persona come si mostra: scritto tutto minuscolo (o tutto
+ * maiuscolo) diventa con le iniziali maiuscole ("marco de luca" → "Marco De
+ * Luca", "d'angelo" → "D'Angelo"); scritto già con le maiuscole resta com'è.
+ * Cambia solo come appare: il dato salvato resta quello scritto (richiesta di
+ * Luca, docs/changelog/2026-12-15-verifica-legale-pagina-ferma.md).
+ */
+export function displayPersonName(name: string): string {
+  const trimmed = name.trim().replace(/\s+/g, " ");
+  const lower = trimmed.toLocaleLowerCase("it-IT");
+  const upper = trimmed.toLocaleUpperCase("it-IT");
+  if (trimmed !== lower && trimmed !== upper) return trimmed;
+  return lower.replace(/(^|[\s'’-])(\p{L})/gu, (_, before: string, letter: string) => before + letter.toLocaleUpperCase("it-IT"));
+}
+
 export type TaxIdKind = "CODICE_FISCALE" | "PARTITA_IVA";
 export type TaxIdCheckStatus = "PENDING" | "VALID" | "INVALID" | "REVIEW";
 
@@ -46,6 +61,8 @@ export type MyVerificationStatus = {
   isBusiness: boolean;
   /** Nome e cognome del legale rappresentante, che fa la verifica per l'azienda (collaudo E-03). */
   representativeName: string | null;
+  /** Ultimo link mandato al legale rappresentante, finché vale: si rimostra dopo un ricaricamento. */
+  representativeLink: { url: string; createdAt: string; expiresAt: string } | null;
   /** Passo 1: dati fiscali compilati; `fiscalMissing` dice cosa manca. */
   fiscalDataComplete: boolean;
   fiscalMissing: string[];

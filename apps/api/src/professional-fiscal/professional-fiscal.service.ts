@@ -391,7 +391,15 @@ export class ProfessionalFiscalService {
       const rep = input.representative;
       await this.prisma.fiscalRepresentative.upsert({
         where: { fiscalProfileId: fiscalProfile.id },
-        update: { firstName: rep.firstName, lastName: rep.lastName, codiceFiscale: rep.codiceFiscale || null, role: rep.role || null },
+        update: {
+          firstName: rep.firstName,
+          lastName: rep.lastName,
+          codiceFiscale: rep.codiceFiscale || null,
+          role: rep.role || null,
+          // Un'altra persona: il link di prima non vale più e non si rimostra
+          // (docs/changelog/2026-12-15-verifica-legale-pagina-ferma.md).
+          ...(samePerson(existing?.representative, rep) ? {} : { linkCreatedAt: null, linkExpiresAt: null }),
+        },
         create: {
           fiscalProfileId: fiscalProfile.id,
           firstName: rep.firstName,
@@ -672,4 +680,10 @@ export class ProfessionalFiscalService {
       await this.notificationsService.notify(fiscalProfile.professionalProfile.userId, "STRIPE_ACCOUNT_RESTRICTED", {});
     }
   }
+}
+
+/** Stessa persona per il link del legale rappresentante: nome e cognome uguali, maiuscole a parte (come la firma del link). */
+export function samePerson(before: { firstName: string; lastName: string } | null | undefined, after: { firstName: string; lastName: string }): boolean {
+  const key = (person: { firstName: string; lastName: string }) => `${person.firstName.trim().toLowerCase()}|${person.lastName.trim().toLowerCase()}`;
+  return !!before && key(before) === key(after);
 }

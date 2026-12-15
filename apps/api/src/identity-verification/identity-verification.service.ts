@@ -9,6 +9,7 @@ import {
   fiscalDataMissing,
   type MyVerificationStatus,
   type RepresentativeVerificationView,
+  displayPersonName,
 } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { AuditLogService } from "../audit-log/audit-log.service";
@@ -21,7 +22,7 @@ import { IdentityProviderError, type IdentityDecision, type IdentityProvider } f
 import { identityProviderFromEnv, identityVerificationNeeded } from "./identity-provider-env";
 import { matchDocumentToFiscal, type ExpectedPerson } from "./identity-match";
 import { verificationValidUntil } from "./validity";
-import { parseRepresentativeLinkToken, representativeLinkToken, representativeLinkValid } from "./representative-link-token";
+import { parseRepresentativeLinkToken, representativeLinkToken, representativeLinkTokenUntil, representativeLinkValid } from "./representative-link-token";
 import { cardCanBeGiven, hasLaunched, launchDate } from "../subscriptions/subscription-rules";
 import { ScheduledJob } from "../common/scheduled-job";
 
@@ -279,7 +280,10 @@ export class IdentityVerificationService {
     if (!status.identity.available || (!status.identity.canStart && !status.identity.standby)) {
       throw new BadRequestException(status.identity.blockedReason ?? "La verifica non si può ancora fare.");
     }
-    const { token, expiresAt } = representativeLinkToken(profile.id, rep);
+    const createdAt = new Date();
+    const { token, expiresAt } = representativeLinkToken(profile.id, rep, createdAt);
+    // Si rimostra dopo un ricaricamento finché vale (docs/changelog/2026-12-15-verifica-legale-pagina-ferma.md).
+    await this.prisma.fiscalRepresentative.update({ where: { id: rep.id }, data: { linkCreatedAt: createdAt, linkExpiresAt: expiresAt } });
     await this.auditLogService.record({
       entityType: "IdentityVerification",
       entityId: profile.id,
@@ -288,7 +292,11 @@ export class IdentityVerificationService {
       changedByUserId: userId,
       reason: "Link per la verifica dell'identità creato per il legale rappresentante.",
     });
-    return { url: `${this.frontendUrl()}/verifica-legale/${token}`, expiresAt: expiresAt.toISOString(), name: `${rep.firstName} ${rep.lastName}`.trim() };
+    return { url: this.representativeLinkUrl(token), expiresAt: expiresAt.toISOString(), name: displayPersonName(`${rep.firstName} ${rep.lastName}`) };
+  }
+
+  private representativeLinkUrl(token: string): string {
+    return `${this.frontendUrl()}/verifica-legale/${token}`;
   }
 
   /** Cosa vede il legale rappresentante aprendo il link: chi è, per quale azienda e a che punto è la verifica. */
@@ -298,7 +306,7 @@ export class IdentityVerificationService {
     const rep = profile.fiscalProfile!.representative!;
     return {
       businessName: profile.fiscalProfile?.businessName || profile.businessName,
-      representativeName: `${rep.firstName} ${rep.lastName}`.trim(),
+      representativeName: displayPersonName(`${rep.firstName} ${rep.lastName}`),
       verified: status.verified,
       identity: {
         available: status.identity.available,
@@ -328,7 +336,7 @@ export class IdentityVerificationService {
   }
 
   private buildStatus(
-    profile: { isDemo: boolean; verified: boolean; identityExpiredAt: Date | null; fiscalProfile: FiscalWithChecks | null },
+    profile: { id: string; isDemo: boolean; verified: boolean; identityExpiredAt: Date | null; fiscalProfile: FiscalWithChecks | null },
     latest: IdentityVerification | null,
   ): MyVerificationStatus {
     const representative = profile.fiscalProfile?.entityType === "BUSINESS" ? profile.fiscalProfile.representative : null;
@@ -361,7 +369,15 @@ export class IdentityVerificationService {
                 : null;
     return {
       isBusiness: fiscal?.entityType === "BUSINESS",
-      representativeName: representative ? `${representative.firstName} ${representative.lastName}`.trim() || null : null,
+      representativeName: representative ? displayPersonName(`${representative.firstName} ${representative.lastName}`) || null : null,
+      representativeLink:
+        representative?.linkCreatedAt && representative.linkExpiresAt && representative.linkExpiresAt.getTime() > Date.now() && !profile.verified
+          ? {
+              url: this.representativeLinkUrl(representativeLinkTokenUntil(profile.id, representative, representative.linkExpiresAt)),
+              createdAt: representative.linkCreatedAt.toISOString(),
+              expiresAt: representative.linkExpiresAt.toISOString(),
+            }
+          : null,
       fiscalDataComplete,
       fiscalMissing,
       taxIdState,

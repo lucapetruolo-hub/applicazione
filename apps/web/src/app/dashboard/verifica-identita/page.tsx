@@ -376,7 +376,7 @@ function ActionPanel({
         <Need icon="smartphone">Meglio dal telefono. Dal computer ti mostriamo un codice QR per continuare dal telefono.</Need>
       </YStack>
       {representative && !representativeHere ? (
-        <RepresentativeLink token={token} name={representative} onHere={() => setRepresentativeHere(true)} />
+        <RepresentativeLink token={token} name={representative} saved={status.representativeLink} onHere={() => setRepresentativeHere(true)} />
       ) : null}
       {showConsent ? (
       <>
@@ -455,8 +455,20 @@ function ActionPanel({
  * Link per il legale rappresentante (collaudo E-03, M-07): gli si manda e
  * fa la verifica dal suo telefono, senza un account, dando lui il consenso.
  */
-function RepresentativeLink({ token, name, onHere }: { token: string | null; name: string; onHere: () => void }) {
-  const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null);
+function RepresentativeLink({
+  token,
+  name,
+  saved,
+  onHere,
+}: {
+  token: string | null;
+  name: string;
+  /** Link già creato, rimostrato dopo un ricaricamento finché vale (docs/changelog/2026-12-15-verifica-legale-pagina-ferma.md). */
+  saved: MyVerificationStatus["representativeLink"];
+  onHere: () => void;
+}) {
+  const [created, setLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  const link = created ?? saved;
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -509,18 +521,21 @@ function RepresentativeLink({ token, name, onHere }: { token: string | null; nam
     );
   }
 
-  const expires = new Date(link.expiresAt).toLocaleDateString("it-IT", { day: "numeric", month: "long" });
+  const day = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "long", timeZone: "Europe/Rome" });
+  const expires = day(link.expiresAt);
+  // Creato prima di questa visita: si dice quando, e "Copia di nuovo".
+  const earlier = !created && saved ? day(saved.createdAt) : null;
   return (
     <YStack gap="2-5" padding="3" borderRadius={20} backgroundColor={brand.gesso} role="status">
       <Text fontSize={16} fontWeight="700" color={brand.grafite}>
-        Link pronto: mandalo a {name}
+        {earlier ? `Link per ${name} creato il ${earlier}` : `Link pronto: mandalo a ${name}`}
       </Text>
       <Text fontSize={16} color={brand.grafite70} style={{ overflowWrap: "anywhere" }}>
         {link.url}
       </Text>
       <XStack gap="3" flexWrap="wrap">
         <Button variant="primary" onPress={() => void copy()}>
-          {copied ? "Copiato" : "Copia il link"}
+          {copied ? "Copiato" : earlier ? "Copia di nuovo" : "Copia il link"}
         </Button>
         <a
           href={`https://wa.me/?text=${encodeURIComponent(`${shareText(name)} ${link.url}`)}`}
