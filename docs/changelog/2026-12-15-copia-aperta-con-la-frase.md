@@ -1,4 +1,4 @@
-# Copia del database aperta con la frase (a memoria)
+# Copia del database aperta con la frase
 
 **Data**: 15 dicembre 2026
 
@@ -23,11 +23,11 @@ Luca ha scaricato da Backblaze `database/professionisti-2026-12-13.dump.gpg`
 
 ## Cosa resta
 
-Luca ha scritto la frase a memoria: non era scritta da nessuna parte. Senza
-una copia scritta (carta e gestore delle password, `docs/ops/protezione-account.md`)
-le copie dipendono dalla memoria di una persona. Resta da scriverla e
-riaprire la copia leggendola dal foglio: nella checklist il punto 46 è
-segnato "fatto a metà".
+Luca ha scritto la frase a memoria e ha deciso (15/12/2026) di non scriverla
+su carta: "non posso dimenticarla". La prova è quindi fatta. Il limite, detto
+a Luca: oggi le copie le può aprire solo lui. Con la società va deciso
+l'accesso di emergenza di una seconda persona
+(`docs/ops/protezione-account.md`).
 
 ## Verifica
 
