@@ -14,7 +14,7 @@ export type EngagementRadiusMapProps = {
   /** Posizione fissa del professionista (marker), mai spostabile da qui. */
   latitude: number;
   longitude: number;
-  /** Raggio richieste standard, in km (1-25). */
+  /** Raggio richieste standard, in km (1-50). */
   engagementRadiusKm: number;
   /** Raggio richieste urgenti, in km (1-25), indipendente dal precedente. */
   urgentEngagementRadiusKm: number;
@@ -29,18 +29,19 @@ export type EngagementRadiusMapProps = {
  */
 export function EngagementRadiusMap({ latitude, longitude, engagementRadiusKm, urgentEngagementRadiusKm }: EngagementRadiusMapProps) {
   const center = { lat: latitude, lng: longitude };
+  const zoom = radiusMapZoom(Math.max(engagementRadiusKm, urgentEngagementRadiusKm));
   return (
     <div style={{ height: 360, width: "100%", borderRadius: 10, overflow: "hidden" }}>
       <GoogleMapGate
-        staticMap={{ markers: [[latitude, longitude]], center: [latitude, longitude], zoom: 9, radiiKm: [engagementRadiusKm, urgentEngagementRadiusKm] }}
+        staticMap={{ markers: [[latitude, longitude]], center: [latitude, longitude], zoom, radiiKm: [engagementRadiusKm, urgentEngagementRadiusKm] }}
         staticAlt={`Mappa della tua zona: raggio di ${engagementRadiusKm} km per le richieste e di ${urgentEngagementRadiusKm} km per quelle urgenti`}
       >
         <GoogleMap
+          // Cambiando zoom la mappa si rifà con quello nuovo (lo zoom di
+          // partenza di Google non segue le props dopo l'apertura).
+          key={zoom}
           defaultCenter={center}
-          // Zoom 9 ≈ 40 km di raggio visibili in 360 px di altezza (il massimo
-          // consentito è 35 km): il cerchio più grande resta sempre nell'inquadratura,
-          // senza ricalcolare lo zoom da codice (docs/CHANGELOG.md §136).
-          defaultZoom={9}
+          defaultZoom={zoom}
           style={{ width: "100%", height: "100%" }}
           gestureHandling="cooperative"
           mapTypeControl={false}
@@ -73,4 +74,14 @@ export function EngagementRadiusMap({ latitude, longitude, engagementRadiusKm, u
       </GoogleMapGate>
     </div>
   );
+}
+
+/**
+ * Zoom 9 ≈ 40 km di raggio visibili in 360 px di altezza, zoom 8 ≈ 80 km
+ * (docs/CHANGELOG.md §136): oltre i 38 km, con il massimo a 50
+ * (docs/changelog/2026-12-15-zona-di-lavoro-35-km.md), si allarga di un
+ * passo, così il cerchio più grande resta sempre tutto nell'inquadratura.
+ */
+export function radiusMapZoom(radiusKm: number): number {
+  return radiusKm > 38 ? 8 : 9;
 }

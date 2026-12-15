@@ -282,7 +282,7 @@ export class ProfessionalsController {
     return this.professionalsService.upsertMyProfile(req.user.userId, body);
   }
 
-  /** Raggio di ingaggio (standard/urgente, 1-25 km): salvato a parte dal resto del profilo, vedi EngagementRadiusMap. */
+  /** Raggio di ingaggio (standard 1-50 km, urgente 1-25 km): salvato a parte dal resto del profilo, vedi EngagementRadiusMap. */
   @UseGuards(JwtAuthGuard)
   @Patch("me/engagement-radius")
   updateEngagementRadius(

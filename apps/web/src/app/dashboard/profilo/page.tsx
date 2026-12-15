@@ -29,7 +29,7 @@ import {
   type MyProfessionalProfile,
   type MyProfilePreview,
   type MyVerificationStatus,
-  type ProfessionalCategorySlug, professionalPath, validInstallerQualifications, qualificationServicesFor, hasFgasCategory, validFgasNumber, FGAS_NUMBER_MAX_LENGTH, parseSubscriptionTier, subscriptionTierInfo, type SubscriptionTier, profileTextContactMessage
+  type ProfessionalCategorySlug, professionalPath, validInstallerQualifications, qualificationServicesFor, hasFgasCategory, validFgasNumber, FGAS_NUMBER_MAX_LENGTH, parseSubscriptionTier, subscriptionTierInfo, type SubscriptionTier, profileTextContactMessage, DEFAULT_ENGAGEMENT_RADIUS_KM, DEFAULT_URGENT_ENGAGEMENT_RADIUS_KM
 } from "@professionisti/shared";
 import { Autocomplete, Button, Chip, Icon, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -397,10 +397,19 @@ export default function DashboardProfiloPage() {
   // profilo. Spostata sopra al bottone "Salva profilo" del form principale
   // (richiesta esplicita dell'utente), ma resta un salvataggio indipendente.
   const [engagementLocation, setEngagementLocation] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [engagementRadiusKm, setEngagementRadiusKm] = useState(25);
-  const [urgentEngagementRadiusKm, setUrgentEngagementRadiusKm] = useState(25);
+  const [engagementRadiusKm, setEngagementRadiusKm] = useState(DEFAULT_ENGAGEMENT_RADIUS_KM);
+  const [urgentEngagementRadiusKm, setUrgentEngagementRadiusKm] = useState(DEFAULT_URGENT_ENGAGEMENT_RADIUS_KM);
   // I raggi salvati: "Salva profilo" salva anche il raggio se è cambiato (collaudo E-04).
-  const [savedRadius, setSavedRadius] = useState({ engagementRadiusKm: 25, urgentEngagementRadiusKm: 25 });
+  const [savedRadius, setSavedRadius] = useState({ engagementRadiusKm: DEFAULT_ENGAGEMENT_RADIUS_KM, urgentEngagementRadiusKm: DEFAULT_URGENT_ENGAGEMENT_RADIUS_KM });
+  // Da "Cambia la zona" in Oggi o dal link sotto la città: il riquadro
+  // compare solo dopo aver caricato il profilo, quando il browser ha già
+  // provato a scendere all'àncora (docs/changelog/2026-12-15-zona-di-lavoro-35-km.md).
+  const scrolledToRadius = useRef(false);
+  useEffect(() => {
+    if (!engagementLocation || scrolledToRadius.current || window.location.hash !== "#raggio-di-ingaggio") return;
+    scrolledToRadius.current = true;
+    requestAnimationFrame(() => document.getElementById("raggio-di-ingaggio")?.scrollIntoView({ block: "start" }));
+  }, [engagementLocation]);
   // Vero solo se, al primo caricamento, non esisteva ancora alcun profilo:
   // distingue "questo è il primo salvataggio in assoluto" da "una modifica
   // a un profilo già esistente" — serve a decidere se, dopo il salvataggio,
@@ -1365,6 +1374,27 @@ export default function DashboardProfiloPage() {
                 minChars={3}
               />
             </YStack>
+            {/* La zona di lavoro di partenza si vede subito, non solo in fondo
+                alla pagina (docs/changelog/2026-12-15-zona-di-lavoro-35-km.md). */}
+            {comuni?.findComuneByName(city) ? (
+              <Text fontSize={13} color={brand.grafite70}>
+                {`Ricevi le richieste dei clienti fino a ${engagementRadiusKm} km da ${comuni.findComuneByName(city)?.name}. `}
+                {token && engagementLocation ? (
+                  <a
+                    href="#raggio-di-ingaggio"
+                    style={{ color: brand.cianografiaScuro, fontWeight: 700, textDecoration: "underline" }}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      document.getElementById("raggio-di-ingaggio")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                  >
+                    Puoi cambiarlo
+                  </a>
+                ) : (
+                  "Puoi cambiarlo in fondo alla pagina, dopo aver salvato il profilo."
+                )}
+              </Text>
+            ) : null}
           </YStack>
 
           <YStack gap="2">
@@ -1970,6 +2000,7 @@ export default function DashboardProfiloPage() {
             §F5.1), ma la vicinanza visiva rende chiaro che sono due azioni
             distinte invece di lasciarlo isolato più in basso nella pagina. */}
         {token && engagementLocation ? (
+          <div id="raggio-di-ingaggio" style={{ scrollMarginTop: 150 }}>
           <EngagementRadiusSection
             latitude={engagementLocation.latitude}
             longitude={engagementLocation.longitude}
@@ -1982,6 +2013,7 @@ export default function DashboardProfiloPage() {
             savedEngagementRadiusKm={savedRadius.engagementRadiusKm}
             savedUrgentEngagementRadiusKm={savedRadius.urgentEngagementRadiusKm}
           />
+          </div>
         ) : null}
 
         {saved ? (

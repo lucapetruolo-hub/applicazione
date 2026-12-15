@@ -953,8 +953,8 @@ export type ExternalJobStatusInput = z.infer<typeof externalJobStatusSchema>;
  * GuidedRequestsService per il filtro geografico del fan-out invece di una
  * costante fissa uguale per tutti. Range validato qui (unica fonte di
  * verità, stessa pipe ZodValidationPipe già in uso per ogni altro endpoint
- * di questo modulo): 1-35 km per le standard (fino a 35 su richiesta
- * dell'utente, il valore iniziale resta 25), 1-25 km per le urgenti — mai
+ * di questo modulo): 1-50 km per le standard (fino a 50 e di partenza
+ * 35 dal 15/12/2026, decisione di Luca), 1-25 km per le urgenti — mai
  * un raggio a 0 (nessuna copertura).
  */
 

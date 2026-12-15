@@ -90,11 +90,12 @@ import {
   publicOfficeAddress,
   lastUpdateOf,
 } from "@professionisti/shared";
-import { COUNTED_USER, countingFrom, daySinceLaunch } from "../site-counts/counted";
+import { COUNTED_USER, countingFrom, daySinceLaunch, sinceLaunch } from "../site-counts/counted";
 import { recurringVisitInfo } from "../bookings/recurring-jobs.service";
 import { searchableProfileConditions, searchableProfileWhere } from "./searchable-profiles";
 import { calculateDistanceKm } from "../common/geo.util";
-import { workAreaMatch } from "../common/work-area";
+import { requestMatchPoint, workAreaMatch } from "../common/work-area";
+import { farRequestsHint, type ClosedLeadDistance, type FarRequestsHint } from "./far-requests-hint";
 import { PRISMA } from "../prisma/prisma.module";
 import { invoiceRequestView } from "../client-invoice-requests/client-invoice-requests.service";
 import { COURTESY_DOCUMENT_FIELDS, courtesyDocumentSummary } from "../accounting/courtesy-documents";
@@ -381,6 +382,8 @@ export function problemServiceField(
 /** Dati letti per la pagina pubblica del professionista e per la sua anteprima in dashboard. */
 /** Campo "Città" (§383): periodo delle più cercate, quante, quanto si tengono in memoria. */
 const CITY_HINTS_WINDOW_DAYS = 90;
+/** Fin dove guarda indietro "Restringi la zona" in Oggi (farRequestsHint). */
+const FAR_REQUESTS_WINDOW_DAYS = 60;
 const CITY_HINTS_POPULAR = 6;
 const CITY_HINTS_CACHE_MS = 5 * 60 * 1000;
 
@@ -1861,7 +1864,7 @@ export class ProfessionalsService {
    * Aggiorna i due raggi di ingaggio (standard/urgente) del professionista
    * autenticato — editabili separatamente dal resto del profilo
    * (EngagementRadiusMap in /dashboard/profilo ha un proprio bottone
-   * "Salva"). Il range (1-35 km standard, 1-25 urgente) è già validato da updateEngagementRadiusSchema
+   * "Salva"). Il range (1-50 km standard, 1-25 urgente) è già validato da updateEngagementRadiusSchema
    * (ZodValidationPipe, stessa fonte di verità usata da ogni altro endpoint
    * di questo modulo) prima che l'input arrivi qui — nessuna doppia
    * validazione nel service.
@@ -1957,6 +1960,9 @@ export class ProfessionalsService {
         extraCategories: { select: { id: true, slug: true, label: true } },
         categoryOrder: true,
         metrics: { select: { avgResponseTimeMinutes: true } },
+        latitude: true,
+        longitude: true,
+        engagementRadiusKm: true,
       },
     });
     // Confronto con chi in città condivide almeno una delle sue categorie
@@ -1994,6 +2000,7 @@ export class ProfessionalsService {
     const myChat = chatTimes.get(professionalProfileId) ?? null;
     const peerChat = peers.map((p) => chatTimes.get(p.id)).filter((v): v is number => typeof v === "number");
     const round = (value: number) => Math.round(value);
+    const farRequests = await this.farRequestsHintFor(professionalProfileId, me);
     return {
       areaLabel: `${profileCategories(me)
         .map((category) => category.label)
@@ -2008,7 +2015,69 @@ export class ProfessionalsService {
       areaAvgProfileViews30d: peers.length > 0 ? round((peerViews._sum.count ?? 0) / peers.length) : null,
       chatReplyMinutes: myChat !== null ? round(myChat) : null,
       areaChatReplyMinutes: peerChat.length > 0 ? round(peerChat.reduce((sum, v) => sum + v, 0) / peerChat.length) : null,
+      farRequests,
     };
+  }
+
+  /**
+   * Le richieste standard arrivate in automatico negli ultimi
+   * FAR_REQUESTS_WINDOW_DAYS giorni e ormai chiuse per lui, con la distanza:
+   * se lascia senza risposta quasi tutte quelle lontane, Oggi gli suggerisce
+   * di restringere la zona (farRequestsHint,
+   * docs/changelog/2026-12-15-zona-di-lavoro-35-km.md). Dal lancio e senza
+   * clienti di prova (CLAUDE.md §5 punto 17). Solo un suggerimento: un errore
+   * qui non deve mai fermare gli altri numeri di Oggi.
+   */
+  private async farRequestsHintFor(
+    professionalProfileId: string,
+    me: { latitude: number; longitude: number; engagementRadiusKm: number },
+  ): Promise<FarRequestsHint | null> {
+    if (me.latitude === 0 && me.longitude === 0) return null;
+    try {
+      const since = sinceLaunch(new Date(Date.now() - FAR_REQUESTS_WINDOW_DAYS * 24 * 60 * 60 * 1000), countingFrom());
+      const leads = await this.prisma.lead.findMany({
+        where: {
+          professionalProfileId,
+          createdAt: { gte: since },
+          // Dalla bacheca le ha prese lui: non sono arrivate per la zona.
+          fromBoardAt: null,
+          // Solo le richieste mandate a tutti, standard, a domicilio: è il raggio delle standard che si suggerisce di cambiare.
+          guidedRequest: {
+            isUrgent: false,
+            professionalProfileId: null,
+            chosenProfileIds: { isEmpty: true },
+            OR: [{ serviceMode: null }, { serviceMode: { not: "ONLINE" } }],
+            client: COUNTED_USER,
+          },
+        },
+        select: {
+          status: true,
+          guidedRequest: {
+            select: {
+              city: true,
+              matchLatitude: true,
+              matchLongitude: true,
+              quotes: { where: { professionalProfileId }, select: { id: true }, take: 1 },
+            },
+          },
+        },
+        take: 500,
+      });
+      const closed: ClosedLeadDistance[] = [];
+      for (const lead of leads) {
+        const answered = lead.status === "CONVERTED" || lead.guidedRequest.quotes.length > 0;
+        // Ancora aperta e senza preventivo: non si sa ancora.
+        if (!answered && lead.status !== "EXPIRED" && lead.status !== "DECLINED") continue;
+        const comune = findComuneByName(lead.guidedRequest.city);
+        if (!comune) continue;
+        const match = workAreaMatch(me, requestMatchPoint(comune, lead.guidedRequest));
+        if (match) closed.push({ distanceKm: match.distanceKm, answered });
+      }
+      return farRequestsHint(me.engagementRadiusKm, closed);
+    } catch (error) {
+      this.logger.warn(`Suggerimento sulla zona non calcolato: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
   }
 
   /**

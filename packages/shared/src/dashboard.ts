@@ -57,7 +57,7 @@ export type MyProfessionalProfile = {
   coverImageUrl?: string | null;
   coverPreset?: string | null;
   services: { id: string; name: string; priceMinEurCents: number | null; priceMaxEurCents: number | null; priceUnit: ServicePriceUnit; categorySlug?: string | null }[];
-  /** Raggio (km: 1-35 standard, 1-25 urgenti) entro cui arrivano rispettivamente le richieste standard e quelle urgenti — vedi updateEngagementRadiusSchema. */
+  /** Raggio (km: 1-50 standard, 1-25 urgenti) entro cui arrivano rispettivamente le richieste standard e quelle urgenti — vedi updateEngagementRadiusSchema. */
   engagementRadiusKm: number;
   urgentEngagementRadiusKm: number;
   /** Lingue parlate (richiesta esplicita dell'utente), "Italiano" precompilato di default, rimovibile/estendibile. */
@@ -634,6 +634,13 @@ export type ProfessionalInsights = {
   /** Di solito quanto ci mette a rispondere in chat, in minuti (almeno 3 risposte). Facoltativa solo per un'API non ancora aggiornata. */
   chatReplyMinutes?: number | null;
   areaChatReplyMinutes?: number | null;
+  /**
+   * Lascia senza risposta quasi tutte le richieste lontane, oltre `beyondKm`,
+   * e risponde a quelle vicine: Oggi suggerisce di restringere la zona
+   * (docs/changelog/2026-12-15-zona-di-lavoro-35-km.md). null = niente da dire.
+   * Facoltativa solo per un'API non ancora aggiornata.
+   */
+  farRequests?: { far: number; unanswered: number; beyondKm: number } | null;
 };
 
 /**
