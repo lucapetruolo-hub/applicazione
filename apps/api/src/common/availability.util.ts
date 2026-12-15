@@ -15,3 +15,21 @@ export function slotAppliesOnDate(slot: { dayOfWeek: number; date: Date | null }
   }
   return slot.dayOfWeek === date.getUTCDay();
 }
+
+/**
+ * Quanti lavori di una modalità accetta una fascia, o null se quella modalità
+ * non è offerta. Regola unica per l'agenda mostrata al cliente e per i
+ * controlli del server: la modalità è offerta se la casella è spuntata
+ * (`allowsHome`/`allowsOnline`), e una capienza non scritta vale 1
+ * (packages/database/prisma/schema.prisma, AvailabilitySlot). Prima il server
+ * guardava solo la capienza e rifiutava come "non offerta" una fascia che il
+ * cliente aveva appena scelto dall'agenda
+ * (docs/changelog/2026-12-15-fascia-scelta-poi-rifiutata.md).
+ */
+export function slotCapacity(
+  slot: { allowsHome: boolean; allowsOnline: boolean; homeMaxBookings: number | null; onlineMaxBookings: number | null },
+  mode: "HOME" | "ONLINE",
+): number | null {
+  if (mode === "ONLINE") return slot.allowsOnline ? (slot.onlineMaxBookings ?? 1) : null;
+  return slot.allowsHome ? (slot.homeMaxBookings ?? 1) : null;
+}
