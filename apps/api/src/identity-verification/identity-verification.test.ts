@@ -657,3 +657,53 @@ describe("avviso della data del lancio (docs/changelog/2026-12-11-avviso-data-de
     expect(prisma.professionalProfile.findMany).not.toHaveBeenCalled();
   });
 });
+
+describe("link del legale rappresentante dopo un ricaricamento (docs/changelog/2026-12-15-verifica-legale-pagina-ferma.md)", () => {
+  const profileId = "0b6f4c1e-7d1a-4c8e-9a51-2f5a3c9d7e10";
+  function build() {
+    const rep: Record<string, unknown> = { id: "rep-1", firstName: "marco", lastName: "rossi", linkCreatedAt: null, linkExpiresAt: null };
+    const fiscal = {
+      entityType: "BUSINESS",
+      businessName: "Rossi Impianti Srl",
+      vatNumber: "12485671007",
+      businessRegistrationNumber: "LT-123456",
+      registeredStreet: "Via Roma 1",
+      registeredCity: "Milano",
+      registeredPostalCode: "20100",
+      fiscalDeclarationAcceptedAt: new Date(),
+      fiscalDataCompleteAt: new Date(),
+      taxIdChecks: [],
+      representative: rep,
+    };
+    const profile = { id: profileId, userId: "u-1", businessName: "Rossi Impianti", isDemo: false, verified: false, identityExpiredAt: null, deletedAt: null, fiscalProfile: fiscal };
+    const prisma = {
+      professionalProfile: { findUnique: vi.fn(async () => profile) },
+      identityVerification: { findFirst: vi.fn().mockResolvedValue(null) },
+      fiscalRepresentative: { update: vi.fn(async ({ data }) => Object.assign(rep, data)) },
+    };
+    const service = new IdentityVerificationService(prisma as never, { record: vi.fn() } as never, { notify: vi.fn() } as never, {} as never);
+    (service as unknown as { provider: unknown }).provider = { name: "didit", sandbox: false, manualAvailable: false };
+    return { service, profile, prisma };
+  }
+
+  it("il link creato si rimostra uguale finché vale, con il nome a iniziali maiuscole", async () => {
+    const { service, profile } = build();
+    const before = await service.myStatus("u-1");
+    expect(before.representativeLink).toBeNull();
+    expect(before.representativeName).toBe("Marco Rossi");
+
+    const created = await service.representativeLink("u-1");
+    expect(created.name).toBe("Marco Rossi");
+    const after = await service.myStatus("u-1");
+    expect(after.representativeLink).toEqual({ url: created.url, expiresAt: created.expiresAt, createdAt: expect.any(String) });
+    // Il link rimostrato apre davvero la pagina del legale rappresentante.
+    await expect(service.representativeStatus(created.url.split("/verifica-legale/")[1]!)).resolves.toMatchObject({ representativeName: "Marco Rossi" });
+
+    // Verificato o scaduto: non si rimostra più.
+    profile.verified = true;
+    expect((await service.myStatus("u-1")).representativeLink).toBeNull();
+    profile.verified = false;
+    (profile.fiscalProfile.representative as Record<string, unknown>).linkExpiresAt = new Date(Date.now() - 1000);
+    expect((await service.myStatus("u-1")).representativeLink).toBeNull();
+  });
+});
