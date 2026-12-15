@@ -857,7 +857,7 @@ function UnknownJobsCard({ data }: { data: AdminSiteStats }) {
     <AdminCard>
       <CardTitle
         title="Lavori cercati che non esistono sul sito"
-        note="Parole cercate più volte negli ultimi 90 giorni senza trovare niente, o scritte dai professionisti con «Non c'è il tuo lavoro? Scrivilo». Compaiono solo se tornano in più giorni diversi. Dicono quale lavoro aggiungere."
+        note="Parole cercate che non trovano niente. O parole che un pro scrive con «Scrivilo». Ultimi 90 giorni. Una parola si vede solo se torna in tre giorni. Dice quale lavoro aggiungere."
       />
       {data.unknownJobs.length === 0 ? (
         <Text color={brand.grafite70}>
