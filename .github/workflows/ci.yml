@@ -108,8 +108,11 @@ jobs:
           GOBIN: ${{ runner.temp }}/bin
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          # Solo la forma dei file: i comandi dentro "run" li provano già i giri stessi.
-          "$GOBIN/actionlint" -shellcheck= -pyflakes=
+          # Anche i comandi dentro "run", con shellcheck (già sulle macchine di
+          # GitHub): senza di lui actionlint li salterebbe in silenzio, quindi
+          # se manca il controllo si ferma (docs/changelog/2026-12-15-controllo-comandi-dei-giri.md).
+          command -v shellcheck
+          "$GOBIN/actionlint" -pyflakes=
 
   typecheck-build-test:
     runs-on: ubuntu-latest
@@ -440,7 +443,7 @@ jobs:
         run: |
           PORT=3001 EMAIL_VERIFICATION_REQUIRED=false FRONTEND_URL=http://localhost:3000 node apps/api/dist/main.js > api.log 2>&1 &
           pnpm --filter @professionisti/web start > web.log 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://localhost:3001/health > /dev/null && curl -sf -o /dev/null http://localhost:3000 && break; sleep 2; done
+          for _ in $(seq 1 60); do curl -sf http://localhost:3001/health > /dev/null && curl -sf -o /dev/null http://localhost:3000 && break; sleep 2; done
           pnpm --filter @professionisti/e2e lighthouse
 
       - name: Risultati
@@ -548,7 +551,7 @@ jobs:
           nohup "$RUNNER_TEMP/stripe" listen --api-key "$E2E_STRIPE_SECRET_KEY" --all-snapshot --forward-to http://localhost:3001/billing/webhook > stripe-listen.log 2>&1 &
           # Si parte solo con l'inoltro pronto: se Stripe CLI si ferma (opzioni cambiate,
           # chiave sbagliata) il job lo dice qui invece di far fallire le prove più avanti.
-          for i in $(seq 1 30); do grep -q "Ready!" stripe-listen.log && break; sleep 1; done
+          for _ in $(seq 1 30); do grep -q "Ready!" stripe-listen.log && break; sleep 1; done
           grep -q "Ready!" stripe-listen.log || { echo "::error::Stripe CLI non inoltra i webhook:"; cat stripe-listen.log; exit 1; }
 
       - name: Browser per le prove
