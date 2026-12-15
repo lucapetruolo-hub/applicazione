@@ -103,3 +103,38 @@ test("con il profilo completo resta Più tardi, e lascia sul profilo", async ({ 
   await expect(page).toHaveURL(/\/dashboard\/profilo/);
   await expect(page.getByRole("status").filter({ hasText: "Profilo salvato, puoi continuare a completarlo" })).toBeVisible();
 });
+
+test("il popup si apre già completo e i campi non si spostano chiudendolo", async ({ page }) => {
+  // Anteprima lenta come su una rete da telefono: prima il popup si apriva
+  // subito e la riga sui dati fiscali arrivava dopo, spostando i pulsanti
+  // (prova di Luca, docs/changelog/2026-12-15-profilo-rifiniture.md).
+  // La risposta dice "mancano i dati fiscali" come sul sito vero (in prova i
+  // dati fiscali non servono per comparire).
+  await page.route("**/professionals/me/preview", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fulfill({ response, json: body ? { ...body, visibility: "FISCAL_DATA_MISSING" } : body });
+  });
+  await newProfessional(page, "5");
+  const name = page.getByLabel("Nome attività");
+  // Il nome in alto nello schermo, come chi sta compilando.
+  await name.evaluate((field) => window.scrollTo({ top: window.scrollY + field.getBoundingClientRect().top - 160, behavior: "instant" }));
+  await page.getByRole("button", { name: "Salva profilo" }).last().click();
+
+  const saved = page.getByRole("dialog", { name: "Profilo salvato" });
+  await expect(saved).toBeVisible();
+  // Letto una volta sola, senza attendere: deve esserci già all'apertura.
+  expect(await saved.textContent()).toContain("manca un passo: i dati fiscali");
+
+  // Come Safari, che non tiene ferma la pagina da solo quando un riquadro sopra
+  // si allunga (Chrome lo fa con lo "scroll anchoring" e nascondeva il difetto).
+  await page.addStyleTag({ content: "html, body { overflow-anchor: none !important; }" });
+  const before = await name.evaluate((field) => field.getBoundingClientRect().top);
+  await saved.getByRole("button", { name: "Continua il profilo" }).click();
+  await expect(saved).toBeHidden();
+  // Ora c'è il riquadro grande della copertina sopra il nome, ma il nome resta dov'era.
+  await expect(page.getByText("Nessuna copertina: resta lo sfondo del sito")).toBeVisible();
+  const after = await name.evaluate((field) => field.getBoundingClientRect().top);
+  expect(Math.abs(after - before)).toBeLessThan(3);
+});
