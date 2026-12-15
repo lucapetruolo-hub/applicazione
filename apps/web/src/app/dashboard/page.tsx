@@ -62,6 +62,9 @@ export default function DashboardTodayPage() {
   const [awayUntil, setAwayUntil] = useState<string | null>(null);
   // Prestazioni nel profilo: con meno di 3, il promemoria "Aggiungi i lavori che fai".
   const [servicesCount, setServicesCount] = useState<number | null>(null);
+  // Le parti del profilo che i clienti guardano di più, ancora vuote: chi è
+  // uscito dal profilo a metà lo ritrova qui (docs/changelog/2026-12-15-oggi-profilo-a-meta.md).
+  const [emptyProfileParts, setEmptyProfileParts] = useState<ProfilePart[]>([]);
   const [restrictions, setRestrictions] = useState<{ demotedUntil?: string | null; requestsBlockedUntil?: string | null } | null>(null);
   const [profileMissing, setProfileMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +110,7 @@ export default function DashboardTodayPage() {
           setRestrictions(p ? { demotedUntil: p.demotedUntil, requestsBlockedUntil: p.requestsBlockedUntil } : null);
           setAwayUntil(p?.awayUntil ?? null);
           setServicesCount(p ? p.services.length : null);
+          setEmptyProfileParts(p ? missingProfileParts(p) : []);
         }),
       )
       .catch(later(() => setRestrictions(null)));
@@ -792,7 +796,11 @@ export default function DashboardTodayPage() {
                   ) : null}
                   {/* Prestazioni (docs/changelog/2026-11-17-prestazioni-veloci.md): a chi compare
                       già nelle ricerche e ne ha meno di tre, perché ognuna lo fa trovare. */}
-                  {!profileHidden && servicesCount !== null && servicesCount < SERVICES_REMINDER_BELOW ? (
+                  {emptyProfileParts.length > 0 ? (
+                    <div className="today-slot" style={{ order: 5 }}>
+                      <ProfileMissingNotice missing={emptyProfileParts} />
+                    </div>
+                  ) : !profileHidden && servicesCount !== null && servicesCount < SERVICES_REMINDER_BELOW ? (
                     <div className="today-slot" style={{ order: 5 }}>
                       <ServicesNotice count={servicesCount} />
                     </div>
@@ -1052,6 +1060,53 @@ function AgendaNotice({ attention }: { attention: AgendaAttention }) {
       </XStack>
       <Link href="/dashboard/agenda?tab=disponibilita" style={{ textDecoration: "none" }}>
         <CardButton tabIndex={-1}>Apri l'agenda</CardButton>
+      </Link>
+    </XStack>
+  );
+}
+
+type ProfilePart = "foto" | "presentazione" | "prestazioni";
+
+/** Foto, presentazione e prestazioni ancora vuote, nell'ordine della pagina del profilo. */
+function missingProfileParts(profile: { imageUrl: string | null; bio: string | null; services: unknown[] }): ProfilePart[] {
+  return [
+    ...(profile.imageUrl ? [] : (["foto"] as const)),
+    ...(profile.bio?.trim() ? [] : (["presentazione"] as const)),
+    ...(profile.services.length > 0 ? [] : (["prestazioni"] as const)),
+  ];
+}
+
+function italianList(items: string[]): string {
+  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`;
+}
+
+/**
+ * "Completa il profilo: ti mancano …" finché foto, presentazione o prestazioni
+ * sono vuote (richiesta di Luca, docs/changelog/2026-12-15-oggi-profilo-a-meta.md):
+ * chi ha salvato il profilo a metà ed è uscito lo ritrova qui. Il pulsante
+ * porta alla prima parte che manca. Fuori dal percorso a passi (dati fiscali,
+ * identità, pagamenti), che resta com'è.
+ */
+function ProfileMissingNotice({ missing }: { missing: ProfilePart[] }) {
+  return (
+    <XStack role="region" aria-label="Profilo a metà" gap="3" alignItems="center" padding="4" borderRadius={16} backgroundColor={brand.cianografiaVelo} flexWrap="wrap">
+      <XStack flex={1} minWidth={240} gap="3" alignItems="center">
+        <YStack width={40} height={40} borderRadius={999} alignItems="center" justifyContent="center" backgroundColor="#FFFFFF" flexShrink={0} aria-hidden>
+          <Icon name="user-round" size={20} color={brand.cianografiaScuro} />
+        </YStack>
+        <YStack flex={1} minWidth={0} gap={2}>
+          {/* Non "Completa il profilo": è già il titolo del percorso dei dati
+              fiscali, due riquadri con lo stesso nome confondevano. */}
+          <Text fontWeight="800" color={brand.grafite}>
+            Profilo a metà
+          </Text>
+          <Text fontSize={16} color={brand.grafite70}>
+            Ti mancano {italianList(missing)}: i clienti le guardano per scegliere.
+          </Text>
+        </YStack>
+      </XStack>
+      <Link href={`/dashboard/profilo?campo=${missing[0]}`} style={{ textDecoration: "none" }}>
+        <CardButton tabIndex={-1}>Continua il profilo</CardButton>
       </Link>
     </XStack>
   );

@@ -327,8 +327,10 @@ export default function DashboardProfiloPage() {
   const [lateCancelKeepsDeposit, setLateCancelKeepsDeposit] = useState(false);
   const [services, setServices] = useState<EditableService[]>([]);
   // Da Oggi o dal preventivo con "Aggiungi lavori" (?campo=prestazioni): modulo aperto sulle prestazioni.
-  // Da Oggi o dal preventivo: alla prossima apertura del modulo si scorre alle prestazioni.
-  const focusServicesRef = useRef(false);
+  // Da Oggi o dal preventivo: alla prossima apertura del modulo si scorre alla
+  // parte chiesta (prestazioni, foto o presentazione,
+  // docs/changelog/2026-12-15-oggi-profilo-a-meta.md).
+  const focusSectionRef = useRef<string | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   // Copertina del profilo pubblico: si salva subito, come la foto (docs/changelog/2026-11-13-copertina-profilo.md).
   const [cover, setCover] = useState<CoverValue>({ coverImageUrl: null, coverPreset: null });
@@ -487,11 +489,13 @@ export default function DashboardProfiloPage() {
     input.select();
   }, [focusBusinessName, mode, isLoadingProfile]);
   useEffect(() => {
-    if (!focusServicesRef.current || mode !== "edit" || isLoadingProfile) return;
-    const section = document.getElementById("profilo-prestazioni");
+    if (!focusSectionRef.current || mode !== "edit" || isLoadingProfile) return;
+    const section = document.getElementById(focusSectionRef.current);
     if (!section) return;
-    focusServicesRef.current = false;
+    focusSectionRef.current = null;
     section.scrollIntoView({ block: "start" });
+    // La presentazione è un campo: ci si mette subito il cursore.
+    if (section.matches("textarea")) section.focus({ preventScroll: true });
   }, [mode, isLoadingProfile]);
   const [preview, setPreview] = useState<MyProfilePreview | null>(null);
   // Cosa manca per comparire nelle ricerche e inviare preventivi (richiesta
@@ -592,9 +596,15 @@ export default function DashboardProfiloPage() {
           setFocusBusinessName(true);
         }
         // Da Oggi o dal preventivo: si apre il modulo sulle prestazioni.
-        if (profile && (new URLSearchParams(window.location.search).get("campo") === "prestazioni" || window.location.hash === "#profilo-prestazioni")) {
+        const campo = new URLSearchParams(window.location.search).get("campo");
+        if (profile && (campo === "prestazioni" || window.location.hash === "#profilo-prestazioni")) {
           setMode("edit");
-          focusServicesRef.current = true;
+          focusSectionRef.current = "profilo-prestazioni";
+        }
+        // Da Oggi, "Completa il profilo": la foto o la presentazione che mancano.
+        if (profile && (campo === "foto" || campo === "presentazione")) {
+          setMode("edit");
+          focusSectionRef.current = campo === "foto" ? "profilo-identita" : "profilo-campo-presentazione";
         }
         // Primo profilo: parte dalla foto dell'account (quella di Google per
         // chi si è registrato con Google), modificabile come le altre.
@@ -1621,7 +1631,7 @@ export default function DashboardProfiloPage() {
                 </Text>
               ) : null}
             </YStack>
-            <textarea aria-label="Presentazione"
+            <textarea id="profilo-campo-presentazione" aria-label="Presentazione"
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               placeholder="Presenta la tua attività in poche righe."
