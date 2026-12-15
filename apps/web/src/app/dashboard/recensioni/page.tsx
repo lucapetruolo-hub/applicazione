@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { ReceivedReview } from "@professionisti/api-client";
 import { Button, Chip, EmptyState, Icon, Surface, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { MediaPreview } from "@/components/MediaPreview";
 import { ReviewReply } from "@/components/ReviewReply";
 import { PageLoading } from "@/components/PageLoading";
@@ -37,13 +38,16 @@ export default function DashboardRecensioniPage() {
   const [error, setError] = useState<string | null>(null);
   const [onlyUnanswered, setOnlyUnanswered] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!token || !user?.isProfessional) return;
     apiClient
       .receivedReviews(token)
       .then(setReviews)
       .catch((err) => setError(err instanceof Error ? err.message : "Errore nel caricamento."));
   }, [token, user?.isProfessional]);
+  useEffect(load, [load]);
+  // Una recensione nuova compare senza ricaricare (docs/changelog/2026-12-15-pagine-che-si-aggiornano.md).
+  useLiveRefresh(load, Boolean(token && user?.isProfessional));
 
   // Dal link dell'avviso (#recensione-<id>): la lista arriva dopo il primo disegno, quindi si scorre a mano.
   useEffect(() => {

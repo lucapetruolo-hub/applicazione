@@ -16,6 +16,7 @@ import {
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { useAdminOverview } from "@/components/admin/AdminOverviewContext";
 import { AdminCard, AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonSummaryRow } from "@/components/Skeleton";
@@ -68,6 +69,8 @@ function SegnalazioniContent() {
     reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+  // Segnalazioni e ricorsi nuovi senza ricaricare (docs/changelog/2026-12-15-pagine-che-si-aggiornano.md).
+  useLiveRefresh(reload, Boolean(token));
 
   const open = reports?.filter((r) => r.status === "OPEN") ?? [];
   const appeals = reports?.filter((r) => r.appealedAt && !r.appealRejectedAt && !r.revertedAt) ?? [];
