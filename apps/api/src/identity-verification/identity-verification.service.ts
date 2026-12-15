@@ -139,7 +139,7 @@ const UNCLEAR_REASON =
 export const SANDBOX_BADGE_REASON = "Il badge era stato dato con una verifica di prova: rifai la verifica con documento e selfie.";
 export const EXPIRED_BADGE_REASON = "Il documento della tua verifica è scaduto: rifalla con un documento valido. Intanto puoi continuare a inviare preventivi.";
 /** Esito positivo fermato: lo legge il professionista mentre aspetta. */
-const DUPLICATE_DOCUMENT_REASON = "Questo documento risulta già su un altro account: lo controlla una persona del nostro team prima di darti il badge.";
+const DUPLICATE_DOCUMENT_REASON = `Questo documento risulta già su un altro account: lo controlla una persona del nostro team prima di darti il badge, ${MANUAL_REVIEW_TIME}.`;
 const DECLINED_REASON =
   "Il documento o il selfie non sono stati accettati. Usa un documento valido e non scaduto, con buona luce e senza riflessi, e riprova.";
 
@@ -977,6 +977,8 @@ export class IdentityVerificationService {
         for (const admin of admins) {
           await this.notificationsService.notify(admin.id, "ADMIN_IDENTITY_MANUAL_REVIEW", { businessName: owner.businessName, duplicate: duplicateHeld });
         }
+        // Il professionista sa perché il badge non arriva ancora.
+        if (duplicateHeld) await this.notificationsService.notify(owner.userId, "IDENTITY_VERIFICATION_HELD", {});
       }
     }
     return updated;

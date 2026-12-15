@@ -220,6 +220,20 @@ function ManualReviewCard({ row, onDecided }: { row: Row; onDecided: (message: s
               </AdminPill>
             </div>
           ) : null}
+          {identity.sameDocumentProfiles.length > 0 ? (
+            <div style={{ fontSize: 14 }}>
+              <span style={{ color: brand.grafite70 }}>{identity.sameDocumentProfiles.length === 1 ? "L'altro account: " : "Gli altri account: "}</span>
+              {identity.sameDocumentProfiles.map((other, index) => (
+                <span key={other.professionalProfileId}>
+                  {index > 0 ? ", " : null}
+                  <Link href={`/admin/utenti/${other.userId}`} target="_blank" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
+                    {other.businessName}
+                  </Link>
+                  {other.closed ? " (chiuso)" : null}
+                </span>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <ol style={{ listStyle: "none", margin: "8px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 16 }}>
@@ -243,7 +257,7 @@ function ManualReviewCard({ row, onDecided }: { row: Row; onDecided: (message: s
           <Step n={3} title="Decidi">
             {mode === "idle" ? (
               <XStack gap="2" flexWrap="wrap">
-                <Button size="3" variant="primary" disabled={saving || loading} onPress={() => (allGood ? void decide("APPROVE") : setMode("approve"))}>
+                <Button size="3" variant="primary" disabled={saving || loading} onPress={() => setMode("approve")}>
                   {saving ? "…" : "Approva"}
                 </Button>
                 <Button size="3" variant="secondary" disabled={saving} onPress={() => setMode("decline")}>
@@ -258,7 +272,9 @@ function ManualReviewCard({ row, onDecided }: { row: Row; onDecided: (message: s
                     ? "Lo stesso documento è già su un altro account. Approvi solo se sei sicuro che sia della stessa persona."
                     : error || !check
                       ? "Non hai visto il confronto dei dati. Approvi solo se hai controllato le foto."
-                      : "Il confronto ha trovato qualcosa da guardare. Approvi lo stesso?"}
+                      : allGood
+                        ? "Il professionista riceve subito il badge Verificato. Hai guardato le foto?"
+                        : "Il confronto ha trovato qualcosa da guardare. Approvi lo stesso?"}
                 </Text>
                 <XStack gap="2" flexWrap="wrap">
                   <Button size="3" variant="primary" disabled={saving} onPress={() => void decide("APPROVE")}>

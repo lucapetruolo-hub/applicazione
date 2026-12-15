@@ -64,10 +64,15 @@ export class ProfessionalVerificationService {
     // Stesso documento su altri account (impronta del numero, docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
     const hashes = [...new Set(profiles.map((p) => p.identityVerifications[0]?.documentNumberHash).filter((h): h is string => !!h))];
     const sameDocument = hashes.length
-      ? await this.prisma.identityVerification.findMany({ where: { documentNumberHash: { in: hashes } }, distinct: ["documentNumberHash", "professionalProfileId"], select: { documentNumberHash: true, professionalProfileId: true } })
+      ? await this.prisma.identityVerification.findMany({
+          where: { documentNumberHash: { in: hashes } },
+          distinct: ["documentNumberHash", "professionalProfileId"],
+          select: { documentNumberHash: true, professionalProfileId: true, professionalProfile: { select: { userId: true, businessName: true, deletedAt: true } } },
+        })
       : [];
-    const otherAccounts = (hash: string | null | undefined, profileId: string) =>
-      hash ? sameDocument.filter((v) => v.documentNumberHash === hash && v.professionalProfileId !== profileId).length : 0;
+    const otherProfiles = (hash: string | null | undefined, profileId: string) =>
+      hash ? sameDocument.filter((v) => v.documentNumberHash === hash && v.professionalProfileId !== profileId) : [];
+    const otherAccounts = (hash: string | null | undefined, profileId: string) => otherProfiles(hash, profileId).length;
 
     const provider = identityProviderFromEnv();
     // Prima i documenti da controllare a mano: hanno una scadenza promessa al professionista.
@@ -108,6 +113,10 @@ export class ProfessionalVerificationService {
             manualReview: profile.identityVerifications[0].manualReview,
             consoleUrl: provider?.consoleUrl(profile.identityVerifications[0].providerSessionId) ?? null,
             sameDocumentAccounts: otherAccounts(profile.identityVerifications[0].documentNumberHash, profile.id),
+            // Gli altri account, per aprirli dalla scheda "Da decidere" (al massimo 5).
+            sameDocumentProfiles: otherProfiles(profile.identityVerifications[0].documentNumberHash, profile.id)
+              .slice(0, 5)
+              .map((v) => ({ professionalProfileId: v.professionalProfileId, userId: v.professionalProfile.userId, businessName: v.professionalProfile.businessName, closed: !!v.professionalProfile.deletedAt })),
             duplicateHeld: profile.identityVerifications[0].status === "NEEDS_REVIEW" && !!profile.identityVerifications[0].duplicateHeldAt,
             // Stessa scadenza dei "Da fare" (admin-queue.service.ts): 2 giorni lavorativi promessi al professionista.
             decideBy:

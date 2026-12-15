@@ -78,3 +78,27 @@ finto Didit: Rifiuta con il motivo pronto (il professionista lo legge, il
 fornitore è "Declined", il webhook dopo non cambia nulla), poi secondo giro
 con Approva (badge subito, "Verificato da" l'admin); foto da telefono e
 computer.
+
+## Terza parte: link all'altro account, motivo sempre detto, conferma (15/12/2026)
+
+**Richiesta (Luca, 15/12/2026)**: "1si, 2si, 3si, 4si" alle migliorie (link
+all'altro account, riga al professionista, conferma sempre prima di Approva,
+prova vera in Sandbox) e "una riga con la motivazione, per esempio anche se
+scrive diversamente dal documento, o se non è leggibile il documento".
+
+**Cosa cambia**
+- Scheda "Da decidere": "L'altro account: …" con il link alla sua scheda in
+  Persone (fino a 5, anche chiusi, `sameDocumentProfiles`).
+- "Approva" chiede sempre conferma ("Il professionista riceve subito il
+  badge Verificato. Hai guardato le foto?").
+- Documento fermato perché doppio: notifica ed email nuove
+  `IDENTITY_VERIFICATION_HELD` (argomento "Account e sicurezza"), e la
+  pagina Verifica identità dice il motivo.
+- Verifica non riuscita: anche la notifica sul sito (non solo l'email) dice
+  il motivo, che c'è sempre (dati diversi dal documento, documento non
+  leggibile, commento di chi ha controllato).
+
+**Verifica**: seconda prova nel browser in `verifica-a-mano.spec.ts`: due
+account con lo stesso documento, il primo prende il badge, il secondo no
+(notifica, motivo sulla pagina, voce rossa, link al primo), poi Approva con
+la conferma.

@@ -95,6 +95,8 @@ export type ProfessionalVerificationRow = {
      * docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
      */
     sameDocumentAccounts: number;
+    /** Gli altri account con lo stesso documento (al massimo 5), anche chiusi. */
+    sameDocumentProfiles: { professionalProfileId: string; userId: string; businessName: string; closed: boolean }[];
     /** Esito positivo fermato perché il documento è già su un altro account: decide una persona. */
     duplicateHeld: boolean;
     /** Controllo a mano da decidere: entro quando (2 giorni lavorativi promessi al professionista). */

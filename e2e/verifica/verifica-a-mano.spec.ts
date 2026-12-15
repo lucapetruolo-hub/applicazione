@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
 import { WEB_URL } from "../fixtures/env";
 import { testToken } from "../fixtures/preventivi";
-import { diditOutcome, diditSession } from "./finto-didit";
+import { FINTO_DIDIT_URL, diditOutcome, diditSession } from "./finto-didit";
 
 /**
  * Controllo a mano dell'identità, dal pulsante all'esito, con un finto Didit
@@ -186,6 +186,9 @@ test("controllo a mano: Da fare dell'Admin, Rifiuta con il motivo, poi Approva",
   const card2 = admin.getByRole("region", { name: `Rossi Idraulica ${stamp}` });
   await expect(card2.getByRole("status")).toContainText("I dati coincidono");
   await card2.getByRole("button", { name: "Approva" }).click();
+  // Sempre una conferma prima del badge.
+  await expect(card2).toContainText("Il professionista riceve subito il badge Verificato");
+  await card2.getByRole("button", { name: "Sì, approva" }).click();
   await expect(admin.getByText(`Rossi Idraulica ${stamp} ora è verificato`)).toBeVisible();
   expect((await diditSession(second)).status).toBe("Approved");
   await pro.goto("/dashboard/verifica-identita");
@@ -207,4 +210,90 @@ test("controllo a mano: Da fare dell'Admin, Rifiuta con il motivo, poi Approva",
   await expect(stats).toContainText("A mano: approvate / rifiutate");
   await admin.getByText("Verifica dell'identità: selfie o a mano", { exact: true }).scrollIntoViewIfNeeded();
   await admin.screenshot({ path: "test-results/verifica-a-mano-andamento.png" });
+});
+
+/** Un professionista con i dati fiscali di Mario Rossi (stessa persona su due account). */
+async function createPro(label: string): Promise<{ userId: string; profileId: string }> {
+  const category = await prisma.category.findFirstOrThrow({ where: { slug: "idraulico" } });
+  const user = await prisma.user.create({
+    data: { role: "PROFESSIONAL", email: `${label}-${stamp}@test.it`, name: "Mario", surname: "Rossi", emailVerifiedAt: new Date(), legalConsentAt: new Date() },
+  });
+  const profile = await prisma.professionalProfile.create({
+    data: { userId: user.id, categoryId: category.id, businessName: `${label} ${stamp}`, city: "Latina", latitude: 41.4677, longitude: 12.9036 },
+  });
+  await prisma.professionalFiscalProfile.create({
+    data: {
+      professionalProfileId: profile.id,
+      entityType: "PRIVATE_INDIVIDUAL",
+      fiscalFirstName: "Mario",
+      fiscalLastName: "Rossi",
+      fiscalCodiceFiscale: "RSSMRA80A01H501U",
+      dateOfBirth: new Date("1980-01-01T00:00:00Z"),
+      registeredStreet: "Via Roma 1",
+      registeredCity: "Latina",
+      registeredPostalCode: "04100",
+      fiscalDeclarationAcceptedAt: new Date(),
+    },
+  });
+  return { userId: user.id, profileId: profile.id };
+}
+
+/** Verifica automatica (documento e selfie) riuscita sul finto Didit, con il webhook firmato. */
+async function automaticApproved(profileId: string, documentNumber: string): Promise<string> {
+  const created = await fetch(`${FINTO_DIDIT_URL}/v3/session/`, {
+    method: "POST",
+    headers: { "x-api-key": "prova", "Content-Type": "application/json" },
+    body: JSON.stringify({ workflow_id: "flusso-selfie", vendor_data: profileId, callback: `${WEB_URL}/dashboard/verifica-identita` }),
+  });
+  const { session_id: sessionId } = (await created.json()) as { session_id: string };
+  await prisma.identityVerification.create({ data: { professionalProfileId: profileId, provider: "didit", providerSessionId: sessionId, status: "PROCESSING", biometricConsentAt: new Date() } });
+  await diditOutcome(sessionId, {
+    status: "Approved",
+    id_verifications: [{ first_name: "Mario", last_name: "Rossi", date_of_birth: "1980-01-01", document_number: documentNumber, expiration_date: "2031-01-01" }],
+  });
+  return sessionId;
+}
+
+test("stesso documento su due account: il secondo non prende il badge, decide una persona", async ({ browser }) => {
+  const documentNumber = `CD${String(stamp).slice(-7)}`;
+  const first = await createPro("Primo account");
+  const second = await createPro("Secondo account");
+
+  // Il primo account: badge come sempre.
+  await automaticApproved(first.profileId, documentNumber);
+  expect((await prisma.professionalProfile.findUniqueOrThrow({ where: { id: first.profileId } })).verified).toBe(true);
+
+  // Il secondo, con lo stesso documento: niente badge, avviso con il motivo.
+  await automaticApproved(second.profileId, documentNumber);
+  const held = await prisma.identityVerification.findFirstOrThrow({ where: { professionalProfileId: second.profileId }, orderBy: { createdAt: "desc" } });
+  expect(held.status).toBe("NEEDS_REVIEW");
+  expect(held.duplicateHeldAt).not.toBeNull();
+  expect((await prisma.professionalProfile.findUniqueOrThrow({ where: { id: second.profileId } })).verified).toBe(false);
+  expect(await prisma.notification.count({ where: { userId: second.userId, type: "IDENTITY_VERIFICATION_HELD" } })).toBeGreaterThan(0);
+  const pro = await pageAs(browser, testToken(second.userId));
+  await pro.goto("/dashboard/verifica-identita");
+  await expect(pro.getByText("risulta già su un altro account").first()).toBeVisible();
+  await pro.screenshot({ path: "test-results/documento-doppio-professionista.png" });
+
+  // Admin: voce rossa nei Da fare e scheda con il link all'altro account.
+  const admin = await pageAs(browser, testToken(adminId, { amfa: Math.floor(Date.now() / 1000) }));
+  await admin.goto("/admin");
+  const row = admin.locator("table.admin-queue tbody tr").filter({ hasText: `Secondo account ${stamp}` });
+  await expect(row).toContainText("Documento già usato da un altro account");
+  await admin.goto("/admin/verifiche");
+  const card = admin.getByRole("region", { name: `Secondo account ${stamp}` });
+  await expect(card).toContainText("Verifica riuscita, ma il documento è già su un altro account");
+  await expect(card.getByRole("link", { name: `Primo account ${stamp}` })).toHaveAttribute("href", `/admin/utenti/${first.userId}`);
+  await expect(card.getByRole("status")).toContainText("già stato usato");
+  await card.scrollIntoViewIfNeeded();
+  await admin.screenshot({ path: "test-results/documento-doppio-scheda-telefono.png" });
+
+  // Approva con la conferma: badge e "Verificato da" l'admin.
+  await card.getByRole("button", { name: "Approva" }).click();
+  await expect(card).toContainText("Approvi solo se sei sicuro che sia della stessa persona");
+  await card.getByRole("button", { name: "Sì, approva" }).click();
+  await expect(admin.getByText(`Secondo account ${stamp} ora è verificato`)).toBeVisible();
+  const profile = await prisma.professionalProfile.findUniqueOrThrow({ where: { id: second.profileId } });
+  expect(profile.verified).toBe(true);
+  expect(profile.verifiedByUserId).toBe(adminId);
 });

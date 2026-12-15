@@ -2606,6 +2606,18 @@ const BUILDERS: Record<string, Builder> = {
     ],
     cta: { label: "Apri Verifica profili", url: `${frontendUrl()}/admin/verifiche` },
   }),
+  // Esito fermato: documento già su un altro account (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+  IDENTITY_VERIFICATION_HELD: (_payload, ctx) => ({
+    kind: "account",
+    subject: "Stiamo controllando il tuo documento",
+    greeting: ctx.name,
+    title: "Il tuo documento lo controlla una persona",
+    paragraphs: [
+      "La verifica è andata bene, ma lo stesso documento risulta già su un altro account. Per sicurezza lo controlla una persona del nostro team prima di darti il badge Verificato.",
+      "Non devi fare nulla: ti scriviamo appena abbiamo deciso, di solito entro 2 giorni lavorativi. Se hai due account, scrivici dalla pagina Contatti.",
+    ],
+    cta: { label: "Vedi la verifica", url: `${frontendUrl()}/dashboard/verifica-identita` },
+  }),
   // Verifica in attesa ripresa e promemoria (§256).
   IDENTITY_VERIFICATION_READY: (_payload, ctx) => ({
     kind: "account",
