@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { CronExpression } from "@nestjs/schedule";
 import type { IdentityVerification, Prisma, PrismaClient, TaxIdCheck } from "@professionisti/database";
 import {
@@ -7,6 +7,7 @@ import {
   MANUAL_REVIEW_TIME,
   birthDateFromCodiceFiscale,
   fiscalDataMissing,
+  type IdentityDocumentCheck,
   type MyVerificationStatus,
   type RepresentativeVerificationView,
 } from "@professionisti/shared";
@@ -20,6 +21,7 @@ import { toTaxIdCheckView } from "../tax-id-check/tax-id-check.service";
 import { IdentityProviderError, type IdentityDecision, type IdentityProvider } from "./identity-provider";
 import { identityProviderFromEnv, identityVerificationNeeded } from "./identity-provider-env";
 import { matchDocumentToFiscal, type ExpectedPerson } from "./identity-match";
+import { buildDocumentCheck, documentFingerprint } from "./document-check";
 import { verificationValidUntil } from "./validity";
 import { parseRepresentativeLinkToken, representativeLinkToken, representativeLinkValid } from "./representative-link-token";
 import { cardCanBeGiven, hasLaunched, launchDate } from "../subscriptions/subscription-rules";
@@ -753,6 +755,29 @@ export class IdentityVerificationService {
     return true;
   }
 
+  /**
+   * Confronto per il controllo a mano in /admin/verifiche: dati letti dal
+   * documento accanto a quelli scritti, avvisi e suggerimento. Si chiede al
+   * fornitore ogni volta e non si salva nulla (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+   */
+  async documentCheck(professionalProfileId: string): Promise<IdentityDocumentCheck> {
+    const row = await this.prisma.identityVerification.findFirst({ where: { professionalProfileId }, orderBy: { createdAt: "desc" } });
+    if (!row || row.providerSessionId.startsWith("standby-")) throw new NotFoundException("Nessuna verifica del documento per questo professionista.");
+    if (!this.provider || row.providerDeletedAt) throw new BadRequestException("Le foto e i dati di questa verifica non sono più disponibili.");
+    const profile = await this.prisma.professionalProfile.findUnique({ where: { id: professionalProfileId }, select: { fiscalProfile: { include: FISCAL_INCLUDE } } });
+    let decision: IdentityDecision;
+    try {
+      decision = await this.provider.getDecision(row.providerSessionId);
+    } catch (error) {
+      if (error instanceof IdentityProviderError) throw new ServiceUnavailableException("Il servizio di verifica non risponde: riprova tra poco.");
+      throw error;
+    }
+    const hash = this.provider.sandbox ? null : (documentFingerprint(decision.person?.documentNumber) ?? row.documentNumberHash);
+    if (hash && hash !== row.documentNumberHash) await this.prisma.identityVerification.update({ where: { id: row.id }, data: { documentNumberHash: hash } });
+    const sameDocumentAccounts = hash ? await countOtherAccountsWithDocument(this.prisma, hash, professionalProfileId) : 0;
+    return buildDocumentCheck({ decision, expected: expectedPerson(profile?.fiscalProfile ?? null), sameDocumentAccounts, sandbox: this.provider.sandbox });
+  }
+
   /** Webhook del fornitore: firma verificata, poi l'esito si rilegge dalla sua API (mai fidarsi del solo contenuto). */
   async handleWebhook(rawBody: Buffer, headers: Record<string, string | string[] | undefined>): Promise<{ received: true }> {
     if (!this.provider) return { received: true };
@@ -813,11 +838,26 @@ export class IdentityVerificationService {
           break;
         }
         const match = matchDocumentToFiscal(decision.person, expectedPerson(owner.fiscalProfile));
+        // Controllo a mano senza dati letti dal documento (flusso senza il passo
+        // di lettura): ha deciso una persona del team guardando il documento, e
+        // non c'è nulla da confrontare. Se i dati ci sono, il confronto resta e
+        // ferma anche un "Approva" dato per sbaglio
+        // (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+        if (row.manualReview && !decision.person) {
+          this.logger.warn(`Verifica ${row.id} approvata a mano senza dati letti dal documento: confronto con i dati fiscali fatto dalla persona.`);
+          next = { status: "APPROVED", reason: null };
+          break;
+        }
         next = match.matched ? { status: "APPROVED", reason: null } : { status: "DECLINED", reason: match.reason };
         break;
       }
     }
-    if (next.status === row.status && decision.providerStatus === row.providerStatus) return row;
+    // Impronta del numero del documento (mai il numero): serve a trovare lo stesso documento su più account.
+    const documentNumberHash = this.provider?.sandbox ? null : documentFingerprint(decision.person?.documentNumber);
+    const newHash = documentNumberHash && documentNumberHash !== row.documentNumberHash ? documentNumberHash : null;
+    if (next.status === row.status && decision.providerStatus === row.providerStatus) {
+      return newHash ? this.prisma.identityVerification.update({ where: { id: row.id }, data: { documentNumberHash: newHash } }) : row;
+    }
     // Perché non è andata: i codici degli avvisi del fornitore (mai i dati della persona), per capirlo dai log.
     const why = decision.warnings.length > 0 ? ` (avvisi: ${decision.warnings.join(", ")})` : "";
     if (next.status === "DECLINED" && next.status !== row.status) {
@@ -831,6 +871,7 @@ export class IdentityVerificationService {
         reason: next.reason,
         providerStatus: decision.providerStatus,
         decidedAt: decided ? new Date() : row.decidedAt,
+        ...(newHash ? { documentNumberHash: newHash } : {}),
         // Dal documento si conserva solo la scadenza (§338).
         ...(next.status === "APPROVED" ? { documentExpiresAt: documentExpiry(decision.documentExpiresAt), expiryRemindedAt: null } : {}),
       },
@@ -874,4 +915,14 @@ export function expectedPerson(fiscal: FiscalWithChecks | null): ExpectedPerson 
     dateOfBirth: fiscal.dateOfBirth ? fiscal.dateOfBirth.toISOString().slice(0, 10) : null,
     codiceFiscale: fiscal.fiscalCodiceFiscale?.trim().toUpperCase() || null,
   };
+}
+
+/** Altri account (anche chiusi) con una verifica dello stesso documento. */
+export async function countOtherAccountsWithDocument(prisma: Pick<PrismaClient, "identityVerification">, hash: string, professionalProfileId: string): Promise<number> {
+  const others = await prisma.identityVerification.findMany({
+    where: { documentNumberHash: hash, professionalProfileId: { not: professionalProfileId } },
+    distinct: ["professionalProfileId"],
+    select: { professionalProfileId: true },
+  });
+  return others.length;
 }

@@ -18,7 +18,7 @@ const tokens = (value: string | null) =>
     .filter(Boolean);
 
 /** Tutte le parole di uno stanno nell'altro: "Maria" e "Maria Grazia" vanno bene, "Mario" e "Maria" no. */
-function sameNames(a: string | null, b: string | null): boolean {
+export function sameNames(a: string | null, b: string | null): boolean {
   const left = tokens(a);
   const right = tokens(b);
   if (left.length === 0 || right.length === 0) return false;

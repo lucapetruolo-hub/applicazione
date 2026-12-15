@@ -225,7 +225,10 @@
   cancellate su nostra richiesta 3 anni dopo l'esito (decisione del 15/12/2026), o il giorno dopo la
   chiusura dell'account (`deleteFromProvider`, ogni notte alle 4:30,
   docs/changelog/2026-12-02-dati-didit-e-ia.md); nella console Didit
-  conservazione a 1 mese e "miglioramento dei modelli" spento (2/12/2026); la conservazione va portata a 3 anni (serve il piano Growth, il gratuito arriva a 1 anno).
+  conservazione 1 anno (piano gratuito) e "miglioramento dei modelli" spento; Growth e 3 anni entro 11 mesi dal lancio (scelta di Luca del 15/12/2026).
+  Impronta cifrata (HMAC) del numero del documento, mai il numero, finché
+  l'account esiste: trova lo stesso documento su più account
+  (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
 - **Prima del lancio**: valutazione d'impatto (DPIA, art. 35) per il dato
   biometrico (bozza in analisi/mappa-dati-e-dpia-selfie.md), DPA con Didit e
   Openapi firmati dalla società (checklist del lancio, punto 51).

@@ -61,6 +61,14 @@ export class ProfessionalVerificationService {
       : [];
     const verifierName = new Map(verifiers.map((u) => [u.id, [u.name, u.surname].filter(Boolean).join(" ") || u.email || "Admin"]));
 
+    // Stesso documento su altri account (impronta del numero, docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+    const hashes = [...new Set(profiles.map((p) => p.identityVerifications[0]?.documentNumberHash).filter((h): h is string => !!h))];
+    const sameDocument = hashes.length
+      ? await this.prisma.identityVerification.findMany({ where: { documentNumberHash: { in: hashes } }, distinct: ["documentNumberHash", "professionalProfileId"], select: { documentNumberHash: true, professionalProfileId: true } })
+      : [];
+    const otherAccounts = (hash: string | null | undefined, profileId: string) =>
+      hash ? sameDocument.filter((v) => v.documentNumberHash === hash && v.professionalProfileId !== profileId).length : 0;
+
     const provider = identityProviderFromEnv();
     // Prima i documenti da controllare a mano: hanno una scadenza promessa al professionista.
     const toCheck = (p: (typeof profiles)[number]) => (p.identityVerifications[0]?.status === "NEEDS_REVIEW" ? 0 : 1);
@@ -99,6 +107,7 @@ export class ProfessionalVerificationService {
             validUntil: profile.identityVerifications[0].status === "APPROVED" ? verificationValidUntil(profile.identityVerifications[0]).toISOString() : null,
             manualReview: profile.identityVerifications[0].manualReview,
             consoleUrl: provider?.consoleUrl(profile.identityVerifications[0].providerSessionId) ?? null,
+            sameDocumentAccounts: otherAccounts(profile.identityVerifications[0].documentNumberHash, profile.id),
           }
         : null,
       taxIdChecks: (profile.fiscalProfile?.taxIdChecks ?? []).map((c) => ({ kind: c.kind, status: c.status, detail: c.detail, officialName: c.officialName })),

@@ -76,7 +76,17 @@ export class IdentityVerificationWebhookController {
 @UseGuards(JwtAuthGuard, AdminGuard)
 @Controller("admin/professional-verifications")
 export class AdminIdentityVerificationController {
-  constructor(private readonly taxIdCheckService: TaxIdCheckService) {}
+  constructor(
+    private readonly taxIdCheckService: TaxIdCheckService,
+    private readonly identityVerificationService: IdentityVerificationService,
+  ) {}
+
+  /** Controllo a mano: dati del documento accanto a quelli scritti, avvisi e suggerimento (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md). */
+  @RequireAdminScope("MODERATION")
+  @Get(":id/document-check")
+  documentCheck(@Param("id") id: string) {
+    return this.identityVerificationService.documentCheck(id);
+  }
 
   /** "Ricontrolla ora": rifà subito la verifica di codice fiscale e partita IVA (§254). */
   @RequireAdminScope("MODERATION")

@@ -202,10 +202,12 @@ export function diditDecision(body: Record<string, unknown>): IdentityDecision {
         lastName: str(entry.last_name),
         dateOfBirth: str(entry.date_of_birth),
         personalNumber: str(entry.personal_number) ?? str(entry.tax_number),
+        documentNumber: str(entry.document_number),
+        expiresAt: (str(entry.expiration_date) ?? str(entry.date_of_expiry))?.slice(0, 10) ?? null,
       }
     : null;
   const warnings = diditWarnings(body);
-  const documentExpiresAt = entry ? (str(entry.expiration_date) ?? str(entry.date_of_expiry))?.slice(0, 10) ?? null : null;
+  const documentExpiresAt = person?.expiresAt ?? null;
   const reviewerNote = outcome === "DECLINED" ? diditReviewerNote(body) : null;
   return { providerStatus, outcome, person, warnings, reason: diditReason(warnings), documentExpiresAt, reviewerNote };
 }

@@ -35,7 +35,7 @@ describe("Didit", () => {
       id_verifications: [{ first_name: "Mario", last_name: "Rossi", date_of_birth: "1980-01-01", personal_number: "RSSMRA80A01H501U" }],
     });
     expect(decision.outcome).toBe("APPROVED");
-    expect(decision.person).toEqual({ firstName: "Mario", lastName: "Rossi", dateOfBirth: "1980-01-01", personalNumber: "RSSMRA80A01H501U" });
+    expect(decision.person).toEqual({ firstName: "Mario", lastName: "Rossi", dateOfBirth: "1980-01-01", personalNumber: "RSSMRA80A01H501U", documentNumber: null, expiresAt: null });
     expect(diditDecision({ status: "Declined" }).outcome).toBe("DECLINED");
     expect(diditDecision({ status: "In Review" }).outcome).toBe("REVIEW");
     expect(diditDecision({ status: "Abandoned" }).outcome).toBe("EXPIRED");
@@ -250,6 +250,45 @@ describe("esito applicato", () => {
     });
     expect(approved.status).toBe("APPROVED");
     expect(verification.markVerifiedByProvider).toHaveBeenCalledWith("pp-1", "didit");
+  });
+
+  it("controllo a mano approvato senza dati letti dal documento: decide la persona (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md)", async () => {
+    const { service, row, verification } = build();
+    const manual = { ...row, manualReview: true, status: "NEEDS_REVIEW" };
+    const approved = await service.apply(manual as never, { providerStatus: "Approved", outcome: "APPROVED", person: null, warnings: [], reason: null });
+    expect(approved.status).toBe("APPROVED");
+    expect(verification.markVerifiedByProvider).toHaveBeenCalledWith("pp-1", "didit");
+    // Il selfie automatico senza dati letti resta rifiutato.
+    const auto = await build().service.apply(row as never, { providerStatus: "Approved", outcome: "APPROVED", person: null, warnings: [], reason: null });
+    expect(auto.status).toBe("DECLINED");
+  });
+
+  it("controllo a mano approvato ma con dati diversi: resta il confronto, niente badge", async () => {
+    const { service, row, verification } = build();
+    const manual = { ...row, manualReview: true, status: "NEEDS_REVIEW" };
+    const updated = await service.apply(manual as never, {
+      providerStatus: "Approved",
+      outcome: "APPROVED",
+      person: { firstName: "Luigi", lastName: "Bianchi", dateOfBirth: "1985-02-02", personalNumber: null },
+      warnings: [],
+      reason: null,
+    });
+    expect(updated.status).toBe("DECLINED");
+    expect(verification.markVerifiedByProvider).not.toHaveBeenCalled();
+  });
+
+  it("salva solo l'impronta del numero del documento, mai il numero", async () => {
+    const { service, row, prisma } = build();
+    await service.apply(row as never, {
+      providerStatus: "Approved",
+      outcome: "APPROVED",
+      person: { firstName: "Mario", lastName: "Rossi", dateOfBirth: "1980-01-01", personalNumber: null, documentNumber: "CA12345AB" },
+      warnings: [],
+      reason: null,
+    });
+    const data = (prisma.identityVerification.update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
+    expect(data.documentNumberHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(data)).not.toContain("CA12345AB");
   });
 
   it("rifiuto a mano con un commento: il professionista legge il commento (docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md)", async () => {

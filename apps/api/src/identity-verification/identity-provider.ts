@@ -13,6 +13,10 @@ export type DocumentPerson = {
   dateOfBirth: string | null;
   /** Numero personale stampato sul documento: sulla CIE è il codice fiscale. */
   personalNumber: string | null;
+  /** Numero del documento: si salva solo la sua impronta, per trovare lo stesso documento su più account. */
+  documentNumber?: string | null;
+  /** Scadenza letta (AAAA-MM-GG), solo da mostrare all'admin. */
+  expiresAt?: string | null;
 };
 
 export type IdentityDecision = {

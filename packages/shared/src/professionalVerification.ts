@@ -70,7 +70,39 @@ export type ProfessionalVerificationRow = {
     /** Controllo a mano (docs/changelog/2026-12-10-verifica-a-mano.md): pagina della console dove si decide. */
     manualReview: boolean;
     consoleUrl: string | null;
+    /**
+     * Altri account con lo stesso documento (impronta del numero, mai il numero:
+     * docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+     */
+    sameDocumentAccounts: number;
   } | null;
   /** Verifiche di codice fiscale e partita IVA (VIES, Openapi). */
   taxIdChecks: { kind: "CODICE_FISCALE" | "PARTITA_IVA"; status: "PENDING" | "VALID" | "INVALID" | "REVIEW"; detail: string | null; officialName: string | null }[];
+};
+
+/** Una riga del confronto "scritto dal professionista" / "letto dal documento". */
+export type IdentityDocumentCheckField = {
+  label: string;
+  written: string | null;
+  document: string | null;
+  /** null = non si può confrontare (manca uno dei due). */
+  same: boolean | null;
+};
+
+/**
+ * Confronto per il controllo a mano in /admin/verifiche
+ * (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md): letto al
+ * momento dal fornitore, mai salvato. Le foto non passano da nessuna IA: il
+ * suggerimento nasce solo da dati e avvisi del fornitore.
+ */
+export type IdentityDocumentCheck = {
+  /** Il fornitore ha letto i dati del documento. */
+  readable: boolean;
+  /** Verifica di prova: i dati del documento sono finti. */
+  sandbox: boolean;
+  fields: IdentityDocumentCheckField[];
+  /** Avvisi del fornitore, in parole semplici. */
+  warnings: string[];
+  sameDocumentAccounts: number;
+  suggestion: { tone: "ok" | "warn" | "danger"; text: string };
 };

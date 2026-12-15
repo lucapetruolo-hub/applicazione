@@ -7,6 +7,7 @@ import {
   PROFESSIONAL_ENTITY_TYPE_LABEL,
   TAX_ID_KIND_LABEL,
   type ProfessionalEntityTypeValue,
+  type IdentityDocumentCheck,
   type ProfessionalVerificationFilter,
   type ProfessionalVerificationRow,
 } from "@professionisti/shared";
@@ -40,6 +41,89 @@ const TAX_TEXT: Record<Row["taxIdChecks"][number]["status"], string> = {
   INVALID: "non valido",
   PENDING: "in controllo",
 };
+
+const CHECK_TONE: Record<IdentityDocumentCheck["suggestion"]["tone"], { bg: string; fg: string }> = {
+  // Stessi colori di AdminPill.
+  ok: { bg: "#E6F4EA", fg: "#1E7B34" },
+  warn: { bg: "#FFF3CD", fg: "#7A5F00" },
+  danger: { bg: "#FDE7E9", fg: "#B02A37" },
+};
+
+/**
+ * Controllo a mano: dati scritti accanto a quelli letti dal documento, avvisi
+ * e un suggerimento (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+ * Si caricano solo quando l'admin li chiede e non si salvano. Il volto lo
+ * guarda la persona, nella console: nessuna foto passa da un'IA.
+ */
+function DocumentCheckPanel({ professionalProfileId }: { professionalProfileId: string }) {
+  const { token } = useAuth();
+  const [check, setCheck] = useState<IdentityDocumentCheck | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const open = () => {
+    if (!token) return;
+    setLoading(true);
+    setError(null);
+    adminApiClient
+      .adminIdentityDocumentCheck(token, professionalProfileId)
+      .then(setCheck)
+      .catch((err) => setError(errorMessage(err)))
+      .finally(() => setLoading(false));
+  };
+  if (!check) {
+    return (
+      <div style={{ fontSize: 13 }}>
+        <button
+          type="button"
+          onClick={open}
+          disabled={loading}
+          style={{ background: "none", border: "none", padding: 0, color: brand.cianografiaScuro, fontWeight: 700, fontSize: 13, textDecoration: "underline", cursor: loading ? "wait" : "pointer", minHeight: 24 }}
+        >
+          {loading ? "Confronto in corso…" : "Confronta i dati del documento"}
+        </button>
+        {error ? <div role="alert" style={{ color: "#B02A37" }}>{error}</div> : null}
+      </div>
+    );
+  }
+  const tone = CHECK_TONE[check.suggestion.tone];
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 4, maxWidth: 560, width: "100%" }}>
+      <div role="status" style={{ background: tone.bg, color: tone.fg, borderRadius: 10, padding: "8px 12px", fontSize: 14, fontWeight: 600 }}>
+        {check.suggestion.text}
+      </div>
+      {check.sandbox ? <div style={{ color: brand.grafite70, fontSize: 13 }}>Verifica di prova: i dati del documento sono finti.</div> : null}
+      <table style={{ borderCollapse: "collapse", fontSize: 13, width: "100%" }}>
+        <caption style={{ textAlign: "left", color: brand.grafite70, paddingBottom: 4 }}>Scritto dal professionista e letto dal documento</caption>
+        <thead>
+          <tr style={{ textAlign: "left", color: brand.grafite70 }}>
+            <th scope="col" style={{ padding: "4px 8px 4px 0", fontWeight: 600 }}>Dato</th>
+            <th scope="col" style={{ padding: "4px 8px 4px 0", fontWeight: 600 }}>Scritto</th>
+            <th scope="col" style={{ padding: "4px 8px 4px 0", fontWeight: 600 }}>Documento</th>
+          </tr>
+        </thead>
+        <tbody>
+          {check.fields.map((field) => (
+            <tr key={field.label} style={{ borderTop: "1px solid #E5E7EB" }}>
+              <th scope="row" style={{ padding: "4px 8px 4px 0", textAlign: "left", fontWeight: 600 }}>{field.label}</th>
+              <td style={{ padding: "4px 8px 4px 0" }}>{field.written ?? "—"}</td>
+              <td style={{ padding: "4px 8px 4px 0", color: field.same === false ? "#B02A37" : undefined, fontWeight: field.same === false ? 700 : 400 }}>
+                {field.document ?? "non letto"}
+                {field.same === true ? " ✓" : field.same === false ? " · diverso" : ""}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {check.warnings.length > 0 ? (
+        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
+          {check.warnings.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
 
 /** Esiti dei controlli automatici: documento e selfie (Didit), codice fiscale e partita IVA (VIES, Openapi). */
 function AutomaticChecks({ row, onRecheck, rechecking }: { row: Row; onRecheck?: () => void; rechecking?: boolean }) {
@@ -82,6 +166,14 @@ function AutomaticChecks({ row, onRecheck, rechecking }: { row: Row; onRecheck?:
                 Apri la console della verifica
               </a>
               <span style={{ color: brand.grafite70 }}> · in In Review, poi Approve o Decline con il motivo (lo legge il professionista)</span>
+            </div>
+          ) : null}
+          {row.identity.status === "NEEDS_REVIEW" ? <DocumentCheckPanel professionalProfileId={row.professionalProfileId} /> : null}
+          {row.identity.sameDocumentAccounts > 0 ? (
+            <div>
+              <AdminPill tone="danger">
+                Stesso documento di {row.identity.sameDocumentAccounts === 1 ? "un altro account" : `altri ${row.identity.sameDocumentAccounts} account`}
+              </AdminPill>
             </div>
           ) : null}
           {/* Badge nel tempo (§338): fino a quando vale e se è solo una prova. */}
