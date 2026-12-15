@@ -65,6 +65,12 @@ lancio Luca scarica una volta un file dal bucket e lo apre con la frase**
 (solo il primo comando qui sopra): così è provato anche che la frase scritta
 su carta è quella giusta.
 
+Fatto il 15/12/2026 con la copia del 13/12. Sul Mac `gpg` non c'è di serie
+e senza Homebrew si installa con GPG Suite (gpgtools.org, basta la parte
+"MacGPG"; la finestra "Create new key pair" si chiude con Annulla, la frase
+non va salvata nel portachiavi). Si rifà solo se cambia la frase o se
+Backblaze passa alla società con contenitore o chiavi nuove.
+
 ## Cosa c'è dentro
 
 Tutto il database, quindi dati personali: per questo è cifrata prima di
