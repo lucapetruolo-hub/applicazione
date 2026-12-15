@@ -6879,6 +6879,13 @@ body:has([aria-modal="true"]) .toast-stack {
   font-size: 16px !important;
   line-height: normal !important;
 }
+/* Dentro un bordo con angoli da 10 px il campo bianco deve curvare con lui
+   (10 - 1 px di bordo): con 6 px copriva gli angoli tondi del bordo e la città
+   sembrava avere gli angoli dritti (segnalazione di Luca del 15/12,
+   docs/changelog/2026-12-15-citta-angoli-tondi.md). */
+.guided-city-round input {
+  border-radius: 9px !important;
+}
 @media (max-width: 599px) {
   .guided-steps button {
     flex-direction: column;

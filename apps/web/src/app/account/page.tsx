@@ -618,7 +618,7 @@ export default function AccountPage() {
 
           <FieldRow label="Città">
             {/* Bianco con il bordo degli altri campi (docs/CHANGELOG.md §349): grigio sembrava non modificabile. */}
-            <YStack className="guided-city guided-city-inline" borderWidth={1} borderColor={brand.bordoCampo} borderRadius={10} backgroundColor="#ffffff">
+            <YStack className="guided-city guided-city-inline guided-city-round" borderWidth={1} borderColor={brand.bordoCampo} borderRadius={10} backgroundColor="#ffffff">
               <Autocomplete
                 items={comuni?.allItalianCityNames() ?? NO_CITIES}
                 getKey={(item) => item}
