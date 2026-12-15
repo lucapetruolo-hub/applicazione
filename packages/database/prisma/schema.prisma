@@ -2550,6 +2550,13 @@ model IdentityVerification {
   // l'esito, o subito dopo la chiusura dell'account
   // (docs/changelog/2026-12-02-dati-didit-e-ia.md).
   providerDeletedAt       DateTime?
+  // Impronta (HMAC con chiave segreta) del numero del documento, mai il numero:
+  // trova lo stesso documento su più account
+  // (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+  documentNumberHash      String?
+  // Esito positivo fermato perché lo stesso documento è già su un altro
+  // account: decide una persona in Admin (Approva o Rifiuta).
+  duplicateHeldAt         DateTime?
   createdAt               DateTime                   @default(now())
   updatedAt               DateTime                   @updatedAt
 
@@ -2557,6 +2564,7 @@ model IdentityVerification {
 
   @@index([professionalProfileId, createdAt])
   @@index([status])
+  @@index([documentNumberHash])
   @@map("identity_verifications")
 }
 

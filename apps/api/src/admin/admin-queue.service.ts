@@ -124,7 +124,7 @@ export class AdminQueueService {
       can("IDENTITY_MANUAL_REVIEW")
         ? this.prisma.identityVerification.findMany({
             where: { status: "NEEDS_REVIEW", professionalProfile: { verified: false, deletedAt: null } },
-            select: { id: true, updatedAt: true, professionalProfile: { select: { businessName: true, user: { select: { name: true, surname: true } } } } },
+            select: { id: true, updatedAt: true, professionalProfileId: true, documentNumberHash: true, duplicateHeldAt: true, professionalProfile: { select: { businessName: true, user: { select: { name: true, surname: true } } } } },
           })
         : [],
     ]);
@@ -391,22 +391,34 @@ export class AdminQueueService {
         danger: false,
       });
     }
+    // Stesso documento su un altro account: la voce va in rosso subito (decisione di Luca del 15/12/2026).
+    const manualHashes = [...new Set(manualReviews.map((r) => r.documentNumberHash).filter((h): h is string => !!h))];
+    const sameDocument = manualHashes.length
+      ? await this.prisma.identityVerification.findMany({
+          where: { documentNumberHash: { in: manualHashes } },
+          distinct: ["documentNumberHash", "professionalProfileId"],
+          select: { documentNumberHash: true, professionalProfileId: true },
+        })
+      : [];
     for (const r of manualReviews) {
       // Al professionista diciamo "di solito entro 2 giorni lavorativi" (MANUAL_REVIEW_TIME).
       const due = jobIssueWorkingDeadline(addItalianWorkingDays(r.updatedAt, 2));
+      const duplicate = !!r.duplicateHeldAt || sameDocument.some((v) => v.documentNumberHash === r.documentNumberHash && v.professionalProfileId !== r.professionalProfileId);
       items.push({
         key: `IDENTITY_MANUAL_REVIEW:${r.id}`,
         kind: "IDENTITY_MANUAL_REVIEW",
         href: "/admin/verifiche",
-        title: "Documento da controllare a mano",
-        detail: "Si decide nella console del fornitore della verifica, in In Review: Approve o Decline con il motivo.",
+        title: duplicate ? "Documento già usato da un altro account" : "Documento da controllare a mano",
+        detail: duplicate
+          ? "Il badge è fermo: confronta i dati in Verifica profili, poi Approva o Rifiuta."
+          : "Apri Verifica profili: confronta i dati e guarda le foto, poi Approva o Rifiuta.",
         who: proName(r.professionalProfile),
         amountEurCents: null,
         dueAt: due.toISOString(),
         dueNote: "Promesso entro 2 giorni lavorativi",
         createdAt: r.updatedAt.toISOString(),
         status: "Da controllare",
-        danger: due.getTime() < now.getTime(),
+        danger: duplicate || due.getTime() < now.getTime(),
       });
     }
     // Una zona con la proposta di riaprirla in "Da approvare" non compare anche qui: si decide lì, una volta sola.

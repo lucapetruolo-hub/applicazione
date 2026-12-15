@@ -92,6 +92,27 @@ export class DiditIdentityProvider implements IdentityProvider {
     return diditDecision(body);
   }
 
+  /**
+   * `PATCH /v3/session/{id}/update-status/` (docs.didit.me/sessions-api/update-status):
+   * la decisione presa in Admin arriva anche nella console, con il motivo
+   * nel registro della sessione. Stesso esito già presente = nessun cambio.
+   */
+  async updateStatus(sessionId: string, status: "Approved" | "Declined", comment: string): Promise<void> {
+    const path = `/session/${encodeURIComponent(sessionId)}/update-status/`;
+    let response: Response;
+    try {
+      response = await fetch(`${this.apiBase}${path}`, {
+        method: "PATCH",
+        headers: { "x-api-key": this.apiKey, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ new_status: status, comment }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw new IdentityProviderError(`Didit non raggiungibile: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (!response.ok) throw new IdentityProviderError(`Didit ${path}: risposta ${response.status}`);
+  }
+
   /** `DELETE /v3/session/{id}/delete/` (docs.didit.me/console/data-retention): 404 = già cancellata. */
   async deleteSession(sessionId: string, erasure: boolean): Promise<void> {
     const path = `/session/${encodeURIComponent(sessionId)}/delete/`;
@@ -202,10 +223,12 @@ export function diditDecision(body: Record<string, unknown>): IdentityDecision {
         lastName: str(entry.last_name),
         dateOfBirth: str(entry.date_of_birth),
         personalNumber: str(entry.personal_number) ?? str(entry.tax_number),
+        documentNumber: str(entry.document_number),
+        expiresAt: (str(entry.expiration_date) ?? str(entry.date_of_expiry))?.slice(0, 10) ?? null,
       }
     : null;
   const warnings = diditWarnings(body);
-  const documentExpiresAt = entry ? (str(entry.expiration_date) ?? str(entry.date_of_expiry))?.slice(0, 10) ?? null : null;
+  const documentExpiresAt = person?.expiresAt ?? null;
   const reviewerNote = outcome === "DECLINED" ? diditReviewerNote(body) : null;
   return { providerStatus, outcome, person, warnings, reason: diditReason(warnings), documentExpiresAt, reviewerNote };
 }

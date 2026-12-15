@@ -9,6 +9,26 @@ export const unverifyProfessionalSchema = z.object({
 export type UnverifyProfessionalInput = z.infer<typeof unverifyProfessionalSchema>;
 
 /**
+ * Decisione sul controllo a mano presa in /admin/verifiche
+ * (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md): con
+ * "Rifiuta" il motivo arriva al professionista, che rifà la verifica.
+ */
+export const identityManualDecisionSchema = z.discriminatedUnion("decision", [
+  z.object({ decision: z.literal("APPROVE") }),
+  z.object({ decision: z.literal("DECLINE"), reason: z.string().trim().min(10, "Scrivi il motivo: lo legge il professionista.").max(400) }),
+]);
+export type IdentityManualDecisionInput = z.infer<typeof identityManualDecisionSchema>;
+
+/** Motivi pronti per "Rifiuta": si possono cambiare prima di mandarli. */
+export const IDENTITY_DECLINE_REASONS: { label: string; text: string }[] = [
+  { label: "Foto sfocata", text: "La foto del documento non si legge bene: rifalla con più luce e senza riflessi." },
+  { label: "Documento scaduto", text: "Il documento è scaduto: rifai la verifica con un documento valido." },
+  { label: "Dati diversi", text: "Nome o data di nascita sul documento non sono gli stessi dei tuoi dati fiscali: correggili o usa il documento giusto." },
+  { label: "Persona diversa", text: "La persona nella foto non sembra quella del documento: rifai la foto tenendo il documento accanto al viso." },
+  { label: "Documento già usato", text: "Questo documento è già usato da un altro account: scrivici dalla pagina Contatti se è un errore." },
+];
+
+/**
  * "Cambia tipo" in /admin/verifiche (migliorie del collaudo, gruppo 8): chi si
  * è iscritto col tipo sbagliato (es. una S.R.L. come privato) non può
  * cambiarlo da sé dopo il primo salvataggio dei dati fiscali.
@@ -70,7 +90,45 @@ export type ProfessionalVerificationRow = {
     /** Controllo a mano (docs/changelog/2026-12-10-verifica-a-mano.md): pagina della console dove si decide. */
     manualReview: boolean;
     consoleUrl: string | null;
+    /**
+     * Altri account con lo stesso documento (impronta del numero, mai il numero:
+     * docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+     */
+    sameDocumentAccounts: number;
+    /** Gli altri account con lo stesso documento (al massimo 5), anche chiusi. */
+    sameDocumentProfiles: { professionalProfileId: string; userId: string; businessName: string; closed: boolean }[];
+    /** Esito positivo fermato perché il documento è già su un altro account: decide una persona. */
+    duplicateHeld: boolean;
+    /** Controllo a mano da decidere: entro quando (2 giorni lavorativi promessi al professionista). */
+    decideBy: string | null;
   } | null;
   /** Verifiche di codice fiscale e partita IVA (VIES, Openapi). */
   taxIdChecks: { kind: "CODICE_FISCALE" | "PARTITA_IVA"; status: "PENDING" | "VALID" | "INVALID" | "REVIEW"; detail: string | null; officialName: string | null }[];
+};
+
+/** Una riga del confronto "scritto dal professionista" / "letto dal documento". */
+export type IdentityDocumentCheckField = {
+  label: string;
+  written: string | null;
+  document: string | null;
+  /** null = non si può confrontare (manca uno dei due). */
+  same: boolean | null;
+};
+
+/**
+ * Confronto per il controllo a mano in /admin/verifiche
+ * (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md): letto al
+ * momento dal fornitore, mai salvato. Le foto non passano da nessuna IA: il
+ * suggerimento nasce solo da dati e avvisi del fornitore.
+ */
+export type IdentityDocumentCheck = {
+  /** Il fornitore ha letto i dati del documento. */
+  readable: boolean;
+  /** Verifica di prova: i dati del documento sono finti. */
+  sandbox: boolean;
+  fields: IdentityDocumentCheckField[];
+  /** Avvisi del fornitore, in parole semplici. */
+  warnings: string[];
+  sameDocumentAccounts: number;
+  suggestion: { tone: "ok" | "warn" | "danger"; text: string };
 };

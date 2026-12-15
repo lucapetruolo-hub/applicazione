@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DiditIdentityProvider, canonicalJson, diditDecision, diditReason, diditReviewerNote } from "./didit.provider";
 import { matchDocumentToFiscal } from "./identity-match";
+import { IdentityProviderError } from "./identity-provider";
 import { parseRepresentativeLinkToken, representativeLinkToken, representativeLinkValid } from "./representative-link-token";
 import { e2eDiditUrl, identityVerificationNeeded } from "./identity-provider-env";
 import { EXPIRED_BADGE_REASON, IdentityVerificationService, SANDBOX_BADGE_REASON, STANDBY_PROVIDER_STATUS, badgeOverTime, documentExpiry, expectedPerson, startOfRomeDay, profileSetupMissing, reminderDue, setupReminderDue } from "./identity-verification.service";
@@ -35,7 +36,7 @@ describe("Didit", () => {
       id_verifications: [{ first_name: "Mario", last_name: "Rossi", date_of_birth: "1980-01-01", personal_number: "RSSMRA80A01H501U" }],
     });
     expect(decision.outcome).toBe("APPROVED");
-    expect(decision.person).toEqual({ firstName: "Mario", lastName: "Rossi", dateOfBirth: "1980-01-01", personalNumber: "RSSMRA80A01H501U" });
+    expect(decision.person).toEqual({ firstName: "Mario", lastName: "Rossi", dateOfBirth: "1980-01-01", personalNumber: "RSSMRA80A01H501U", documentNumber: null, expiresAt: null });
     expect(diditDecision({ status: "Declined" }).outcome).toBe("DECLINED");
     expect(diditDecision({ status: "In Review" }).outcome).toBe("REVIEW");
     expect(diditDecision({ status: "Abandoned" }).outcome).toBe("EXPIRED");
@@ -184,7 +185,11 @@ describe("esito applicato", () => {
           fiscalProfile: { entityType: "PRIVATE_INDIVIDUAL", fiscalFirstName: "Mario", fiscalLastName: "Rossi", dateOfBirth: new Date("1980-01-01"), fiscalCodiceFiscale: "RSSMRA80A01H501U" },
         }),
       },
-      identityVerification: { update: vi.fn(async ({ data }) => ({ ...row, ...data })) },
+      identityVerification: {
+        update: vi.fn(async ({ data }) => ({ ...row, ...data })),
+        // Altri account con lo stesso documento: nessuno, se la prova non dice altro.
+        findMany: vi.fn().mockResolvedValue([]),
+      },
       user: { findMany: vi.fn().mockResolvedValue([{ id: "admin-1" }]) },
     };
     const verification = { markVerifiedByProvider: vi.fn() };
@@ -252,6 +257,45 @@ describe("esito applicato", () => {
     expect(verification.markVerifiedByProvider).toHaveBeenCalledWith("pp-1", "didit");
   });
 
+  it("controllo a mano approvato senza dati letti dal documento: decide la persona (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md)", async () => {
+    const { service, row, verification } = build();
+    const manual = { ...row, manualReview: true, status: "NEEDS_REVIEW" };
+    const approved = await service.apply(manual as never, { providerStatus: "Approved", outcome: "APPROVED", person: null, warnings: [], reason: null });
+    expect(approved.status).toBe("APPROVED");
+    expect(verification.markVerifiedByProvider).toHaveBeenCalledWith("pp-1", "didit");
+    // Il selfie automatico senza dati letti resta rifiutato.
+    const auto = await build().service.apply(row as never, { providerStatus: "Approved", outcome: "APPROVED", person: null, warnings: [], reason: null });
+    expect(auto.status).toBe("DECLINED");
+  });
+
+  it("controllo a mano approvato ma con dati diversi: resta il confronto, niente badge", async () => {
+    const { service, row, verification } = build();
+    const manual = { ...row, manualReview: true, status: "NEEDS_REVIEW" };
+    const updated = await service.apply(manual as never, {
+      providerStatus: "Approved",
+      outcome: "APPROVED",
+      person: { firstName: "Luigi", lastName: "Bianchi", dateOfBirth: "1985-02-02", personalNumber: null },
+      warnings: [],
+      reason: null,
+    });
+    expect(updated.status).toBe("DECLINED");
+    expect(verification.markVerifiedByProvider).not.toHaveBeenCalled();
+  });
+
+  it("salva solo l'impronta del numero del documento, mai il numero", async () => {
+    const { service, row, prisma } = build();
+    await service.apply(row as never, {
+      providerStatus: "Approved",
+      outcome: "APPROVED",
+      person: { firstName: "Mario", lastName: "Rossi", dateOfBirth: "1980-01-01", personalNumber: null, documentNumber: "CA12345AB" },
+      warnings: [],
+      reason: null,
+    });
+    const data = (prisma.identityVerification.update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
+    expect(data.documentNumberHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(data)).not.toContain("CA12345AB");
+  });
+
   it("rifiuto a mano con un commento: il professionista legge il commento (docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md)", async () => {
     const { service, row, notifications } = build();
     const manual = { ...row, manualReview: true, status: "NEEDS_REVIEW" };
@@ -285,6 +329,108 @@ describe("esito applicato", () => {
     });
     expect(updated.status).toBe("APPROVED");
     expect(verification.markVerifiedByProvider).toHaveBeenCalled();
+  });
+});
+
+describe("stesso documento su un altro account (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md)", () => {
+  const person = { firstName: "Mario", lastName: "Rossi", dateOfBirth: "1980-01-01", personalNumber: null, documentNumber: "CA12345AB", expiresAt: "2031-01-01" };
+
+  function build(row: Record<string, unknown> = {}) {
+    const base = { id: "iv-1", professionalProfileId: "pp-1", provider: "didit", providerSessionId: "s", status: "STARTED", providerStatus: null, reviewedByUserId: null, decidedAt: null, manualReview: false, duplicateHeldAt: null, documentNumberHash: null, documentExpiresAt: null, providerDeletedAt: null, ...row };
+    const prisma = {
+      professionalProfile: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "pp-1",
+          userId: "u-1",
+          verified: false,
+          deletedAt: null,
+          businessName: "Rossi Idraulica",
+          fiscalProfile: { entityType: "PRIVATE_INDIVIDUAL", fiscalFirstName: "Mario", fiscalLastName: "Rossi", dateOfBirth: new Date("1980-01-01"), fiscalCodiceFiscale: "RSSMRA80A01H501U" },
+        }),
+      },
+      identityVerification: {
+        update: vi.fn(async ({ data }) => ({ ...base, ...data })),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        findFirst: vi.fn().mockResolvedValue(base),
+        findMany: vi.fn().mockResolvedValue([{ professionalProfileId: "pp-altro" }]),
+      },
+      user: { findMany: vi.fn().mockResolvedValue([{ id: "admin-1" }]) },
+    };
+    const verification = { markVerifiedByProvider: vi.fn() };
+    const notifications = { notify: vi.fn() };
+    const audit = { record: vi.fn() };
+    const service = new IdentityVerificationService(prisma as never, audit as never, notifications as never, verification as never);
+    const provider = { name: "didit", sandbox: false, manualAvailable: true, getDecision: vi.fn().mockResolvedValue({ documentExpiresAt: "2031-01-01" }), updateStatus: vi.fn().mockResolvedValue(undefined), consoleUrl: () => null };
+    (service as unknown as { provider: unknown }).provider = provider;
+    return { service, row: base, prisma, verification, notifications, provider, audit };
+  }
+
+  it("verifica automatica riuscita: niente badge, il caso va a una persona e la voce agli admin", async () => {
+    const { service, row, verification, notifications } = build();
+    const updated = await service.apply(row as never, { providerStatus: "Approved", outcome: "APPROVED", person, warnings: [], reason: null, documentExpiresAt: "2031-01-01" } as never);
+    expect(updated.status).toBe("NEEDS_REVIEW");
+    expect(updated.reason).toContain("già su un altro account");
+    expect((updated as { duplicateHeldAt: Date | null }).duplicateHeldAt).toBeInstanceOf(Date);
+    expect(verification.markVerifiedByProvider).not.toHaveBeenCalled();
+    expect(notifications.notify).toHaveBeenCalledWith("admin-1", "ADMIN_IDENTITY_MANUAL_REVIEW", expect.objectContaining({ duplicate: true }));
+    expect(notifications.notify).not.toHaveBeenCalledWith("u-1", "IDENTITY_VERIFICATION_DECLINED", expect.anything());
+  });
+
+  it("senza altri account con quel documento: badge come sempre", async () => {
+    const { service, row, prisma, verification } = build();
+    prisma.identityVerification.findMany.mockResolvedValue([]);
+    const updated = await service.apply(row as never, { providerStatus: "Approved", outcome: "APPROVED", person, warnings: [], reason: null } as never);
+    expect(updated.status).toBe("APPROVED");
+    expect(verification.markVerifiedByProvider).toHaveBeenCalledWith("pp-1", "didit");
+  });
+
+  it("Approva in Admin: badge subito, decisione scritta anche nel fornitore, e il suo webhook dopo non la cambia", async () => {
+    const { service, prisma, verification, provider, audit } = build({ status: "NEEDS_REVIEW", manualReview: true });
+    await expect(service.adminDecide("admin-1", "pp-1", { decision: "APPROVE" })).resolves.toEqual({ status: "APPROVED" });
+    expect(provider.updateStatus).toHaveBeenCalledWith("s", "Approved", expect.any(String));
+    const data = (prisma.identityVerification.updateMany.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
+    expect(data).toMatchObject({ status: "APPROVED", reviewedByUserId: "admin-1" });
+    expect(verification.markVerifiedByProvider).toHaveBeenCalledWith("pp-1", "didit", "admin-1");
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ changedByUserId: "admin-1", newValue: "APPROVED" }));
+    // Il fornitore poi manda il suo esito: resta quello deciso in Admin.
+    const decided = { ...build().row, status: "APPROVED", reviewedByUserId: "admin-1", providerStatus: "In Review" };
+    await service.apply(decided as never, { providerStatus: "Declined", outcome: "DECLINED", person: null, warnings: [], reason: null } as never);
+    expect(prisma.identityVerification.update).toHaveBeenLastCalledWith({ where: { id: "iv-1" }, data: { providerStatus: "Declined" } });
+  });
+
+  it("Rifiuta in Admin: il professionista legge il motivo e può rifare la verifica", async () => {
+    const { service, prisma, notifications, provider, verification } = build({ status: "NEEDS_REVIEW", manualReview: true });
+    await service.adminDecide("admin-1", "pp-1", { decision: "DECLINE", reason: "La foto del documento non si legge bene." });
+    expect(provider.updateStatus).toHaveBeenCalledWith("s", "Declined", "La foto del documento non si legge bene.");
+    const data = (prisma.identityVerification.updateMany.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
+    expect(data.status).toBe("DECLINED");
+    expect(data.reason).toBe("Chi ha controllato il documento ha scritto: «La foto del documento non si legge bene.»");
+    expect(notifications.notify).toHaveBeenCalledWith("u-1", "IDENTITY_VERIFICATION_DECLINED", { reason: data.reason });
+    expect(verification.markVerifiedByProvider).not.toHaveBeenCalled();
+  });
+
+  it("controllo a mano con il fornitore fermo: la decisione non parte, l'admin riprova", async () => {
+    const { service, prisma, provider } = build({ status: "NEEDS_REVIEW", manualReview: true });
+
+    provider.updateStatus.mockRejectedValue(new IdentityProviderError("giù"));
+    await expect(service.adminDecide("admin-1", "pp-1", { decision: "APPROVE" })).rejects.toThrow("non risponde");
+    expect(prisma.identityVerification.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("documento fermato perché doppio, fornitore fermo: la decisione vale lo stesso", async () => {
+    const { service, prisma, provider } = build({ status: "NEEDS_REVIEW", duplicateHeldAt: new Date(), documentExpiresAt: new Date("2031-01-01") });
+
+    provider.updateStatus.mockRejectedValue(new IdentityProviderError("giù"));
+    await expect(service.adminDecide("admin-1", "pp-1", { decision: "APPROVE" })).resolves.toEqual({ status: "APPROVED" });
+    expect(prisma.identityVerification.updateMany).toHaveBeenCalled();
+  });
+
+  it("niente da decidere o già deciso da un altro admin: errore chiaro", async () => {
+    const { service } = build({ status: "APPROVED" });
+    await expect(service.adminDecide("admin-1", "pp-1", { decision: "APPROVE" })).rejects.toThrow("aggiorna la pagina");
+    const other = build({ status: "NEEDS_REVIEW", manualReview: true });
+    other.prisma.identityVerification.updateMany.mockResolvedValue({ count: 0 });
+    await expect(other.service.adminDecide("admin-1", "pp-1", { decision: "APPROVE" })).rejects.toThrow("Un altro admin");
   });
 });
 

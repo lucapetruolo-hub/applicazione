@@ -41,6 +41,8 @@ import type {
   SiteAdviceDoneInput,
   ProfessionalVerificationFilter,
   ProfessionalVerificationRow,
+  IdentityDocumentCheck,
+  IdentityManualDecisionInput,
   TaxIdCheckView,
   UrgencyMetrics,
   WhatsAppAdminSummary,
@@ -484,6 +486,18 @@ export function createAdminApiClient(config: ApiClientConfig) {
       request<TaxIdCheckView[]>(`/admin/professional-verifications/${encodeURIComponent(professionalProfileId)}/tax-recheck`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
+      }),
+    /** Controllo a mano: dati del documento accanto a quelli scritti (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md). */
+    adminIdentityDocumentCheck: (token: string, professionalProfileId: string) =>
+      request<IdentityDocumentCheck>(`/admin/professional-verifications/${encodeURIComponent(professionalProfileId)}/document-check`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      }),
+    adminDecideIdentity: (token: string, professionalProfileId: string, input: IdentityManualDecisionInput) =>
+      request<{ status: "APPROVED" | "DECLINED" }>(`/admin/professional-verifications/${encodeURIComponent(professionalProfileId)}/identity-decision`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(input),
       }),
     adminChangeProfessionalEntityType: (token: string, professionalProfileId: string, entityType: ProfessionalEntityTypeValue, note: string) =>
       request<{ professionalProfileId: string; entityType: ProfessionalEntityTypeValue }>(

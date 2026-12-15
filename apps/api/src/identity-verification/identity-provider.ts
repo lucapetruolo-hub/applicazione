@@ -13,6 +13,10 @@ export type DocumentPerson = {
   dateOfBirth: string | null;
   /** Numero personale stampato sul documento: sulla CIE è il codice fiscale. */
   personalNumber: string | null;
+  /** Numero del documento: si salva solo la sua impronta, per trovare lo stesso documento su più account. */
+  documentNumber?: string | null;
+  /** Scadenza letta (AAAA-MM-GG), solo da mostrare all'admin. */
+  expiresAt?: string | null;
 };
 
 export type IdentityDecision = {
@@ -47,6 +51,8 @@ export interface IdentityProvider {
   readonly manualAvailable: boolean;
   createSession(input: { reference: string; callbackUrl: string; expected?: ExpectedDocumentPerson; manualReview?: boolean }): Promise<{ sessionId: string; url: string }>;
   getDecision(sessionId: string): Promise<IdentityDecision>;
+  /** Decisione presa in Admin: la scrive anche nel fornitore, con il motivo (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md). */
+  updateStatus(sessionId: string, status: "Approved" | "Declined", comment: string): Promise<void>;
   /**
    * Cancella dal fornitore immagini, selfie e dati della sessione
    * (docs/changelog/2026-12-02-dati-didit-e-ia.md). `erasure` = richiesta

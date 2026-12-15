@@ -307,9 +307,11 @@ function ActionPanel({
   if (identity.status === "NEEDS_REVIEW") {
     return (
       <Panel icon="clock" title="Stiamo controllando a mano">
+        {/* Con un motivo (documento già su un altro account) si dice perché
+            (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md). */}
         <Text color={brand.grafite70}>
-          Una persona del nostro team sta guardando il tuo documento e la tua foto, {MANUAL_REVIEW_TIME}. Non devi fare nulla: ti avvisiamo noi con una
-          notifica e un&apos;email appena è fatto.
+          {identity.reason ?? `Una persona del nostro team sta guardando il tuo documento e la tua foto, ${MANUAL_REVIEW_TIME}.`} Non devi fare nulla: ti
+          avvisiamo noi con una notifica e un&apos;email appena è fatto.
         </Text>
       </Panel>
     );

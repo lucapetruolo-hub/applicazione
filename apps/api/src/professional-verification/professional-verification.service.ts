@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@professionisti/database";
-import { PROFESSIONAL_ENTITY_TYPE_LABEL, type ProfessionalEntityTypeValue, type ProfessionalVerificationFilter, type ProfessionalVerificationRow } from "@professionisti/shared";
+import { PROFESSIONAL_ENTITY_TYPE_LABEL, addItalianWorkingDays, jobIssueWorkingDeadline, type ProfessionalEntityTypeValue, type ProfessionalVerificationFilter, type ProfessionalVerificationRow } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -61,6 +61,19 @@ export class ProfessionalVerificationService {
       : [];
     const verifierName = new Map(verifiers.map((u) => [u.id, [u.name, u.surname].filter(Boolean).join(" ") || u.email || "Admin"]));
 
+    // Stesso documento su altri account (impronta del numero, docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+    const hashes = [...new Set(profiles.map((p) => p.identityVerifications[0]?.documentNumberHash).filter((h): h is string => !!h))];
+    const sameDocument = hashes.length
+      ? await this.prisma.identityVerification.findMany({
+          where: { documentNumberHash: { in: hashes } },
+          distinct: ["documentNumberHash", "professionalProfileId"],
+          select: { documentNumberHash: true, professionalProfileId: true, professionalProfile: { select: { userId: true, businessName: true, deletedAt: true } } },
+        })
+      : [];
+    const otherProfiles = (hash: string | null | undefined, profileId: string) =>
+      hash ? sameDocument.filter((v) => v.documentNumberHash === hash && v.professionalProfileId !== profileId) : [];
+    const otherAccounts = (hash: string | null | undefined, profileId: string) => otherProfiles(hash, profileId).length;
+
     const provider = identityProviderFromEnv();
     // Prima i documenti da controllare a mano: hanno una scadenza promessa al professionista.
     const toCheck = (p: (typeof profiles)[number]) => (p.identityVerifications[0]?.status === "NEEDS_REVIEW" ? 0 : 1);
@@ -99,6 +112,17 @@ export class ProfessionalVerificationService {
             validUntil: profile.identityVerifications[0].status === "APPROVED" ? verificationValidUntil(profile.identityVerifications[0]).toISOString() : null,
             manualReview: profile.identityVerifications[0].manualReview,
             consoleUrl: provider?.consoleUrl(profile.identityVerifications[0].providerSessionId) ?? null,
+            sameDocumentAccounts: otherAccounts(profile.identityVerifications[0].documentNumberHash, profile.id),
+            // Gli altri account, per aprirli dalla scheda "Da decidere" (al massimo 5).
+            sameDocumentProfiles: otherProfiles(profile.identityVerifications[0].documentNumberHash, profile.id)
+              .slice(0, 5)
+              .map((v) => ({ professionalProfileId: v.professionalProfileId, userId: v.professionalProfile.userId, businessName: v.professionalProfile.businessName, closed: !!v.professionalProfile.deletedAt })),
+            duplicateHeld: profile.identityVerifications[0].status === "NEEDS_REVIEW" && !!profile.identityVerifications[0].duplicateHeldAt,
+            // Stessa scadenza dei "Da fare" (admin-queue.service.ts): 2 giorni lavorativi promessi al professionista.
+            decideBy:
+              profile.identityVerifications[0].status === "NEEDS_REVIEW"
+                ? jobIssueWorkingDeadline(addItalianWorkingDays(profile.identityVerifications[0].updatedAt, 2)).toISOString()
+                : null,
           }
         : null,
       taxIdChecks: (profile.fiscalProfile?.taxIdChecks ?? []).map((c) => ({ kind: c.kind, status: c.status, detail: c.detail, officialName: c.officialName })),
@@ -109,12 +133,12 @@ export class ProfessionalVerificationService {
    * Documento e selfie approvati dal fornitore e intestati alla persona dei
    * dati fiscali (docs/CHANGELOG.md §253): badge "Verificato" senza admin.
    */
-  async markVerifiedByProvider(professionalProfileId: string, provider: string): Promise<void> {
+  async markVerifiedByProvider(professionalProfileId: string, provider: string, reviewedByUserId: string | null = null): Promise<void> {
     const profile = await this.prisma.professionalProfile.findUnique({ where: { id: professionalProfileId }, select: { id: true, userId: true, verified: true } });
     if (!profile || profile.verified) return;
     await this.prisma.professionalProfile.update({
       where: { id: profile.id },
-      data: { verified: true, verifiedAt: new Date(), verifiedByUserId: null, verificationNote: null, verificationRequestedAt: null, identityExpiredAt: null },
+      data: { verified: true, verifiedAt: new Date(), verifiedByUserId: reviewedByUserId, verificationNote: null, verificationRequestedAt: null, identityExpiredAt: null },
     });
     await this.auditLogService.record({
       entityType: "ProfessionalProfile",
@@ -122,7 +146,10 @@ export class ProfessionalVerificationService {
       fieldName: "verified",
       oldValue: false,
       newValue: true,
-      reason: `Documento e selfie verificati da ${provider}, intestati alla persona dei dati fiscali`,
+      changedByUserId: reviewedByUserId,
+      reason: reviewedByUserId
+        ? `Documento controllato a mano in Admin (fornitore ${provider})`
+        : `Documento e selfie verificati da ${provider}, intestati alla persona dei dati fiscali`,
     });
     await this.notificationsService.notify(profile.userId, "PROFILE_VERIFIED", {});
   }
