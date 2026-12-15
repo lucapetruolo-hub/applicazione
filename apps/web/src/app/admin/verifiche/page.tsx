@@ -92,28 +92,27 @@ function DocumentCheckPanel({ professionalProfileId }: { professionalProfileId: 
         {check.suggestion.text}
       </div>
       {check.sandbox ? <div style={{ color: brand.grafite70, fontSize: 13 }}>Verifica di prova: i dati del documento sono finti.</div> : null}
-      <table style={{ borderCollapse: "collapse", fontSize: 13, width: "100%" }}>
-        <caption style={{ textAlign: "left", color: brand.grafite70, paddingBottom: 4 }}>Scritto dal professionista e letto dal documento</caption>
-        <thead>
-          <tr style={{ textAlign: "left", color: brand.grafite70 }}>
-            <th scope="col" style={{ padding: "4px 8px 4px 0", fontWeight: 600 }}>Dato</th>
-            <th scope="col" style={{ padding: "4px 8px 4px 0", fontWeight: 600 }}>Scritto</th>
-            <th scope="col" style={{ padding: "4px 8px 4px 0", fontWeight: 600 }}>Documento</th>
-          </tr>
-        </thead>
-        <tbody>
-          {check.fields.map((field) => (
-            <tr key={field.label} style={{ borderTop: "1px solid #E5E7EB" }}>
-              <th scope="row" style={{ padding: "4px 8px 4px 0", textAlign: "left", fontWeight: 600 }}>{field.label}</th>
-              <td style={{ padding: "4px 8px 4px 0" }}>{field.written ?? "—"}</td>
-              <td style={{ padding: "4px 8px 4px 0", color: field.same === false ? "#B02A37" : undefined, fontWeight: field.same === false ? 700 : 400 }}>
-                {field.document ?? "non letto"}
-                {field.same === true ? " ✓" : field.same === false ? " · diverso" : ""}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* Ruoli ARIA su div: dentro la tabella dell'elenco una <table> prenderebbe le righe a strisce e le schede da telefono. */}
+      <div role="table" aria-label="Scritto dal professionista e letto dal documento" style={{ fontSize: 13, width: "100%" }}>
+        <div style={{ color: brand.grafite70, paddingBottom: 4 }} aria-hidden="true">
+          Scritto dal professionista e letto dal documento
+        </div>
+        <div role="row" style={{ display: "grid", gridTemplateColumns: "minmax(90px, 1.2fr) 1fr 1.3fr", gap: 8, color: brand.grafite70, fontWeight: 600, padding: "4px 0" }}>
+          <span role="columnheader">Dato</span>
+          <span role="columnheader">Scritto</span>
+          <span role="columnheader">Documento</span>
+        </div>
+        {check.fields.map((field) => (
+          <div key={field.label} role="row" style={{ display: "grid", gridTemplateColumns: "minmax(90px, 1.2fr) 1fr 1.3fr", gap: 8, padding: "6px 0", borderTop: "1px solid #E5E0D8", overflowWrap: "anywhere" }}>
+            <span role="rowheader" style={{ fontWeight: 600 }}>{field.label}</span>
+            <span role="cell">{field.written ?? "—"}</span>
+            <span role="cell" style={{ color: field.same === false ? "#B02A37" : undefined, fontWeight: field.same === false ? 700 : 400 }}>
+              {field.document ?? "non letto"}
+              {field.same === true ? " ✓" : field.same === false ? " · diverso" : ""}
+            </span>
+          </div>
+        ))}
+      </div>
       {check.warnings.length > 0 ? (
         <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
           {check.warnings.map((w) => (

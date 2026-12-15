@@ -67,14 +67,14 @@ test.beforeAll(async () => {
 
 test.afterAll(() => prisma.$disconnect());
 
-async function pageAs(browser: Browser, token: string): Promise<Page> {
+async function pageAs(browser: Browser, token: string, computer = false): Promise<Page> {
   const context = await browser.newContext({
     baseURL: WEB_URL,
     locale: "it-IT",
     timezoneId: "Europe/Rome",
-    viewport: { width: 412, height: 915 },
-    isMobile: true,
-    hasTouch: true,
+    viewport: computer ? { width: 1280, height: 900 } : { width: 412, height: 915 },
+    isMobile: !computer,
+    hasTouch: !computer,
     storageState: {
       cookies: [],
       origins: [{ origin: WEB_URL, localStorage: [{ name: "cookie-consent-v1", value: "denied" }, { name: "professionisti_token", value: token }] }],
@@ -117,7 +117,11 @@ test("controllo a mano: Da fare dell'Admin, rifiuto con il motivo, poi approvato
   const first = await startManual(pro);
 
   // 2. Il fornitore lo mette "In Review": il professionista aspetta una persona.
-  await diditOutcome(first, { status: "In Review" });
+  // Il documento letto ha un cognome diverso da quello scritto: lo deve vedere chi controlla.
+  await diditOutcome(first, {
+    status: "In Review",
+    id_verifications: [{ first_name: "Mario", last_name: "Russo", date_of_birth: "1980-01-01", document_number: `CA${String(stamp).slice(-7)}`, expiration_date: "2031-01-01" }],
+  });
   await expect(pro.getByText("Stiamo controllando a mano")).toBeVisible({ timeout: 30_000 });
   await pro.screenshot({ path: "test-results/verifica-a-mano-in-controllo.png" });
 
@@ -132,6 +136,22 @@ test("controllo a mano: Da fare dell'Admin, rifiuto con il motivo, poi approvato
   await admin.goto("/admin/verifiche");
   await expect(admin.getByText("Controllo a mano: da fare").first()).toBeVisible();
   await expect(admin.getByRole("link", { name: "Apri la console della verifica" }).first()).toBeVisible();
+  // Dati scritti accanto a quelli letti, con il suggerimento (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
+  const mine = admin.getByRole("row").filter({ hasText: `Rossi Idraulica ${stamp}` });
+  await mine.getByRole("button", { name: "Confronta i dati del documento" }).click();
+  const suggestion = mine.getByRole("status").filter({ hasText: "Non coincide: cognome" });
+  await expect(suggestion).toBeVisible();
+  await expect(mine.getByRole("table", { name: "Scritto dal professionista e letto dal documento" })).toContainText("Russo");
+  await suggestion.scrollIntoViewIfNeeded();
+  await admin.screenshot({ path: "test-results/verifica-a-mano-confronto-telefono.png" });
+  const desktop = await pageAs(browser, testToken(adminId, { amfa: Math.floor(Date.now() / 1000) }), true);
+  await desktop.goto("/admin/verifiche");
+  const mineDesktop = desktop.getByRole("row").filter({ hasText: `Rossi Idraulica ${stamp}` });
+  await mineDesktop.getByRole("button", { name: "Confronta i dati del documento" }).click();
+  await expect(mineDesktop.getByRole("status").filter({ hasText: "Non coincide: cognome" })).toBeVisible();
+  await mineDesktop.getByRole("status").scrollIntoViewIfNeeded();
+  await desktop.screenshot({ path: "test-results/verifica-a-mano-confronto-computer.png" });
+  await desktop.context().close();
 
   // 4. Rifiutato a mano con un commento: il professionista legge quello.
   await diditOutcome(first, {
