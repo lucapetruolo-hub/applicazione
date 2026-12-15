@@ -510,16 +510,22 @@ export default function DashboardProfiloPage() {
   const [onlineSlotsPrompt, setOnlineSlotsPrompt] = useState(false);
   const [removingOnlineSlots, setRemovingOnlineSlots] = useState(false);
 
-  const loadPreview = useCallback(() => {
+  // Restituisce la promessa: dopo il primo salvataggio il popup si apre solo
+  // con l'anteprima già arrivata, altrimenti la riga sui dati fiscali compariva
+  // un secondo dopo e spostava il pulsante sotto il dito
+  // (docs/changelog/2026-12-15-profilo-rifiniture.md).
+  const loadPreview = useCallback(async () => {
     if (!token) return;
-    apiClient
-      .getMyProfilePreview(token)
-      .then(setPreview)
-      .catch(() => setPreview(null));
-    apiClient
-      .myVerificationStatus(token)
-      .then(setVerification)
-      .catch(() => setVerification(null));
+    await Promise.all([
+      apiClient
+        .getMyProfilePreview(token)
+        .then(setPreview)
+        .catch(() => setPreview(null)),
+      apiClient
+        .myVerificationStatus(token)
+        .then(setVerification)
+        .catch(() => setVerification(null)),
+    ]);
   }, [token]);
 
   /** Riempie il modulo con i dati salvati (al caricamento e quando si annullano le modifiche). */
@@ -917,10 +923,9 @@ export default function DashboardProfiloPage() {
     // il ciclo di vita dell'account, appena dopo essersi iscritti.
     if (isFirstProfileSave) {
       // Il piano con la carta prima degli orari: senza carta, dal lancio il profilo resta in pausa.
-      const sub = token ? await apiClient.getMySubscription(token).catch(() => null) : null;
+      const [sub] = await Promise.all([token ? apiClient.getMySubscription(token).catch(() => null) : null, loadPreview()]);
       if (sub && sub.cardNeeded && sub.checkoutAvailable && sub.trialEndsAt) setShowPlanPrompt(true);
       else setShowAgendaPrompt(true);
-      loadPreview();
     } else if (backToFiscalRef.current) {
       router.push("/dashboard/fiscale");
     } else {
@@ -948,11 +953,23 @@ export default function DashboardProfiloPage() {
 
   /** Chiude i popup del primo salvataggio e lascia il profilo aperto dov'era. */
   function stayOnProfile() {
-    setShowAgendaPrompt(false);
-    setShowPlanPrompt(false);
-    // Il profilo ora c'è: il prossimo salvataggio è una modifica come le altre.
-    setIsFirstProfileSave(false);
-    setShowContinueNotice(true);
+    // Il primo campo in vista resta dove era: con il profilo salvato la riga
+    // "Salva il profilo, poi potrai aggiungere un'immagine di copertina"
+    // diventa il riquadro della copertina, ~250 px più alto, e spingeva giù
+    // nome e città (prova di Luca, docs/changelog/2026-12-15-profilo-rifiniture.md).
+    const anchor = [...document.querySelectorAll<HTMLElement>(".profile-section input, .profile-section textarea")].find((field) => {
+      const rect = field.getBoundingClientRect();
+      return rect.height > 0 && rect.top >= 0;
+    });
+    const before = anchor?.getBoundingClientRect().top;
+    flushSync(() => {
+      setShowAgendaPrompt(false);
+      setShowPlanPrompt(false);
+      // Il profilo ora c'è: il prossimo salvataggio è una modifica come le altre.
+      setIsFirstProfileSave(false);
+      setShowContinueNotice(true);
+    });
+    if (anchor && before !== undefined) window.scrollBy({ top: anchor.getBoundingClientRect().top - before, behavior: "instant" });
   }
 
   function showSavedPreview() {

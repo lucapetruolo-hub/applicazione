@@ -274,7 +274,13 @@ export function JourneyProgress({ steps, here }: { steps: JourneyStep[]; here: J
         {steps.map((step, i) => (
           <li key={step.key} className={`journey-bar-step is-${step.state}${step.key === here ? " is-here" : ""}`} aria-current={step.key === here ? "step" : undefined}>
             <StepMarker step={step} index={i} size={26} />
-            <span>{step.short}</span>
+            {/* "facoltativo" sotto il nome, come nella versione a elenco: senza,
+                quattro tappe accanto a "1 di 3 fatti" sembravano un errore
+                (docs/changelog/2026-12-15-profilo-rifiniture.md). */}
+            <span className="journey-bar-label">
+              {step.short}
+              {step.optional ? <small className="journey-bar-optional">facoltativo</small> : null}
+            </span>
           </li>
         ))}
       </ol>
@@ -395,7 +401,13 @@ export function SetupJourneyHero({ steps }: { steps: JourneyStep[] }) {
         {steps.map((step, i) => (
           <li key={step.key} className={`journey-bar-step is-${step.state}${step === focus ? " is-here" : ""}${justDone.has(step.key) ? " is-just-done" : ""}`} aria-current={step === focus ? "step" : undefined}>
             <StepMarker step={step} index={i} size={28} />
-            <span>{step.short}</span>
+            {/* "facoltativo" sotto il nome, come nella versione a elenco: senza,
+                quattro tappe accanto a "1 di 3 fatti" sembravano un errore
+                (docs/changelog/2026-12-15-profilo-rifiniture.md). */}
+            <span className="journey-bar-label">
+              {step.short}
+              {step.optional ? <small className="journey-bar-optional">facoltativo</small> : null}
+            </span>
             <span className="journey-sr">{STATE_LABEL[step.state]}</span>
           </li>
         ))}

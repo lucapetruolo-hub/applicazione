@@ -13256,3 +13256,15 @@ textarea[id^="contatti-"][aria-invalid="true"] {
 .profile-continue-notice svg {
   flex-shrink: 0;
 }
+/* "facoltativo" sotto il nome della tappa nella barra del percorso
+   (docs/changelog/2026-12-15-profilo-rifiniture.md). */
+.journey-bar-label {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.journey-bar-optional {
+  font-size: 13px;
+  font-weight: 600;
+  color: #5e5a54;
+}
