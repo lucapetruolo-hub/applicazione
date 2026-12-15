@@ -22,7 +22,10 @@ generiche), **Dogsitter** e **Babysitter** (queste due al posto di OSS e
 Badanti, tolte su decisione dell'utente, docs/CHANGELOG.md §217),
 **Elettrodomestici** (riparazione) e **Tende da sole e zanzariere**
 (richiesta di Luca del 06/11/2026, docs/changelog/2026-11-06-mestiere-elettrodomestici.md:
-prima erano lavori "fuori servizio" del dizionario). Ogni
+prima erano lavori "fuori servizio" del dizionario), poi **Infissi e serramenti**
+(scelta di Luca del 15/12/2026, docs/changelog/2026-12-15-mestiere-infissi.md:
+finestre, porte blindate e interne, tapparelle e persiane, prima sotto il
+Falegname). Ogni
 professionista sceglie da 1 a 3 categorie (`MAX_PROFESSIONAL_CATEGORIES`). Fonte di verità unica in
 `packages/shared/src/categories.ts` (`PROFESSIONAL_CATEGORIES`): icone SVG
 e colori accento in `apps/web/src/components/icons/CategoryIcons.tsx`

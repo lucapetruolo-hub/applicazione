@@ -30,6 +30,7 @@ const SUGGESTED: Partial<Record<string, RebookReminderKey>> = {
   babysitter: "1m",
   climatizzazione: "1y",
   "tende-da-sole": "1y",
+  infissi: "1y",
 };
 
 export function suggestedRebookReminder(categorySlug: string | null | undefined): RebookReminderKey | null {

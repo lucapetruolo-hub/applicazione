@@ -26,6 +26,7 @@ export const CATEGORY_WHO: Record<ProfessionalCategorySlug, string> = {
   tuttofare: "un tuttofare",
   elettrodomestici: "un tecnico di elettrodomestici",
   "tende-da-sole": "chi installa tende da sole e zanzariere",
+  infissi: "un serramentista",
   dogsitter: "un dogsitter",
   babysitter: "una babysitter",
 };
@@ -48,6 +49,7 @@ export const TO_TRADE_PLURAL: Record<ProfessionalCategorySlug, string> = {
   tuttofare: "ai tuttofare",
   elettrodomestici: "ai tecnici di elettrodomestici",
   "tende-da-sole": "agli installatori di tende da sole",
+  infissi: "ai serramentisti",
   dogsitter: "ai dogsitter",
   babysitter: "alle babysitter",
 };

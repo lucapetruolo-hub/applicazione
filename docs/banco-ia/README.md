@@ -35,6 +35,10 @@ con le istruzioni nuove:
   righe vecchie, `da-provare.txt` sono le sole 376). Le frasi servite a
   correggere il dizionario sono in `frasi/usate-per-correggere.txt` e non
   contano più.
+- Mestieri nuovi (dal 15/12/2026): `frasi/frasi-mestieri-nuovi.csv` con
+  `misura-ia/da-provare-mestieri-nuovi.txt`, 30 frasi su infissi, antennista,
+  parquet, stufe e lavori che non copriamo (docs/changelog/2026-12-15-mestiere-infissi.md).
+  Non si usano mai per correggere il dizionario.
 - Ricerca con foto: `node apps/api/scripts/banco-foto.mjs` con
   `analisi/ricerca-foto/foto-grezze/` della cartella del progetto.
 - Proposte in Admin: `analisi/admin-automatico/banco/prova-ia-banca.ts` (40

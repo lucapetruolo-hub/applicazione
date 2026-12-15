@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { validFgasNumber, qualificationServicesFor, installerQualificationsFor, installerQualificationsText, validInstallerQualifications } from "./installerQualifications";
-import { COMBINED_TRADES, MOVED_SUB_TAGS, categorySubTags } from "./categories";
+import { tradeCertificationTexts, validFgasNumber, qualificationServicesFor, installerQualificationsFor, installerQualificationsText, validInstallerQualifications } from "./installerQualifications";
+import { CATEGORY_COMPANIONS, COMBINED_TRADES, MOVED_SUB_TAGS, categorySubTags } from "./categories";
 
 test("il termoidraulico vede riscaldamento, acqua e gas", () => {
   assert.deepEqual(installerQualificationsFor(["idraulico", "climatizzazione"]).map((item) => item.letter), ["c", "d", "e"]);
@@ -26,6 +26,13 @@ test("niente più Caldaie sotto Idraulico: la vecchia pagina va a Climatizzazion
   assert.deepEqual(COMBINED_TRADES[0]?.categories, ["idraulico", "climatizzazione"]);
 });
 
+test("niente più Infissi sotto Falegname: la vecchia pagina va a Infissi e serramenti, e chi sceglie Falegname o Fabbro se lo vede proporre", () => {
+  assert.ok(!categorySubTags("falegname").includes("infissi"));
+  assert.equal(MOVED_SUB_TAGS.falegname?.infissi, "infissi");
+  assert.equal(CATEGORY_COMPANIONS.falegname?.suggest, "infissi");
+  assert.equal(CATEGORY_COMPANIONS.fabbro?.suggest, "infissi");
+});
+
 test("con la lettera A l'elettricista vede prima Certificazione impianto", () => {
   assert.deepEqual(qualificationServicesFor(["a", "b"], "elettricista"), ["Certificazione impianto"]);
   assert.deepEqual(qualificationServicesFor(["a"], "idraulico"), []);
@@ -37,4 +44,11 @@ test("Registro F-gas solo con Climatizzazione o Elettrodomestici", () => {
   assert.equal(validFgasNumber("FI/123", ["idraulico"]), null);
   assert.equal(validFgasNumber("", ["elettrodomestici"]), null);
   assert.equal(validFgasNumber(undefined, ["climatizzazione"]), null);
+});
+
+test("posa qualificata UNI 11673 solo per Infissi e serramenti, con una riga sua sul profilo", () => {
+  assert.deepEqual(validInstallerQualifications(["uni-11673", "a"], ["infissi"]), ["uni-11673"]);
+  assert.deepEqual(validInstallerQualifications(["uni-11673", "a"], ["elettricista"]), ["a"]);
+  assert.equal(installerQualificationsText(["uni-11673"]), "");
+  assert.deepEqual(tradeCertificationTexts(["uni-11673"]), ["Posatore qualificato di serramenti, norma UNI 11673-2 (dichiarato)"]);
 });

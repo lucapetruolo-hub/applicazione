@@ -71,7 +71,8 @@ export const PROFESSIONAL_CATEGORIES = [
     slug: "falegname",
     label: "Falegname",
     icon: "hammer",
-    subTags: ["mobili-su-misura", "riparazioni", "infissi"],
+    // "Infissi" passato al mestiere Infissi e serramenti (MOVED_SUB_TAGS).
+    subTags: ["mobili-su-misura", "riparazioni"],
   },
   {
     slug: "tuttofare",
@@ -95,6 +96,16 @@ export const PROFESSIONAL_CATEGORIES = [
     label: "Tende da sole e zanzariere",
     icon: "blinds",
     subTags: ["installazione-tende", "riparazione-tende", "zanzariere"],
+  },
+  // Infissi e serramenti (scelta di Luca del 15/12/2026,
+  // docs/changelog/2026-12-15-mestiere-infissi.md): finestre in PVC e
+  // alluminio, porte blindate e interne non le fa il falegname. Su ProntoPro
+  // circa 5.100 clienti l'anno; su Google "porte blindate" 10.000-100.000.
+  {
+    slug: "infissi",
+    label: "Infissi e serramenti",
+    icon: "grid-2x2",
+    subTags: ["finestre", "porte-blindate", "tapparelle-e-persiane"],
   },
   // Dogsitter e Babysitter al posto di OSS e Badanti (docs/CHANGELOG.md
   // §217, richiesta dell'utente).
@@ -125,6 +136,18 @@ export const CATEGORY_COMPANIONS: Partial<Record<ProfessionalCategorySlug, { sug
     suggest: "climatizzazione",
     question: "Lavori anche su caldaie e riscaldamento?",
     reason: "le richieste sulle caldaie arrivano lì.",
+  },
+  // Finestre, porte blindate e tapparelle arrivano a Infissi e serramenti
+  // (docs/changelog/2026-12-15-mestiere-infissi.md, miglioria 2 scelta da Luca).
+  falegname: {
+    suggest: "infissi",
+    question: "Monti anche finestre, porte o tapparelle?",
+    reason: "le richieste su finestre, porte blindate e tapparelle arrivano lì.",
+  },
+  fabbro: {
+    suggest: "infissi",
+    question: "Monti anche porte blindate o finestre?",
+    reason: "le richieste per porte blindate nuove e finestre arrivano lì.",
   },
 };
 
@@ -178,7 +201,6 @@ export const SUB_TAG_LABELS: Record<(typeof PROFESSIONAL_CATEGORIES)[number]["su
   cartongesso: "Cartongesso",
   "mobili-su-misura": "Mobili su misura",
   riparazioni: "Riparazioni",
-  infissi: "Infissi",
   "piccole-riparazioni": "Piccole riparazioni",
   "montaggio-mobili": "Montaggio mobili",
   "manutenzione-generale": "Manutenzione generale",
@@ -188,6 +210,9 @@ export const SUB_TAG_LABELS: Record<(typeof PROFESSIONAL_CATEGORIES)[number]["su
   "installazione-tende": "Installazione tende da sole",
   "riparazione-tende": "Riparazione tende da sole",
   zanzariere: "Zanzariere",
+  finestre: "Finestre e porte finestre",
+  "porte-blindate": "Porte blindate e porte interne",
+  "tapparelle-e-persiane": "Tapparelle e persiane",
   passeggiate: "Passeggiate",
   "visite-a-domicilio": "Visite a domicilio",
   "pensione-cani": "Pensione per cani",
@@ -205,6 +230,8 @@ export const SUB_TAG_LABELS: Record<(typeof PROFESSIONAL_CATEGORIES)[number]["su
  */
 export const MOVED_SUB_TAGS: Partial<Record<ProfessionalCategorySlug, Record<string, ProfessionalCategorySlug>>> = {
   idraulico: { caldaie: "climatizzazione" },
+  // docs/changelog/2026-12-15-mestiere-infissi.md
+  falegname: { infissi: "infissi" },
 };
 
 /** Nome leggibile di una specializzazione; uno slug sconosciuto (dati vecchi) resta leggibile. */
@@ -343,12 +370,11 @@ export const POPULAR_SERVICES: Record<ProfessionalCategorySlug, string[]> = {
   falegname: [
     "Mobili su misura",
     "Riparazione mobili",
-    "Sostituzione infissi",
+    "Sostituzione infissi in legno",
     "Montaggio mobili",
     "Restauro mobili",
     "Riparazione porte in legno",
     "Riparazione finestre e persiane in legno",
-    "Riparazione infissi in PVC e alluminio",
     "Posa e riparazione parquet",
   ],
   tuttofare: [
@@ -373,6 +399,17 @@ export const POPULAR_SERVICES: Record<ProfessionalCategorySlug, string[]> = {
     "Riparazione piano cottura a induzione",
     "Riparazione microonde",
     "Riparazione cappa aspirante",
+  ],
+  infissi: [
+    "Sostituzione finestre e infissi",
+    "Installazione porta blindata",
+    "Installazione porte interne",
+    "Riparazione infissi in PVC e alluminio",
+    "Regolazione finestre e porte finestre",
+    "Sostituzione vetri e vetrocamera",
+    "Sostituzione tapparelle",
+    "Installazione persiane e scuri",
+    "Sostituzione guarnizioni degli infissi",
   ],
   "tende-da-sole": [
     "Installazione tende da sole",
@@ -436,6 +473,8 @@ export const CATEGORY_DESCRIPTION_EXAMPLES: Record<ProfessionalCategorySlug, str
     "Es. Montaggio di un armadio e di una libreria appena acquistati, più il fissaggio di due mensole in bagno. Piccoli lavori da completare in una mattina.",
   elettrodomestici:
     "Es. La lavatrice non scarica l'acqua e sul display compare l'errore E21: è una Candy di circa 6 anni. Vorrei sapere se conviene ripararla e quanto costa.",
+  infissi:
+    "Es. Vorrei sostituire quattro finestre in legno ormai rovinate con infissi in PVC con doppio vetro, più la porta finestra del balcone. Mi serve un preventivo con la posa e lo smaltimento delle vecchie.",
   "tende-da-sole":
     "Es. Vorrei una tenda da sole a bracci per il balcone, circa 3 metri di larghezza, con il telo chiaro. Vorrei anche le zanzariere su due finestre della stessa stanza.",
   dogsitter:
@@ -474,6 +513,8 @@ export const CATEGORY_URGENT_DESCRIPTION_EXAMPLES: Record<ProfessionalCategorySl
     "Es. Una tapparella è rimasta bloccata a metà e non riesco a chiuderla né alzarla, è previsto forte vento nelle prossime ore: serve qualcuno a breve.",
   elettrodomestici:
     "Es. Il frigorifero si è spento stanotte e non raffredda più, dentro c'è la spesa della settimana: serve un tecnico oggi per capire se si può riparare.",
+  infissi:
+    "Es. La porta blindata non si chiude più bene dopo il temporale e la finestra della camera è uscita dal binario: la casa non resta chiusa e vorrei qualcuno entro domani.",
   "tende-da-sole":
     "Es. Il vento ha strappato il telo della tenda da sole e un braccio è piegato, la tenda resta mezza aperta e non si chiude: serve qualcuno prima del prossimo temporale.",
   dogsitter:
