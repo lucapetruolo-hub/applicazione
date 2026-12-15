@@ -7,6 +7,7 @@ import { ADMIN_QUEUE_GROUP_LABEL, ADMIN_QUEUE_KINDS, adminCan, formatEurCents, t
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { useAdminOverview } from "@/components/admin/AdminOverviewContext";
 import { AdminPill, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SiteAdviceList } from "@/components/admin/SiteAdviceList";
@@ -88,6 +89,9 @@ function DaFare() {
       .catch((err) => setError(errorMessage(err)));
   }, [token]);
   useEffect(load, [load]);
+  // Un caso nuovo (avviso all'admin) entra nella coda senza ricaricare
+  // (docs/changelog/2026-12-15-pagine-che-si-aggiornano.md).
+  useLiveRefresh(load, Boolean(token));
   useEffect(() => {
     if (!token || !isSuper) return;
     adminApiClient

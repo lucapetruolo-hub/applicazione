@@ -6,6 +6,7 @@ import { formatEurCents, matchesClientSearch, PROFESSIONAL_CLIENT_NOTE_MAX, type
 import { Button, Chip, EmptyState, Icon, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { SITE_URL } from "@/lib/siteUrl";
 import { CardButton } from "@/components/CardButton";
 import { ExternalJobModal } from "@/components/ExternalJobModal";
@@ -80,6 +81,8 @@ export default function DashboardClientiPage() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- si ricarica solo al cambio di account
   }, [token, user?.isProfessional]);
+  // Un cliente nuovo (preventivo accettato) compare senza ricaricare (docs/changelog/2026-12-15-pagine-che-si-aggiornano.md).
+  useLiveRefresh(load, Boolean(token && user?.isProfessional));
 
   const shown = useMemo(
     () => (clients ?? []).filter((client) => (filter === "ALL" || client.kind === filter) && matchesClientSearch(client, query)),

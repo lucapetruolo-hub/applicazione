@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Icon, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
@@ -8,6 +8,7 @@ import type { PayoutIbanView, ProfessionalFiscalProfile } from "@professionisti/
 import type { MyVerificationStatus } from "@professionisti/shared";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { FiscoArea } from "@/components/fisco/FiscoArea";
 import { LoadErrorNotice } from "@/components/LoadErrorNotice";
 import { OnlinePaymentsCard } from "@/components/OnlinePaymentsCard";
@@ -74,6 +75,11 @@ function OnlinePaymentsContent() {
       .catch(() => setPayoutIban(null));
     // Tornati da Stripe (`?stripeConnect=`): i dati si rileggono qui sopra, il parametro non serve più.
   }, [token, loadAttempt, stripeReturn]);
+  // Conto Stripe attivato o da completare, IBAN confrontato: l'esito arriva
+  // dopo il ritorno da Stripe e la pagina lo mostra senza ricaricare
+  // (docs/changelog/2026-12-15-pagine-che-si-aggiornano.md).
+  const reloadAll = useCallback(() => setLoadAttempt((attempt) => attempt + 1), []);
+  useLiveRefresh(reloadAll, Boolean(token));
 
   async function handleStripeConnect() {
     if (!token) return;

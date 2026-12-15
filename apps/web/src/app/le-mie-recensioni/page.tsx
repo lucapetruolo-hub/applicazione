@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { ClientBooking, SentReview } from "@professionisti/api-client";
 import { Avatar, Button, EmptyState, Icon, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { MediaPreview } from "@/components/MediaPreview";
 import { ReviewReply } from "@/components/ReviewReply";
 import { PageLoading } from "@/components/PageLoading";
@@ -58,7 +59,7 @@ export default function LeMieRecensioniPage() {
   // sola la pagina era un archivio con 500 px di vuoto sotto.
   const [toReview, setToReview] = useState<ClientBooking[]>([]);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!token) return;
     apiClient
       .mySentReviews(token)
@@ -69,6 +70,9 @@ export default function LeMieRecensioniPage() {
       .then((bookings) => setToReview(bookings.filter((booking) => booking.canReview && !booking.hasReview && booking.guidedRequestId)))
       .catch(() => setToReview([]));
   }, [token]);
+  useEffect(load, [load]);
+  // La risposta del professionista o un lavoro finito da recensire compaiono senza ricaricare (docs/changelog/2026-12-15-pagine-che-si-aggiornano.md).
+  useLiveRefresh(load, Boolean(token));
 
   if (isLoading) return <PageLoading />;
 
