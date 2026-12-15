@@ -13,6 +13,7 @@ import {
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { AdminCard, AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
 
@@ -134,6 +135,9 @@ export default function AdminVerifichePage() {
       .then(setRows)
       .catch((err) => setListError(errorMessage(err)));
   }, [token, filter, query]);
+
+  // Casi nuovi senza ricaricare (docs/changelog/2026-12-15-pagine-che-si-aggiornano.md).
+  useLiveRefresh(load, Boolean(token));
 
   // La ricerca parte poco dopo l'ultima lettera, non a ogni tasto.
   useEffect(() => {
