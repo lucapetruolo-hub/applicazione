@@ -1,13 +1,12 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type ChangeEvent } from "react";
-import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { JOB_LIMIT_REACHED_MESSAGE, chatPaymentWarning, chatPaymentWarningText, type ConversationEvent, type MySubscription } from "@professionisti/shared";
 import { ApiError } from "@professionisti/api-client";
-import { Avatar, Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
+import { Avatar, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { MediaTooLongError, checkMediaFile, durationText, uploadErrorMessage, uploadMediaFile } from "@/lib/mediaUpload";
 import { VideoTooLongChoice } from "@/components/VideoTooLongChoice";
@@ -17,7 +16,7 @@ import { ClientProfileModal } from "@/components/ClientProfileModal";
 import { MediaPreview } from "@/components/MediaPreview";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { UploadingDots } from "@/components/UploadingDots";
-import { PhoneHandoff } from "@/components/PhoneHandoff";
+import { PhotoPicker } from "@/components/PhotoPicker";
 import { JobLimitModal } from "@/components/JobLimitModal";
 import { attachmentFileName, documentTypeLabel, isDocumentUrl } from "@/lib/media";
 import { personalizeEventMessage } from "@/lib/conversationText";
@@ -76,12 +75,12 @@ function formatDayLabel(iso: string): string {
 }
 
 /** Voci del menu "allega" accanto al campo del messaggio. */
+// "Foto o video" apre la stessa scelta della richiesta di preventivo (PhotoPicker:
+// dal telefono fotocamera, video e galleria; dal computer webcam, codice QR e
+// file), decisione di Luca del 15/12/2026 (docs/changelog/2026-12-15-menu-allega-chat.md).
 const ATTACH_OPTIONS = [
-  { kind: "camera", icon: "camera", label: "Fotocamera", hint: null },
-  // Solo da computer, come nella richiesta di preventivo (docs/changelog/2026-12-15-video-dal-telefono.md).
-  { kind: "phone", icon: "smartphone", label: "Dal telefono", hint: "Foto o video con il codice QR" },
   // I video al massimo 1 minuto (docs/changelog/2026-11-18-video-che-carica-ancora.md).
-  { kind: "gallery", icon: "video", label: "Foto o video", hint: "Video al massimo 1 minuto" },
+  { kind: "media", icon: "camera", label: "Foto o video", hint: "Video al massimo 1 minuto" },
   { kind: "document", icon: "file-text", label: "File", hint: null },
 ] as const;
 
@@ -243,124 +242,21 @@ export function ConversationView({
     }
   }
   const [openPhoto, setOpenPhoto] = useState<{ photos: string[]; index: number } | null>(null);
-  // Tre input distinti al posto di un unico "+" (richiesta esplicita
-  // dell'utente: "al posto del file più, metti il simbolo di una graffetta
-  // per allegare, e fai selezionare: fotocamera, foto/video, File"):
-  // stesso `handleMediaChange` per tutti e tre, solo `accept`/`capture`
-  // cambia — il backend valida comunque il tipo reale del file caricato.
-  const cameraInputRef = useRef<HTMLInputElement>(null);
-  const galleryInputRef = useRef<HTMLInputElement>(null);
   const documentInputRef = useRef<HTMLInputElement>(null);
   const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
   const attachMenuContainerRef = useRef<HTMLDivElement>(null);
-  // Fotocamera vera sia da telefono che da computer (richiesta esplicita
-  // dell'utente: "devi aprire la fotocamera del telefono o del computer").
-  // Su un telefono, `cameraInputRef` con `capture="environment"` apre già
-  // l'app fotocamera nativa del sistema operativo — è il modo più
-  // affidabile, nessuna interfaccia da costruire. Su un computer, quello
-  // stesso attributo non ha alcun effetto garantito (non esiste un'app
-  // fotocamera di sistema equivalente per ogni browser/OS): serve una vera
-  // cattura in-app via `getUserMedia`. `videoRef`/`cameraStream`/
-  // `cameraError` sostengono l'overlay `CameraCaptureOverlay` più sotto in
-  // questo file, montato solo su richiesta (mai un permesso fotocamera
-  // chiesto in anticipo senza un'azione esplicita dell'utente).
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
-  // "Dal telefono" (Luca 15/12/2026, docs/changelog/2026-12-15-video-dal-telefono.md):
-  // da computer un codice QR, come nella richiesta di preventivo; foto e video
-  // arrivano qui come file e si caricano come quelli scelti dal computer.
-  const [isPhoneHandoffOpen, setIsPhoneHandoffOpen] = useState(false);
-  const [isComputer, setIsComputer] = useState(false);
-  const attachButtonRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    // Dopo il primo disegno: il server non sa se è un telefono.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIsComputer(!(/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || navigator.maxTouchPoints > 2));
-  }, []);
-  const attachOptions = ATTACH_OPTIONS.filter((item) => item.kind !== "phone" || isComputer);
+  /** Apre la scelta di foto e video (PhotoPicker), anche da "Rifai il video". */
+  const openMediaPickerRef = useRef<(() => void) | null>(null);
 
-  function closePhoneHandoff() {
-    setIsPhoneHandoffOpen(false);
-    attachButtonRef.current?.focus();
-  }
-
-  /** Più file insieme dal telefono: uno dopo l'altro, come se si fossero scelti uno alla volta. */
+  /** Più file insieme (galleria o telefono): uno dopo l'altro, come se si fossero scelti uno alla volta. */
   async function uploadFiles(files: File[]) {
     for (const file of files) await uploadFile(file);
   }
 
-  function stopCameraStream() {
-    cameraStream?.getTracks().forEach((track) => track.stop());
-    setCameraStream(null);
-  }
-
-  async function handleCameraOption() {
-    setIsAttachMenuOpen(false);
-    // Stesso principio "touch primario" già in uso altrove nel progetto
-    // per distinguere telefono/computer — un telefono ha già un'app
-    // fotocamera di sistema più affidabile di qualunque overlay costruito
-    // qui, un computer no.
-    const isMobile =
-      typeof navigator !== "undefined" && (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || navigator.maxTouchPoints > 2);
-    if (isMobile) {
-      cameraInputRef.current?.click();
-      return;
-    }
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      // Nessuna webcam API disponibile (browser molto vecchio, contesto non
-      // sicuro): ripiega sul selettore file nativo invece di restare bloccati
-      // su un'azione che non può funzionare.
-      cameraInputRef.current?.click();
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      setCameraStream(stream);
-    } catch {
-      // Permesso negato o nessuna webcam collegata: stesso ripiego sul
-      // selettore file nativo, mai lasciare l'utente bloccato su un errore
-      // senza alternativa.
-      cameraInputRef.current?.click();
-    }
-  }
-
-  useEffect(() => {
-    if (videoRef.current && cameraStream) videoRef.current.srcObject = cameraStream;
-  }, [cameraStream]);
-
-  useEffect(() => stopCameraStream, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function capturePhoto() {
-    const video = videoRef.current;
-    if (!video || video.videoWidth === 0) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
-    stopCameraStream();
-    if (!blob) {
-      setMediaError("Impossibile catturare la foto dalla fotocamera.");
-      return;
-    }
-    await uploadFile(new File([blob], `foto-${new Date().getTime()}.jpg`, { type: "image/jpeg" }));
-  }
-
   function openAttachOption(kind: (typeof ATTACH_OPTIONS)[number]["kind"]) {
-    if (kind === "camera") return void handleCameraOption();
-    if (kind === "phone") {
-      setIsAttachMenuOpen(false);
-      setIsPhoneHandoffOpen(true);
-      return;
-    }
-    openAttachPicker(kind);
-  }
-
-  function openAttachPicker(kind: "gallery" | "document") {
     setIsAttachMenuOpen(false);
-    (kind === "gallery" ? galleryInputRef : documentInputRef).current?.click();
+    if (kind === "media") openMediaPickerRef.current?.();
+    else documentInputRef.current?.click();
   }
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -435,24 +331,13 @@ export function ConversationView({
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
-      if (isPhoneHandoffOpen) {
-        closePhoneHandoff();
-        return;
-      }
-      // Stesso principio già in uso per `openPhoto`: un Escape mentre la
-      // cattura fotocamera è aperta deve chiudere solo quella, non anche
-      // il resto (stesso bug del "doppio Escape" già corretto altrove per
-      // PhotoLightbox/BookingDetailPanel).
-      if (cameraStream) {
-        stopCameraStream();
-        return;
-      }
+      // Con la scelta di foto e video aperta, Esc chiude solo quella (PhotoPicker).
+      if (document.querySelector(".photo-sheet-layer")) return;
       if (escapeToBack && !openPhoto) onBack?.();
     }
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onBack, escapeToBack, openPhoto, cameraStream, isPhoneHandoffOpen]);
+  }, [onBack, escapeToBack, openPhoto]);
 
   useEffect(() => {
     if (!isAttachMenuOpen) return;
@@ -467,7 +352,7 @@ export function ConversationView({
 
   // Estratto da `handleMediaChange` (che resta il gestore dei tre `<input
   // type="file">`): riusato anche dalla cattura fotocamera desktop
-  // (`CameraCaptureOverlay`, sotto), che produce un `File` senza passare
+  // (PhotoPicker: webcam e codice QR), che produce un `File` senza passare
   // da un `<input>` — stessa identica pipeline di upload/errore per
   // entrambe le sorgenti.
   async function uploadFile(file: File, keepFirstMinute = false) {
@@ -1016,7 +901,7 @@ export function ConversationView({
             onKeep={() => void uploadFile(tooLongVideo.file, true)}
             onRetake={() => {
               setTooLongVideo(null);
-              galleryInputRef.current?.click();
+              openMediaPickerRef.current?.();
             }}
           />
         ) : null}
@@ -1066,7 +951,6 @@ export function ConversationView({
               verso il basso finirebbe tagliato dal bordo. */}
           <YStack ref={attachMenuContainerRef as never} position="relative" flexShrink={0}>
             <button
-              ref={attachButtonRef}
               type="button"
               className="composer-round composer-attach"
               disabled={isUploadingMedia || mediaUrls.length >= MAX_UPDATE_MEDIA}
@@ -1086,7 +970,9 @@ export function ConversationView({
                 bottom="100%"
                 left={0}
                 marginBottom="2"
-                minWidth={190}
+                // Larghezza fissa: il menu sta sopra un pulsante piccolo e, a
+                // misura libera, si stringeva fino a schiacciare icone e scritte.
+                width={300}
                 backgroundColor={brand.calce}
                 borderRadius="3"
                 overflow="hidden"
@@ -1094,7 +980,7 @@ export function ConversationView({
                 borderWidth={1}
                 borderColor={brand.filetto}
               >
-                {attachOptions.map((item) => (
+                {ATTACH_OPTIONS.map((item) => (
                   <XStack
                     key={item.label}
                     paddingHorizontal="4"
@@ -1106,8 +992,10 @@ export function ConversationView({
                     onPress={() => openAttachOption(item.kind)}
                     role="button"
                   >
-                    <Icon name={item.icon} size={16} color={brand.grafite} />
-                    <YStack>
+                    <YStack flexShrink={0} width={18} alignItems="center">
+                      <Icon name={item.icon} size={18} color={brand.grafite} />
+                    </YStack>
+                    <YStack flex={1} minWidth={0}>
                       <Text fontSize={16} color={brand.grafite} fontWeight="600">
                         {item.label}
                       </Text>
@@ -1147,45 +1035,17 @@ export function ConversationView({
             </button>
           </div>
         </XStack>
-        {isPhoneHandoffOpen
-          ? createPortal(
-              <div className="photo-sheet-layer photo-sheet-layer-center">
-                <button type="button" className="photo-sheet-backdrop" aria-label="Chiudi" onClick={closePhoneHandoff} />
-                <div className="photo-sheet photo-sheet-webcam" role="dialog" aria-modal="true" aria-label="Scatta dal telefono">
-                  <PhoneHandoff
-                    maxPhotos={Math.max(1, MAX_UPDATE_MEDIA - mediaUrls.length)}
-                    allowVideo
-                    forChat
-                    onPhoto={(file) => void uploadFile(file)}
-                    onPhotos={(files) => void uploadFiles(files)}
-                    onDone={closePhoneHandoff}
-                    onChooseFile={() => {
-                      setIsPhoneHandoffOpen(false);
-                      galleryInputRef.current?.click();
-                    }}
-                    onClose={closePhoneHandoff}
-                  />
-                </div>
-              </div>,
-              document.body,
-            )
-          : null}
-        <input
-          ref={cameraInputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={handleMediaChange}
-          disabled={isUploadingMedia}
-          style={{ display: "none" }}
-        />
-        <input
-          ref={galleryInputRef}
-          type="file"
+        {/* Il popup della chat si chiude solo con un clic sul suo sfondo (closeOnBackdrop): i clic nella finestra non lo toccano. */}
+        <PhotoPicker
           accept="image/*,video/*"
-          onChange={handleMediaChange}
-          disabled={isUploadingMedia}
-          style={{ display: "none" }}
+          allowVideo
+          forChat
+          videoHint="Massimo 1 minuto"
+          maxPhotos={Math.max(1, MAX_UPDATE_MEDIA - mediaUrls.length)}
+          onFile={(file) => void uploadFile(file)}
+          onFiles={(files) => void uploadFiles(files)}
+          trigger={() => null}
+          openRef={openMediaPickerRef}
         />
         <input
           ref={documentInputRef}
@@ -1306,54 +1166,6 @@ export function ConversationView({
         />
       ) : null}
 
-      {cameraStream ? (
-        // Cattura webcam da computer, stesso pattern overlay DOM grezzo già
-        // in uso altrove nel prodotto (sfondo `role="presentation"`,
-        // `role="dialog"` sulla finestra, chiusura su Escape/click sullo
-        // sfondo) — sopra a questo pannello (z-index
-        // maggiore), unico modo di restare visibile sopra un contenuto già
-        // aperto (popup o pannello inline).
-        <div
-          role="presentation"
-          onClick={(e) => {
-            // Sempre `stopPropagation`: in modalità popup (TimelineModal)
-            // questo overlay vive annidato dentro il backdrop del popup
-            // stesso, che chiude su qualunque click che gli arrivi — senza
-            // fermare la bolla qui, cliccare "Scatta foto"/"Annulla"
-            // richiuderebbe anche il popup sottostante per intero (bug
-            // reale già riprodotto e corretto in passato).
-            e.stopPropagation();
-            if (e.target === e.currentTarget) stopCameraStream();
-          }}
-          style={{
-            position: "fixed",
-            inset: 0,
-            backgroundColor: "rgba(43,32,19,0.55)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 2000,
-            padding: 16,
-          }}
-        >
-          <YStack role="dialog" aria-modal aria-label="Scatta una foto" backgroundColor={brand.calce} borderRadius="4" padding="4" gap="3" maxWidth={480} width="100%">
-            <Text fontSize={16} fontWeight="700" color={brand.grafite}>
-              Scatta una foto
-            </Text>
-            <div style={{ borderRadius: 10, overflow: "hidden", backgroundColor: "#000" }}>
-              <video ref={videoRef} autoPlay playsInline muted style={{ width: "100%", display: "block" }} />
-            </div>
-            <XStack gap="3" justifyContent="flex-end">
-              <Button variant="ghost" onPress={stopCameraStream}>
-                Annulla
-              </Button>
-              <Button variant="primary" onPress={capturePhoto}>
-                Scatta foto
-              </Button>
-            </XStack>
-          </YStack>
-        </div>
-      ) : null}
     </YStack>
   );
 }

@@ -17,7 +17,7 @@ test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
-test("chat da computer: Dal telefono, la foto arriva e il telefono offre anche il video", async ({ browser }, testInfo) => {
+test("chat da computer: Foto o video apre la scelta della richiesta, dal telefono la foto arriva e si offre anche il video", async ({ browser }, testInfo) => {
   test.skip(testInfo.project.name !== "computer-tokyo", "Una sola volta: la prova apre da sé computer e telefono");
   const pro = await createProfessional(prisma, "Idraulica Dal Telefono");
   const client = await createClient(prisma, "Sara");
@@ -27,8 +27,15 @@ test("chat da computer: Dal telefono, la foto arriva e il telefono offre anche i
   const page = await pageAsClient(browser, client.id, COMPUTER);
   await page.goto("/chat");
   await page.getByRole("button", { name: "Allega foto, video o documento" }).click();
-  await expect(page.getByText("Foto o video con il codice QR")).toBeVisible();
-  await page.getByRole("button", { name: /Dal telefono/ }).click();
+  // Due voci sole (docs/changelog/2026-12-15-menu-allega-chat.md): la scelta è la stessa della richiesta.
+  await expect(page.getByRole("button", { name: /^Foto o video/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^File/ })).toBeVisible();
+  await expect(page.getByText("Fotocamera", { exact: true })).toHaveCount(0);
+  await page.screenshot({ path: "test-results/chat-menu-allega-computer.png" });
+  await page.getByRole("button", { name: /^Foto o video/ }).click();
+  await expect(page.getByRole("button", { name: "Scegli foto o video dal computer" })).toBeVisible();
+  await page.screenshot({ path: "test-results/chat-scelta-foto-computer.png" });
+  await page.getByRole("button", { name: "Scatta dal telefono" }).click();
   const dialog = page.getByRole("dialog", { name: "Scatta dal telefono" });
   const qr = dialog.getByRole("img", { name: "Codice QR da inquadrare con il telefono" });
   await expect(qr).toBeVisible();
@@ -73,7 +80,7 @@ test("chat da computer: Dal telefono, la foto arriva e il telefono offre anche i
   await page.context().close();
 });
 
-test("chat da telefono: niente Dal telefono nel +", async ({ browser }, testInfo) => {
+test("chat da telefono: Foto o video apre fotocamera, video e galleria", async ({ browser }, testInfo) => {
   test.skip(testInfo.project.name !== "telefono-italia", "Una sola volta");
   const pro = await createProfessional(prisma, "Idraulica Solo Telefono");
   const client = await createClient(prisma, "Sara");
@@ -90,8 +97,16 @@ test("chat da telefono: niente Dal telefono nel +", async ({ browser }, testInfo
   await page.goto(`${testInfo.project.use.baseURL ?? "http://localhost:3000"}/chat`);
   await page.getByText("Idraulica Solo Telefono").first().click();
   await page.getByRole("button", { name: "Allega foto, video o documento" }).click();
-  await expect(page.getByText("Foto o video", { exact: true })).toBeVisible();
-  await expect(page.getByText("Dal telefono", { exact: true })).toHaveCount(0);
+  await page.getByText("Foto o video", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "Scatta una foto" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Fai un video/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Scegli dalla galleria" })).toBeVisible();
+  await expect(page.getByText("Scatta dal telefono")).toHaveCount(0);
+  await page.screenshot({ path: "test-results/chat-scelta-foto-telefono.png" });
+  // Esc chiude solo la scelta, la chat resta aperta.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Scatta una foto" })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Scrivi un messaggio" })).toBeVisible();
   await context.close();
 });
 
