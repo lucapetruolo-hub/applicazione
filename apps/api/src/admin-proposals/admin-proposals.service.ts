@@ -501,7 +501,8 @@ export class AdminProposalsService implements OnApplicationBootstrap {
 
   private async dictionaryWords(): Promise<Candidate[]> {
     const [rows, taught] = await Promise.all([
-      this.prisma.problemDescription.findMany({ select: { text: true, categories: true, source: true, outOfService: true, service: true } }),
+      // Dal lancio, come tutti i numeri di attività (§395): le prove di prima non insegnano parole.
+      this.prisma.problemDescription.findMany({ where: launchedWhere(), select: { text: true, categories: true, source: true, outOfService: true, service: true, createdAt: true } }),
       this.prisma.problemWord.findMany({ select: { word: true } }),
     ]);
     return dictionaryWordCandidates(rows, taught.map((t) => t.word))
@@ -537,19 +538,19 @@ export class AdminProposalsService implements OnApplicationBootstrap {
     const [requests, searches, taught] = await Promise.all([
       this.prisma.guidedRequest.findMany({
         where: { suggestedCategorySlug: { not: null }, client: COUNTED_USER, ...(from ? { createdAt: { gte: from } } : {}) },
-        select: { description: true, suggestedCategorySlug: true, category: { select: { slug: true } } },
+        select: { description: true, suggestedCategorySlug: true, category: { select: { slug: true } }, createdAt: true },
       }),
       // Anche le ricerche: mestiere toccato diverso dal primo, o nessun mestiere trovato e poi uno scelto
       // (docs/changelog/2026-11-27-il-sito-impara.md, miglioria 1 scelta da Luca).
       this.prisma.problemDescription.findMany({
         where: { chosenCategory: { not: null }, ...(from ? { createdAt: { gte: from } } : {}) },
-        select: { text: true, categories: true, chosenCategory: true },
+        select: { text: true, categories: true, chosenCategory: true, createdAt: true },
       }),
       this.prisma.problemWord.findMany({ select: { word: true } }),
     ]);
     const rows = [
-      ...requests.map((r) => ({ text: r.description, suggested: r.suggestedCategorySlug!, chosen: r.category.slug })),
-      ...searches.map((d) => ({ text: d.text, suggested: d.categories[0] ?? NO_SUGGESTION, chosen: d.chosenCategory! })),
+      ...requests.map((r) => ({ text: r.description, suggested: r.suggestedCategorySlug!, chosen: r.category.slug, createdAt: r.createdAt })),
+      ...searches.map((d) => ({ text: d.text, suggested: d.categories[0] ?? NO_SUGGESTION, chosen: d.chosenCategory!, createdAt: d.createdAt })),
     ];
     return categoryChangeWordCandidates(rows, taught.map((t) => t.word))
       .slice(0, 5)
@@ -581,8 +582,8 @@ export class AdminProposalsService implements OnApplicationBootstrap {
   private async serviceWords(): Promise<Candidate[]> {
     const [rows, taught] = await Promise.all([
       this.prisma.problemDescription.findMany({
-        where: { source: "ia", service: { not: null } },
-        select: { text: true, categories: true, source: true, outOfService: true, service: true },
+        where: { source: "ia", service: { not: null }, ...launchedWhere() },
+        select: { text: true, categories: true, source: true, outOfService: true, service: true, createdAt: true },
       }),
       this.prisma.problemWord.findMany({ select: { word: true, serviceName: true } }),
     ]);
@@ -883,4 +884,10 @@ function monthsWord(text: string): string {
 
 function formatDay(iso: string): string {
   return new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "long", timeZone: "Europe/Rome" });
+}
+
+/** Solo le righe dal lancio (`countingFrom`): prima del lancio tutte, per poter provare. */
+function launchedWhere(): { createdAt?: { gte: Date } } {
+  const from = countingFrom();
+  return from ? { createdAt: { gte: from } } : {};
 }
