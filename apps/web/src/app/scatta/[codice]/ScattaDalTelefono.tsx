@@ -32,11 +32,16 @@ const REFRESH_MS = 5000;
 const SVEGLIA_MS = 60_000;
 const SVEGLIA_PASSO_MS = 5000;
 
-/** Server che non risponde o si sta svegliando (Render dopo una pausa): vale la pena riprovare. */
+/**
+ * Server che non risponde o si sta svegliando: vale la pena riprovare. Il 503 di
+ * Render mentre si sveglia non ha le intestazioni CORS, quindi nel browser è un
+ * errore di rete; un 503 nostro (es. video non disponibili) invece è una risposta
+ * vera e non si ripete.
+ */
 function dorme(error: unknown): boolean {
   if (isNetworkError(error)) return true;
   const status = (error as { status?: number }).status;
-  return status === 502 || status === 503 || status === 504;
+  return status === 502 || status === 504;
 }
 
 /**

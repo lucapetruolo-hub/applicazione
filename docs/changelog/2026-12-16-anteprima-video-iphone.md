@@ -19,8 +19,8 @@ Nella stessa prova la pagina diceva "Non riusciamo a collegarci al sito": l'API 
   mette un cerchio verde scuro con il triangolo al centro (`.media-play-badge`); anche le miniature arrivate dal telefono hanno il
   triangolo al centro (prima era in basso a sinistra), per coerenza.
 - **Il telefono aspetta che il sito si svegli**: su `/scatta/[codice]` le chiamate al nostro server (apertura del codice, invio
-  della foto, permesso e conferma del video) riprovano da sole ogni 5 secondi per un minuto se il server non risponde o dà
-  502/503/504, con la scritta "Il sito si sta svegliando, un momento…" (`conSveglia`). Il caricamento verso Cloudinary non si
+  della foto, permesso e conferma del video) riprovano da sole ogni 5 secondi per un minuto se il server non risponde (il 503 di Render
+  che si sveglia arriva al browser come errore di rete) o dà 502/504; un 503 nostro, come "video non disponibili", non si ripete, con la scritta "Il sito si sta svegliando, un momento…" (`conSveglia`). Il caricamento verso Cloudinary non si
   ripete. Un invio ripetuto non può superare il numero di foto del codice: il server risponde 409 e il telefono mostra "Fatto".
 
 **Verifica**: tsc e eslint di `apps/web` puliti; miniatura con il triangolo vista in una prova a schermo (grande e 72 px).
