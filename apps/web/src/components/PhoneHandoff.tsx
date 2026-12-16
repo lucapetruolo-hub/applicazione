@@ -3,6 +3,7 @@
 import { CheckCircle2, Play, Smartphone, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiClient } from "@/lib/apiClient";
+import { videoPreviewSrc } from "@/lib/media";
 
 /**
  * "Scatta dal telefono" nella finestra foto del computer (richiesta di Luca del
@@ -283,7 +284,7 @@ export function PhoneHandoff({
               <li key={arrivata.id} className="handoff-thumb">
                 {arrivata.isVideo ? (
                   <>
-                    <video src={`${arrivata.url}#t=0.1`} muted playsInline preload="metadata" aria-label={`Video ${index + 1} arrivato dal telefono`} />
+                    <video src={videoPreviewSrc(arrivata.url)} muted playsInline preload="metadata" aria-label={`Video ${index + 1} arrivato dal telefono`} />
                     <span className="handoff-thumb-play" aria-hidden="true">
                       <Play size={14} strokeWidth={2.5} fill="currentColor" />
                     </span>

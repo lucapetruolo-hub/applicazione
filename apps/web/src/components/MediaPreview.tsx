@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type CSSProperties, type KeyboardEvent } from "react";
+import { Play } from "lucide-react";
 import { Icon, brand } from "@professionisti/ui";
-import { isVideoUrl, isDocumentUrl, documentTypeLabel } from "@/lib/media";
+import { isVideoUrl, isDocumentUrl, documentTypeLabel, videoPreviewSrc } from "@/lib/media";
 import { noSaveProps } from "@/lib/noSaveMedia";
 
 const DEFAULT_STYLE: CSSProperties = { width: "100%", height: "100%", objectFit: "cover", display: "block" };
@@ -115,8 +116,16 @@ export function MediaPreview({
   }
 
   if (forceVideo || isVideoUrl(url)) {
+    // Triangolo "play" al centro, così si capisce subito che è un video e non
+    // una foto (richiesta di Luca del 16/12, docs/changelog/2026-12-16-anteprima-video-iphone.md).
+    // Il contenitore prende le misure della miniatura; il clic resta sul video.
     return (
-      <video src={url} muted playsInline {...noSaveProps} controlsList="nodownload" disablePictureInPicture role={role} aria-label={onClick ? alt || "Apri il video" : undefined} tabIndex={tabIndex} onClick={onClick} onKeyDown={onKeyDown} style={mergedStyle} onError={() => setBroken(true)} />
+      <span className="media-preview-video" style={{ width: mergedStyle.width, height: mergedStyle.height }}>
+        <video src={videoPreviewSrc(url)} preload="metadata" muted playsInline {...noSaveProps} controlsList="nodownload" disablePictureInPicture role={role} aria-label={onClick ? alt || "Apri il video" : undefined} tabIndex={tabIndex} onClick={onClick} onKeyDown={onKeyDown} style={mergedStyle} onError={() => setBroken(true)} />
+        <span className="media-play-badge" aria-hidden="true">
+          <Play size={16} strokeWidth={2.5} fill="currentColor" />
+        </span>
+      </span>
     );
   }
   // `<img>` grezzo deliberato, non `next/image`: `url` può essere un

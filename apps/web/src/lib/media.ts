@@ -62,3 +62,13 @@ export function attachmentFileName(url: string): string | null {
   if (!lastSegment) return null;
   return lastSegment.replace(UNIQUE_ID_PREFIX, "") || null;
 }
+
+/**
+ * Indirizzo di un video da mostrare fermo come anteprima: su iPhone Safari non
+ * disegna il primo fotogramma finché il video non parte, con `#t=0.1` sì
+ * (docs/changelog/2026-12-16-anteprima-video-iphone.md). Il frammento non arriva
+ * al server, quindi vale anche per gli indirizzi firmati.
+ */
+export function videoPreviewSrc(url: string): string {
+  return url.includes("#") ? url : `${url}#t=0.1`;
+}
