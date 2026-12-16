@@ -98,3 +98,12 @@ già arrivano da sole a chi si iscrive dopo (`matchProfileToOpenRequests`).
   browser sul Mac di Luca).
 - Domanda A59 per l'avvocato sulla videosorveglianza (già nell'elenco delle
   domande).
+
+## Prova dell'Admin "Approva, No mai e Riproponi"
+
+Con un mestiere in più senza frase d'esempio (Antennista), al "Riproponi" la
+frase della Babysitter tornava in Da approvare ma sesta, dopo le 5 che si
+vedono. La prova (`admin-proposte.spec.ts`) ora dà alla Babysitter qualche
+ricerca, come un mestiere cercato davvero, così torna tra le prime 5 a
+prescindere da quanti mestieri nuovi arriveranno. Fallisce senza la modifica
+(provato in locale).

@@ -15,6 +15,8 @@ const stamp = Date.now();
 const KEYS = ["EXAMPLE_PHRASE:dogsitter", "EXAMPLE_PHRASE:babysitter"];
 let adminId = "";
 let examplesBefore = 0;
+const SEARCH_CITY = `prova-proposte-${stamp}`;
+const SEARCH_DAY = new Date(new Date().toISOString().slice(0, 10));
 
 test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name !== "telefono-italia", "Cambia i dati: un giro solo, su telefono.");
@@ -35,6 +37,16 @@ test.beforeAll(async () => {
   });
   adminId = admin.id;
   examplesBefore = await prisma.problemExample.count();
+  // Al "Riproponi" la proposta si ricalcola con il suo punteggio vero, e in Da
+  // approvare se ne vedono 5: con più mestieri senza frase d'esempio (Infissi,
+  // Antennista…) la Babysitter finiva dopo le prime 5. Qualche ricerca la mette
+  // davanti, come succederebbe con un mestiere cercato davvero.
+  const babysitter = await prisma.category.findUniqueOrThrow({ where: { slug: "babysitter" } });
+  await prisma.categorySearchDay.upsert({
+    where: { categoryId_city_day: { categoryId: babysitter.id, city: SEARCH_CITY, day: SEARCH_DAY } },
+    create: { categoryId: babysitter.id, city: SEARCH_CITY, day: SEARCH_DAY, count: 99 },
+    update: { count: 99 },
+  });
   // Le stesse che il calcolo della notte propone con le frasi di serie (Dogsitter e Babysitter non ne hanno).
   for (const [key, label, text] of [
     [KEYS[0], "Dogsitter", "Passeggiate per il cane"],
@@ -56,6 +68,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await prisma.adminProposal.deleteMany({ where: { key: { in: KEYS } } });
+  await prisma.categorySearchDay.deleteMany({ where: { city: SEARCH_CITY } });
   // La frase si toglie dal sito (l'API tiene le frasi in memoria per 10 minuti),
   // poi le frasi tornano quelle di serie, come prima della prova.
   await fetch(`${API_URL}/admin/problem-match/examples/remove`, {
