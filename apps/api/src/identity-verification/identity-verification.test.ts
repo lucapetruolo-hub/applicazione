@@ -434,7 +434,7 @@ describe("stesso documento su un altro account (docs/changelog/2026-12-15-contro
     const { service, prisma, verification, provider, audit } = build({ status: "NEEDS_REVIEW", manualReview: true });
     await expect(service.adminDecide("admin-1", "pp-1", { decision: "APPROVE" })).resolves.toEqual({ status: "APPROVED" });
     expect(provider.updateStatus).toHaveBeenCalledWith("s", "Approved", expect.any(String));
-    const data = (prisma.identityVerification.updateMany.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
+    const data = (prisma.identityVerification.updateMany.mock.calls.at(-1) as unknown as [{ data: Record<string, unknown> }])[0].data;
     expect(data).toMatchObject({ status: "APPROVED", reviewedByUserId: "admin-1" });
     expect(verification.markVerifiedByProvider).toHaveBeenCalledWith("pp-1", "didit", "admin-1");
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ changedByUserId: "admin-1", newValue: "APPROVED" }));
@@ -448,7 +448,7 @@ describe("stesso documento su un altro account (docs/changelog/2026-12-15-contro
     const { service, prisma, notifications, provider, verification } = build({ status: "NEEDS_REVIEW", manualReview: true });
     await service.adminDecide("admin-1", "pp-1", { decision: "DECLINE", reason: "La foto del documento non si legge bene." });
     expect(provider.updateStatus).toHaveBeenCalledWith("s", "Declined", "La foto del documento non si legge bene.");
-    const data = (prisma.identityVerification.updateMany.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
+    const data = (prisma.identityVerification.updateMany.mock.calls.at(-1) as unknown as [{ data: Record<string, unknown> }])[0].data;
     expect(data.status).toBe("DECLINED");
     expect(data.reason).toBe("Chi ha controllato il documento ha scritto: «La foto del documento non si legge bene.»");
     expect(notifications.notify).toHaveBeenCalledWith("u-1", "IDENTITY_VERIFICATION_DECLINED", { reason: data.reason });
@@ -460,7 +460,27 @@ describe("stesso documento su un altro account (docs/changelog/2026-12-15-contro
 
     provider.updateStatus.mockRejectedValue(new IdentityProviderError("giù"));
     await expect(service.adminDecide("admin-1", "pp-1", { decision: "APPROVE" })).rejects.toThrow("non risponde");
-    expect(prisma.identityVerification.updateMany).not.toHaveBeenCalled();
+    // Il documento preso viene lasciato: l'admin (o un altro) può riprovare.
+    const calls = prisma.identityVerification.updateMany.mock.calls as unknown as [{ data: Record<string, unknown> }][];
+    expect(calls.map((c) => c[0].data)).toEqual([{ reviewedByUserId: "admin-1" }, { reviewedByUserId: null }]);
+  });
+
+  it("il webhook del fornitore arriva mentre l'admin decide: il documento è già preso, apply() non decide al posto suo", async () => {
+    const { service, prisma, provider } = build({ status: "NEEDS_REVIEW", manualReview: true });
+    const order: string[] = [];
+    prisma.identityVerification.updateMany.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+      order.push(data.status ? `stato ${String(data.status)}` : "preso");
+      return { count: 1 };
+    });
+    provider.updateStatus.mockImplementation(async () => {
+      order.push("fornitore");
+    });
+    await service.adminDecide("admin-1", "pp-1", { decision: "APPROVE" });
+    expect(order).toEqual(["preso", "fornitore", "stato APPROVED"]);
+    // Con il documento preso il webhook aggiorna solo lo stato del fornitore, anche se i dati non tornano.
+    const taken = { ...build().row, status: "NEEDS_REVIEW", manualReview: true, reviewedByUserId: "admin-1", providerStatus: "In Review" };
+    await service.apply(taken as never, { providerStatus: "Approved", outcome: "APPROVED", person, warnings: [], reason: null } as never);
+    expect(prisma.identityVerification.update).toHaveBeenLastCalledWith({ where: { id: "iv-1" }, data: { providerStatus: "Approved" } });
   });
 
   it("documento fermato perché doppio, fornitore fermo: la decisione vale lo stesso", async () => {

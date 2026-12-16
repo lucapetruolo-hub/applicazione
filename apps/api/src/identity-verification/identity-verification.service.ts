@@ -828,13 +828,30 @@ export class IdentityVerificationService {
     // decisione non parte e l'admin riprova (meglio che due esiti diversi).
     const comment = approve ? "Approvato in Admin dopo il controllo a mano." : input.reason.trim();
     const mustSync = row.manualReview;
+    // Prima si "prende" il documento, poi si scrive nel fornitore: la sua
+    // notizia (webhook) può arrivare prima della fine di questa chiamata e,
+    // con il documento già preso, apply() non decide al posto dell'admin
+    // (prova dal vivo del 16/12/2026, docs/changelog/2026-12-16-decisione-admin-prima-del-webhook.md).
+    // Vale anche per due admin insieme: vince il primo che lo prende.
+    const claimed = await this.prisma.identityVerification.updateMany({
+      where: { id: row.id, status: "NEEDS_REVIEW", reviewedByUserId: null },
+      data: { reviewedByUserId: adminUserId },
+    });
+    if (claimed.count === 0) throw new BadRequestException("Un altro admin ha appena deciso questo documento: aggiorna la pagina.");
     if (this.provider && !row.providerDeletedAt) {
       try {
         await this.provider.updateStatus(row.providerSessionId, approve ? "Approved" : "Declined", comment);
       } catch (error) {
-        if (!(error instanceof IdentityProviderError)) throw error;
+        const release = () => this.prisma.identityVerification.updateMany({ where: { id: row.id, status: "NEEDS_REVIEW", reviewedByUserId: adminUserId }, data: { reviewedByUserId: null } });
+        if (!(error instanceof IdentityProviderError)) {
+          await release();
+          throw error;
+        }
         this.logger.warn(`Decisione in Admin sulla verifica ${row.id} non scritta nel fornitore: ${error.message}`);
-        if (mustSync) throw new ServiceUnavailableException("Il servizio di verifica non risponde: riprova tra poco.");
+        if (mustSync) {
+          await release();
+          throw new ServiceUnavailableException("Il servizio di verifica non risponde: riprova tra poco.");
+        }
       }
     }
     // Scadenza del documento per il badge: già salvata se l'esito era stato fermato, altrimenti si legge ora.
@@ -847,7 +864,7 @@ export class IdentityVerificationService {
     }
     const status = approve ? "APPROVED" : "DECLINED";
     const done = await this.prisma.identityVerification.updateMany({
-      where: { id: row.id, status: "NEEDS_REVIEW", reviewedByUserId: null },
+      where: { id: row.id, status: "NEEDS_REVIEW", reviewedByUserId: adminUserId },
       data: {
         status,
         reason,

@@ -16,7 +16,7 @@ import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
-import { AdminCard, AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
+import { AdminCard, AdminPageHeader, AdminPill, AdminTabs, TechNote, errorMessage, formatAdminDate } from "@/components/admin/adminUi";
 import { SkeletonTableRows } from "@/components/Skeleton";
 
 type Row = ProfessionalVerificationRow;
@@ -371,9 +371,10 @@ function AutomaticChecks({ row, onRecheck, rechecking }: { row: Row; onRecheck?:
               {row.identity.sandbox ? " · verifica di prova" : ""}
             </div>
           ) : null}
-          <div style={{ color: brand.grafite70, fontSize: 12 }}>
+          {/* Il codice della sessione serve solo a chi cerca nella console del fornitore (Luca 16/12/2026). */}
+          <TechNote>
             Sessione {row.identity.provider}: <code>{row.identity.providerSessionId}</code>
-          </div>
+          </TechNote>
         </div>
       ) : null}
     </div>
