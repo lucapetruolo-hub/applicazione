@@ -16,6 +16,7 @@ import boardStyles from "@/components/requestBoard/BoardPage.module.css";
 import { BoardWeeklySwitch } from "@/components/requestBoard/BoardWeeklySwitch";
 import { BoardZonePicker } from "@/components/requestBoard/BoardZonePicker";
 import { BoardMapLazy } from "@/components/requestBoard/BoardMapLazy";
+import { BoardMyTrades } from "@/components/requestBoard/BoardMyTrades";
 
 /**
  * "Lavori cercati": tutti i mestieri della bacheca in una pagina, anche gli 8
@@ -99,6 +100,7 @@ export default async function BoardIndexPage(props: { searchParams: Promise<{ pr
       <BoardZonePicker current={province ? provinceSlug(province) : null} />
       <BoardWeeklySwitch />
       {/* Mappa con filtri e "Cerca in quest'area" (analisi/bacheca-mappa-piano.md); una provincia nuova la riparte da lì. */}
+      <BoardMyTrades province={province} />
       <BoardMapLazy key={province ?? "italia"} province={province} />
       <section aria-labelledby="mestieri-sito">
         <h2 id="mestieri-sito" className={boardStyles.boxTitle}>

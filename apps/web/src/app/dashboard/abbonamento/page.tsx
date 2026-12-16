@@ -570,7 +570,7 @@ function AbbonamentoContent() {
 
   const heading = (
     <YStack gap="1">
-      <Text fontFamily="heading" fontWeight="800" fontSize={30} color={brand.grafite}>
+      <Text render="h1" margin={0} fontFamily="heading" fontWeight="800" fontSize={30} color={brand.inchiostro}>
         Abbonamento
       </Text>
       <Text color={brand.grafite70}>Tutte le funzioni in ogni livello: cambia solo quanti lavori accettati al mese sono compresi.</Text>
@@ -804,7 +804,7 @@ function AbbonamentoContent() {
                     </XStack>
                     <Text color={brand.grafite70} fontSize={15}>
                       {freeNow
-                        ? `${sub?.trialEndsAt ? `fino al ${formatDate(sub.trialEndsAt)}, ` : "per i mesi gratis, "}poi ${formatEur(withVat ? withVatEurCents(periodPrice) : periodPrice)} ${perLabel(interval)}${withVat ? " IVA inclusa" : " + IVA"}`
+                        ? `${sub?.trialEndsAt ? `fino al ${formatDate(sub.trialEndsAt)}, ` : "per i mesi gratis, "}poi ${formatEur(withVat ? withVatEurCents(periodPrice) : periodPrice)} ${perLabel(interval)}${withVat ? " IVA inclusa" : ` + IVA · IVA inclusa ${formatEur(withVatEurCents(periodPrice))}`}`
                         : withVat
                           ? `${formatEur(periodPrice)} + IVA ${perLabel(interval)}`
                           : `${interval === "YEAR" ? `${formatEur(periodPrice)} all'anno + IVA · ` : ""}IVA inclusa ${formatEur(withVatEurCents(periodPrice))}`}

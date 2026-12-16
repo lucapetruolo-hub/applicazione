@@ -109,7 +109,12 @@ export function CategoryContent({
             risultati era stato tolto su richiesta e la ricerca in alto dice
             già cosa si sta guardando (docs/CHANGELOG.md §271). */}
         {/* Senza risultati il titolo c'è già nel riquadro "nessun professionista". */}
-        <h1 className={emptyHeader ? "sr-only" : "results-title"}>{title}</h1>
+        {/* Dal 16/12 si vede anche da computer, con quanti sono (sì di Luca,
+            docs/changelog/2026-12-16-migliorie-giro-pagine.md). */}
+        <h1 className={emptyHeader ? "sr-only" : "results-title"}>
+          {title}
+          {emptyHeader ? null : <span className="results-count"> · {page.total === 1 ? "1 professionista" : `${page.total} professionisti`}</span>}
+        </h1>
         <ResultsListWithMap
           page={page}
           search={search}

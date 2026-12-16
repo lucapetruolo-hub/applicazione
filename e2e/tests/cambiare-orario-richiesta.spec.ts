@@ -21,9 +21,9 @@ test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
-// Stesse scritte dell'agenda del profilo: "Gio 3 Dic".
+// Stesse scritte dell'agenda del profilo: "Gio 3 dic" (mese in minuscolo dal 16/12).
 const WEEKDAYS = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
-const MONTHS = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
+const MONTHS = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 const dayLabel = (day: Date) => `${WEEKDAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`;
 
 /** Mattina e pomeriggio tutti i giorni, un posto a domicilio per fascia. */

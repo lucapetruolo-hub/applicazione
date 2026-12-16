@@ -613,7 +613,7 @@ function RowsList({
               <span className={styles.rowMain}>
                 <span className={styles.rowTop}>
                   <span className={styles.rowName}>
-                    <span className={styles.rowNameText}>{row.clientName}</span>
+                    <span className={styles.rowNameText}>{row.title}</span>
                     <NewMark row={row} news={newsOf(row.lead)} />
                   </span>
                   {row.price ? <span className={styles.rowPrice}>{row.price}</span> : null}

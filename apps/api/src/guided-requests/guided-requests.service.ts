@@ -202,6 +202,7 @@ export class GuidedRequestsService {
     const matchPoint = await this.assertAddressInCity(input);
     const submissionGroupId = randomUUID();
     const requests: { guidedRequestId: string; matchedProfessionals: number; categorySlug: string }[] = [];
+    const alreadySentTo = new Set<string>();
     for (const slug of slugs) {
       // La categoria proposta si conta una volta sola, sulla prima richiesta.
       const suggestedCategorySlug = slug === slugs[0] ? rest.suggestedCategorySlug : undefined;
@@ -213,7 +214,7 @@ export class GuidedRequestsService {
           suggestedCategorySlug,
           ...(chosenBySlug ? { professionalProfileIds: chosenBySlug.get(slug)! } : {}),
         },
-        { checksDone: true, submissionGroupId, matchPoint },
+        { checksDone: true, submissionGroupId, matchPoint, alreadySentTo },
       );
       requests.push({ ...created, categorySlug: slug });
     }
@@ -419,6 +420,13 @@ export class GuidedRequestsService {
       submissionGroupId?: string;
       /** Posizione dell'indirizzo già trovata con i controlli (`checksDone`). */
       matchPoint?: { matchLatitude: number; matchLongitude: number } | null;
+      /**
+       * Invio a più mestieri: chi ha già ricevuto la richiesta di un altro
+       * mestiere dello stesso invio non la riceve una seconda volta; qui si
+       * aggiungono quelli che la ricevono ora
+       * (docs/changelog/2026-12-16-migliorie-giro-pagine.md).
+       */
+      alreadySentTo?: Set<string>;
     } = {},
   ) {
     assertNoContactsInDescription(rawInput.description);
@@ -673,8 +681,11 @@ export class GuidedRequestsService {
           point: matchPoint,
         });
 
-    // A tutti i compatibili, senza tetto né coda di riserva (docs/CHANGELOG.md §210).
-    const leadRecipients = matchingProfiles.map((m) => m.profile);
+    // A tutti i compatibili, senza tetto né coda di riserva (docs/CHANGELOG.md §210),
+    // tranne chi l'ha già ricevuta per un altro mestiere dello stesso invio.
+    const alreadySentTo = opts.alreadySentTo;
+    const leadRecipients = matchingProfiles.map((m) => m.profile).filter((profile) => !alreadySentTo?.has(profile.id));
+    for (const profile of leadRecipients) alreadySentTo?.add(profile.id);
 
     const leadPriceEurCents = input.isUrgent ? LEAD_PRICE_URGENT_EUR_CENTS : LEAD_PRICE_STANDARD_EUR_CENTS;
     const requestExpiresAt = this.computeRequestExpiry(input.isUrgent);

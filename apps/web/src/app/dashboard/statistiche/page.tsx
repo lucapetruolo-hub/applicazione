@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import type { ProfessionalStats, ProfessionalStatsBucket, ProfessionalStatsTotals } from "@professionisti/shared";
+import type { ProfessionalInsights, ProfessionalStats, ProfessionalStatsBucket, ProfessionalStatsTotals } from "@professionisti/shared";
 import { Button, Icon, Text, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
@@ -249,7 +249,7 @@ export default function DashboardStatistichePage() {
                 <div>
                   <h2 id="pstats-chart-title">{activeMetric.label}</h2>
                   <p>
-                    {data.granularity === "day" ? "Giorno per giorno" : "Mese per mese"}, {formatRange(data.from, data.to)}. Tocca una tessera sopra per cambiare
+                    {data.granularity === "day" ? "Giorno per giorno" : "Mese per mese"}, {formatRange(data.from, data.to)}. Scegli una tessera sopra per cambiare
                     dato.
                   </p>
                 </div>
@@ -290,6 +290,7 @@ export default function DashboardStatistichePage() {
             </section>
 
             <RatiosSection totals={data.totals} previous={data.previous} />
+            <ZoneComparison token={token} />
           </>
         ) : null}
       </YStack>
@@ -393,6 +394,91 @@ function RatiosSection({ totals, previous }: { totals: ProfessionalStatsTotals; 
             <span className="pstats-ratio-detail">Periodo precedente: {r.before}</span>
           </div>
         ))}
+      </div>
+    </section>
+  );
+}
+
+function formatMinutes(minutes: number): string {
+  if (minutes < 1) return "meno di 1 min";
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
+}
+
+/**
+ * Confronto con i colleghi della zona, come promette la pagina Per
+ * professionisti ("Statistiche … a confronto con i colleghi della tua zona"):
+ * prima c'era solo in Oggi (docs/changelog/2026-12-16-migliorie-giro-pagine.md).
+ * Stessi numeri di Oggi (`getMyInsights`), sempre sugli ultimi 30 giorni.
+ */
+function ZoneComparison({ token }: { token: string | null }) {
+  const [insights, setInsights] = useState<ProfessionalInsights | null>(null);
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    apiClient
+      .getMyInsights(token)
+      .then((result) => {
+        if (!cancelled) setInsights(result);
+      })
+      .catch(() => {
+        // Senza confronto la pagina resta com'era.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+  if (!insights) return null;
+  const rows: { label: string; mine: string; area: string }[] = [
+    {
+      label: "Visite al profilo, ultimi 30 giorni",
+      mine: String(insights.profileViews30d),
+      area: insights.areaAvgProfileViews30d !== null ? String(insights.areaAvgProfileViews30d) : "—",
+    },
+    {
+      label: "Tempo per rispondere a una richiesta",
+      mine: insights.avgResponseTimeMinutes !== null ? formatMinutes(insights.avgResponseTimeMinutes) : "—",
+      area: insights.areaAvgResponseTimeMinutes !== null ? formatMinutes(insights.areaAvgResponseTimeMinutes) : "—",
+    },
+    {
+      label: "Risposta in chat, di solito",
+      mine: insights.chatReplyMinutes != null ? formatMinutes(insights.chatReplyMinutes) : "—",
+      area: insights.areaChatReplyMinutes != null ? formatMinutes(insights.areaChatReplyMinutes) : "—",
+    },
+  ];
+  return (
+    <section className="pstats-card" aria-labelledby="pstats-zone-title">
+      <div className="pstats-card-head">
+        <div>
+          <h2 id="pstats-zone-title">Rispetto alla tua zona</h2>
+          <p>
+            {insights.areaProfessionals > 0
+              ? `Media degli altri ${insights.areaProfessionals === 1 ? "professionista" : `${insights.areaProfessionals} professionisti`} di ${insights.areaLabel}.`
+              : `Per ora nessun altro professionista di ${insights.areaLabel}: il confronto compare quando ce ne sono.`}
+          </p>
+        </div>
+      </div>
+      <div className="pstats-table-scroll">
+        <table className="pstats-zone-table">
+          <thead>
+            <tr>
+              <th scope="col">Dato</th>
+              <th scope="col">Tu</th>
+              <th scope="col">Media della zona</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.label}>
+                <th scope="row">{row.label}</th>
+                <td>{row.mine}</td>
+                <td>{row.area}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </section>
   );

@@ -85,7 +85,9 @@ function rowOf(request: ClientGuidedRequest, stage: RequestStage, booking: Clien
   }
 
   // Chi: il professionista del lavoro, altrimenti quanti preventivi sono arrivati.
-  const who = booking?.businessName ?? (openQuotes.length > 0 ? `${openQuotes.length} ${openQuotes.length === 1 ? "preventivo" : "preventivi"}` : "");
+  // Senza preventivi, la richiesta mandata a uno o a pochi scelti dice a chi
+  // (prima "—" anche per la richiesta diretta, docs/changelog/2026-12-16-migliorie-giro-pagine.md).
+  const who = booking?.businessName ?? (openQuotes.length > 0 ? `${openQuotes.length} ${openQuotes.length === 1 ? "preventivo" : "preventivi"}` : sentToLabel(request));
 
   // Prezzo: quello finale o del lavoro; con più preventivi il più basso ("da …").
   let price: string | null = null;
@@ -448,4 +450,13 @@ function RowsTable({
       </tbody>
     </table>
   );
+}
+
+/** A chi è andata una richiesta diretta o ai scelti; vuoto per la richiesta a tutti i vicini. */
+function sentToLabel(request: ClientGuidedRequest): string {
+  if (request.professionalProfileId) return request.sentTo.find((pro) => pro.id === request.professionalProfileId)?.businessName ?? request.sentTo[0]?.businessName ?? "";
+  if (request.chosenProfileIds.length === 0) return "";
+  const chosen = request.sentTo.filter((pro) => request.chosenProfileIds.includes(pro.id));
+  if (chosen.length === 0) return "";
+  return chosen.length <= 2 ? chosen.map((pro) => pro.businessName).join(", ") : `${chosen[0]!.businessName} e altri ${chosen.length - 1}`;
 }

@@ -81,7 +81,7 @@ function todayIso(offsetDays = 0): string {
 
 // Stesse scritte dell'agenda del profilo e delle schede di ricerca: "Ven", "20 Nov".
 const WEEKDAY_SHORT = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
-const MONTH_SHORT = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
+const MONTH_SHORT = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 
 /** "Mer 18 Nov", come le colonne dell'agenda del profilo. */
 export function shortDayLabel(date: string): string {

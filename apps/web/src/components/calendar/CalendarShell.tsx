@@ -9,6 +9,7 @@ import {
   isSameDateUtc,
   monthGridDays,
   monthLabel,
+  monthTitle,
   todayUtc,
   weekDays,
   weekdayShortLabel,
@@ -152,7 +153,7 @@ export function CalendarShell({
   } else if (view === "year") {
     rangeLabel = `${currentDate.getUTCFullYear()}`;
   } else {
-    rangeLabel = `${monthLabel(currentDate)} ${currentDate.getUTCFullYear()}`;
+    rangeLabel = `${monthTitle(currentDate)} ${currentDate.getUTCFullYear()}`;
   }
 
   const content = (

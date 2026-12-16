@@ -1,4 +1,5 @@
 import type { IconName } from "@professionisti/ui";
+import { OPTIONAL_JOURNEY_MENU_HREF } from "@/lib/journeyMenu";
 
 export type AccountNavItem = {
   href: string;
@@ -96,7 +97,8 @@ export const PROFESSIONAL_SIDEBAR: AccountNavGroup[] = PROFESSIONAL_NAV.map((gro
 export function journeyNavItem(attention: ReadonlySet<string>): AccountNavItem | null {
   for (const group of PROFESSIONAL_NAV) {
     for (const item of group.items) {
-      if (!SIDEBAR_HREFS.has(item.href) && hasNavAttention(item, attention)) return item;
+      // Il solo passo facoltativo (pagamenti online) non aggiunge una voce al menu laterale.
+      if (!SIDEBAR_HREFS.has(item.href) && hasNavAttention(item, attention) && !navAttentionOnlyOptional(item, attention)) return item;
     }
   }
   return null;
@@ -149,7 +151,9 @@ export function isNavItemActive(item: AccountNavItem, pathname: string): boolean
  * La voce ha un passo "da fare" (pallino rosso)? Anche quando il passo è in
  * una sua sottopagina, come i pagamenti online in `/dashboard/fiscale/pagamenti`
  * (docs/changelog/2026-10-28-fisco-e-pagamenti-schede.md): il pallino sul
- * passo facoltativo dei pagamenti resta, decisione di Luca (§334).
+ * passo facoltativo dei pagamenti resta, ma grigio e non rosso: il rosso è
+ * solo per gli errori (decisione di Luca del 16/12/2026,
+ * docs/changelog/2026-12-16-migliorie-giro-pagine.md).
  */
 /** Cosa dice il pallino a chi usa lo screen reader: il cliente ha cose da fare in "Tocca a te", il professionista un passo da completare. */
 export function navAttentionLabel(isProfessional: boolean): string {
@@ -159,5 +163,21 @@ export function navAttentionLabel(isProfessional: boolean): string {
 export function hasNavAttention(item: AccountNavItem, attention: ReadonlySet<string>): boolean {
   for (const href of attention) if (isNavItemActive(item, href)) return true;
   return false;
+}
+
+/** Il pallino della voce è solo per il passo facoltativo dei pagamenti online: grigio, "Facoltativo". */
+export function navAttentionOnlyOptional(item: AccountNavItem, attention: ReadonlySet<string>): boolean {
+  let any = false;
+  for (const href of attention) {
+    if (!isNavItemActive(item, href)) continue;
+    if (href !== OPTIONAL_JOURNEY_MENU_HREF) return false;
+    any = true;
+  }
+  return any;
+}
+
+/** Classe e frase del pallino di una voce: rosso "da completare", grigio per il solo passo facoltativo. */
+export function navDotProps(item: AccountNavItem, attention: ReadonlySet<string>, isProfessional: boolean): { className: string; label: string } {
+  return navAttentionOnlyOptional(item, attention) ? { className: "acct-nav-dot is-optional", label: "Facoltativo" } : { className: "acct-nav-dot", label: navAttentionLabel(isProfessional) };
 }
 

@@ -278,7 +278,9 @@ export default function ChatPage() {
           }
           .chat-list-pane {
             display: block !important;
-            width: 340px;
+            /* Più larga sui computer grandi: nomi e lavori non si tagliano
+               più a metà (docs/changelog/2026-12-16-migliorie-giro-pagine.md). */
+            width: clamp(340px, 32%, 400px);
             flex-shrink: 0;
             border-right: 1px solid ${brand.filetto};
           }

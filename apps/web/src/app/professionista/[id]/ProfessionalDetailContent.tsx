@@ -43,7 +43,7 @@ const AGENDA_PREVIEW_DAYS_WIDE = 7;
 // righe e la fascia barrata usciva dalla scheda (docs/CHANGELOG.md §227).
 const AGENDA_COLUMN_WIDTH = 96;
 const WEEKDAY_SHORT_LABELS = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
-const MONTH_SHORT_LABELS = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
+const MONTH_SHORT_LABELS = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 
 function agendaDayLabel(offset: number, dayOfWeek: number): string {
   if (offset === 0) return "Oggi";
@@ -153,6 +153,7 @@ export function ProfessionalDetailContent({
   // Arrivando da un link interno lo script nella pagina non gira: stessa
   // partenza sotto la copertina, dopo lo scorrimento in cima di Next.js.
   const hasCoverSpace = cover !== null && !preview;
+  const NameHeading = preview ? "h2" : "h1";
   useLayoutEffect(() => {
     if (!hasCoverSpace) return;
     const frame = requestAnimationFrame(startBelowCover);
@@ -498,9 +499,12 @@ export function ProfessionalDetailContent({
                     invece di lasciare un vuoto sotto la foto
                     (docs/changelog/2026-11-10-foto-profilo-telefono.md). */}
                 <div className={`is_View ${styles.identityHead}`}>
-                  <h1 className={`is_Text font_heading ${styles.name}`} style={{ overflowWrap: "anywhere" }}>
+                  {/* Nell'anteprima di "Profilo pubblico" il titolo della pagina è
+                      già un h1: qui il nome scende a h2, una pagina un solo h1
+                      (docs/changelog/2026-12-16-migliorie-giro-pagine.md). */}
+                  <NameHeading className={`is_Text font_heading ${styles.name}`} style={{ overflowWrap: "anywhere" }}>
                     {professional.businessName}
-                  </h1>
+                  </NameHeading>
                   {/* Mestieri come testo sotto il nome (da 1 a 3, docs/CHANGELOG.md §217). */}
                   <span className={`is_Text ${styles.categories}`}>
                     {(professional.categories?.length

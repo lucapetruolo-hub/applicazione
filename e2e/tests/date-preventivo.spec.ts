@@ -39,9 +39,9 @@ function weekdayInThreeWeeks(): Date {
   return day;
 }
 
-// Stesse scritte dell'agenda del profilo: "Mer 18 Nov" (docs/changelog/2026-11-18-scelta-data-come-profilo.md).
+// Stesse scritte dell'agenda del profilo: "Mer 18 nov", mese in minuscolo dal 16/12 (docs/changelog/2026-11-18-scelta-data-come-profilo.md).
 const WEEKDAYS = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
-const MONTHS = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
+const MONTHS = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 const dayLabel = (day: Date) => `${WEEKDAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`;
 
 async function setup() {

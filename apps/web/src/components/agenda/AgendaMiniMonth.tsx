@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { addMonthsUtc, isSameDateUtc, monthGridDays, monthLabel, startOfMonthUtc, toIsoDate } from "@/lib/calendarDates";
+import { addMonthsUtc, isSameDateUtc, monthGridDays, monthLabel, monthTitle, startOfMonthUtc, toIsoDate } from "@/lib/calendarDates";
 
 /** Calendarietto del mese nella colonna dell'agenda: il periodo mostrato evidenziato, un punto sui giorni con appuntamenti. */
 export function AgendaMiniMonth({
@@ -29,8 +29,8 @@ export function AgendaMiniMonth({
   return (
     <div className="ag-card ag-mini">
       <h3>
-        <span style={{ textTransform: "capitalize" }}>
-          {monthLabel(anchor)} {anchor.getUTCFullYear()}
+        <span>
+          {monthTitle(anchor)} {anchor.getUTCFullYear()}
         </span>
         <span className="ag-mini-nav">
           <button type="button" onClick={() => setAnchor(addMonthsUtc(anchor, -1))} aria-label="Mese precedente">

@@ -361,7 +361,7 @@ export function AdminUsersList({
                       (row.businessName ?? "—")
                     )}
                   </td>
-                  <td>
+                  <td style={{ minWidth: 180, maxWidth: 260 }}>
                     <XStack gap={4} flexWrap="wrap">
                       {row.deletedAt ? (
                         <AdminPill>

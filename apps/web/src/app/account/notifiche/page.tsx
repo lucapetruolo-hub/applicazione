@@ -376,8 +376,8 @@ export default function NotifichePage() {
                           onChange={() => void save({ ...notificationPrefs, quietNightUrgent: !(notificationPrefs.quietNightUrgent ?? true) })}
                         />
                         <span>
-                          Anche le richieste urgenti
-                          <small>Se lo togli, una richiesta urgente ti arriva subito anche di notte.</small>
+                          Anche le richieste urgenti aspettano il mattino
+                          <small>Senza la spunta le urgenti ti arrivano subito, anche di notte.</small>
                         </span>
                       </label>
                     ) : undefined

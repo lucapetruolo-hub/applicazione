@@ -42,8 +42,11 @@ export function AdminPill({ children, tone = "neutral" }: { children: ReactNode;
     warn: { bg: "#FFF3CD", fg: "#7A5F00" },
   }[tone];
   return (
-    <XStack paddingHorizontal={10} paddingVertical={3} borderRadius={999} backgroundColor={colors.bg} alignSelf="flex-start">
-      <Text fontSize={12} fontWeight="700" color={colors.fg}>
+    // Si stringe e va a capo invece di finire sopra la colonna accanto
+    // ("Fuori dalla ricerca: dati fiscali da completare" in Persone,
+    // docs/changelog/2026-12-16-migliorie-giro-pagine.md).
+    <XStack paddingHorizontal={10} paddingVertical={3} borderRadius={999} backgroundColor={colors.bg} alignSelf="flex-start" flexShrink={1} maxWidth="100%">
+      <Text fontSize={12} fontWeight="700" color={colors.fg} whiteSpace="normal">
         {children}
       </Text>
     </XStack>

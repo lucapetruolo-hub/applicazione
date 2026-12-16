@@ -3,7 +3,7 @@
 import { Fragment, startTransition, useCallback, useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import { Check, CheckCircle2, Clock, Navigation, Phone, Truck } from "lucide-react";
-import { AGENDA_LOOKAHEAD_DAYS, JOB_ISSUE_LABEL, bookingToClose, formatAppointmentDate, formatAppointmentTime, formatAppointmentTimeRange, jobDayCount, invoiceToDo, issueToDoForProfessional, jobOccurrences, leadAudienceLabel, navigateUrl, onTheWaySentToday, scheduleChangeBetween, wallClockNow, wallClockToday, type AgendaAttention, type ChatAwaitingReply, type DayAhead, type ExternalJob, type MySubscription, type ProfessionalBooking, type ProfessionalInsights, type ProfessionalLead } from "@professionisti/shared";
+import { AGENDA_LOOKAHEAD_DAYS, displayBusinessName, greetingFirstName, JOB_ISSUE_LABEL, bookingToClose, formatAppointmentDate, formatAppointmentTime, formatAppointmentTimeRange, jobDayCount, invoiceToDo, issueToDoForProfessional, jobOccurrences, leadAudienceLabel, navigateUrl, onTheWaySentToday, scheduleChangeBetween, wallClockNow, wallClockToday, type AgendaAttention, type ChatAwaitingReply, type DayAhead, type ExternalJob, type MySubscription, type ProfessionalBooking, type ProfessionalInsights, type ProfessionalLead } from "@professionisti/shared";
 import { Badge, Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { loadMyProfessionalProfile, loadMySubscription } from "@/lib/myProfessionalProfile";
@@ -173,7 +173,7 @@ export default function DashboardTodayPage() {
   // pubblico come primo passo, così si vede cosa viene dopo
   // (docs/changelog/2026-11-19-completa-profilo-migliorie.md).
   if (profileMissing || noProfileYet) {
-    const firstName = user.businessName ?? user.name ?? "";
+    const firstName = greetingFirstName(user.name) || (user.businessName ? displayBusinessName(user.businessName) : "");
     return (
       <YStack width="100%" alignItems="center" paddingVertical="6" paddingHorizontal="4">
         <YStack width="100%" maxWidth={1180} gap="6">
@@ -367,7 +367,7 @@ export default function DashboardTodayPage() {
   // invece di tre sezioni vuote, così resta in vista "Completa il profilo"
   // (docs/changelog/2026-11-05-completa-profilo-in-evidenza.md).
   const quietStart = Boolean(heroJourney) && !loading && !error && upcoming.length === 0 && toAnswer.length === 0 && waitingCount === 0 && toClose.length === 0;
-  const greetingName = user.businessName ?? user.name ?? "";
+  const greetingName = greetingFirstName(user.name) || (user.businessName ? displayBusinessName(user.businessName) : "");
   const showToAnswerOnTop = ready && !error && toAnswer.length > 0;
   const showWaitingOnTop = ready && !error && waitingCount > 0;
   // Niente da rispondere, nessuno che aspetta e nessun lavoro da chiudere: lo si dice, in verde.

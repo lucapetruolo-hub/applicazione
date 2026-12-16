@@ -243,3 +243,17 @@ describe("GuidedRequestsService.create — scelti e Online", () => {
     expect(data.waitingTradeKey ?? null).toBeNull();
   });
 });
+
+describe("GuidedRequestsService.create — invio a più mestieri", () => {
+  it("chi ha già ricevuto la richiesta di un altro mestiere dello stesso invio non la riceve due volte (docs/changelog/2026-12-16-migliorie-giro-pagine.md)", async () => {
+    const { service, prisma } = buildService([
+      { id: ids[0]!, businessName: "Idraulica Rossi", categoryId: "cat-1" },
+      { id: ids[1]!, businessName: "Bianchi Impianti", categoryId: "cat-1" },
+    ]);
+    const alreadySentTo = new Set([ids[0]!]);
+    const result = await service.create("client-1", input, { checksDone: true, submissionGroupId: "g-1", matchPoint: null, alreadySentTo });
+    expect(result.matchedProfessionals).toBe(1);
+    expect(prisma.lead.createMany.mock.calls[0]![0].data.map((lead: { professionalProfileId: string }) => lead.professionalProfileId)).toEqual([ids[1]]);
+    expect([...alreadySentTo]).toEqual([ids[0], ids[1]]);
+  });
+});
