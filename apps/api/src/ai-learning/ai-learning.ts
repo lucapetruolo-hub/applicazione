@@ -11,8 +11,30 @@ import { WORD_MIN_DAYS, dayOf } from "../admin-proposals/admin-proposals";
 export const BANK_RUN_MAX = 60;
 /** Casi d'accordo con l'admin aggiunti alla prova di una regola: una regola nuova non deve rompere quelli giusti. */
 export const RULE_TEST_AGREED = 15;
-/** Errori dell'admin (ultimi 60 giorni) che servono per chiedere all'IA una regola nuova. */
-export const RULE_MIN_DISAGREEMENTS = 2;
+/**
+ * Errori dell'admin (ultimi 60 giorni) che servono per chiedere all'IA una regola nuova.
+ * Era 2: bastavano due decisioni diverse dalla proposta (Luca, 16/12/2026,
+ * docs/changelog/2026-12-16-soglie-da-approvare.md).
+ */
+export const RULE_MIN_DISAGREEMENTS = 4;
+/** In più gli errori devono essere almeno questa quota dei casi decisi di quel tipo (Luca 16/12/2026, stessa fonte). */
+export const RULE_MIN_DISAGREEMENT_SHARE = 0.1;
+
+/**
+ * Tipi di caso (segnalazioni, recensioni...) in cui l'admin ha deciso
+ * diversamente dall'IA abbastanza spesso da chiedere una regola: almeno
+ * RULE_MIN_DISAGREEMENTS volte e almeno RULE_MIN_DISAGREEMENT_SHARE dei casi
+ * decisi di quel tipo negli stessi giorni.
+ */
+export function ruleWorthyKinds(errors: { kind: string | null }[], decided: { kind: string; count: number }[]): Set<string> {
+  const errorsBy = new Map<string, number>();
+  for (const e of errors) errorsBy.set(e.kind ?? "CONTENT_REPORT", (errorsBy.get(e.kind ?? "CONTENT_REPORT") ?? 0) + 1);
+  const decidedBy = new Map(decided.map((d) => [d.kind, d.count]));
+  return new Set(
+    [...errorsBy.entries()].filter(([kind, n]) => n >= RULE_MIN_DISAGREEMENTS && n >= RULE_MIN_DISAGREEMENT_SHARE * (decidedBy.get(kind) ?? 0)).map(([kind]) => kind),
+  );
+}
+
 /** Regole proposte al massimo per settimana. */
 export const RULE_MAX_PER_WEEK = 2;
 /**
@@ -23,6 +45,17 @@ export const RULE_MAX_PER_WEEK = 2;
  * docs/changelog/2026-12-16-soglie-da-approvare.md).
  */
 export const NO_RESULT_MIN_SEARCHES = 5;
+/**
+ * Con più traffico la soglia sale: almeno 1 ricerca ogni NO_RESULT_SEARCHES_PER_WORD
+ * ricerche del periodo (Luca, 16/12/2026, docs/changelog/2026-12-16-soglie-da-approvare.md).
+ */
+export const NO_RESULT_SEARCHES_PER_WORD = 500;
+
+/** Ricerche che servono a una parola senza risultato, dato il totale delle ricerche contate del periodo. */
+export function noResultMinSearches(totalSearches: number): number {
+  return Math.max(NO_RESULT_MIN_SEARCHES, Math.ceil(totalSearches / NO_RESULT_SEARCHES_PER_WORD));
+}
+
 /** Parole senza risultato provate al massimo ogni notte. */
 export const NO_RESULT_MAX_PER_NIGHT = 5;
 /** Giorni dopo i quali un caso esce dal banco (come le descrizioni di "Mestieri richiesti"). */
@@ -199,7 +232,7 @@ export type NoResultWord = {
  * WORD_MIN_DAYS giorni diversi: con la frase
  * più frequente. Mai numeri, mai parole già insegnate.
  */
-export function noResultWords(rows: { text: string; chosen?: string | null; createdAt: Date }[], taughtWords: string[]): NoResultWord[] {
+export function noResultWords(rows: { text: string; chosen?: string | null; createdAt: Date }[], taughtWords: string[], minSearches = NO_RESULT_MIN_SEARCHES): NoResultWord[] {
   const taught = taughtWords.map((w) => w.trim()).filter(Boolean);
   const stats = new Map<string, { rows: number[]; words: Map<string, number>; examples: Map<string, number>; chosen: Map<string, number>; days: Set<string> }>();
   rows.forEach((r, index) => {
@@ -219,7 +252,7 @@ export function noResultWords(rows: { text: string; chosen?: string | null; crea
   });
   const top = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
   return [...stats.entries()]
-    .filter(([stem, s]) => s.rows.length >= NO_RESULT_MIN_SEARCHES && s.days.size >= WORD_MIN_DAYS && !taught.some((t) => stem.startsWith(t) || t.startsWith(stem)))
+    .filter(([stem, s]) => s.rows.length >= minSearches && s.days.size >= WORD_MIN_DAYS && !taught.some((t) => stem.startsWith(t) || t.startsWith(stem)))
     .map(([stem, s]) => {
       const chosen = top(s.chosen);
       return { stem, word: top(s.words)![0], searches: s.rows.length, days: s.days.size, example: top(s.examples)![0], rows: s.rows, chosen: chosen ? { slug: chosen[0], count: chosen[1] } : null };

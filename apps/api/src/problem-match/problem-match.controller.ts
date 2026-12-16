@@ -56,7 +56,7 @@ export class ProblemMatchController {
   @Post()
   @HttpCode(200)
   match(@Body(new ZodValidationPipe(problemMatchRequestSchema)) body: ProblemMatchRequest) {
-    return this.problemMatchService.match(body.description, body.city, body.chosen, body.photo);
+    return this.problemMatchService.match(body.description, body.city, body.chosen, body.photo, body.uncounted === true);
   }
 
   /** "Segnala un errore" sotto la proposta dell'IA (docs/changelog/2026-11-13-segnala-risposta-ia.md). */

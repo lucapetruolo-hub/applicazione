@@ -39,6 +39,7 @@ import {
   PROFILE_REMINDER_GAP_DAYS,
   PROFILE_REMINDER_MAX_DAYS,
   PROFILE_REMINDER_MIN_DAYS,
+  capWordProposals,
   categoryChangeWordCandidates,
   NO_SUGGESTION,
   categoryLabel,
@@ -336,9 +337,11 @@ export class AdminProposalsService implements OnApplicationBootstrap {
         this.logger.warn(`Proposte ${kind} non calcolate: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    await this.save(candidates, now);
-    await this.dropStale(candidates, now);
-    return candidates.length;
+    // Al massimo WORDS_IN_QUEUE_MAX parole in coda (docs/changelog/2026-12-16-soglie-da-approvare.md).
+    const kept = capWordProposals(candidates);
+    await this.save(kept, now);
+    await this.dropStale(kept, now);
+    return kept.length;
   }
 
   /**
@@ -502,7 +505,7 @@ export class AdminProposalsService implements OnApplicationBootstrap {
   private async dictionaryWords(): Promise<Candidate[]> {
     const [rows, taught] = await Promise.all([
       // Dal lancio, come tutti i numeri di attività (§395): le prove di prima non insegnano parole.
-      this.prisma.problemDescription.findMany({ where: launchedWhere(), select: { text: true, categories: true, source: true, outOfService: true, service: true, createdAt: true } }),
+      this.prisma.problemDescription.findMany({ where: { counted: true, ...launchedWhere() }, select: { text: true, categories: true, source: true, outOfService: true, service: true, createdAt: true } }),
       this.prisma.problemWord.findMany({ select: { word: true } }),
     ]);
     return dictionaryWordCandidates(rows, taught.map((t) => t.word))
@@ -543,7 +546,7 @@ export class AdminProposalsService implements OnApplicationBootstrap {
       // Anche le ricerche: mestiere toccato diverso dal primo, o nessun mestiere trovato e poi uno scelto
       // (docs/changelog/2026-11-27-il-sito-impara.md, miglioria 1 scelta da Luca).
       this.prisma.problemDescription.findMany({
-        where: { chosenCategory: { not: null }, ...(from ? { createdAt: { gte: from } } : {}) },
+        where: { chosenCategory: { not: null }, counted: true, ...(from ? { createdAt: { gte: from } } : {}) },
         select: { text: true, categories: true, chosenCategory: true, createdAt: true },
       }),
       this.prisma.problemWord.findMany({ select: { word: true } }),
@@ -582,7 +585,7 @@ export class AdminProposalsService implements OnApplicationBootstrap {
   private async serviceWords(): Promise<Candidate[]> {
     const [rows, taught] = await Promise.all([
       this.prisma.problemDescription.findMany({
-        where: { source: "ia", service: { not: null }, ...launchedWhere() },
+        where: { source: "ia", service: { not: null }, counted: true, ...launchedWhere() },
         select: { text: true, categories: true, source: true, outOfService: true, service: true, createdAt: true },
       }),
       this.prisma.problemWord.findMany({ select: { word: true, serviceName: true } }),

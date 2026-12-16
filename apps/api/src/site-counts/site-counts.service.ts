@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { PrismaClient } from "@professionisti/database";
 import {
   SITE_ADVICE_DONE_DAYS,
+  SUBMIT_OK_KIND,
   SITE_COUNTERS_RETENTION_MONTHS,
   FAQ,
   matchPopularServices,
@@ -125,7 +126,8 @@ export class SiteCountsService {
     });
   }
 
-  async recordFailure(form: SubmitFormKey, kind: SubmitFailureKind): Promise<void> {
+  /** Un invio non riuscito (`kind`), oppure riuscito con `SUBMIT_OK_KIND` (contato dall'API, `SubmitOkInterceptor`). */
+  async recordFailure(form: SubmitFormKey, kind: SubmitFailureKind | typeof SUBMIT_OK_KIND): Promise<void> {
     const day = today();
     await this.prisma.submitFailureDay.upsert({
       where: { form_kind_day: { form, kind, day } },

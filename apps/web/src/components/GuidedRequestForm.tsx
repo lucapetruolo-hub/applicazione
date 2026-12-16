@@ -48,7 +48,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { useStepFocus } from "@/lib/useStepFocus";
 import { MediaPreview } from "@/components/MediaPreview";
 import { storedTrafficSource } from "@/lib/storedTrafficSource";
-import { countPriceToolRequest, countRequestStep } from "@/lib/siteCounts";
+import { countPriceToolRequest, countRequestStep, isCountingDisabled } from "@/lib/siteCounts";
 import { InlineAuthGate } from "@/components/InlineAuthGate";
 import { ProfessionalAvatar } from "@/components/ProfessionalAvatar";
 import { RequestSentScreen } from "@/components/RequestSentScreen";
@@ -673,7 +673,7 @@ export function GuidedRequestForm({
     if (!suggestionsOn || text.length < 10 || checkingRef.current === text) return;
     checkingRef.current = text;
     apiClient
-      .matchProblem({ description: text, city: city.trim() || undefined })
+      .matchProblem({ description: text, city: city.trim() || undefined, ...uncountedSearch() })
       .then((result) => setCheckedDescription({ text, result }))
       .catch(() => setFailedDescription(text));
   }
@@ -942,7 +942,7 @@ export function GuidedRequestForm({
         setPhotoTurnstileReset((n) => n + 1);
         const read = await apiClient.analyzeProblemPhoto(blob, { description: text, city: city.trim() || undefined, turnstileToken });
         if (!read.photoId || cancelled) return;
-        const result = await apiClient.matchProblem({ description: text, city: city.trim() || undefined, photo: read.photoId });
+        const result = await apiClient.matchProblem({ description: text, city: city.trim() || undefined, photo: read.photoId, ...uncountedSearch() });
         if (cancelled || result.categories.length === 0) return;
         setCheckedDescription({ text, result });
         setCategoryFromPhoto(result.question ? null : (result.categories[0] ?? null));
@@ -2924,4 +2924,9 @@ function RemoveChosenButton({ name, onPress }: { name: string | undefined; onPre
       <X size={20} strokeWidth={2} color={brand.grafite70} aria-hidden />
     </XStack>
   );
+}
+
+/** Admin e chi prova il sito: la ricerca non fa nascere proposte in Admin (docs/changelog/2026-12-16-soglie-da-approvare.md). */
+function uncountedSearch(): { uncounted?: true } {
+  return isCountingDisabled() ? { uncounted: true } : {};
 }

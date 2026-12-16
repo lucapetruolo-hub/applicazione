@@ -5,6 +5,8 @@ import {
   categoryChangeWordCandidates,
   NO_SUGGESTION,
   contactFaqSwaps,
+  capWordProposals,
+  WORDS_IN_QUEUE_MAX,
   dictionaryWordCandidates,
   serviceWordCandidates,
   groupKey,
@@ -114,7 +116,7 @@ describe("parola per il dizionario", () => {
   });
 });
 
-const overview = (handwritten: { name: string; professionalCount: number }[], standard: string[] = ["Manutenzione caldaia"]): ServiceNamesAdminOverview => ({
+const overview = (handwritten: { name: string; professionalCount: number }[], standard: string[] = ["Manutenzione caldaia"], professionalTotal = 20): ServiceNamesAdminOverview => ({
   minProfessionals: 3,
   suggested: [],
   aliases: [],
@@ -125,6 +127,7 @@ const overview = (handwritten: { name: string; professionalCount: number }[], st
       standard: standard.map((name) => ({ name, id: null, professionalCount: 0 })),
       handwritten: handwritten.map((h) => ({ ...h, variants: [h.name] })),
       searched: [],
+      professionalTotal,
     },
   ],
 });
@@ -137,6 +140,12 @@ describe("prestazioni", () => {
       { name: "Manutenzone caldaia", professionalCount: 4 },
     ]));
     expect(list).toEqual([{ categorySlug: "climatizzazione", name: "Bonifica impianto", professionals: 3 }]);
+  });
+
+  it("da suggerire: anche almeno il 5% del mestiere, con 3 su 200 è rumore (docs/changelog/2026-12-16-soglie-da-approvare.md)", () => {
+    const rows = [{ name: "Bonifica impianto", professionalCount: 3 }];
+    expect(standardServiceCandidates(overview(rows, undefined, 200))).toEqual([]);
+    expect(standardServiceCandidates(overview(rows, undefined, 60))).toHaveLength(1);
   });
 
   it("da unire: alla standard quasi uguale, o al nome scritto da più professionisti", () => {
@@ -350,6 +359,25 @@ describe("domande in Contatti", () => {
         { faqId: "quanto-costa", yes: 0, no: 9 },
       ]),
     ).toEqual([]);
+  });
+
+  it("niente se i No sono meno del 30% dei voti: 7 No su 100 vuol dire che la risposta va (docs/changelog/2026-12-16-soglie-da-approvare.md)", () => {
+    expect(contactFaqSwaps(current, [{ faqId: "quanto-costa", yes: 93, no: 7 }])).toEqual([]);
+    expect(contactFaqSwaps(current, [{ faqId: "quanto-costa", yes: 14, no: 7 }])).toHaveLength(1);
+  });
+});
+
+describe("al massimo 10 parole in coda (docs/changelog/2026-12-16-soglie-da-approvare.md)", () => {
+  const c = (kind: string, score: number) => ({ kind, score, key: `${kind}:${score}` });
+
+  it("le parole senza risultato già salvate tengono il posto, le altre entrano per punteggio; gli altri tipi non cambiano", () => {
+    const stored = Array.from({ length: 7 }, (_, i) => c("NO_RESULT_WORD", 500 + i));
+    const computed = [c("DICTIONARY_WORD", 510), c("CATEGORY_CHANGE_WORD", 530), c("DICTIONARY_SERVICE_WORD", 485), c("DICTIONARY_WORD", 501)];
+    const other = [c("PROFILE_REMINDER", 100), c("CONTACT_FAQ", 305)];
+    const kept = capWordProposals([...stored, ...computed, ...other]);
+    expect(kept.filter((k) => k.kind !== "PROFILE_REMINDER" && k.kind !== "CONTACT_FAQ")).toHaveLength(WORDS_IN_QUEUE_MAX);
+    expect(kept.map((k) => k.key)).toEqual(expect.arrayContaining(["CATEGORY_CHANGE_WORD:530", "DICTIONARY_WORD:510", "DICTIONARY_WORD:501", "PROFILE_REMINDER:100", "CONTACT_FAQ:305"]));
+    expect(kept.map((k) => k.key)).not.toContain("DICTIONARY_SERVICE_WORD:485");
   });
 });
 

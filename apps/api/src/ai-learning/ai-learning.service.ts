@@ -22,6 +22,7 @@ import { CaseAdviceService, adviceInstructionsHash, CASE_ADVICE_RULES, type Advi
 import { RULES_MODEL } from "../admin/case-rules";
 import { ProblemMatchService } from "../problem-match/problem-match.service";
 import { COUNTED_USER, countingFrom, sinceLaunch } from "../site-counts/counted";
+import { WORDS_IN_QUEUE_MAX, WORD_PROPOSAL_KINDS } from "../admin-proposals/admin-proposals";
 import {
   BANK_RETENTION_DAYS,
   BANK_RUN_MAX,
@@ -36,6 +37,8 @@ import {
   changedRequestCases,
   cleanRule,
   noResultTitle,
+  noResultMinSearches,
+  ruleWorthyKinds,
   noResultWords,
   ruleImproves,
   ruleKey,
@@ -236,26 +239,35 @@ export class AiLearningService {
   async noResultProposals(now: Date = new Date()): Promise<number> {
     // Dal lancio, come tutti i numeri di attività (§395): le prove di prima non contano.
     const since = sinceLaunch(new Date(now.getTime() - 30 * DAY_MS), countingFrom(now));
-    const [rows, taught, existing] = await Promise.all([
+    const [rows, taught, existing, total, inQueue] = await Promise.all([
       this.prisma.problemDescription.findMany({
-        where: { createdAt: { gte: since }, categories: { isEmpty: true }, outOfService: null },
+        where: { createdAt: { gte: since }, categories: { isEmpty: true }, outOfService: null, counted: true },
         select: { text: true, chosenCategory: true, createdAt: true },
       }),
       this.prisma.problemWord.findMany({ select: { word: true } }),
       this.prisma.adminProposal.findMany({ where: { kind: "NO_RESULT_WORD" }, select: { key: true } }),
+      // Tutte le ricerche contate del periodo: con più traffico serve più di 5 (docs/changelog/2026-12-16-soglie-da-approvare.md).
+      this.prisma.problemDescription.count({ where: { createdAt: { gte: since }, counted: true } }),
+      this.prisma.adminProposal.count({ where: { kind: { in: [...WORD_PROPOSAL_KINDS] }, status: { in: ["PENDING", "SNOOZED"] } } }),
     ]);
     const seen = new Set(existing.map((e) => e.key));
-    const words = noResultWords(rows.map((r) => ({ text: r.text, chosen: r.chosenCategory, createdAt: r.createdAt })), taught.map((t) => t.word));
+    const words = noResultWords(
+      rows.map((r) => ({ text: r.text, chosen: r.chosenCategory, createdAt: r.createdAt })),
+      taught.map((t) => t.word),
+      noResultMinSearches(total),
+    );
     // In attesa ma non più sopra la soglia (es. proposte nate con la soglia di prima): via. Tornano da sole se la parola
     // torna a essere cercata; mai toccate quelle già decise.
     const valid = new Set(words.map((w) => `NO_RESULT_WORD:${w.stem}`));
-    await this.prisma.adminProposal.deleteMany({ where: { kind: "NO_RESULT_WORD", status: "PENDING", key: { notIn: [...valid] } } });
+    const removed = await this.prisma.adminProposal.deleteMany({ where: { kind: "NO_RESULT_WORD", status: "PENDING", key: { notIn: [...valid] } } });
     // Le ricerche delle parole già proposte (o provate) contano come coperte: una parola per gruppo.
     const covered = new Set<number>(words.filter((w) => seen.has(`NO_RESULT_WORD:${w.stem}`)).flatMap((w) => w.rows));
     let tried = 0;
     let proposed = 0;
+    // Al massimo WORDS_IN_QUEUE_MAX parole in coda, tutti i tipi insieme: le altre aspettano un posto.
+    let free = WORDS_IN_QUEUE_MAX - (inQueue - removed.count);
     for (const w of words) {
-      if (tried >= NO_RESULT_MAX_PER_NIGHT) break;
+      if (tried >= NO_RESULT_MAX_PER_NIGHT || free <= 0) break;
       const key = `NO_RESULT_WORD:${w.stem}`;
       if (seen.has(key) || sameSearches(w, covered)) continue;
       tried++;
@@ -288,6 +300,7 @@ export class AiLearningService {
         },
       });
       proposed++;
+      free--;
     }
     return proposed;
   }
@@ -306,11 +319,18 @@ export class AiLearningService {
     if (!CaseAdviceService.active()) return 0;
     const open = await this.prisma.adminProposal.count({ where: { kind: "AI_RULE", status: { in: ["PENDING", "SNOOZED"] } } });
     if (open >= RULE_MAX_PER_WEEK) return 0;
-    const errors = await this.prisma.aiBankCase.findMany({
-      where: { area: "ADMIN", removedAt: null, createdAt: { gte: new Date(now.getTime() - 60 * DAY_MS) } },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-    });
+    const since = new Date(now.getTime() - 60 * DAY_MS);
+    const [allErrors, decided] = await Promise.all([
+      this.prisma.aiBankCase.findMany({
+        where: { area: "ADMIN", removedAt: null, createdAt: { gte: since } },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      }),
+      // Casi decisi per tipo, per la quota (docs/changelog/2026-12-16-soglie-da-approvare.md).
+      this.prisma.adminCaseAdvice.groupBy({ by: ["kind"], where: { adminDecidedAt: { gte: since } }, _count: { _all: true } }),
+    ]);
+    const worthy = ruleWorthyKinds(allErrors, decided.map((d) => ({ kind: d.kind, count: d._count._all })));
+    const errors = allErrors.filter((e) => worthy.has(e.kind ?? "CONTENT_REPORT")).slice(0, 20);
     if (errors.length < RULE_MIN_DISAGREEMENTS) return 0;
     const rules = await this.caseAdvice.approvedRules();
     const ideas = await this.askRules(errors, rules);

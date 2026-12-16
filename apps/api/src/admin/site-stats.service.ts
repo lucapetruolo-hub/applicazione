@@ -22,6 +22,7 @@ import {
   SITE_STATS_WINDOW_DAYS,
   SUBMIT_FAILURE_KINDS,
   SUBMIT_FORM_KEYS,
+  SUBMIT_OK_KIND,
   TRAFFIC_SOURCES,
   type AdminSiteStats,
   type ChurnKind,
@@ -312,6 +313,11 @@ export class SiteStatsService {
         }),
       );
     };
+    // Invii riusciti degli ultimi 7 giorni, per la quota degli invii rifiutati (docs/changelog/2026-12-16-soglie-da-approvare.md).
+    const submitsOk = SUBMIT_FORM_KEYS.map((form) => ({
+      form: form as SubmitFormKey,
+      count: failureDays.filter((f) => f.form === form && f.kind === SUBMIT_OK_KIND && f.day >= since7Day).reduce((sum, f) => sum + f.count, 0),
+    })).filter((row) => row.count > 0);
     const termByHash = new Map(terms.map((t) => [t.termHash, t.term]));
     const unknownJobs = termDays
       .flatMap((d) => {
@@ -436,6 +442,7 @@ export class SiteStatsService {
       searchZones: searchDemandZones(searchDays.filter((d) => d.day >= since7Day).map((d) => ({ categorySlug: d.category.slug, city: d.city, count: d.count, emptyCount: d.emptyCount }))),
       requestSteps,
       failures: sumFailures(since7Day),
+      submitsOk,
       unknownJobs,
       missingTrades: buildMissingTrades(missingTradeRows),
       popularServices,

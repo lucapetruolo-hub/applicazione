@@ -25,6 +25,8 @@ describe("Prestazioni per mestiere (§388)", () => {
   ) {
     const prisma = {
       professionalService: { findMany: vi.fn().mockResolvedValue(services) },
+      // Un profilo per professionista, per il totale del mestiere.
+      professionalProfile: { findMany: vi.fn().mockResolvedValue([...new Map(services.map((s) => [s.professionalProfileId, s.professionalProfile])).values()]) },
       $queryRaw: vi.fn().mockResolvedValue(searches),
       serviceNameAlias: { findMany: vi.fn().mockResolvedValue([]) },
       standardServiceName: {

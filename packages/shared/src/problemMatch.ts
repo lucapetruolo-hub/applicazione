@@ -579,9 +579,22 @@ export type ServiceNamesAdminOverview = {
     handwritten: { name: string; variants: string[]; professionalCount: number }[];
     /** Più cercate dai clienti negli ultimi 90 giorni (dal lancio), con quanti professionisti le offrono. */
     searched: { name: string; searchCount: number; professionalCount: number }[];
+    /** Professionisti del mestiere (non di prova, non eliminati), per la quota minima. */
+    professionalTotal: number;
   }[];
   aliases: { key: string; canonical: string }[];
 };
+/**
+ * Quota minima dei professionisti del mestiere che deve scrivere a mano una
+ * prestazione perché diventi "da suggerire", oltre a `minProfessionals`:
+ * con 2.000 idraulici, 3 sono rumore (Luca, 16/12/2026,
+ * docs/changelog/2026-12-16-soglie-da-approvare.md).
+ */
+export const HANDWRITTEN_SUGGEST_MIN_SHARE = 0.05;
+/** Una prestazione scritta a mano è da valutare: abbastanza professionisti e abbastanza quota del mestiere. */
+export function handwrittenWorthSuggesting(professionalCount: number, minProfessionals: number, professionalTotal: number): boolean {
+  return professionalCount >= minProfessionals && professionalCount >= HANDWRITTEN_SUGGEST_MIN_SHARE * professionalTotal;
+}
 /**
  * Lavoro cercato tanto ma offerto da pochi: almeno 5 ricerche e più del
  * doppio dei professionisti che lo offrono (Admin › Mestieri richiesti).
