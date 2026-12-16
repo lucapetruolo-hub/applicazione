@@ -47,6 +47,10 @@ Luca del 16/12, docs/changelog/2026-12-15-cerca-il-tuo-lavoro.md).
   (normale e urgente); promemoria "riprenota" a un anno (manutenzione
   dell'antifurto); codice attività per Stripe 1731 (impianti elettrici); due
   copertine del profilo fatte con l'IA di Figma, come le altre.
+- Foto della scheda: antenna e parabola su un tetto di Bergamo
+  (pexels.com/photo/36980321), scelta di Luca al secondo giro di proposte: su
+  Pexels non ci sono antennisti al lavoro su una casa. 87 KB a 1024 px, nella
+  media delle altre schede (elettricista 101 KB).
 - Banco delle frasi (`banco-problemi.csv` nel repo e `frasi-banco-completo.csv`
   nella cartella del progetto): 7 frasi su antenne e allarmi passano da "fuori
   servizio" ad Antennista (i due allarmi con Elettricista come secondo).
@@ -90,7 +94,7 @@ già arrivano da sole a chi si iscrive dopo (`matchProfileToOpenRequests`).
 
 ## Cosa resta
 
-- Foto della scheda del mestiere: tre proposte da Pexels, sceglie Luca (poi
-  controllo TinEye, che dal server non si apre).
+- Controllo TinEye della foto della scheda (dal server non si apre: si fa dal
+  browser sul Mac di Luca).
 - Domanda A59 per l'avvocato sulla videosorveglianza (già nell'elenco delle
   domande).
