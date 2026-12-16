@@ -13131,13 +13131,30 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  /* Più piccolo sulle miniature da 72 px, per lasciare posto alla durata. */
+  width: min(32px, 38%);
+  aspect-ratio: 1;
   padding-left: 2px;
-  border-radius: 16px;
+  border-radius: 50%;
   background: rgba(15, 59, 59, 0.72);
   color: #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+/* Durata del video sulla miniatura ("0:12"), come nelle app di chat
+   (docs/changelog/2026-12-16-durata-video-miniature.md). */
+.media-duration {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 /* Video dal telefono (docs/changelog/2026-12-15-video-dal-telefono.md): un triangolo al

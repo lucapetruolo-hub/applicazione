@@ -1,8 +1,9 @@
 "use client";
 
-import { Camera, CheckCircle2, Image as ImageIcon, Play, RotateCcw, Video, X } from "lucide-react";
+import { Camera, CheckCircle2, Image as ImageIcon, RotateCcw, Video, X } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { isNetworkError } from "@professionisti/api-client";
+import { VideoThumb } from "@/components/VideoThumb";
 import { apiClient } from "@/lib/apiClient";
 import { localPreviewUrl, videoPreviewSrc } from "@/lib/media";
 import { shrinkPhoto } from "@/lib/photoSearch";
@@ -325,12 +326,7 @@ export function ScattaDalTelefono({ code }: { code: string }) {
                     {pronte.map((pronta, index) => (
                       <li key={pronta.id} className="scatta-grid-item">
                         {pronta.isVideo ? (
-                          <>
-                            <video src={videoPreviewSrc(pronta.url)} muted playsInline preload="metadata" aria-label={`Video ${index + 1} da mandare`} />
-                            <span className="handoff-thumb-play" aria-hidden="true">
-                              <Play size={14} strokeWidth={2.5} fill="currentColor" />
-                            </span>
-                          </>
+                          <VideoThumb url={pronta.url} label={`Video ${index + 1} da mandare`} />
                         ) : (
                           // eslint-disable-next-line @next/next/no-img-element -- foto locale (blob:), non un'immagine da ottimizzare
                           <img src={pronta.url} alt={`Foto ${index + 1} da mandare`} />

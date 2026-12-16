@@ -1,9 +1,9 @@
 "use client";
 
-import { CheckCircle2, Play, Smartphone, X } from "lucide-react";
+import { CheckCircle2, Smartphone, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { VideoThumb } from "@/components/VideoThumb";
 import { apiClient } from "@/lib/apiClient";
-import { videoPreviewSrc } from "@/lib/media";
 
 /**
  * "Scatta dal telefono" nella finestra foto del computer (richiesta di Luca del
@@ -283,12 +283,7 @@ export function PhoneHandoff({
             {arrivate.map((arrivata, index) => (
               <li key={arrivata.id} className="handoff-thumb">
                 {arrivata.isVideo ? (
-                  <>
-                    <video src={videoPreviewSrc(arrivata.url)} muted playsInline preload="metadata" aria-label={`Video ${index + 1} arrivato dal telefono`} />
-                    <span className="handoff-thumb-play" aria-hidden="true">
-                      <Play size={14} strokeWidth={2.5} fill="currentColor" />
-                    </span>
-                  </>
+                  <VideoThumb url={arrivata.url} label={`Video ${index + 1} arrivato dal telefono`} />
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element -- foto locale (blob:), non un'immagine da ottimizzare
                   <img src={arrivata.url} alt={`Foto ${index + 1} arrivata dal telefono`} />

@@ -72,3 +72,15 @@ export function attachmentFileName(url: string): string | null {
 export function videoPreviewSrc(url: string): string {
   return url.includes("#") ? url : `${url}#t=0.1`;
 }
+
+/**
+ * Durata di un video da scrivere sulla miniatura, come "0:12" o "1:05"
+ * (docs/changelog/2026-12-16-durata-video-miniature.md). `null` se il browser
+ * non la conosce (alcuni video registrati dal browser dicono `Infinity`).
+ */
+export function formatVideoDuration(seconds: number): string | null {
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  const total = Math.max(1, Math.round(seconds));
+  const minutes = Math.floor(total / 60);
+  return `${minutes}:${String(total % 60).padStart(2, "0")}`;
+}

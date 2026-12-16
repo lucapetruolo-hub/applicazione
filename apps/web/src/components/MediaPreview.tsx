@@ -3,7 +3,7 @@
 import { useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Play } from "lucide-react";
 import { Icon, brand } from "@professionisti/ui";
-import { isVideoUrl, isDocumentUrl, documentTypeLabel, videoPreviewSrc } from "@/lib/media";
+import { isVideoUrl, isDocumentUrl, documentTypeLabel, formatVideoDuration, videoPreviewSrc } from "@/lib/media";
 import { noSaveProps } from "@/lib/noSaveMedia";
 
 const DEFAULT_STYLE: CSSProperties = { width: "100%", height: "100%", objectFit: "cover", display: "block" };
@@ -51,6 +51,8 @@ export function MediaPreview({
   forceDocument?: boolean;
 }) {
   const [broken, setBroken] = useState(false);
+  /** Durata del video ("0:12"), scritta in basso a destra quando il browser la conosce. */
+  const [durata, setDurata] = useState<string | null>(null);
   const mergedStyle = { ...DEFAULT_STYLE, ...style };
   // Con Invio o spazio come con un clic.
   const onKeyDown = onClick
@@ -117,14 +119,20 @@ export function MediaPreview({
 
   if (forceVideo || isVideoUrl(url)) {
     // Triangolo "play" al centro, così si capisce subito che è un video e non
-    // una foto (richiesta di Luca del 16/12, docs/changelog/2026-12-16-anteprima-video-iphone.md).
+    // una foto (richiesta di Luca del 16/12, docs/changelog/2026-12-16-anteprima-video-iphone.md),
+    // e la durata in basso a destra (docs/changelog/2026-12-16-durata-video-miniature.md).
     // Il contenitore prende le misure della miniatura; il clic resta sul video.
     return (
       <span className="media-preview-video" style={{ width: mergedStyle.width, height: mergedStyle.height }}>
-        <video src={videoPreviewSrc(url)} preload="metadata" muted playsInline {...noSaveProps} controlsList="nodownload" disablePictureInPicture role={role} aria-label={onClick ? alt || "Apri il video" : undefined} tabIndex={tabIndex} onClick={onClick} onKeyDown={onKeyDown} style={mergedStyle} onError={() => setBroken(true)} />
+        <video src={videoPreviewSrc(url)} preload="metadata" muted playsInline {...noSaveProps} controlsList="nodownload" disablePictureInPicture role={role} aria-label={onClick ? `${alt || "Apri il video"}${durata ? `, ${durata}` : ""}` : undefined} tabIndex={tabIndex} onClick={onClick} onKeyDown={onKeyDown} style={mergedStyle} onError={() => setBroken(true)} onLoadedMetadata={(event) => setDurata(formatVideoDuration(event.currentTarget.duration))} />
         <span className="media-play-badge" aria-hidden="true">
           <Play size={16} strokeWidth={2.5} fill="currentColor" />
         </span>
+        {durata ? (
+          <span className="media-duration" aria-hidden="true">
+            {durata}
+          </span>
+        ) : null}
       </span>
     );
   }
