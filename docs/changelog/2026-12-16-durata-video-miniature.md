@@ -11,3 +11,7 @@ nell'etichetta per i lettori di schermo ("Apri il video, 0:12"). Il triangolo si
 (`min(32px, 38%)`) per non toccare la durata.
 
 **Verifica**: tsc e eslint di `apps/web` puliti; miniature grande e da 72 px viste in una prova a schermo con un video di 12 s.
+
+**Correzione dello stesso giorno (prova di Luca in chat)**: sulle miniature da 64 px della chat la pillola della durata copriva
+il fondo del triangolo. Triangolo a `min(32px, 34%)` e pillola più piccola (10 px, a 3 px dal bordo): restano 4 px tra i due.
+Nella prova di Luca il triangolo non si vedeva perché la pagina della chat era aperta da prima dell'aggiornamento: basta ricaricarla.
