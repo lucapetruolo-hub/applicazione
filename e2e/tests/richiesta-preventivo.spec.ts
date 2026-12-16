@@ -174,6 +174,16 @@ test("la descrizione sceglie la categoria suggerita: scheda con Cambia e pannell
   await expect(card.getByText("Pulizie", { exact: true })).toBeVisible();
 });
 
+test("Cerca il tuo lavoro: sul telefono un esempio solo, sul computer due", async ({ page }) => {
+  // docs/changelog/2026-12-16-camino-uni-10847-campo-corto.md
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/preventivo");
+  const search = page.getByRole("searchbox", { name: "Cerca il tuo lavoro" });
+  await expect(search).toHaveAttribute("placeholder", "Cerca il tuo lavoro: piastrellista…");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(search).toHaveAttribute("placeholder", "Cerca il tuo lavoro: piastrellista, porte blindate…");
+});
+
 test("Cerca il tuo lavoro sopra le pillole: trova dentro i mestieri, dice perché, tiene le scelte", async ({ page }) => {
   // docs/changelog/2026-12-15-cerca-il-tuo-lavoro.md
   await page.goto("/preventivo");

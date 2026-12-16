@@ -52,3 +52,10 @@ test("posa qualificata UNI 11673 solo per Infissi e serramenti, con una riga sua
   assert.equal(installerQualificationsText(["uni-11673"]), "");
   assert.deepEqual(tradeCertificationTexts(["uni-11673"]), ["Posatore qualificato di serramenti, norma UNI 11673-2 (dichiarato)"]);
 });
+
+test("UNI 10847 per chi fa Climatizzazione: dichiarata, con la sua riga sul profilo", () => {
+  // docs/changelog/2026-12-16-camino-uni-10847-campo-corto.md
+  assert.deepEqual(validInstallerQualifications(["uni-10847", "c"], ["climatizzazione"]), ["c", "uni-10847"]);
+  assert.deepEqual(validInstallerQualifications(["uni-10847"], ["falegname"]), []);
+  assert.deepEqual(tradeCertificationTexts(["uni-10847"]), ["Pulizia e controllo di camini e canne fumarie secondo la norma UNI 10847 (dichiarato)"]);
+});

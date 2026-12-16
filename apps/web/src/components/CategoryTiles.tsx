@@ -214,6 +214,10 @@ function CategoryTile({
   );
 }
 
+export const TRADE_SEARCH_PLACEHOLDER = "Cerca il tuo lavoro: piastrellista, porte blindate…";
+export const TRADE_SEARCH_PLACEHOLDER_SHORT = "Cerca il tuo lavoro: piastrellista…";
+const NARROW_PLACEHOLDER_MAX_WIDTH = 480;
+
 /**
  * "Cerca il tuo lavoro" sopra le schede (docs/changelog/2026-12-15-cerca-il-tuo-lavoro.md):
  * l'indice e il dizionario si scaricano al primo tocco. Esc svuota il campo;
@@ -232,6 +236,16 @@ function TradeSearchField({
   onFirstTouch: () => void;
   controls: string;
 }) {
+  // Sul telefono l'esempio lungo veniva tagliato: uno solo (scelta di Luca
+  // del 16/12/2026, docs/changelog/2026-12-16-camino-uni-10847-campo-corto.md).
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia(`(max-width: ${NARROW_PLACEHOLDER_MAX_WIDTH}px)`);
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Escape" && value) {
       event.preventDefault();
@@ -250,7 +264,7 @@ function TradeSearchField({
           onFocus={onFirstTouch}
           onPointerDown={onFirstTouch}
           onKeyDown={onKeyDown}
-          placeholder="Cerca il tuo lavoro: piastrellista, porte blindate…"
+          placeholder={narrow ? TRADE_SEARCH_PLACEHOLDER_SHORT : TRADE_SEARCH_PLACEHOLDER}
           aria-label="Cerca il tuo lavoro"
           aria-describedby={controls}
           enterKeyHint="search"
