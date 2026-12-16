@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { SITE_CHECK_LABEL, SITE_DEADLINE_NOTICE_DAYS, type SiteHealth } from "@professionisti/shared";
+import { SITE_CHECK_HELP, SITE_CHECK_LABEL, SITE_DEADLINE_NOTICE_DAYS, type SiteHealth } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
@@ -98,7 +98,7 @@ export default function AdminSitoPage() {
         <details className="admin-more">
           <summary>Scopri di più</summary>
           <div className="admin-more-body">
-            <Text fontSize={14}>Il pulsante rifà adesso tutti i controlli della tabella, gli stessi della notte. Legge soltanto: non cambia niente sul sito e non lo rallenta.</Text>
+            <Text fontSize={14}>Il pulsante rifà adesso tutti i controlli della tabella, gli stessi della notte. Sotto ogni nome c'è scritto cosa guarda. Legge soltanto: non cambia niente sul sito e non lo rallenta.</Text>
             <Text fontSize={14}>Se il problema è risolto, la riga diventa «Va bene» ed esce da Da fare.</Text>
             <Text fontSize={14}>Se resta «Non va», la correzione non è ancora arrivata. Se cambi un dato del server, vale dopo il riavvio. Ci vogliono circa 10 minuti.</Text>
             <Text fontSize={14}>Si può premere al massimo 3 volte al minuto. Resta scritto nel registro delle azioni.</Text>
@@ -127,7 +127,16 @@ export default function AdminSitoPage() {
               <tbody>
                 {data?.checks.map((c) => (
                   <tr key={c.id}>
-                    <td data-label="Cosa si controlla">{SITE_CHECK_LABEL[c.key] ?? c.key}</td>
+                    <td data-label="Cosa si controlla">
+                      <YStack gap="1">
+                        <Text>{SITE_CHECK_LABEL[c.key] ?? c.key}</Text>
+                        {SITE_CHECK_HELP[c.key] ? (
+                          <Text fontSize={13} color={brand.grafite70}>
+                            {SITE_CHECK_HELP[c.key]}
+                          </Text>
+                        ) : null}
+                      </YStack>
+                    </td>
                     <td data-label="Com'è andata">
                       <YStack gap="1">
                         <XStack gap="2" alignItems="center" flexWrap="wrap">

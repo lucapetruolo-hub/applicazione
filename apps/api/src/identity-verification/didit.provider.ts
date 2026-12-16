@@ -77,10 +77,13 @@ export class DiditIdentityProvider implements IdentityProvider {
       items.push(...results);
       if (!page.next || results.length === 0) break;
     }
-    return workflowProblems(items, [
+    const problems = workflowProblems(items, [
       { label: "selfie", id: this.workflowId, variable: "DIDIT_WORKFLOW_ID" },
       ...(this.manualWorkflowId ? [{ label: "controllo a mano", id: this.manualWorkflowId, variable: "DIDIT_MANUAL_WORKFLOW_ID" }] : []),
     ]);
+    // Con un problema si elencano i flussi che questa chiave vede davvero:
+    // l'ID giusto da copiare si legge lì (docs/changelog/2026-12-16-controlla-ora.md).
+    return problems.length ? [...problems, workflowsSeen(items)] : problems;
   }
 
   async createSession(input: { reference: string; callbackUrl: string; expected?: ExpectedDocumentPerson; manualReview?: boolean }): Promise<{ sessionId: string; url: string }> {
@@ -196,6 +199,16 @@ export function diditErrorDetail(body: Record<string, unknown> | null): string |
 }
 
 /** Cosa non va nei flussi configurati, in parole semplici (vuoto se va tutto bene). */
+/** I flussi che la chiave vede: nome, ID del flusso e stato, al massimo 10. */
+export function workflowsSeen(items: Record<string, unknown>[]): string {
+  if (items.length === 0) return "Questa chiave non vede nessun flusso in Didit.";
+  const list = items
+    .filter((item) => item.is_archived !== true)
+    .slice(0, 10)
+    .map((item) => `${typeof item.workflow_label === "string" ? item.workflow_label : typeof item.name === "string" ? item.name : "senza nome"} = ${String(item.workflow_id ?? "?")} (${String(item.status ?? "?")})`);
+  return `Flussi che questa chiave vede: ${list.join("; ")}.`;
+}
+
 export function workflowProblems(items: Record<string, unknown>[], wanted: { label: string; id: string; variable: string }[]): string[] {
   const problems: string[] = [];
   for (const flow of wanted) {
