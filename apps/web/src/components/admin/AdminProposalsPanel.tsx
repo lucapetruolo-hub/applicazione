@@ -18,7 +18,9 @@ const RECIPIENTS_SHOWN = 3;
  * l'anteprima esatta e il motivo. "Approva" fa quello che farebbe il
  * pulsante a mano della pagina di sempre; "Non ora" la rimanda di 14
  * giorni; "No, mai" non la ripropone più. Ogni admin vede solo quelle del
- * suo permesso. Nessuna scheda se non c'è niente da approvare.
+ * suo permesso. Senza niente da approvare resta una riga che dice quando
+ * compaiono le parole, così non sembra un guasto
+ * (docs/changelog/2026-12-16-soglie-da-approvare.md).
  */
 export function AdminProposalsPanel({ token }: { token: string }) {
   const [list, setList] = useState<AdminProposalList | null>(null);
@@ -68,7 +70,8 @@ export function AdminProposalsPanel({ token }: { token: string }) {
   }
 
   const items = list?.items ?? [];
-  if (items.length === 0 && outcomes.length === 0) return null;
+  if (!list && outcomes.length === 0) return null;
+  const waiting = list?.waiting ?? 0;
 
   return (
     <section id="da-approvare" className="proposals" aria-labelledby="proposals-title">
@@ -161,6 +164,17 @@ export function AdminProposalsPanel({ token }: { token: string }) {
         </ol>
       ) : null}
       {list && list.total > items.length ? <p className="proposals-more">Altre {list.total - items.length} dopo queste.</p> : null}
+      {waiting > 0 ? (
+        <p className="proposals-more">
+          {waiting === 1 ? "Un'altra parola aspetta" : `Altre ${waiting} parole aspettano`} un posto: in coda ne stanno al massimo 10.
+        </p>
+      ) : null}
+      {items.length === 0 && outcomes.length === 0 ? (
+        <p className="proposals-empty">
+          Niente da approvare. Una parola nuova arriva qui se la cercano 5 volte, in 3 giorni. Le ricerche degli admin e degli
+          account di prova non contano.
+        </p>
+      ) : null}
     </section>
   );
 }

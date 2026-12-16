@@ -29,7 +29,7 @@ import {
 } from "@professionisti/shared";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { PRISMA } from "../prisma/prisma.module";
-import { COUNTED_USER, countingFrom, sinceLaunch } from "../site-counts/counted";
+import { COUNTED_USER, countedSearchWhere, countingFrom, sinceLaunch } from "../site-counts/counted";
 import { ProblemMatchService } from "./problem-match.service";
 import { ServiceNamesService } from "./service-names.service";
 import { ServiceCatalogService } from "./service-catalog.service";
@@ -160,9 +160,9 @@ export class ProblemMatchAdminService {
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60_000);
     const [descriptions, lastMonth, words, suggested, aiCalls, reports, multiTrade] = await Promise.all([
       this.prisma.problemDescription.findMany({ where, orderBy: { createdAt: "desc" }, take: 200 }),
-      // I numeri del mese senza le ricerche dei browser "Non contare" (docs/changelog/2026-12-16-soglie-da-approvare.md).
+      // I numeri del mese senza le ricerche dei browser "Non contare", dal lancio (docs/changelog/2026-12-16-soglie-da-approvare.md).
       this.prisma.problemDescription.findMany({
-        where: { createdAt: { gte: since }, counted: true },
+        where: { createdAt: { gte: since }, ...countedSearchWhere(countingFrom()) },
         select: { text: true, city: true, categories: true, outOfService: true, safety: true, source: true, missingTrade: true, chosenCategory: true },
       }),
       this.prisma.problemWord.findMany({ orderBy: { createdAt: "desc" } }),
@@ -279,11 +279,16 @@ export class ProblemMatchAdminService {
    * prestazioni standard (le nostre e quelle aggiunte dall'admin) e quelle
    * scritte a mano dai professionisti, ognuna con quanti la usano.
    */
-  async handwrittenServices(): Promise<ServiceNamesAdminOverview> {
+  /**
+   * `onlyCounted`: senza account di prova anche prima del lancio (le proposte di
+   * "Da approvare"); la pagina li toglie solo dal lancio, per poterla provare.
+   */
+  async handwrittenServices(onlyCounted = false): Promise<ServiceNamesAdminOverview> {
+    // Mai gli account di prova nelle proposte; nella pagina dal lancio (§395, docs/changelog/2026-12-16-soglie-da-approvare.md).
+    const withoutTests = onlyCounted || countingFrom() !== null ? { user: { testAccountAt: null } } : {};
     const [services, aliases, standard, canonical, searchedCounts, profiles] = await Promise.all([
       this.prisma.professionalService.findMany({
-        // Mai gli account di prova (§395, docs/changelog/2026-12-16-soglie-da-approvare.md).
-        where: { professionalProfile: { isDemo: false, deletedAt: null, user: { testAccountAt: null } } },
+        where: { professionalProfile: { isDemo: false, deletedAt: null, ...withoutTests } },
         select: {
           name: true,
           professionalProfileId: true,
@@ -296,7 +301,7 @@ export class ProblemMatchAdminService {
       this.serviceNamesService.searchedCounts(),
       // Quanti professionisti per mestiere, per la quota minima (docs/changelog/2026-12-16-soglie-da-approvare.md).
       this.prisma.professionalProfile.findMany({
-        where: { isDemo: false, deletedAt: null, user: { testAccountAt: null } },
+        where: { isDemo: false, deletedAt: null, ...withoutTests },
         select: { category: { select: { slug: true } }, extraCategories: { select: { slug: true } } },
       }),
     ]);

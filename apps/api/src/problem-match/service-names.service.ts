@@ -86,7 +86,7 @@ export class ServiceNamesService {
       this.prisma.$queryRaw<{ slug: string; service: string; count: bigint }[]>`
         SELECT categories[1] AS slug, service, COUNT(*) AS count
         FROM problem_descriptions
-        WHERE service IS NOT NULL AND cardinality(categories) > 0 AND "createdAt" >= ${since} AND counted
+        WHERE service IS NOT NULL AND cardinality(categories) > 0 AND "createdAt" >= ${since} AND (counted OR ${countingFrom(now) === null})
         GROUP BY 1, 2`,
       this.canonicalizer(),
     ]);

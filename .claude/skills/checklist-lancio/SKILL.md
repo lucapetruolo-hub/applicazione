@@ -965,6 +965,13 @@ Città, pagine vuote fuori da Google.
 ## Da fare dopo il lancio
 
 Cose decise con Luca da non fare prima del lancio, ma da non dimenticare:
+- **Rivedere le soglie di "Da approvare" e dei consigli** (16/12/2026, sì di
+  Luca, docs/changelog/2026-12-16-soglie-da-approvare.md): un mese dopo il
+  lancio, con i numeri veri, controllare se le soglie scelte da esperto
+  funzionano (parole: 5 ricerche in 3 giorni e 1 ogni 500; al massimo 10 in
+  coda; prestazioni 5% del mestiere; Contatti 30% dei voti; disdette 20%;
+  regole IA 4 e 10%; invii rifiutati 2%). Se la coda è sempre piena o sempre
+  vuota, proporre a Luca i numeri nuovi.
 - **Mestieri che mancano ancora** (15/12/2026, sì di Luca,
   docs/changelog/2026-12-15-mestiere-infissi.md): un mese dopo la data
   ufficiale del lancio (non prima: prima i numeri sono pochi) guardare in Admin

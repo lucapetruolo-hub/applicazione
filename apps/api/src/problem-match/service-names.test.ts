@@ -59,10 +59,13 @@ describe("Prestazioni per mestiere (§388)", () => {
 
   it("mai gli account di prova, né nelle prestazioni né nel totale del mestiere (docs/changelog/2026-12-16-soglie-da-approvare.md)", async () => {
     const { service, prisma } = setup([]);
-    await service.handwrittenServices();
+    await service.handwrittenServices(true);
     const testFree = expect.objectContaining({ user: { testAccountAt: null } });
     expect(prisma.professionalService.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { professionalProfile: testFree } }));
     expect(prisma.professionalProfile.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: testFree }));
+    // La pagina, prima del lancio, li mostra ancora: serve per provarla.
+    await service.handwrittenServices();
+    expect(prisma.professionalProfile.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { isDemo: false, deletedAt: null } }));
   });
 
   it("accanto alle più cercate dai clienti, quanti professionisti le offrono", async () => {

@@ -86,3 +86,24 @@ ricerche senza risultato e sui mestieri che non abbiamo).
 **Verifica**: prove automatiche nuove per ognuna (falliscono senza la
 correzione); tutta la suite dell'API passa (2.218 prove), lint e tipi del
 sito puliti.
+
+## Terzo giro (16/12/2026, sì di Luca a 1-4)
+
+- **Rivedere le soglie un mese dopo il lancio**: voce in "Da fare dopo il
+  lancio" della skill `checklist-lancio`.
+- **"Da approvare" vuota**: resta il titolo con una riga che dice quando
+  arriva una parola e che admin e prove non contano, così non sembra un guasto.
+- **"Altre N parole aspettano un posto"**: le parole fuori dalla coda piena
+  si salvano con stato `WAITING` (non si vedono né si approvano) e
+  `GET /admin/proposals` dice quante sono (`waiting`). Quando si libera un
+  posto, al giro della notte la più cercata entra in coda.
+- **L'API riconosce da sola admin e account di prova collegati**
+  (`UncountedSearcher`): il sito manda il token, se c'è, anche alla ricerca
+  pubblica; un token mancante o scaduto vuol dire solo "conta". Così basta
+  essere collegati, anche da un browser nuovo.
+- Luca: "per ora saranno tutti account di prova". Per questo le pagine di
+  Admin (Mestieri richiesti, prestazioni scritte a mano, "Mestieri che non
+  abbiamo") tolgono ricerche "non contare" e account di prova **dal lancio**,
+  come gli altri numeri (prima si vede tutto, per provarle). Le proposte di
+  "Da approvare" e il banco dell'IA li tolgono sempre: fino al lancio la coda
+  resterà quasi vuota, ed è voluto.

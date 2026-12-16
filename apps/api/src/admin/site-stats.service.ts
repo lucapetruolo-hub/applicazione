@@ -54,7 +54,7 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { identityVerificationRequired } from "../identity-verification/identity-provider-env";
 import { hasLaunched, launchDate } from "../subscriptions/subscription-rules";
-import { COUNTED_USER, countingFrom, daySinceLaunch, sinceLaunch } from "../site-counts/counted";
+import { COUNTED_USER, countedSearchWhere, countingFrom, daySinceLaunch, sinceLaunch } from "../site-counts/counted";
 import { PROFESSIONAL_STATS_SELECT } from "./admin.service";
 import { professionalStatusOf, searchDemandZones } from "./professional-stats";
 import {
@@ -430,7 +430,7 @@ export class SiteStatsService {
 
     // Mestieri che mancano: ultimi 30 giorni, dal lancio (§395); le descrizioni non sanno chi le ha scritte.
     const missingTradeRows = await this.prisma.problemDescription.findMany({
-      where: { createdAt: { gte: sinceLaunch(new Date(now.getTime() - 30 * DAY_MS), countingFrom()) }, missingTrade: { not: null }, counted: true },
+      where: { createdAt: { gte: sinceLaunch(new Date(now.getTime() - 30 * DAY_MS), countingFrom()) }, missingTrade: { not: null }, ...countedSearchWhere(countingFrom()) },
       select: { missingTrade: true, city: true },
     });
 

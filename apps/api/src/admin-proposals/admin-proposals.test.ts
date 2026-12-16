@@ -413,3 +413,49 @@ describe("domande in Contatti: Approva e Rimetti", () => {
     expect(contactFaq.save).not.toHaveBeenCalled();
   });
 });
+
+describe("parole in attesa di un posto (docs/changelog/2026-12-16-soglie-da-approvare.md)", () => {
+  const word = (n: number, score: number) => ({
+    key: `DICTIONARY_WORD:parola${n}`,
+    kind: "DICTIONARY_WORD" as const,
+    score,
+    title: `Parola ${n}`,
+    why: "",
+    preview: { type: "lines" as const, lines: [] },
+    data: {},
+  });
+
+  function setup(rows: { id: string; key: string; status: string }[]) {
+    const prisma = {
+      user: { findUnique: vi.fn().mockResolvedValue({ adminRoles: ["SUPER"] }) },
+      adminProposal: {
+        findMany: vi.fn().mockImplementation(({ where }: { where: { key?: { in?: string[] }; status?: string } }) =>
+          Promise.resolve(where.status === "WAITING" ? rows.filter((r) => r.status === "WAITING").map(() => ({ kind: "DICTIONARY_WORD" })) : where.key?.in ? rows.filter((r) => where.key!.in!.includes(r.key)) : []),
+        ),
+        create: vi.fn(),
+        update: vi.fn(),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+    };
+    const service = new AdminProposalsService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, {} as never);
+    return { prisma, service };
+  }
+
+  it("oltre le 10 parole le altre restano fuori, contate; quella in attesa entra quando si libera un posto", async () => {
+    const { prisma, service } = setup([{ id: "w1", key: "DICTIONARY_WORD:parola0", status: "WAITING" }]);
+    vi.spyOn(service, "candidatesFor").mockImplementation(async (kind) => (kind === "DICTIONARY_WORD" ? Array.from({ length: 12 }, (_, i) => word(i, 600 - i)) : []));
+    await service.refresh(new Date("2026-12-16T04:20:00Z"));
+    // La prima (punteggio più alto) era in attesa: torna in coda.
+    expect(prisma.adminProposal.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "w1" }, data: expect.objectContaining({ status: "PENDING" }) }));
+    const waitingCreated = prisma.adminProposal.create.mock.calls.filter(([arg]) => arg.data.status === "WAITING").map(([arg]) => arg.data.key);
+    expect(waitingCreated).toEqual(["DICTIONARY_WORD:parola10", "DICTIONARY_WORD:parola11"]);
+  });
+
+  it("Da approvare dice quante parole aspettano", async () => {
+    const { service } = setup([
+      { id: "w1", key: "DICTIONARY_WORD:a", status: "WAITING" },
+      { id: "w2", key: "DICTIONARY_WORD:b", status: "WAITING" },
+    ]);
+    expect(await service.list("admin-1")).toMatchObject({ total: 0, items: [], waiting: 2 });
+  });
+});

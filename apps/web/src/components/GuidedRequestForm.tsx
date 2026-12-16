@@ -673,7 +673,7 @@ export function GuidedRequestForm({
     if (!suggestionsOn || text.length < 10 || checkingRef.current === text) return;
     checkingRef.current = text;
     apiClient
-      .matchProblem({ description: text, city: city.trim() || undefined, ...uncountedSearch() })
+      .matchProblem({ description: text, city: city.trim() || undefined, ...uncountedSearch() }, token)
       .then((result) => setCheckedDescription({ text, result }))
       .catch(() => setFailedDescription(text));
   }
@@ -942,7 +942,7 @@ export function GuidedRequestForm({
         setPhotoTurnstileReset((n) => n + 1);
         const read = await apiClient.analyzeProblemPhoto(blob, { description: text, city: city.trim() || undefined, turnstileToken });
         if (!read.photoId || cancelled) return;
-        const result = await apiClient.matchProblem({ description: text, city: city.trim() || undefined, photo: read.photoId, ...uncountedSearch() });
+        const result = await apiClient.matchProblem({ description: text, city: city.trim() || undefined, photo: read.photoId, ...uncountedSearch() }, token);
         if (cancelled || result.categories.length === 0) return;
         setCheckedDescription({ text, result });
         setCategoryFromPhoto(result.question ? null : (result.categories[0] ?? null));

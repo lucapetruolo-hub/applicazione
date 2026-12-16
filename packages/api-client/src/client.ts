@@ -2742,8 +2742,15 @@ export function createApiClient(config: ApiClientConfig) {
       return request<GuidedRequestReach>(`/guided-requests/reach?${params.toString()}`, { cache: "no-store" });
     },
     /** Dal problema scritto ai mestieri (docs/CHANGELOG.md §392). */
-    matchProblem: (input: ProblemMatchRequest) =>
-      request<ProblemMatchResult>("/problem-match", { method: "POST", body: JSON.stringify(input), cache: "no-store" }),
+    matchProblem: (input: ProblemMatchRequest, token?: string | null) =>
+      request<ProblemMatchResult>("/problem-match", {
+        method: "POST",
+        body: JSON.stringify(input),
+        cache: "no-store",
+        // Chi è collegato: se è un admin o un account di prova la ricerca non fa nascere proposte
+        // (docs/changelog/2026-12-16-soglie-da-approvare.md). Facoltativo: la ricerca resta pubblica.
+        ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+      }),
     /** "Segnala un errore" sotto la proposta dell'IA (docs/changelog/2026-11-13-segnala-risposta-ia.md). */
     reportProblemMatch: (input: ProblemReportInput) =>
       request<{ ok: true }>("/problem-match/report", { method: "POST", body: JSON.stringify(input), cache: "no-store" }),
