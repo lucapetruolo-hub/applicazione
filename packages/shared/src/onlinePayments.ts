@@ -123,6 +123,14 @@ export const UPFRONT_PAYMENT_NOTE =
   // La differenza che torna sulla carta la dice la riga con le cifre, solo con la forbice di prezzo (docs/changelog/2026-11-13-annullare-data-passata.md).
   "Paghi tutto adesso. I soldi restano fermi finché confermi che il lavoro è fatto.";
 
+/**
+ * Accanto al prezzo quando il cliente accetta un preventivo, con ogni modo di
+ * pagamento (docs/changelog/2026-12-16-imparato-dai-siti-simili.md): altri siti
+ * aggiungono al prezzo una "commissione di servizio" a carico del cliente, qui
+ * no (Termini, punto 5: "il cliente non paga costi aggiuntivi").
+ */
+export const CLIENT_NO_EXTRA_COST_NOTE = "Nessun costo in più per te: al sito non paghi nulla.";
+
 /** Giorni dopo la chiusura del lavoro in cui i soldi passano al professionista se il cliente non conferma né segnala. */
 export const ONLINE_RELEASE_DAYS = 7;
 

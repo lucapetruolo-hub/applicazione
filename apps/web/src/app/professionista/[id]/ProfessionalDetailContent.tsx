@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BRAND, COVER_DESKTOP_SPACE, COVER_PHONE_SPACE, COVER_WIDE_MIN_WIDTH, COVER_WIDE_SPACE, MAX_CHOSEN_PROFESSIONALS, profileCover, PROFILE_REQUEST_SOURCE_PARAM, formatAppointmentDate, STRIPE_VERIFIED_BADGE, TRADER_STATUS_COPY, shownServicePriceUnit, formatServicePriceRange, serviceCategoryOf, subTagLabel, spokenLanguagesInSentence, installerQualificationsText, tradeCertificationTexts, FGAS_REGISTRY_SEARCH_URL, type ProfessionalAgenda, type ProfessionalCategorySlug, type ProfessionalDetail } from "@professionisti/shared";
+import { BRAND, PRIVATE_INSTALLER_CLIENT_NOTE, privateInstallerClientNote, COVER_DESKTOP_SPACE, COVER_PHONE_SPACE, COVER_WIDE_MIN_WIDTH, COVER_WIDE_SPACE, MAX_CHOSEN_PROFESSIONALS, profileCover, PROFILE_REQUEST_SOURCE_PARAM, formatAppointmentDate, STRIPE_VERIFIED_BADGE, TRADER_STATUS_COPY, shownServicePriceUnit, formatServicePriceRange, serviceCategoryOf, subTagLabel, spokenLanguagesInSentence, installerQualificationsText, tradeCertificationTexts, FGAS_REGISTRY_SEARCH_URL, type ProfessionalAgenda, type ProfessionalCategorySlug, type ProfessionalDetail } from "@professionisti/shared";
 import { Badge, BadgeInfo, Button, ProfessionalKindBadge, Chip, EmptyState, Icon, PriceLine, Rating, SERVICE_PRICE_NOTE, brand } from "@professionisti/ui";
 import { IconActionButton } from "@/components/IconActionButton";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
@@ -572,6 +572,13 @@ export function ProfessionalDetailContent({
                     <LearnMore summary={TRADER_STATUS_COPY.PRIVATE.short}>
                       <span className={`is_Text ${styles.small}`}>{TRADER_STATUS_COPY.PRIVATE.note}</span>
                     </LearnMore>
+                  ) : null}
+                  {/* Privato in un mestiere di impianti: cosa può fare, in una riga (DM 37/2008 art. 8,
+                      docs/changelog/2026-12-16-imparato-dai-siti-simili.md). */}
+                  {privateInstallerClientNote(professional.traderStatus === "PRIVATE", professional.categories.map((category) => category.slug)) ? (
+                    <span className={`is_Text ${styles.small}`} data-testid="privato-impianti">
+                      {PRIVATE_INSTALLER_CLIENT_NOTE}
+                    </span>
                   ) : null}
                   {professional.rating !== null ? (
                     <Rating value={professional.rating} count={professional.reviewCount} size={16} />

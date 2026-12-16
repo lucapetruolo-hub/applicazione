@@ -9,6 +9,7 @@ import {
   TRADER_STATUS_COPY,
   cancellationPhase,
   cancellationTerms,
+  CLIENT_NO_EXTRA_COST_NOTE,
   formatEurCents,
   formatServicePriceRange,
   jobPaymentChoiceCopy,
@@ -148,6 +149,11 @@ export function QuoteAcceptSummary({
               {priceText}
             </Text>
           </XStack>
+          {/* Il cliente non paga nulla al sito: detto accanto al prezzo, dove nasce il dubbio
+              (docs/changelog/2026-12-16-imparato-dai-siti-simili.md; Termini, punto 5). */}
+          <Text fontSize={13} color={brand.grafite70} data-testid="quote-accept-no-fees">
+            {CLIENT_NO_EXTRA_COST_NOTE}
+          </Text>
           {/* Una volta sola, dentro il riquadro delle cifre: prima la stessa frase compariva tre volte. */}
           {split ? (
             <Text fontSize={13} color={brand.grafite70}>

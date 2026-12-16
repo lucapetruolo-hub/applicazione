@@ -66,6 +66,7 @@ export function PerProfessionistiContent({ founders = null }: { founders?: Launc
       <ProBenefits />
       <ProSteps />
       <ProOnlinePayment />
+      <ProNoCostPerContact />
       <ProPricing isProfessional={Boolean(user?.isProfessional)} founders={founders} />
       <ProFreeSpreadsheet />
       <ProFaq offerMonths={founders?.offerMonths ?? null} />
@@ -518,6 +519,61 @@ function ProSteps() {
             </XStack>
             <CellTitle>{step.title}</CellTitle>
             <CellText>{step.text}</CellText>
+          </Cell>
+        ))}
+      </Grid>
+    </Band>
+  );
+}
+
+/**
+ * "Non paghi per rispondere", subito prima dei prezzi
+ * (docs/changelog/2026-12-16-imparato-dai-siti-simili.md): è la differenza più
+ * grande con i siti a contatti a pagamento, e nel primo schermo era solo una
+ * voce di elenco. Nessun sito nominato; la trattenuta sui pagamenti online è
+ * detta nella stessa fascia, perché "non paghi" non lasci fuori un costo vero.
+ */
+const NO_COST_POINTS: { title: string; text: string; icon: IconName }[] = [
+  { title: "Niente crediti", text: "Non compri pacchetti di crediti e non paghi per vedere una richiesta.", icon: "coins" },
+  {
+    title: "Niente contatti a pagamento",
+    text: "Mandare un preventivo non costa nulla. Nel tuo livello contano solo i lavori che il cliente accetta.",
+    icon: "message-circle",
+  },
+  { title: "Disdici online", text: "Annulli dalla pagina Abbonamento quando vuoi, senza telefonate e senza durata minima.", icon: "rotate-ccw" },
+];
+
+function ProNoCostPerContact() {
+  const onlinePayments = useOnlinePayments();
+  return (
+    <Band id="nessun-costo-per-contatto">
+      <SectionTitle
+        lead={
+          onlinePayments
+            ? `Paghi l'abbonamento e, solo se incassi online, la trattenuta del ${ONLINE_APP_FEE_PERCENT}% + IVA. Nient'altro.`
+            : "Paghi l'abbonamento. Nient'altro."
+        }
+      >
+        Non paghi per rispondere
+      </SectionTitle>
+      <Grid>
+        {NO_COST_POINTS.map((point) => (
+          <Cell key={point.title}>
+            <XStack
+              width={36}
+              height={36}
+              borderRadius={999}
+              borderWidth={1}
+              borderColor={LINE}
+              backgroundColor={brand.calce}
+              alignItems="center"
+              justifyContent="center"
+              marginBottom="3"
+            >
+              <Icon name={point.icon} size={16} color={brand.grafite} strokeWidth={1.75} />
+            </XStack>
+            <CellTitle>{point.title}</CellTitle>
+            <CellText>{point.text}</CellText>
           </Cell>
         ))}
       </Grid>

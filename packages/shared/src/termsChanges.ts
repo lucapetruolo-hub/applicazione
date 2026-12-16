@@ -169,6 +169,19 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,
   },
+  {
+    // Tre frasi che i siti simili hanno e a noi mancavano (docs/changelog/2026-12-16-imparato-dai-siti-simili.md).
+    version: "2026-12-16",
+    publishedAt: "2026-12-16",
+    effectiveAt: "2026-12-16",
+    summary: [
+      "È vietato offrire o chiedere soldi, sconti o regali in cambio di una recensione, e impedire a un cliente di lasciarla.",
+      "Il bollino \"Verificato\" indica solo che l'identità del professionista è stata controllata: non è una garanzia sul suo lavoro.",
+      "Il professionista lavora in autonomia: usare la piattaforma non crea un rapporto di lavoro, di agenzia o di collaborazione.",
+    ],
+    // Prima del lancio: nessun avviso agli account di prova.
+    notify: false,
+  },
 ];
 
 export function findTermsChange(version: string): TermsChange | undefined {

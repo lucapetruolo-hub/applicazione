@@ -73,6 +73,7 @@ import {
   serviceCategoryOf,
   validSubTags,
   validInstallerQualifications,
+  qualificationsAllowedFor,
   validFgasNumber,
   type CategoryPriceStats,
   DEFAULT_CANCELLATION_NOTICE_HOURS,
@@ -1455,7 +1456,9 @@ export class ProfessionalsService {
         (profile.metrics?.totalResponsesMeasured ?? 0) >= MIN_RESPONSES_FOR_PUBLIC_TIME ? (profile.metrics?.avgResponseTimeMinutes ?? null) : null,
       yearsOfExperience: profile.yearsOfExperience,
       certifications: profile.certifications,
-      installerQualifications: profile.installerQualifications,
+      // Lettere del DM 37/2008 mai sul profilo di chi lavora in modo occasionale, anche se salvate prima
+      // di cambiare tipo di attività (docs/changelog/2026-12-16-imparato-dai-siti-simili.md).
+      installerQualifications: qualificationsAllowedFor(profile.installerQualifications, profile.fiscalProfile?.entityType === "PRIVATE_INDIVIDUAL"),
       fgasRegistrationNumber: profile.fgasRegistrationNumber,
       hasLiabilityInsurance: profile.hasLiabilityInsurance,
       acceptingRequests: !profile.pausedAt && !professionalRestrictions(profile, new Date()).blocked,
@@ -1601,9 +1604,17 @@ export class ProfessionalsService {
     // Abilitazioni DM 37/2008 (docs/changelog/2026-11-23-termoidraulico.md):
     // non inviate = quelle già salvate; sempre solo quelle dei mestieri scelti,
     // così togliendo Idraulico sparisce anche "Impianti dell'acqua".
+    // Chi lavora in modo occasionale non può avere le lettere del DM 37/2008, che sono delle
+    // imprese (docs/changelog/2026-12-16-imparato-dai-siti-simili.md): non si salvano.
+    const declared = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { signupEntityType: true, professionalProfile: { select: { fiscalProfile: { select: { entityType: true } } } } },
+    });
+    const declaredEntityType = declared?.professionalProfile?.fiscalProfile?.entityType ?? declared?.signupEntityType ?? null;
     const installerQualifications = validInstallerQualifications(
       input.installerQualifications ?? existingProfile?.installerQualifications ?? [],
       categorySlugs as ProfessionalCategorySlug[],
+      declaredEntityType === "PRIVATE_INDIVIDUAL",
     );
     // Registro F-gas: non inviato = quello salvato; sparisce senza Climatizzazione o Elettrodomestici.
     const fgasRegistrationNumber = validFgasNumber(
@@ -1622,17 +1633,10 @@ export class ProfessionalsService {
     if (contactProblem) throw new BadRequestException(contactProblem);
     // Un privato senza partita IVA non può avere il nome di una società
     // (collaudo A-11, M-03): ai clienti comparirebbe "Privato" accanto a "S.R.L.".
-    if (looksLikeCompanyName(input.businessName)) {
-      const declared = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { signupEntityType: true, professionalProfile: { select: { fiscalProfile: { select: { entityType: true } } } } },
-      });
-      const entityType = declared?.professionalProfile?.fiscalProfile?.entityType ?? declared?.signupEntityType ?? null;
-      if (entityType === "PRIVATE_INDIVIDUAL") {
-        throw new BadRequestException(
-          "Da privato senza partita IVA il nome non può essere quello di una società (S.R.L. o simili). Toglila, oppure cambia il tipo di attività in Dati fiscali.",
-        );
-      }
+    if (looksLikeCompanyName(input.businessName) && declaredEntityType === "PRIVATE_INDIVIDUAL") {
+      throw new BadRequestException(
+        "Da privato senza partita IVA il nome non può essere quello di una società (S.R.L. o simili). Toglila, oppure cambia il tipo di attività in Dati fiscali.",
+      );
     }
     // Alla creazione senza un'immagine scelta, il profilo pubblico parte
     // dalla foto dell'account (quella di Google, se registrato con Google).
