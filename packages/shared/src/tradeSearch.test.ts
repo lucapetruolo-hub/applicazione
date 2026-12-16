@@ -22,6 +22,13 @@ test("trova il mestiere dagli altri nomi, anche regionali, e dice perché", () =
   assert.equal(slugs("serramentista")[0], "infissi");
 });
 
+test("il nome intero passa davanti ai nomi che soltanto cominciano così", () => {
+  // "manutentore" è il Tuttofare; "manutentore del verde" e "manutentore caldaie" vengono dopo.
+  assert.equal(slugs("manutentore")[0], "tuttofare");
+  assert.equal(slugs("manutentore del verde")[0], "giardiniere");
+  assert.equal(slugs("pittore")[0], "imbianchino");
+});
+
 test("un nome di due mestieri li porta tutti e due, nell'ordine del dizionario", () => {
   assert.deepEqual(slugs("termoidraulico").slice(0, 2), ["idraulico", "climatizzazione"]);
 });

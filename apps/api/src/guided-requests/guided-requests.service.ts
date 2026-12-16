@@ -3,7 +3,7 @@ import { GeocodingService } from "../geocoding/geocoding.service";
 import { CronExpression } from "@nestjs/schedule";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient, type ProfessionalProfile } from "@professionisti/database";
-import { requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf } from "@professionisti/shared";
+import { requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeCategory, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summary";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
@@ -427,6 +427,11 @@ export class GuidedRequestsService {
     // Luca): una richiesta generale salvata con una categoria di comodo, che
     // arriva a chi dichiara quel mestiere. "Oggi" non si promette: vale per i
     // prossimi giorni (il modulo lo dice prima dell'invio).
+    // Antenne e antifurto ora sono il mestiere Antennista
+    // (docs/changelog/2026-12-16-mestiere-antennista.md): una richiesta da un
+    // vecchio link diventa una richiesta normale a quel mestiere.
+    const movedCategory = waitingTradeCategory(rawInput.waitingTradeKey);
+    if (movedCategory) rawInput = { ...rawInput, categorySlug: movedCategory, waitingTradeKey: undefined, waitingTrade: undefined };
     const wantsWaiting = Boolean(rawInput.waitingTradeKey || rawInput.waitingTrade);
     const waitingTrade = wantsWaiting ? waitingTradeName({ key: rawInput.waitingTradeKey, name: rawInput.waitingTrade }) : null;
     if (wantsWaiting && !waitingTrade) {
@@ -1765,6 +1770,8 @@ export class GuidedRequestsService {
         userId: true,
         isDemo: true,
         categoryId: true,
+        category: { select: { slug: true } },
+        extraCategories: { select: { slug: true } },
         latitude: true,
         longitude: true,
         engagementRadiusKm: true,
@@ -1793,8 +1800,14 @@ export class GuidedRequestsService {
     for (const request of requests) {
       const trade = { key: request.waitingTradeKey, name: request.waitingTrade };
       const keywords = waitingTradeKeywords(trade);
-      if (keywords.length === 0) continue;
-      if (!textsMatchWaitingTrade(keywords, [...profile.services.map((service) => service.name), profile.certifications, profile.bio])) continue;
+      // Un lavoro diventato mestiere del sito (antennista e antifurto → Antennista,
+      // docs/changelog/2026-12-16-mestiere-antennista.md): arriva a chi sceglie il mestiere.
+      const tradeCategory = waitingTradeCategory(request.waitingTradeKey);
+      const byCategory = tradeCategory !== null && [profile.category.slug, ...profile.extraCategories.map((category) => category.slug)].includes(tradeCategory);
+      if (!byCategory) {
+        if (keywords.length === 0) continue;
+        if (!textsMatchWaitingTrade(keywords, [...profile.services.map((service) => service.name), profile.certifications, profile.bio])) continue;
+      }
       if (request.serviceMode === "ONLINE" && !profile.remoteAvailable) continue;
       const requestComune = findComuneByName(request.city);
       if (!requestComune) continue;
@@ -1806,9 +1819,8 @@ export class GuidedRequestsService {
       let categoryId: string | undefined;
       if (isFirstRecipient) {
         const tradeService = profile.services.find((service) => service.categorySlug && textsMatchWaitingTrade(keywords, [service.name]));
-        const serviceCategory = tradeService?.categorySlug
-          ? await this.prisma.category.findUnique({ where: { slug: tradeService.categorySlug }, select: { id: true } })
-          : null;
+        const slug = byCategory ? tradeCategory : tradeService?.categorySlug;
+        const serviceCategory = slug ? await this.prisma.category.findUnique({ where: { slug }, select: { id: true } }) : null;
         categoryId = serviceCategory?.id ?? profile.categoryId;
       }
       await this.prisma.lead.create({
@@ -1890,9 +1902,11 @@ export class GuidedRequestsService {
     if (isFirstRecipient && request.waitingTrade) {
       const keywords = waitingTradeKeywords({ key: request.waitingTradeKey, name: request.waitingTrade });
       const tradeService = profile.services.find((service) => service.categorySlug && textsMatchWaitingTrade(keywords, [service.name]));
-      const serviceCategory = tradeService?.categorySlug
-        ? await this.prisma.category.findUnique({ where: { slug: tradeService.categorySlug }, select: { id: true } })
-        : null;
+      // Lavoro diventato mestiere del sito: la richiesta prende quel mestiere, se il professionista l'ha scelto.
+      const tradeCategory = waitingTradeCategory(request.waitingTradeKey);
+      const chosen = [profile.category.slug, ...profile.extraCategories.map((category) => category.slug)];
+      const slug = tradeCategory && chosen.includes(tradeCategory) ? tradeCategory : tradeService?.categorySlug;
+      const serviceCategory = slug ? await this.prisma.category.findUnique({ where: { slug }, select: { id: true } }) : null;
       categoryId = serviceCategory?.id ?? profile.categoryId;
     }
     try {

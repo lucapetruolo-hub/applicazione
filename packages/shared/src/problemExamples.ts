@@ -127,6 +127,7 @@ export const SUGGESTED_PROBLEM_EXAMPLES: Record<ProfessionalCategorySlug, readon
   tuttofare: ["Montare una mensola"],
   elettrodomestici: ["La lavatrice non scarica", "Il frigorifero non raffredda", "La lavastoviglie non lava bene"],
   infissi: ["Cambiare le finestre con infissi in PVC", "Montare una porta blindata nuova", "Sostituire le tapparelle vecchie"],
+  antennista: ["La TV non prende i canali", "Installare una parabola", "Installare l'antifurto in casa"],
   "tende-da-sole": ["Montare una tenda da sole", "Tenda da sole bloccata", "Telo della tenda da sole strappato"],
   dogsitter: ["Passeggiate per il cane", "Qualcuno che porti fuori il cane", "Tenere il cane nel weekend"],
   babysitter: ["Babysitter per la sera"],

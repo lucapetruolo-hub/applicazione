@@ -128,6 +128,18 @@ const RULES: readonly Rule[] = [
   { words: ["tende da sole", "tenda da sole", "pergotend", "tende a bracci", "tenda a bracci", "tende da balcone", "tenda da balcone", "tende da esterno", "tenda da esterno", "tenda a caduta", "tende a caduta", "cappottina", "telo della tenda", "telo tenda", "tendalin"], weights: { "tende-da-sole": 12 } },
   { words: ["zanzarier"], weights: { "tende-da-sole": 8 } },
 
+  // Antennista con antifurto e videosorveglianza (scelta di Luca del 15/12/2026,
+  // docs/changelog/2026-12-16-mestiere-antennista.md; prima "fuori servizio").
+  // Pesi alti: "presa tv" non è una presa dell'elettricista. "Telecamera" più
+  // bassa, perché c'è anche nel videocitofono.
+  { words: ["antenn", "parabol", "canali tv", "canali della tv", "non prende i canali", "non prende tutti i canali", "non prende piu i canali", "digitale terrestre", "decoder", "segnale tv", "segnale della tv", "presa tv", "presa della tv", "presa d antenna", "centralino tv", "satellitar"], weights: { antennista: 12 } },
+  { words: ["antifurto", "allarme", "allarmi", "sirena", "sensori di movimento", "sensore di movimento", "videosorveglianz", "impianto di sicurezza", "dvr", "nvr"], weights: { antennista: 10 } },
+  { words: ["telecamer"], weights: { antennista: 6 } },
+  // Il videocitofono con la telecamera resta dell'elettricista; il rilevatore
+  // di fumo o di gas non è un antifurto (lì decide l'IA).
+  { words: ["videocitofon"], weights: { elettricista: 4 } },
+  { words: ["allarme fumo", "allarme del fumo", "allarme antincendio", "rilevatore di fumo", "rilevatori di fumo", "rilevatore fumo", "rilevatore di gas", "rilevatore gas", "allarme gas", "allarme del gas"], weights: { elettricista: 12 } },
+
   // Babysitter
   { words: ["baby sitter", "babysitter", "babysitting", "tata", "neonat", "asilo", "uscita da scuola", "uscita dalla scuola", "prendere a scuola", "prenderli a scuola", "compiti", "ragazza alla pari", "tagesmutter"], weights: { babysitter: 5 } },
   { words: ["bambin", "bimb", "nonni"], weights: { babysitter: 3 } },
@@ -153,6 +165,7 @@ export const TRADE_NAMES: readonly { words: readonly string[]; categories: reado
   { words: ["ebanist", "mobilier"], categories: ["falegname"] },
   { words: ["serramentist", "infissist", "posatore di infissi", "posatore infissi", "posatori di infissi", "installatore di infissi", "installatore infissi", "installatore di serramenti", "installatore di porte blindate"], categories: ["infissi"] },
   { words: ["tapparellist"], categories: ["tuttofare", "infissi"] },
+  { words: ["antennist", "installatore di antenne", "installatore antenne", "installatore di parabole", "installatore antifurto", "installatore di antifurto", "installatore di allarmi", "installatore allarmi", "tecnico antifurto", "tecnico dell antifurto", "installatore di videosorveglianza", "installatore di telecamere"], categories: ["antennista"] },
   { words: ["giardinagg", "manutenzione del verde", "manutentore del verde", "vivaist", "potator"], categories: ["giardiniere"] },
   { words: ["traslocator", "sgomberator"], categories: ["traslochi"] },
   { words: ["handyman", "factotum", "manutentore", "uomo di fatica", "montator"], categories: ["tuttofare"] },
@@ -177,12 +190,10 @@ const APPLIANCE_FAULT_POINTS = 10;
 const APPLIANCE_SAFETY_POINTS = 5;
 
 const OUT_RULES: readonly OutRule[] = [
-  { words: ["antenn", "parabol", "canali tv", "non prende i canali", "non prende tutti i canali", "segnale dall antenna", "decoder"], kind: "antennista" },
   { words: ["blatte", "scarafagg", "topi", "ratti", "disinfest", "derattizz", "tarme", "termiti", "vespe", "calabroni", "cimici"], kind: "disinfestazione" },
   { words: ["pozzo nero", "spurg", "fossa biologica", "fossa settica", "autospurgo"], kind: "spurghi" },
   { words: ["spazzacamin", "camino fa fumo", "camino che fa fumo", "fuliggine"], kind: "spazzacamino" },
   { words: ["vetraio", "vetro rotto", "vetro si e rotto", "si rompe un vetro", "vetro rotto", "riparare un vetro", "cambiare il vetro"], kind: "vetraio" },
-  { words: ["antifurto", "allarme", "allarmi", "videosorveglianz", "telecamere"], kind: "antifurto" },
   { words: ["ascensore bloccato", "ascensore fermo", "ascensore rotto", "ascensore non", "ascensore guasto", "montascale"], kind: "ascensori" },
   { words: ["badant", "persona anziana", "assistenza anzian", "di 80 anni", "di 90 anni", "autosufficient"], kind: "badante" },
 ];

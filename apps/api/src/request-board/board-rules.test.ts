@@ -38,7 +38,10 @@ describe("bacheca: luogo", () => {
 describe("bacheca: mestiere", () => {
   it("categoria per le richieste normali, chiave per quelle in attesa", () => {
     expect(boardTradeOf({ categorySlug: "idraulico", waitingTrade: null, waitingTradeKey: null })).toBe("idraulico");
+    expect(boardTradeOf({ categorySlug: "tuttofare", waitingTrade: "Spurghi", waitingTradeKey: "spurghi" })).toBe("spurghi");
+    // Antifurto ora è nel mestiere Antennista (docs/changelog/2026-12-16-mestiere-antennista.md).
     expect(boardTradeOf({ categorySlug: "tuttofare", waitingTrade: "Antennista", waitingTradeKey: "antennista" })).toBe("antennista");
+    expect(boardTradeOf({ categorySlug: "tuttofare", waitingTrade: "Antifurto", waitingTradeKey: "antifurto" })).toBe("antennista");
     // Mestiere scritto dall'IA senza pagina: non entra (e non finisce tra i tuttofare).
     expect(boardTradeOf({ categorySlug: "tuttofare", waitingTrade: "Restauratore", waitingTradeKey: null })).toBeNull();
   });
@@ -116,5 +119,11 @@ describe("bacheca: chi può rispondere", () => {
     expect(boardReplyProblem({ request: antenna, profile })).toBe("other-trade");
     const antennista = { ...profile, categorySlugs: ["elettricista"], services: [{ name: "Installazione antenna TV", categorySlug: "elettricista" }] };
     expect(boardReplyProblem({ request: antenna, profile: antennista })).toBeNull();
+  });
+
+  it("richiesta in attesa di antenne o antifurto: basta aver scelto il mestiere Antennista (docs/changelog/2026-12-16-mestiere-antennista.md)", () => {
+    const allarme = { ...request, boardTrade: "antennista", waitingTrade: "Antifurto", waitingTradeKey: "antifurto" };
+    expect(boardReplyProblem({ request: allarme, profile })).toBe("other-trade");
+    expect(boardReplyProblem({ request: allarme, profile: { ...profile, categorySlugs: ["antennista"], services: [] } })).toBeNull();
   });
 });

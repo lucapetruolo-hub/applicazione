@@ -25,7 +25,9 @@ Badanti, tolte su decisione dell'utente, docs/CHANGELOG.md §217),
 prima erano lavori "fuori servizio" del dizionario), poi **Infissi e serramenti**
 (scelta di Luca del 15/12/2026, docs/changelog/2026-12-15-mestiere-infissi.md:
 finestre, porte blindate e interne, tapparelle e persiane, prima sotto il
-Falegname). Ogni
+Falegname), poi **Antennista** (scelta di Luca del 15/12/2026,
+docs/changelog/2026-12-16-mestiere-antennista.md: antenne e parabole,
+antifurto e videosorveglianza, prima lavori "fuori servizio"). Ogni
 professionista sceglie da 1 a 3 categorie (`MAX_PROFESSIONAL_CATEGORIES`). Fonte di verità unica in
 `packages/shared/src/categories.ts` (`PROFESSIONAL_CATEGORIES`): icone SVG
 e colori accento in `apps/web/src/components/icons/CategoryIcons.tsx`

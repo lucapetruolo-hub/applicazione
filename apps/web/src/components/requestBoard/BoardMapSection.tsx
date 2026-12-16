@@ -8,7 +8,7 @@ import {
   OUT_OF_SERVICE_LABELS,
   PROFESSIONAL_CATEGORIES,
   REQUEST_TIMING_LABEL,
-  WAITING_TRADE_KEYS,
+  OPEN_WAITING_TRADE_KEYS,
   boardPlacePoint,
   type BoardMapBounds,
   type BoardMapResult,
@@ -30,7 +30,7 @@ const ITALY: BoardMapView = { center: [42.3, 12.6], zoom: 5 };
 
 const TRADES = [
   ...PROFESSIONAL_CATEGORIES.map((category) => ({ slug: category.slug, label: category.label })),
-  ...WAITING_TRADE_KEYS.map((key) => ({ slug: key, label: OUT_OF_SERVICE_LABELS[key] })),
+  ...OPEN_WAITING_TRADE_KEYS.map((key) => ({ slug: key, label: OUT_OF_SERVICE_LABELS[key] })),
 ].sort((a, b) => a.label.localeCompare(b.label, "it"));
 
 type Filters = { trade: string; timing: string };

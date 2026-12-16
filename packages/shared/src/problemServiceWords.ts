@@ -105,6 +105,15 @@ export const SERVICE_WORDS: readonly { category: ProfessionalCategorySlug; servi
   { category: "infissi", service: "Sostituzione finestre e infissi", words: ["sostituire gli infissi", "sostituire le finestre", "sostituzione infissi", "sostituzione finestre", "nuovi infissi", "nuove finestre", "cambiare le finestre", "cambiare gli infissi", "serrament"] },
   { category: "infissi", service: "Riparazione infissi in PVC e alluminio", words: ["pvc", "alluminio"] },
   { category: "infissi", service: "Regolazione finestre e porte finestre", words: ["finestra", "finestre", "portafinestra", "porta finestra", "infissi", "infisso"] },
+  // Antennista (docs/changelog/2026-12-16-mestiere-antennista.md): prima le voci più precise.
+  { category: "antennista", service: "Installazione parabola satellitare", words: ["parabol", "satellitar", "sky"] },
+  { category: "antennista", service: "Impianto TV centralizzato condominiale", words: ["centralizzat", "condomin", "centralino tv"] },
+  { category: "antennista", service: "Installazione presa TV", words: ["presa tv", "presa della tv", "presa d antenna", "presa dell antenna", "nuova presa"] },
+  { category: "antennista", service: "Puntamento e riparazione antenna", words: ["non prende", "canali", "segnale", "puntare", "puntamento", "orientare", "si e spostata", "spostata dal vento", "piegata", "decoder", "digitale terrestre"] },
+  { category: "antennista", service: "Installazione antenna TV", words: ["antenn"] },
+  { category: "antennista", service: "Installazione telecamere di videosorveglianza", words: ["telecamer", "videosorveglianz", "dvr", "nvr"] },
+  { category: "antennista", service: "Manutenzione impianto antifurto", words: ["suona da solo", "suona da sola", "suona sempre", "non si spegne", "non si inserisce", "non si disinserisce", "batteria", "guast", "manutenz", "falsi allarmi", "falso allarme"] },
+  { category: "antennista", service: "Installazione impianto antifurto", words: ["antifurto", "allarm", "sensori", "sirena"] },
   // Falegname
   { category: "falegname", service: "Mobili su misura", words: ["su misura", "cabina armadio"] },
   { category: "falegname", service: "Posa e riparazione parquet", words: ["parquet"] },

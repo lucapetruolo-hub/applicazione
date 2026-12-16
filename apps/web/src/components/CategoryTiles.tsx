@@ -250,7 +250,7 @@ function TradeSearchField({
           onFocus={onFirstTouch}
           onPointerDown={onFirstTouch}
           onKeyDown={onKeyDown}
-          placeholder="Cerca il tuo lavoro: stagnino, porte blindate…"
+          placeholder="Cerca il tuo lavoro: piastrellista, porte blindate…"
           aria-label="Cerca il tuo lavoro"
           aria-describedby={controls}
           enterKeyHint="search"

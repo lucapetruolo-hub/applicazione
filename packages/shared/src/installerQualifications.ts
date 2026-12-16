@@ -59,6 +59,8 @@ export function tradeCertificationTexts(values: readonly string[]): string[] {
  */
 const LETTERS_BY_CATEGORY: Partial<Record<ProfessionalCategorySlug, readonly InstallerQualification[]>> = {
   elettricista: ["a", "b"],
+  // Impianti elettronici: antenne, antifurto, videosorveglianza (docs/changelog/2026-12-16-mestiere-antennista.md).
+  antennista: ["b"],
   climatizzazione: ["c", "e"],
   idraulico: ["d", "e"],
 };

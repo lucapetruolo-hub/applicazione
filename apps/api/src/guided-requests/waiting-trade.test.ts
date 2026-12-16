@@ -23,13 +23,15 @@ const visible = {
   kind: "PRIVATE",
 };
 
-function buildService(options: { services?: { name: string; categorySlug: string | null }[]; at?: { lat: number; lon: number }; existingLeads?: number } = {}) {
+function buildService(options: { services?: { name: string; categorySlug: string | null }[]; at?: { lat: number; lon: number }; existingLeads?: number; categorySlug?: string; waitingTradeKey?: string } = {}) {
   const at = options.at ?? milano;
   const profile = {
     id: "pro-1",
     userId: "pro-user",
     isDemo: false,
     categoryId: "cat-elettricista-principale",
+    category: { slug: options.categorySlug ?? "elettricista" },
+    extraCategories: [] as { slug: string }[],
     latitude: at.lat,
     longitude: at.lon,
     engagementRadiusKm: 30,
@@ -47,7 +49,7 @@ function buildService(options: { services?: { name: string; categorySlug: string
     expiresAt: new Date("2027-01-10"),
     createdAt: new Date("2026-11-01T10:00:00Z"),
     waitingTrade: "Antennista",
-    waitingTradeKey: "antennista",
+    waitingTradeKey: options.waitingTradeKey ?? "antennista",
   };
   const prisma = {
     professionalProfile: {
@@ -55,7 +57,7 @@ function buildService(options: { services?: { name: string; categorySlug: string
       findUnique: vi.fn().mockResolvedValueOnce(visible).mockResolvedValueOnce(profile),
     },
     guidedRequest: { findMany: vi.fn().mockResolvedValue([request]), update: vi.fn().mockResolvedValue(request) },
-    category: { findUnique: vi.fn().mockResolvedValue({ id: "cat-elettricista" }) },
+    category: { findUnique: vi.fn(({ where }: { where: { slug: string } }) => Promise.resolve({ id: `cat-${where.slug}` })) },
     lead: {
       count: vi.fn().mockResolvedValue(options.existingLeads ?? 0),
       create: vi.fn().mockResolvedValue({ id: "lead-1" }),
@@ -87,6 +89,16 @@ describe("matchProfileToWaitingTrades", () => {
     await service.matchProfileToWaitingTrades("pro-1");
     expect(prisma.lead.create).not.toHaveBeenCalled();
     expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it("arriva a chi sceglie il mestiere Antennista anche senza le parole nelle prestazioni (docs/changelog/2026-12-16-mestiere-antennista.md)", async () => {
+    for (const waitingTradeKey of ["antennista", "antifurto"]) {
+      const { service, prisma } = buildService({ categorySlug: "antennista", services: [], waitingTradeKey });
+      await service.matchProfileToWaitingTrades("pro-1");
+      expect(prisma.lead.create).toHaveBeenCalled();
+      // La richiesta prende il mestiere nuovo.
+      expect(prisma.guidedRequest.update).toHaveBeenCalledWith({ where: { id: "gr-1" }, data: { status: "MATCHED", categoryId: "cat-antennista" } });
+    }
   });
 
   it("non la manda a chi è fuori dal suo raggio", async () => {

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fewProfessionalsForSearches, matchProblem, serviceMatchingProblem } from "./problemMatch";
+import { ACTIVE_OUT_OF_SERVICE } from "./problemLabels";
 import { DEFAULT_PROBLEM_EXAMPLES, DEFAULT_PROBLEM_EXAMPLES_RESPONSE } from "./problemExamples";
 import { describeProblemExample, orderProblemExamples } from "./problemExamplesMatch";
 
@@ -239,11 +240,28 @@ test("fotovoltaico: impianto, accumulo e wallbox all'elettricista, pulizia alle 
 
 test("l'antenna non è un'anta: niente falegname né domanda sulle porte", () => {
   const match = matchProblem("l'antenna non prende i canali");
-  assert.equal(match.outOfService, "antennista");
-  assert.deepEqual(match.categories, []);
+  // Dal 16/12/2026 l'Antennista è un mestiere del sito (docs/changelog/2026-12-16-mestiere-antennista.md).
+  assert.equal(match.outOfService, null);
+  assert.deepEqual(match.categories.map((c) => c.slug), ["antennista"]);
   assert.equal(match.question, null);
   // "ante" da sola resta del falegname.
   assert.ok(matchProblem("le ante dell'armadio non chiudono").categories.some((c) => c.slug === "falegname"));
+});
+
+test("antennista: antenne, parabole, antifurto e telecamere; il videocitofono resta all'elettricista", () => {
+  // docs/changelog/2026-12-16-mestiere-antennista.md
+  for (const text of ["la parabola non prende sky", "installare la presa tv in camera", "l'allarme suona da solo", "antennista"]) {
+    const match = matchProblem(text);
+    assert.equal(match.categories[0]?.slug, "antennista", text);
+    assert.equal(match.outOfService, null, text);
+  }
+  assert.equal(matchProblem("videocitofono con telecamera da sostituire").categories[0]?.slug, "elettricista");
+  // Rilevatore di fumo: non un antifurto sicuro, decide l'IA.
+  assert.equal(matchProblem("l'allarme fumo in cucina suona").confident, false);
+  // L'IA non può più dire "fuori servizio" per antenne e antifurto.
+  assert.equal(ACTIVE_OUT_OF_SERVICE.includes("antennista"), false);
+  assert.equal(ACTIVE_OUT_OF_SERVICE.includes("antifurto"), false);
+  assert.ok(ACTIVE_OUT_OF_SERVICE.includes("spurghi"));
 });
 
 test("lavoro cercato tanto ma offerto da pochi", () => {

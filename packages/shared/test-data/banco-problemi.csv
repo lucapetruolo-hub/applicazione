@@ -60,7 +60,7 @@ G058;Basculante elettrico Gibidi ha smesso di funzionare;elettricista;fabbro;no;
 G059;Perché non salta il differenziale con la scossa;elettricista;;elettrico;;;chiuso
 G060;fotocellula malfunzionante con calore;elettricista;;no;;;lavoro
 G061;Pompa Calpeda non funzionante in pozzo artesiano e prima forte rumore dal quadro elettrico;elettricista;idraulico;no;;;lavoro
-G062;Antifurto in allarme;elettricista;;no;antifurto;;lavoro
+G062;Antifurto in allarme;antennista;elettricista;no;;;lavoro
 G063;Malfunzionamento irrigatore automatico.;giardiniere;;no;;;lavoro
 G064;Ventilatore da soffitto su Cartongesso;elettricista;;no;;;lavoro
 G065;Scatto differenziale;elettricista;;no;;;chiuso
@@ -301,10 +301,10 @@ G299;Odore Scatola Presa Di Corrente;elettricista;;elettrico;;;lavoro
 G300;La presa di corrente puzza di plastica bruciata, anche se ...;elettricista;;elettrico;;;lavoro
 G301;Come sbloccare il motore della tenda da sole?;tende-da-sole;;no;;;chiuso
 G302;Cosa posso fare se il telecomando della mia tenda da sole non funziona?;tende-da-sole;;no;;;lavoro
-G303;Cosa fare se l'antenna non prende tutti i canali?;;;no;antennista;;lavoro
-G304;Cosa fare quando la TV non prende i canali?;;;no;antennista;;lavoro
-G305;Come mai il mio televisore non riceve il segnale dall'antenna?;;;no;antennista;;chiuso
-G306;Come capire se il problema è l'antenna o la TV?;;;no;antennista;;lavoro
+G303;Cosa fare se l'antenna non prende tutti i canali?;antennista;;no;;;lavoro
+G304;Cosa fare quando la TV non prende i canali?;antennista;;no;;;lavoro
+G305;Come mai il mio televisore non riceve il segnale dall'antenna?;antennista;;no;;;chiuso
+G306;Come capire se il problema è l'antenna o la TV?;antennista;;no;;;lavoro
 G307;Come spurgare un pozzo nero?;;;no;spurghi;;lavoro
 G308;Quanto costa uno spurgo di un pozzo nero?;;;no;spurghi;;chiuso
 G309;Ogni quanto tempo devo svuotare il mio pozzo nero?;;;no;spurghi;;lavoro
@@ -427,7 +427,7 @@ G425;Perdite scarico vasca freestanding;idraulico;;no;;;lavoro
 G426;macchie sul pavimento;pulizie;;no;;;chiuso
 G427;Macchia nera calore;imbianchino;;no;;;lavoro
 G428;Poltrone e sofa: lavare rivestimento divano poltrone e sofa;pulizie;;no;;;lavoro
-G429;Allarme;elettricista;;no;antifurto;;lavoro
+G429;Allarme;antennista;elettricista;no;;;lavoro
 G430;COLORE PARETI OPEN SPACE;imbianchino;;no;;;lavoro
 G431;Corrente che scatta quotidianamente ad un orario;elettricista;;no;;;chiuso
 G432;nascondere cavi mobile sospeso;tuttofare;elettricista;no;;;lavoro

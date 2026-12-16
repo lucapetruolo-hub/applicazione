@@ -38,6 +38,9 @@
  * - infissi: Ksenia Chernaya, pexels.com/photo/5691521 (scelta di Luca del
  *   15/12/2026 tra tre, controllata con TinEye: solo riusi su altri siti,
  *   docs/changelog/2026-12-15-mestiere-infissi.md)
+ * - antennista: antenna e parabola su un tetto di Bergamo, pexels.com/photo/36980321
+ *   (scelta di Luca del 16/12/2026 al secondo giro di proposte,
+ *   docs/changelog/2026-12-16-mestiere-antennista.md)
  *
  * - per-professionisti (pagina): pexels.com/photo/4792521, galleria 6195125, 6231851, 7464702, 5463575
  *
@@ -62,6 +65,7 @@ export const CATEGORY_PHOTOS: Partial<Record<string, string>> = {
   elettrodomestici: "/category-photos/elettrodomestici.webp",
   "tende-da-sole": "/category-photos/tende-da-sole.webp",
   infissi: "/category-photos/infissi.webp",
+  antennista: "/category-photos/antennista.webp",
 };
 
 /**
