@@ -66,3 +66,10 @@ cominciano così (`wholeName`). Nessuna parola ritoccata a mano.
 **Verifica**: prova "il nome intero passa davanti..." in
 `packages/shared/src/tradeSearch.test.ts`, che fallisce senza la regola.
 Banco delle 80 parole: giusto tra i primi due in 77 su 79 (prima 76).
+
+## 16/12/2026: esempio nel campo
+
+Richiesta di Luca: togliere "stagnino" dall'esempio del campo. Ora è
+"Cerca il tuo lavoro: piastrellista, porte blindate…": un nome di mestiere
+conosciuto in tutta Italia che porta al Muratore, più un lavoro che porta a
+Infissi e serramenti.
