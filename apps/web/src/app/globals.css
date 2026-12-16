@@ -13132,7 +13132,7 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   align-items: center;
   justify-content: center;
   /* Più piccolo sulle miniature da 72 px, per lasciare posto alla durata. */
-  width: min(32px, 38%);
+  width: min(32px, 34%);
   aspect-ratio: 1;
   padding-left: 2px;
   border-radius: 50%;
@@ -13145,15 +13145,16 @@ textarea[id^="contatti-"][aria-invalid="true"] {
    (docs/changelog/2026-12-16-durata-video-miniature.md). */
 .media-duration {
   position: absolute;
-  right: 4px;
-  bottom: 4px;
-  padding: 1px 5px;
-  border-radius: 6px;
+  right: 3px;
+  bottom: 3px;
+  padding: 0 4px;
+  border-radius: 5px;
   background: rgba(0, 0, 0, 0.6);
   color: #fff;
-  font-size: 11px;
+  /* Piccola: sulle miniature da 64 px della chat non deve toccare il triangolo. */
+  font-size: 10px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 14px;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
