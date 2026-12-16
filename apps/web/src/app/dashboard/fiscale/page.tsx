@@ -579,7 +579,7 @@ function DashboardFiscaleContent() {
 
   if (profileLoadFailed) {
     return (
-      <FiscoArea tab="fiscale" heading="Dati fiscali" maxWidth={640}>
+      <FiscoArea tab="fiscale" heading="Dati fiscali">
         <LoadErrorNotice
           title="Non riusciamo a caricare i tuoi dati"
           onRetry={() => {
@@ -594,7 +594,7 @@ function DashboardFiscaleContent() {
   if (isLoading || profile === undefined) {
     // Stessa larghezza della pagina caricata: niente salto di lato (CLS, docs/CHANGELOG.md §334).
     return (
-      <FiscoArea tab="fiscale" heading="Dati fiscali" maxWidth={640}>
+      <FiscoArea tab="fiscale" heading="Dati fiscali">
         <YStack gap="3" aria-busy>
           <YStack height={72} borderRadius="3" backgroundColor={brand.gesso} />
           <YStack height={200} borderRadius="3" backgroundColor={brand.gesso} />
@@ -727,7 +727,6 @@ function DashboardFiscaleContent() {
           <Badge variant="nuovo">In verifica</Badge>
         ) : undefined
       }
-      maxWidth={640}
     >
       {whyOpen ? <FiscalWhyModal onClose={() => setWhyOpen(false)} /> : null}
       <YStack gap="5">

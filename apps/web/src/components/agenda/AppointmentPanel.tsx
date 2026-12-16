@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Check, Info, Navigation, Phone, Repeat, Truck, Video, X } from "lucide-react";
 import {
   RECURRING_FREQUENCY_LABELS,
+  capitalizeFirst,
   formatAppointmentDate,
   formatAppointmentTime,
   formatAppointmentTimeRange,
@@ -265,8 +266,8 @@ export function AppointmentPanel({
           </p>
         ) : null}
         {jobDays ? null : (
-          <p style={{ fontSize: 14.5, marginTop: 4, textTransform: "capitalize" }}>
-            {formatAppointmentDate(booking.scheduledAt, { weekday: "long", day: "numeric", month: "long" })} · {formatAppointmentTimeRange(booking.scheduledAt, booking.scheduledEndAt)}
+          <p style={{ fontSize: 14.5, marginTop: 4 }}>
+            {capitalizeFirst(formatAppointmentDate(booking.scheduledAt, { weekday: "long", day: "numeric", month: "long" }))} · {formatAppointmentTimeRange(booking.scheduledAt, booking.scheduledEndAt)}
           </p>
         )}
         {!online && address ? (

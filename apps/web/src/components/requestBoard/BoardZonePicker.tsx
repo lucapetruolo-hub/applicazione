@@ -2,10 +2,12 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/AuthContext";
 import { PROVINCE_NAMES, provinceSlug } from "@professionisti/shared";
 import styles from "./BoardPage.module.css";
 
 const STORAGE_KEY = "lavori-cercati-provincia";
+const ALL_ITALY = "tutta-italia";
 
 const PROVINCES = Object.keys(PROVINCE_NAMES)
   .map((code) => ({ slug: provinceSlug(code), name: PROVINCE_NAMES[code] ?? code }))
@@ -19,6 +21,10 @@ const PROVINCES = Object.keys(PROVINCE_NAMES)
  */
 export function BoardZonePicker({ current }: { current: string | null }) {
   const router = useRouter();
+  const { user } = useAuth();
+  // Un professionista senza una scelta salvata parte dalla provincia del suo
+  // indirizzo, non da "Tutta Italia" (docs/changelog/2026-12-16-migliorie-giro-pagine.md).
+  const ownProvince = user?.isProfessional && user.province && PROVINCE_NAMES[user.province] ? provinceSlug(user.province) : null;
 
   useEffect(() => {
     if (current) return;
@@ -28,13 +34,15 @@ export function BoardZonePicker({ current }: { current: string | null }) {
     } catch {
       return;
     }
-    if (saved && PROVINCES.some((p) => p.slug === saved)) router.replace(`/lavora-con-noi?provincia=${saved}`, { scroll: false });
-  }, [current, router]);
+    // "Tutta Italia" scelta a mano resta: la ricorda il browser.
+    if (saved === ALL_ITALY) return;
+    const target = saved && PROVINCES.some((p) => p.slug === saved) ? saved : ownProvince;
+    if (target) router.replace(`/lavora-con-noi?provincia=${target}`, { scroll: false });
+  }, [current, router, ownProvince]);
 
   function choose(slug: string) {
     try {
-      if (slug) window.localStorage.setItem(STORAGE_KEY, slug);
-      else window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.setItem(STORAGE_KEY, slug || ALL_ITALY);
     } catch {
       // Senza memoria del browser la scelta vale solo per questa visita.
     }

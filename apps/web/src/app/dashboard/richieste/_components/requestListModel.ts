@@ -1,4 +1,4 @@
-import { csvCell, bookingToClose, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays, formatEur, formatEurRange, quotePriceTotals, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
+import { csvCell, requestRowTitle, bookingToClose, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays, formatEur, formatEurRange, quotePriceTotals, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
 import { REQUEST_STAGE_STYLE, closedStageLabel, professionalStageLabel, leadTabBucket, type RequestStage } from "@/lib/requestStage";
 import { leadDeadlines } from "@/lib/leadDeadline";
 import { professionalPaymentLabel } from "@/components/JobPaymentStatus";
@@ -35,6 +35,8 @@ export type ListRow = {
   stage: RequestStage;
   group: ListGroupKey;
   clientName: string;
+  /** Titolo della riga da telefono: il lavoro, con il nome del cliente davanti quando si vede (docs/changelog/2026-12-16-migliorie-giro-pagine.md). */
+  title: string;
   work: string;
   category: string;
   city: string;
@@ -141,6 +143,7 @@ export function listRow(lead: ProfessionalLead, stage: RequestStage, booking: Pr
     stage,
     group,
     clientName: gr.clientAccountDeleted ? "Account eliminato" : (gr.clientName ?? "Cliente"),
+    title: requestRowTitle(gr.clientAccountDeleted ? "Account eliminato" : gr.clientName, gr.description),
     work: gr.description,
     category: gr.categoryLabel,
     city: gr.city ?? "",

@@ -8,6 +8,7 @@ import { PROFESSIONAL_CATEGORIES } from "./categories";
 import { FGAS_NUMBER_MAX_LENGTH, INSTALLER_QUALIFICATION_LETTERS } from "./installerQualifications";
 import { isPlausiblePhoneNumber, normalizePhoneNumber } from "./phoneCountries";
 import { quotePaymentOfferSchema } from "./onlinePaymentsSchemas";
+import { displayBusinessName } from "./displayText";
 import { accountMeasures, contentReportReason, contentReportReasonCodes, moderationGroundCodes } from "./moderation";
 import { newPasswordSchema } from "./passwordSchema";
 import { REQUEST_TIMINGS } from "./requestTiming";
@@ -1029,7 +1030,10 @@ export const professionalProfileSchema = z.object({
   // Da 1 a 3, la prima è la principale (docs/CHANGELOG.md §217).
   categorySlugs: professionalCategorySlugsSchema,
   subTags: z.array(z.string()).default([]),
-  businessName: z.string().min(2).max(120),
+  // Scritto tutto in maiuscolo si salva con le iniziali maiuscole ("PETRUOLO
+  // MURATORE" → "Petruolo Muratore"), come lo leggono i clienti
+  // (docs/changelog/2026-12-16-migliorie-giro-pagine.md).
+  businessName: z.string().min(2).max(120).transform(displayBusinessName),
   city: z.string().min(2),
   address: z.string().max(200).optional(),
   /** Sede aperta al pubblico: indirizzo e posizione esatti nel profilo pubblico (docs/changelog/2026-12-01-correzioni-security-review.md). */

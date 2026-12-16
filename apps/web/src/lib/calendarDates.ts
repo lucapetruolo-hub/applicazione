@@ -5,22 +5,22 @@
  * è sempre mezzanotte UTC, mai convertito al fuso del browser.
  */
 
-import { wallClockToday } from "@professionisti/shared";
+import { capitalizeFirst, wallClockToday } from "@professionisti/shared";
 
 const WEEKDAY_LABELS_SHORT = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
 const MONTH_LABELS = [
-  "Gennaio",
-  "Febbraio",
-  "Marzo",
-  "Aprile",
-  "Maggio",
-  "Giugno",
-  "Luglio",
-  "Agosto",
-  "Settembre",
-  "Ottobre",
-  "Novembre",
-  "Dicembre",
+  "gennaio",
+  "febbraio",
+  "marzo",
+  "aprile",
+  "maggio",
+  "giugno",
+  "luglio",
+  "agosto",
+  "settembre",
+  "ottobre",
+  "novembre",
+  "dicembre",
 ];
 
 export function startOfDayUtc(date: Date): Date {
@@ -83,8 +83,18 @@ export function weekdayShortLabel(date: Date): string {
   return WEEKDAY_LABELS_SHORT[date.getUTCDay()] ?? "";
 }
 
+/**
+ * Mese in minuscolo, come si scrive in italiano a metà frase ("16 dicembre").
+ * Prima era con la maiuscola e le pagine lo forzavano con text-transform
+ * ("14 – 20 Dicembre 2026", docs/changelog/2026-12-16-migliorie-giro-pagine.md).
+ */
 export function monthLabel(date: Date): string {
   return MONTH_LABELS[date.getUTCMonth()] ?? "";
+}
+
+/** Mese all'inizio di un titolo: "Dicembre 2026". */
+export function monthTitle(date: Date): string {
+  return capitalizeFirst(monthLabel(date));
 }
 
 /** Griglia mensile completa (settimane da Lunedì a Domenica, padding con i mesi adiacenti). */

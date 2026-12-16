@@ -473,7 +473,7 @@ export default function AccountPage() {
           tutte. */}
       <YStack width="100%" maxWidth={880} gap="5">
         <YStack gap="1">
-          <Text fontFamily="heading" fontWeight="800" fontSize="8" color={brand.grafite}>
+          <Text render="h1" margin={0} fontFamily="heading" fontWeight="800" fontSize="8" color={brand.inchiostro}>
             Impostazioni dell&apos;account
           </Text>
           <Text fontSize={13} color={brand.grafite70}>

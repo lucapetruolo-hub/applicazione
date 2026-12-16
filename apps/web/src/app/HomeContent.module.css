@@ -31,7 +31,10 @@
   .page {
     --section-title-size-wide: 44px;
     --section-title-line-wide: 48px;
-    --section-compact-pad-wide: 88px;
+    /* 88 px sopra e sotto facevano circa 200 px vuoti tra una sezione e
+       l'altra: 64 lascia l'aria scelta l'11/11 senza buchi (sì di Luca del
+       16/12, docs/changelog/2026-12-16-migliorie-giro-pagine.md). */
+    --section-compact-pad-wide: 64px;
     --section-title-tracking: -1px;
   }
 }

@@ -153,11 +153,14 @@ export function RecentReviews({
   }
 
   return (
+    // Senza un titolo suo: in home stava sotto "Cosa dicono i clienti." e i
+    // due titoli di seguito dicevano la stessa cosa
+    // (docs/changelog/2026-12-16-migliorie-giro-pagine.md). Restano le
+    // recensioni da 4 stelle in su, decisione di Luca.
     <Section
-      title="Cosa dicono i clienti soddisfatti"
       lead={
         summary && summary.count >= MIN_REVIEWS_FOR_AVERAGE
-          ? `★ ${summary.average.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} su 5 · ${summary.count} recensioni, solo di lavori fatti tramite il sito`
+          ? `★ ${summary.average.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} su 5 · ${summary.count} recensioni`
           : undefined
       }
       maxWidth={1160}

@@ -75,7 +75,7 @@ export const AGENDA_VISIBLE_DAYS_PHONE = 3;
 // packages/ui non dipende dal resto del monorepo, vedi formatServicePrice).
 const DEFAULT_AGENDA_DAYS = 63;
 const WEEKDAY_SHORT_LABELS = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
-const MONTH_SHORT_LABELS = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
+const MONTH_SHORT_LABELS = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 
 // Duplicata (non importata da @professionisti/shared): packages/ui non
 // dipende dal resto del monorepo, resta un design system consumabile da solo

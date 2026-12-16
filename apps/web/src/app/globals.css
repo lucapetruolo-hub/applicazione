@@ -1717,6 +1717,20 @@ button.notif-row-main:hover {
      compariva in alto e poi veniva spinto giù (CLS 0,14, docs/CHANGELOG.md §321). */
   min-height: 100vh;
 }
+/* Un solo titolo di pagina nell'area account: stessa misura e stesso colore
+   ovunque (prima 20, 22, 30 o 32 px a seconda della pagina,
+   docs/changelog/2026-12-16-migliorie-giro-pagine.md). */
+.acct-main h1:not(.sr-only) {
+  font-size: 30px !important;
+  line-height: 36px !important;
+  color: #0f3b3b !important;
+}
+@media (max-width: 600px) {
+  .acct-main h1:not(.sr-only) {
+    font-size: 26px !important;
+    line-height: 32px !important;
+  }
+}
 .acct-nav {
   display: flex;
   gap: 4px;
@@ -1956,6 +1970,11 @@ html.site-menu-open .profile-cta-bar {
 .fisco-tab:focus-visible {
   outline: 2px solid #1b1a18;
   outline-offset: 2px;
+}
+/* Passo facoltativo (pagamenti online): grigio, il rosso è solo per gli errori
+   (docs/changelog/2026-12-16-migliorie-giro-pagine.md). */
+.acct-nav-dot.is-optional {
+  background: #a39d94;
 }
 .fisco-tab .acct-nav-dot {
   margin-left: 0;
@@ -4904,6 +4923,26 @@ a.admin-kpi:hover {
   top: 0;
   background: #ffffff;
   color: #5e5a54;
+}
+/* Confronto con la zona in Statistiche (docs/changelog/2026-12-16-migliorie-giro-pagine.md). */
+.pstats-zone-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 16px;
+}
+.pstats-zone-table th,
+.pstats-zone-table td {
+  padding: 8px 10px;
+  text-align: right;
+  border-bottom: 1px solid #e7e0d7;
+}
+.pstats-zone-table th:first-child {
+  text-align: left;
+  font-weight: 400;
+}
+.pstats-zone-table thead th {
+  color: #5e5a54;
+  font-weight: 600;
 }
 .pstats-ratios {
   display: grid;
@@ -9481,20 +9520,23 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   font-size: 24px;
   line-height: 30px;
   font-weight: 800;
-  color: #1b1a18;
+  color: #0f3b3b;
   text-wrap: balance;
+}
+/* Prima da computer il titolo restava solo per Google e i lettori di schermo
+   (§271); ora si vede, con il numero dei professionisti
+   (docs/changelog/2026-12-16-migliorie-giro-pagine.md). */
+.results-count {
+  font-family: var(--font-body), sans-serif;
+  font-weight: 600;
+  font-size: 0.75em;
+  color: #5e5a54;
 }
 @media (min-width: 1021px) {
   .results-title {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+    margin: 4px 0 16px;
+    font-size: 28px;
+    line-height: 34px;
   }
 }
 

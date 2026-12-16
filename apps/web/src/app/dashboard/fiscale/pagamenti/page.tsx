@@ -131,7 +131,7 @@ function OnlinePaymentsContent() {
   const loading = isLoading || profile === undefined || verification === undefined;
 
   return (
-    <FiscoArea tab="pagamenti" heading="Pagamenti online" maxWidth={640}>
+    <FiscoArea tab="pagamenti" heading="Pagamenti online">
       {loadFailed ? (
         <LoadErrorNotice
           title="Non riusciamo a caricare i tuoi dati"

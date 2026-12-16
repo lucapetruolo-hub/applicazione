@@ -1,7 +1,7 @@
 "use client";
 
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
-import { monthLabel } from "@/lib/calendarDates";
+import { monthLabel, monthTitle } from "@/lib/calendarDates";
 import { AgendaListItem, WEEKDAY_FULL_LABELS } from "./agendaHelpers";
 
 /**
@@ -44,7 +44,7 @@ export function AgendaEventsList({ items, groupByMonth = false, emptyLabel }: { 
     if (lastGroup && lastGroup.monthKey === monthKey) {
       lastGroup.items.push(item);
     } else {
-      groups.push({ monthKey, label: monthLabel(item.date), items: [item] });
+      groups.push({ monthKey, label: monthTitle(item.date), items: [item] });
     }
   }
 
@@ -52,7 +52,7 @@ export function AgendaEventsList({ items, groupByMonth = false, emptyLabel }: { 
     <YStack gap="5">
       {groups.map((group) => (
         <YStack key={group.monthKey} gap="2">
-          <Text fontFamily="body" fontSize={13} fontWeight="700" color={brand.grafite70} textTransform="capitalize">
+          <Text fontFamily="body" fontSize={13} fontWeight="700" color={brand.grafite70}>
             {group.label}
           </Text>
           <YStack gap="2">

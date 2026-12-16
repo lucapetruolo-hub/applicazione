@@ -1,0 +1,40 @@
+import { displayPersonName } from "./identityVerification";
+
+/**
+ * Piccole regole di scrittura usate in più pagine
+ * (docs/changelog/2026-12-16-migliorie-giro-pagine.md).
+ */
+
+/** Solo la prima lettera maiuscola: "14 – 20 dicembre 2026" resta così, "mercoledì 16 dicembre" → "Mercoledì 16 dicembre". */
+export function capitalizeFirst(text: string): string {
+  return text ? text.charAt(0).toLocaleUpperCase("it-IT") + text.slice(1) : text;
+}
+
+/**
+ * Titolo di una riga dell'elenco delle richieste da telefono: il lavoro, con
+ * il nome del cliente davanti quando si vede (prima diceva solo "Cliente").
+ */
+export function requestRowTitle(clientName: string | null | undefined, work: string | null | undefined): string {
+  const job = (work ?? "").replace(/\s+/g, " ").trim();
+  if (clientName && job) return `${clientName} · ${job}`;
+  return clientName || job || "Cliente";
+}
+
+/** Nome per il saluto ("Ciao Luca"): il primo nome della persona, mai il nome dell'attività. */
+export function greetingFirstName(name: string | null | undefined): string {
+  const first = (name ?? "").trim().split(/\s+/)[0] ?? "";
+  return first ? displayPersonName(first) : "";
+}
+
+/**
+ * Nome dell'attività come si mostra: scritto tutto in maiuscolo diventa con
+ * le iniziali maiuscole ("PETRUOLO MURATORE" → "Petruolo Muratore"); le sigle
+ * societarie restano riconoscibili ("SRL" → "Srl"). Scritto già con maiuscole
+ * e minuscole resta com'è. Il dato salvato non cambia.
+ */
+export function displayBusinessName(name: string): string {
+  const trimmed = name.trim().replace(/\s+/g, " ");
+  const letters = trimmed.replace(/[^\p{L}]/gu, "");
+  if (letters.length < 4 || letters !== letters.toLocaleUpperCase("it-IT")) return trimmed;
+  return displayPersonName(trimmed).replace(/\b(E)\b(?=\s)/g, (word, _w, offset: number) => (offset === 0 ? word : word.toLocaleLowerCase("it-IT")));
+}

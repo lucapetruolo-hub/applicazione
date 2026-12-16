@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Section, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { useNavAttention } from "@/lib/useNavAttention";
+import { OPTIONAL_JOURNEY_MENU_HREF } from "@/lib/journeyMenu";
 import { useScrollMoreRight } from "@/lib/useScrollMoreRight";
 
 /**
@@ -27,6 +28,8 @@ export const FISCO_TABS: { key: FiscoTab; href: string; label: string }[] = [
   { key: "dac7", href: "/dashboard/fiscale/dac7", label: "Dati DAC7" },
 ];
 
+const FISCO_MAX_WIDTH = 760;
+
 export function FiscoTabs({ active }: { active: FiscoTab }) {
   const pathname = usePathname();
   const attention = useNavAttention();
@@ -39,7 +42,7 @@ export function FiscoTabs({ active }: { active: FiscoTab }) {
         return (
           <Link key={tab.key} href={tab.href} className={`fisco-tab${current ? " is-active" : ""}`} aria-current={current ? "page" : undefined}>
             {tab.label}
-            {attention.has(tab.href) ? <span className="acct-nav-dot" role="img" aria-label="Da completare" /> : null}
+            {attention.has(tab.href) ? <span className={tab.href === OPTIONAL_JOURNEY_MENU_HREF ? "acct-nav-dot is-optional" : "acct-nav-dot"} role="img" aria-label={tab.href === OPTIONAL_JOURNEY_MENU_HREF ? "Facoltativo" : "Da completare"} /> : null}
           </Link>
         );
       })}
@@ -55,18 +58,19 @@ export function FiscoArea({
   tab,
   heading,
   headingExtra,
-  maxWidth = 760,
   children,
 }: {
   tab: FiscoTab;
   heading: string;
   /** Un badge accanto al titolo (es. "Verificati"). */
   headingExtra?: ReactNode;
-  maxWidth?: number;
   children: ReactNode;
 }) {
   return (
-    <Section title="Fisco e pagamenti" pageTitle maxWidth={maxWidth}>
+    // Stessa larghezza per tutte le schede: prima Dati fiscali e Pagamenti
+    // erano più strette e la barra delle schede saltava cambiando scheda
+    // (docs/changelog/2026-12-16-migliorie-giro-pagine.md).
+    <Section title="Fisco e pagamenti" pageTitle maxWidth={FISCO_MAX_WIDTH}>
       <YStack gap="5">
         <YStack gap="4">
           <FiscoTabs active={tab} />

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Car, ChevronDown, ChevronLeft, ChevronRight, ListChecks, Sparkles, TriangleAlert } from "lucide-react";
-import { dayRouteMapsUrl, formatAppointmentDate, formatAppointmentTimeRange, type DayRoute, type DayRouteStop } from "@professionisti/shared";
+import { capitalizeFirst, dayRouteMapsUrl, formatAppointmentDate, formatAppointmentTimeRange, type DayRoute, type DayRouteStop } from "@professionisti/shared";
 import { apiClient } from "@/lib/apiClient";
 import { addDaysUtc, isSameDateUtc, toIsoDate } from "@/lib/calendarDates";
 
@@ -152,7 +152,7 @@ export function DayRouteSection({ token, today, onOpenStop }: { token: string; t
     ? "Oggi"
     : isSameDateUtc(date, tomorrow)
       ? "Domani"
-      : formatAppointmentDate(date, { weekday: "long", day: "numeric", month: "long" });
+      : capitalizeFirst(formatAppointmentDate(date, { weekday: "long", day: "numeric", month: "long" }));
   const mapsUrl = route ? dayRouteMapsUrl(route.stops) : null;
   const tightCount = route?.legs.filter((leg) => leg.tight).length ?? 0;
   const staticMap =
@@ -172,7 +172,7 @@ export function DayRouteSection({ token, today, onOpenStop }: { token: string; t
           <button type="button" className="ag-icon-btn" style={{ background: "#f6f1ec" }} onClick={() => setDate(addDaysUtc(date, -1))} aria-label="Giorno precedente">
             <ChevronLeft size={18} aria-hidden />
           </button>
-          <span style={{ fontWeight: 600, minWidth: 120, textAlign: "center", textTransform: "capitalize" }}>{dayName}</span>
+          <span style={{ fontWeight: 600, minWidth: 120, textAlign: "center" }}>{dayName}</span>
           <button type="button" className="ag-icon-btn" style={{ background: "#f6f1ec" }} onClick={() => setDate(addDaysUtc(date, 1))} aria-label="Giorno successivo">
             <ChevronRight size={18} aria-hidden />
           </button>

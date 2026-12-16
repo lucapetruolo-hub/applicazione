@@ -112,6 +112,12 @@ export default function DashboardRecensioniPage() {
             icon="star"
             title="Nessuna recensione ancora"
             description="Le recensioni arrivano dai clienti dopo un lavoro terminato. A fine lavoro ricorda al cliente di lasciarne una."
+            // Un passo da fare invece di una pagina ferma (docs/changelog/2026-12-16-migliorie-giro-pagine.md).
+            action={
+              <Link href="/dashboard/richieste?stage=completata" className="empty-state-link" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
+                Vedi i lavori terminati →
+              </Link>
+            }
           />
         ) : null}
 

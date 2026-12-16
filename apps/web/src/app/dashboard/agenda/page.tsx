@@ -63,6 +63,7 @@ import {
   formatDayRangeLabel,
   isSameDateUtc,
   monthLabel,
+  monthTitle,
   parseIsoDate,
   slotAppliesOnDateStr,
   startOfDayUtc,
@@ -1942,7 +1943,7 @@ function DashboardAgendaContent() {
         ? formatDayRangeLabel(visibleDays[0]!, visibleDays[6]!)
         : bookingView === "year"
           ? String(bookingCurrentDate.getUTCFullYear())
-          : `${monthLabel(bookingCurrentDate)} ${bookingCurrentDate.getUTCFullYear()}`;
+          : `${monthTitle(bookingCurrentDate)} ${bookingCurrentDate.getUTCFullYear()}`;
 
   // Settimana tipo (docs/CHANGELOG.md §323): "Salva la settimana" la porta
   // subito nei prossimi giorni e da lì vale per tutte le settimane.
@@ -2295,7 +2296,7 @@ function DashboardAgendaContent() {
                   <ChevronRight size={18} aria-hidden />
                 </button>
                 <span className="ag-range">
-                  <span className={rangeLabelShort ? "ag-range-long" : undefined} style={{ textTransform: "capitalize" }}>
+                  <span className={rangeLabelShort ? "ag-range-long" : undefined}>
                     {rangeLabel}
                   </span>
                   {rangeLabelShort ? (
