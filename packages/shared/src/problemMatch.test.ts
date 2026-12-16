@@ -264,6 +264,32 @@ test("antennista: antenne, parabole, antifurto e telecamere; il videocitofono re
   assert.ok(ACTIVE_OUT_OF_SERVICE.includes("spurghi"));
 });
 
+test("falegname e parquet; camini e stufe a Climatizzazione; tapparella elettrica all'elettricista", () => {
+  // docs/changelog/2026-12-16-falegname-e-parquet.md
+  for (const text of ["Levigare il parquet", "parquet rovinato in soggiorno", "posare il laminato in camera", "cerco un parquettista"]) {
+    const match = matchProblem(text);
+    assert.equal(match.categories[0]?.slug, "falegname", text);
+    assert.equal(match.confident, true, text);
+  }
+  assert.equal(matchProblem("Levigare il parquet").service, "Levigatura e lamatura parquet");
+  // "Parquet" in una richiesta di pulizie non basta a dire falegname con sicurezza.
+  assert.equal(matchProblem("pulizia di casa, due stanze in parquet").confident, false);
+  for (const text of ["Pulire la canna fumaria del camino", "il camino fa fumo in casa", "la stufa a pellet va in blocco", "cerco uno spazzacamino"]) {
+    const match = matchProblem(text);
+    assert.equal(match.categories[0]?.slug, "climatizzazione", text);
+    assert.equal(match.outOfService, null, text);
+  }
+  assert.equal(matchProblem("la stufa a pellet va in blocco").service, "Manutenzione stufa a pellet");
+  // Acqua dal comignolo resta un lavoro del tetto.
+  assert.equal(matchProblem("acqua dal comignolo").categories[0]?.slug, "muratore");
+  assert.equal(ACTIVE_OUT_OF_SERVICE.includes("spazzacamino"), false);
+  // Tapparella col motore: elettricista, poi infissi (miglioria di Luca del 16/12/2026).
+  const shutter = matchProblem("Riparare tapparella elettrica").categories.map((c) => c.slug);
+  assert.equal(shutter[0], "elettricista");
+  assert.ok(shutter.includes("infissi"));
+  assert.equal(matchProblem("la tapparella manuale è bloccata").categories[0]?.slug, "tuttofare");
+});
+
 test("lavoro cercato tanto ma offerto da pochi", () => {
   assert.equal(fewProfessionalsForSearches(40, 2), true);
   assert.equal(fewProfessionalsForSearches(4, 0), false);

@@ -27,7 +27,11 @@ prima erano lavori "fuori servizio" del dizionario), poi **Infissi e serramenti*
 finestre, porte blindate e interne, tapparelle e persiane, prima sotto il
 Falegname), poi **Antennista** (scelta di Luca del 15/12/2026,
 docs/changelog/2026-12-16-mestiere-antennista.md: antenne e parabole,
-antifurto e videosorveglianza, prima lavori "fuori servizio"). Ogni
+antifurto e videosorveglianza, prima lavori "fuori servizio"). Il parquet e
+le stufe non sono mestieri a sé ma specializzazioni (scelta di Luca del
+15/12/2026, docs/changelog/2026-12-16-falegname-e-parquet.md): il Falegname si
+chiama **Falegname e parquet**, e camini, canne fumarie e stufe a pellet stanno
+in Climatizzazione e caldaie. Ogni
 professionista sceglie da 1 a 3 categorie (`MAX_PROFESSIONAL_CATEGORIES`). Fonte di verità unica in
 `packages/shared/src/categories.ts` (`PROFESSIONAL_CATEGORIES`): icone SVG
 e colori accento in `apps/web/src/components/icons/CategoryIcons.tsx`

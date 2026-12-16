@@ -218,3 +218,15 @@ test("vecchio link di antenne in attesa: apre la richiesta normale al mestiere A
   await expect(trade).not.toContainText("in attesa");
   await page.context().close();
 });
+
+test("spazzacamino: il vecchio link in attesa va a Climatizzazione e la pagina Lavora con noi porta al mestiere", async ({ browser }) => {
+  // docs/changelog/2026-12-16-falegname-e-parquet.md
+  const page = await pageAsClient(browser, ids.client, PHONE);
+  await page.goto(`/preventivo?attesaChiave=spazzacamino&attesa=Spazzacamino&citta=Bari&descrizione=${encodeURIComponent("Pulire la canna fumaria del camino")}`);
+  const trade = page.getByRole("group", { name: "Chi ti serve" });
+  await expect(trade).toContainText("Climatizzazione");
+  await expect(trade).not.toContainText("in attesa");
+  const response = await page.goto("/lavora-con-noi/spazzacamino");
+  expect(response?.url()).toMatch(/\/lavora-con-noi\/climatizzazione$/);
+  await page.context().close();
+});

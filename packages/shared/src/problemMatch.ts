@@ -34,6 +34,10 @@ const RULES: readonly Rule[] = [
   { words: ["salvavit", "differenzial", "magnetotermic", "quadro elettric", "quadretto", "impianto elettric", "salta la corrente", "salta corrente", "saltata la corrente", "va via la corrente", "senza corrente", "manca la corrente", "corrente"], weights: { elettricista: 3 } },
   { words: ["presa", "prese", "interruttor", "lampadar", "plafonier", "punti luce", "punto luce", "faretto", "faretti", "illuminazion", "luce", "luci ", "dimmer", "crepuscolar", "temporizzator", "invertitor", "cavi elettric", "cavo elettric", "fili elettric", "filo volante", "fili", "contatore", "domotic", "smart"], weights: { elettricista: 3 } },
   { words: ["citofon", "videocitofon", "campanell", "apriporta", "cicalin"], weights: { elettricista: 3 } },
+  // Tapparella col motore: impianto elettrico (DM 37/2008), poi il
+  // serramentista (miglioria scelta da Luca il 16/12/2026,
+  // docs/changelog/2026-12-16-falegname-e-parquet.md).
+  { words: ["tapparella elettrica", "tapparelle elettriche", "tapparella motorizzata", "tapparelle motorizzate", "motore della tapparella", "motore delle tapparelle", "motore tapparella", "motore tapparelle", "tapparella con il motore", "tapparelle con il motore"], weights: { elettricista: 6, infissi: 2 } },
   { words: ["fotocellul", "automazion", "cancello elettric", "cancello automatic", "motore", "motorizzat", "motorino", "telecomando", "elettric"], weights: { elettricista: 2 } },
   { words: ["ventilatore da soffitto", "ventilatore a soffitto", "ventilator", "fotocellul", "cancello elettric", "cancello automatic", "impianto allagato", "gruppo di continuita", "gruppo continuita", "elettroserratur"], weights: { elettricista: 5 } },
   { words: ["scossa", "scintill", "bruciat"], weights: { elettricista: 3 } },
@@ -43,7 +47,12 @@ const RULES: readonly Rule[] = [
   { words: ["fotovoltaic", "pannelli solari", "pannello solare", "pannelli solare", "impianto solare", "batteria di accumulo", "batterie di accumulo", "batteria d accumulo", "sistema di accumulo", "wallbox", "wall box", "colonnina di ricarica", "colonnina per la ricarica", "colonnina ricarica", "ricarica auto elettric", "ricarica dell auto", "ricaricare l auto", "ricaricare la macchina", "auto elettrica"], weights: { elettricista: 6 } },
 
   // Climatizzazione e caldaie (lettere c, e)
-  { words: ["caldai", "bruciator", "riscaldament", "termostat", "cronotermostat", "valvola di zona", "fan coil", "pompa di calore", "canna fumaria"], weights: { climatizzazione: 4 } },
+  { words: ["caldai", "bruciator", "riscaldament", "termostat", "cronotermostat", "valvola di zona", "fan coil", "pompa di calore"], weights: { climatizzazione: 4 } },
+  // Camini, canne fumarie e stufe: specializzazione di Climatizzazione e
+  // caldaie (scelta di Luca del 15/12/2026, prima "fuori servizio":
+  // docs/changelog/2026-12-16-falegname-e-parquet.md). "Camino" da solo no:
+  // costruirne uno è del muratore.
+  { words: ["spazzacamin", "canna fumaria", "canne fumarie", "camino fa fumo", "camino che fa fumo", "camino tira", "camino non tira", "fuliggine", "stufa a pellet", "stufe a pellet", "stufa pellet", "stufa a legna", "stufe a legna", "pellet", "termostufa", "termostufe", "termocamin"], weights: { climatizzazione: 10 } },
   { words: ["scarico condensa", "scarico della condensa", "tubo condensa", "monossid", "impianto canalizzato", "canalizzat"], weights: { climatizzazione: 6 } },
   { words: ["condizionator", "climatizzator", "clima", "split", "pinguino", "aria fredda", "non raffredda", "vmc"], weights: { climatizzazione: 4 } },
   { words: ["condensa"], weights: { climatizzazione: 1, muratore: 1, imbianchino: 1 } },
@@ -95,7 +104,13 @@ const RULES: readonly Rule[] = [
   { words: ["cardin", "maniglia"], weights: { fabbro: 1, falegname: 1 } },
 
   // Falegname
-  { words: ["falegnam", "legno", "parquet", "compensato", "mdf", "osb", "intarsi", "restaur", "su misura", "scrigno", "porta scorrevole", "porte scorrevoli", "anta scorrevole", "casetta in legno", "sedia", "tavolo", "tavolino", "como", "cassetti", "cassetto"], weights: { falegname: 3 } },
+  // Parquet e laminato: specializzazione del Falegname e parquet (scelta di
+  // Luca del 15/12/2026, docs/changelog/2026-12-16-falegname-e-parquet.md).
+  // Il lavoro sul parquet vince su "pavimento" del muratore e su "levigare"
+  // del marmo; "parquet" da solo resta debole, perché c'è anche in tante
+  // richieste di pulizie ("2 stanze in parquet").
+  { words: ["levigare il parquet", "levigatura del parquet", "levigatura parquet", "levigare parquet", "lamare il parquet", "lamatura", "lamare parquet", "laminato", "listoni", "pavimento flottante", "pavimento in legno", "pavimenti in legno", "posa del parquet", "posa parquet", "posare il parquet", "posare parquet", "parquet nuovo", "parquet rovinat", "parquet graffiat", "parquet rigat", "parquet gonfi", "parquet sollevat", "parquet che si alza", "parquet che si sta alzando", "parquet che scricchiola", "parquet scricchiol", "parquet posato", "trattamento parquet", "trattamento del parquet", "verniciatura del parquet", "verniciare il parquet", "oliare il parquet"], weights: { falegname: 8 } },
+  { words: ["falegnam", "legno", "parquet", "parchet", "compensato", "mdf", "osb", "intarsi", "restaur", "su misura", "scrigno", "porta scorrevole", "porte scorrevoli", "anta scorrevole", "casetta in legno", "sedia", "tavolo", "tavolino", "como", "cassetti", "cassetto"], weights: { falegname: 3 } },
 
   // Infissi e serramenti (scelta di Luca del 15/12/2026,
   // docs/changelog/2026-12-15-mestiere-infissi.md): finestre, persiane e
@@ -162,7 +177,8 @@ export const TRADE_NAMES: readonly { words: readonly string[]; categories: reado
   { words: ["piastrellist", "cartongessist", "capomastro", "pavimentist", "lattonier"], categories: ["muratore"] },
   { words: ["pittore edile", "tinteggiator", "decorator"], categories: ["imbianchino"] },
   { words: ["fabbri ", "fabbro ferraio", "carpenteria metallica"], categories: ["fabbro"] },
-  { words: ["ebanist", "mobilier"], categories: ["falegname"] },
+  { words: ["ebanist", "mobilier", "parquettist", "posatore di parquet", "posatore parquet", "parchettist"], categories: ["falegname"] },
+  { words: ["spazzacamin", "fumist", "stufist", "tecnico stufe", "tecnico delle stufe", "tecnico stufa", "tecnico della stufa"], categories: ["climatizzazione"] },
   { words: ["serramentist", "infissist", "posatore di infissi", "posatore infissi", "posatori di infissi", "installatore di infissi", "installatore infissi", "installatore di serramenti", "installatore di porte blindate"], categories: ["infissi"] },
   { words: ["tapparellist"], categories: ["tuttofare", "infissi"] },
   { words: ["antennist", "installatore di antenne", "installatore antenne", "installatore di parabole", "installatore antifurto", "installatore di antifurto", "installatore di allarmi", "installatore allarmi", "tecnico antifurto", "tecnico dell antifurto", "installatore di videosorveglianza", "installatore di telecamere"], categories: ["antennista"] },
@@ -192,7 +208,6 @@ const APPLIANCE_SAFETY_POINTS = 5;
 const OUT_RULES: readonly OutRule[] = [
   { words: ["blatte", "scarafagg", "topi", "ratti", "disinfest", "derattizz", "tarme", "termiti", "vespe", "calabroni", "cimici"], kind: "disinfestazione" },
   { words: ["pozzo nero", "spurg", "fossa biologica", "fossa settica", "autospurgo"], kind: "spurghi" },
-  { words: ["spazzacamin", "camino fa fumo", "camino che fa fumo", "fuliggine"], kind: "spazzacamino" },
   { words: ["vetraio", "vetro rotto", "vetro si e rotto", "si rompe un vetro", "vetro rotto", "riparare un vetro", "cambiare il vetro"], kind: "vetraio" },
   { words: ["ascensore bloccato", "ascensore fermo", "ascensore rotto", "ascensore non", "ascensore guasto", "montascale"], kind: "ascensori" },
   { words: ["badant", "persona anziana", "assistenza anzian", "di 80 anni", "di 90 anni", "autosufficient"], kind: "badante" },
