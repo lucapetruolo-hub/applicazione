@@ -4,7 +4,7 @@ import { DiditIdentityProvider, canonicalJson, diditDecision, diditErrorDetail, 
 import { matchDocumentToFiscal } from "./identity-match";
 import { IdentityProviderError } from "./identity-provider";
 import { parseRepresentativeLinkToken, representativeLinkToken, representativeLinkValid } from "./representative-link-token";
-import { e2eDiditUrl, identityVerificationNeeded } from "./identity-provider-env";
+import { diditConsoleApp, e2eDiditUrl, identityVerificationNeeded } from "./identity-provider-env";
 import { EXPIRED_BADGE_REASON, IdentityVerificationService, SANDBOX_BADGE_REASON, STANDBY_PROVIDER_STATUS, badgeOverTime, documentExpiry, expectedPerson, startOfRomeDay, profileSetupMissing, reminderDue, setupReminderDue } from "./identity-verification.service";
 
 /** Verifica di documento e selfie con Didit (docs/CHANGELOG.md §253). */
@@ -497,6 +497,18 @@ describe("stesso documento su un altro account (docs/changelog/2026-12-15-contro
     const other = build({ status: "NEEDS_REVIEW", manualReview: true });
     other.prisma.identityVerification.updateMany.mockResolvedValue({ count: 0 });
     await expect(other.service.adminDecide("admin-1", "pp-1", { decision: "APPROVE" })).rejects.toThrow("Un altro admin");
+  });
+});
+
+describe("link alle foto nella console Didit", () => {
+  it("con organizzazione e applicazione apre la verifica di quella persona, senza resta la pagina iniziale", () => {
+    const org = "900173b7-61ed-4256-9991-1ca21095c277";
+    const app = "6faaf616-97c4-4120-8c19-3745e1e8c7e0";
+    const withApp = new DiditIdentityProvider("key", "workflow", null, false, null, undefined, diditConsoleApp(org, app));
+    expect(withApp.consoleUrl("e34ccce9-df0b-451d-a86c-0ea8c9640533")).toBe(`https://business.didit.me/it/console/${org}/${app}/kyc/verifications/e34ccce9-df0b-451d-a86c-0ea8c9640533`);
+    expect(new DiditIdentityProvider("key", "workflow", null).consoleUrl("s")).toBe("https://business.didit.me");
+    expect(diditConsoleApp("non-un-codice", app)).toBeNull();
+    expect(diditConsoleApp(org, undefined)).toBeNull();
   });
 });
 
