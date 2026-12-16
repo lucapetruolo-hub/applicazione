@@ -59,7 +59,10 @@ export const PROFESSIONAL_CATEGORIES = [
     slug: "climatizzazione",
     label: "Climatizzazione e caldaie",
     icon: "thermometer",
-    subTags: ["installazione", "manutenzione", "assistenza"],
+    // Camini, canne fumarie e stufe a pellet: specializzazione, non un mestiere
+    // a sé (scelta di Luca del 15/12/2026, prima "fuori servizio":
+    // docs/changelog/2026-12-16-falegname-e-parquet.md).
+    subTags: ["installazione", "manutenzione", "assistenza", "stufe-e-camini"],
   },
   {
     slug: "muratore",
@@ -69,10 +72,12 @@ export const PROFESSIONAL_CATEGORIES = [
   },
   {
     slug: "falegname",
-    label: "Falegname",
+    // "e parquet": il parquettista si riconosce nel nome (scelta di Luca del
+    // 15/12/2026, niente mestiere a sé: docs/changelog/2026-12-16-falegname-e-parquet.md).
+    label: "Falegname e parquet",
     icon: "hammer",
     // "Infissi" passato al mestiere Infissi e serramenti (MOVED_SUB_TAGS).
-    subTags: ["mobili-su-misura", "riparazioni"],
+    subTags: ["mobili-su-misura", "riparazioni", "parquet"],
   },
   {
     slug: "tuttofare",
@@ -233,6 +238,8 @@ export const SUB_TAG_LABELS: Record<(typeof PROFESSIONAL_CATEGORIES)[number]["su
   "antenne-e-parabole": "Antenne e parabole",
   antifurto: "Antifurto e allarmi",
   videosorveglianza: "Videosorveglianza",
+  parquet: "Parquet e pavimenti in legno",
+  "stufe-e-camini": "Camini, canne fumarie e stufe a pellet",
   passeggiate: "Passeggiate",
   "visite-a-domicilio": "Visite a domicilio",
   "pensione-cani": "Pensione per cani",
@@ -373,6 +380,8 @@ export const POPULAR_SERVICES: Record<ProfessionalCategorySlug, string[]> = {
     "Sostituzione termostato",
     "Installazione caldaia",
     "Installazione pompa di calore",
+    "Manutenzione stufa a pellet",
+    "Pulizia canna fumaria e camino",
   ],
   muratore: [
     "Ristrutturazione bagno",
@@ -396,6 +405,8 @@ export const POPULAR_SERVICES: Record<ProfessionalCategorySlug, string[]> = {
     "Riparazione porte in legno",
     "Riparazione finestre e persiane in legno",
     "Posa e riparazione parquet",
+    "Levigatura e lamatura parquet",
+    "Posa pavimento laminato",
   ],
   tuttofare: [
     "Piccole riparazioni domestiche",

@@ -43,13 +43,16 @@ export const OUT_OF_SERVICE_LABELS: Record<ProblemOutOfService, string> = {
 
 /**
  * Lavori "fuori servizio" diventati mestieri del sito
- * (docs/changelog/2026-12-16-mestiere-antennista.md): il dizionario e l'IA non
+ * (docs/changelog/2026-12-16-mestiere-antennista.md) o specializzazioni di un
+ * mestiere (spazzacamino in Climatizzazione,
+ * docs/changelog/2026-12-16-falegname-e-parquet.md): il dizionario e l'IA non
  * li danno più come fuori servizio, e le richieste in attesa di prima arrivano
  * anche a chi sceglie quel mestiere. Restano nell'elenco per i dati già salvati.
  */
 export const OUT_OF_SERVICE_NOW_CATEGORY: Partial<Record<ProblemOutOfService, ProfessionalCategorySlug>> = {
   antennista: "antennista",
   antifurto: "antennista",
+  spazzacamino: "climatizzazione",
 };
 
 /** I lavori ancora fuori servizio: quelli che il dizionario e l'IA possono dare oggi. */

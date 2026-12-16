@@ -29,7 +29,7 @@ export const MEGA_MENU_MICRO_DESCRIPTION: Record<ProfessionalCategorySlug, strin
   fabbro: "Serrature, cancelli, aperture porte",
   climatizzazione: "Caldaie, condizionatori e pompe di calore",
   muratore: "Ristrutturazioni e opere murarie",
-  falegname: "Mobili su misura e lavori in legno",
+  falegname: "Mobili su misura, parquet e lavori in legno",
   tuttofare: "Piccole riparazioni e montaggi",
   elettrodomestici: "Lavatrici, frigoriferi, forni",
   "tende-da-sole": "Tende da sole, pergotende, zanzariere",

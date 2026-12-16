@@ -123,6 +123,10 @@ const nextConfig = {
     return [
       { source: "/lavora-con-noi/antifurto", destination: "/lavora-con-noi/antennista", permanent: true },
       { source: "/lavora-con-noi/antifurto/:provincia", destination: "/lavora-con-noi/antennista/:provincia", permanent: true },
+      // Spazzacamino: specializzazione di Climatizzazione e caldaie
+      // (docs/changelog/2026-12-16-falegname-e-parquet.md).
+      { source: "/lavora-con-noi/spazzacamino", destination: "/lavora-con-noi/climatizzazione", permanent: true },
+      { source: "/lavora-con-noi/spazzacamino/:provincia", destination: "/lavora-con-noi/climatizzazione/:provincia", permanent: true },
     ];
   },
   transpilePackages: ["@professionisti/ui", "@professionisti/shared"],

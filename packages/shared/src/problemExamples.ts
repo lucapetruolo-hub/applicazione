@@ -49,6 +49,7 @@ export const GOOGLE_VOLUME_ORDER: readonly ProfessionalCategorySlug[] = [
 /** Nome da scrivere nel campo per un mestiere: corto, e che la ricerca riconosce. */
 const TRADE_SHORT: Partial<Record<ProfessionalCategorySlug, string>> = {
   climatizzazione: "Climatizzazione",
+  falegname: "Falegname",
   muratore: "Muratore",
 };
 
@@ -82,7 +83,7 @@ export const DEFAULT_PROBLEM_EXAMPLES_RESPONSE: ProblemExamplesResponse = {
     { text: "Scarico intasato", categorySlug: "idraulico", categoryLabel: "Idraulico" },
     { text: "Salta la corrente", categorySlug: "elettricista", categoryLabel: "Elettricista" },
     { text: "Pulizie dopo i lavori", categorySlug: "pulizie", categoryLabel: "Pulizie" },
-    { text: "Armadio in legno su misura", categorySlug: "falegname", categoryLabel: "Falegname" },
+    { text: "Armadio in legno su misura", categorySlug: "falegname", categoryLabel: "Falegname e parquet" },
     { text: "Caldaia in blocco", categorySlug: "climatizzazione", categoryLabel: "Climatizzazione e caldaie" },
     { text: "Serratura bloccata", categorySlug: "fabbro", categoryLabel: "Fabbro" },
     { text: "Imbiancare una stanza", categorySlug: "imbianchino", categoryLabel: "Imbianchino" },
@@ -121,9 +122,9 @@ export const SUGGESTED_PROBLEM_EXAMPLES: Record<ProfessionalCategorySlug, readon
   giardiniere: ["Prato da tagliare", "Potare la siepe", "Potatura degli alberi"],
   traslochi: ["Trasloco di un bilocale", "Trasportare un divano"],
   fabbro: ["Serratura bloccata", "Porta blindata che non si apre", "Cambiare la serratura"],
-  climatizzazione: ["Condizionatore che non raffredda", "Caldaia in blocco", "Installare un condizionatore"],
+  climatizzazione: ["Condizionatore che non raffredda", "Caldaia in blocco", "Installare un condizionatore", "Pulire la canna fumaria del camino"],
   muratore: ["Crepe nel muro", "Rifare il bagno", "Infiltrazioni dal terrazzo"],
-  falegname: ["Armadio in legno su misura"],
+  falegname: ["Armadio in legno su misura", "Levigare il parquet"],
   tuttofare: ["Montare una mensola"],
   elettrodomestici: ["La lavatrice non scarica", "Il frigorifero non raffredda", "La lavastoviglie non lava bene"],
   infissi: ["Cambiare le finestre con infissi in PVC", "Montare una porta blindata nuova", "Sostituire le tapparelle vecchie"],

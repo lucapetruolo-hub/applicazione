@@ -82,6 +82,9 @@ export const SERVICE_WORDS: readonly { category: ProfessionalCategorySlug; servi
   { category: "climatizzazione", service: "Manutenzione caldaia", words: ["manutenzione caldai", "revisione caldai", "pulizia caldai", "tagliando"] },
   { category: "climatizzazione", service: "Riparazione scaldabagno", words: ["scaldabagn", "boiler", "scaldaacqua"] },
   { category: "climatizzazione", service: "Sostituzione termostato", words: ["termostat", "cronotermostat"] },
+  // Camini e stufe (docs/changelog/2026-12-16-falegname-e-parquet.md).
+  { category: "climatizzazione", service: "Pulizia canna fumaria e camino", words: ["canna fumaria", "canne fumarie", "camino", "caminetto", "spazzacamin", "fuliggine"] },
+  { category: "climatizzazione", service: "Manutenzione stufa a pellet", words: ["stufa", "stufe", "pellet", "termostufa", "termocamino"] },
   { category: "climatizzazione", service: "Riparazione caldaia", words: ["caldai", "bruciator", "acqua calda", "pressione della caldai", "va in blocco"] },
   // Muratore
   { category: "muratore", service: "Trasformazione vasca in doccia", words: ["vasca in doccia", "trasformare la vasca", "trasformazione vasca", "trasformazione della vasca", "togliere la vasca", "al posto della vasca"] },
@@ -116,6 +119,8 @@ export const SERVICE_WORDS: readonly { category: ProfessionalCategorySlug; servi
   { category: "antennista", service: "Installazione impianto antifurto", words: ["antifurto", "allarm", "sensori", "sirena"] },
   // Falegname
   { category: "falegname", service: "Mobili su misura", words: ["su misura", "cabina armadio"] },
+  { category: "falegname", service: "Levigatura e lamatura parquet", words: ["levigar", "levigatur", "lamar", "lamatur", "verniciare il parquet", "verniciatura del parquet", "parquet rovinato", "parquet graffiato", "parquet opaco"] },
+  { category: "falegname", service: "Posa pavimento laminato", words: ["laminato", "flottante"] },
   { category: "falegname", service: "Posa e riparazione parquet", words: ["parquet"] },
   { category: "falegname", service: "Sostituzione infissi in legno", words: ["sostituire gli infissi", "sostituire le finestre", "sostituzione infissi", "sostituzione finestre", "nuovi infissi", "nuove finestre", "cambiare le finestre", "cambiare gli infissi"] },
   { category: "falegname", service: "Riparazione finestre e persiane in legno", words: ["finestra", "finestre", "persiana", "persiane", "scuri", "infissi", "infisso"] },

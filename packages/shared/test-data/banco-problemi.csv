@@ -396,8 +396,8 @@ G394;Come riparare una zanzariera scorrevole rotta?;tende-da-sole;tuttofare;no;;
 G395;È possibile lasciare un cane da solo tutto il giorno?;dogsitter;;no;;;lavoro
 G396;Quanto viene pagata una dog sitter al giorno?;dogsitter;;no;;;lavoro
 G397;È possibile lasciare un cane da solo per 8 ore al giorno?;dogsitter;;no;;;lavoro
-G398;Perché il camino fa fumo in casa?;;;no;spazzacamino;;chiuso
-G399;Perché il mio camino fa fumo anche se ho la finestra chiusa?;;;no;spazzacamino;;lavoro
+G398;Perché il camino fa fumo in casa?;climatizzazione;;no;;;chiuso
+G399;Perché il mio camino fa fumo anche se ho la finestra chiusa?;climatizzazione;;no;;;lavoro
 G400;Come capire se ci sono topi nel sottotetto?;;;no;disinfestazione;;lavoro
 G401;Come si possono eliminare i topi del sottotetto?;;;no;disinfestazione;;lavoro
 G402;Cosa posso fare se il mio frigorifero non raffredda più?;elettrodomestici;;no;;;chiuso
@@ -756,7 +756,7 @@ S254;Ciao a tutti! Nel condominio dove abito (nuova abitazione di circa 2 anni) 
 S255;Buongiorno , sto impazzendo con una caldaia green evo ar therm, nuova di 6 mesi , ha cominciato a non funzionare acqua calda sanitario, ho notato piccole perdite...;climatizzazione;;no;;;chiuso
 S256;Il fornello piccolo della mia cucina a gas SMEG all'improvviso produce una fiamma molto debole. Non è stato un fenomeno graduale...;idraulico;climatizzazione;no;;;chiuso
 S257;Salve, ho uno scaldabagno Ariston modello FAST R X ONM 11-14 che non produce acqua calda. Stando al manuale ho cambiato le batterie, ma il problema persiste. Cosa devo controllare? Grazie!!!;climatizzazione;idraulico;no;;;lavoro
-S258;Salve, Ho la canna fumaria del caminetto della mia vecchia casa che passa dietro al muro di camera dove dormo.Da quel muro, che ho in camera, esce un cattivo odore (fuliggine)non molto forte;;;monossido;spazzacamino;;lavoro
+S258;Salve, Ho la canna fumaria del caminetto della mia vecchia casa che passa dietro al muro di camera dove dormo.Da quel muro, che ho in camera, esce un cattivo odore (fuliggine)non molto forte;climatizzazione;;monossido;;;lavoro
 S259;Salve, scusatemi ma sono disperato. Non so come mai tutti i giorni, più o meno alla solita ora, scatta il salvavita del mio impianto elettrico. Per risolvere il problema ho chiamato un professionista...;elettricista;;no;;;lavoro
 S260;Buongiorno a tutti, ho deciso di mettere in affitto la mia cantina e di conseguenza devo occuparmi di svuotarla completamente da tutte le cose che sono state accumulate negli anni...;traslochi;;no;;;lavoro
 S261;Prima di entrare nella casa nuova vorrei farla pulire. E' una casa di nuova costruzione quindi è soprattutto impolverata. Il mio dubbio è: chiamo un'impresa di pulizie...;pulizie;;no;;;lavoro
