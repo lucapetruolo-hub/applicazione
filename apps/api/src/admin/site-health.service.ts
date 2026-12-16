@@ -168,6 +168,24 @@ export class SiteHealthService implements OnApplicationBootstrap {
     await this.prisma.siteCheck.upsert({ where: { key }, create: { key, ...data }, update: data });
   }
 
+  /**
+   * "Controlla ora" in Admin › Sito: gli stessi controlli della notte, subito,
+   * per vedere se una correzione ha funzionato senza aspettare la notte
+   * (docs/changelog/2026-12-16-controlla-ora.md). Non cambia niente sul sito.
+   */
+  async checkNow(adminUserId: string, now: Date = new Date(), fetcher: typeof fetch = fetch): Promise<SiteHealth> {
+    const outcomes = await this.nightlyCheck(now, fetcher);
+    const failed = Object.entries(outcomes).filter(([, o]) => o !== null).map(([k]) => k);
+    await this.auditLogService.record({
+      entityType: "SiteCheck",
+      entityId: "all",
+      fieldName: "checkNow",
+      newValue: failed.length ? `Non va: ${failed.join(", ")}` : "Tutto bene",
+      changedByUserId: adminUserId,
+    });
+    return this.getHealth();
+  }
+
   /** Ogni notte alle 4 (ora di Roma), quando il sito è quasi vuoto. */
   @ScheduledJob("0 4 * * *", { timeZone: "Europe/Rome" })
   async nightlyCheck(now: Date = new Date(), fetcher: typeof fetch = fetch): Promise<Record<SiteCheckKey, Outcome>> {

@@ -38,6 +38,15 @@ export const SITE_CHECK_LABEL: Record<SiteCheckKey, string> = {
   IDENTITY_FLOWS: "La verifica dell'identità si può avviare",
 };
 
+/** Cosa fa ogni controllo, in una riga sotto il nome (docs/changelog/2026-12-16-controlla-ora.md). */
+export const SITE_CHECK_HELP: Record<SiteCheckKey, string> = {
+  SITE: "Apre la prima pagina del sito e guarda che si veda entro 20 secondi.",
+  SEARCH_PAGE: "Apre la pagina Cerca e guarda che si veda entro 20 secondi.",
+  SCHEDULED_JOBS: "Guarda i lavori che il sito fa da solo, come promemoria e rinnovi. Nelle ultime 26 ore devono essere finiti senza errori.",
+  PAYMENTS_EVENTS: "Dopo il lancio guarda che negli ultimi 7 giorni siano arrivate notizie dal servizio dei pagamenti.",
+  IDENTITY_FLOWS: "Guarda che i due percorsi della verifica, con il selfie e a mano, esistano e siano pubblicati.",
+};
+
 export type SiteCheck = {
   id: string;
   key: SiteCheckKey;

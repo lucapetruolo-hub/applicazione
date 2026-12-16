@@ -70,6 +70,15 @@ export class AdminController {
     return this.siteHealthService.getHealth();
   }
 
+  /** "Controlla ora": i controlli della notte subito (docs/changelog/2026-12-16-controlla-ora.md). */
+  @RequireAdminScope("SUPER")
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @Post("site-health/check-now")
+  @HttpCode(200)
+  siteHealthCheckNow(@Req() req: AuthenticatedRequest) {
+    return this.siteHealthService.checkNow(req.user.userId);
+  }
+
   @RequireAdminScope("SUPER")
   @Post("site-deadlines")
   addSiteDeadline(@Req() req: AuthenticatedRequest, @Body(new ZodValidationPipe(siteDeadlineSchema)) body: SiteDeadlineInput) {

@@ -88,4 +88,27 @@ describe("controllo della notte", () => {
     expect(upsert).toHaveBeenCalledTimes(1);
     expect(upsert.mock.calls[0]?.[0]).toMatchObject({ where: { key: "IDENTITY_FLOWS" }, update: { ok: false, techNote: "sbagliato" } });
   });
+
+  it("Controlla ora: rifà i controlli della notte, lo scrive nel registro azioni e rende l'esito (docs/changelog/2026-12-16-controlla-ora.md)", async () => {
+    const saved = new Map<string, { ok: boolean; problem: string | null; techNote: string | null; failingSince: Date | null; checkedAt: Date }>();
+    const prisma = {
+      cronRun: { findMany: vi.fn(async () => []) },
+      stripeWebhookEvent: { findFirst: vi.fn(async () => null) },
+      siteDeadline: { findMany: vi.fn(async () => []) },
+      siteCheck: {
+        findUnique: vi.fn(async () => null),
+        upsert: vi.fn(async ({ where, update }: { where: { key: string }; update: { ok: boolean; problem: string | null; techNote: string | null; failingSince: Date | null; checkedAt: Date } }) => {
+          saved.set(where.key, update);
+        }),
+        findMany: vi.fn(async () => [...saved.entries()].map(([key, v]) => ({ id: key, key, ...v }))),
+      },
+    };
+    const record = vi.fn();
+    const service = new SiteHealthService(prisma as never, { record } as never);
+    service.identityProvider = () => ({ checkWorkflows: async () => ["Il flusso non è pubblicato"] });
+    const health = await service.checkNow("admin-1", now, okFetch);
+    expect(health.checks.find((c) => c.key === "IDENTITY_FLOWS")).toMatchObject({ ok: false, techNote: "Il flusso non è pubblicato" });
+    expect(health.checks.find((c) => c.key === "SITE")).toMatchObject({ ok: true });
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ entityType: "SiteCheck", fieldName: "checkNow", newValue: "Non va: IDENTITY_FLOWS", changedByUserId: "admin-1" }));
+  });
 });

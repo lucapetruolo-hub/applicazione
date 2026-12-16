@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DiditIdentityProvider, canonicalJson, diditDecision, diditErrorDetail, diditReason, diditReviewerNote, workflowProblems } from "./didit.provider";
+import { DiditIdentityProvider, canonicalJson, diditDecision, diditErrorDetail, diditReason, diditReviewerNote, workflowProblems, workflowsSeen } from "./didit.provider";
 import { matchDocumentToFiscal } from "./identity-match";
 import { IdentityProviderError } from "./identity-provider";
 import { parseRepresentativeLinkToken, representativeLinkToken, representativeLinkValid } from "./representative-link-token";
@@ -128,6 +128,16 @@ describe("motivo di Didit e flussi configurati (docs/changelog/2026-12-15-motivo
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify(pages.shift()), { status: 200 }));
     expect(await new DiditIdentityProvider("key", "selfie", null, false, "mano").checkWorkflows()).toEqual([]);
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/workflows/?limit=100&offset=0");
+    fetchMock.mockRestore();
+  });
+
+  it("con un flusso che non va elenca quelli che la chiave vede, con l'ID da copiare (docs/changelog/2026-12-16-controlla-ora.md)", async () => {
+    const page = { results: [{ uuid: "a", workflow_id: "selfie", workflow_label: "Basic KYC", status: "published" }], next: null };
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify(page), { status: 200 }));
+    const problems = await new DiditIdentityProvider("key", "selfie", null, false, "mano").checkWorkflows();
+    expect(problems[0]).toContain("non esiste");
+    expect(problems[1]).toBe("Flussi che questa chiave vede: Basic KYC = selfie (published).");
+    expect(workflowsSeen([])).toContain("nessun flusso");
     fetchMock.mockRestore();
   });
 });
