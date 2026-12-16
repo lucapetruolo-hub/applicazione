@@ -7,6 +7,7 @@ import {
   type FaqAudience,
   SUGGESTED_PROBLEM_EXAMPLES,
   describeProblemExample,
+  handwrittenWorthSuggesting,
   isProfessionalCategorySlug,
   matchProblem,
   nearlySameServiceName,
@@ -74,6 +75,28 @@ export const WORD_MIN_SHARE = 0.9;
  * "Scrivilo" in Cerca il tuo lavoro).
  */
 export const WORD_MIN_DAYS = 3;
+
+/**
+ * Proposte di parole in coda al massimo, tutti i tipi insieme: le più cercate
+ * per prime, le altre aspettano un posto (Luca, 16/12/2026,
+ * docs/changelog/2026-12-16-soglie-da-approvare.md).
+ */
+export const WORDS_IN_QUEUE_MAX = 10;
+export const WORD_PROPOSAL_KINDS = ["NO_RESULT_WORD", "DICTIONARY_WORD", "DICTIONARY_SERVICE_WORD", "CATEGORY_CHANGE_WORD"] as const;
+const isWordKind = (kind: string): boolean => (WORD_PROPOSAL_KINDS as readonly string[]).includes(kind);
+
+/**
+ * Le proposte calcolate, con al massimo WORDS_IN_QUEUE_MAX parole: quelle
+ * già salvate dalla notte (parole senza risultato) tengono il loro posto, le
+ * altre parole entrano per punteggio finché c'è spazio. Gli altri tipi non cambiano.
+ */
+export function capWordProposals<T extends { kind: string; score: number }>(candidates: T[], storedKinds: readonly string[] = ["NO_RESULT_WORD"]): T[] {
+  const stored = candidates.filter((c) => storedKinds.includes(c.kind)).length;
+  const free = Math.max(0, WORDS_IN_QUEUE_MAX - stored);
+  const computed = candidates.filter((c) => isWordKind(c.kind) && !storedKinds.includes(c.kind)).sort((a, b) => b.score - a.score);
+  const kept = new Set(computed.slice(0, free));
+  return candidates.filter((c) => !isWordKind(c.kind) || storedKinds.includes(c.kind) || kept.has(c));
+}
 
 /** Giorno (UTC) di una data, per contare i giorni diversi. */
 export const dayOf = (date: Date): string => date.toISOString().slice(0, 10);
@@ -309,7 +332,7 @@ export function standardServiceCandidates(overview: ServiceNamesAdminOverview): 
   for (const category of overview.categories) {
     if (!isProfessionalCategorySlug(category.slug)) continue;
     for (const row of category.handwritten) {
-      if (row.professionalCount < overview.minProfessionals) continue;
+      if (!handwrittenWorthSuggesting(row.professionalCount, overview.minProfessionals, category.professionalTotal)) continue;
       if (category.standard.some((s) => nearlySameServiceName(s.name, row.name))) continue;
       // Stesso lavoro di una standard con altre parole: si propone di unirlo, non di aggiungerlo.
       if (sameJobStandardName(category, row.name)) continue;
@@ -359,7 +382,7 @@ export function mergeCandidates(overview: ServiceNamesAdminOverview): MergeCandi
         : category.handwritten.find(
             (o) => o !== row && nearlySameServiceName(o.name, row.name) && (o.professionalCount > row.professionalCount || (o.professionalCount === row.professionalCount && o.name.localeCompare(row.name, "it") < 0)),
           );
-      const sameJob = standard || other || row.professionalCount < overview.minProfessionals ? null : sameJobStandardName(category, row.name);
+      const sameJob = standard || other || !handwrittenWorthSuggesting(row.professionalCount, overview.minProfessionals, category.professionalTotal) ? null : sameJobStandardName(category, row.name);
       const canonical = standard?.name ?? other?.name ?? sameJob;
       if (!canonical) continue;
       seen.add(key);
@@ -420,6 +443,12 @@ export function testAccountsProposalDue(now: Date, launch: Date | null): boolean
 
 /** "No" a "Ti è stata utile?" (ultimi 90 giorni) perché una domanda entri in Contatti. */
 export const CONTACT_FAQ_MIN_NO = 5;
+/**
+ * In più i "No" devono essere almeno questa quota dei voti sulla domanda:
+ * 5 No su 500 voti è una risposta che va bene (Luca, 16/12/2026,
+ * docs/changelog/2026-12-16-soglie-da-approvare.md).
+ */
+export const CONTACT_FAQ_MIN_NO_SHARE = 0.3;
 
 /**
  * Per ogni pubblico, la domanda con più "No" che non è ancora in Contatti, al
@@ -432,9 +461,14 @@ export function contactFaqSwaps(
   votes: { faqId: string; yes: number; no: number }[],
 ): { audience: FaqAudience; inId: string; outId: string; inNo: number; outNo: number }[] {
   const noOf = new Map(votes.map((v) => [v.faqId, v.no]));
+  const votesOf = new Map(votes.map((v) => [v.faqId, v.yes + v.no]));
+  const enoughNo = (id: string) => {
+    const no = noOf.get(id) ?? 0;
+    return no >= CONTACT_FAQ_MIN_NO && no >= CONTACT_FAQ_MIN_NO_SHARE * (votesOf.get(id) ?? 0);
+  };
   return (["cliente", "professionista"] as const).flatMap((audience) => {
     const shown = current[audience];
-    const best = FAQ.filter((item) => contactFaqEligible(item, audience) && !shown.includes(item.id) && (noOf.get(item.id) ?? 0) >= CONTACT_FAQ_MIN_NO).sort(
+    const best = FAQ.filter((item) => contactFaqEligible(item, audience) && !shown.includes(item.id) && enoughNo(item.id)).sort(
       (a, b) => (noOf.get(b.id) ?? 0) - (noOf.get(a.id) ?? 0),
     )[0];
     if (!best) return [];

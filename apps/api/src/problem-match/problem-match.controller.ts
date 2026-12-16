@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpException, HttpStatus, NotFoundException, Param, Post, Query, Req, UploadedFile, UseFilters, UseGuards, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Headers, HttpCode, HttpException, HttpStatus, NotFoundException, Param, Post, Query, Req, UploadedFile, UseFilters, UseGuards, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { Throttle } from "@nestjs/throttler";
 import {
@@ -32,6 +32,7 @@ import { ProblemExamplesService } from "./problem-examples.service";
 import { ShortCache, SUMMARY_CACHE_MS } from "../common/short-cache";
 import { ProblemTakeoverService } from "./problem-takeover.service";
 import { ServiceNamesService } from "./service-names.service";
+import { UncountedSearcher } from "./uncounted-searcher";
 
 @Controller("problem-match")
 export class ProblemMatchController {
@@ -42,6 +43,7 @@ export class ProblemMatchController {
     private readonly problemMatchService: ProblemMatchService,
     private readonly problemTakeoverService: ProblemTakeoverService,
     private readonly problemExamplesService: ProblemExamplesService,
+    private readonly uncountedSearcher: UncountedSearcher,
   ) {}
 
   /** Frasi d'esempio della home, già nell'ordine delle ricerche (docs/changelog/2026-11-03-luci-che-accelerano.md). */
@@ -55,8 +57,10 @@ export class ProblemMatchController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post()
   @HttpCode(200)
-  match(@Body(new ZodValidationPipe(problemMatchRequestSchema)) body: ProblemMatchRequest) {
-    return this.problemMatchService.match(body.description, body.city, body.chosen, body.photo);
+  async match(@Body(new ZodValidationPipe(problemMatchRequestSchema)) body: ProblemMatchRequest, @Headers("authorization") authorization?: string) {
+    // Browser "Non contare" oppure admin o account di prova collegato: fuori dalle proposte (docs/changelog/2026-12-16-soglie-da-approvare.md).
+    const uncounted = body.uncounted === true || (await this.uncountedSearcher.isUncounted(authorization));
+    return this.problemMatchService.match(body.description, body.city, body.chosen, body.photo, uncounted);
   }
 
   /** "Segnala un errore" sotto la proposta dell'IA (docs/changelog/2026-11-13-segnala-risposta-ia.md). */

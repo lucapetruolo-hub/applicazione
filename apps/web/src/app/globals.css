@@ -3953,7 +3953,8 @@ a.admin-kpi:hover {
   color: #1b1a18;
 }
 .proposal-undo,
-.proposals-more {
+.proposals-more,
+.proposals-empty {
   margin: 0;
   font-size: 13px;
   color: #5e5a54;

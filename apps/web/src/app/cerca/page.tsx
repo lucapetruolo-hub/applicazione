@@ -113,7 +113,9 @@ async function loadAllNearby(description: string, city: string | undefined, isOn
 /** Se il server non risponde resta il dizionario: la pagina non deve mai fallire. */
 async function loadProblemMatch(description: string, city: string | undefined, chosen?: string, photo?: string): Promise<ProblemMatchResult> {
   try {
-    return await apiClient.matchProblem({ description, city, chosen, photo });
+    // Admin, chi prova il sito e robot: la ricerca non fa nascere proposte in Admin (docs/changelog/2026-12-16-soglie-da-approvare.md).
+    const uncounted = !(await shouldCountVisit());
+    return await apiClient.matchProblem({ description, city, chosen, photo, ...(uncounted ? { uncounted } : {}) });
   } catch {
     return problemMatchFromDictionary(matchProblem(description));
   }

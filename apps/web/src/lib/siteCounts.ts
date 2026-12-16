@@ -9,7 +9,7 @@ import {
   type RequestOrigin,
   type RequestStepKey,
   type SubmitFailureKind,
-  type SubmitFormKey,
+  submitFormOf,
 } from "@professionisti/shared";
 import { API_URL } from "./apiUrl";
 
@@ -143,19 +143,8 @@ export function countPriceToolRequest(): void {
   }
 }
 
-/** Modulo a cui appartiene una chiamata all'API, solo per gli invii che contano. */
-export function submitFormOf(method: string, path: string): SubmitFormKey | null {
-  if (method.toUpperCase() !== "POST") return null;
-  const clean = path.split("?")[0] ?? path;
-  if (clean === "/auth/register" || clean === "/auth/google/verify") return "REGISTRAZIONE";
-  if (clean === "/auth/login") return "ACCESSO";
-  if (clean === "/billing/subscription/checkout" || clean === "/billing/boost/checkout" || /^\/bookings\/[^/]+\/job-payment\/checkout\/[^/]+$/.test(clean)) return "PAGAMENTO";
-  if (clean === "/guided-requests" || clean === "/guided-requests/photos") return "RICHIESTA";
-  if (clean === "/quotes") return "PREVENTIVO";
-  if (clean.startsWith("/bookings/from-quote/")) return "ACCETTAZIONE";
-  if (/^\/guided-requests\/[^/]+\/timeline$/.test(clean) || clean === "/guided-requests/timeline-photos") return "MESSAGGIO";
-  return null;
-}
+/** Modulo a cui appartiene una chiamata all'API: in shared, la usa anche l'API per contare gli invii riusciti. */
+export { submitFormOf };
 
 /**
  * Tipo di errore: rete assente, errore del sito, dati rifiutati. Un accesso
