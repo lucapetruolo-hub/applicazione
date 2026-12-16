@@ -2,8 +2,9 @@
 
 import { Camera, CheckCircle2, Image as ImageIcon, Play, RotateCcw, Video, X } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { isNetworkError } from "@professionisti/api-client";
 import { apiClient } from "@/lib/apiClient";
-import { localPreviewUrl } from "@/lib/media";
+import { localPreviewUrl, videoPreviewSrc } from "@/lib/media";
 import { shrinkPhoto } from "@/lib/photoSearch";
 import { checkMediaFile, postWithProgress } from "@/lib/mediaUpload";
 
@@ -27,6 +28,44 @@ function quali(pronte: Pronta[]): string {
 /** Ogni quanto il telefono rilegge il conto: se sul computer si toglie una foto, torna un posto. */
 const REFRESH_MS = 5000;
 
+/** Quanto aspetta il telefono, riprovando, se il server dorme (docs/changelog/2026-12-16-anteprima-video-iphone.md). */
+const SVEGLIA_MS = 60_000;
+const SVEGLIA_PASSO_MS = 5000;
+
+/**
+ * Server che non risponde o si sta svegliando: vale la pena riprovare. Il 503 di
+ * Render mentre si sveglia non ha le intestazioni CORS, quindi nel browser è un
+ * errore di rete; un 503 nostro (es. video non disponibili) invece è una risposta
+ * vera e non si ripete.
+ */
+function dorme(error: unknown): boolean {
+  if (isNetworkError(error)) return true;
+  const status = (error as { status?: number }).status;
+  return status === 502 || status === 504;
+}
+
+/**
+ * Prova una chiamata al nostro server; se dorme riprova ogni 5 secondi per un
+ * minuto, dicendolo con `onWaiting(true)`, invece di dare subito l'errore.
+ */
+async function conSveglia<T>(action: () => Promise<T>, onWaiting: (waiting: boolean) => void): Promise<T> {
+  const fine = Date.now() + SVEGLIA_MS;
+  for (;;) {
+    try {
+      const result = await action();
+      onWaiting(false);
+      return result;
+    } catch (error) {
+      if (!dorme(error) || Date.now() + SVEGLIA_PASSO_MS > fine) {
+        onWaiting(false);
+        throw error;
+      }
+      onWaiting(true);
+      await new Promise((resolve) => window.setTimeout(resolve, SVEGLIA_PASSO_MS));
+    }
+  }
+}
+
 /**
  * Il telefono scatta (o sceglie dalla galleria), vede la foto e la manda al
  * computer. La foto si rimpicciolisce qui e perde la posizione GPS prima di
@@ -49,13 +88,16 @@ export function ScattaDalTelefono({ code }: { code: string }) {
   /** Durante l'invio: quale foto sta partendo, su quante. */
   const [invio, setInvio] = useState<{ n: number; di: number; video: boolean; percento: number | null } | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
+  /** Il server si sta svegliando: il telefono riprova da solo. */
+  const [sveglia, setSveglia] = useState(false);
   const [conto, setConto] = useState<Conto>({ sent: 0, max: 1, allowVideo: false, forChat: false });
   const conVideo = conto.allowVideo;
 
   useEffect(() => {
     let alive = true;
-    apiClient
-      .openPhotoHandoff(code)
+    conSveglia(() => apiClient.openPhotoHandoff(code), (waiting) => {
+      if (alive) setSveglia(waiting);
+    })
       .then((result) => {
         if (!alive) return;
         if (result.max > 0) setConto({ sent: result.sent, max: result.max, allowVideo: result.allowVideo === true, forChat: result.forChat === true });
@@ -166,7 +208,7 @@ export function ScattaDalTelefono({ code }: { code: string }) {
           ? await mandaVideo(pronta.blob, (fraction) =>
               setInvio((attuale) => (attuale ? { ...attuale, percento: Math.round(fraction * 100) } : attuale)),
             )
-          : await apiClient.sendPhotoHandoff(code, pronta.blob);
+          : await conSveglia(() => apiClient.sendPhotoHandoff(code, pronta.blob), setSveglia);
         setConto((attuale) => ({ ...attuale, sent: sent.sent, max: sent.max }));
         ultimo = sent;
         mandate += 1;
@@ -200,14 +242,15 @@ export function ScattaDalTelefono({ code }: { code: string }) {
    * massimo 1 minuto), poi il server prende il posto. Solo verso Cloudinary.
    */
   async function mandaVideo(file: Blob, onProgress: (fraction: number) => void): Promise<{ sent: number; max: number }> {
-    const ticket = await apiClient.getPhotoHandoffVideoTicket(code);
+    const ticket = await conSveglia(() => apiClient.getPhotoHandoffVideoTicket(code), setSveglia);
     if (!ticket.uploadUrl.startsWith("https://api.cloudinary.com/")) throw new Error("Non riusciamo a mandare il video. Riprova.");
     const form = new FormData();
     for (const [key, value] of Object.entries(ticket.fields)) form.append(key, value);
     form.append("file", file);
     const body = (await postWithProgress(ticket.uploadUrl, form, onProgress)) as { public_id?: unknown; format?: unknown } | null;
     if (typeof body?.public_id !== "string" || typeof body.format !== "string") throw new Error("Non riusciamo a mandare il video. Riprova.");
-    return apiClient.sendPhotoHandoffVideo(code, body.public_id, body.format);
+    const { public_id: publicId, format } = body;
+    return conSveglia(() => apiClient.sendPhotoHandoffVideo(code, publicId, format), setSveglia);
   }
 
   function rifai() {
@@ -272,7 +315,7 @@ export function ScattaDalTelefono({ code }: { code: string }) {
                   // Una foto sola da mandare: grande, con "Rifai", come prima.
                   pronte[0]!.isVideo ? (
                     // eslint-disable-next-line jsx-a11y/media-has-caption -- il video appena girato dalla persona: nessun sottotitolo esiste
-                    <video className="scatta-preview" src={pronte[0]!.url} controls playsInline preload="metadata" aria-label="Il video da mandare al computer" />
+                    <video className="scatta-preview" src={videoPreviewSrc(pronte[0]!.url)} controls playsInline preload="metadata" aria-label="Il video da mandare al computer" />
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element -- foto locale (blob:), non un'immagine da ottimizzare
                     <img className="scatta-preview" src={pronte[0]!.url} alt="La foto da mandare al computer" />
@@ -283,7 +326,7 @@ export function ScattaDalTelefono({ code }: { code: string }) {
                       <li key={pronta.id} className="scatta-grid-item">
                         {pronta.isVideo ? (
                           <>
-                            <video src={pronta.url} muted playsInline preload="metadata" aria-label={`Video ${index + 1} da mandare`} />
+                            <video src={videoPreviewSrc(pronta.url)} muted playsInline preload="metadata" aria-label={`Video ${index + 1} da mandare`} />
                             <span className="handoff-thumb-play" aria-hidden="true">
                               <Play size={14} strokeWidth={2.5} fill="currentColor" />
                             </span>
@@ -372,6 +415,11 @@ export function ScattaDalTelefono({ code }: { code: string }) {
                 </div>
               </>
             )}
+            {sveglia ? (
+              <p className="scatta-hint scatta-waking" role="status">
+                Il sito si sta svegliando, un momento…
+              </p>
+            ) : null}
             {errore ? (
               <p className="scatta-error" role="alert">
                 {errore}

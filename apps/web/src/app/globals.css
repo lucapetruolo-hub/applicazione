@@ -13116,18 +13116,45 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   height: 100%;
   object-fit: cover;
 }
-/* Video dal telefono (docs/changelog/2026-12-15-video-dal-telefono.md): un triangolo in basso a sinistra. */
-.handoff-thumb-play {
+/* Miniatura di un video (MediaPreview): triangolo "play" al centro, come in
+   chat e nelle richieste (docs/changelog/2026-12-16-anteprima-video-iphone.md). */
+.media-preview-video {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+}
+.media-play-badge {
   position: absolute;
-  left: 4px;
-  bottom: 4px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 12px;
-  background: rgba(15, 59, 59, 0.78);
+  width: 32px;
+  height: 32px;
+  padding-left: 2px;
+  border-radius: 16px;
+  background: rgba(15, 59, 59, 0.72);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+/* Video dal telefono (docs/changelog/2026-12-15-video-dal-telefono.md): un triangolo al
+   centro, come nelle miniature di chat e richieste (2026-12-16-anteprima-video-iphone.md). */
+.handoff-thumb-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding-left: 2px;
+  border-radius: 14px;
+  background: rgba(15, 59, 59, 0.72);
   color: #fff;
   pointer-events: none;
 }
