@@ -31,6 +31,16 @@ export const TRADE_CERTIFICATIONS = [
     label: "Posatore qualificato di serramenti (UNI 11673-2)",
     profileText: "Posatore qualificato di serramenti, norma UNI 11673-2 (dichiarato)",
   },
+  // Camini, canne fumarie e stufe in Climatizzazione (scelta di Luca del
+  // 16/12/2026, docs/changelog/2026-12-16-camino-uni-10847-campo-corto.md):
+  // la norma UNI 10847:2017 dice come si puliscono e controllano i sistemi
+  // fumari di stufe e camini a legna, pellet e gasolio.
+  {
+    code: "uni-10847",
+    category: "climatizzazione",
+    label: "Pulizia e controllo di camini e canne fumarie (UNI 10847)",
+    profileText: "Pulizia e controllo di camini e canne fumarie secondo la norma UNI 10847 (dichiarato)",
+  },
 ] as const satisfies readonly { code: string; category: ProfessionalCategorySlug; label: string; profileText: string }[];
 
 export type TradeCertification = (typeof TRADE_CERTIFICATIONS)[number]["code"];
