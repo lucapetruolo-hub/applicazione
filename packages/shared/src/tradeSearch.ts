@@ -133,6 +133,19 @@ function entryTier(query: readonly string[], entry: Entry): 0 | 1 | null {
   return worst;
 }
 
+/**
+ * Il nome scritto è il nome intero, non solo il suo inizio: "manutentore" è
+ * il nome del Tuttofare, non l'inizio di "manutentore del verde" (scelta di
+ * Luca del 16/12/2026). Per le radici basta che la parola cominci così.
+ */
+function wholeName(query: readonly string[], entry: Entry): boolean {
+  if (query.length !== entry.words.length) return false;
+  return query.every((word, i) => {
+    const target = entry.words[i]!;
+    return word === target || (entry.stems && word.startsWith(target)) || (word.length >= 6 && word.slice(0, -1) === target.slice(0, -1));
+  });
+}
+
 let index: Entry[] | null = null;
 
 /** Indice costruito una volta sola, al primo uso. */
@@ -174,19 +187,20 @@ export function searchTrades(query: string, matchProblem?: (text: string) => Pro
   const words = tradeSearchWords(query);
   if (words.length === 0) return [];
   const catalogOrder = (slug: ProfessionalCategorySlug) => PROFESSIONAL_CATEGORIES.findIndex((category) => category.slug === slug);
-  const best = new Map<ProfessionalCategorySlug, { entry: Entry; tier: 0 | 1 }>();
+  const best = new Map<ProfessionalCategorySlug, { entry: Entry; tier: 0 | 1; score: number }>();
   for (const entry of tradeSearchIndex()) {
     const tier = entryTier(words, entry);
     if (tier === null) continue;
     const current = best.get(entry.slug);
-    const score = tier * 10 + KIND_WEIGHT[entry.kind];
-    if (!current || score < current.tier * 10 + KIND_WEIGHT[current.entry.kind]) best.set(entry.slug, { entry, tier });
+    // Mezzo punto in meno al nome intero: passa davanti ai nomi dello stesso tipo che soltanto cominciano così.
+    const score = tier * 10 + KIND_WEIGHT[entry.kind] - (tier === 0 && wholeName(words, entry) ? 0.5 : 0);
+    if (!current || score < current.score) best.set(entry.slug, { entry, tier, score });
   }
   let found = [...best.values()];
   if (found.some((item) => item.tier === 0)) found = found.filter((item) => item.tier === 0);
   found.sort(
     (a, b) =>
-      a.tier * 10 + KIND_WEIGHT[a.entry.kind] - (b.tier * 10 + KIND_WEIGHT[b.entry.kind]) ||
+      a.score - b.score ||
       a.entry.position - b.entry.position ||
       catalogOrder(a.entry.slug) - catalogOrder(b.entry.slug),
   );
