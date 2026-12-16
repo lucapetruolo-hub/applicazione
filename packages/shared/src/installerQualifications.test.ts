@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { tradeCertificationTexts, validFgasNumber, qualificationServicesFor, installerQualificationsFor, installerQualificationsText, validInstallerQualifications } from "./installerQualifications";
+import { PRIVATE_INSTALLER_CLIENT_NOTE, privateInstallerClientNote, qualificationsAllowedFor, tradeCertificationTexts, validFgasNumber, qualificationServicesFor, installerQualificationsFor, installerQualificationsText, validInstallerQualifications } from "./installerQualifications";
 import { CATEGORY_COMPANIONS, COMBINED_TRADES, MOVED_SUB_TAGS, categorySubTags } from "./categories";
 
 test("il termoidraulico vede riscaldamento, acqua e gas", () => {
@@ -58,4 +58,22 @@ test("UNI 10847 per chi fa Climatizzazione: dichiarata, con la sua riga sul prof
   assert.deepEqual(validInstallerQualifications(["uni-10847", "c"], ["climatizzazione"]), ["c", "uni-10847"]);
   assert.deepEqual(validInstallerQualifications(["uni-10847"], ["falegname"]), []);
   assert.deepEqual(tradeCertificationTexts(["uni-10847"]), ["Pulizia e controllo di camini e canne fumarie secondo la norma UNI 10847 (dichiarato)"]);
+});
+
+test("un privato non ha le abilitazioni del DM 37/08, le certificazioni della persona restano", () => {
+  // Al salvataggio: le lettere spariscono, la posa UNI 11673 resta.
+  assert.deepEqual(validInstallerQualifications(["a", "b"], ["elettricista"], true), []);
+  assert.deepEqual(validInstallerQualifications(["d", "uni-11673"], ["idraulico", "infissi"], true), ["uni-11673"]);
+  // Con partita IVA o da azienda nulla cambia.
+  assert.deepEqual(validInstallerQualifications(["a", "b"], ["elettricista"], false), ["a", "b"]);
+  // Sul profilo pubblico: lettere salvate prima di diventare "Lavoro occasionale" non si mostrano.
+  assert.deepEqual(qualificationsAllowedFor(["c", "e", "uni-11673"], true), ["uni-11673"]);
+  assert.deepEqual(qualificationsAllowedFor(["c", "e", "uni-11673"], false), ["c", "e", "uni-11673"]);
+});
+
+test("riga per il cliente: solo privato e solo nei mestieri di impianti", () => {
+  assert.equal(privateInstallerClientNote(true, ["elettricista"]), PRIVATE_INSTALLER_CLIENT_NOTE);
+  assert.equal(privateInstallerClientNote(true, ["imbianchino", "idraulico"]), PRIVATE_INSTALLER_CLIENT_NOTE);
+  assert.equal(privateInstallerClientNote(true, ["imbianchino", "pulizie"]), null);
+  assert.equal(privateInstallerClientNote(false, ["elettricista"]), null);
 });

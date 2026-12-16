@@ -72,7 +72,7 @@ import {
   type AcceptedTerms,
   acceptedPaymentForPro,
   chatContactKind,
-  cancelNoteContactMessage, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday, clientBookingToDos, type ClientToDo, type ClientToDoRequest } from "@professionisti/shared";
+  cancelNoteContactMessage, QUOTE_ACCEPTED_EVENT_START, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday, clientBookingToDos, type ClientToDo, type ClientToDoRequest } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { serializeExtraItem, serializeJobStage } from "./extra-items";
 import { BOOKING_CALENDAR_INCLUDE, bookingCalendar } from "../email/booking-calendar";
@@ -860,10 +860,10 @@ export class BookingsService implements OnModuleInit {
       quote.professionalProfileId,
       "CLIENT",
       paymentMethod === "ONLINE"
-        ? "Il cliente ha accettato il preventivo e pagato l'acconto online: lavoro fissato, saldo online a lavoro finito."
+        ? `${QUOTE_ACCEPTED_EVENT_START} e pagato l'acconto online: lavoro fissato, saldo online a lavoro finito.`
         : paymentMethod === "MIXED"
-          ? "Il cliente ha accettato il preventivo e pagato l'acconto online: lavoro fissato, saldo diretto al professionista."
-          : "Il cliente ha accettato il preventivo: lavoro fissato, pagamento diretto al professionista.",
+          ? `${QUOTE_ACCEPTED_EVENT_START} e pagato l'acconto online: lavoro fissato, saldo diretto al professionista.`
+          : `${QUOTE_ACCEPTED_EVENT_START}: lavoro fissato, pagamento diretto al professionista.`,
     );
 
     return booking.id;

@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   fewProfessionalsForSearches,
+  handwrittenWorthSuggesting,
   OUT_OF_SERVICE_LABELS,
   PROBLEM_REPORT_LABELS,
   type ProblemReportReason,
@@ -575,7 +576,7 @@ function ServiceNamesTab() {
                           <span className="mr-count" aria-label={`${row.professionalCount} professionisti`}>
                             {row.professionalCount}
                           </span>
-                          {row.professionalCount >= data.minProfessionals ? <AdminPill tone="warn">Da valutare</AdminPill> : null}
+                          {handwrittenWorthSuggesting(row.professionalCount, data.minProfessionals, category.professionalTotal) ? <AdminPill tone="warn">Da valutare</AdminPill> : null}
                           <span className="mr-merge">
                             <select
                               aria-label={`Unisci ${row.name} a`}

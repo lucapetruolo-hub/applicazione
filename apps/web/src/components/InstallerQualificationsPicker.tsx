@@ -1,6 +1,6 @@
 "use client";
 
-import { installerQualificationsFor, tradeCertificationsFor, type ProfessionalCategorySlug } from "@professionisti/shared";
+import { PRIVATE_NO_QUALIFICATIONS_NOTE, installerQualificationsFor, tradeCertificationsFor, type ProfessionalCategorySlug } from "@professionisti/shared";
 import { Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { keyActivate } from "@/lib/keyActivate";
 
@@ -16,10 +16,16 @@ export function InstallerQualificationsPicker({
   categorySlugs,
   value,
   onChange,
+  isPrivate = false,
 }: {
   categorySlugs: readonly ProfessionalCategorySlug[];
   value: readonly string[];
   onChange: (next: string[]) => void;
+  /**
+   * "Lavoro occasionale": le lettere del DM 37/2008 sono delle imprese, al loro
+   * posto una riga che lo dice (docs/changelog/2026-12-16-imparato-dai-siti-simili.md).
+   */
+  isPrivate?: boolean;
 }) {
   const options = installerQualificationsFor(categorySlugs);
   const certifications = tradeCertificationsFor(categorySlugs);
@@ -33,11 +39,17 @@ export function InstallerQualificationsPicker({
           <Text id="abilitazioni-titolo" fontFamily="body" fontSize={16} fontWeight="600" color={brand.grafite}>
             Abilitazioni impianti (DM 37/08)
           </Text>
-          <Text fontSize={13} color={brand.grafite70}>
-            Spunta solo quelle scritte nella tua visura camerale. Sul profilo i clienti le vedono come dichiarate da te.
-          </Text>
+          {isPrivate ? (
+            <Text fontSize={13} color={brand.grafite70} data-testid="abilitazioni-solo-imprese">
+              {PRIVATE_NO_QUALIFICATIONS_NOTE}
+            </Text>
+          ) : (
+            <Text fontSize={13} color={brand.grafite70}>
+              Spunta solo quelle scritte nella tua visura camerale. Sul profilo i clienti le vedono come dichiarate da te.
+            </Text>
+          )}
           <YStack gap="2">
-            {options.map((option) => (
+            {(isPrivate ? [] : options).map((option) => (
               <CheckRow
                 key={option.letter}
                 checked={value.includes(option.letter)}

@@ -25,6 +25,8 @@ describe("Prestazioni per mestiere (§388)", () => {
   ) {
     const prisma = {
       professionalService: { findMany: vi.fn().mockResolvedValue(services) },
+      // Un profilo per professionista, per il totale del mestiere.
+      professionalProfile: { findMany: vi.fn().mockResolvedValue([...new Map(services.map((s) => [s.professionalProfileId, s.professionalProfile])).values()]) },
       $queryRaw: vi.fn().mockResolvedValue(searches),
       serviceNameAlias: { findMany: vi.fn().mockResolvedValue([]) },
       standardServiceName: {
@@ -52,6 +54,18 @@ describe("Prestazioni per mestiere (§388)", () => {
       { name: "Pulizia pannelli solari", variants: ["Pulizia pannelli solari", "pulizia pannelli solari"], professionalCount: 2 },
     ]);
     expect(overview.categories.find((c) => c.slug === "tuttofare")?.handwritten[0]?.professionalCount).toBe(1);
+    expect(pulizie?.professionalTotal).toBe(2);
+  });
+
+  it("mai gli account di prova, né nelle prestazioni né nel totale del mestiere (docs/changelog/2026-12-16-soglie-da-approvare.md)", async () => {
+    const { service, prisma } = setup([]);
+    await service.handwrittenServices(true);
+    const testFree = expect.objectContaining({ user: { testAccountAt: null } });
+    expect(prisma.professionalService.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { professionalProfile: testFree } }));
+    expect(prisma.professionalProfile.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: testFree }));
+    // La pagina, prima del lancio, li mostra ancora: serve per provarla.
+    await service.handwrittenServices();
+    expect(prisma.professionalProfile.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { isDemo: false, deletedAt: null } }));
   });
 
   it("accanto alle più cercate dai clienti, quanti professionisti le offrono", async () => {

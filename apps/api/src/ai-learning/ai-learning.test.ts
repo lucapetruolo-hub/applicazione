@@ -8,7 +8,9 @@ import {
   changedRequestCases,
   cleanRule,
   noResultTitle,
+  noResultMinSearches,
   noResultWords,
+  ruleWorthyKinds,
   previousMonth,
   ruleImproves,
   ruleKey,
@@ -203,8 +205,8 @@ describe("servizio", () => {
         createMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
       aiBankRun: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn().mockImplementation(({ data }) => data) },
-      adminCaseAdvice: { findMany: vi.fn().mockResolvedValue(opts.agreed ?? []) },
-      problemDescription: { findMany: vi.fn().mockResolvedValue([]) },
+      adminCaseAdvice: { findMany: vi.fn().mockResolvedValue(opts.agreed ?? []), groupBy: vi.fn().mockResolvedValue([]) },
+      problemDescription: { findMany: vi.fn().mockResolvedValue([]), count: vi.fn().mockResolvedValue(0) },
       problemWord: { findMany: vi.fn().mockResolvedValue([]) },
       guidedRequest: { findMany: vi.fn().mockResolvedValue([]) },
     };
@@ -233,6 +235,8 @@ describe("servizio", () => {
       const bank = [
         { id: "e1", kind: "CONTENT_REPORT", input: "Minaccia in chat", allowed: ["DISMISS", "HIDE"], aiAnswer: "DISMISS", expected: "HIDE" },
         { id: "e2", kind: "CONTENT_REPORT", input: "Altra minaccia", allowed: ["DISMISS", "HIDE"], aiAnswer: "DISMISS", expected: "HIDE" },
+        { id: "e3", kind: "CONTENT_REPORT", input: "Terza minaccia", allowed: ["DISMISS", "HIDE"], aiAnswer: "DISMISS", expected: "HIDE" },
+        { id: "e4", kind: "CONTENT_REPORT", input: "Quarta minaccia", allowed: ["DISMISS", "HIDE"], aiAnswer: "DISMISS", expected: "HIDE" },
       ];
       const agreed = [{ id: "g1", kind: "CONTENT_REPORT", caseText: "Recensione onesta", allowed: ["DISMISS", "HIDE"], adminDecision: "DISMISS" }];
       const { service, caseAdvice, created } = setup({ bank, agreed });
@@ -250,13 +254,37 @@ describe("servizio", () => {
       expect(created).toEqual([
         expect.objectContaining({
           kind: "AI_RULE",
-          payload: expect.objectContaining({ data: { text: "Una minaccia in chat si nasconde sempre.", before: 1, after: 3, total: 3 } }),
+          payload: expect.objectContaining({ data: { text: "Una minaccia in chat si nasconde sempre.", before: 1, after: 5, total: 5 } }),
         }),
       ]);
     } finally {
       if (prev === undefined) delete process.env.ANTHROPIC_API_KEY;
       else process.env.ANTHROPIC_API_KEY = prev;
     }
+  });
+
+  it("nessuna regola con 4 errori su 50 casi decisi dello stesso tipo: meno del 10% (docs/changelog/2026-12-16-soglie-da-approvare.md)", async () => {
+    const prev = process.env.ANTHROPIC_API_KEY;
+    process.env.ANTHROPIC_API_KEY = "prova";
+    try {
+      const bank = ["e1", "e2", "e3", "e4"].map((id) => ({ id, kind: "CONTENT_REPORT", input: "Minaccia", allowed: ["DISMISS", "HIDE"], aiAnswer: "DISMISS", expected: "HIDE" }));
+      const { service, prisma } = setup({ bank });
+      prisma.adminCaseAdvice.groupBy.mockResolvedValue([{ kind: "CONTENT_REPORT", _count: { _all: 50 } }]);
+      const ask = vi.spyOn(service as unknown as { askRules: () => Promise<unknown> }, "askRules").mockResolvedValue([]);
+      expect(await service.proposeRules(new Date("2026-11-29T20:00:00Z"))).toBe(0);
+      expect(ask).not.toHaveBeenCalled();
+      expect(ruleWorthyKinds(bank, [{ kind: "CONTENT_REPORT", count: 40 }])).toEqual(new Set(["CONTENT_REPORT"]));
+      expect(ruleWorthyKinds(bank.slice(0, 3), [])).toEqual(new Set());
+    } finally {
+      if (prev === undefined) delete process.env.ANTHROPIC_API_KEY;
+      else process.env.ANTHROPIC_API_KEY = prev;
+    }
+  });
+
+  it("con tanto traffico la parola senza risultato deve essere più cercata: 1 ricerca ogni 500", () => {
+    expect(noResultMinSearches(0)).toBe(5);
+    expect(noResultMinSearches(2_500)).toBe(5);
+    expect(noResultMinSearches(10_000)).toBe(20);
   });
 
   it("parola senza risultato: proposta solo se l'IA ora trova un mestiere", async () => {
@@ -273,6 +301,8 @@ describe("servizio", () => {
     expect(await service.noResultProposals(new Date(Date.UTC(2026, 11, 16)))).toBe(1);
     // La parola da sola, non la frase: un verbo da solo non porta a nessun mestiere.
     expect(problemMatch.classifyFresh).toHaveBeenCalledWith("serranda");
+    // Solo le ricerche contate: mai quelle dei browser "Non contare" (admin e prove).
+    expect(prisma.problemDescription.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ counted: true }) }));
     expect(created[0]).toMatchObject({ key: "NO_RESULT_WORD:serrand", kind: "NO_RESULT_WORD", payload: { title: "Con «serranda» suggerisci Fabbro", data: { word: "serrand", categorySlug: "fabbro" } } });
     expect((created[0] as { payload: { why: string } }).payload.why).toMatch(/^«serranda» è stata scritta in 5 ricerche, in 4 giorni diversi/);
     // Le proposte in attesa sotto la soglia nuova escono dalla coda; quelle decise restano.

@@ -408,7 +408,7 @@ export class ProblemMatchService {
     catalog,
   ) => this.callClaudeWithPhoto(text, image, mediaType, catalog);
 
-  async match(description: string, city?: string, chosen?: string, photo?: string): Promise<ProblemMatchResult> {
+  async match(description: string, city?: string, chosen?: string, photo?: string, uncounted = false): Promise<ProblemMatchResult> {
     const text = anonymizeProblemText(description);
     const fromPhoto = photo ? this.takePhotoResult(photo) : null;
     const { classified, ai } = fromPhoto ?? (await this.classify(description, text));
@@ -440,6 +440,7 @@ export class ProblemMatchService {
           aiOutcome: ai?.outcome ?? null,
           chosenCategory,
           withPhoto: Boolean(fromPhoto),
+          counted: !uncounted,
         },
       })
       .catch((error: unknown) => this.logger.warn(`Descrizione non salvata: ${String(error)}`));

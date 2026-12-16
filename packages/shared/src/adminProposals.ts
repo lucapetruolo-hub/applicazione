@@ -157,6 +157,8 @@ export type AdminProposalList = {
   items: AdminProposal[];
   /** Tutte quelle in attesa che questo admin può approvare. */
   total: number;
+  /** Parole rimaste fuori dalla coda piena (al massimo 10 parole in coda), in attesa di un posto. */
+  waiting?: number;
 };
 
 /** Una proposta fermata con "No, mai": si può rimettere in Da approvare. */

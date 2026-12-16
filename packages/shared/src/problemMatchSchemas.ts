@@ -13,6 +13,11 @@ export const problemMatchRequestSchema = z.object({
   chosen: z.string().trim().max(40).optional(),
   /** Ricerca partita da una foto: il risultato già pronto (docs/changelog/2026-11-13-ricerca-con-foto.md). */
   photo: z.string().uuid().optional(),
+  /**
+   * Ricerca da un browser con "Non contare questo browser" (admin e chi prova il sito):
+   * non fa nascere proposte in Admin (docs/changelog/2026-12-16-soglie-da-approvare.md).
+   */
+  uncounted: z.boolean().optional(),
 });
 export type ProblemMatchRequest = z.infer<typeof problemMatchRequestSchema>;
 

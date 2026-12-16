@@ -58,6 +58,10 @@ describe("ProblemMatchService", () => {
     expect(result.reportId).toEqual(expect.any(String));
     expect(prisma.problemDescription.create).toHaveBeenCalledWith({ data: expect.objectContaining({ id: result.reportId }) });
     expect((await service.match("perdita dal rubinetto del lavandino")).reportId).toBeNull();
+    expect(prisma.problemDescription.create).toHaveBeenLastCalledWith({ data: expect.objectContaining({ counted: true }) });
+    // Browser "Non contare" (admin e prove): salvata, ma fuori dalle proposte di Admin (docs/changelog/2026-12-16-soglie-da-approvare.md).
+    await service.match("perdita dal rubinetto del lavandino", undefined, undefined, undefined, true);
+    expect(prisma.problemDescription.create).toHaveBeenLastCalledWith({ data: expect.objectContaining({ counted: false }) });
   });
 
   it("la segnalazione vale una volta, solo sulle proposte dell'IA, e la nota perde i contatti", async () => {

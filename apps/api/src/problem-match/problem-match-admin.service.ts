@@ -29,7 +29,7 @@ import {
 } from "@professionisti/shared";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { PRISMA } from "../prisma/prisma.module";
-import { COUNTED_USER, countingFrom, sinceLaunch } from "../site-counts/counted";
+import { COUNTED_USER, countedSearchWhere, countingFrom, sinceLaunch } from "../site-counts/counted";
 import { ProblemMatchService } from "./problem-match.service";
 import { ServiceNamesService } from "./service-names.service";
 import { ServiceCatalogService } from "./service-catalog.service";
@@ -160,8 +160,9 @@ export class ProblemMatchAdminService {
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60_000);
     const [descriptions, lastMonth, words, suggested, aiCalls, reports, multiTrade] = await Promise.all([
       this.prisma.problemDescription.findMany({ where, orderBy: { createdAt: "desc" }, take: 200 }),
+      // I numeri del mese senza le ricerche dei browser "Non contare", dal lancio (docs/changelog/2026-12-16-soglie-da-approvare.md).
       this.prisma.problemDescription.findMany({
-        where: { createdAt: { gte: since } },
+        where: { createdAt: { gte: since }, ...countedSearchWhere(countingFrom()) },
         select: { text: true, city: true, categories: true, outOfService: true, safety: true, source: true, missingTrade: true, chosenCategory: true },
       }),
       this.prisma.problemWord.findMany({ orderBy: { createdAt: "desc" } }),
@@ -278,10 +279,16 @@ export class ProblemMatchAdminService {
    * prestazioni standard (le nostre e quelle aggiunte dall'admin) e quelle
    * scritte a mano dai professionisti, ognuna con quanti la usano.
    */
-  async handwrittenServices(): Promise<ServiceNamesAdminOverview> {
-    const [services, aliases, standard, canonical, searchedCounts] = await Promise.all([
+  /**
+   * `onlyCounted`: senza account di prova anche prima del lancio (le proposte di
+   * "Da approvare"); la pagina li toglie solo dal lancio, per poterla provare.
+   */
+  async handwrittenServices(onlyCounted = false): Promise<ServiceNamesAdminOverview> {
+    // Mai gli account di prova nelle proposte; nella pagina dal lancio (§395, docs/changelog/2026-12-16-soglie-da-approvare.md).
+    const withoutTests = onlyCounted || countingFrom() !== null ? { user: { testAccountAt: null } } : {};
+    const [services, aliases, standard, canonical, searchedCounts, profiles] = await Promise.all([
       this.prisma.professionalService.findMany({
-        where: { professionalProfile: { isDemo: false, deletedAt: null } },
+        where: { professionalProfile: { isDemo: false, deletedAt: null, ...withoutTests } },
         select: {
           name: true,
           professionalProfileId: true,
@@ -292,7 +299,16 @@ export class ProblemMatchAdminService {
       this.prisma.standardServiceName.findMany({ orderBy: { createdAt: "asc" } }),
       this.serviceNamesService.canonicalizer(),
       this.serviceNamesService.searchedCounts(),
+      // Quanti professionisti per mestiere, per la quota minima (docs/changelog/2026-12-16-soglie-da-approvare.md).
+      this.prisma.professionalProfile.findMany({
+        where: { isDemo: false, deletedAt: null, ...withoutTests },
+        select: { category: { select: { slug: true } }, extraCategories: { select: { slug: true } } },
+      }),
     ]);
+    const totalBySlug = new Map<string, number>();
+    for (const p of profiles) {
+      for (const slug of new Set([p.category.slug, ...p.extraCategories.map((c) => c.slug)])) totalBySlug.set(slug, (totalBySlug.get(slug) ?? 0) + 1);
+    }
 
     type Group = { name: string; variants: Set<string>; professionals: Set<string> };
     // Per mestiere: nome (chiave) → chi lo usa. Una prestazione conta in tutti i mestieri del professionista.
@@ -329,7 +345,7 @@ export class ProblemMatchAdminService {
         .map(([name, searchCount]) => ({ name, searchCount, professionalCount: byName.get(serviceNameKey(name))?.professionals.size ?? 0 }))
         .sort((a, b) => b.searchCount - a.searchCount || a.name.localeCompare(b.name, "it"))
         .slice(0, SEARCHED_ADMIN_ROWS);
-      return { slug: category.slug, label: category.label, standard: standardRows, handwritten, searched };
+      return { slug: category.slug, label: category.label, standard: standardRows, handwritten, searched, professionalTotal: totalBySlug.get(category.slug) ?? 0 };
     });
 
     return {

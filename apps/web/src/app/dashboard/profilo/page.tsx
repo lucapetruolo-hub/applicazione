@@ -701,7 +701,9 @@ export default function DashboardProfiloPage() {
   const { pendingHref, cancelLeave } = useUnsavedChangesGuard(isDirty);
   const [isSavingBeforeLeave, setIsSavingBeforeLeave] = useState(false);
 
-  const companyNameForPrivate = (fiscalEntityType ?? user?.signupEntityType ?? null) === "PRIVATE_INDIVIDUAL" && looksLikeCompanyName(businessName);
+  // "Lavoro occasionale": niente lettere del DM 37/2008 (docs/changelog/2026-12-16-imparato-dai-siti-simili.md).
+  const isPrivateWorker = (fiscalEntityType ?? user?.signupEntityType ?? null) === "PRIVATE_INDIVIDUAL";
+  const companyNameForPrivate = isPrivateWorker && looksLikeCompanyName(businessName);
 
   // Sagoma e barra di attesa al posto della pagina vuota (docs/changelog/2026-11-10-barra-in-ogni-attesa.md).
   if (isLoading || (token && isLoadingProfile)) return <PageLoading variant="form" />;
@@ -854,7 +856,7 @@ export default function DashboardProfiloPage() {
         spokenLanguages,
         yearsOfExperience: yearsOfExperience.trim() ? Number(yearsOfExperience.trim()) : undefined,
         certifications: certifications.trim() || undefined,
-        installerQualifications: validInstallerQualifications(installerQualifications, categorySlugs),
+        installerQualifications: validInstallerQualifications(installerQualifications, categorySlugs, isPrivateWorker),
         fgasRegistrationNumber: validFgasNumber(fgasRegistrationNumber, categorySlugs) ?? "",
         hasLiabilityInsurance,
         services: cleanedServices.map((service) => ({
@@ -1732,7 +1734,7 @@ export default function DashboardProfiloPage() {
             />
           </YStack>
 
-          <InstallerQualificationsPicker categorySlugs={categorySlugs} value={installerQualifications} onChange={setInstallerQualifications} />
+          <InstallerQualificationsPicker categorySlugs={categorySlugs} value={installerQualifications} onChange={setInstallerQualifications} isPrivate={isPrivateWorker} />
 
           {/* Registro F-gas (docs/changelog/2026-11-23-termoidraulico.md): solo per chi tocca il gas di condizionatori e frigoriferi. */}
           {hasFgasCategory(categorySlugs) ? (

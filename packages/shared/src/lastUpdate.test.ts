@@ -7,6 +7,12 @@ describe("lastUpdateText", () => {
     assert.equal(lastUpdateText({ actor: "CLIENT", automatic: true, hidden: false, message: "Il cliente ha accettato il preventivo." }, "PROFESSIONAL"), "Il cliente ha accettato il preventivo");
     assert.equal(lastUpdateText({ actor: "SYSTEM", automatic: false, hidden: false, message: "La richiesta è stata chiusa per scadenza." }, "CLIENT"), "La richiesta è stata chiusa per scadenza");
   });
+  it("al cliente i suoi passi in seconda persona, come in chat", () => {
+    const sent = { actor: "CLIENT" as const, automatic: true, hidden: false, message: "Il cliente ha inviato una richiesta di preventivo direttamente a te." };
+    assert.equal(lastUpdateText(sent, "CLIENT"), "Hai inviato la richiesta di preventivo");
+    assert.equal(lastUpdateText(sent, "PROFESSIONAL"), "Il cliente ha inviato una richiesta di preventivo direttamente a te");
+    assert.equal(lastUpdateText({ ...sent, message: "Il cliente ha accettato il preventivo: lavoro fissato, pagamento diretto al professionista." }, "CLIENT"), "Hai accettato il preventivo");
+  });
   it("passi lunghi: solo la parte prima dei due punti", () => {
     assert.equal(lastUpdateText({ actor: "CLIENT", automatic: true, hidden: false, message: "Il cliente ha accettato il preventivo e pagato l'acconto online: lavoro fissato, saldo online a lavoro finito." }, "PROFESSIONAL"), "Il cliente ha accettato il preventivo e pagato l'acconto online");
   });

@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, useState, type ChangeEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { JOB_LIMIT_REACHED_MESSAGE, chatPaymentWarning, chatPaymentWarningText, type ConversationEvent, type MySubscription } from "@professionisti/shared";
+import { CHAT_AGREEMENTS_NOTE, JOB_LIMIT_REACHED_MESSAGE, chatPaymentWarning, chatPaymentWarningText, isQuoteAcceptedEvent, type ConversationEvent, type MySubscription } from "@professionisti/shared";
 import { ApiError } from "@professionisti/api-client";
 import { Avatar, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -729,6 +729,13 @@ export function ConversationView({
                           {formatEventTime(event.createdAt)}
                         </Text>
                       </Text>
+                      {/* Dopo l'accettazione i contatti sono visibili e gli accordi si spostano al telefono:
+                          una riga, una volta, sotto quel passo (docs/changelog/2026-12-16-imparato-dai-siti-simili.md). */}
+                      {isQuoteAcceptedEvent(event) ? (
+                        <Text fontSize={13} color={brand.grafite70} textAlign="center" role="note" data-testid="chat-agreements-note">
+                          {CHAT_AGREEMENTS_NOTE}
+                        </Text>
+                      ) : null}
                       {renderEventMedia(event)}
                     </YStack>
                   </Fragment>
