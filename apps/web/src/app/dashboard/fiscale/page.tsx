@@ -20,6 +20,7 @@ import {
   FISCAL_RESIDENCE_ABROAD_MESSAGE,
   COMPANY_NAME_FOR_PRIVATE_MESSAGE,
   looksLikeCompanyName,
+  displayPersonName,
 } from "@professionisti/shared";
 import { apiClient } from "@/lib/apiClient";
 import { LoadErrorNotice } from "@/components/LoadErrorNotice";
@@ -1245,7 +1246,7 @@ function DashboardFiscaleContent() {
                 {/* Chi fa la verifica dell'identità per l'azienda (collaudo E-06). */}
                 {entityType === "BUSINESS" && (repFields.firstName || repFields.lastName) ? (
                   <Text color={brand.grafite70}>
-                    Legale rappresentante: {[repFields.firstName, repFields.lastName].filter(Boolean).join(" ")}
+                    Legale rappresentante: {displayPersonName([repFields.firstName, repFields.lastName].filter(Boolean).join(" "))}
                   </Text>
                 ) : null}
                 <Text color={brand.grafite70}>

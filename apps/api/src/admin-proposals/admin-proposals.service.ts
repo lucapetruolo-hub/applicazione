@@ -39,6 +39,7 @@ import {
   PROFILE_REMINDER_GAP_DAYS,
   PROFILE_REMINDER_MAX_DAYS,
   PROFILE_REMINDER_MIN_DAYS,
+  capWordProposals,
   categoryChangeWordCandidates,
   NO_SUGGESTION,
   categoryLabel,
@@ -128,7 +129,10 @@ export class AdminProposalsService implements OnApplicationBootstrap {
       orderBy: [{ score: "desc" }, { createdAt: "asc" }],
     });
     const allowed = rows.filter((row) => row.kind in ADMIN_PROPOSAL_KINDS_INFO && adminCan(roles, ADMIN_PROPOSAL_KINDS_INFO[row.kind as AdminProposalKind].scope));
-    return { total: allowed.length, items: allowed.slice(0, ADMIN_PROPOSALS_VISIBLE).map(toView) };
+    // Parole fuori dalla coda piena (docs/changelog/2026-12-16-soglie-da-approvare.md).
+    const waitingRows = await this.prisma.adminProposal.findMany({ where: { status: "WAITING" }, select: { kind: true } });
+    const waiting = waitingRows.filter((row) => row.kind in ADMIN_PROPOSAL_KINDS_INFO && adminCan(roles, ADMIN_PROPOSAL_KINDS_INFO[row.kind as AdminProposalKind].scope)).length;
+    return { total: allowed.length, items: allowed.slice(0, ADMIN_PROPOSALS_VISIBLE).map(toView), waiting };
   }
 
   /** Le proposte fermate con "No, mai" che questo admin può rimettere in Da approvare. */
@@ -336,9 +340,15 @@ export class AdminProposalsService implements OnApplicationBootstrap {
         this.logger.warn(`Proposte ${kind} non calcolate: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    await this.save(candidates, now);
-    await this.dropStale(candidates, now);
-    return candidates.length;
+    // Al massimo WORDS_IN_QUEUE_MAX parole in coda (docs/changelog/2026-12-16-soglie-da-approvare.md):
+    // le altre restano "in attesa di un posto" (WAITING), contate in Da approvare.
+    const kept = capWordProposals(candidates);
+    const keptSet = new Set(kept);
+    const waiting = candidates.filter((c) => !keptSet.has(c));
+    await this.save(kept, now);
+    await this.dropStale([...kept, ...waiting], now);
+    await this.saveWaiting(waiting);
+    return kept.length;
   }
 
   /**
@@ -358,6 +368,22 @@ export class AdminProposalsService implements OnApplicationBootstrap {
     if (ids.length) await this.prisma.adminProposal.deleteMany({ where: { id: { in: ids } } });
   }
 
+  /**
+   * Parole rimaste fuori dalla coda piena: WAITING, non si vedono e non si
+   * approvano; servono solo a dire "altre N aspettano un posto". Quelle che
+   * non sono più fuori si tolgono; una già decisa non cambia.
+   */
+  private async saveWaiting(waiting: Candidate[]): Promise<void> {
+    const existing = await this.prisma.adminProposal.findMany({ where: { key: { in: waiting.map((c) => c.key) } } });
+    const byKey = new Map(existing.map((row) => [row.key, row]));
+    for (const c of waiting) {
+      const row = byKey.get(c.key);
+      if (!row) await this.prisma.adminProposal.create({ data: { key: c.key, kind: c.kind, score: c.score, status: "WAITING", payload: toPayload(c) } });
+      else if (row.status === "PENDING" || row.status === "WAITING") await this.prisma.adminProposal.update({ where: { id: row.id }, data: { status: "WAITING", score: c.score, payload: toPayload(c) } });
+    }
+    await this.prisma.adminProposal.deleteMany({ where: { status: "WAITING", key: { notIn: waiting.map((c) => c.key) } } });
+  }
+
   /** Salva le proposte calcolate: nuove in attesa, aggiornate le altre; "No, mai" non torna. */
   private async save(candidates: Candidate[], now: Date): Promise<void> {
     const existing = await this.prisma.adminProposal.findMany({ where: { key: { in: candidates.map((c) => c.key) } } });
@@ -368,6 +394,9 @@ export class AdminProposalsService implements OnApplicationBootstrap {
         await this.prisma.adminProposal.create({ data: { key: c.key, kind: c.kind, score: c.score, payload: toPayload(c) } });
       } else if (row.status === "PENDING" || row.status === "SNOOZED") {
         await this.prisma.adminProposal.update({ where: { id: row.id }, data: { score: c.score, payload: toPayload(c) } });
+      } else if (row.status === "WAITING") {
+        // Si è liberato un posto: entra in coda.
+        await this.prisma.adminProposal.update({ where: { id: row.id }, data: { status: "PENDING", score: c.score, payload: toPayload(c) } });
       } else if (row.status === "APPROVED" && row.decidedAt && now.getTime() - row.decidedAt.getTime() > REPROPOSE_AFTER_DAYS * DAY_MS) {
         await this.prisma.adminProposal.update({ where: { id: row.id }, data: { status: "PENDING", score: c.score, payload: toPayload(c), decidedAt: null, decidedById: null, result: null } });
       }
@@ -502,7 +531,7 @@ export class AdminProposalsService implements OnApplicationBootstrap {
   private async dictionaryWords(): Promise<Candidate[]> {
     const [rows, taught] = await Promise.all([
       // Dal lancio, come tutti i numeri di attività (§395): le prove di prima non insegnano parole.
-      this.prisma.problemDescription.findMany({ where: launchedWhere(), select: { text: true, categories: true, source: true, outOfService: true, service: true, createdAt: true } }),
+      this.prisma.problemDescription.findMany({ where: { counted: true, ...launchedWhere() }, select: { text: true, categories: true, source: true, outOfService: true, service: true, createdAt: true } }),
       this.prisma.problemWord.findMany({ select: { word: true } }),
     ]);
     return dictionaryWordCandidates(rows, taught.map((t) => t.word))
@@ -543,7 +572,7 @@ export class AdminProposalsService implements OnApplicationBootstrap {
       // Anche le ricerche: mestiere toccato diverso dal primo, o nessun mestiere trovato e poi uno scelto
       // (docs/changelog/2026-11-27-il-sito-impara.md, miglioria 1 scelta da Luca).
       this.prisma.problemDescription.findMany({
-        where: { chosenCategory: { not: null }, ...(from ? { createdAt: { gte: from } } : {}) },
+        where: { chosenCategory: { not: null }, counted: true, ...(from ? { createdAt: { gte: from } } : {}) },
         select: { text: true, categories: true, chosenCategory: true, createdAt: true },
       }),
       this.prisma.problemWord.findMany({ select: { word: true } }),
@@ -582,7 +611,7 @@ export class AdminProposalsService implements OnApplicationBootstrap {
   private async serviceWords(): Promise<Candidate[]> {
     const [rows, taught] = await Promise.all([
       this.prisma.problemDescription.findMany({
-        where: { source: "ia", service: { not: null }, ...launchedWhere() },
+        where: { source: "ia", service: { not: null }, counted: true, ...launchedWhere() },
         select: { text: true, categories: true, source: true, outOfService: true, service: true, createdAt: true },
       }),
       this.prisma.problemWord.findMany({ select: { word: true, serviceName: true } }),
@@ -607,7 +636,7 @@ export class AdminProposalsService implements OnApplicationBootstrap {
   }
 
   private async standardServices(): Promise<Candidate[]> {
-    const overview = await this.problemMatchAdminService.handwrittenServices();
+    const overview = await this.problemMatchAdminService.handwrittenServices(true);
     return standardServiceCandidates(overview)
       .slice(0, 5)
       .map((s) => {
@@ -625,7 +654,7 @@ export class AdminProposalsService implements OnApplicationBootstrap {
   }
 
   private async mergeServiceNames(): Promise<Candidate[]> {
-    const overview = await this.problemMatchAdminService.handwrittenServices();
+    const overview = await this.problemMatchAdminService.handwrittenServices(true);
     return mergeCandidates(overview)
       .slice(0, 5)
       .map((m) => ({

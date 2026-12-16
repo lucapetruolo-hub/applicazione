@@ -3886,6 +3886,11 @@ model ProblemDescription {
   reportedAt     DateTime?
   reportReason   String?
   reportNote     String?
+  /// false se la ricerca viene da un browser con "Non contare questo browser"
+  /// (admin e chi prova il sito) o da un robot: resta in "Mestieri richiesti"
+  /// ma non fa nascere proposte in "Da approvare"
+  /// (docs/changelog/2026-12-16-soglie-da-approvare.md). Solo sì/no, nessun dato di chi cerca.
+  counted        Boolean   @default(true)
   createdAt      DateTime  @default(now())
 
   @@index([createdAt])
@@ -4079,7 +4084,8 @@ model AdminProposal {
   id           String    @id @default(uuid())
   key          String    @unique
   kind         String
-  // PENDING, APPROVED, SNOOZED, REJECTED.
+  // PENDING, APPROVED, SNOOZED, REJECTED; WAITING = parola fuori dalla coda piena,
+  // non si vede (docs/changelog/2026-12-16-soglie-da-approvare.md).
   status       String    @default("PENDING")
   // Dati per eseguirla e per l'anteprima (tipo `AdminProposal` in packages/shared).
   payload      Json

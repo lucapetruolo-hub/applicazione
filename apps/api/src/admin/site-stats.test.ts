@@ -223,6 +223,22 @@ describe("consigli", () => {
     expect(advice[0]).toMatchObject({ level: "URGENT", title: "Richiesta di preventivo: l'invio non riesce" });
   });
 
+  it("dati rifiutati: almeno 10 e almeno il 2% degli invii; gli errori del sito no (docs/changelog/2026-12-16-soglie-da-approvare.md)", () => {
+    const failures = [{ form: "RICHIESTA" as const, kind: "DATI" as const, count: 12 }];
+    expect(buildSiteAdvice(baseInput({ failures, submitsOk: [{ form: "RICHIESTA", count: 2_000 }] }))).toEqual([]);
+    expect(buildSiteAdvice(baseInput({ failures, submitsOk: [{ form: "RICHIESTA", count: 300 }] }))[0]).toMatchObject({ title: "Richiesta di preventivo: molti invii rifiutati" });
+    const server = [{ form: "RICHIESTA" as const, kind: "SERVER" as const, count: 5 }];
+    expect(buildSiteAdvice(baseInput({ failures: server, submitsOk: [{ form: "RICHIESTA", count: 100_000 }] }))[0]).toMatchObject({ level: "URGENT" });
+  });
+
+  it("motivi di disdetta: almeno 3 e almeno il 20% delle disdette con un motivo (docs/changelog/2026-12-16-soglie-da-approvare.md)", () => {
+    const few = { kind: "PRO_ACCOUNT" as const, reason: "FEW_REQUESTS" as const, count: 3 };
+    const other = (count: number) => ({ kind: "SUBSCRIPTION" as const, reason: "OTHER" as const, count });
+    const titles = (rows: SiteAdviceInput["churnReasons"]) => buildSiteAdvice(baseInput({ churnReasons: rows })).map((a) => a.title);
+    expect(titles([few, other(27)])).not.toContain("Professionisti se ne vanno perché ricevono poche richieste");
+    expect(titles([few, other(9)])).toContain("Professionisti se ne vanno perché ricevono poche richieste");
+  });
+
   it("professionisti da chiamare, con i nomi", () => {
     const advice = buildSiteAdvice(
       baseInput({

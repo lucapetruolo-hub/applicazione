@@ -134,3 +134,4 @@ export * from "./cashbook";
 export * from "./monthlyAccounts";
 export * from "./monthlyAccountsSchemas";
 export * from "./lastUpdate";
+export * from "./spokenLanguages";

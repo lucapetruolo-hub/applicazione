@@ -237,8 +237,16 @@ export const PROFILE_ADVICE_MAX_SHARE = 0.03;
 /** Invii non riusciti in 7 giorni per un "errore del sito". */
 export const FAILURE_ADVICE_SERVER = 5;
 export const FAILURE_ADVICE_OTHER = 10;
+/**
+ * Dati rifiutati o rete: in più almeno questa quota degli invii del modulo
+ * (riusciti + non riusciti). Gli errori del sito restano a numero fisso:
+ * anche se rari sono guasti (Luca 16/12/2026, docs/changelog/2026-12-16-soglie-da-approvare.md).
+ */
+export const FAILURE_ADVICE_OTHER_SHARE = 0.02;
 /** Motivi uguali scelti negli ultimi 90 giorni per farne un consiglio. */
 export const CHURN_ADVICE_MIN = 3;
+/** In più il motivo deve essere almeno questa quota delle disdette con un motivo (stessa fonte). */
+export const CHURN_ADVICE_MIN_SHARE = 0.2;
 /** Richieste nell'ultimo periodo per consigliare di reclutare in una casella. */
 export const RECRUIT_MIN_REQUESTS = 3;
 const MAX_ADVICE = 8;
@@ -265,6 +273,8 @@ export type SiteAdviceInput = {
   profileViews: number;
   /** Ultimi 7 giorni. */
   failures: { form: SubmitFormKey; kind: SubmitFailureKind; count: number }[];
+  /** Invii riusciti degli ultimi 7 giorni, contati dall'API (`SubmitOkInterceptor`). */
+  submitsOk?: { form: SubmitFormKey; count: number }[];
   unknownJobs: AdminSiteStats["unknownJobs"];
   /** Mestieri che il sito non ha, scritti dall'IA, ultimi 30 giorni (docs/changelog/2026-11-11-mestieri-che-mancano.md). */
   missingTrades?: MissingTrade[];
@@ -374,8 +384,11 @@ export function buildSiteAdvice(input: SiteAdviceInput): SiteAdvice[] {
     row[f.kind] += f.count;
     failuresBy.set(f.form, row);
   }
+  const okBy = new Map((input.submitsOk ?? []).map((row) => [row.form, row.count]));
   for (const [form, counts] of failuresBy) {
     const label = SUBMIT_FORM_LABEL[form];
+    const sent = (okBy.get(form) ?? 0) + counts.RETE + counts.SERVER + counts.DATI;
+    const manyOf = (n: number) => n >= FAILURE_ADVICE_OTHER && n >= FAILURE_ADVICE_OTHER_SHARE * sent;
     if (counts.SERVER >= FAILURE_ADVICE_SERVER) {
       advice.push({
         key: `failure-server:${form}`,
@@ -384,7 +397,7 @@ export function buildSiteAdvice(input: SiteAdviceInput): SiteAdvice[] {
         why: `Negli ultimi 7 giorni ${plural(counts.SERVER, "invio è fallito", "invii sono falliti")} per un errore del sito.`,
         todo: "Chiedi a chi segue il sito di controllare subito: le persone provano e non ci riescono.",
       });
-    } else if (counts.DATI >= FAILURE_ADVICE_OTHER) {
+    } else if (manyOf(counts.DATI)) {
       advice.push({
         key: `failure-data:${form}`,
         level: "IMPORTANT",
@@ -392,7 +405,7 @@ export function buildSiteAdvice(input: SiteAdviceInput): SiteAdvice[] {
         why: `Negli ultimi 7 giorni il modulo ha rifiutato ${counts.DATI} invii perché i dati non andavano bene.`,
         todo: "Il modulo confonde: va reso più chiaro (campi, esempi, messaggi d'errore).",
       });
-    } else if (counts.RETE >= FAILURE_ADVICE_OTHER) {
+    } else if (manyOf(counts.RETE)) {
       advice.push({
         key: `failure-network:${form}`,
         level: "TIP",
@@ -493,8 +506,11 @@ export function buildSiteAdvice(input: SiteAdviceInput): SiteAdvice[] {
   // Chi se ne va e perché.
   const churn = (kinds: ChurnKind[], reason: ChurnReason) =>
     input.churnReasons.filter((c) => kinds.includes(c.kind) && c.reason === reason).reduce((s, c) => s + c.count, 0);
+  // Almeno CHURN_ADVICE_MIN e almeno CHURN_ADVICE_MIN_SHARE delle disdette con un motivo, degli stessi tipi.
+  const churnAll = (kinds: ChurnKind[]) => input.churnReasons.filter((c) => kinds.includes(c.kind)).reduce((s, c) => s + c.count, 0);
+  const enoughChurn = (n: number, kinds: ChurnKind[]) => n >= CHURN_ADVICE_MIN && n >= CHURN_ADVICE_MIN_SHARE * churnAll(kinds);
   const fewRequests = churn(["PRO_ACCOUNT", "SUBSCRIPTION"], "FEW_REQUESTS");
-  if (fewRequests >= CHURN_ADVICE_MIN) {
+  if (enoughChurn(fewRequests, ["PRO_ACCOUNT", "SUBSCRIPTION"])) {
     advice.push({
       key: "churn:few-requests",
       level: "IMPORTANT",
@@ -504,7 +520,7 @@ export function buildSiteAdvice(input: SiteAdviceInput): SiteAdvice[] {
     });
   }
   const hard = churn(["CLIENT_ACCOUNT", "PRO_ACCOUNT", "SUBSCRIPTION"], "HARD_TO_USE");
-  if (hard >= CHURN_ADVICE_MIN) {
+  if (enoughChurn(hard, ["CLIENT_ACCOUNT", "PRO_ACCOUNT", "SUBSCRIPTION"])) {
     advice.push({
       key: "churn:hard",
       level: "IMPORTANT",
@@ -536,7 +552,7 @@ export function buildSiteAdvice(input: SiteAdviceInput): SiteAdvice[] {
       });
     }
     const expensive = churn(["PRO_ACCOUNT", "SUBSCRIPTION"], "TOO_EXPENSIVE");
-    if (expensive >= CHURN_ADVICE_MIN) {
+    if (enoughChurn(expensive, ["PRO_ACCOUNT", "SUBSCRIPTION"])) {
       advice.push({
         key: "price:expensive",
         level: "IMPORTANT",

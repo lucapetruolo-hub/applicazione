@@ -33,5 +33,15 @@ export function daySinceLaunch(day: Date, from: Date | null): Date {
   return sinceLaunch(day, dayFrom(from));
 }
 
+/**
+ * Ricerche dei browser "Non contare" (admin e prove) fuori dai numeri delle
+ * pagine Admin: dal lancio, perché prima si vede tutto per poter provare
+ * (docs/changelog/2026-12-16-soglie-da-approvare.md). Le proposte di "Da
+ * approvare" le escludono sempre.
+ */
+export function countedSearchWhere(from: Date | null): { counted?: true } {
+  return from ? { counted: true } : {};
+}
+
 /** Persona che conta nei numeri: non un account di prova (§395). */
 export const COUNTED_USER = { testAccountAt: null };
