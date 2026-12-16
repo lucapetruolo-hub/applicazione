@@ -82,6 +82,35 @@ test("lettore di schermo: si sente quanti suggerimenti ci sono e quale è eviden
   expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 });
 
+test("suggerimenti in ritardo: non si aprono sopra gli altri campi dopo Tab o Esc", async ({ page }) => {
+  // Prova dal vivo del 16/12/2026: l'elenco della via restava sopra CAP e
+  // Comune (docs/changelog/2026-12-16-suggerimenti-via.md).
+  await page.route(`${API_URL}/address/status`, (route) => route.fulfill({ json: { available: true } }));
+  await page.route(`${API_URL}/address/suggestions**`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await route.fulfill({ json: SUGGESTIONS }).catch(() => undefined);
+  });
+  await goToAddressStep(page);
+  const address = page.getByRole("combobox", { name: /Indirizzo/ });
+
+  await address.click();
+  await address.pressSequentially("Via Rom", { delay: 20 });
+  await address.press("Tab");
+  await page.waitForTimeout(1200);
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+
+  await address.click();
+  await address.pressSequentially("a", { delay: 20 });
+  await address.press("Escape");
+  await page.waitForTimeout(1200);
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(address).toHaveAttribute("aria-expanded", "false");
+
+  // Scrivendo di nuovo l'elenco torna.
+  await address.pressSequentially("g", { delay: 20 });
+  await expect(page.getByRole("listbox")).toBeVisible();
+});
+
 test("le categorie compaiono già in ordine, senza riordinarsi", async ({ page }) => {
   await page.route(`${API_URL}/categories/popular**`, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 700));

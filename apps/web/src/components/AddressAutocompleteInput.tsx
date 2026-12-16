@@ -82,6 +82,11 @@ export function AddressAutocompleteInput({ value, onChange, onSelect, placeholde
   // (tutte le lettere digitate + la scelta finale) invece di ogni richiesta.
   const sessionRef = useRef<string | null>(null);
   const listboxId = useId();
+  // La risposta di Google arriva dopo 300 ms: se nel frattempo si è passati a
+  // un altro campo o si è premuto Esc, l'elenco non deve riaprirsi sopra gli
+  // altri campi (prova dal vivo del 16/12/2026, docs/changelog/2026-12-16-suggerimenti-via.md).
+  const inputRef = useRef<HTMLInputElement>(null);
+  const dismissedRef = useRef(false);
 
   // Solo le coordinate, non l'oggetto: un oggetto nuovo a ogni render del
   // genitore rifarebbe la ricerca a vuoto.
@@ -102,6 +107,9 @@ export function AddressAutocompleteInput({ value, onChange, onSelect, placeholde
     if (input.length < 3) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
+      // Il comune scritto in un altro campo sposta la zona preferita e rifà
+      // questa ricerca: senza il cursore qui non si chiede niente a Google.
+      if (typeof document !== "undefined" && document.activeElement !== inputRef.current) return;
       try {
         sessionRef.current ??= newSessionToken();
         const result = await apiClient.addressSuggestions({
@@ -115,7 +123,8 @@ export function AddressAutocompleteInput({ value, onChange, onSelect, placeholde
         const wantedCity = cityName ? normalizePlaceName(cityName) : null;
         setSuggestions(result.filter((s) => !wantedCity || normalizePlaceName(s.secondary).includes(wantedCity)));
         setHighlighted(-1);
-        setOpen(true);
+        const focused = typeof document !== "undefined" && document.activeElement === inputRef.current;
+        setOpen(focused && !dismissedRef.current);
       } catch {
         // Servizio non disponibile: il campo resta utilizzabile come testo libero.
         if (!cancelled) {
@@ -163,17 +172,25 @@ export function AddressAutocompleteInput({ value, onChange, onSelect, placeholde
 
   return (
     <div className="address-autocomplete">
-      <input aria-label={ariaLabel ?? placeholder}
+      <input ref={inputRef}
+        aria-label={ariaLabel ?? placeholder}
         value={value}
         onChange={(e) => {
           typedRef.current = true;
+          dismissedRef.current = false;
           setWrongCity(null);
           onChange(e.target.value);
         }}
         disabled={disabled}
-        onFocus={() => suggestions.length > 0 && setOpen(true)}
+        onFocus={() => suggestions.length > 0 && !dismissedRef.current && setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => {
+          // Esc vale anche mentre l'elenco sta arrivando: non si riapre da solo.
+          if (e.key === "Escape") {
+            dismissedRef.current = true;
+            setOpen(false);
+            return;
+          }
           if (!open || suggestions.length === 0) return;
           if (e.key === "ArrowDown") {
             e.preventDefault();
@@ -184,8 +201,6 @@ export function AddressAutocompleteInput({ value, onChange, onSelect, placeholde
           } else if (e.key === "Enter" && highlighted >= 0) {
             e.preventDefault();
             void choose(suggestions[highlighted]!);
-          } else if (e.key === "Escape") {
-            setOpen(false);
           }
         }}
         placeholder={placeholder}
