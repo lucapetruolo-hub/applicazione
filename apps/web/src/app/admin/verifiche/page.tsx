@@ -30,6 +30,15 @@ const IDENTITY_LABEL: Record<NonNullable<Row["identity"]>["status"], { text: str
   EXPIRED: { text: "Documento e selfie: scaduta", tone: "neutral" },
 };
 
+// Controllo a mano: niente selfie, il documento lo guarda una persona (Luca 16/12/2026).
+const MANUAL_IDENTITY_LABEL: Partial<Record<NonNullable<Row["identity"]>["status"], string>> = {
+  STARTED: "Documento (controllo a mano): iniziato",
+  PROCESSING: "Documento (controllo a mano): in attesa di esito",
+  APPROVED: "Documento (controllo a mano): approvato",
+  DECLINED: "Documento (controllo a mano): rifiutato",
+  EXPIRED: "Documento (controllo a mano): scaduto",
+};
+
 const TAX_TONE: Record<Row["taxIdChecks"][number]["status"], "ok" | "warn" | "danger" | "neutral"> = {
   VALID: "ok",
   REVIEW: "neutral",
@@ -328,7 +337,10 @@ function AutomaticChecks({ row, onRecheck, rechecking }: { row: Row; onRecheck?:
   const identity = row.identity
     ? row.identity.status === "STARTED" && row.identity.providerSessionId.startsWith("standby-")
       ? { text: "Documento e selfie: in attesa del servizio", tone: "neutral" as const }
-      : IDENTITY_LABEL[row.identity.status]
+      : {
+          ...IDENTITY_LABEL[row.identity.status],
+          ...(row.identity.manualReview && MANUAL_IDENTITY_LABEL[row.identity.status] ? { text: MANUAL_IDENTITY_LABEL[row.identity.status]! } : {}),
+        }
     : null;
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, marginTop: 4 }}>
