@@ -1,12 +1,13 @@
-# Cosa abbiamo preso dai siti simili: "Non paghi per rispondere", tre frasi nei Termini, due righe per il cliente
+# Cosa abbiamo preso dai siti simili: "Non paghi per rispondere", tre frasi nei Termini, due righe per il cliente, abilitazioni solo alle imprese
 
 **Richiesta** (Luca, 16/12/2026, thread "Imparare da TaskRabbit, Thumbtack e
 simili"): dopo il confronto con TaskRabbit, Thumbtack, ProntoPro, Instapro,
 Checkatrade, Bark e altri (studio nei file del progetto,
 `analisi/concorrenti/confronto-concorrenti.md`), alle 12 proposte ha risposto
 "1 sì, 2 sì, 3 sì, 4 sì, 5 sì, 7 sì". Le altre restano fuori da questa voce:
-la 6 (da 7 a 14 giorni per segnalare) non si fa, la 8 e la 11 aspettano una
-sua scelta, la 9 (mediatori) e la 10 (garanzia) erano già "no".
+la 6 (da 7 a 14 giorni per segnalare) non si fa, la 8 è al punto 8 qui sotto,
+la 9 (mediatori), la 10 (garanzia) e la 11 (telefono del cliente) si stanno
+ancora valutando.
 
 ## 1. Fascia "Non paghi per rispondere" in /per-professionisti
 
@@ -68,6 +69,36 @@ riconosce con `isQuoteAcceptedEvent` (`packages/shared/src/chatAgreementsNote.ts
 solo l'evento scritto dal sistema, non la stessa frase scritta a mano; l'API
 compone il testo dalla stessa costante (`QUOTE_ACCEPTED_EVENT_START`).
 
+## 8. "Lavoro occasionale": niente abilitazioni del DM 37/2008, e una riga per il cliente
+
+**Richiesta** (Luca, 16/12/2026, stessa sera): "sì" a tutte e due le scelte
+della proposta 8.
+**Prima**: chi era iscritto come privato senza partita IVA poteva spuntare le
+lettere del DM 37/2008 (nessun controllo né sul sito né nell'API) e il profilo
+pubblico le mostrava. Quelle abilitazioni l'art. 3 del decreto le dà solo alle
+imprese iscritte al registro delle imprese o all'albo degli artigiani: un
+privato non può averle, quindi il sito lasciava scrivere un'informazione
+falsa.
+**Decisione**:
+- `validInstallerQualifications(…, isPrivate)` non salva le lettere a un
+  privato (sito e `ProfessionalsService.upsertMyProfile`, che guarda il tipo
+  di attività dei dati fiscali o, se mancano, quello scelto all'iscrizione).
+- Il profilo pubblico le toglie con `qualificationsAllowedFor` anche se erano
+  state salvate prima di passare a "Lavoro occasionale"; tornano se il
+  professionista apre la partita IVA.
+- In "Il mio profilo" al posto delle caselle c'è una riga
+  (`PRIVATE_NO_QUALIFICATIONS_NOTE`). Restano la certificazione di posa UNI
+  11673 e il numero F-gas, che sono della persona.
+- Sul profilo pubblico di un privato con un mestiere di impianti
+  (elettricista, antennista, idraulico, climatizzazione) una riga per il
+  cliente, sotto "Lavora da privato": "Piccole riparazioni e manutenzione. Per
+  impianti nuovi o modifiche serve un'impresa abilitata."
+  (`privateInstallerClientNote`). Non è un obbligo di legge per il sito:
+  l'art. 8 del decreto obbliga il cliente e l'impresa. La domanda A44 per
+  l'avvocato resta aperta, e la frase si corregge se serve.
+- Non si vieta a un privato di iscriversi a quei mestieri: la manutenzione
+  ordinaria non chiede l'abilitazione.
+
 **Dati nuovi**: nessuno. Nessun servizio nuovo, nessun costo.
 
 **Verifica**:
@@ -82,6 +113,13 @@ compone il testo dalla stessa costante (`QUOTE_ACCEPTED_EVENT_START`).
   nuova in /termini; axe senza errori gravi su fascia e chat. Le 7 prove
   cercano righe e frasi che prima non esistevano: senza le modifiche non
   passano.
+- Proposta 8: `packages/shared/src/installerQualifications.test.ts` (lettere
+  tolte a un privato, certificazioni della persona tenute, riga solo nei
+  mestieri di impianti) e, nella stessa prova nel browser, profilo pubblico di
+  un privato elettricista (riga presente, abilitazione salvata non mostrata),
+  di una partita IVA (abilitazione mostrata, nessuna riga), di un privato
+  imbianchino (nessuna riga), "Il mio profilo" senza caselle, e salvataggio
+  dall'API con le lettere inviate a mano: al privato non restano.
 - Peso: /per-professionisti aggiunge tre caselle di testo, nessuna immagine e
   nessuno script nuovo.
 - Non verificato: che le tre frasi dei Termini reggano così come sono

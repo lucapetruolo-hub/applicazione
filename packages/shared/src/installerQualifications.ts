@@ -88,14 +88,47 @@ export function installerQualificationsFor(categorySlugs: readonly ProfessionalC
   return INSTALLER_QUALIFICATIONS.filter((item) => allowed.has(item.letter));
 }
 
-/** Tiene solo le lettere (e le certificazioni) dei mestieri scelti, senza doppioni e in ordine. */
+/**
+ * Chi lavora in modo occasionale, senza partita IVA, non può avere le
+ * abilitazioni del DM 37/2008: l'art. 3 le dà solo alle imprese iscritte al
+ * registro delle imprese o all'albo degli artigiani. Prima un privato poteva
+ * spuntarle e il profilo le mostrava (decisione di Luca del 16/12/2026,
+ * docs/changelog/2026-12-16-imparato-dai-siti-simili.md). Le certificazioni
+ * della persona (posa UNI 11673) e il patentino F-gas restano.
+ */
+export const PRIVATE_NO_QUALIFICATIONS_NOTE =
+  "Le abilitazioni degli impianti (DM 37/08) sono solo delle imprese iscritte alla Camera di commercio: con \"Lavoro occasionale\" non si possono indicare.";
+
+/**
+ * Riga per il cliente sul profilo di chi lavora in modo occasionale in un
+ * mestiere di impianti: l'art. 8 del DM 37/2008 chiede al cliente di affidare a
+ * un'impresa abilitata installazione, trasformazione, ampliamento e
+ * manutenzione straordinaria. Non è un obbligo di legge per il sito: è
+ * un'informazione (domanda A44 per l'avvocato).
+ */
+export const PRIVATE_INSTALLER_CLIENT_NOTE = "Piccole riparazioni e manutenzione. Per impianti nuovi o modifiche serve un'impresa abilitata.";
+
+/** La riga qui sopra, solo per un privato con almeno un mestiere di impianti. */
+export function privateInstallerClientNote(isPrivate: boolean, categorySlugs: readonly ProfessionalCategorySlug[]): string | null {
+  return isPrivate && installerQualificationsFor(categorySlugs).length > 0 ? PRIVATE_INSTALLER_CLIENT_NOTE : null;
+}
+
+/** Toglie le lettere del DM 37/2008 a un privato; il resto (certificazioni di mestiere) resta. */
+export function qualificationsAllowedFor<T extends string>(values: readonly T[], isPrivate: boolean): T[] {
+  if (!isPrivate) return [...values];
+  const letters = new Set<string>(INSTALLER_QUALIFICATIONS.map((item) => item.letter));
+  return values.filter((value) => !letters.has(value));
+}
+
+/** Tiene solo le lettere (e le certificazioni) dei mestieri scelti, senza doppioni e in ordine; a un privato nessuna lettera. */
 export function validInstallerQualifications(
   letters: readonly string[],
   categorySlugs: readonly ProfessionalCategorySlug[],
+  isPrivate = false,
 ): (InstallerQualification | TradeCertification)[] {
   const chosen = new Set(letters);
   return [
-    ...installerQualificationsFor(categorySlugs)
+    ...(isPrivate ? [] : installerQualificationsFor(categorySlugs))
       .filter((item) => chosen.has(item.letter))
       .map((item) => item.letter),
     ...tradeCertificationsFor(categorySlugs)

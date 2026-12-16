@@ -1,14 +1,17 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
-import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, wallDay } from "../fixtures/preventivi";
+import { API_URL } from "../fixtures/env";
+import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, testToken, wallDay } from "../fixtures/preventivi";
 
 /**
  * Cosa abbiamo preso dal confronto con i siti simili
  * (docs/changelog/2026-12-16-imparato-dai-siti-simili.md): la fascia "Non
  * paghi per rispondere" prima dei prezzi, "Nessun costo in più per te" accanto
  * al prezzo quando il cliente accetta, la riga sugli accordi scritti in chat
- * dopo l'accettazione e tre frasi nuove nei Termini.
+ * dopo l'accettazione e tre frasi nuove nei Termini. In più, chi lavora in
+ * modo occasionale non può indicare le abilitazioni del DM 37/2008 e, nei
+ * mestieri di impianti, il suo profilo dice al cliente cosa può fare.
  */
 const prisma = new PrismaClient();
 
@@ -113,4 +116,67 @@ test("Termini: recensioni in cambio di qualcosa, bollino Verificato, lavoro in a
   // La versione nuova è in cima alla cronologia, con cosa cambia.
   await expect(page.locator("#versioni").getByText("Dal 16 dicembre 2026", { exact: false })).toBeVisible();
   await page.context().close();
+});
+
+/** Un elettricista con la lettera A già salvata, privato oppure con partita IVA. */
+async function electrician(name: string, entityType: "PRIVATE_INDIVIDUAL" | "SOLE_PROPRIETOR", slug = "elettricista") {
+  const pro = await createProfessional(prisma, name, slug);
+  await prisma.professionalProfile.update({ where: { id: pro.id }, data: { installerQualifications: ["a"] } });
+  await prisma.professionalFiscalProfile.create({ data: { professionalProfileId: pro.id, entityType, fiscalFirstName: "Marco", fiscalLastName: "Prova" } });
+  return pro;
+}
+
+for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
+  test(`profilo di chi lavora in modo occasionale: niente abilitazioni, una riga su cosa può fare (${device})`, async ({ browser }, testInfo) => {
+    const client = await createClient(prisma);
+    const occasional = await electrician(`Marco Luce ${device}`, "PRIVATE_INDIVIDUAL");
+    const page = await pageAsClient(browser, client.id, size);
+    await page.goto(`/professionista/${occasional.id}`);
+    await expect(page.getByTestId("privato-impianti")).toHaveText("Piccole riparazioni e manutenzione. Per impianti nuovi o modifiche serve un'impresa abilitata.");
+    // La lettera A salvata prima di diventare "Lavoro occasionale" non si mostra.
+    await expect(page.getByText("Abilitazioni impianti (DM 37/08)", { exact: false })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`profilo-occasionale-impianti-${device}.png`) });
+
+    // Con partita IVA: l'abilitazione si vede e la riga non c'è.
+    const company = await electrician(`Elettrica Bianchi ${device}`, "SOLE_PROPRIETOR");
+    await page.goto(`/professionista/${company.id}`);
+    await expect(page.getByText("Abilitazioni impianti (DM 37/08): elettrici", { exact: false })).toBeVisible();
+    await expect(page.getByTestId("privato-impianti")).toHaveCount(0);
+
+    // Privato in un mestiere senza impianti: nessuna riga.
+    const painter = await electrician(`Paolo Colori ${device}`, "PRIVATE_INDIVIDUAL", "imbianchino");
+    await page.goto(`/professionista/${painter.id}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByTestId("privato-impianti")).toHaveCount(0);
+    await page.context().close();
+  });
+
+  test(`il mio profilo, lavoro occasionale: le abilitazioni non si possono spuntare (${device})`, async ({ browser }, testInfo) => {
+    const occasional = await electrician(`Marco Filo ${device}`, "PRIVATE_INDIVIDUAL");
+    const page = await pageAsClient(browser, occasional.userId, size);
+    await page.goto("/dashboard/profilo");
+    const note = page.getByTestId("abilitazioni-solo-imprese");
+    await expect(note).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: /Impianti elettrici, lettera A/ })).toHaveCount(0);
+    await note.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath(`abilitazioni-solo-imprese-${device}.png`) });
+    await page.context().close();
+  });
+}
+
+test("salvando il profilo da lavoro occasionale le abilitazioni non restano, anche se inviate a mano", async () => {
+  const occasional = await electrician("Marco Cavo", "PRIVATE_INDIVIDUAL");
+  const company = await electrician("Elettrica Rossi", "SOLE_PROPRIETOR");
+  const save = (userId: string, businessName: string) =>
+    fetch(`${API_URL}/professionals/me`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${testToken(userId)}` },
+      body: JSON.stringify({ categorySlugs: ["elettricista"], businessName, city: "Latina", latitude: 41.4677, longitude: 12.9036, installerQualifications: ["a", "b"], profileDeclarationAccepted: true }),
+    });
+  const saved = await save(occasional.userId, "Marco Cavo");
+  expect(saved.status, await saved.clone().text()).toBeLessThan(300);
+  expect((await prisma.professionalProfile.findUniqueOrThrow({ where: { id: occasional.id } })).installerQualifications).toEqual([]);
+  expect((await save(company.userId, "Elettrica Rossi")).ok).toBe(true);
+  expect((await prisma.professionalProfile.findUniqueOrThrow({ where: { id: company.id } })).installerQualifications).toEqual(["a", "b"]);
 });
