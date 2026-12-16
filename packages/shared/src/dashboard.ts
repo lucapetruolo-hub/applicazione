@@ -246,6 +246,12 @@ export type ProfessionalLead = {
      */
     clientDetailsUnlocked: boolean;
     /**
+     * Il cliente ha confermato il telefono con il codice su WhatsApp
+     * (`clientPhoneConfirmed`): solo il fatto, mai il numero. Facoltativo solo
+     * per un'API non ancora aggiornata.
+     */
+    clientPhoneConfirmed?: boolean;
+    /**
      * Telefono/email/indirizzo NON esposti a questo livello — decisione di
      * privacy ribaltata di nuovo su richiesta esplicita dell'utente ("non
      * devono già comparire il numero di telefono e il contatto email né

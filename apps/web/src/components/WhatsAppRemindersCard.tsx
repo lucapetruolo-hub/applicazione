@@ -162,6 +162,10 @@ export function WhatsAppRemindersCard({
           possono aspettare. Tutto il resto resta su sito ed email. Per smettere
           basta spegnere qui o premere «Non ricevere più» sotto un messaggio.
         </Text>
+        {/* Detto dove si conferma il numero (docs/changelog/2026-12-16-telefono-confermato.md). */}
+        <Text fontSize={13} color={brand.grafite70}>
+          Se chiedi un preventivo, i professionisti vedono che il tuo telefono è confermato, non il numero.
+        </Text>
       </YStack>
     </details>
   );

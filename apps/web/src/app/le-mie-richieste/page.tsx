@@ -34,6 +34,7 @@ import { setClientToDoCount } from "@/lib/clientToDoCount";
 import { countClientToDo } from "@/lib/siteCounts";
 import { subscribeRealtimeEvents } from "@/lib/realtimeBus";
 import { ClientToDoBox, ClientToDoBoxSkeleton } from "./_components/ClientToDoBox";
+import { PhoneConfirmInvite } from "@/components/PhoneConfirmInvite";
 
 // Stesso intervallo/motivo già documentato in apps/web/src/app/dashboard/page.tsx.
 const UNREAD_BADGE_POLL_MS = 15000;
@@ -698,6 +699,10 @@ function LeMieRichiesteContent() {
         ) : requests === null ? (
           <ClientToDoBoxSkeleton />
         ) : null}
+
+        {/* Con una richiesta ancora aperta: confermare il telefono si vede dai professionisti
+            (docs/changelog/2026-12-16-telefono-confermato.md). Una riga sola per tutta la pagina. */}
+        {token && (requests ?? []).some((r) => !r.myState.archivedAt && r.status === "OPEN") ? <PhoneConfirmInvite token={token} /> : null}
 
         {/* Anche durante il caricamento: le schede arrivano sotto le schede di
             stadio già al loro posto, invece di essere spinte giù (CLS). */}

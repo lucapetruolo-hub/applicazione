@@ -100,6 +100,9 @@
   professionista fino all'accettazione del lavoro** (CLAUDE.md, sezione
   "Correzione — contatto cliente...", ribaltata più volte nel tempo,
   stato attuale: visibili solo dopo la conferma dell'appuntamento).
+  Dal 16/12/2026 il professionista vede "Telefono confermato" sulla
+  richiesta di chi ha confermato il numero con il codice su WhatsApp: solo
+  il fatto, mai il numero (docs/changelog/2026-12-16-telefono-confermato.md).
 - **Conservazione**: la richiesta e i preventivi collegati restano nel
   database anche dopo la chiusura (scadenza, annullamento, completamento)
   per la cronologia condivisa cliente↔professionista (`ConversationEvent`,

@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   arrivalWindowText, arrivalWindowEndBefore, arrivalTimeChoices,
+  CLIENT_PHONE_CONFIRMED_LABEL,
   DEFAULT_QUOTE_PAYMENT_OPTIONS,
   formatPhoneForDisplay,
   MAX_DEPOSIT_PERCENT,
@@ -1251,12 +1252,26 @@ export function RequestCard({
           ) : null}
           {cardBadge ? <Badge variant={cardBadge.needsAction ? "dafare" : "nuovo"}>{cardBadge.text}</Badge> : null}
         </XStack>
-        {gr.clientEmailVerified && !gr.clientAccountDeleted ? (
-          <XStack alignItems="center" gap={4}>
-            <Icon name="check" size={13} color={brand.verificato} strokeWidth={2.5} />
-            <Text fontSize={13} fontWeight="700" color={brand.verificato}>
-              Email confermata
-            </Text>
+        {/* Accanto a "Email confermata", con lo stesso aspetto: il telefono confermato con il codice su
+            WhatsApp, solo il fatto e mai il numero (docs/changelog/2026-12-16-telefono-confermato.md). */}
+        {!gr.clientAccountDeleted && (gr.clientEmailVerified || gr.clientPhoneConfirmed) ? (
+          <XStack alignItems="center" columnGap="3" rowGap={2} flexWrap="wrap">
+            {gr.clientEmailVerified ? (
+              <XStack alignItems="center" gap={4}>
+                <Icon name="check" size={13} color={brand.verificato} strokeWidth={2.5} />
+                <Text fontSize={13} fontWeight="700" color={brand.verificato}>
+                  Email confermata
+                </Text>
+              </XStack>
+            ) : null}
+            {gr.clientPhoneConfirmed ? (
+              <XStack alignItems="center" gap={4} data-testid="client-phone-confirmed">
+                <Icon name="check" size={13} color={brand.verificato} strokeWidth={2.5} />
+                <Text fontSize={13} fontWeight="700" color={brand.verificato}>
+                  {CLIENT_PHONE_CONFIRMED_LABEL}
+                </Text>
+              </XStack>
+            ) : null}
           </XStack>
         ) : null}
         <RequestStateIndicators myState={lead.myState} />
