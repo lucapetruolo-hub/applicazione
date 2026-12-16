@@ -19,6 +19,11 @@ import { AdminProposalsService } from "./admin-proposals.service";
 
 /** Proposte da approvare in Admin (docs/changelog/2026-11-03-automazioni-admin.md). */
 
+/** Un giorno diverso a ogni riga (5 di fila, poi si ricomincia): le parole vere tornano in giorni diversi. */
+let dayIndex = 0;
+const nextDay = () => new Date(Date.UTC(2026, 11, 1 + (dayIndex++ % 5), 10));
+const sameDay = new Date(Date.UTC(2026, 11, 16, 15));
+
 describe("frase d'esempio", () => {
   it("propone una frase solo per i mestieri che non ne hanno, prima i più cercati", () => {
     const current = [
@@ -37,7 +42,7 @@ describe("frase d'esempio", () => {
 });
 
 describe("parola dalle categorie cambiate", () => {
-  const req = (text: string, suggested: string, chosen: string) => ({ text, suggested, chosen });
+  const req = (text: string, suggested: string, chosen: string, createdAt = nextDay()) => ({ text, suggested, chosen, createdAt });
   const places = ["camera", "salotto", "studio", "cameretta", "ingresso", "corridoio"];
 
   it("propone la parola con cui 5 clienti cambiano lo stesso mestiere con lo stesso altro", () => {
@@ -63,6 +68,11 @@ describe("parola dalle categorie cambiate", () => {
     expect(categoryChangeWordCandidates(places.map(() => req("Lavoro urgente in casa", "tuttofare", "muratore")), [])).toEqual([]);
   });
 
+  it("niente se i cambi sono tutti in meno di 3 giorni: una persona che prova non basta (docs/changelog/2026-12-16-soglie-da-approvare.md)", () => {
+    const twoDays = places.slice(0, 5).map((p, i) => req(`Pergolato per ${p}`, "tuttofare", "falegname", i < 3 ? sameDay : new Date(Date.UTC(2026, 11, 15))));
+    expect(categoryChangeWordCandidates(twoDays, [])).toEqual([]);
+  });
+
   it("mai se il dizionario porta già la parola al mestiere scelto, mai numeri", () => {
     expect(categoryChangeWordCandidates(places.map(() => req("rubinetto", "tuttofare", "idraulico")), [])).toEqual([]);
     expect(categoryChangeWordCandidates(places.map(() => req("3331234567", "tuttofare", "idraulico")), [])).toEqual([]);
@@ -70,7 +80,7 @@ describe("parola dalle categorie cambiate", () => {
 });
 
 describe("parola per il dizionario", () => {
-  const ia = (text: string, slug = "muratore") => ({ text, categories: [slug], source: "ia", outOfService: null });
+  const ia = (text: string, slug = "muratore", createdAt = nextDay()) => ({ text, categories: [slug], source: "ia", outOfService: null, createdAt });
 
   it("propone la parola che l'IA ha capito 10 volte allo stesso modo, con la radice", () => {
     const places = ["intonaco", "del soffitto", "forte", "in sala", "esterno", "in cucina", "della scala", "in bagno", "sul balcone", "in garage"];
@@ -87,6 +97,10 @@ describe("parola per il dizionario", () => {
     expect(dictionaryWordCandidates(mixed, [])).toEqual([]);
     expect(dictionaryWordCandidates(Array.from({ length: 12 }, () => ia("scrostamento")), ["scrost"])).toEqual([]);
     expect(dictionaryWordCandidates(Array.from({ length: 12 }, () => ia("bagno")), [])).toEqual([]);
+  });
+
+  it("niente se l'IA l'ha capita 12 volte ma tutte nello stesso giorno (docs/changelog/2026-12-16-soglie-da-approvare.md)", () => {
+    expect(dictionaryWordCandidates(Array.from({ length: 12 }, () => ia("scrostamento", "muratore", sameDay)), [])).toEqual([]);
   });
 
   it("mai numeri o parole che il dizionario conosce già", () => {
@@ -285,7 +299,7 @@ describe("decisioni", () => {
 
 // docs/changelog/2026-11-06-dizionario-prestazioni.md
 describe("serviceWordCandidates", () => {
-  const iaService = (text: string, slug: string, service: string) => ({ text, categories: [slug], source: "ia", outOfService: null, service });
+  const iaService = (text: string, slug: string, service: string, createdAt = nextDay()) => ({ text, categories: [slug], source: "ia", outOfService: null, service, createdAt });
 
   it("propone di legare a una prestazione una parola che il dizionario porta già al mestiere", () => {
     const rows = Array.from({ length: 10 }, (_, i) => iaService(`il tubo gorgoglia ${i}`, "idraulico", "Sturatura scarichi"));

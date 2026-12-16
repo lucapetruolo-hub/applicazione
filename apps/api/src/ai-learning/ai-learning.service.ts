@@ -21,7 +21,7 @@ import { AuditLogService } from "../audit-log/audit-log.service";
 import { CaseAdviceService, adviceInstructionsHash, CASE_ADVICE_RULES, type AdviceCase } from "../admin/case-advice.service";
 import { RULES_MODEL } from "../admin/case-rules";
 import { ProblemMatchService } from "../problem-match/problem-match.service";
-import { COUNTED_USER, countingFrom } from "../site-counts/counted";
+import { COUNTED_USER, countingFrom, sinceLaunch } from "../site-counts/counted";
 import {
   BANK_RETENTION_DAYS,
   BANK_RUN_MAX,
@@ -227,20 +227,29 @@ export class AiLearningService {
   // -------------------------------------------------------------------------
 
   /**
-   * Parole scritte in almeno 3 ricerche senza nessun risultato negli ultimi
-   * 30 giorni: l'IA rilegge la frase più frequente e, se trova un mestiere,
+   * Parole scritte in almeno NO_RESULT_MIN_SEARCHES ricerche senza nessun
+   * risultato negli ultimi 30 giorni, in almeno 3 giorni diversi e dal lancio
+   * (docs/changelog/2026-12-16-soglie-da-approvare.md): l'IA rilegge la frase più frequente e, se trova un mestiere,
    * la parola diventa una proposta in Da approvare. L'IA non scrive mai da
    * sola nel dizionario (decisione di Luca del 06/11/2026).
    */
   async noResultProposals(now: Date = new Date()): Promise<number> {
-    const since = new Date(now.getTime() - 30 * DAY_MS);
+    // Dal lancio, come tutti i numeri di attività (§395): le prove di prima non contano.
+    const since = sinceLaunch(new Date(now.getTime() - 30 * DAY_MS), countingFrom(now));
     const [rows, taught, existing] = await Promise.all([
-      this.prisma.problemDescription.findMany({ where: { createdAt: { gte: since }, categories: { isEmpty: true }, outOfService: null }, select: { text: true, chosenCategory: true } }),
+      this.prisma.problemDescription.findMany({
+        where: { createdAt: { gte: since }, categories: { isEmpty: true }, outOfService: null },
+        select: { text: true, chosenCategory: true, createdAt: true },
+      }),
       this.prisma.problemWord.findMany({ select: { word: true } }),
       this.prisma.adminProposal.findMany({ where: { kind: "NO_RESULT_WORD" }, select: { key: true } }),
     ]);
     const seen = new Set(existing.map((e) => e.key));
-    const words = noResultWords(rows.map((r) => ({ text: r.text, chosen: r.chosenCategory })), taught.map((t) => t.word));
+    const words = noResultWords(rows.map((r) => ({ text: r.text, chosen: r.chosenCategory, createdAt: r.createdAt })), taught.map((t) => t.word));
+    // In attesa ma non più sopra la soglia (es. proposte nate con la soglia di prima): via. Tornano da sole se la parola
+    // torna a essere cercata; mai toccate quelle già decise.
+    const valid = new Set(words.map((w) => `NO_RESULT_WORD:${w.stem}`));
+    await this.prisma.adminProposal.deleteMany({ where: { kind: "NO_RESULT_WORD", status: "PENDING", key: { notIn: [...valid] } } });
     // Le ricerche delle parole già proposte (o provate) contano come coperte: una parola per gruppo.
     const covered = new Set<number>(words.filter((w) => seen.has(`NO_RESULT_WORD:${w.stem}`)).flatMap((w) => w.rows));
     let tried = 0;
@@ -269,7 +278,7 @@ export class AiLearningService {
           score: 500 + Math.min(w.searches, 99),
           payload: {
             title: noResultTitle(w.word, label, w.chosen ? { label: categoryLabel(w.chosen.slug), count: w.chosen.count } : null),
-            why: `${w.searches} clienti hanno scritto «${w.word}» e il sito non ha trovato nessun mestiere. Chiesta adesso, ${answer.source === "ia" ? "l'IA" : "il dizionario"} dice: ${label}. Insegnandola, chi la scrive trova subito il professionista.`,
+            why: `«${w.word}» è stata scritta in ${w.searches} ricerche, in ${w.days} giorni diversi, e il sito non ha trovato nessun mestiere. Chiesta adesso, ${answer.source === "ia" ? "l'IA" : "il dizionario"} dice: ${label}. Insegnandola, chi la scrive trova subito il professionista.`,
             preview: {
               type: "lines",
               lines: [`Esempio di ricerca: «${w.example.slice(0, 160)}»`, `Chi scrive «${w.word}» (o una parola che inizia con «${stem}») trova subito: ${label}`, "Gli avvisi di sicurezza (gas, corrente) restano quelli del dizionario."],

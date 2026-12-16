@@ -65,6 +65,18 @@ export function missingExamplePhrases(
 export const WORD_MIN_AI_ANSWERS = 10;
 /** Quota delle descrizioni con la parola che finiscono su quel mestiere: una parola insegnata vince su tutto. */
 export const WORD_MIN_SHARE = 0.9;
+/**
+ * Giorni diversi in cui la parola è stata scritta, per ogni proposta di
+ * parola: le ricerche non hanno il nome di chi le fa, e una persona che
+ * prova la stessa parola più volte in un pomeriggio non è una richiesta
+ * vera (richiesta di Luca del 16/12/2026,
+ * docs/changelog/2026-12-16-soglie-da-approvare.md; stessa regola di
+ * "Scrivilo" in Cerca il tuo lavoro).
+ */
+export const WORD_MIN_DAYS = 3;
+
+/** Giorno (UTC) di una data, per contare i giorni diversi. */
+export const dayOf = (date: Date): string => date.toISOString().slice(0, 10);
 /** Parole troppo generiche per portare a un solo mestiere, anche se l'IA lo ha fatto. */
 const GENERIC_WORDS = new Set(
   (
@@ -82,7 +94,7 @@ export function wordStem(word: string): string {
   return word.length >= 6 ? word.replace(/[aeiou]$/, "") : word;
 }
 
-export type DescriptionRow = { text: string; categories: string[]; source: string; outOfService: string | null; service?: string | null };
+export type DescriptionRow = { text: string; categories: string[]; source: string; outOfService: string | null; service?: string | null; createdAt: Date };
 
 type WordStat = {
   total: number;
@@ -91,6 +103,8 @@ type WordStat = {
   /** Risposte dell'IA per mestiere e prestazione: "idraulico|Sturatura scarichi". */
   aiByService: Map<string, number>;
   variants: Map<string, number>;
+  /** Giorni diversi in cui è stata scritta. */
+  days: Set<string>;
 };
 
 /** Per ogni radice di parola: quante descrizioni, con quale mestiere e quale prestazione dell'IA. */
@@ -108,8 +122,9 @@ function wordStats(rows: DescriptionRow[]): Map<string, WordStat> {
     const stems = stemsOf(row.text);
     const first = row.outOfService ? null : row.categories[0] ?? null;
     for (const [stem, variant] of stems) {
-      const stat = stats.get(stem) ?? { total: 0, byCategory: new Map(), aiByCategory: new Map(), aiByService: new Map(), variants: new Map() };
+      const stat = stats.get(stem) ?? { total: 0, byCategory: new Map(), aiByCategory: new Map(), aiByService: new Map(), variants: new Map(), days: new Set<string>() };
       stat.total += 1;
+      stat.days.add(dayOf(row.createdAt));
       stat.variants.set(variant, (stat.variants.get(variant) ?? 0) + 1);
       if (first) {
         stat.byCategory.set(first, (stat.byCategory.get(first) ?? 0) + 1);
@@ -154,6 +169,7 @@ export function dictionaryWordCandidates(
   const taught = taughtWords.map((w) => w.trim()).filter(Boolean);
   const result: { stem: string; example: string; categorySlug: ProfessionalCategorySlug; aiAnswers: number; total: number; service: string | null }[] = [];
   for (const [stem, stat] of wordStats(rows)) {
+    if (stat.days.size < WORD_MIN_DAYS) continue;
     const best = [...stat.aiByCategory.entries()].sort((a, b) => b[1] - a[1])[0];
     if (!best || best[1] < WORD_MIN_AI_ANSWERS || !isProfessionalCategorySlug(best[0])) continue;
     if ((stat.byCategory.get(best[0]) ?? 0) / stat.total < WORD_MIN_SHARE) continue;
@@ -182,6 +198,7 @@ export function serviceWordCandidates(
   const withService = taught.filter((t) => t.serviceName).map((t) => t.word.trim()).filter(Boolean);
   const result: { stem: string; example: string; categorySlug: ProfessionalCategorySlug; service: string; aiAnswers: number }[] = [];
   for (const [stem, stat] of wordStats(rows)) {
+    if (stat.days.size < WORD_MIN_DAYS) continue;
     const best = [...stat.aiByCategory.entries()].sort((a, b) => b[1] - a[1])[0];
     if (!best || !isProfessionalCategorySlug(best[0])) continue;
     if ((stat.byCategory.get(best[0]) ?? 0) / stat.total < WORD_MIN_SHARE) continue;
@@ -217,7 +234,7 @@ export const CHANGE_WORD_MIN_CHANGES = 5;
  */
 export const NO_SUGGESTION = "nessuno";
 
-export type SuggestionRow = { text: string; suggested: string; chosen: string };
+export type SuggestionRow = { text: string; suggested: string; chosen: string; createdAt: Date };
 
 export type ChangeWordCandidate = {
   stem: string;
@@ -244,17 +261,18 @@ export type ChangeWordCandidate = {
  */
 export function categoryChangeWordCandidates(rows: SuggestionRow[], taughtWords: string[]): ChangeWordCandidate[] {
   const taught = taughtWords.map((w) => w.trim()).filter(Boolean);
-  type Stat = { total: number; chosen: Map<string, number>; pairs: Map<string, number>; variants: Map<string, number> };
+  type Stat = { total: number; chosen: Map<string, number>; pairs: Map<string, number>; variants: Map<string, number>; pairDays: Map<string, Set<string>> };
   const stats = new Map<string, Stat>();
   for (const row of rows) {
     for (const [stem, variant] of stemsOf(row.text)) {
-      const stat = stats.get(stem) ?? { total: 0, chosen: new Map(), pairs: new Map(), variants: new Map() };
+      const stat = stats.get(stem) ?? { total: 0, chosen: new Map(), pairs: new Map(), variants: new Map(), pairDays: new Map() };
       stat.total += 1;
       stat.variants.set(variant, (stat.variants.get(variant) ?? 0) + 1);
       stat.chosen.set(row.chosen, (stat.chosen.get(row.chosen) ?? 0) + 1);
       if (row.suggested !== row.chosen) {
         const pair = `${row.suggested}>${row.chosen}`;
         stat.pairs.set(pair, (stat.pairs.get(pair) ?? 0) + 1);
+        stat.pairDays.set(pair, (stat.pairDays.get(pair) ?? new Set<string>()).add(dayOf(row.createdAt)));
       }
       stats.set(stem, stat);
     }
@@ -262,7 +280,8 @@ export function categoryChangeWordCandidates(rows: SuggestionRow[], taughtWords:
   const result: ChangeWordCandidate[] = [];
   for (const [stem, stat] of stats) {
     const best = [...stat.pairs.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
-    if (!best || best[1] < CHANGE_WORD_MIN_CHANGES) continue;
+    // Cambi in almeno WORD_MIN_DAYS giorni diversi: una persona che prova più volte non basta.
+    if (!best || best[1] < CHANGE_WORD_MIN_CHANGES || (stat.pairDays.get(best[0])?.size ?? 0) < WORD_MIN_DAYS) continue;
     const [from, to] = best[0].split(">") as [string, string];
     if (!isProfessionalCategorySlug(to) || (from !== NO_SUGGESTION && !isProfessionalCategorySlug(from))) continue;
     const chosenTo = stat.chosen.get(to) ?? 0;

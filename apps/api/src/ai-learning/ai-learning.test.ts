@@ -96,27 +96,47 @@ describe("ricerche senza risultato", () => {
     expect(noResultTitle("serranda", "Fabbro", { label: "Elettricista", count: 1 })).toBe("Con «serranda» suggerisci Fabbro (un cliente ha scelto Elettricista)");
   });
 
-  it("propone le parole scritte in almeno 3 ricerche, non quelle generiche o già insegnate", () => {
+  const day = (n: number) => new Date(Date.UTC(2026, 11, n, 10));
+
+  it("propone le parole scritte in almeno 5 ricerche in 3 giorni diversi, non quelle generiche o già insegnate", () => {
     const rows = [
-      { text: "Serranda del garage bloccata" },
-      { text: "La serranda non sale più" },
-      { text: "Serranda bloccata a metà" },
-      { text: "Casa al primo piano, lavoro urgente" },
-      { text: "Casa da sistemare, lavoro urgente" },
-      { text: "Casa nuova, lavoro urgente" },
+      { text: "Serranda del garage bloccata", createdAt: day(1) },
+      { text: "La serranda non sale più", createdAt: day(1) },
+      { text: "Serranda bloccata a metà", createdAt: day(2) },
+      { text: "Serranda rotta", createdAt: day(3) },
+      { text: "Serranda che cigola", createdAt: day(3) },
+      { text: "Casa al primo piano, lavoro urgente", createdAt: day(1) },
+      { text: "Casa da sistemare, lavoro urgente", createdAt: day(2) },
+      { text: "Casa nuova, lavoro urgente", createdAt: day(3) },
+      { text: "Casa vecchia, lavoro urgente", createdAt: day(4) },
+      { text: "Casa al mare, lavoro urgente", createdAt: day(5) },
     ];
     const words = noResultWords(rows, []);
-    expect(words[0]).toMatchObject({ stem: "serrand", word: "serranda", searches: 3 });
+    expect(words[0]).toMatchObject({ stem: "serrand", word: "serranda", searches: 5, days: 3 });
     expect(words.map((w) => w.stem)).not.toContain("casa");
     expect(noResultWords(rows, ["serr"]).map((w) => w.stem)).not.toContain("serrand");
   });
 
+  it("niente con 4 ricerche, né con 9 ricerche in soli 2 giorni: sono le prove di una persona (docs/changelog/2026-12-16-soglie-da-approvare.md)", () => {
+    const four = [1, 2, 3, 4].map((n) => ({ text: `Serranda bloccata ${n}`, createdAt: day(n) }));
+    expect(noResultWords(four, []).map((w) => w.stem)).not.toContain("serrand");
+    const twoDays = Array.from({ length: 9 }, (_, i) => ({ text: "Serranda bloccata", createdAt: day(i < 5 ? 15 : 16) }));
+    expect(noResultWords(twoDays, []).map((w) => w.stem)).not.toContain("serrand");
+  });
+
   it("una parola per gruppo: «bloccata» viene dalle stesse ricerche di «serranda»", () => {
-    const rows = [{ text: "Serranda bloccata in garage" }, { text: "Serranda bloccata a metà" }, { text: "La serranda è bloccata" }, { text: "Serranda che fa rumore" }];
+    const rows = [
+      { text: "Serranda bloccata in garage", createdAt: day(1) },
+      { text: "Serranda bloccata a metà", createdAt: day(2) },
+      { text: "La serranda è bloccata", createdAt: day(3) },
+      { text: "Serranda bloccata di nuovo", createdAt: day(4) },
+      { text: "Serranda bloccata in negozio", createdAt: day(4) },
+      { text: "Serranda che fa rumore", createdAt: day(5) },
+    ];
     const words = noResultWords(rows, []);
     const serranda = words.find((w) => w.stem === "serrand")!;
     const bloccata = words.find((w) => w.word === "bloccata")!;
-    expect(serranda.searches).toBe(4);
+    expect(serranda.searches).toBe(6);
     expect(sameSearches(bloccata, new Set(serranda.rows))).toBe(true);
     expect(sameSearches(bloccata, new Set())).toBe(false);
   });
@@ -169,6 +189,7 @@ describe("servizio", () => {
     const prisma = {
       adminProposal: {
         count: vi.fn().mockResolvedValue(0),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
         findUnique: vi.fn().mockResolvedValue(null),
         findMany: vi.fn().mockResolvedValue([]),
         create: vi.fn().mockImplementation(({ data }) => {
@@ -240,12 +261,22 @@ describe("servizio", () => {
 
   it("parola senza risultato: proposta solo se l'IA ora trova un mestiere", async () => {
     const { service, prisma, problemMatch, created } = setup();
-    prisma.problemDescription.findMany.mockResolvedValue([{ text: "Serranda del garage bloccata" }, { text: "La serranda non sale" }, { text: "Serranda rotta a metà" }]);
+    const at = (n: number) => new Date(Date.UTC(2026, 11, n, 10));
+    prisma.problemDescription.findMany.mockResolvedValue([
+      { text: "Serranda del garage bloccata", createdAt: at(10) },
+      { text: "La serranda non sale", createdAt: at(10) },
+      { text: "Serranda rotta a metà", createdAt: at(12) },
+      { text: "Serranda che cigola", createdAt: at(14) },
+      { text: "Serranda storta", createdAt: at(15) },
+    ]);
     problemMatch.classifyFresh.mockResolvedValue({ categories: ["fabbro"], source: "ia" });
-    expect(await service.noResultProposals(new Date())).toBe(1);
+    expect(await service.noResultProposals(new Date(Date.UTC(2026, 11, 16)))).toBe(1);
     // La parola da sola, non la frase: un verbo da solo non porta a nessun mestiere.
     expect(problemMatch.classifyFresh).toHaveBeenCalledWith("serranda");
     expect(created[0]).toMatchObject({ key: "NO_RESULT_WORD:serrand", kind: "NO_RESULT_WORD", payload: { title: "Con «serranda» suggerisci Fabbro", data: { word: "serrand", categorySlug: "fabbro" } } });
+    expect((created[0] as { payload: { why: string } }).payload.why).toMatch(/^«serranda» è stata scritta in 5 ricerche, in 4 giorni diversi/);
+    // Le proposte in attesa sotto la soglia nuova escono dalla coda; quelle decise restano.
+    expect(prisma.adminProposal.deleteMany).toHaveBeenCalledWith({ where: { kind: "NO_RESULT_WORD", status: "PENDING", key: { notIn: ["NO_RESULT_WORD:serrand"] } } });
   });
 
   it("cancella i casi del banco e le proposte dell'Admin decise da più di un anno, mai quelle da decidere", async () => {

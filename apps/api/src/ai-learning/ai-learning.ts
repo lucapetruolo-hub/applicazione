@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { isProfessionalCategorySlug, normalizeProblemText, type AiAgreementMonth, type AiBankArea, type AiBankOrigin } from "@professionisti/shared";
+import { WORD_MIN_DAYS, dayOf } from "../admin-proposals/admin-proposals";
 
 /**
  * Regole del "sito che impara", senza database
@@ -14,8 +15,14 @@ export const RULE_TEST_AGREED = 15;
 export const RULE_MIN_DISAGREEMENTS = 2;
 /** Regole proposte al massimo per settimana. */
 export const RULE_MAX_PER_WEEK = 2;
-/** Ricerche senza risultato con la stessa parola, negli ultimi 30 giorni, per chiedere all'IA che mestiere sia. */
-export const NO_RESULT_MIN_SEARCHES = 3;
+/**
+ * Ricerche senza risultato con la stessa parola, negli ultimi 30 giorni, per
+ * chiedere all'IA che mestiere sia; in più in almeno WORD_MIN_DAYS giorni
+ * diversi. Era 3 (anche nello stesso pomeriggio): con il sito quasi vuoto
+ * bastavano le prove di una persona (richiesta di Luca del 16/12/2026,
+ * docs/changelog/2026-12-16-soglie-da-approvare.md).
+ */
+export const NO_RESULT_MIN_SEARCHES = 5;
 /** Parole senza risultato provate al massimo ogni notte. */
 export const NO_RESULT_MAX_PER_NIGHT = 5;
 /** Giorni dopo i quali un caso esce dal banco (come le descrizioni di "Mestieri richiesti"). */
@@ -177,6 +184,8 @@ export type NoResultWord = {
   stem: string;
   word: string;
   searches: number;
+  /** Giorni diversi in cui è stata scritta. */
+  days: number;
   example: string;
   /** Posizione delle ricerche (in `rows`) che contengono la parola. */
   rows: number[];
@@ -186,20 +195,22 @@ export type NoResultWord = {
 
 /**
  * Parole delle ricerche senza nessun risultato (né mestiere né fuori
- * servizio), scritte in almeno NO_RESULT_MIN_SEARCHES ricerche: con la frase
+ * servizio), scritte in almeno NO_RESULT_MIN_SEARCHES ricerche in almeno
+ * WORD_MIN_DAYS giorni diversi: con la frase
  * più frequente. Mai numeri, mai parole già insegnate.
  */
-export function noResultWords(rows: { text: string; chosen?: string | null }[], taughtWords: string[]): NoResultWord[] {
+export function noResultWords(rows: { text: string; chosen?: string | null; createdAt: Date }[], taughtWords: string[]): NoResultWord[] {
   const taught = taughtWords.map((w) => w.trim()).filter(Boolean);
-  const stats = new Map<string, { rows: number[]; words: Map<string, number>; examples: Map<string, number>; chosen: Map<string, number> }>();
+  const stats = new Map<string, { rows: number[]; words: Map<string, number>; examples: Map<string, number>; chosen: Map<string, number>; days: Set<string> }>();
   rows.forEach((r, index) => {
     const text = r.text.trim().slice(0, 300);
     const words = new Set(normalizeProblemText(text).trim().split(" ").filter((w) => /^[a-z]{5,30}$/.test(w) && !COMMON_WORDS.has(w)));
     const stems = new Map<string, string>();
     for (const w of words) stems.set(stemOf(w), w);
     for (const [stem, word] of stems) {
-      const s = stats.get(stem) ?? { rows: [] as number[], words: new Map<string, number>(), examples: new Map<string, number>(), chosen: new Map<string, number>() };
+      const s = stats.get(stem) ?? { rows: [] as number[], words: new Map<string, number>(), examples: new Map<string, number>(), chosen: new Map<string, number>(), days: new Set<string>() };
       s.rows.push(index);
+      s.days.add(dayOf(r.createdAt));
       s.words.set(word, (s.words.get(word) ?? 0) + 1);
       s.examples.set(text, (s.examples.get(text) ?? 0) + 1);
       if (r.chosen) s.chosen.set(r.chosen, (s.chosen.get(r.chosen) ?? 0) + 1);
@@ -208,10 +219,10 @@ export function noResultWords(rows: { text: string; chosen?: string | null }[], 
   });
   const top = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
   return [...stats.entries()]
-    .filter(([stem, s]) => s.rows.length >= NO_RESULT_MIN_SEARCHES && !taught.some((t) => stem.startsWith(t) || t.startsWith(stem)))
+    .filter(([stem, s]) => s.rows.length >= NO_RESULT_MIN_SEARCHES && s.days.size >= WORD_MIN_DAYS && !taught.some((t) => stem.startsWith(t) || t.startsWith(stem)))
     .map(([stem, s]) => {
       const chosen = top(s.chosen);
-      return { stem, word: top(s.words)![0], searches: s.rows.length, example: top(s.examples)![0], rows: s.rows, chosen: chosen ? { slug: chosen[0], count: chosen[1] } : null };
+      return { stem, word: top(s.words)![0], searches: s.rows.length, days: s.days.size, example: top(s.examples)![0], rows: s.rows, chosen: chosen ? { slug: chosen[0], count: chosen[1] } : null };
     })
     .sort((a, b) => b.searches - a.searches || a.stem.localeCompare(b.stem));
 }
