@@ -74,6 +74,7 @@ import {
   validSubTags,
   validInstallerQualifications,
   qualificationsAllowedFor,
+  clientPhoneConfirmed,
   validFgasNumber,
   type CategoryPriceStats,
   DEFAULT_CANCELLATION_NOTICE_HOURS,
@@ -2370,6 +2371,8 @@ export class ProfessionalsService {
           // Data di nascita ed età non esposte al professionista, né prima
           // né dopo l'accettazione (decisione dell'utente, §216).
           clientDetailsUnlocked: quote?.booking != null,
+          // Solo il fatto che il telefono è confermato, mai il numero (docs/changelog/2026-12-16-telefono-confermato.md).
+          clientPhoneConfirmed: clientPhoneConfirmed(lead.guidedRequest.client, lead.guidedRequest.recipientPhone),
           // Telefono/email/indirizzo NON esposti finché il preventivo non è
           // accettato — decisione di privacy ribaltata di nuovo su richiesta
           // esplicita dell'utente rispetto alla correzione precedente (che

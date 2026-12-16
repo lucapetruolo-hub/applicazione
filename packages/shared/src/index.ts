@@ -27,6 +27,7 @@ export * from "./limits";
 export * from "./schemas";
 export * from "./chatPaymentWarning";
 export * from "./chatAgreementsNote";
+export * from "./clientPhoneConfirmed";
 export * from "./emailCode";
 export * from "./away";
 export * from "./notifications";
