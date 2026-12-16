@@ -160,8 +160,9 @@ export class ProblemMatchAdminService {
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60_000);
     const [descriptions, lastMonth, words, suggested, aiCalls, reports, multiTrade] = await Promise.all([
       this.prisma.problemDescription.findMany({ where, orderBy: { createdAt: "desc" }, take: 200 }),
+      // I numeri del mese senza le ricerche dei browser "Non contare" (docs/changelog/2026-12-16-soglie-da-approvare.md).
       this.prisma.problemDescription.findMany({
-        where: { createdAt: { gte: since } },
+        where: { createdAt: { gte: since }, counted: true },
         select: { text: true, city: true, categories: true, outOfService: true, safety: true, source: true, missingTrade: true, chosenCategory: true },
       }),
       this.prisma.problemWord.findMany({ orderBy: { createdAt: "desc" } }),
@@ -281,7 +282,8 @@ export class ProblemMatchAdminService {
   async handwrittenServices(): Promise<ServiceNamesAdminOverview> {
     const [services, aliases, standard, canonical, searchedCounts, profiles] = await Promise.all([
       this.prisma.professionalService.findMany({
-        where: { professionalProfile: { isDemo: false, deletedAt: null } },
+        // Mai gli account di prova (§395, docs/changelog/2026-12-16-soglie-da-approvare.md).
+        where: { professionalProfile: { isDemo: false, deletedAt: null, user: { testAccountAt: null } } },
         select: {
           name: true,
           professionalProfileId: true,
@@ -294,7 +296,7 @@ export class ProblemMatchAdminService {
       this.serviceNamesService.searchedCounts(),
       // Quanti professionisti per mestiere, per la quota minima (docs/changelog/2026-12-16-soglie-da-approvare.md).
       this.prisma.professionalProfile.findMany({
-        where: { isDemo: false, deletedAt: null },
+        where: { isDemo: false, deletedAt: null, user: { testAccountAt: null } },
         select: { category: { select: { slug: true } }, extraCategories: { select: { slug: true } } },
       }),
     ]);

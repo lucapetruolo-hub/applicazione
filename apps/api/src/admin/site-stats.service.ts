@@ -430,7 +430,7 @@ export class SiteStatsService {
 
     // Mestieri che mancano: ultimi 30 giorni, dal lancio (§395); le descrizioni non sanno chi le ha scritte.
     const missingTradeRows = await this.prisma.problemDescription.findMany({
-      where: { createdAt: { gte: sinceLaunch(new Date(now.getTime() - 30 * DAY_MS), countingFrom()) }, missingTrade: { not: null } },
+      where: { createdAt: { gte: sinceLaunch(new Date(now.getTime() - 30 * DAY_MS), countingFrom()) }, missingTrade: { not: null }, counted: true },
       select: { missingTrade: true, city: true },
     });
 

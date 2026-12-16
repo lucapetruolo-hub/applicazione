@@ -129,7 +129,8 @@ export class AiLearningService {
         select: { id: true, description: true, suggestedCategorySlug: true, category: { select: { slug: true } } },
       }),
       this.prisma.problemDescription.findMany({
-        where: { chosenCategory: { not: null }, createdAt: { gte: since } },
+        // Mai le ricerche dei browser "Non contare" (admin e prove): il banco deve avere solo casi veri.
+        where: { chosenCategory: { not: null }, createdAt: { gte: since }, counted: true },
         select: { id: true, text: true, categories: true, chosenCategory: true, withPhoto: true, outOfService: true },
       }),
       this.prisma.adminCaseAdvice.findMany({

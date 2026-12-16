@@ -54,6 +54,15 @@ describe("Prestazioni per mestiere (§388)", () => {
       { name: "Pulizia pannelli solari", variants: ["Pulizia pannelli solari", "pulizia pannelli solari"], professionalCount: 2 },
     ]);
     expect(overview.categories.find((c) => c.slug === "tuttofare")?.handwritten[0]?.professionalCount).toBe(1);
+    expect(pulizie?.professionalTotal).toBe(2);
+  });
+
+  it("mai gli account di prova, né nelle prestazioni né nel totale del mestiere (docs/changelog/2026-12-16-soglie-da-approvare.md)", async () => {
+    const { service, prisma } = setup([]);
+    await service.handwrittenServices();
+    const testFree = expect.objectContaining({ user: { testAccountAt: null } });
+    expect(prisma.professionalService.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { professionalProfile: testFree } }));
+    expect(prisma.professionalProfile.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: testFree }));
   });
 
   it("accanto alle più cercate dai clienti, quanti professionisti le offrono", async () => {

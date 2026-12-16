@@ -75,6 +75,11 @@ ricerche senza risultato e sui mestieri che non abbiamo).
     del modulo. Gli invii riusciti li conta l'API (`SubmitOkInterceptor`,
     tipo `OK` nella stessa tabella giornaliera, senza dati di chi invia). Gli
     errori del sito restano a numero fisso (5): sono guasti anche se rari.
+- Lo stesso "non contare" vale anche per i numeri vicini alle proposte (controllo
+  "cosa stiamo tralasciando"): "Mestieri che non abbiamo" e il suo consiglio da
+  10 richieste, i numeri del mese di Mestieri richiesti, le prestazioni più
+  cercate e i casi che entrano nel banco di prova dell'IA. Le prestazioni
+  scritte a mano e il totale del mestiere non contano più gli account di prova.
 - Dove la percentuale **non** va: soldi, sicurezza, ondate di recensioni,
   professionisti che non rispondono, zone senza professionisti.
 
