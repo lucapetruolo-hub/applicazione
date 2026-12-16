@@ -283,7 +283,7 @@ export function PhoneHandoff({
               <li key={arrivata.id} className="handoff-thumb">
                 {arrivata.isVideo ? (
                   <>
-                    <video src={arrivata.url} muted playsInline preload="metadata" aria-label={`Video ${index + 1} arrivato dal telefono`} />
+                    <video src={`${arrivata.url}#t=0.1`} muted playsInline preload="metadata" aria-label={`Video ${index + 1} arrivato dal telefono`} />
                     <span className="handoff-thumb-play" aria-hidden="true">
                       <Play size={14} strokeWidth={2.5} fill="currentColor" />
                     </span>

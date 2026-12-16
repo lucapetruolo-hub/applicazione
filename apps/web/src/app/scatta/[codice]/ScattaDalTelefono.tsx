@@ -272,7 +272,7 @@ export function ScattaDalTelefono({ code }: { code: string }) {
                   // Una foto sola da mandare: grande, con "Rifai", come prima.
                   pronte[0]!.isVideo ? (
                     // eslint-disable-next-line jsx-a11y/media-has-caption -- il video appena girato dalla persona: nessun sottotitolo esiste
-                    <video className="scatta-preview" src={pronte[0]!.url} controls playsInline preload="metadata" aria-label="Il video da mandare al computer" />
+                    <video className="scatta-preview" src={`${pronte[0]!.url}#t=0.1`} controls playsInline preload="metadata" aria-label="Il video da mandare al computer" />
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element -- foto locale (blob:), non un'immagine da ottimizzare
                     <img className="scatta-preview" src={pronte[0]!.url} alt="La foto da mandare al computer" />
@@ -283,7 +283,8 @@ export function ScattaDalTelefono({ code }: { code: string }) {
                       <li key={pronta.id} className="scatta-grid-item">
                         {pronta.isVideo ? (
                           <>
-                            <video src={pronta.url} muted playsInline preload="metadata" aria-label={`Video ${index + 1} da mandare`} />
+                            {/* "#t=0.1": su iPhone senza un punto di partenza l'anteprima di un video resta vuota. */}
+                            <video src={`${pronta.url}#t=0.1`} muted playsInline preload="metadata" aria-label={`Video ${index + 1} da mandare`} />
                             <span className="handoff-thumb-play" aria-hidden="true">
                               <Play size={14} strokeWidth={2.5} fill="currentColor" />
                             </span>
