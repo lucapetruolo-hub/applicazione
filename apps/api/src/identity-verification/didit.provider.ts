@@ -34,13 +34,23 @@ export class DiditIdentityProvider implements IdentityProvider {
     private readonly manualWorkflowId: string | null = null,
     /** Solo per le prove nel browser: un finto Didit su localhost (`E2E_DIDIT_URL`, identity-provider-env.ts). */
     private readonly apiBase: string = API,
+    /**
+     * `DIDIT_ORG_ID` e `DIDIT_APP_ID` (non segreti, dall'indirizzo della
+     * console): il link "Apri le foto del documento" in Admin apre subito la
+     * verifica di quella persona invece della pagina iniziale della console
+     * (Luca 16/12/2026, docs/changelog/2026-12-16-controllo-a-mano-scritta-admin.md).
+     */
+    private readonly consoleApp: { orgId: string; appId: string } | null = null,
   ) {}
 
   get manualAvailable(): boolean {
     return this.manualWorkflowId !== null;
   }
 
-  consoleUrl(): string | null {
+  consoleUrl(sessionId: string): string | null {
+    if (this.consoleApp && /^[\w-]+$/.test(sessionId)) {
+      return `https://business.didit.me/it/console/${this.consoleApp.orgId}/${this.consoleApp.appId}/kyc/verifications/${sessionId}`;
+    }
     return "https://business.didit.me";
   }
 

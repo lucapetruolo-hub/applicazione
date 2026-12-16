@@ -13,7 +13,16 @@ export function identityProviderFromEnv(): IdentityProvider | null {
     process.env.DIDIT_SANDBOX?.trim() === "true",
     process.env.DIDIT_MANUAL_WORKFLOW_ID?.trim() || null,
     e2eDiditUrl(process.env.E2E_DIDIT_URL),
+    diditConsoleApp(process.env.DIDIT_ORG_ID, process.env.DIDIT_APP_ID),
   );
+}
+
+/** Organizzazione e applicazione della console Didit: solo codici UUID, altrimenti il link resta quello generico. */
+export function diditConsoleApp(orgId: string | undefined, appId: string | undefined): { orgId: string; appId: string } | null {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const org = orgId?.trim();
+  const app = appId?.trim();
+  return org && app && uuid.test(org) && uuid.test(app) ? { orgId: org, appId: app } : null;
 }
 
 /**

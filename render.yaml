@@ -113,6 +113,13 @@ services:
         sync: false
       - key: DIDIT_WEBHOOK_SECRET
         sync: false
+      # Facoltative, non segrete: i due codici dell'indirizzo della console
+      # (business.didit.me/it/console/<ORG>/<APP>/…). Con queste il link
+      # "Apri le foto del documento" in Admin apre subito la verifica.
+      - key: DIDIT_ORG_ID
+        sync: false
+      - key: DIDIT_APP_ID
+        sync: false
       # true solo con la chiave di un'applicazione Didit di prova: Didit
       # restituisce dati finti e il confronto con i dati fiscali si salta
       # (docs/CHANGELOG.md §272). Da togliere al lancio.

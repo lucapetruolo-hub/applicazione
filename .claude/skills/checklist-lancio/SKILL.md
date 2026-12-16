@@ -286,10 +286,14 @@ produzione):
    Search, più un Questionnaire con una foto "tu con il documento in mano",
    tutte le risposte In Review) e mettere il suo id in
    `DIDIT_MANUAL_WORKFLOW_ID` su Render. Provarlo una volta: Approve e Decline
-   dalla console devono arrivare al sito. Stato 11/12/2026: fatto da Luca
-   nell'app **Sandbox** ("Verifica manuale documento", questionario "Foto con
-   documento", Revisione manuale sul questionario): al lancio va rifatto uguale
-   nell'app di produzione (con crediti Didit) e l'id nuovo va su Render. Con
+   dalla console devono arrivare al sito. Stato 16/12/2026: la chiave su
+   Render è dell'account Didit 2 (app "Professionisti"); lì il flusso
+   "Verifica manuale documento" (questionario "Foto con documento", Revisione
+   manuale) è pubblicato in Sandbox e provato dal vivo (Rifiuta e Approva da
+   Admin). Al lancio va rifatto uguale nell'app di produzione (con crediti
+   Didit, lo fa Claude, ok di Luca 16/12) e l'id nuovo va su Render, insieme a
+   `DIDIT_ORG_ID` e `DIDIT_APP_ID` dell'app di produzione (i due codici
+   dell'indirizzo della console: servono al link diretto alle foto in Admin). Con
    Decline scrivere sempre il motivo nel commento: lo legge il professionista
    (docs/changelog/2026-12-11-motivo-e-coda-verifica-a-mano.md).
    Il passo **ID Verification** (solo documento) serve davvero: senza, in
