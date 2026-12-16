@@ -8,13 +8,15 @@ import { COMPUTER, createClient, pageAsClient, PHONE, testToken } from "../fixtu
  * (docs/changelog/2026-11-17-richieste-in-attesa.md): al posto di "Ce ne
  * occupiamo noi" il cliente lascia una richiesta completa, senza "Oggi", che
  * resta aperta 60 giorni; l'admin vede chi cercare per mestiere e zona.
+ * Con Spurghi: antenne e antifurto ora sono il mestiere Antennista
+ * (docs/changelog/2026-12-16-mestiere-antennista.md).
  */
 const prisma = new PrismaClient();
 const stamp = Date.now();
 const SHOTS = process.env.E2E_SHOTS_DIR;
 // Solo le ultime 6 cifre: un numero lungo nella descrizione è preso per un telefono e la
 // richiesta non parte (docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
-const DESCRIPTION = `L'antenna non prende più i canali Rai dopo il temporale, prova ${String(stamp).slice(-6)}`;
+const DESCRIPTION = `La fossa biologica è piena dopo il temporale, serve l'autospurgo, prova ${String(stamp).slice(-6)}`;
 const ids = { client: "", admin: "" };
 
 test.beforeEach(({}, testInfo) => {
@@ -47,18 +49,18 @@ test.beforeAll(async () => {
     data: {
       clientId: ids.client,
       categoryId: host.id,
-      description: `Parabola storta dopo il vento ${stamp}`,
+      description: `Pozzo nero pieno dopo le piogge ${stamp}`,
       city: "Bari",
       serviceMode: "ONLINE",
       timing: "WEEK",
-      waitingTrade: "Antennista",
-      waitingTradeKey: "antennista",
+      waitingTrade: "Spurghi",
+      waitingTradeKey: "spurghi",
       expiresAt: new Date(Date.now() + 60 * 24 * 3600_000),
     },
   });
 });
 
-// Due antennisti fuori zona da Lecce: Brindisi (circa 37 km) e Taranto (circa 81).
+// Due ditte di spurghi fuori zona da Lecce: Brindisi (circa 37 km) e Taranto (circa 81).
 const far = [
   { city: "Brindisi", latitude: 40.6327, longitude: 17.9418 },
   { city: "Taranto", latitude: 40.4644, longitude: 17.247 },
@@ -66,18 +68,18 @@ const far = [
 const farIds: string[] = [];
 
 test.beforeAll(async () => {
-  const category = await prisma.category.findFirstOrThrow({ where: { slug: "elettricista" } });
+  const category = await prisma.category.findFirstOrThrow({ where: { slug: "idraulico" } });
   for (const place of far) {
     const user = await prisma.user.create({
-      data: { role: "PROFESSIONAL", email: `antenne-${place.city}-${stamp}@test.it`, name: "Prova", surname: place.city, emailVerifiedAt: new Date(), legalConsentAt: new Date() },
+      data: { role: "PROFESSIONAL", email: `spurghi-${place.city}-${stamp}@test.it`, name: "Prova", surname: place.city, emailVerifiedAt: new Date(), legalConsentAt: new Date() },
     });
     const profile = await prisma.professionalProfile.create({
       data: {
         userId: user.id,
         categoryId: category.id,
-        businessName: `Antenne ${place.city} ${stamp}`,
+        businessName: `Spurghi ${place.city} ${stamp}`,
         ...place,
-        services: { create: [{ name: "Installazione antenna TV", priceMinEurCents: 8000 }] },
+        services: { create: [{ name: "Spurgo pozzi neri e fosse biologiche", priceMinEurCents: 8000 }] },
         fiscalProfile: { create: { entityType: "PRIVATE_INDIVIDUAL", fiscalFirstName: "Prova", fiscalLastName: place.city } },
       },
     });
@@ -121,11 +123,11 @@ for (const [name, device] of [
 ] as const) {
   test(`ricerca: nessuno fa ancora questo lavoro, lascia la richiesta (${name})`, async ({ browser }) => {
     const page = await pageAsClient(browser, ids.client, device);
-    await page.goto(`/cerca?problema=${encodeURIComponent("l'antenna non prende i canali")}&citta=Bari`);
+    await page.goto(`/cerca?problema=${encodeURIComponent("la fossa biologica è piena")}&citta=Bari`);
     await expect(page.getByText("Nessuno fa ancora questo lavoro vicino a te")).toBeVisible();
     await expect(page.getByText(/ce ne occupiamo noi/i)).toHaveCount(0);
     const leave = page.getByRole("link", { name: "Lascia la richiesta" });
-    await expect(leave).toHaveAttribute("href", /attesaChiave=antennista/);
+    await expect(leave).toHaveAttribute("href", /attesaChiave=spurghi/);
     if (SHOTS) {
       await page.getByText("Nessuno fa ancora questo lavoro vicino a te").scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${SHOTS}/1-ricerca-${name}.png` });
@@ -135,14 +137,14 @@ for (const [name, device] of [
 
   test(`ricerca: nessuno vicino, il più vicino a quanti km e tutti gli altri dal più vicino (${name})`, async ({ browser }) => {
     const page = await pageAsClient(browser, ids.client, device);
-    await page.goto(`/cerca?problema=${encodeURIComponent("l'antenna non prende i canali")}&citta=Lecce`);
+    await page.goto(`/cerca?problema=${encodeURIComponent("la fossa biologica è piena")}&citta=Lecce`);
     await expect(page.getByText("Nessuno fa ancora questo lavoro vicino a te")).toBeVisible();
     await expect(page.getByText(/Per ora nessuno lo fa fino a Lecce\. Il più vicino è a circa 3\d km: qui sotto trovi tutti i 2, dal più vicino/)).toBeVisible();
-    await expect(page.getByRole("link", { name: "Lascia la richiesta" })).toHaveAttribute("href", /attesaChiave=antennista/);
+    await expect(page.getByRole("link", { name: "Lascia la richiesta" })).toHaveAttribute("href", /attesaChiave=spurghi/);
     // La riga generica della lista non si ripete.
     await expect(page.getByText(/ti mostriamo i? ?più vicin/)).toHaveCount(0);
-    const brindisi = page.locator("a:visible", { hasText: `Antenne Brindisi ${stamp}` }).first();
-    const taranto = page.locator("a:visible", { hasText: `Antenne Taranto ${stamp}` }).first();
+    const brindisi = page.locator("a:visible", { hasText: `Spurghi Brindisi ${stamp}` }).first();
+    const taranto = page.locator("a:visible", { hasText: `Spurghi Taranto ${stamp}` }).first();
     await expect(brindisi).toBeVisible();
     await expect(taranto).toBeVisible();
     const [b, t] = [await brindisi.boundingBox(), await taranto.boundingBox()];
@@ -153,9 +155,9 @@ for (const [name, device] of [
 
   test(`modulo: mestiere in attesa, niente "Oggi", la richiesta si salva (${name})`, async ({ browser }) => {
     const page = await pageAsClient(browser, ids.client, device);
-    await page.goto(`/preventivo?attesaChiave=antennista&citta=Bari&modalita=ONLINE&quando=TODAY&descrizione=${encodeURIComponent(`${DESCRIPTION} (${name})`)}`);
+    await page.goto(`/preventivo?attesaChiave=spurghi&citta=Bari&modalita=ONLINE&quando=TODAY&descrizione=${encodeURIComponent(`${DESCRIPTION} (${name})`)}`);
     const trade = page.getByRole("group", { name: "Chi ti serve" });
-    await expect(trade).toContainText("Antennista");
+    await expect(trade).toContainText("Spurghi");
     await expect(trade).toContainText("in attesa");
     await expect(trade).toContainText("Oggi nessuno lo fa vicino a te");
     const timing = page.getByRole("group", { name: "Quando ti serve?" });
@@ -166,7 +168,7 @@ for (const [name, device] of [
     await page.getByText("Avanti", { exact: true }).click();
     await page.getByText("Avanti", { exact: true }).click();
     await expect(page.getByText(/la teniamo aperta 60 giorni e la mandiamo da sola a chi lo fa/)).toBeVisible();
-    await expect(page.locator(".guided-recap strong, p strong").filter({ hasText: "Antennista" }).first()).toBeVisible();
+    await expect(page.locator(".guided-recap strong, p strong").filter({ hasText: "Spurghi" }).first()).toBeVisible();
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/2b-riepilogo-${name}.png`, fullPage: true });
     const before = await prisma.guidedRequest.count({ where: { clientId: ids.client } });
     await page.getByRole("button", { name: /^Invia richiesta/ }).click();
@@ -174,8 +176,8 @@ for (const [name, device] of [
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/3-inviata-${name}.png`, fullPage: true });
     await expect.poll(() => prisma.guidedRequest.count({ where: { clientId: ids.client } })).toBe(before + 1);
     const saved = await prisma.guidedRequest.findFirstOrThrow({ where: { clientId: ids.client }, orderBy: { createdAt: "desc" }, include: { leads: true } });
-    expect(saved.waitingTrade).toBe("Antennista");
-    expect(saved.waitingTradeKey).toBe("antennista");
+    expect(saved.waitingTrade).toBe("Spurghi");
+    expect(saved.waitingTradeKey).toBe("spurghi");
     expect(saved.timing).toBe("WEEK");
     expect(saved.isUrgent).toBe(false);
     expect(saved.leads).toHaveLength(0);
@@ -190,19 +192,29 @@ for (const [name, device] of [
     await expect(page.getByRole("button", { name: /Copia annuncio/ }).first()).toBeVisible();
     const most = page.locator(".most-requested");
     await expect(page.getByText("Più richiesti", { exact: true })).toBeVisible();
-    const antennista = most.locator("li").filter({ hasText: "Antennista" });
-    await expect(antennista).toBeVisible();
+    const spurghi = most.locator("li").filter({ hasText: "Spurghi" });
+    await expect(spurghi).toBeVisible();
     // Accanto al mestiere le zone da cui arrivano le richieste.
-    await expect(antennista.locator(".most-requested-zones")).toContainText(/Bari \d+/);
+    await expect(spurghi.locator(".most-requested-zones")).toContainText(/Bari \d+/);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/4-admin-${name}.png`, fullPage: true });
     // "Invita un professionista" apre il modulo già compilato.
-    const invite = page.locator(".waiting-group", { hasText: "Antennista" }).filter({ hasText: "Bari e provincia" }).getByRole("link", { name: "Invita un professionista" });
-    await expect(invite).toHaveAttribute("href", "/admin/professionisti?mestiere=Antennista&citta=Bari");
+    const invite = page.locator(".waiting-group", { hasText: "Spurghi" }).filter({ hasText: "Bari e provincia" }).getByRole("link", { name: "Invita un professionista" });
+    await expect(invite).toHaveAttribute("href", "/admin/professionisti?mestiere=Spurghi&citta=Bari");
     await invite.click();
-    await expect(page.getByText(/Dalle richieste in attesa: Antennista a Bari/)).toBeVisible();
-    await expect(page.getByLabel("Presentazione")).toHaveValue("Faccio il lavoro di antennista.");
+    await expect(page.getByText(/Dalle richieste in attesa: Spurghi a Bari/)).toBeVisible();
+    await expect(page.getByLabel("Presentazione")).toHaveValue("Faccio il lavoro di spurghi.");
     await expect(page.getByPlaceholder(/Comune/)).toHaveValue("Bari");
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/6-invito-${name}.png`, fullPage: true });
     await page.context().close();
   });
 }
+
+test("vecchio link di antenne in attesa: apre la richiesta normale al mestiere Antennista", async ({ browser }) => {
+  // docs/changelog/2026-12-16-mestiere-antennista.md
+  const page = await pageAsClient(browser, ids.client, PHONE);
+  await page.goto(`/preventivo?attesaChiave=antennista&attesa=Antennista&citta=Bari&descrizione=${encodeURIComponent("La parabola non prende più i canali")}`);
+  const trade = page.getByRole("group", { name: "Chi ti serve" });
+  await expect(trade).toContainText("Antennista");
+  await expect(trade).not.toContainText("in attesa");
+  await page.context().close();
+});

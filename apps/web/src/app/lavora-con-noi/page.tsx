@@ -4,7 +4,7 @@ import {
   OUT_OF_SERVICE_LABELS,
   PROFESSIONAL_CATEGORIES,
   PROVINCE_NAMES,
-  WAITING_TRADE_KEYS,
+  OPEN_WAITING_TRADE_KEYS,
   provinceFromSlug,
   provinceSlug,
   type BoardSummaryRow,
@@ -78,7 +78,7 @@ export default async function BoardIndexPage(props: { searchParams: Promise<{ pr
   const counts = await countsByTrade(province);
   const total = [...counts.values()].reduce((sum, value) => sum + value, 0);
   const categories = PROFESSIONAL_CATEGORIES.map((category) => ({ slug: category.slug, label: category.label }));
-  const waiting = WAITING_TRADE_KEYS.map((key) => ({ slug: key, label: OUT_OF_SERVICE_LABELS[key] }));
+  const waiting = OPEN_WAITING_TRADE_KEYS.map((key) => ({ slug: key, label: OUT_OF_SERVICE_LABELS[key] }));
   const breadcrumbs = breadcrumbJsonLd([
     { label: "Home", href: "/" },
     { label: "Per i professionisti", href: "/per-professionisti" },

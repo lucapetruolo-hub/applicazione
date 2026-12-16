@@ -230,4 +230,16 @@ describe("GuidedRequestsService.create — scelti e Online", () => {
     await service.create("client-1", { ...input, serviceMode: "HOME", address: "Via Roma", houseNumber: "1", professionalProfileIds: [ids[0]!, ids[1]!] } as typeof input);
     expect(prisma.guidedRequest.create).toHaveBeenCalledTimes(1);
   });
+
+  it("un vecchio link di antifurto in attesa diventa una richiesta al mestiere Antennista (docs/changelog/2026-12-16-mestiere-antennista.md)", async () => {
+    const { service, prisma } = buildService([
+      { id: ids[0]!, businessName: "Antenne Rossi", categoryId: "cat-1" },
+      { id: ids[1]!, businessName: "Allarmi Bianchi", categoryId: "cat-1" },
+    ]);
+    await service.create("client-1", { ...input, categorySlug: "tuttofare", waitingTradeKey: "antifurto", waitingTrade: "Antifurto" } as typeof input);
+    expect(prisma.category.findUnique).toHaveBeenCalledWith({ where: { slug: "antennista" } });
+    const data = prisma.guidedRequest.create.mock.calls[0]![0].data;
+    expect(data.waitingTrade ?? null).toBeNull();
+    expect(data.waitingTradeKey ?? null).toBeNull();
+  });
 });

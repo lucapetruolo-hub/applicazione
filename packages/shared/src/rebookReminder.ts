@@ -31,6 +31,8 @@ const SUGGESTED: Partial<Record<string, RebookReminderKey>> = {
   climatizzazione: "1y",
   "tende-da-sole": "1y",
   infissi: "1y",
+  // Antifurto: manutenzione una volta l'anno (docs/changelog/2026-12-16-mestiere-antennista.md).
+  antennista: "1y",
 };
 
 export function suggestedRebookReminder(categorySlug: string | null | undefined): RebookReminderKey | null {

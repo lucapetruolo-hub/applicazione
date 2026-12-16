@@ -187,6 +187,21 @@ function Infissi(props: IconProps) {
   );
 }
 
+// Antenna TV a pettine sul palo, con le onde del segnale
+// (docs/changelog/2026-12-16-mestiere-antennista.md).
+function Antennista(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 9.5v12" />
+      <path d="M6 9.5h12" />
+      <path d="M7.5 9.5v3M10.5 9.5v3M13.5 9.5v3M16.5 9.5v3" />
+      <path d="M9 21.5h6" />
+      <path d="M9 5.5a4 4 0 0 1 6 0" />
+      <path d="M6.5 3a7.5 7.5 0 0 1 11 0" />
+    </svg>
+  );
+}
+
 const CATEGORY_ICONS: Record<ProfessionalCategorySlug, (props: IconProps) => JSX.Element> = {
   idraulico: Idraulico,
   elettricista: Elettricista,
@@ -202,6 +217,7 @@ const CATEGORY_ICONS: Record<ProfessionalCategorySlug, (props: IconProps) => JSX
   elettrodomestici: Elettrodomestici,
   "tende-da-sole": TendeDaSole,
   infissi: Infissi,
+  antennista: Antennista,
   dogsitter: Dogsitter,
   babysitter: Babysitter,
 };
@@ -228,6 +244,8 @@ export const CATEGORY_ACCENT: Record<ProfessionalCategorySlug, { bg: string; fg:
   "tende-da-sole": { bg: "#F1E3C8", fg: "#6E4E14" },
   // Vetro e telaio grigio-azzurro degli infissi.
   infissi: { bg: "#E0EAEE", fg: "#2F5563" },
+  // Bronzo e cachi dei pali e delle staffe da tetto.
+  antennista: { bg: "#ECE8DA", fg: "#565031" },
   dogsitter: { bg: "#F8E6D6", fg: "#9A4E12" },
   babysitter: { bg: "#F6E1E8", fg: "#A13D5E" },
 };

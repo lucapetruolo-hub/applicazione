@@ -30,6 +30,7 @@ import {
   timingForPreferredDate,
   WAITING_REQUEST_HOST_CATEGORY,
   isWaitingTradeKey,
+  waitingTradeCategory,
   waitingTradeName,
   DUPLICATE_REQUEST_CODE,
   requestTextContactMessage,
@@ -207,7 +208,11 @@ export function GuidedRequestForm({
   // (docs/changelog/2026-11-17-richieste-in-attesa.md, decisioni di Luca): la
   // richiesta resta in attesa e arriva da sola a chi lo fa appena si iscrive.
   // "Cambia" torna alla scelta normale del mestiere.
-  const waitingTradeParam = waitingTradeName({ key: searchParams.get("attesaChiave"), name: searchParams.get("attesa") });
+  // Un lavoro che ora è un mestiere del sito (antenne e antifurto → Antennista,
+  // docs/changelog/2026-12-16-mestiere-antennista.md): un vecchio link apre la
+  // richiesta normale a quel mestiere, non più l'attesa.
+  const movedTradeCategory = waitingTradeCategory(searchParams.get("attesaChiave"));
+  const waitingTradeParam = movedTradeCategory ? null : waitingTradeName({ key: searchParams.get("attesaChiave"), name: searchParams.get("attesa") });
   const [waitingMode, setWaitingMode] = useState(
     Boolean(waitingTradeParam) && !isUrgentInitial && !searchParams.get("professionista") && !searchParams.get("scelti"),
   );
@@ -239,7 +244,7 @@ export function GuidedRequestForm({
   // "Mostra in Lavori cercati", acceso di serie (docs/changelog/2026-11-18-bacheca-cliente.md).
   const [boardAllowed, setBoardAllowed] = useState(true);
 
-  const initialCategory = searchParams.get("categoria");
+  const initialCategory = searchParams.get("categoria") ?? movedTradeCategory;
   const initialCity = searchParams.get("citta") ?? "";
   const professionalProfileId = searchParams.get("professionista") ?? undefined;
   // Arrivato dal link personale del professionista: un cliente suo, e la

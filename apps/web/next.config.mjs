@@ -116,6 +116,15 @@ const nextConfig = {
     if (process.env.NEXT_PUBLIC_SITE_INDEXABLE === "true") return [tamaguiCss, security];
     return [tamaguiCss, security, { source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
   },
+  // "Antifurto" era un lavoro fuori servizio con la sua pagina "Lavora con
+  // noi": ora sta nel mestiere Antennista
+  // (docs/changelog/2026-12-16-mestiere-antennista.md).
+  async redirects() {
+    return [
+      { source: "/lavora-con-noi/antifurto", destination: "/lavora-con-noi/antennista", permanent: true },
+      { source: "/lavora-con-noi/antifurto/:provincia", destination: "/lavora-con-noi/antennista/:provincia", permanent: true },
+    ];
+  },
   transpilePackages: ["@professionisti/ui", "@professionisti/shared"],
   // packages/ui/src/config.ts importa `Platform` da "react-native" per
   // scegliere la famiglia di font per piattaforma (vedi commento lì):

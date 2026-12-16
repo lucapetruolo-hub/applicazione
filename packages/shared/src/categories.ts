@@ -107,6 +107,16 @@ export const PROFESSIONAL_CATEGORIES = [
     icon: "grid-2x2",
     subTags: ["finestre", "porte-blindate", "tapparelle-e-persiane"],
   },
+  // Antennista con antifurto e videosorveglianza (scelta di Luca del
+  // 15/12/2026, docs/changelog/2026-12-16-mestiere-antennista.md): prima era un
+  // lavoro "fuori servizio" con le richieste in attesa. Impianti elettronici,
+  // DM 37/08 lettera b.
+  {
+    slug: "antennista",
+    label: "Antennista",
+    icon: "antenna",
+    subTags: ["antenne-e-parabole", "antifurto", "videosorveglianza"],
+  },
   // Dogsitter e Babysitter al posto di OSS e Badanti (docs/CHANGELOG.md
   // §217, richiesta dell'utente).
   {
@@ -143,6 +153,13 @@ export const CATEGORY_COMPANIONS: Partial<Record<ProfessionalCategorySlug, { sug
     suggest: "infissi",
     question: "Monti anche finestre, porte o tapparelle?",
     reason: "le richieste su finestre, porte blindate e tapparelle arrivano lì.",
+  },
+  // Antenne, antifurto e telecamere arrivano all'Antennista
+  // (docs/changelog/2026-12-16-mestiere-antennista.md, miglioria 2 scelta da Luca).
+  elettricista: {
+    suggest: "antennista",
+    question: "Installi anche antenne, antifurto o telecamere?",
+    reason: "le richieste su antenne, parabole, allarmi e videosorveglianza arrivano lì.",
   },
   fabbro: {
     suggest: "infissi",
@@ -213,6 +230,9 @@ export const SUB_TAG_LABELS: Record<(typeof PROFESSIONAL_CATEGORIES)[number]["su
   finestre: "Finestre e porte finestre",
   "porte-blindate": "Porte blindate e porte interne",
   "tapparelle-e-persiane": "Tapparelle e persiane",
+  "antenne-e-parabole": "Antenne e parabole",
+  antifurto: "Antifurto e allarmi",
+  videosorveglianza: "Videosorveglianza",
   passeggiate: "Passeggiate",
   "visite-a-domicilio": "Visite a domicilio",
   "pensione-cani": "Pensione per cani",
@@ -411,6 +431,16 @@ export const POPULAR_SERVICES: Record<ProfessionalCategorySlug, string[]> = {
     "Installazione persiane e scuri",
     "Sostituzione guarnizioni degli infissi",
   ],
+  antennista: [
+    "Installazione antenna TV",
+    "Puntamento e riparazione antenna",
+    "Installazione parabola satellitare",
+    "Impianto TV centralizzato condominiale",
+    "Installazione presa TV",
+    "Installazione impianto antifurto",
+    "Manutenzione impianto antifurto",
+    "Installazione telecamere di videosorveglianza",
+  ],
   "tende-da-sole": [
     "Installazione tende da sole",
     "Riparazione tende da sole",
@@ -475,6 +505,8 @@ export const CATEGORY_DESCRIPTION_EXAMPLES: Record<ProfessionalCategorySlug, str
     "Es. La lavatrice non scarica l'acqua e sul display compare l'errore E21: è una Candy di circa 6 anni. Vorrei sapere se conviene ripararla e quanto costa.",
   infissi:
     "Es. Vorrei sostituire quattro finestre in legno ormai rovinate con infissi in PVC con doppio vetro, più la porta finestra del balcone. Mi serve un preventivo con la posa e lo smaltimento delle vecchie.",
+  antennista:
+    "Es. Da qualche giorno la TV non prende più diversi canali e il segnale va e viene: l'antenna sul tetto è vecchia e forse si è spostata con il vento. Vorrei farla controllare e puntare.",
   "tende-da-sole":
     "Es. Vorrei una tenda da sole a bracci per il balcone, circa 3 metri di larghezza, con il telo chiaro. Vorrei anche le zanzariere su due finestre della stessa stanza.",
   dogsitter:
@@ -515,6 +547,8 @@ export const CATEGORY_URGENT_DESCRIPTION_EXAMPLES: Record<ProfessionalCategorySl
     "Es. Il frigorifero si è spento stanotte e non raffredda più, dentro c'è la spesa della settimana: serve un tecnico oggi per capire se si può riparare.",
   infissi:
     "Es. La porta blindata non si chiude più bene dopo il temporale e la finestra della camera è uscita dal binario: la casa non resta chiusa e vorrei qualcuno entro domani.",
+  antennista:
+    "Es. L'antifurto suona da solo da stanotte e non riesco a spegnerlo dal tastierino, i vicini si lamentano: serve qualcuno oggi per capire il guasto.",
   "tende-da-sole":
     "Es. Il vento ha strappato il telo della tenda da sole e un braccio è piegato, la tenda resta mezza aperta e non si chiude: serve qualcuno prima del prossimo temporale.",
   dogsitter:

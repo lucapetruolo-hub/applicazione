@@ -80,7 +80,7 @@ describe("ProblemMatchService", () => {
   it("l'avviso di sicurezza viene sempre dal dizionario e non sparisce con un fuori servizio", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "test");
     const service = newService();
-    service.askAi = vi.fn().mockResolvedValue(aiAnswer({ categories: [], outOfService: "antennista" }));
+    service.askAi = vi.fn().mockResolvedValue(aiAnswer({ categories: [], outOfService: "spurghi" }));
     const result = await service.match("sento puzza di gas vicino al forno e non so cosa sia");
     expect(result.safety).toBe("gas");
     expect(result.categories.length).toBeGreaterThan(0);
@@ -116,8 +116,8 @@ describe("ProblemMatchService", () => {
   it("con un fuori servizio dell'IA i mestieri restano vuoti", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "test");
     const service = newService();
-    service.askAi = vi.fn().mockResolvedValue(aiAnswer({ categories: [], outOfService: "antennista", reason: "" }));
-    expect(await service.match("macchia di umido sul soffitto")).toMatchObject({ categories: [], outOfService: "antennista", source: "ia" });
+    service.askAi = vi.fn().mockResolvedValue(aiAnswer({ categories: [], outOfService: "spurghi", reason: "" }));
+    expect(await service.match("macchia di umido sul soffitto")).toMatchObject({ categories: [], outOfService: "spurghi", source: "ia" });
   });
 
   it("la stessa frase non si chiede due volte", async () => {
@@ -229,10 +229,10 @@ describe("ProblemMatchService", () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "test");
     const prisma = fakePrisma();
     const service = new ProblemMatchService(prisma as never, fakeCatalog as never);
-    service.askAi = vi.fn().mockResolvedValue(aiAnswer({ categories: [], reason: "", outOfService: "antennista", missingTrade: "Antennista" }));
-    const result = await service.match("non si vede la tv, forse è la parabola");
-    expect(result).toMatchObject({ outOfService: "antennista", missingTrade: null });
-    expect(prisma.problemDescription.create).toHaveBeenCalledWith({ data: expect.objectContaining({ missingTrade: "Antennista" }) });
+    service.askAi = vi.fn().mockResolvedValue(aiAnswer({ categories: [], reason: "", outOfService: "spurghi", missingTrade: "Autospurgo" }));
+    const result = await service.match("la fossa biologica è piena, va svuotata");
+    expect(result).toMatchObject({ outOfService: "spurghi", missingTrade: null });
+    expect(prisma.problemDescription.create).toHaveBeenCalledWith({ data: expect.objectContaining({ missingTrade: "Spurghi" }) });
   });
 
   it("salva la descrizione senza contatti", async () => {
@@ -249,8 +249,8 @@ describe("missingTradeOf", () => {
   const base = { categories: [], safety: null, outOfService: null, question: null, reason: null, service: null, source: "ia" as const };
   it("il nome del lavoro fuori servizio, altrimenti quello dell'IA", () => {
     expect(missingTradeOf({ ...base, missingTrade: "Veterinario" })).toBe("Veterinario");
-    expect(missingTradeOf({ ...base, outOfService: "antennista" })).toBe("Antennista");
-    expect(missingTradeOf({ ...base, outOfService: "antennista", missingTrade: "Tecnico antenne" })).toBe("Antennista");
+    expect(missingTradeOf({ ...base, outOfService: "spurghi" })).toBe("Spurghi");
+    expect(missingTradeOf({ ...base, outOfService: "spurghi", missingTrade: "Autospurgo" })).toBe("Spurghi");
   });
   it("niente se c'è un mestiere del sito o se l'IA nomina un mestiere che abbiamo", () => {
     expect(missingTradeOf({ ...base, categories: ["idraulico"], missingTrade: "Sarto" })).toBeNull();

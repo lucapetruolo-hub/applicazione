@@ -41,6 +41,20 @@ export const OUT_OF_SERVICE_LABELS: Record<ProblemOutOfService, string> = {
   badante: "Badante",
 };
 
+/**
+ * Lavori "fuori servizio" diventati mestieri del sito
+ * (docs/changelog/2026-12-16-mestiere-antennista.md): il dizionario e l'IA non
+ * li danno più come fuori servizio, e le richieste in attesa di prima arrivano
+ * anche a chi sceglie quel mestiere. Restano nell'elenco per i dati già salvati.
+ */
+export const OUT_OF_SERVICE_NOW_CATEGORY: Partial<Record<ProblemOutOfService, ProfessionalCategorySlug>> = {
+  antennista: "antennista",
+  antifurto: "antennista",
+};
+
+/** I lavori ancora fuori servizio: quelli che il dizionario e l'IA possono dare oggi. */
+export const ACTIVE_OUT_OF_SERVICE = (Object.keys(OUT_OF_SERVICE_LABELS) as ProblemOutOfService[]).filter((key) => !OUT_OF_SERVICE_NOW_CATEGORY[key]);
+
 /** Parole da cercare nei servizi, nei patentini e nella descrizione dei professionisti prima di dire "fuori servizio". */
 export const OUT_OF_SERVICE_KEYWORDS: Record<ProblemOutOfService, readonly string[]> = {
   antennista: ["antenn", "parabol", "digitale terrestre"],

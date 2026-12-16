@@ -2,6 +2,7 @@ import { cleanMissingTrade, missingTradeKeywords } from "./missingTrades";
 import {
   OUT_OF_SERVICE_KEYWORDS,
   OUT_OF_SERVICE_LABELS,
+  OUT_OF_SERVICE_NOW_CATEGORY,
   type ProblemOutOfService,
 } from "./problemLabels";
 import type { ProfessionalCategorySlug } from "./categories";
@@ -56,6 +57,19 @@ export function waitingTradeKeywords(trade: {
     return [...OUT_OF_SERVICE_KEYWORDS[trade.key]];
   return trade.name ? missingTradeKeywords(trade.name) : [];
 }
+
+/**
+ * Mestiere del sito di un lavoro che prima era fuori servizio (antennista e
+ * antifurto → Antennista, docs/changelog/2026-12-16-mestiere-antennista.md):
+ * le richieste in attesa arrivano anche a chi sceglie quel mestiere, senza
+ * aspettare che scriva le parole giuste nelle prestazioni.
+ */
+export function waitingTradeCategory(key: string | null | undefined): ProfessionalCategorySlug | null {
+  return isWaitingTradeKey(key) ? (OUT_OF_SERVICE_NOW_CATEGORY[key] ?? null) : null;
+}
+
+/** Lavori in attesa che il sito non ha ancora tra i mestieri: per le pagine "Lavora con noi" e la bacheca. */
+export const OPEN_WAITING_TRADE_KEYS = WAITING_TRADE_KEYS.filter((key) => !OUT_OF_SERVICE_NOW_CATEGORY[key]);
 
 /** Il professionista fa questo lavoro? Stesso confronto della ricerca (senza maiuscole). */
 export function textsMatchWaitingTrade(

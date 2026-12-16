@@ -11,6 +11,7 @@ import {
   isBoardTrade,
   isWaitingTradeKey,
   textsMatchWaitingTrade,
+  waitingTradeCategory,
   waitingTradeKeywords,
   type BoardCard,
   type BoardTrade,
@@ -49,7 +50,12 @@ export function boardListingCutoff(now: Date): Date {
  * senza chiave (es. "Restauratore") non ha ancora una pagina: null.
  */
 export function boardTradeOf(request: { categorySlug: string; waitingTrade: string | null; waitingTradeKey: string | null }): BoardTrade | null {
-  if (request.waitingTrade) return isWaitingTradeKey(request.waitingTradeKey) ? request.waitingTradeKey : null;
+  if (request.waitingTrade) {
+    if (!isWaitingTradeKey(request.waitingTradeKey)) return null;
+    // Antennista e antifurto ora sono un mestiere del sito: la scheda va lì
+    // (docs/changelog/2026-12-16-mestiere-antennista.md).
+    return waitingTradeCategory(request.waitingTradeKey) ?? request.waitingTradeKey;
+  }
   return isBoardTrade(request.categorySlug) ? request.categorySlug : null;
 }
 
@@ -155,7 +161,10 @@ export function boardReplyProblem(input: {
   if (request.waitingTrade) {
     const keywords = waitingTradeKeywords({ key: request.waitingTradeKey, name: request.waitingTrade });
     const texts = [...profile.services.map((service) => service.name), profile.certifications, profile.bio];
-    if (keywords.length === 0 || !textsMatchWaitingTrade(keywords, texts)) return "other-trade";
+    // Un lavoro diventato mestiere del sito (antennista): basta aver scelto il mestiere.
+    const tradeCategory = waitingTradeCategory(request.waitingTradeKey);
+    const byCategory = tradeCategory !== null && profile.categorySlugs.includes(tradeCategory);
+    if (!byCategory && (keywords.length === 0 || !textsMatchWaitingTrade(keywords, texts))) return "other-trade";
   } else {
     const slugs = new Set([...profile.categorySlugs, ...profile.services.flatMap((service) => (service.categorySlug ? [service.categorySlug] : []))]);
     if (!slugs.has(request.boardTrade)) return "other-trade";

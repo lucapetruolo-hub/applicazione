@@ -106,7 +106,7 @@ describe("ProblemTakeoverService", () => {
       },
     };
     const service = new ProblemTakeoverService(prisma as never);
-    const input = { description: "antenna da orientare", city: "Latina", outOfService: "antennista" };
+    const input = { description: "fossa biologica da svuotare", city: "Latina", outOfService: "spurghi" };
     expect(await service.create("u1", input)).toEqual({ id: "t1" });
     expect(await service.create("u1", input)).toEqual({ id: "t1" });
     expect(prisma.problemTakeover.create).toHaveBeenCalledTimes(1);

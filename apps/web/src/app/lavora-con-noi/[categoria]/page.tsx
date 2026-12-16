@@ -6,7 +6,7 @@ import {
   OUT_OF_SERVICE_LABELS,
   PROFESSIONAL_CATEGORIES,
   PROVINCE_NAMES,
-  WAITING_TRADE_KEYS,
+  OPEN_WAITING_TRADE_KEYS,
   WAITING_TRADE_SEO,
   isProfessionalCategorySlug,
   isWaitingTradeKey,
@@ -32,7 +32,7 @@ import { BoardVisitMark } from "@/components/requestBoard/BoardVisitMark";
 type PageParams = { categoria: string };
 
 export function generateStaticParams(): PageParams[] {
-  return [...PROFESSIONAL_CATEGORIES.map((category) => ({ categoria: category.slug })), ...WAITING_TRADE_KEYS.map((key) => ({ categoria: key }))];
+  return [...PROFESSIONAL_CATEGORIES.map((category) => ({ categoria: category.slug })), ...OPEN_WAITING_TRADE_KEYS.map((key) => ({ categoria: key }))];
 }
 
 export const dynamicParams = false;

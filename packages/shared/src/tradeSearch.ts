@@ -40,6 +40,7 @@ export const TRADE_OTHER_NAMES: Record<ProfessionalCategorySlug, readonly string
   elettrodomestici: ["tecnico elettrodomestici", "riparatore di elettrodomestici", "centro assistenza"],
   "tende-da-sole": ["tendista", "installatore di tende da sole", "zanzariere"],
   infissi: ["serramentista", "infissista", "posatore di infissi", "posatore di serramenti"],
+  antennista: ["installatore di antenne", "installatore di antifurto", "installatore di allarmi", "installatore di impianti di sicurezza", "installatore di videosorveglianza"],
   dogsitter: ["petsitter", "pet sitter", "dog sitter", "dog walker", "catsitter", "cat sitter"],
   babysitter: ["baby sitter", "tata", "bambinaia"],
 };
@@ -65,6 +66,7 @@ export const TRADE_ACTIVITIES: Record<ProfessionalCategorySlug, readonly string[
   elettrodomestici: ["riparazione di elettrodomestici"],
   "tende-da-sole": ["posa di tende da sole"],
   infissi: ["posa in opera di infissi", "posa in opera di porte blindate", "porte e finestre"],
+  antennista: ["installazione di impianti elettronici", "sistemi di allarme"],
   dogsitter: ["cura degli animali da compagnia"],
   babysitter: ["assistenza ai bambini"],
 };
