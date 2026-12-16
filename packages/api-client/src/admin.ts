@@ -344,6 +344,8 @@ export function createAdminApiClient(config: ApiClientConfig) {
       request<{ ok: true; advice: CaseAdvice } | { ok: false; error: string }>(`/admin/case-advice/${kind}/${encodeURIComponent(caseId)}/ask${opts.ai ? "?ia=1" : ""}`, { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
     adminSiteHealth: (token: string) =>
       request<SiteHealth>("/admin/site-health", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
+    adminSiteHealthCheckNow: (token: string) =>
+      request<SiteHealth>("/admin/site-health/check-now", { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
     adminAddSiteDeadline: (token: string, input: SiteDeadlineInput) =>
       request<SiteDeadline>("/admin/site-deadlines", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(input) }),
     adminSiteDeadlineDone: (token: string, id: string) =>
