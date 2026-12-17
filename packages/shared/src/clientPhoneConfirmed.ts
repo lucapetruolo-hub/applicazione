@@ -12,7 +12,7 @@ import { normalizePhoneNumber } from "./phoneCountries";
 export const CLIENT_PHONE_CONFIRMED_LABEL = "Telefono confermato";
 
 /** Invito al cliente, solo con WhatsApp acceso sul sito e numero non ancora confermato. */
-export const CLIENT_PHONE_CONFIRM_INVITE = "Conferma il telefono: i professionisti vedono \"Telefono confermato\" sulla tua richiesta.";
+export const CLIENT_PHONE_CONFIRM_INVITE = "Conferma il tuo numero: sulla richiesta i professionisti leggono \"Telefono confermato\", non il numero.";
 
 /**
  * Vero se il numero confermato è ancora quello dell'account (cambiandolo la

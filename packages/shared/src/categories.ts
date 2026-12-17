@@ -527,6 +527,42 @@ export const CATEGORY_DESCRIPTION_EXAMPLES: Record<ProfessionalCategorySlug, str
 };
 
 /**
+ * Mestieri in cui il lavoro ha quasi sempre dei pezzi o del materiale
+ * (rubinetto, vernice, serratura, ricambio): sotto "Descrivi il lavoro" il
+ * cliente legge un suggerimento a scrivere se li ha già, perché cambia il
+ * preventivo. Solo un suggerimento, nessun campo nuovo (scelta di Luca del
+ * 17/12/2026 dal confronto con i moduli degli altri siti,
+ * docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md). Fuori: pulizie,
+ * giardiniere, traslochi, dogsitter e babysitter, dove non ci sono pezzi da
+ * comprare.
+ */
+export const MATERIAL_HINT_CATEGORY_SLUGS: readonly ProfessionalCategorySlug[] = [
+  "idraulico",
+  "elettricista",
+  "imbianchino",
+  "fabbro",
+  "climatizzazione",
+  "muratore",
+  "falegname",
+  "tuttofare",
+  "elettrodomestici",
+  "infissi",
+  "antennista",
+  "tende-da-sole",
+];
+
+export const MATERIAL_HINT = "Se il materiale ce l'hai già, scrivilo qui.";
+
+/**
+ * Il suggerimento si vede con almeno un mestiere "con pezzi" tra quelli
+ * scelti, e sparisce quando il cliente ne ha già parlato nella descrizione.
+ */
+export function showsMaterialHint(categorySlugs: readonly string[], description: string): boolean {
+  if (!categorySlugs.some((slug) => (MATERIAL_HINT_CATEGORY_SLUGS as readonly string[]).includes(slug))) return false;
+  return !/material|ce l['’ ]?ho gi[aà]|l['’ ]?ho gi[aà] (comprat|pres|acquistat)|gi[aà] (comprat|acquistat)|da comprare/i.test(description);
+}
+
+/**
  * Variante per la richiesta urgente (`/urgente`, `isUrgent: true`), stesso
  * principio di `CATEGORY_DESCRIPTION_EXAMPLES` ma con esempi che riflettono
  * un'emergenza reale della categoria invece di un lavoro programmabile.

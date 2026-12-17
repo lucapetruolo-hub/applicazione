@@ -71,7 +71,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await invited.route("**/whatsapp/me", (route) => route.fulfill({ json: whatsAppStatus(false) }));
     await invited.goto("/le-mie-richieste");
     const invite = invited.getByTestId("phone-confirm-invite");
-    await expect(invite).toHaveText('Conferma il telefono: i professionisti vedono "Telefono confermato" sulla tua richiesta.');
+    await expect(invite).toHaveText('Conferma il tuo numero: sulla richiesta i professionisti leggono "Telefono confermato", non il numero.');
     await expect(invite).toHaveAttribute("href", "/account/notifiche#whatsapp");
     expect(await invited.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await invited.screenshot({ path: testInfo.outputPath(`invito-conferma-telefono-${device}.png`) });

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ONLINE_RELEASE_RULE, VERIFIED_BADGE_PROMISE } from "@professionisti/shared";
 import { Icon, Section, brand } from "@professionisti/ui";
 import { useOnlinePayments } from "@/lib/onlinePayments";
 import styles from "./QualitySection.module.css";
@@ -19,14 +20,16 @@ const POINTS: { title: string; text: string; online?: boolean }[] = [
     text: "Telefono e indirizzo solo se accetti un preventivo.",
   },
   {
-    // Documento e selfie con Didit (docs/CHANGELOG.md §253), non
+    // Identità controllata con Didit, con il selfie o a mano (docs/CHANGELOG.md
+    // §253, docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md), non
     // l'assicurazione RC (resta "dichiarata" sul profilo).
     title: "Badge Verificato",
-    text: "Identità controllata con documento e selfie.",
+    text: `${VERIFIED_BADGE_PROMISE.charAt(0).toUpperCase()}${VERIFIED_BADGE_PROMISE.slice(1)}.`,
   },
   {
     title: "Pagamento online protetto",
-    text: "I soldi restano bloccati fino alla tua conferma, o 7 giorni dopo il lavoro.",
+    // Chi riceve i soldi, quando e a quale condizione: "bloccati" e "fermi" non dicevano dove (docs/changelog/2026-12-17-pagamento-protetto-limiti.md).
+    text: ONLINE_RELEASE_RULE,
     online: true,
   },
   {

@@ -10,6 +10,7 @@ import {
   profileTextContactMessage,
   publicProfessionalKindOf,
   publicTraderStatusOf,
+  completedJobsByTrade,
   findComuneByName,
   type Comune,
   italianComuni,
@@ -400,7 +401,7 @@ const PROFESSIONAL_DETAIL_INCLUDE = {
     include: {
       review: true,
       client: { select: { name: true, surname: true } },
-      quote: { select: { items: { select: { name: true }, orderBy: { position: "asc" }, take: 1 }, guidedRequest: { select: { city: true, category: { select: { label: true } } } } } },
+      quote: { select: { items: { select: { name: true }, orderBy: { position: "asc" }, take: 1 }, guidedRequest: { select: { city: true, category: { select: { label: true, slug: true } } } } } },
     },
   },
   visibilityBoosts: { where: { status: "ACTIVE" } },
@@ -1451,6 +1452,11 @@ export class ProfessionalsService {
       bio: profile.bio,
       portfolioUrls: profile.portfolioUrls,
       completedJobsTotal: profile.metrics?.completedJobs ?? 0,
+      // Per mestiere, solo per i lavori nati da una richiesta del sito (docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md).
+      completedJobsByTrade: completedJobsByTrade(
+        profileCategories(profile),
+        profile.bookings.flatMap((booking) => (booking.status === "COMPLETED" && booking.quote?.guidedRequest ? [booking.quote.guidedRequest.category.slug] : [])),
+      ),
       // Il tempo di risposta sul profilo pubblico solo con abbastanza risposte
       // misurate: "Risponde subito" su un profilo nuovo, con una sola risposta,
       // diceva più di quanto si sapeva (collaudo del 29/10/2026, M-14).
@@ -2247,8 +2253,8 @@ export class ProfessionalsService {
       // l'ordinamento richiesto dall'utente deve riflettere qualunque delle
       // due cose sia successa più di recente.
       const updatedAt = quote && quote.updatedAt > lead.updatedAt ? quote.updatedAt : lead.updatedAt;
-      // Al più 7 giorni dopo il giorno scelto (docs/changelog/2026-12-17-tuoi-mestieri-e-date-passate.md).
-      const respondUntil = requestOpenUntil(lead.guidedRequest.expiresAt, lead.guidedRequest.preferredDate ?? null);
+      // Scadenze del 17/12 (docs/changelog/2026-12-17-scadenze-richieste.md).
+      const respondUntil = requestOpenUntil(lead.guidedRequest);
       return {
         id: lead.id,
         status: lead.status,
@@ -2276,10 +2282,12 @@ export class ProfessionalsService {
         // docs/CHANGELOG.md §221): la scadenza della richiesta, finché non
         // hai ancora inviato un preventivo e la richiesta è aperta. Non per
         // le urgenti: lì resta la dicitura di prima (decisione dell'utente).
+        otherProfessionalChosen: !quote && takenByOthers.has(lead.guidedRequest.id),
         respondUntil:
           lead.status === "PENDING" &&
           !lead.guidedRequest.isUrgent &&
           !quote &&
+          !takenByOthers.has(lead.guidedRequest.id) &&
           lead.guidedRequest.status !== "CLOSED" &&
           respondUntil &&
           respondUntil.getTime() > Date.now()

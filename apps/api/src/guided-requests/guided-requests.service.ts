@@ -3,7 +3,7 @@ import { GeocodingService } from "../geocoding/geocoding.service";
 import { CronExpression } from "@nestjs/schedule";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient, type ProfessionalProfile } from "@professionisti/database";
-import { requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeCategory, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf, pastPreferredDateLimit, requestOpenUntil } from "@professionisti/shared";
+import { requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeCategory, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf, requestCloseLimits, requestOpenUntil, type RequestOpenInput, URGENT_REQUEST_OPEN_DAYS, requestChoiceReminderAt, choiceReminderCreatedBefore } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summary";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
@@ -23,6 +23,7 @@ import { computeDirectForwardAt } from "./lead-routing";
 import type { RequestSummary } from "../email/templates/job-emails";
 import { invoiceRequestView } from "../client-invoice-requests/client-invoice-requests.service";
 import { ScheduledJob } from "../common/scheduled-job";
+import { isQuietHour } from "../notifications/email-hold";
 
 /** Riga nella chat dei professionisti quando il cliente elimina una richiesta aperta (§343). */
 export const WITHDRAWN_TIMELINE_MESSAGE = "Il cliente ha ritirato la richiesta.";
@@ -38,7 +39,7 @@ const LEAD_PRICE_URGENT_EUR_CENTS = 800;
 // Smistamento (docs/CHANGELOG.md §210, decisione dell'utente): una richiesta
 // generale va a tutti i professionisti della categoria nel cui raggio cade
 // la città del cliente, senza tetto né scadenza per rispondere; resta aperta
-// finché non si chiude (al più 30 giorni se urgente, 60 se normale). Una
+// finché non si chiude (urgente una settimana; con un giorno scelto 15 giorni dopo; senza giorno "In settimana" 15 e gli altri 30; mestiere che nessuno fa 60, docs/changelog/2026-12-17-scadenze-richieste.md). Una
 // richiesta diretta va solo al professionista scelto, senza scadenza per lui:
 // l'eventuale inoltro agli altri parte dopo 60 minuti / 6 ore (§209).
 // Il boost a pagamento non entra mai nello smistamento.
@@ -46,7 +47,7 @@ const LEAD_PRICE_URGENT_EUR_CENTS = 800;
 // Scadenza dell'intera richiesta guidata: oltre questo tempo, se ancora
 // aperta senza nessuna Quote ricevuta, il job schedulato la chiude
 // (closedReason EXPIRED) invece di lasciarla appesa per sempre.
-const URGENT_REQUEST_EXPIRY_DAYS = 30;
+const URGENT_REQUEST_EXPIRY_DAYS = URGENT_REQUEST_OPEN_DAYS;
 const STANDARD_REQUEST_EXPIRY_DAYS = 60;
 
 function addMinutes(date: Date, minutes: number): Date {
@@ -79,9 +80,9 @@ function withTimingUrgency<T extends { isUrgent: boolean; timing?: GuidedRequest
   return input.timing ? { ...input, isUrgent: input.timing === "TODAY" } : input;
 }
 
-function respondUntilForEmail(isUrgent: boolean, expiresAt: Date | null, preferredDate: Date | null = null): string | null {
-  const until = requestOpenUntil(expiresAt, preferredDate);
-  return !isUrgent && until ? until.toISOString() : null;
+function respondUntilForEmail(request: RequestOpenInput & { isUrgent: boolean }): string | null {
+  const until = requestOpenUntil(request);
+  return !request.isUrgent && until ? until.toISOString() : null;
 }
 
 /** Riepilogo per l'email di conferma al cliente (docs/CHANGELOG.md §355). */
@@ -724,7 +725,7 @@ export class GuidedRequestsService {
           serviceMode: input.serviceMode ?? null,
           timing: input.timing ?? null,
           isUrgent: input.isUrgent,
-          respondUntil: respondUntilForEmail(input.isUrgent, requestExpiresAt, guidedRequest.preferredDate),
+          respondUntil: respondUntilForEmail({ ...guidedRequest, isUrgent: input.isUrgent, expiresAt: requestExpiresAt }),
           // Solo per te, scelto tra pochi o a più professionisti: cambia oggetto
           // e testo dell'email (docs/changelog/2026-11-10-richiesta-solo-per-te.md).
           // Inoltri e richieste arrivate dopo restano "shared" (nessun campo).
@@ -915,7 +916,7 @@ export class GuidedRequestsService {
       // quando viene restituito al cliente per farglielo notare").
       const requestedStart = this.preferredStartDate(request.preferredDate, request.preferredTimeSlot);
       const requestedEnd = this.preferredStartDate(request.preferredDate, request.preferredTimeSlot?.split("-")[1] ?? null);
-      const openUntil = requestOpenUntil(request.expiresAt, request.preferredDate);
+      const openUntil = requestOpenUntil(request);
       return {
         id: request.id,
         categorySlug: request.category.slug,
@@ -1714,7 +1715,7 @@ export class GuidedRequestsService {
         serviceMode: request.serviceMode ?? null,
         timing: request.timing ?? null,
         isUrgent: request.isUrgent,
-        respondUntil: respondUntilForEmail(request.isUrgent, request.expiresAt, request.preferredDate),
+        respondUntil: respondUntilForEmail(request),
         audience: "shared",
       }, { emailInSummary: true });
       if (isFirstRecipient) {
@@ -1847,7 +1848,7 @@ export class GuidedRequestsService {
         serviceMode: request.serviceMode ?? null,
         timing: request.timing ?? null,
         isUrgent: false,
-        respondUntil: respondUntilForEmail(false, request.expiresAt, request.preferredDate),
+        respondUntil: respondUntilForEmail({ ...request, isUrgent: false }),
         audience: "shared",
       }, { emailInSummary: true });
       if (isFirstRecipient) {
@@ -2064,7 +2065,7 @@ export class GuidedRequestsService {
         serviceMode: request.serviceMode ?? null,
         timing: request.timing ?? null,
         isUrgent: request.isUrgent,
-        respondUntil: respondUntilForEmail(request.isUrgent, request.expiresAt, request.preferredDate),
+        respondUntil: respondUntilForEmail(request),
         audience: "shared",
       });
       await this.professionalMetricsService.recordRequestReceived(profile.id);
@@ -2115,7 +2116,7 @@ export class GuidedRequestsService {
       await this.forwardDirectRequest(guidedRequestId);
       return;
     }
-    type NotifyTarget = { userId: string; professionalProfileId: string; categoryLabel: string; city: string; serviceMode: string | null; isUrgent: boolean; timing: string | null; expiresAt: Date | null };
+    type NotifyTarget = { userId: string; professionalProfileId: string; categoryLabel: string; city: string; serviceMode: string | null; isUrgent: boolean; timing: string | null; expiresAt: Date | null; createdAt: Date; preferredDate: Date | null; waitingTrade: string | null };
     let notifyTarget: NotifyTarget | null;
 
     try {
@@ -2168,6 +2169,9 @@ export class GuidedRequestsService {
             isUrgent: request.isUrgent,
             timing: request.timing,
             expiresAt: request.expiresAt,
+            createdAt: request.createdAt,
+            preferredDate: request.preferredDate,
+            waitingTrade: request.waitingTrade,
           };
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -2190,7 +2194,7 @@ export class GuidedRequestsService {
         serviceMode: notifyTarget.serviceMode,
         timing: notifyTarget.timing ?? null,
         isUrgent: notifyTarget.isUrgent,
-        respondUntil: respondUntilForEmail(notifyTarget.isUrgent, notifyTarget.expiresAt),
+        respondUntil: respondUntilForEmail(notifyTarget),
         audience: "shared",
       });
       // Metriche di affidabilità (CLAUDE.md §15, evento 1).
@@ -2304,10 +2308,48 @@ export class GuidedRequestsService {
       await this.notificationsService.notify(request.clientId, "WAITING_REQUEST_STILL_NEEDED", { guidedRequestId: request.id });
     }
 
-    // Anche quelle con il giorno scelto passato da più di 7 giorni
-    // (docs/changelog/2026-12-17-tuoi-mestieri-e-date-passate.md).
+    // "Hai trovato qualcuno?" a metà del tempo della richiesta, se il cliente
+    // ha preventivi ma non ne ha accettato nessuno: una volta sola e mai di
+    // notte (scelta di Luca del 17/12, docs/changelog/2026-12-17-scadenze-richieste.md).
+    if (!isQuietHour(now)) {
+      const toRemind = await this.prisma.guidedRequest.findMany({
+        where: {
+          status: { in: ["OPEN", "MATCHED"] },
+          choiceReminderSentAt: null,
+          deletedByClientAt: null,
+          waitingTrade: null,
+          expiresAt: { gt: now },
+          createdAt: { lt: choiceReminderCreatedBefore(now) },
+          quotes: { some: { status: "SENT" } },
+          NOT: { quotes: { some: { booking: { is: { status: { not: "CANCELED" } } } } } },
+        },
+        select: { id: true, clientId: true, createdAt: true, expiresAt: true, preferredDate: true, isUrgent: true, timing: true, waitingTrade: true },
+      });
+      for (const request of toRemind) {
+        const remindAt = requestChoiceReminderAt(request);
+        const openUntil = requestOpenUntil(request);
+        if (!remindAt || !openUntil || remindAt.getTime() > now.getTime() || openUntil.getTime() <= now.getTime()) continue;
+        // Prenota l'avviso prima di mandarlo: due giri insieme non lo raddoppiano.
+        const claimed = await this.prisma.guidedRequest.updateMany({ where: { id: request.id, choiceReminderSentAt: null }, data: { choiceReminderSentAt: now } });
+        if (claimed.count === 0) continue;
+        await this.notificationsService.notify(request.clientId, "REQUEST_CHOICE_REMINDER", { guidedRequestId: request.id });
+      }
+    }
+
+    // Urgenti dopo una settimana, con il giorno scelto 15 giorni dopo, senza giorno 15 ("In settimana") o 30
+    // (scelta di Luca del 17/12, docs/changelog/2026-12-17-scadenze-richieste.md).
+    const limits = requestCloseLimits(now);
     const expiredRequests = await this.prisma.guidedRequest.findMany({
-      where: { status: { in: ["OPEN", "MATCHED"] }, OR: [{ expiresAt: { lt: now } }, { preferredDate: { lt: pastPreferredDateLimit(now) } }] },
+      where: {
+        status: { in: ["OPEN", "MATCHED"] },
+        OR: [
+          { expiresAt: { lt: now } },
+          { expiresAt: { not: null }, waitingTrade: null, isUrgent: false, preferredDate: { lt: limits.preferredDateBefore } },
+          { expiresAt: { not: null }, waitingTrade: null, isUrgent: true, createdAt: { lt: limits.urgentCreatedBefore } },
+          { expiresAt: { not: null }, waitingTrade: null, isUrgent: false, preferredDate: null, timing: "WEEK", createdAt: { lt: limits.weekCreatedBefore } },
+          { expiresAt: { not: null }, waitingTrade: null, isUrgent: false, preferredDate: null, createdAt: { lt: limits.undatedCreatedBefore } },
+        ],
+      },
     });
     for (const request of expiredRequests) {
       const leads = await this.prisma.lead.findMany({ where: { guidedRequestId: request.id }, select: { professionalProfileId: true } });

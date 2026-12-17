@@ -5,6 +5,7 @@ import Link from "next/link";
 import { formatEurCents, ONLINE_APP_FEE_PERCENT, onlineFeeExample } from "@professionisti/shared";
 import { Badge, Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { PayoutSummary } from "@/components/PayoutSummary";
+import { ProtectedPaymentProNote } from "@/components/ProtectedPayment";
 
 /**
  * Pagamenti online in fondo a Dati fiscali e pagamenti (docs/CHANGELOG.md
@@ -60,6 +61,8 @@ export function OnlinePaymentsCard({
                 Scopri di più
               </Link>
             </Text>
+            {/* Cosa ci guadagna, detto come un fatto (docs/changelog/2026-12-17-pagamento-protetto.md). */}
+            <ProtectedPaymentProNote fontSize={16} />
             <Text fontSize={13} color={brand.grafite70}>
               Costo: {ONLINE_APP_FEE_PERCENT}% + IVA, commissioni Stripe comprese. Su {formatEurCents(EXAMPLE.amountEurCents)} ti arrivano{" "}
               {formatEurCents(EXAMPLE.netEurCents)}.

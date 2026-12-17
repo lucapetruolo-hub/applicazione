@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LegalPage, LegalSummary } from "@/components/LegalPage";
-import { BAD_WORK_REPORT_DAYS, BRAND, JOB_ISSUE_PRO_REPLY_HOURS, NO_SHOW_REPORT_DAYS } from "@professionisti/shared";
+import { LegalList, LegalPage, LegalSummary } from "@/components/LegalPage";
+import { BAD_WORK_REPORT_DAYS, BRAND, JOB_ISSUE_PRO_REPLY_HOURS, NO_SHOW_REPORT_DAYS, ONLINE_RELEASE_DAYS, PROTECTED_PAYMENT_LABEL } from "@professionisti/shared";
 
 export const metadata: Metadata = {
   title: "Problemi e rimborsi",
@@ -19,7 +19,7 @@ export default function ProblemiERimborsiPage() {
   return (
     <LegalPage
       title="Problemi e rimborsi"
-      updatedAt="19 novembre 2026"
+      updatedAt="17 dicembre 2026"
       intro={
         <LegalSummary
           points={[
@@ -31,6 +31,43 @@ export default function ProblemiERimborsiPage() {
         />
       }
       sections={[
+        {
+          // Dove porta l'etichetta dei preventivi (scelta di Luca del 17/12/2026,
+          // docs/changelog/2026-12-17-pagamento-protetto.md). Solo quello che il sito fa già:
+          // mai "garanzia" del sito né una cifra promessa.
+          id: "pagamento-protetto",
+          heading: `Quando accetti: cosa vuol dire "${PROTECTED_PAYMENT_LABEL}"`,
+          // Riscritta a punti dopo la prova con chi non conosce il sito (Luca, 17/12/2026,
+          // docs/changelog/2026-12-17-pagamento-protetto-limiti.md): in un solo paragrafo non si
+          // capiva cosa succede al settimo giorno, né cosa NON è compreso.
+          body: `Lo leggi accanto al pagamento con la carta. In una riga: paghi online, ma il professionista riceve i soldi solo quando confermi che il lavoro è terminato. Al sito non paghi nulla.`,
+          after: (
+            <LegalList
+              items={[
+                {
+                  title: "Cosa vuol dire",
+                  rows: [
+                    ["Quando paghi", "Quello che paghi con la carta il professionista non lo può incassare subito: lo riceve quando confermi che il lavoro è terminato."],
+                    ["Se non confermi", `${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato i soldi passano a lui, se nel frattempo non hai segnalato un problema.`],
+                    [
+                      "Se qualcosa va storto",
+                      `Hai ${ONLINE_RELEASE_DAYS} giorni dalla fine del lavoro, o dalla fine dell'appuntamento se il professionista non si è presentato, per aprire la scheda del lavoro, in Le mie richieste, e scegliere "Segnala un problema". I soldi restano fermi finché la segnalazione non è chiusa. Se non vi accordate decide il nostro team dopo aver sentito entrambi e, se hai ragione, ti torna tutto o una parte di quello che hai pagato online.`,
+                    ],
+                  ],
+                },
+                {
+                  title: "Cosa non vuol dire",
+                  rows: [
+                    ["Non è una garanzia sul lavoro", "Del lavoro risponde il professionista. Il sito non paga danni e non ti rimborsa più di quello che hai pagato online."],
+                    ["Non vale per i soldi dati al professionista", `Quello che paghi direttamente a lui non passa dal sito. Se scegli "acconto con la carta, il resto direttamente a lui", vale solo per l'acconto.`],
+                    ["Non vale dopo", `Dopo la tua conferma, o passati i ${ONLINE_RELEASE_DAYS} giorni senza segnalazioni, i soldi sono del professionista e il sito non può più rimborsarti.`],
+                    ["Se annulli all'ultimo", "Se annulli con meno preavviso di quello scritto nel preventivo, il professionista può tenere l'acconto, ma solo se l'ha scritto nel preventivo: lo leggi prima di accettare."],
+                  ],
+                },
+              ]}
+            />
+          ),
+        },
         {
           id: "prima-del-lavoro",
           heading: "Prima del lavoro: annullare",

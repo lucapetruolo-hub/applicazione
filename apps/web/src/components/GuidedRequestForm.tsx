@@ -6,6 +6,7 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import {
   CATEGORY_DESCRIPTION_EXAMPLES,
+  MATERIAL_HINT,
   CATEGORY_URGENT_DESCRIPTION_EXAMPLES,
   MAX_CHOSEN_PROFESSIONALS,
   MAX_REQUEST_CATEGORIES,
@@ -32,6 +33,7 @@ import {
   isWaitingTradeKey,
   waitingTradeCategory,
   waitingTradeName,
+  showsMaterialHint,
   DUPLICATE_REQUEST_CODE,
   requestTextContactMessage,
 } from "@professionisti/shared";
@@ -51,6 +53,7 @@ import { storedTrafficSource } from "@/lib/storedTrafficSource";
 import { countPriceToolRequest, countRequestStep, isCountingDisabled } from "@/lib/siteCounts";
 import { InlineAuthGate } from "@/components/InlineAuthGate";
 import { ProfessionalAvatar } from "@/components/ProfessionalAvatar";
+import { PhoneConfirmInvite } from "@/components/PhoneConfirmInvite";
 import { RequestSentScreen } from "@/components/RequestSentScreen";
 import { UploadingDots } from "@/components/UploadingDots";
 import { FieldCameraIcon } from "@/components/FieldCameraIcon";
@@ -614,6 +617,7 @@ export function GuidedRequestForm({
   // con descrizione/indirizzo già compilati — restano solo le foto
   // (obbligatorie, e devono essere del problema attuale, non riciclate).
   const [description, setDescription] = useState(searchParams.get("descrizione") ?? "");
+  const materialHintOn = showsMaterialHint(categorySlugs, description);
   const [city, setCity] = useState(initialCity);
   // Descrizione per prima e categorie suggerite mentre si scrive
   // (docs/changelog/2026-11-03-preventivo-descrizione-per-prima.md): subito il
@@ -1095,6 +1099,7 @@ export function GuidedRequestForm({
         matchedProfessionals={result.matchedProfessionals}
         requestsCount={result.requestsCount}
         chosenNames={chosenMode ? chosenNames : null}
+        phoneInvite={token ? <PhoneConfirmInvite token={token} /> : null}
         saveDefaults={
           accountDataDiffers && !defaultsDeclined ? (
             <div className="request-sent-save" role="group" aria-label="Salvare i dati">
@@ -1679,6 +1684,7 @@ export function GuidedRequestForm({
             <textarea aria-label="Descrivi il lavoro"
               ref={descriptionRef}
               aria-invalid={stepOneInvalid === "descrizione" || undefined}
+              aria-describedby={materialHintOn ? "guided-material-hint" : undefined}
               className={suggestionsOn ? "guided-description-input" : "guided-description-input guided-description-input--semplice"}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -1695,6 +1701,14 @@ export function GuidedRequestForm({
               }}
             />
           </div>
+          {/* Nei mestieri con pezzi: cambia il preventivo sapere se il cliente li ha già
+              (docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md). Subito sotto il campo in cui
+              va scritto, non sotto "Ti serve": lì non si capiva dove scriverlo (prova del 17/12/2026). */}
+          {materialHintOn ? (
+            <p id="guided-material-hint" className="guided-material-hint" data-testid="suggerimento-materiale">
+              {MATERIAL_HINT}
+            </p>
+          ) : null}
           {/* Cosa ha capito il sito, subito sotto la descrizione: chi scrive da
               telefono non vede la scelta più in basso (test con 5 persone,
               docs/changelog/2026-11-16-scelta-categoria-attesa-ia.md). */}

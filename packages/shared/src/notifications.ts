@@ -45,12 +45,13 @@ export const NOTIFICATION_TOPIC_INFO: Record<NotificationTopic, NotificationTopi
     // REQUEST_MATCHED_LATER: richiesta senza destinatari arrivata al primo professionista iscritto dopo (§271).
     // REQUEST_WITHDRAWN: al professionista, il cliente ha ritirato la richiesta (collaudo B-09).
     // WAITING_REQUEST_STILL_NEEDED: "Ti serve ancora?" dopo 30 giorni in attesa di un mestiere (docs/changelog/2026-11-17-richieste-in-attesa.md).
+    // REQUEST_CHOICE_REMINDER: al cliente, "Hai trovato qualcuno?" a metà del tempo se ha preventivi e nessuno accettato (docs/changelog/2026-12-17-scadenze-richieste.md).
     // BOARD_CLAIM_ARRIVED: al professionista, è arrivata la richiesta che aveva scelto da "Lavori cercati" (docs/changelog/2026-11-17-bacheca-rispondi.md).
     // BOARD_WEEKLY_DIGEST: solo email, il lunedì le richieste nuove di "Lavori cercati" del suo mestiere entro 100 km (docs/changelog/2026-11-18-bacheca-cliente.md).
     // BOARD_NEARBY: solo sul sito, al professionista, è entrata in "Lavori cercati" una richiesta a cui può rispondere (docs/changelog/2026-11-19-lavori-cercati-in-oggi.md).
     // REQUEST_SLOT_CHANGED / REQUEST_EDITED: al professionista, il cliente ha cambiato orario o dettagli prima del preventivo (docs/changelog/2026-12-01-cambiare-orario-richiesta.md).
     // SUBSCRIPTION_PLUS_SUGGESTED: solo email, una volta sola nei mesi gratis a chi riceve più richieste dei lavori Base (docs/changelog/2026-11-25-conti-del-mese.md).
-    types: ["NEW_LEAD", "LEAD_DECLINED", "GUIDED_REQUEST_EXPIRED", "REQUEST_FORWARDED", "REQUEST_FORWARD_NO_MATCH", "REQUEST_MATCHED_LATER", "REQUEST_SENT", "REQUEST_WITHDRAWN", "REQUEST_SLOT_CHANGED", "REQUEST_EDITED", "WAITING_REQUEST_STILL_NEEDED", "BOARD_CLAIM_ARRIVED", "BOARD_WEEKLY_DIGEST", "BOARD_NEARBY", "SUBSCRIPTION_PLUS_SUGGESTED"],
+    types: ["NEW_LEAD", "LEAD_DECLINED", "GUIDED_REQUEST_EXPIRED", "REQUEST_FORWARDED", "REQUEST_FORWARD_NO_MATCH", "REQUEST_MATCHED_LATER", "REQUEST_SENT", "REQUEST_WITHDRAWN", "REQUEST_SLOT_CHANGED", "REQUEST_EDITED", "WAITING_REQUEST_STILL_NEEDED", "REQUEST_CHOICE_REMINDER", "BOARD_CLAIM_ARRIVED", "BOARD_WEEKLY_DIGEST", "BOARD_NEARBY", "SUBSCRIPTION_PLUS_SUGGESTED"],
     activeChannels: ["inApp", "email"],
   },
   preventivi: {
@@ -455,8 +456,8 @@ export const NOTIFICATION_ITEMS: NotificationItem[] = [
   {
     key: "richieste.novita",
     topic: "richieste",
-    types: ["LEAD_DECLINED", "GUIDED_REQUEST_EXPIRED", "REQUEST_FORWARDED", "REQUEST_FORWARD_NO_MATCH", "REQUEST_MATCHED_LATER", "WAITING_REQUEST_STILL_NEEDED"],
-    client: { label: "Novità sulla richiesta", description: "Un professionista trovato più tardi, la richiesta inoltrata ad altri, rifiutata, scaduta o ancora in attesa." },
+    types: ["LEAD_DECLINED", "GUIDED_REQUEST_EXPIRED", "REQUEST_FORWARDED", "REQUEST_FORWARD_NO_MATCH", "REQUEST_MATCHED_LATER", "WAITING_REQUEST_STILL_NEEDED", "REQUEST_CHOICE_REMINDER"],
+    client: { label: "Novità sulla richiesta", description: "Un professionista trovato più tardi, la richiesta inoltrata ad altri, rifiutata, scaduta, ancora in attesa o preventivi da scegliere." },
   },
   {
     key: "preventivi.nuovi",
