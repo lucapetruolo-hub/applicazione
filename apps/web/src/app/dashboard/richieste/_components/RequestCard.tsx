@@ -1101,7 +1101,8 @@ export function RequestCard({
   // con lo stesso modulo di "Modifica" (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
   const canProposeBookedDate =
     booking?.status === "CONFIRMED" && !booking.dateChange && !booking.recurring && !!lead.quote && new Date(booking.scheduledAt).getTime() > wallClockNow(now).getTime();
-  if (canProposeBookedDate) {
+  // Scheda aperta: c'è già il pulsante sotto, niente doppione nel menu (giro delle novità del 17/12).
+  if (canProposeBookedDate && !isOpen) {
     menuActions.push({
       icon: "calendar",
       text: "Proponi un'altra data",
@@ -2226,8 +2227,8 @@ export function RequestCard({
                       il preventivo (vedi renderBookingDayColumn in
                       /dashboard/agenda). */}
                   <Text fontSize={13} color={brand.grafite70}>
-                    Non fa parte della tua agenda — comparirà nel calendario &quot;Prenotazioni&quot; come &quot;In
-                    attesa&quot; finché il cliente non accetta il preventivo.
+                    Non è tra i tuoi orari: la vedrai in Agenda come &quot;In attesa&quot; finché il cliente non accetta il
+                    preventivo.
                   </Text>
                   {modeAvailableSlots.length > 0 ? (
                     <Text

@@ -8082,13 +8082,20 @@ body:has([aria-modal="true"]) .toast-stack {
 }
 .week-slots-day .slot-pill.is-full {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 0;
   background: transparent;
-  color: #5e5a54;
+  /* Grigio pieno invece della trasparenza: contrasto 4,5:1 sul fondo crema. */
+  color: #6b665f;
   font-weight: 600;
-  opacity: 0.55;
   cursor: default;
+}
+.week-slots-day .slot-pill-full-note {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.1;
 }
 .week-slots-day .slot-pill.is-full:hover {
   border-color: transparent;

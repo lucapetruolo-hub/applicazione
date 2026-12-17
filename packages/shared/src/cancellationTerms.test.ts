@@ -44,10 +44,10 @@ type Row = { phase: CancellationPhase; money: CancellationMoney; stage: "offer" 
 
 const ROWS: Row[] = [
   // A. Cliente, prima di accettare (scheda, riepilogo, confronto, PDF).
-  { phase: "free", money: KEPT_ANY, stage: "offer", option: true, notice: "Avvisa almeno 24 ore prima.", moneyText: "Pagando online: annullamento gratuito fino a giovedì 19 novembre alle 08:00. Dopo, l'acconto non è rimborsabile." },
-  { phase: "free", money: KEPT, stage: "offer", notice: "Avvisa almeno 24 ore prima.", moneyText: "Annullamento gratuito fino a giovedì 19 novembre alle 08:00. Dopo, l'acconto di 24,00 € non è rimborsabile." },
+  { phase: "free", money: KEPT_ANY, stage: "offer", option: true, notice: "Se devi annullare, avvisa almeno 24 ore prima.", moneyText: "Pagando online: annullamento gratuito fino a giovedì 19 novembre alle 08:00. Dopo, l'acconto non è rimborsabile." },
+  { phase: "free", money: KEPT, stage: "offer", notice: "Se devi annullare, avvisa almeno 24 ore prima.", moneyText: "Annullamento gratuito fino a giovedì 19 novembre alle 08:00. Dopo, l'acconto di 24,00 € non è rimborsabile." },
   { phase: "free", money: BACK_ANY, stage: "offer", option: true, notice: "Il professionista ti chiede di avvisarlo almeno 24 ore prima.", moneyText: "Pagando online, se annulli prima dell'appuntamento l'acconto ti torna sulla carta, anche se avvisi con meno di 24 ore." },
-  { phase: "free", money: NONE, stage: "offer", notice: "Avvisa almeno 24 ore prima.", moneyText: null },
+  { phase: "free", money: NONE, stage: "offer", notice: "Se devi annullare, avvisa almeno 24 ore prima.", moneyText: null },
   { phase: "late", money: KEPT_ANY, stage: "offer", option: true, notice: "Mancano meno di 24 ore all'appuntamento.", moneyText: "Pagando online, l'acconto non è rimborsabile, anche se annulli." },
   { phase: "late", money: KEPT, stage: "offer", notice: "Mancano meno di 24 ore all'appuntamento.", moneyText: "L'acconto di 24,00 € non è rimborsabile, anche se annulli." },
   { phase: "late", money: KEPT_FULL, stage: "offer", notice: "Mancano meno di 24 ore all'appuntamento.", moneyText: "Quello che paghi online (1.150,00 €) non è rimborsabile, anche se annulli." },

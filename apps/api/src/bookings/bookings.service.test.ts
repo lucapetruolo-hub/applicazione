@@ -820,7 +820,7 @@ describe("Accetta: controllo sul server e testo salvato (docs/changelog/2026-11-
       version: 1,
       phaseSeen: "free",
       phaseAtAcceptance: "free",
-      notice: "Avvisa almeno 24 ore prima.",
+      notice: "Se devi annullare, avvisa almeno 24 ore prima.",
       money: null,
       paymentMethod: "DIRECT",
       seenAt: "2037-09-30T06:58:00.000Z",

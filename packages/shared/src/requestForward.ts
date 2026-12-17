@@ -47,5 +47,10 @@ export const DIRECT_FORWARD_URGENT_MINUTES = 60;
 export const DIRECT_FORWARD_STANDARD_HOURS = 6;
 
 export function computeDirectForwardAt(isUrgent: boolean, now: Date = new Date()): Date {
-  return isUrgent ? new Date(now.getTime() + DIRECT_FORWARD_URGENT_MINUTES * 60_000) : addDaytimeHours(now, DIRECT_FORWARD_STANDARD_HOURS);
+  const exact = isUrgent ? new Date(now.getTime() + DIRECT_FORWARD_URGENT_MINUTES * 60_000) : addDaytimeHours(now, DIRECT_FORWARD_STANDARD_HOURS);
+  // Ora tonda, arrotondata in avanti: "entro le 16:15" e non "entro le 16:02"
+  // (giro delle novità del 17/12/2026: cliente e professionista vedevano 16:01
+  // e 16:02). Un quarto d'ora per le richieste normali, 5 minuti per le urgenti.
+  const step = (isUrgent ? 5 : 15) * 60_000;
+  return new Date(Math.ceil(exact.getTime() / step) * step);
 }

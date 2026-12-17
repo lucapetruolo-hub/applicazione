@@ -17,11 +17,11 @@ describe("acconto nelle email sullo spostamento", () => {
     expect(body).toMatch(/puoi annullare il lavoro, anche dentro il preavviso/);
   });
   it("nuova data dal professionista, acconto online: lo dice", () => {
-    expect(text("QUOTE_DATE_CHANGED", { booked: true, fromProfessional: true, onlineDeposit: true, bookingId: "b1", from: slot, to: slot })).toMatch(/senza perdere l'acconto/);
+    expect(text("QUOTE_DATE_CHANGED", { booked: true, fromProfessional: true, onlineDeposit: true, bookingId: "b1", from: slot, to: slot })).toMatch(/l'acconto ti torna sulla carta/);
   });
   it("ultimo avviso al cliente: acconto solo se c'è", () => {
     const base = { audience: "client", proposedBy: "PROFESSIONAL", clientCancelsFree: true, bookingId: "b1", from: slot, to: slot };
     expect(text("BOOKING_DATE_CHANGE_UNANSWERED", base)).not.toMatch(/acconto/);
-    expect(text("BOOKING_DATE_CHANGE_UNANSWERED", { ...base, onlineDeposit: true })).toMatch(/senza perdere l'acconto/);
+    expect(text("BOOKING_DATE_CHANGE_UNANSWERED", { ...base, onlineDeposit: true })).toMatch(/l'acconto ti torna sulla carta/);
   });
 });

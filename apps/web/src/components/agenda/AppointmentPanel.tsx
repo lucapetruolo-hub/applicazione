@@ -626,7 +626,7 @@ export function AppointmentPanel({
                     </div>
                   ) : null}
                   <p className="ag-muted" style={{ fontSize: 13.5, margin: "8px 0 10px" }}>
-                    Lo chiediamo al cliente: se accetta, la voce entra nella cifra finale senza dover spiegare il motivo.
+                    Lo chiediamo al cliente: se accetta, la voce entra nella cifra finale.
                   </p>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     <button type="submit" className="ag-btn sm primary" disabled={sendingExtra || uploadingExtraPhoto}>
