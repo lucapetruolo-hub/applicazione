@@ -320,7 +320,8 @@ export class AdminQueueService {
         key: `CONTENT_REPORT:${r.id}`,
         kind: "CONTENT_REPORT",
         href: "/admin/segnalazioni",
-        title: `Segnalazione: ${r.reason}`,
+        // "Fatto grave: …" è già un titolo: senza "Segnalazione:" davanti, che dava due volte i due punti.
+        title: serious ? r.reason : `Segnalazione: ${r.reason}`,
         detail: short(r.details),
         who: `da ${personName(r.reporter)}`,
         amountEurCents: null,

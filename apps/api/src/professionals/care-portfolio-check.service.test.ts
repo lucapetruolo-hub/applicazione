@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CarePortfolioCheckService, carePortfolioOutcome, isPortfolioVideo, publicPortfolio } from "./care-portfolio-check.service";
+import { CarePortfolioCheckService, carePortfolioOutcome, isPortfolioVideo, pendingPortfolioUrls, publicPortfolio } from "./care-portfolio-check.service";
 import { CARE_PORTFOLIO_CHECK_INSTRUCTIONS } from "./cover-image-check";
 
 /**
@@ -45,6 +45,13 @@ describe("publicPortfolio", () => {
 
   it("gli altri mestieri mostrano tutto, come prima", () => {
     expect(publicPortfolio(["idraulico"], [A, VIDEO], [])).toEqual({ urls: [A, VIDEO], pending: false });
+  });
+});
+
+describe("pendingPortfolioUrls", () => {
+  it("dice al professionista quali foto i clienti non vedono ancora", () => {
+    expect(pendingPortfolioUrls(["dogsitter"], [A, B, C], [B])).toEqual([A, C]);
+    expect(pendingPortfolioUrls(["idraulico"], [A, B], [])).toEqual([]);
   });
 });
 

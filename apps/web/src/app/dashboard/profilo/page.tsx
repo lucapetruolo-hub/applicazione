@@ -343,6 +343,9 @@ export default function DashboardProfiloPage() {
   // "un'idea dei lavori svolti". Distinte da imageUrl (la foto profilo
   // singola sopra).
   const [portfolioUrls, setPortfolioUrls] = useState<string[]>([]);
+  // Babysitter e Dogsitter: foto non ancora controllate, i clienti non le vedono
+  // ancora (docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md).
+  const [portfolioPendingUrls, setPortfolioPendingUrls] = useState<string[]>([]);
   // Riga grigia (non un errore) quando si scelgono più file dei posti liberi.
   const [portfolioNotice, setPortfolioNotice] = useState<string | null>(null);
   // Ordine del portfolio: la prima foto è quella che si nota di più nel profilo.
@@ -539,6 +542,33 @@ export default function DashboardProfiloPage() {
     ]);
   }, [token]);
 
+  // Foto "In controllo": si richiede il profilo qualche volta finché il controllo
+  // non finisce. Una foto tolta sparisce anche dal modulo, così non torna con
+  // il prossimo salvataggio.
+  const pendingKey = portfolioPendingUrls.join("|");
+  useEffect(() => {
+    if (!token || pendingKey === "") return;
+    let tries = 0;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const check = async () => {
+      tries += 1;
+      const fresh = await apiClient.getMyProfessionalProfile(token).catch(() => null);
+      if (stopped || !fresh) return;
+      const pending = pendingKey.split("|");
+      const removed = pending.filter((url) => !fresh.portfolioUrls.includes(url));
+      if (removed.length > 0) setPortfolioUrls((prev) => prev.filter((url) => !removed.includes(url)));
+      const stillPending = fresh.portfolioPendingUrls ?? [];
+      if (stillPending.join("|") !== pendingKey) setPortfolioPendingUrls(stillPending);
+      else if (tries < 6) timer = setTimeout(() => void check(), 5_000);
+    };
+    timer = setTimeout(() => void check(), 4_000);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [token, pendingKey]);
+
   /** Riempie il modulo con i dati salvati (al caricamento e quando si annullano le modifiche). */
   function applyProfile(profile: MyProfessionalProfile) {
     setBusinessName(profile.businessName);
@@ -556,6 +586,7 @@ export default function DashboardProfiloPage() {
     setImageUrl(profile.imageUrl);
     setCover({ coverImageUrl: profile.coverImageUrl ?? null, coverPreset: profile.coverPreset ?? null });
     setPortfolioUrls(profile.portfolioUrls);
+    setPortfolioPendingUrls(profile.portfolioPendingUrls ?? []);
     setSpokenLanguages(profile.spokenLanguages);
     setYearsOfExperience(profile.yearsOfExperience !== null ? String(profile.yearsOfExperience) : "");
     setCertifications(profile.certifications ?? "");
@@ -830,7 +861,7 @@ export default function DashboardProfiloPage() {
 
     setIsSubmitting(true);
     try {
-      await apiClient.upsertMyProfessionalProfile(token as string, {
+      const savedProfile = await apiClient.upsertMyProfessionalProfile(token as string, {
         // Accettazione implicita: il testo è sopra il bottone e cliccando
         // "Salva profilo" il professionista lo accetta (docs/CHANGELOG.md
         // §159, scelta dell'utente al posto della casella). Il server
@@ -878,6 +909,7 @@ export default function DashboardProfiloPage() {
       // (docs/changelog/2026-11-19-completa-profilo-passo-giusto.md).
       if (user?.professionalProfileId === null) await refreshUser().catch(() => undefined);
       if (isFirstProfileSave) await savePendingCover();
+      setPortfolioPendingUrls(savedProfile.portfolioPendingUrls ?? []);
       setSaved(true);
       setSavedRemoteAvailable(remoteAvailable);
       setNeedsConfirmation(false);
@@ -2036,6 +2068,7 @@ export default function DashboardProfiloPage() {
                 {...(portfolioUrls.length > 1 ? portfolioReorderItemProps(index) : {})}
               >
                 <MediaPreview url={url} />
+                {portfolioPendingUrls.includes(url) ? <span className="portfolio-pending">In controllo</span> : null}
                 <YStack
                   position="absolute"
                   top={4}
@@ -2082,6 +2115,11 @@ export default function DashboardProfiloPage() {
           {portfolioUrls.length > 1 ? (
             <Text fontSize={13} color={brand.grafite70}>
               La prima foto è quella che si nota di più. Per cambiare l&apos;ordine, tieni premuta una foto e spostala.
+            </Text>
+          ) : null}
+          {portfolioPendingUrls.some((url) => portfolioUrls.includes(url)) ? (
+            <Text fontSize={13} color={brand.grafite70} role="status">
+              Le foto &quot;In controllo&quot; i clienti le vedranno appena finisce il controllo automatico, di solito in pochi secondi.
             </Text>
           ) : null}
           <span className="sr-only" aria-live="polite">

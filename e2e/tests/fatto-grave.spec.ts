@@ -164,6 +164,9 @@ test("admin: un fatto grave fermo da più di 24 ore è in rosso in Da fare", asy
   await page.goto("/admin");
   await expect(page.getByText("Fatto grave: oltre 24 ore").first()).toBeVisible();
   await expect(page.getByText("fatto grave: da decidere entro 24 ore").first()).toBeVisible();
+  // Titolo senza "Segnalazione:" davanti (prima: "Segnalazione: Fatto grave: …").
+  await expect(page.getByText("Fatto grave: Una persona si è fatta male", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/^Segnalazione: Fatto grave/)).toHaveCount(0);
   await page.getByText("Fatto grave: oltre 24 ore").first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("fatto-grave-admin-oltre-24-ore.png") });
   await context.close();

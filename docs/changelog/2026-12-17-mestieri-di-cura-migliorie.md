@@ -32,6 +32,13 @@ dogsitter"): "sì" alle migliorie proposte prima di unire le PR #701, #702 e
   "Account e sicurezza", email con misura, motivazione, decisione automatica e
   come chiedere che la riveda una persona, DSA art. 17). Una foto che non si
   riesce a guardare resta nascosta e si riprova.
+- **"In controllo"** (Luca "si" alle 17:07): nel Portfolio del proprio profilo
+  le foto che i clienti non vedono ancora hanno la scritta "In controllo", con
+  una riga sotto; la pagina richiede il profilo ogni 5 secondi per mezzo minuto
+  e toglie dal modulo una foto tolta, così non torna con il salvataggio
+  (`portfolioPendingUrls`).
+- **Titolo in Admin**: "Fatto grave: …" invece di "Segnalazione: Fatto grave:
+  …" (due volte i due punti, Luca "si" alle 17:07).
 - **Prova instabile "Cerca il tuo lavoro"**: axe misurava il contrasto durante
   la dissolvenza di 0,18 s delle pillole (`.cat-tiles-ready`). La prova ora
   aspetta la fine delle animazioni; il controllo axe resta uguale. Senza la

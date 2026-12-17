@@ -22,6 +22,12 @@ export function publicPortfolio(
   return { urls, pending: urls.length < portfolioUrls.length };
 }
 
+/** Per il professionista: le foto che i clienti non vedono ancora perché il controllo non è finito. */
+export function pendingPortfolioUrls(categorySlugs: readonly string[], portfolioUrls: readonly string[], checkedUrls: readonly string[]): string[] {
+  const shown = publicPortfolio(categorySlugs, portfolioUrls, checkedUrls).urls;
+  return portfolioUrls.filter((url) => !shown.includes(url));
+}
+
 /** Un video nei Lavori fatti di cura non si può guardare: si toglie. */
 export function isPortfolioVideo(url: string): boolean {
   const clean = (url.split("?")[0] ?? "").toLowerCase();

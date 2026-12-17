@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
-import { createProfessional, testToken } from "../fixtures/preventivi";
-import { API_URL } from "../fixtures/env";
+import { COMPUTER, PHONE, createProfessional, pageAsClient, testToken } from "../fixtures/preventivi";
+import { API_URL, WEB_URL } from "../fixtures/env";
 
 /**
  * Portfolio di Babysitter e Dogsitter (docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md):
@@ -53,3 +53,21 @@ test("idraulico: il Portfolio si vede tutto, come prima, senza controlli", async
   await new Promise((resolve) => setTimeout(resolve, 1_000));
   expect((await prisma.professionalProfile.findUniqueOrThrow({ where: { id: pro.id } })).portfolioUrls).toEqual([UNCHECKED, VIDEO]);
 });
+
+for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
+  test(`babysitter: nel suo profilo vede quali foto sono ancora "In controllo" (${device})`, async ({ browser }, testInfo) => {
+    const pro = await createProfessional(prisma, `Giulia Controllo ${device}`, "babysitter");
+    // Una foto che il controllo non riesce a guardare resta "In controllo" (fuori da Cloudinary non si scarica).
+    const shown = `${WEB_URL}/category-photos/antennista-480.webp`;
+    const pending = `${WEB_URL}/category-photos/antennista-600.webp`;
+    await prisma.professionalProfile.update({ where: { id: pro.id }, data: { portfolioUrls: [shown, pending], portfolioCheckedUrls: [shown] } });
+    const page = await pageAsClient(browser, pro.userId, size);
+    await page.goto("/dashboard/profilo#profilo-portfolio");
+    const section = page.locator("#profilo-portfolio");
+    await expect(section.getByText("In controllo", { exact: true })).toHaveCount(1);
+    await expect(section.getByRole("status").filter({ hasText: 'Le foto "In controllo" i clienti le vedranno appena finisce il controllo automatico' })).toBeVisible();
+    await section.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath(`portfolio-in-controllo-${device}.png`) });
+    await page.context().close();
+  });
+}

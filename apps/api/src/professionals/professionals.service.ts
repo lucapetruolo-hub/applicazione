@@ -1,7 +1,7 @@
 import { SubscriptionsService } from "../subscriptions/subscriptions.service";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
 import { ReviewPhotoCheckService } from "../reviews/review-photo-check";
-import { CarePortfolioCheckService, publicPortfolio } from "./care-portfolio-check.service";
+import { CarePortfolioCheckService, pendingPortfolioUrls, publicPortfolio } from "./care-portfolio-check.service";
 import { Prisma, type PrismaClient } from "@professionisti/database";
 import {
   quotePaymentOffer,
@@ -1558,6 +1558,7 @@ export class ProfessionalsService {
       coverImageUrl: profile.coverImageUrl,
       coverPreset: profile.coverPreset,
       portfolioUrls: profile.portfolioUrls,
+      portfolioPendingUrls: pendingPortfolioUrls(profileCategories(profile).map((category) => category.slug), profile.portfolioUrls, profile.portfolioCheckedUrls),
       services: mapServices(profile.services),
       engagementRadiusKm: profile.engagementRadiusKm,
       urgentEngagementRadiusKm: profile.urgentEngagementRadiusKm,
@@ -1864,6 +1865,7 @@ export class ProfessionalsService {
       coverImageUrl: profile.coverImageUrl,
       coverPreset: profile.coverPreset,
       portfolioUrls: profile.portfolioUrls,
+      portfolioPendingUrls: pendingPortfolioUrls(profileCategories(profile).map((category) => category.slug), profile.portfolioUrls, profile.portfolioCheckedUrls),
       services: mapServices(savedServices),
       engagementRadiusKm: profile.engagementRadiusKm,
       urgentEngagementRadiusKm: profile.urgentEngagementRadiusKm,
