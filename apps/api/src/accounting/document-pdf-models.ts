@@ -29,6 +29,7 @@ import {
   type MonthlyStatement,
   type PlatformInvoiceView,
   customerTaxIdKind,
+  withFinalDot,
 } from "@professionisti/shared";
 import type { PdfBlock, PdfDocumentModel } from "./document-pdf";
 
@@ -217,7 +218,7 @@ export function statementPdfModel(statement: MonthlyStatement, who: string | nul
 
   return {
     title: `Estratto di ${statement.monthLabel}`,
-    subtitle: `${who ? `${who}. ` : ""}Quanto hai incassato, quanto abbiamo trattenuto e quando arrivano i soldi pagati online.`,
+    subtitle: `${who ? `${withFinalDot(who)} ` : ""}Quanto hai incassato, quanto abbiamo trattenuto e quando arrivano i soldi pagati online.`,
     blocks,
   };
 }

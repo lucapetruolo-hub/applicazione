@@ -1,3 +1,4 @@
+import { timeSlotLabel } from "./careJobs";
 /**
  * Modifica di una richiesta prima del preventivo, detta al professionista
  * (docs/changelog/2026-12-01-cambiare-orario-richiesta.md, scelte di Luca):
@@ -20,7 +21,7 @@ export const REQUEST_EDIT_EMAIL_GAP_MINUTES = 30;
 /** "mer 3 dic, 09:00–10:00": data dell'agenda (mezzanotte UTC) e fascia "HH:MM-HH:MM". */
 export function requestSlotText(date: string, timeSlot: string): string {
   const day = new Date(`${date}T00:00:00.000Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-  return `${day}, ${timeSlot.replace("-", "–")}`;
+  return `${day}, ${timeSlotLabel(timeSlot)}`;
 }
 
 /** "la descrizione e le foto". */

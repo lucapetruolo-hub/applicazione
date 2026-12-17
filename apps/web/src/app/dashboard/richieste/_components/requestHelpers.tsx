@@ -1,6 +1,6 @@
 "use client";
 
-import { REQUEST_TIMING_LABEL, formatAppointmentTimeRange, jobDayIntervals, jobDayOf, leadAudienceLabel, type LeadAudience, formatBookingAddress, formatJobDays, type ProfessionalAvailableSlot, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
+import { REQUEST_TIMING_LABEL, careTimeLabel, formatAppointmentDate, formatAppointmentTimeRange, jobDayIntervals, jobDayOf, leadAudienceLabel, type LeadAudience, formatBookingAddress, formatJobDays, type ProfessionalAvailableSlot, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { REQUEST_STAGE_STYLE, professionalStageLabel, type RequestStage } from "@/lib/requestStage";
 import { Info } from "lucide-react";
@@ -30,7 +30,7 @@ export function formatSlotRange(startIso: string, endIso: string | null, skipped
   const dateLabel = start.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const startLabel = start.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
   if (!endIso) return `${dateLabel} · ${startLabel}`;
-  const endLabel = new Date(endIso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  const endLabel = careTimeLabel(new Date(endIso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }));
   return `${dateLabel} · ${startLabel}–${endLabel}`;
 }
 
@@ -225,7 +225,8 @@ export function MiniTimeline({ stage }: { stage: RequestStage }) {
 }
 
 /** Un lavoro già fissato che tocca l'orario scelto; `day` se è un lavoro su più giorni ("giorno 3 di 5"). */
-export type BusyMatch = { booking: ProfessionalBooking; day: { day: number; total: number } | null };
+/** `date`: il giorno toccato, quando l'orario scelto copre più giorni (va scritto, sennò non si sa quale). */
+export type BusyMatch = { booking: ProfessionalBooking; day: { day: number; total: number } | null; date?: string };
 
 /**
  * Lavori già fissati che si sovrappongono all'orario scelto (collaudo C-15):
@@ -256,7 +257,7 @@ export function bookingsOverlapping(
     });
     if (!hit) continue;
     const day = days.length > 1 ? jobDayOf(b.scheduledAt, b.scheduledEndAt, hit.date, b.skippedDays) : null;
-    matches.push({ booking: b, day: day ? { day: day.day, total: day.total } : null });
+    matches.push({ booking: b, day: day ? { day: day.day, total: day.total } : null, ...(dates.length > 1 ? { date: hit.date } : {}) });
   }
   return matches;
 }
@@ -283,16 +284,21 @@ export function hasRoomAt(slots: readonly ProfessionalAvailableSlot[], chosen: {
 export function BusyTimeNotice({ bookings, roomLeft = false, accepting = false }: { bookings: readonly BusyMatch[]; roomLeft?: boolean; /** Data chiesta dal cliente: "proponi un'altra data o accettala lo stesso". */ accepting?: boolean }) {
   const advice = accepting ? "Proponi un'altra data o accettala lo stesso." : "Scegli un altro orario o mandalo lo stesso.";
   const multi = bookings.filter((m) => m.day);
-  const single = bookings.filter((m) => !m.day).map((m) => m.booking);
+  const singleMatches = bookings.filter((m) => !m.day);
+  const single = singleMatches.map((m) => m.booking);
   if (multi.length === 0 && single.length === 0) return null;
   const who = (b: ProfessionalBooking) => b.clientName ?? "un cliente";
   const multiText = multi
     .slice(0, 2)
     .map((m) => `${who(m.booking)} (giorno ${m.day!.day} di ${m.day!.total})`)
     .join(" e da ");
-  const times = single
+  // Con più giorni scelti si dice quale giorno (giro delle novità del 17/12).
+  const times = singleMatches
     .slice(0, 3)
-    .map((b) => `${b.clientName ? `${b.clientName} ` : ""}${formatAppointmentTimeRange(b.scheduledAt, b.scheduledEndAt ?? b.scheduledAt)}`)
+    .map(({ booking: b, date }) => {
+      const when = `${date ? `${formatAppointmentDate(`${date}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" })} ` : ""}${formatAppointmentTimeRange(b.scheduledAt, b.scheduledEndAt ?? b.scheduledAt)}`;
+      return b.clientName ? `${b.clientName} (${when})` : when;
+    })
     .join(", ");
   const count = single.length === 1 ? "1 lavoro" : `${single.length} lavori`;
   return (

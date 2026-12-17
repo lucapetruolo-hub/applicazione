@@ -1,6 +1,7 @@
 import { SubscriptionsService } from "../subscriptions/subscriptions.service";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
 import { ReviewPhotoCheckService } from "../reviews/review-photo-check";
+import { CarePortfolioCheckService, pendingPortfolioUrls, publicPortfolio } from "./care-portfolio-check.service";
 import { Prisma, type PrismaClient } from "@professionisti/database";
 import {
   quotePaymentOffer,
@@ -445,6 +446,9 @@ export class ProfessionalsService {
     // Foto delle recensioni sul profilo di Babysitter e Dogsitter: solo quelle controllate
     // (docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md). Facoltativo per le prove.
     @Optional() private readonly reviewPhotoCheck?: ReviewPhotoCheckService,
+    // Lavori fatti di Babysitter e Dogsitter: in pubblico solo le foto già guardate
+    // (docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md). Facoltativo per le prove.
+    @Optional() private readonly carePortfolioCheck?: CarePortfolioCheckService,
   ) {}
 
   private readonly logger = new Logger(ProfessionalsService.name);
@@ -1443,6 +1447,14 @@ export class ProfessionalsService {
       careJob(booking) ? (review.homePhotosCheckedAt ? review.homePhotoUrls : []) : review.photoUrls;
     const rating =
       reviewCount > 0 ? Math.round((reviews.reduce((sum, review) => sum + review.rating, 0) / reviewCount) * 10) / 10 : null;
+    // Lavori fatti di Babysitter e Dogsitter: solo le foto già guardate dall'IA; le altre si
+    // guardano adesso, senza far aspettare la pagina (docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md).
+    const portfolio = publicPortfolio(
+      profileCategories(profile).map((category) => category.slug),
+      profile.portfolioUrls,
+      profile.portfolioCheckedUrls,
+    );
+    if (portfolio.pending) this.carePortfolioCheck?.checkInBackground(profile.id);
 
     return {
       id: profile.id,
@@ -1479,7 +1491,7 @@ export class ProfessionalsService {
       completedThisMonth: countCompletedThisMonth(profile.bookings),
       isNewProfile: computeIsNewProfile(profile.createdAt),
       bio: profile.bio,
-      portfolioUrls: profile.portfolioUrls,
+      portfolioUrls: portfolio.urls,
       completedJobsTotal: profile.metrics?.completedJobs ?? 0,
       // Per mestiere, solo per i lavori nati da una richiesta del sito (docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md).
       completedJobsByTrade: completedJobsByTrade(
@@ -1559,6 +1571,7 @@ export class ProfessionalsService {
       coverImageUrl: profile.coverImageUrl,
       coverPreset: profile.coverPreset,
       portfolioUrls: profile.portfolioUrls,
+      portfolioPendingUrls: pendingPortfolioUrls(profileCategories(profile).map((category) => category.slug), profile.portfolioUrls, profile.portfolioCheckedUrls),
       services: mapServices(profile.services),
       engagementRadiusKm: profile.engagementRadiusKm,
       urgentEngagementRadiusKm: profile.urgentEngagementRadiusKm,
@@ -1790,6 +1803,12 @@ export class ProfessionalsService {
       );
     }
 
+    // Babysitter o Dogsitter (anche appena aggiunti): le foto dei Lavori fatti non ancora
+    // guardate passano dal controllo, in sottofondo (docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md).
+    if ([profile.category.slug, ...profile.extraCategories.map((category) => category.slug)].some(isCareCategory)) {
+      this.carePortfolioCheck?.checkInBackground(profile.id);
+    }
+
     // Coinvolgimento nei confronti delle richieste guidate già aperte in
     // zona (CLAUDE.md §14, STEP 4) — solo alla primissima creazione del
     // profilo: non esiste in questo progetto un vero flusso di verifica
@@ -1859,6 +1878,7 @@ export class ProfessionalsService {
       coverImageUrl: profile.coverImageUrl,
       coverPreset: profile.coverPreset,
       portfolioUrls: profile.portfolioUrls,
+      portfolioPendingUrls: pendingPortfolioUrls(profileCategories(profile).map((category) => category.slug), profile.portfolioUrls, profile.portfolioCheckedUrls),
       services: mapServices(savedServices),
       engagementRadiusKm: profile.engagementRadiusKm,
       urgentEngagementRadiusKm: profile.urgentEngagementRadiusKm,

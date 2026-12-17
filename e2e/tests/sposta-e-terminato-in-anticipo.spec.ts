@@ -63,6 +63,9 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
     await expect(clientPage.getByText("Il professionista propone un'altra data")).toBeVisible();
     await expect(clientPage.getByTestId("reschedule-free-cancel")).toBeVisible();
+    // Lettura a freddo del 17/12: cosa fa "Rifiuta", e un solo "Proponi un'altra data".
+    await expect(clientPage.getByTestId("reject-keeps-date")).toContainText("Se rifiuti resta");
+    await expect(clientPage.getByRole("button", { name: "Proponi un'altra data" })).toHaveCount(1);
     await clientPage.getByText("Il professionista propone un'altra data").scrollIntoViewIfNeeded();
     await clientPage.screenshot({ path: `test-results/sposta-cliente-${device}.png` });
     await clientPage.getByRole("button", { name: "Accetta nuova data" }).click();

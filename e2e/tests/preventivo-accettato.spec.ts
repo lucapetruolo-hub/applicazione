@@ -137,7 +137,7 @@ test("preavviso per annullare scelto dal professionista: detto prima di Accetta,
   // Già dentro il preavviso la scheda non dice "Avvisa almeno 48 ore prima" né una data passata
   // (docs/changelog/2026-11-13-annullare-data-passata.md).
   await expect(card.locator(`#quote-${quotes[0].id}`).getByTestId("quote-cancel-notice")).toHaveText("Mancano meno di 48 ore all'appuntamento.");
-  await expect(card.locator(`#quote-${quotes[0].id}`).getByText("Avvisa almeno 48 ore prima", { exact: true })).toHaveCount(0);
+  await expect(card.locator(`#quote-${quotes[0].id}`).getByText("Se devi annullare, avvisa almeno 48 ore prima.", { exact: true })).toHaveCount(0);
   await card.locator(`#quote-${quotes[0].id}`).getByText("Accetta preventivo", { exact: true }).click();
   // Già dentro il preavviso: lo dice il riepilogo prima di accettare (collaudo A-06).
   // (oltre alla scheda, anche il riepilogo: due volte la stessa frase).
@@ -184,7 +184,7 @@ test("annullare: fascia già iniziata e data proposta dal cliente", async ({ bro
     data: { status: "MODIFICATION_REQUESTED", clientProposedDate: wallDay(3, "10:00"), clientProposedEndDate: wallDay(3, "12:00") },
   });
   await page.goto(`/le-mie-richieste?open=${proposed.request.id}`);
-  await expect(page.locator(`#quote-${proposed.quotes[0].id}`).getByTestId("quote-cancel-notice")).toHaveText("Avvisa almeno 24 ore prima.");
+  await expect(page.locator(`#quote-${proposed.quotes[0].id}`).getByTestId("quote-cancel-notice")).toHaveText("Se devi annullare, avvisa almeno 24 ore prima.");
   await page.context().close();
 });
 
@@ -198,7 +198,7 @@ test("annullare con la pagina aperta: la frase cambia da sola e il server chiede
   await page.clock.install({ time: new Date() });
   await page.goto(`/le-mie-richieste?open=${request.id}`);
   const notice = page.locator(`#quote-${quotes[0].id}`).getByTestId("quote-cancel-notice");
-  await expect(notice).toHaveText("Avvisa almeno 24 ore prima.");
+  await expect(notice).toHaveText("Se devi annullare, avvisa almeno 24 ore prima.");
   // Pagina lasciata aperta: passano 3 minuti e il preavviso inizia, senza ricaricare.
   await page.clock.fastForward("03:00");
   await expect(notice).toHaveText("Mancano meno di 24 ore all'appuntamento.");

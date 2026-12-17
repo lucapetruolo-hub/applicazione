@@ -2,7 +2,7 @@
 
 import { AddressAutocompleteInput, CancelBookingModal, DeleteRequestModal, JobDocumentsModal, PhoneNumberInput, PhotoLightbox, PhotoPicker, QuoteCompareModal, ReportIssueModal, SeriousIncidentModal, TimelineModal, VideoTooLongChoice } from "./lazyParts";
 import { HighlightMatch, matchesSearch, useSearchHighlight } from "@/lib/requestSearch";
-import { NO_REQUEST_PHOTOS_NOTE, seriousIncidentReportable, QUOTE_COMPARE_MIN, comparableQuotes, ilGiorno, isCareCategory, requestPhotosAllowed, requestTimingNote, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate } from "@professionisti/shared";
+import { NO_REQUEST_PHOTOS_NOTE, seriousIncidentReportable, QUOTE_COMPARE_MIN, comparableQuotes, ilGiorno, isCareCategory, requestPhotosAllowed, requestTimingNote, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate, timeSlotLabel } from "@professionisti/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -712,16 +712,33 @@ export function GuidedRequestCard({
               ) : null}
             </YStack>
           ) : null}
-          {/* Bianca con il bordo degli altri campi: grigia sembrava già scelta
-              (docs/changelog/2026-11-19-campi-obbligatori-profilo.md). */}
-          <YStack className="guided-city guided-city-inline guided-city-round" borderWidth={1} borderColor={brand.bordoCampo} borderRadius={10} backgroundColor="#ffffff">
-            <Autocomplete items={comuni?.allItalianCityNames() ?? NO_CITIES} getKey={(item) => item} getLabel={(item) => item} onSelect={changeCity} value={city} onChangeText={changeCity} aria-label="Città" placeholder="Città" minChars={3} />
-          </YStack>
-          {request.serviceMode === "ONLINE" ? (
-            <Text fontSize={13} color={brand.grafite70}>
-              Per una consulenza online non è obbligatorio indicare la città.
+          {/* Stesso ordine e stesse etichette visibili del modulo della richiesta: prima chi trovi
+              sul posto, poi dove (giro delle novità del 17/12/2026: senza etichette, Città, Via,
+              Nome, Telefono e Civico in fila non si capiva cosa andava dove). */}
+          <XStack gap="2" flexWrap="wrap">
+            <YStack flex={1} minWidth={160} gap="1">
+              <Text fontSize={13} fontWeight="700" color={brand.grafite70}>
+                Nome
+              </Text>
+              <input aria-label="Nome" value={recipientName} onChange={(e) => setRecipientName(e.target.value)} placeholder="Nome" style={textareaStyle} />
+            </YStack>
+            <YStack flex={1} minWidth={160} gap="1">
+              <Text fontSize={13} fontWeight="700" color={brand.grafite70}>
+                Cognome
+              </Text>
+              <input aria-label="Cognome" value={recipientSurname} onChange={(e) => setRecipientSurname(e.target.value)} placeholder="Cognome" style={textareaStyle} />
+            </YStack>
+          </XStack>
+          <YStack gap="1">
+            <Text fontSize={13} fontWeight="700" color={brand.grafite70}>
+              Telefono
             </Text>
-          ) : null}
+            <PhoneNumberInput value={recipientPhone} onChange={setRecipientPhone} style={textareaStyle} />
+          </YStack>
+          <YStack gap="1">
+            <Text fontSize={13} fontWeight="700" color={brand.grafite70}>
+              Indirizzo
+            </Text>
           <AddressAutocompleteInput
             value={address}
             onChange={(next) => {
@@ -753,21 +770,35 @@ export function GuidedRequestCard({
               Scegli l&apos;indirizzo dall&apos;elenco che compare mentre scrivi.
             </Text>
           ) : null}
-
+          </YStack>
           <XStack gap="2" flexWrap="wrap">
-            <YStack flex={1} minWidth={160}>
-              <input aria-label="Nome" value={recipientName} onChange={(e) => setRecipientName(e.target.value)} placeholder="Nome" style={textareaStyle} />
-            </YStack>
-            <YStack flex={1} minWidth={160}>
-              <input aria-label="Cognome" value={recipientSurname} onChange={(e) => setRecipientSurname(e.target.value)} placeholder="Cognome" style={textareaStyle} />
-            </YStack>
-          </XStack>
-          <PhoneNumberInput value={recipientPhone} onChange={setRecipientPhone} style={textareaStyle} />
-          <XStack gap="2" flexWrap="wrap">
-            <YStack flex={1} minWidth={120}>
+            <YStack flex={1} minWidth={120} gap="1">
+              <Text fontSize={13} fontWeight="700" color={brand.grafite70}>
+                Numero civico
+              </Text>
               <input aria-label="Numero civico" value={houseNumber} onChange={(e) => setHouseNumber(e.target.value)} placeholder="Numero civico" style={textareaStyle} />
             </YStack>
-            <YStack flex={1} minWidth={120}>
+            <YStack flex={1} minWidth={160} gap="1">
+              <Text fontSize={13} fontWeight="700" color={brand.grafite70}>
+                {request.serviceMode === "ONLINE" ? "Città (facoltativa)" : "Città"}
+              </Text>
+          {/* Bianca con il bordo degli altri campi: grigia sembrava già scelta
+              (docs/changelog/2026-11-19-campi-obbligatori-profilo.md). */}
+          <YStack className="guided-city guided-city-inline guided-city-round" borderWidth={1} borderColor={brand.bordoCampo} borderRadius={10} backgroundColor="#ffffff">
+            <Autocomplete items={comuni?.allItalianCityNames() ?? NO_CITIES} getKey={(item) => item} getLabel={(item) => item} onSelect={changeCity} value={city} onChangeText={changeCity} aria-label="Città" placeholder="Città" minChars={3} />
+          </YStack>
+          {request.serviceMode === "ONLINE" ? (
+            <Text fontSize={13} color={brand.grafite70}>
+              Per una consulenza online non è obbligatorio indicare la città.
+            </Text>
+          ) : null}
+            </YStack>
+          </XStack>
+          <XStack gap="2" flexWrap="wrap">
+            <YStack flex={1} minWidth={120} gap="1">
+              <Text fontSize={13} fontWeight="700" color={brand.grafite70}>
+                CAP
+              </Text>
               <input
                 aria-label="CAP"
                 inputMode="numeric"
@@ -781,7 +812,10 @@ export function GuidedRequestCard({
                 style={textareaStyle}
               />
             </YStack>
-            <YStack flex={1} minWidth={120}>
+            <YStack flex={1} minWidth={120} gap="1">
+              <Text fontSize={13} fontWeight="700" color={brand.grafite70}>
+                Provincia
+              </Text>
               <input aria-label="Provincia" value={province} onChange={(e) => setProvince(e.target.value)} placeholder="Provincia" style={textareaStyle} />
             </YStack>
           </XStack>
@@ -790,7 +824,12 @@ export function GuidedRequestCard({
               CAP trovato in automatico: se non è giusto, cambialo.
             </Text>
           ) : null}
-          <input aria-label="Scala, piano, interno" value={addressExtra} onChange={(e) => setAddressExtra(e.target.value)} placeholder="Scala, piano, interno (facoltativo)" style={textareaStyle} />
+          <YStack gap="1">
+            <Text fontSize={13} fontWeight="700" color={brand.grafite70}>
+              Scala, piano, interno (facoltativo)
+            </Text>
+            <input aria-label="Scala, piano, interno" value={addressExtra} onChange={(e) => setAddressExtra(e.target.value)} placeholder="Scala, piano, interno (facoltativo)" style={textareaStyle} />
+          </YStack>
 
           {/* Babysitter: niente foto nella richiesta, anche modificandola (docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md). */}
           {requestPhotosAllowed([request.categorySlug]) ? (
@@ -1443,7 +1482,7 @@ export function GuidedRequestCard({
               <Icon name="calendar" size={14} color={brand.grafite70} strokeWidth={1.5} />
               <Text fontSize={16} color={brand.grafite70}>
                 Orario chiesto: {formatAppointmentDate(`${request.preferredDate}T00:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" })} ·{" "}
-                {request.preferredTimeSlot.replace("-", "–")}
+                {timeSlotLabel(request.preferredTimeSlot)}
               </Text>
             </XStack>
           ) : null}

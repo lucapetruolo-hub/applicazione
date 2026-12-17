@@ -1909,7 +1909,7 @@ function DashboardAgendaContent() {
   };
 
   // Prossimo appuntamento di oggi, con le azioni a portata di pollice.
-  const nextBooking =
+  const nextBookingEntry =
     (bookings ?? [])
       .filter((b) => b.status === "CONFIRMED")
       .flatMap((b) => {
@@ -1918,9 +1918,12 @@ function DashboardAgendaContent() {
         if (!occurrence) return [];
         const start = occurrence.start.toISOString();
         const endMinutes = occurrence.end ? wallMinutes(occurrence.end.toISOString()) || 24 * 60 : wallMinutes(start) + DEFAULT_DURATION_MIN;
-        return endMinutes > nowMinutes ? [{ booking: b, start }] : [];
+        return endMinutes > nowMinutes ? [{ booking: b, start, started: wallMinutes(start) <= nowMinutes }] : [];
       })
-      .sort((a, b) => a.start.localeCompare(b.start))[0]?.booking ?? null;
+      .sort((a, b) => a.start.localeCompare(b.start))[0] ?? null;
+  const nextBooking = nextBookingEntry?.booking ?? null;
+  // Già iniziato: "In corso", non "Prossimo" (giro delle novità del 17/12).
+  const nextBookingStarted = nextBookingEntry?.started ?? false;
 
   function navigateCalendar(direction: -1 | 1) {
     if (bookingView === "day") setBookingCurrentDate(addDaysUtc(bookingCurrentDate, direction));
@@ -2090,7 +2093,7 @@ function DashboardAgendaContent() {
   const nextCard = nextBooking ? (
     <div className="ag-card ag-next">
       <b>
-        Prossimo · {formatAppointmentTimeRange(nextBooking.scheduledAt, nextBooking.scheduledEndAt)}{" "}
+        {nextBookingStarted ? "In corso" : "Prossimo"} · {formatAppointmentTimeRange(nextBooking.scheduledAt, nextBooking.scheduledEndAt)}{" "}
         {[nextBooking.recipientName, nextBooking.recipientSurname].filter(Boolean).join(" ") || nextBooking.clientName || "Cliente"}
       </b>
       <span className="ag-muted" style={{ fontSize: 13 }}>

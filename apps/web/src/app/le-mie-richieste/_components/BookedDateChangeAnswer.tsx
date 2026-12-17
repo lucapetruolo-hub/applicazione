@@ -91,7 +91,12 @@ export function BookedDateChangeAnswer({
         <Text fontSize={13} color={brand.grafite70} data-testid="extra-day-hint">
           Stesso orario. Se rifiuti, il lavoro resta com&apos;è: potete parlarne in chat.
         </Text>
-      ) : null}
+      ) : (
+        // Cosa succede con "Rifiuta" (lettura a freddo del 17/12).
+        <Text fontSize={13} color={brand.grafite70} data-testid="reject-keeps-date">
+          Se rifiuti resta {formatQuoteDateRange(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays)}.
+        </Text>
+      )}
       {dateChange.clientCancelsFree ? (
         // Lo spostamento l'ha chiesto il professionista (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
         <Text fontSize={13} color={brand.grafite70} data-testid="reschedule-free-cancel">

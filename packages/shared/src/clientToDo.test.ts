@@ -117,6 +117,16 @@ describe("clientToDos", () => {
     assert.match(list[0]!.text, /sabato 5 dicembre, 08:00–10:00/);
   });
 
+  it("nuova data o giorni in più: frase giusta, mai \"spostare a dal\" (giro delle novità del 17/12)", () => {
+    const moved = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { dateChange: { proposedBy: "PROFESSIONAL", start: "2026-12-16T07:00:00.000Z", end: "2026-12-21T15:00:00.000Z" } })]]), now: NOW });
+    assert.equal(moved[0]!.tag, "Nuova data proposta");
+    assert.match(moved[0]!.text, /^Propone una nuova data: dal/);
+    assert.doesNotMatch(moved[0]!.text, /a dal/);
+    const longer = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { dateChange: { proposedBy: "PROFESSIONAL", start: "2026-12-16T07:00:00.000Z", end: "2026-12-21T15:00:00.000Z", extraDay: true } })]]), now: NOW });
+    assert.equal(longer[0]!.tag, "Giorni in più");
+    assert.match(longer[0]!.text, /^Gli servono più giorni: il lavoro diventerebbe dal/);
+  });
+
   it("voce in più da accettare (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro-migliorie.md)", () => {
     const one = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { extraItems: [{ status: "PROPOSED", name: "Rubinetto", priceEurCents: 4500 }, { status: "ACCEPTED", name: "Sifone", priceEurCents: 3000 }] })]]), now: NOW });
     assert.equal(one[0]?.kind, "EXTRA_ITEM");

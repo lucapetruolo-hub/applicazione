@@ -39,6 +39,7 @@ import {
   requestPhotosAllowed,
   DOG_PHOTO_CATEGORY_SLUG,
   NO_REQUEST_PHOTOS_NOTE,
+  withFinalDot,
 } from "@professionisti/shared";
 import { Autocomplete, Button, ButtonArrow, Icon, InfoTip, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { MagneticButton } from "./MagneticButton";
@@ -1571,7 +1572,7 @@ export function GuidedRequestForm({
                   {shownProfessionalName} al momento non accetta nuove richieste. Toglilo con la X: la richiesta andrà ai professionisti della tua zona.
                 </Text>
               ) : (
-                <Text color={brand.grafite70}>Descrivi il lavoro: la richiesta arriva a {shownProfessionalName}.</Text>
+                <Text color={brand.grafite70}>Descrivi il lavoro: la richiesta arriva a {withFinalDot(shownProfessionalName ?? "")}</Text>
               )}
             </>
           ) : chosenMode ? (
@@ -2763,8 +2764,8 @@ function RequestSummary({
         </div>
         <p>
           <strong>{categoriesText}</strong> · {serviceMode === "HOME" ? "A domicilio" : "Online"}
-          {timing ? ` · ${REQUEST_TIMING_LABEL[timing]}` : ""}
-          {slotLabel ? ` · ${slotLabel}` : ""}
+          {/* Con un giorno scelto il giorno basta: "In settimana" accanto confondeva (giro delle novità del 17/12/2026). */}
+          {slotLabel ? ` · ${slotLabel}` : timing ? ` · ${REQUEST_TIMING_LABEL[timing]}` : ""}
         </p>
         <p className="guided-recap-text">{description}</p>
         {photosCount > 0 ? <p>{photosCount === 1 ? "1 foto o video" : `${photosCount} foto o video`}</p> : null}
