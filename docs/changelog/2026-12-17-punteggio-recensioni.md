@@ -21,6 +21,10 @@ recensioni. Proposta con esempi nel thread, Luca: "ok" alle scelte 1-4.
   Tutto il resto dell'ordine (abbassati, verifica dell'identità, problema,
   sponsorizzati, merito=1) non cambia.
 
+- Testo della finestra e della domanda frequente con la formula scritta, senza
+  l'esempio "1 da 5 contro 40 da 4,9" (Luca, 17/12: "spiegare con la formula,
+  non fare anche l'esempio").
+
 **Perché**: con l'ordine di prima una sola recensione da 5 stelle (anche di un
 conoscente) passava davanti a 40 recensioni da 4,9. Conta soprattutto nei
 primi mesi, quando quasi tutti hanno da 0 a 3 recensioni.
@@ -49,4 +53,5 @@ scarto sul punteggio è sotto 0,05 e non serve una migrazione.
   `anteprime/punteggio-recensioni/`.
 
 **Da rivedere**: i due numeri (5 recensioni, 4 stelle) un mese dopo il lancio,
-con le recensioni vere (scelta 6, facoltativa).
+con le recensioni vere: Luca sì (17/12), nella sezione "Da fare dopo il lancio" della skill `checklist-lancio`
+tra le cose dopo il lancio.

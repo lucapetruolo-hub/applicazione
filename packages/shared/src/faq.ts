@@ -246,7 +246,7 @@ export const FAQ: readonly FaqItem[] = [
     topic: "Fiducia e sicurezza",
     question: "Come è ordinato l'elenco dei professionisti?",
     answer:
-      "Cercando per mestiere e città vengono prima i profili con l'etichetta \"Sponsorizzato\", poi il punteggio delle recensioni, il numero di recensioni e la vicinanza. Il punteggio è la media delle stelle, ma poche recensioni pesano meno di tante: 1 recensione da 5 stelle conta meno di 40 da 4,9. Quando parti dalla descrizione del problema gli sponsorizzati non contano.",
+      "Cercando per mestiere e città vengono prima i profili con l'etichetta \"Sponsorizzato\", poi il punteggio delle recensioni, il numero di recensioni e la vicinanza. Il punteggio conta sia le stelle sia quante sono le recensioni: (5 × 4 + somma delle stelle) ÷ (5 + numero di recensioni), così poche recensioni pesano meno di tante. Quando parti dalla descrizione del problema gli sponsorizzati non contano.",
     more: "/termini#professionisti",
   },
   {
