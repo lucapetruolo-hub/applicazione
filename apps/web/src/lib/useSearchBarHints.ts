@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { PROFESSIONAL_CATEGORIES, type ProblemExample } from "@professionisti/shared";
-import { useProblemMatch, type ProblemMatcher } from "@/lib/problemMatchLazy";
+import { tradeNameMatcher, useProblemMatch, type ProblemMatcher } from "@/lib/problemMatchLazy";
 import type { ProfessionalSuggestion } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { cachedPopularOrder, loadPopularOrder } from "@/lib/categoryOrder";
@@ -86,7 +86,13 @@ function categorySlugFor(query: string): string | undefined {
  */
 function problemSuggestion(query: string, matchProblem: ProblemMatcher | null): ProfessionalSuggestion | null {
   // Il dizionario arriva al primo tocco del campo (`problemMatchLazy.ts`): prima, niente "Ti serve".
-  if (!matchProblem || !looksLikeProblem(query, matchProblem)) return null;
+  if (!matchProblem) return null;
+  // Il nome di un mestiere ("parquettista") propone la pagina del mestiere,
+  // non i risultati per problema (docs/changelog/2026-12-17-nomi-dei-mestieri-pagina.md).
+  const named = categorySlugFor(query) ? undefined : tradeNameMatcher()?.(query);
+  const namedLabel = named ? PROFESSIONAL_CATEGORIES.find((category) => category.slug === named)?.label : undefined;
+  if (named && namedLabel) return { id: `category:${named}`, name: query, title: namedLabel, subtitle: "Categoria", categorySlug: named, city: "" };
+  if (!looksLikeProblem(query, matchProblem)) return null;
   const match = matchProblem(query);
   const first = match.outOfService ? undefined : match.categories[0];
   const label = first ? PROFESSIONAL_CATEGORIES.find((category) => category.slug === first.slug)?.label : undefined;
