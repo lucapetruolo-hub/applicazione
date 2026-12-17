@@ -3,7 +3,7 @@ import { GeocodingService } from "../geocoding/geocoding.service";
 import { CronExpression } from "@nestjs/schedule";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient, type ProfessionalProfile } from "@professionisti/database";
-import { requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeCategory, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf } from "@professionisti/shared";
+import { requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeCategory, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf, pastPreferredDateLimit, requestOpenUntil } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summary";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
@@ -79,8 +79,9 @@ function withTimingUrgency<T extends { isUrgent: boolean; timing?: GuidedRequest
   return input.timing ? { ...input, isUrgent: input.timing === "TODAY" } : input;
 }
 
-function respondUntilForEmail(isUrgent: boolean, expiresAt: Date | null): string | null {
-  return !isUrgent && expiresAt ? expiresAt.toISOString() : null;
+function respondUntilForEmail(isUrgent: boolean, expiresAt: Date | null, preferredDate: Date | null = null): string | null {
+  const until = requestOpenUntil(expiresAt, preferredDate);
+  return !isUrgent && until ? until.toISOString() : null;
 }
 
 /** Riepilogo per l'email di conferma al cliente (docs/CHANGELOG.md §355). */
@@ -723,7 +724,7 @@ export class GuidedRequestsService {
           serviceMode: input.serviceMode ?? null,
           timing: input.timing ?? null,
           isUrgent: input.isUrgent,
-          respondUntil: respondUntilForEmail(input.isUrgent, requestExpiresAt),
+          respondUntil: respondUntilForEmail(input.isUrgent, requestExpiresAt, guidedRequest.preferredDate),
           // Solo per te, scelto tra pochi o a più professionisti: cambia oggetto
           // e testo dell'email (docs/changelog/2026-11-10-richiesta-solo-per-te.md).
           // Inoltri e richieste arrivate dopo restano "shared" (nessun campo).
@@ -914,6 +915,7 @@ export class GuidedRequestsService {
       // quando viene restituito al cliente per farglielo notare").
       const requestedStart = this.preferredStartDate(request.preferredDate, request.preferredTimeSlot);
       const requestedEnd = this.preferredStartDate(request.preferredDate, request.preferredTimeSlot?.split("-")[1] ?? null);
+      const openUntil = requestOpenUntil(request.expiresAt, request.preferredDate);
       return {
         id: request.id,
         categorySlug: request.category.slug,
@@ -967,10 +969,10 @@ export class GuidedRequestsService {
         // finché è aperta e nessun preventivo è stato accettato.
         openUntil:
           request.status !== "CLOSED" &&
-          request.expiresAt &&
-          request.expiresAt.getTime() > Date.now() &&
+          openUntil &&
+          openUntil.getTime() > Date.now() &&
           !request.quotes.some((quote) => quote.status === "ACCEPTED")
-            ? request.expiresAt.toISOString()
+            ? openUntil.toISOString()
             : null,
         createdAt: request.createdAt.toISOString(),
         updatedAt: latestQuoteUpdate.toISOString(),
@@ -1712,7 +1714,7 @@ export class GuidedRequestsService {
         serviceMode: request.serviceMode ?? null,
         timing: request.timing ?? null,
         isUrgent: request.isUrgent,
-        respondUntil: respondUntilForEmail(request.isUrgent, request.expiresAt),
+        respondUntil: respondUntilForEmail(request.isUrgent, request.expiresAt, request.preferredDate),
         audience: "shared",
       }, { emailInSummary: true });
       if (isFirstRecipient) {
@@ -1805,7 +1807,7 @@ export class GuidedRequestsService {
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
         leads: { none: { professionalProfileId: profile.id } },
       },
-      select: { id: true, clientId: true, city: true, serviceMode: true, timing: true, expiresAt: true, createdAt: true, waitingTrade: true, waitingTradeKey: true, matchLatitude: true, matchLongitude: true },
+      select: { id: true, clientId: true, city: true, serviceMode: true, timing: true, expiresAt: true, preferredDate: true, createdAt: true, waitingTrade: true, waitingTradeKey: true, matchLatitude: true, matchLongitude: true },
     });
 
     for (const request of requests) {
@@ -1845,7 +1847,7 @@ export class GuidedRequestsService {
         serviceMode: request.serviceMode ?? null,
         timing: request.timing ?? null,
         isUrgent: false,
-        respondUntil: respondUntilForEmail(false, request.expiresAt),
+        respondUntil: respondUntilForEmail(false, request.expiresAt, request.preferredDate),
         audience: "shared",
       }, { emailInSummary: true });
       if (isFirstRecipient) {
@@ -2062,7 +2064,7 @@ export class GuidedRequestsService {
         serviceMode: request.serviceMode ?? null,
         timing: request.timing ?? null,
         isUrgent: request.isUrgent,
-        respondUntil: respondUntilForEmail(request.isUrgent, request.expiresAt),
+        respondUntil: respondUntilForEmail(request.isUrgent, request.expiresAt, request.preferredDate),
         audience: "shared",
       });
       await this.professionalMetricsService.recordRequestReceived(profile.id);
@@ -2302,8 +2304,10 @@ export class GuidedRequestsService {
       await this.notificationsService.notify(request.clientId, "WAITING_REQUEST_STILL_NEEDED", { guidedRequestId: request.id });
     }
 
+    // Anche quelle con il giorno scelto passato da più di 7 giorni
+    // (docs/changelog/2026-12-17-tuoi-mestieri-e-date-passate.md).
     const expiredRequests = await this.prisma.guidedRequest.findMany({
-      where: { status: { in: ["OPEN", "MATCHED"] }, expiresAt: { lt: now } },
+      where: { status: { in: ["OPEN", "MATCHED"] }, OR: [{ expiresAt: { lt: now } }, { preferredDate: { lt: pastPreferredDateLimit(now) } }] },
     });
     for (const request of expiredRequests) {
       const leads = await this.prisma.lead.findMany({ where: { guidedRequestId: request.id }, select: { professionalProfileId: true } });
