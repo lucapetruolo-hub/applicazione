@@ -331,7 +331,7 @@ Una riga corta per voce; dettaglio completo (endpoint, file, bug corretti) in
 - [x] Architettura e decisioni di prodotto approvate
 - [x] Monorepo (Turborepo/pnpm), `apps/api`, `apps/web`, `apps/mobile`, design system `packages/ui`
 - [x] Autenticazione email+password + Google Sign-In, JWT da `apps/api` (in produzione)
-- [x] Ricerca per categoria/città (SSR, ranking boost→rating→recensioni; filtro per città, non ancora raggio PostGIS), comuni ISTAT con coordinate
+- [x] Ricerca per categoria/città (SSR, ranking boost→punteggio recensioni (media pesata)→recensioni; filtro per città, non ancora raggio PostGIS), comuni ISTAT con coordinate
 - [x] Mappa risultati (Google Maps) responsive, autocomplete categorie/comuni, modalità "A domicilio"/"Online", pagina `/cerca`
 - [x] Ricerca sempre aggiornata: `force-dynamic` + `cache: "no-store"`, niente ISR (un profilo eliminato non deve restare visibile)
 - [x] Richiesta guidata + fan-out lead, richiesta urgente (`/urgente`), foto su Cloudinary

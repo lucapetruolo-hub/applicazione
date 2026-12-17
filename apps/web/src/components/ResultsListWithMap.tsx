@@ -960,7 +960,6 @@ export function ResultsListWithMap({
                 {merit ? (
                   <>
                     <li>prima chi indica tra i suoi servizi proprio il lavoro che serve per il tuo problema;</li>
-                    <li>poi la valutazione media più alta;</li>
                   </>
                 ) : (
                   <>
@@ -968,10 +967,15 @@ export function ResultsListWithMap({
                       prima i professionisti che hanno pagato un pacchetto di visibilità: sono segnati con l&apos;etichetta
                       &quot;Sponsorizzato&quot;;
                     </li>
-                    <li>poi, a parità di posizione, la valutazione media più alta;</li>
                   </>
                 )}
-                <li>a parità di valutazione, il numero di recensioni ricevute;</li>
+                {/* Punteggio delle recensioni: reviewScore in packages/shared/src/reviewScore.ts
+                    (docs/changelog/2026-12-17-punteggio-recensioni.md). */}
+                <li>
+                  poi il punteggio delle recensioni, che tiene conto sia delle stelle sia di quante sono: più recensioni ha un
+                  professionista, più conta la sua media;
+                </li>
+                <li>a parità di punteggio, il numero di recensioni ricevute;</li>
                 <li>se hai cercato un luogo, a parità di tutto il più vicino.</li>
               </ol>
               <p>
