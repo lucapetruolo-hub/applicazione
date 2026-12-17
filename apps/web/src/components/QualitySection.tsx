@@ -17,7 +17,8 @@ const POINTS: { title: string; text: string; online?: boolean }[] = [
   },
   {
     title: "Contatti privati",
-    text: "Telefono e indirizzo solo se accetti un preventivo.",
+    // Non diceva di chi (lettura a freddo, docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
+    text: "Il professionista vede telefono e indirizzo solo se accetti il suo preventivo.",
   },
   {
     // Identità controllata con Didit, con il selfie o a mano (docs/CHANGELOG.md
