@@ -14,6 +14,7 @@ import {
   formatEur,
   withVatEurCents,
   ONLINE_APP_FEE_PERCENT,
+  ONLINE_RELEASE_DAYS,
   faqByIds,
   faqWithMonths,
   type LaunchOffer,
@@ -312,17 +313,23 @@ function ProPhoto() {
 }
 
 const PAYMENT_STEPS: { title: string; text: string }[] = [
-  { title: "Scegli tu quanto in anticipo", text: "Dall'1 al 100% del preventivo." },
+  // "Del prezzo minimo": con un prezzo da-a l'acconto si calcola sul minimo (Termini, punto 5).
+  { title: "Scegli tu l'acconto", text: "Dall'1 al 100% del prezzo del preventivo (del minimo, se scrivi un prezzo da-a)." },
   // "Con l'acconto online": senza, con il pagamento diretto, il lavoro si fissa all'accettazione (docs/changelog/2026-11-08-prova-persone-simulate.md).
   { title: "Con l'acconto, il lavoro si fissa quando paga", text: "Il cliente paga con carta quando accetta il preventivo." },
-  { title: "Il bonifico parte alla conferma", text: "Quando il cliente conferma il lavoro, o 7 giorni dopo la fine." },
+  // Mai "alla conferma" da solo: chi non conosce il sito lo leggeva "quando il cliente accetta"
+  // (lettura a freddo del 17/12/2026, docs/changelog/2026-12-17-scritte-pagamenti-chiare.md).
+  { title: "Ricevi i soldi a lavoro terminato", text: `Il bonifico parte quando il cliente conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai chiuso se non segnala problemi.` },
 ];
 
 /**
  * Il pagamento online come vantaggio in cima (decisione dell'utente,
  * docs/CHANGELOG.md §361), detto in modo esatto: il cliente paga prima, ma i
  * soldi restano bloccati e il bonifico parte dopo la conferma. Mai "ricevi i
- * soldi prima". Si vede solo con i pagamenti online attivi (§170).
+ * soldi prima". Si vede solo con i pagamenti online attivi (§170). Il titolo
+ * dice anche quando arrivano: "Il cliente paga l'acconto prima. Tu lavori
+ * tranquillo." faceva credere di incassare l'acconto prima di cominciare
+ * (docs/changelog/2026-12-17-scritte-pagamenti-chiare.md).
  */
 function ProOnlinePayment() {
   const onlinePayments = useOnlinePayments();
@@ -344,10 +351,10 @@ function ProOnlinePayment() {
             letterSpacing={-0.5}
             color={brand.inchiostro}
           >
-            Il cliente paga l&apos;acconto prima. Tu lavori tranquillo.
+            Il cliente paga l&apos;acconto quando accetta. Tu lo ricevi a lavoro terminato.
           </Text>
           <Text color={brand.grafite70} fontSize="5" lineHeight="26px">
-            Se chiedi l&apos;acconto online, il lavoro è fissato solo dopo che il cliente ha pagato.
+            Se chiedi l&apos;acconto online, il lavoro è fissato solo dopo che il cliente ha pagato. I soldi non ti arrivano prima di cominciare: restano in attesa fino a lavoro terminato.
           </Text>
           {/* docs/changelog/2026-12-17-pagamento-protetto.md */}
           <ProtectedPaymentProNote fontSize={16} />
