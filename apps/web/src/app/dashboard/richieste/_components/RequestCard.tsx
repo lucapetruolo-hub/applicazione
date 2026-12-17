@@ -1187,7 +1187,7 @@ export function RequestCard({
           <XStack gap="2" flexWrap="wrap" flexShrink={1} minWidth={0}>
             {/* Le richieste urgenti (costo lead maggiore, scadenza breve —
                 vedi guided-requests.service) erano indistinguibili dalle
-                normali: il badge rosso è la variante semantica prevista
+                normali: il bollino rosso è la variante semantica prevista
                 dal design system proprio per questo flusso. */}
             {gr.isUrgent ? <Badge variant="urgente">Urgente</Badge> : null}
             {/* Cliente arrivato dal tuo link personale: non conta nei lavori del mese
@@ -1197,7 +1197,7 @@ export function RequestCard({
                 Senza il dato (API non ancora aggiornata durante un rilascio) nessun bollino. */}
             {gr.fromProfessionalLink ? <Badge variant="fatto">Dal tuo link · non conta nei lavori</Badge> : lead.audience ? <AudienceBadge audience={lead.audience} /> : null}
             {/* Ordine invertito su richiesta esplicita dell'utente: lo stato
-                della richiesta (StagePill) precede il badge di modalità
+                della richiesta (StagePill) precede il bollino di modalità
                 (ServiceBadge, "A domicilio"/"Consulenza online"). */}
             {/* Chi ha annullato, quando e perché, al passaggio del mouse o con un tocco
                 (docs/changelog/2026-11-24-chi-ha-annullato-e-quando.md). */}

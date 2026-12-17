@@ -41,7 +41,7 @@ describe("auditLabel (registro azioni admin, §350)", () => {
     expect(auditLabel({ entityType: "User", fieldName: "adminRoles", newValue: JSON.stringify("MODERATOR+FINANCE") })).toBe(
       "Ruolo cambiato in moderatore + finanza",
     );
-    expect(auditLabel(row("ProfessionalProfile", "verified", false))).toBe('Badge "Verificato" tolto');
+    expect(auditLabel(row("ProfessionalProfile", "verified", false))).toBe('Bollino "Verificato" tolto');
     expect(auditLabel(row("Conversation", "read", null))).toBe("Conversazione letta da un admin");
     expect(auditLabel(row("CourtesyDocument", "read", null))).toBe("Documento dato al cliente aperto da un admin");
   });

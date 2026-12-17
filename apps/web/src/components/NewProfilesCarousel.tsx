@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { NewProfileSummary } from "@/lib/newProfiles";
-import { Avatar, BadgeInfo, Icon, Rating, Section, brand } from "@professionisti/ui";
+import { Avatar, BADGE_INFO, BadgeInfo, Icon, Rating, Section, brand } from "@professionisti/ui";
 import { BleedRail } from "./BleedRail";
 import { BRAND, professionalPath } from "@professionisti/shared";
 import { CategoryIcon, CATEGORY_ACCENT } from "./icons/CategoryIcons";
@@ -14,7 +14,7 @@ import text from "./NewProfilesCarousel.module.css";
 // esiste per non far sembrare vuota una "vetrina in evidenza", questo è
 // semplicemente l'elenco dei più recenti, corretto anche con pochi profili).
 const VISIBLE_COUNT = 21;
-// Badge "Nuovo" per i profili creati negli ultimi 30 giorni (portato qui
+// Bollino "Iscritto da poco" per i profili creati negli ultimi 30 giorni (portato qui
 // dalla vecchia vetrina di ProfessionalsShowcase, docs/CHANGELOG.md §219).
 const NEW_PROFILE_WINDOW_DAYS = 30;
 // Stesso tetto alla cascata delle altre card animate in home (CLAUDE.md §105).
@@ -190,7 +190,8 @@ function NewProfileCard({ pro, delayMs }: { pro: NewProfileSummary; delayMs: num
           </span>
           {isNewProfile(pro.createdAt) ? (
             <span className="npc-new">
-              <span className={`is_Text ${text.newLabel}`}>Nuovo</span>
+              {/* Stesso nome del bollino del profilo (scelta 5 di Luca, docs/changelog/2026-12-17-scelte-pagine-chiare.md). */}
+              <span className={`is_Text ${text.newLabel}`}>{BADGE_INFO.newProfile.title}</span>
             </span>
           ) : null}
           <span className="npc-photo" style={{ boxShadow: `0 0 0 3px ${accent.bg}` }}>

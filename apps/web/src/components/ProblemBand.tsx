@@ -244,7 +244,7 @@ export function ProblemBand({
           <YStack gap="1">
             <Text fontSize={13} color={brand.grafite70}>
               Suggerimento dell'intelligenza artificiale: può sbagliare, controlla che sia il mestiere giusto.{" "}
-              <Link href="/privacy#fornitori" style={{ color: brand.cianografiaScuro }}>
+              <Link href="/privacy#intelligenza-artificiale" style={{ color: brand.cianografiaScuro }}>
                 Come funziona
               </Link>
             </Text>

@@ -71,3 +71,5 @@ uno stato, mai un'azione, e chi legge deve capire a chi tocca.
 | Richiesta scelta dal cliente insieme ad altri | **Per te e altri 2** | Scelto tra 3 (sembrava "hai vinto tra 3") |
 | Cliente arrivato dal link personale | **Dal tuo link · non conta nei lavori** | fuori abbonamento (sembrava "si paga a parte") |
 | Lavori terminati nel mese | contati dal giorno di "Lavoro terminato" | dall'ultima modifica del lavoro |
+| Profilo iscritto da meno di 30 giorni (home e profilo) | bollino **Iscritto da poco** (`BADGE_INFO.newProfile.title`) | Nuovo |
+| Segno sul profilo (Verificato, Pagamenti online, RC dichiarata…) | **bollino** ("il bollino Verificato") | badge (lo blocca `controlla-glossario.mjs`) |

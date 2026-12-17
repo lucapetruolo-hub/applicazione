@@ -55,6 +55,7 @@ export * from "./termsChanges";
 export * from "./professionalVerification";
 export * from "./generalRequests";
 export * from "./requestTiming";
+export * from "./insightsCompare";
 export * from "./requestEdit";
 export * from "./requestForward";
 export * from "./phoneCountries";
