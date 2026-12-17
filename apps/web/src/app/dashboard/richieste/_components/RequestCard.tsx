@@ -72,6 +72,7 @@ import {
   type RecurringFrequency,
   type QuickQuoteService,
   type SimilarQuote,
+  seriousIncidentReportable,
 } from "@professionisti/shared";
 import { Avatar, Badge, Chip, Icon, Surface, Text, XStack, YStack, brand, radiusDoc, type IconName } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -96,6 +97,7 @@ import { CardActionsMenu, type CardAction } from "@/components/CardActionsMenu";
 import { ArchivedRestoreBar, buildPersonalStateActions, RequestStateIndicators } from "@/components/RequestCardPersonalActions";
 import { ReportContentModal } from "@/components/ReportContentModal";
 import { ProfessionalProblemModal } from "@/components/ProfessionalProblemModal";
+import { SeriousIncidentModal } from "@/components/SeriousIncidentModal";
 import { CardButton } from "@/components/CardButton";
 import { RecurringVisitsBox } from "@/components/RecurringVisitsBox";
 import { ContactButton } from "@/components/ContactButton";
@@ -434,6 +436,7 @@ export function RequestCard({
   const [showReportModal, setShowReportModal] = useState(false);
   const [showDocuments, setShowDocuments] = useState(false);
   const [showProblemModal, setShowProblemModal] = useState(false);
+  const [showSeriousModal, setShowSeriousModal] = useState(false);
   const [menuError, setMenuError] = useState<string | null>(null);
   // "Nuovo": aggiornamenti non letti arrivati in questa pagina, o scheda
   // segnata a mano "da leggere" dal menu (docs/CHANGELOG.md §130).
@@ -1127,6 +1130,10 @@ export function RequestCard({
   // assente, mancato pagamento, ecc. Arriva al nostro team e in chat.
   if (booking && booking.status !== "PENDING") {
     menuActions.push({ icon: "flag", text: "Qualcosa è andato male", tone: "danger", onPress: () => setShowProblemModal(true) });
+  }
+  // "Segnala un fatto grave" (docs/changelog/2026-12-17-segnala-un-fatto-grave.md).
+  if (booking && seriousIncidentReportable(booking, new Date())) {
+    menuActions.push({ icon: "shield", text: "Segnala un fatto grave", hint: "Una persona ferita, un furto, violenza o minacce", tone: "danger", onPress: () => setShowSeriousModal(true) });
   }
   if (booking) {
     menuActions.push({ icon: "calendar", text: "Vedi in agenda", onPress: () => router.push(`/dashboard/agenda?booking=${booking.id}`) });
@@ -2804,6 +2811,16 @@ export function RequestCard({
             await apiClient.reportProfessionalJobProblem(token, booking.id, input);
           }}
           uploadPhoto={(file) => apiClient.uploadBookingCompletionPhoto(token, file).then((r) => r.imageUrl)}
+        />
+      ) : null}
+      {showSeriousModal && booking ? (
+        <SeriousIncidentModal
+          otherName={clientName}
+          reporter="professional"
+          onClose={() => setShowSeriousModal(false)}
+          onSubmit={async (input) => {
+            await apiClient.reportSeriousIncident(token, booking.id, input);
+          }}
         />
       ) : null}
       {showClientProfile ? (

@@ -36,6 +36,8 @@ import {
   type ReportProfessionalJobProblemInput,
   type UpdateBookingMeetingLinkInput,
   type UpdateBookingNoteInput,
+  reportSeriousIncidentSchema,
+  type ReportSeriousIncidentInput,
 } from "@professionisti/shared";
 import { ZodValidationPipe } from "../common/zod-validation.pipe";
 import { OwnMediaUrlsPipe } from "../common/own-media-urls.pipe";
@@ -355,6 +357,18 @@ export class BookingsController {
     @Body(new ZodValidationPipe(reportProfessionalJobProblemSchema), OwnMediaUrlsPipe) body: ReportProfessionalJobProblemInput,
   ) {
     return this.bookingsService.reportProblemByProfessional(req.user.userId, id, body);
+  }
+
+  /**
+   * "Segnala un fatto grave", dal cliente o dal professionista del lavoro
+   * (docs/changelog/2026-12-17-segnala-un-fatto-grave.md).
+   */
+  @UseGuards(JwtAuthGuard)
+  // Come "Segnala" dei contenuti; i doppioni li ferma già il servizio (una aperta per lavoro).
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post(":id/serious-incident")
+  reportSeriousIncident(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(reportSeriousIncidentSchema)) body: ReportSeriousIncidentInput) {
+    return this.bookingsService.reportSeriousIncident(req.user.userId, id, body);
   }
 
   /** Il cliente chiude la fase in chat: "abbiamo risolto" o "fai decidere al vostro team" (§165). */

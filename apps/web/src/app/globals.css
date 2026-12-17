@@ -13545,3 +13545,24 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   font-weight: 600;
   color: #5e5a54;
 }
+
+/* "Chiama il 112" nella finestra "Segnala un fatto grave"
+   (docs/changelog/2026-12-17-segnala-un-fatto-grave.md): un pulsante vero, comodo da toccare. */
+.serious-incident-call {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: #b42318;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 16px;
+  text-decoration: none;
+}
+.serious-incident-call:focus-visible {
+  outline: 2px solid #b42318;
+  outline-offset: 2px;
+}

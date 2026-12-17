@@ -351,3 +351,26 @@ export function contactReportReceivedEmail(): RenderedEmail {
     paragraphs: ["Grazie, abbiamo preso in carico la tua segnalazione. La esaminerà una persona del nostro team e ti scriveremo l'esito a questo indirizzo."],
   });
 }
+
+/**
+ * Al professionista quando un cliente segnala un fatto grave su un suo lavoro
+ * (docs/changelog/2026-12-17-segnala-un-fatto-grave.md): le richieste nuove si
+ * fermano subito, quindi gli diciamo subito perché e fino a quando (DSA art. 17,
+ * Termini punti 6 e 10). Mai il testo della segnalazione: lo legge chi decide.
+ */
+export function seriousIncidentHoldEmail(input: { name: string | null; kindLabel: string; jobDay: string; reviewHours: number; holdDays: number }): RenderedEmail {
+  return renderEmail({
+    kind: "account",
+    tone: "urgent",
+    greeting: input.name ?? "",
+    subject: "Le tue richieste nuove sono ferme per una segnalazione",
+    title: "Una segnalazione da esaminare",
+    paragraphs: [
+      `Un cliente ha segnalato un fatto grave sul lavoro del ${input.jobDay} («${input.kindLabel.toLowerCase()}»).`,
+      `Finché una persona del nostro team non esamina il caso non ricevi richieste nuove. Di solito decidiamo entro ${input.reviewHours} ore; in ogni caso dopo ${input.holdDays} giorni le richieste ripartono da sole. I lavori già fissati restano.`,
+      "Vuoi dire la tua? Scrivici subito dalla pagina Contatti: lo leggiamo prima di decidere. L'esito te lo scriviamo per email.",
+    ],
+    details: [{ label: "Regola", value: "Termini e condizioni, punto 6 (fatto grave durante un lavoro)" }],
+    cta: { label: "Scrivici", url: `${frontendUrl()}/contatti` },
+  });
+}

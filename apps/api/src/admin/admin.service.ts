@@ -2,7 +2,7 @@ import { ACTION_SHORT_LABEL, auditLabel } from "./audit-label";
 import { AdminSecurityAlertsService } from "./admin-security-alerts.service";
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import type { ContentReportTargetType, ModerationAction, Prisma, PrismaClient } from "@professionisti/database";
-import { ACCOUNT_CLOSURE_NOTICE_DAYS, type AccountMeasure, type ModerationGroundCode, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_WITHDRAW_REASON_CLIENT_LABEL, JOB_ISSUE_SANCTION_WINDOW_DAYS, jobPaidOnline, jobPaymentAdminLabel, toJobPaymentSummary, professionalRestrictions, MODERATION_ACTIONS_BY_TARGET, moderationGround, completionDeviation, quotedWithAcceptedExtras, courtesyDocumentLabel, normalizeAdminRoles, toJobIssueSummary, jobIssueAssisted, type JobIssueSummary, type ResolveJobIssueInput, type AdminRoleValue, type ResolveContentReportInput, TRAFFIC_SOURCES, type TrafficSource, type AdminProfessionalStats, type AdminRegisteredCounts, type AdminSignupFunnel, PROFESSIONAL_ACTIVITY_DAYS, BANK_DISPUTE_OPEN_STATUSES, ADMIN_BOOKING_STATUS_LABEL, ADMIN_REQUEST_STATUS_LABEL, contentReportReason, type AdminModerateInput, type AdminSignalArchiveReason, type AdminSignalRole, type AdminUserSignal, adviseSuspiciousUser, type ProfessionalStatusKey, type ReviewHoldReason, csvCell, jobCode } from "@professionisti/shared";
+import { ACCOUNT_CLOSURE_NOTICE_DAYS, type AccountMeasure, type ModerationGroundCode, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_WITHDRAW_REASON_CLIENT_LABEL, JOB_ISSUE_SANCTION_WINDOW_DAYS, jobPaidOnline, jobPaymentAdminLabel, toJobPaymentSummary, professionalRestrictions, MODERATION_ACTIONS_BY_TARGET, moderationGround, completionDeviation, quotedWithAcceptedExtras, courtesyDocumentLabel, normalizeAdminRoles, toJobIssueSummary, jobIssueAssisted, type JobIssueSummary, type ResolveJobIssueInput, type AdminRoleValue, type ResolveContentReportInput, TRAFFIC_SOURCES, type TrafficSource, type AdminProfessionalStats, type AdminRegisteredCounts, type AdminSignupFunnel, PROFESSIONAL_ACTIVITY_DAYS, BANK_DISPUTE_OPEN_STATUSES, ADMIN_BOOKING_STATUS_LABEL, ADMIN_REQUEST_STATUS_LABEL, contentReportReason, type AdminModerateInput, type AdminSignalArchiveReason, type AdminSignalRole, type AdminUserSignal, adviseSuspiciousUser, type ProfessionalStatusKey, type ReviewHoldReason, csvCell, jobCode, isSeriousIncidentReason } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { CaseAdviceService } from "./case-advice.service";
 import { contentOwnerUserId, ownerHistory } from "./content-owner";
@@ -1263,7 +1263,12 @@ export class AdminService {
       appealRejectNote: report.appealRejectNote,
       reporterEmail: report.reporter.email,
       reporterName: [report.reporter.name, report.reporter.surname].filter(Boolean).join(" ") || null,
-    }));
+      // "Segnala un fatto grave": in cima finché è aperto, da esaminare entro 24 ore.
+      seriousIncident: isSeriousIncidentReason(report.reason),
+      requestsHeldUntil: report.requestsHeldUntil?.toISOString() ?? null,
+    }))
+      // Ordinamento stabile: i fatti gravi aperti prima, il resto come prima (dal più recente).
+      .sort((a, b) => Number(b.seriousIncident && b.status === "OPEN") - Number(a.seriousIncident && a.status === "OPEN"));
   }
 
   /**
@@ -1330,6 +1335,7 @@ export class AdminService {
           authoritiesNotifiedAt: input.authoritiesNotified ? now : null,
         },
       });
+      await releaseSeriousIncidentHold(tx, report);
       return profileIds;
     });
     await Promise.all(affectedProfileIds.map((profileId) => this.professionalMetricsService.recomputeReviews(profileId)));
@@ -2237,4 +2243,27 @@ export function reasonForGround(ground: string): AdminModerateInput["reason"] {
   if (ground === "legge-recensione-falsa" || ground === "legge-truffa") return "recensione-falsa-truffa";
   if (ground === "termini-profilo") return "informazioni-false";
   return "altro";
+}
+
+/**
+ * "Segnala un fatto grave" (docs/changelog/2026-12-17-segnala-un-fatto-grave.md): decisa la
+ * segnalazione, le richieste nuove del professionista ripartono, se la fermata è ancora quella
+ * messa dalla segnalazione (un'altra misura nel frattempo vince) e nessun altro fatto grave
+ * aperto la tiene. La misura scelta dall'admin (es. sospensione) resta a parte.
+ */
+export async function releaseSeriousIncidentHold(
+  tx: Pick<Prisma.TransactionClient, "contentReport" | "professionalProfile">,
+  report: { id: string; targetType: string; targetId: string; requestsHeldUntil: Date | null },
+): Promise<boolean> {
+  if (!report.requestsHeldUntil || report.targetType !== "PROFESSIONAL_PROFILE") return false;
+  const otherHold = await tx.contentReport.findFirst({
+    where: { id: { not: report.id }, targetType: "PROFESSIONAL_PROFILE", targetId: report.targetId, status: "OPEN", requestsHeldUntil: { not: null } },
+    select: { id: true },
+  });
+  if (otherHold) return false;
+  const released = await tx.professionalProfile.updateMany({
+    where: { id: report.targetId, requestsBlockedUntil: report.requestsHeldUntil },
+    data: { requestsBlockedUntil: null },
+  });
+  return released.count > 0;
 }

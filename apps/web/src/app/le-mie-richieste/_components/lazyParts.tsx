@@ -13,6 +13,7 @@ import dynamic from "next/dynamic";
 export const TimelineModal = dynamic(() => import("@/components/TimelineModal").then((m) => m.TimelineModal), { ssr: false });
 export const JobDocumentsModal = dynamic(() => import("@/components/JobDocumentsModal").then((m) => m.JobDocumentsModal), { ssr: false });
 export const ReportIssueModal = dynamic(() => import("@/components/ReportIssueModal").then((m) => m.ReportIssueModal), { ssr: false });
+export const SeriousIncidentModal = dynamic(() => import("@/components/SeriousIncidentModal").then((m) => m.SeriousIncidentModal), { ssr: false });
 export const CancelBookingModal = dynamic(() => import("@/components/CancelBookingModal").then((m) => m.CancelBookingModal), { ssr: false });
 export const PhotoLightbox = dynamic(() => import("@/components/PhotoLightbox").then((m) => m.PhotoLightbox), { ssr: false });
 export const QuoteCompareModal = dynamic(() => import("./QuoteCompareModal").then((m) => m.QuoteCompareModal), { ssr: false });

@@ -1,8 +1,8 @@
 "use client";
 
-import { AddressAutocompleteInput, CancelBookingModal, DeleteRequestModal, JobDocumentsModal, PhoneNumberInput, PhotoLightbox, PhotoPicker, QuoteCompareModal, ReportIssueModal, TimelineModal, VideoTooLongChoice } from "./lazyParts";
+import { AddressAutocompleteInput, CancelBookingModal, DeleteRequestModal, JobDocumentsModal, PhoneNumberInput, PhotoLightbox, PhotoPicker, QuoteCompareModal, ReportIssueModal, SeriousIncidentModal, TimelineModal, VideoTooLongChoice } from "./lazyParts";
 import { HighlightMatch, matchesSearch, useSearchHighlight } from "@/lib/requestSearch";
-import { NO_REQUEST_PHOTOS_NOTE, QUOTE_COMPARE_MIN, comparableQuotes, ilGiorno, isCareCategory, requestPhotosAllowed, requestTimingNote, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate } from "@professionisti/shared";
+import { NO_REQUEST_PHOTOS_NOTE, seriousIncidentReportable, QUOTE_COMPARE_MIN, comparableQuotes, ilGiorno, isCareCategory, requestPhotosAllowed, requestTimingNote, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate } from "@professionisti/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -391,6 +391,7 @@ export function GuidedRequestCard({
   // dell'utente, docs/CHANGELOG.md §329): modale e chat della prenotazione
   // stanno qui, così si aprono anche da una scheda chiusa.
   const [showReportModal, setShowReportModal] = useState(false);
+  const [showSeriousModal, setShowSeriousModal] = useState(false);
   const [showDocuments, setShowDocuments] = useState(false);
   const [showBookingChat, setShowBookingChat] = useState(false);
   // Conferma breve dopo "Copia riepilogo" (nessun toast globale per azioni locali).
@@ -1013,6 +1014,11 @@ export function GuidedRequestCard({
       onPress: () => setShowReportModal(true),
     });
   }
+  // "Segnala un fatto grave" (docs/changelog/2026-12-17-segnala-un-fatto-grave.md): per tutti i mestieri.
+  const seriousIncidentOpen = booking !== null && booking !== undefined && seriousIncidentReportable(booking, new Date());
+  if (seriousIncidentOpen) {
+    menuActions.push({ icon: "shield", text: "Segnala un fatto grave", hint: "Una persona ferita, un furto, violenza o minacce", tone: "danger", onPress: () => setShowSeriousModal(true) });
+  }
   // Cominciato l'appuntamento non si annulla più (§346): per un problema c'è "Segnala un problema".
   if (booking && (booking.status === "PENDING" || booking.status === "CONFIRMED") && new Date(booking.scheduledAt) > wallClockNow()) {
     menuActions.push({ icon: "x", text: "Annulla il lavoro", tone: "danger", onPress: () => setShowCancelModal(true) });
@@ -1096,6 +1102,7 @@ export function GuidedRequestCard({
         rebookHref={rebookHref}
         rebookReminder={{ guidedRequestId: request.id, remindAt: request.myState.rebookRemindAt ?? null, categorySlug: request.categorySlug }}
         careJob={isCareCategory(request.categorySlug)}
+        onSeriousIncident={seriousIncidentOpen ? () => setShowSeriousModal(true) : null}
         unreadCount={combineUnreadCounts(
           bookingUnreadCounts?.get(booking.id),
           threadUnreadCounts?.get(`${request.id}:${booking.professionalProfileId}`),
@@ -1635,6 +1642,16 @@ export function GuidedRequestCard({
             label: `Preventivo per ${formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate).split(" · ")[0]}`,
           }))}
           onClose={() => setShowDocuments(false)}
+        />
+      ) : null}
+      {showSeriousModal && booking ? (
+        <SeriousIncidentModal
+          otherName={booking.businessName}
+          reporter="client"
+          onClose={() => setShowSeriousModal(false)}
+          onSubmit={async (input) => {
+            await apiClient.reportSeriousIncident(token, booking.id, input);
+          }}
         />
       ) : null}
       {showReportModal && booking ? (

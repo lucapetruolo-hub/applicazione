@@ -88,6 +88,7 @@ export function BookingSection({
   rebookHref,
   rebookReminder,
   careJob = false,
+  onSeriousIncident = null,
 }: {
   booking: ClientBooking;
   token: string;
@@ -103,6 +104,8 @@ export function BookingSection({
   rebookReminder?: { guidedRequestId: string; remindAt: string | null; categorySlug: string };
   /** Babysitter o Dogsitter: niente "Mostra le foto del lavoro nel profilo", il profilo non le mostra (docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md). */
   careJob?: boolean;
+  /** "Segnala un fatto grave": in vista nella scheda per Babysitter e Dogsitter, per gli altri nel menu. */
+  onSeriousIncident?: (() => void) | null;
 }) {
   const [showClientCompleteModal, setShowClientCompleteModal] = useState(false);
   // Da "Le mie recensioni" si arriva con ?recensione=<id>: la finestra si apre
@@ -765,6 +768,16 @@ export function BookingSection({
             ) : null}
           </XStack>
         </YStack>
+      ) : null}
+
+      {/* Babysitter e Dogsitter: "Segnala un fatto grave" in vista, gli altri lo trovano nel menu
+          (docs/changelog/2026-12-17-segnala-un-fatto-grave.md). */}
+      {careJob && onSeriousIncident ? (
+        <XStack gap="2" flexWrap="wrap">
+          <CardButton flex="xs:1" onPress={onSeriousIncident}>
+            Segnala un fatto grave
+          </CardButton>
+        </XStack>
       ) : null}
 
       {/* Chi deve fare ancora cosa (collaudo A-17): prima restava "Accettata" senza spiegazione. */}

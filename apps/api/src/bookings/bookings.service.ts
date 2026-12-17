@@ -44,6 +44,13 @@ import {
   jobEndOn,
   formatAppointmentTime,
   PROFESSIONAL_JOB_PROBLEM_REPORT_PREFIX,
+  SERIOUS_INCIDENT_REPORT_DAYS,
+  SERIOUS_INCIDENT_REPORT_PREFIX,
+  SERIOUS_INCIDENT_REVIEW_HOURS,
+  seriousIncidentHoldUntil,
+  seriousIncidentLabel,
+  seriousIncidentReportable,
+  type ReportSeriousIncidentInput,
   type ReportProfessionalJobProblemInput,
   notificationJobLabel,
   CLIENT_ACCOUNT_CLOSED_NOTE,
@@ -2251,6 +2258,84 @@ export class BookingsService implements OnModuleInit {
     });
     this.notificationsService.emailAdminsNewReport({ targetType: "GUIDED_REQUEST", reason });
     return created;
+  }
+
+  /**
+   * "Segnala un fatto grave" (proposta 6, docs/changelog/2026-12-17-segnala-un-fatto-grave.md):
+   * dal cliente o dal professionista di un lavoro fissato, al più tardi 30 giorni dopo.
+   * Va nelle segnalazioni del nostro team come quelle già esistenti (profilo se segnala il
+   * cliente, richiesta se segnala il professionista), con avviso urgente agli admin. Se
+   * segnala il cliente le richieste nuove del professionista si fermano fino alla decisione
+   * (al massimo `SERIOUS_INCIDENT_HOLD_DAYS`) e lui lo sa subito per email. Niente
+   * messaggio in chat: chi è segnalato per un fatto grave non deve leggerlo lì.
+   */
+  async reportSeriousIncident(userId: string, bookingId: string, input: ReportSeriousIncidentInput) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: {
+        status: true,
+        clientId: true,
+        scheduledAt: true,
+        professionalProfileId: true,
+        professionalProfile: { select: { userId: true, requestsBlockedUntil: true } },
+        quote: { select: { guidedRequestId: true } },
+      },
+    });
+    const byClient = booking?.clientId === userId;
+    const byProfessional = booking?.professionalProfile.userId === userId;
+    if (!booking || (!byClient && !byProfessional)) {
+      throw new ForbiddenException("Questo lavoro non è tuo.");
+    }
+    const now = new Date();
+    if (!seriousIncidentReportable(booking, now)) {
+      throw new BadRequestException(
+        booking.status === "PENDING" || booking.scheduledAt > now
+          ? "Puoi segnalare un fatto grave da quando il lavoro comincia."
+          : `Si segnala entro ${SERIOUS_INCIDENT_REPORT_DAYS} giorni dal lavoro. Per un fatto più vecchio scrivici dalla pagina Contatti.`,
+      );
+    }
+    const targetType = byClient ? "PROFESSIONAL_PROFILE" : "GUIDED_REQUEST";
+    const targetId = byClient ? booking.professionalProfileId : booking.quote?.guidedRequestId;
+    if (!targetId) {
+      throw new BadRequestException("Puoi segnalare un fatto grave solo su un lavoro nato da una richiesta.");
+    }
+    const kindLabel = seriousIncidentLabel(input.kind);
+    const jobDay = formatAppointmentDate(booking.scheduledAt, { day: "numeric", month: "long" });
+    const duplicate = await this.prisma.contentReport.findFirst({
+      where: { reporterId: userId, targetType, targetId, status: "OPEN", reason: { startsWith: SERIOUS_INCIDENT_REPORT_PREFIX } },
+      select: { id: true },
+    });
+    if (duplicate) {
+      throw new ConflictException("Hai già segnalato un fatto grave su questo lavoro: lo stiamo esaminando.");
+    }
+    // Ferma le richieste solo se la fine nuova è più lontana di quella già in corso.
+    const holdUntil = byClient ? seriousIncidentHoldUntil(now) : null;
+    const extendsHold = holdUntil !== null && (booking.professionalProfile.requestsBlockedUntil?.getTime() ?? 0) < holdUntil.getTime();
+    const created = await this.prisma.$transaction(async (tx) => {
+      const report = await tx.contentReport.create({
+        data: {
+          reporterId: userId,
+          targetType,
+          targetId,
+          reason: `${SERIOUS_INCIDENT_REPORT_PREFIX}${kindLabel}`,
+          details: `${input.description.trim()}\n\nLavoro del ${jobDay} (prenotazione ${bookingId}).`,
+          claimsIllegal: true,
+          goodFaithAt: now,
+          requestsHeldUntil: extendsHold ? holdUntil : null,
+        },
+        select: { id: true },
+      });
+      if (extendsHold) {
+        await tx.professionalProfile.update({ where: { id: booking.professionalProfileId }, data: { requestsBlockedUntil: holdUntil } });
+      }
+      return report;
+    });
+    await this.notificationsService.notify(userId, "CONTENT_REPORT_RECEIVED", { contentReportId: created.id, targetType });
+    this.notificationsService.emailAdminsNewReport({ targetType, reason: `${SERIOUS_INCIDENT_REPORT_PREFIX}${kindLabel} (da esaminare entro ${SERIOUS_INCIDENT_REVIEW_HOURS} ore)` });
+    if (byClient) {
+      await this.notificationsService.emailSeriousIncidentHold(booking.professionalProfile.userId, { kindLabel, jobDay });
+    }
+    return { id: created.id, requestsHeld: byClient };
   }
 
   async reportIssue(clientId: string, bookingId: string, input: ReportJobIssueInput) {
