@@ -93,3 +93,12 @@ test("banco delle parole dei professionisti: giusto tra i primi due in almeno 9 
   assert.ok(right / rows.length >= 0.9, `giusti ${right} su ${rows.length}`);
   assert.ok(empty / rows.length < 0.05, `senza risultati ${empty} su ${rows.length}`);
 });
+
+test("Traslochi e sgomberi, Dogsitter e petsitter: nomi nuovi e altri nomi", () => {
+  // docs/changelog/2026-12-17-traslochi-sgomberi-petsitter.md
+  assert.equal(slugs("svuotacantine")[0], "traslochi");
+  assert.equal(slugs("educatore cinofilo")[0], "dogsitter");
+  assert.equal(slugs("petsitter")[0], "dogsitter");
+  assert.equal(slugs("sgomberi")[0], "traslochi");
+});
+

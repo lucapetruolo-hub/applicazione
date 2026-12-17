@@ -290,6 +290,49 @@ test("falegname e parquet; camini e stufe a Climatizzazione; tapparella elettric
   assert.equal(matchProblem("la tapparella manuale è bloccata").categories[0]?.slug, "tuttofare");
 });
 
+test("rinomine e prestazioni nuove: le sei correzioni dello studio dei mestieri", () => {
+  // docs/changelog/2026-12-17-traslochi-sgomberi-petsitter.md
+  // 1. Divano da rifoderare: nessun mestiere sicuro, decide l'IA (Tappezziere).
+  assert.equal(matchProblem("rifoderare il divano").confident, false);
+  // 2. Smartphone: non è dell'elettricista.
+  assert.deepEqual(matchProblem("riparazione smartphone").categories, []);
+  assert.equal(matchProblem("prese smart in casa").categories[0]?.slug, "elettricista");
+  // 3-4. Stufe e laminato: docs/changelog/2026-12-16-falegname-e-parquet.md.
+  // 5. Grondaie intasate: muratore.
+  const gutter = matchProblem("le grondaie sono intasate");
+  assert.equal(gutter.categories[0]?.slug, "muratore");
+  assert.equal(gutter.service, "Pulizia e riparazione grondaie");
+  // 6. Blatte: solo "fuori servizio", nessun mestiere preso dalla cucina.
+  const roaches = matchProblem("ho le blatte in cucina");
+  assert.equal(roaches.outOfService, "disinfestazione");
+  assert.deepEqual(roaches.categories, []);
+  // Il televisore guasto va a Elettrodomestici; il segnale resta all'antennista.
+  for (const text of ["La televisione non si accende più", "il televisore si spegne da solo"]) {
+    const match = matchProblem(text);
+    assert.equal(match.categories[0]?.slug, "elettrodomestici", text);
+    assert.equal(match.service, "Riparazione TV", text);
+  }
+  assert.equal(matchProblem("la tv non prende i canali").categories[0]?.slug, "antennista");
+  assert.equal(matchProblem("fissare la tv a muro").categories.some((c) => c.slug === "elettrodomestici"), false);
+  // Prestazioni nuove.
+  const cases: [string, string, string][] = [
+    ["smaltimento ingombranti", "traslochi", "Smaltimento ingombranti"],
+    ["pulizia del divano", "pulizie", "Pulizia divani, tappeti e materassi"],
+    ["manutenzione piscina", "giardiniere", "Manutenzione piscine"],
+    ["potare gli ulivi", "giardiniere", "Potatura alberi"],
+    ["rifare il tetto", "muratore", "Rifacimento tetto"],
+    ["cappotto termico", "muratore", "Cappotto termico"],
+    ["montaggio cucina ikea", "tuttofare", "Montaggio cucine"],
+    ["cat sitter per il mio gatto", "dogsitter", "Visita ai gatti"],
+    ["educatore cinofilo per il mio cane", "dogsitter", "Educazione del cane"],
+  ];
+  for (const [text, slug, service] of cases) {
+    const match = matchProblem(text);
+    assert.equal(match.categories[0]?.slug, slug, text);
+    assert.equal(match.service, service, text);
+  }
+});
+
 test("lavoro cercato tanto ma offerto da pochi", () => {
   assert.equal(fewProfessionalsForSearches(40, 2), true);
   assert.equal(fewProfessionalsForSearches(4, 0), false);

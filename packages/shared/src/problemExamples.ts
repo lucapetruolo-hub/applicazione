@@ -50,6 +50,8 @@ export const GOOGLE_VOLUME_ORDER: readonly ProfessionalCategorySlug[] = [
 const TRADE_SHORT: Partial<Record<ProfessionalCategorySlug, string>> = {
   climatizzazione: "Climatizzazione",
   falegname: "Falegname",
+  traslochi: "Traslochi",
+  dogsitter: "Dogsitter",
   muratore: "Muratore",
 };
 
@@ -87,7 +89,7 @@ export const DEFAULT_PROBLEM_EXAMPLES_RESPONSE: ProblemExamplesResponse = {
     { text: "Caldaia in blocco", categorySlug: "climatizzazione", categoryLabel: "Climatizzazione e caldaie" },
     { text: "Serratura bloccata", categorySlug: "fabbro", categoryLabel: "Fabbro" },
     { text: "Imbiancare una stanza", categorySlug: "imbianchino", categoryLabel: "Imbianchino" },
-    { text: "Trasloco di un bilocale", categorySlug: "traslochi", categoryLabel: "Traslochi" },
+    { text: "Trasloco di un bilocale", categorySlug: "traslochi", categoryLabel: "Traslochi e sgomberi" },
     { text: "Prato da tagliare", categorySlug: "giardiniere", categoryLabel: "Giardiniere" },
     { text: "Crepe nel muro", categorySlug: "muratore", categoryLabel: "Muratore e ristrutturazioni" },
     { text: "Il rubinetto perde", categorySlug: "idraulico", categoryLabel: "Idraulico" },
