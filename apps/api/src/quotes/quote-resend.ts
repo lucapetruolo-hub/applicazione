@@ -1,3 +1,5 @@
+import { requestOpenUntil } from "@professionisti/shared";
+
 /**
  * Nuovo preventivo dopo un rifiuto del cliente (docs/CHANGELOG.md §188,
  * richiesta esplicita dell'utente). Il tempo a disposizione si conta sempre
@@ -10,18 +12,20 @@
 export type QuoteResendInput = {
   quoteStatus: string;
   hasBooking: boolean;
-  request: { status: string; expiresAt: Date | null; hiddenAt: Date | null };
+  request: { status: string; expiresAt: Date | null; hiddenAt: Date | null; preferredDate?: Date | null; isUrgent?: boolean; createdAt?: Date | null };
   clientDeleted: boolean;
 };
 
 export function quoteResendWindow(input: QuoteResendInput, now: Date = new Date()): { canResend: boolean; resendUntil: Date | null } {
   const { request } = input;
+  // Stessa scadenza mostrata al professionista (docs/changelog/2026-12-17-scadenze-richieste.md).
+  const until = requestOpenUntil(request);
   const canResend =
     input.quoteStatus === "REJECTED" &&
     !input.hasBooking &&
     !input.clientDeleted &&
     request.status !== "CLOSED" &&
     request.hiddenAt === null &&
-    (request.expiresAt === null || request.expiresAt.getTime() > now.getTime());
-  return { canResend, resendUntil: canResend ? request.expiresAt : null };
+    (until === null || until.getTime() > now.getTime());
+  return { canResend, resendUntil: canResend ? until : null };
 }

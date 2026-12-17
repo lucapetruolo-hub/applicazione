@@ -2247,8 +2247,8 @@ export class ProfessionalsService {
       // l'ordinamento richiesto dall'utente deve riflettere qualunque delle
       // due cose sia successa più di recente.
       const updatedAt = quote && quote.updatedAt > lead.updatedAt ? quote.updatedAt : lead.updatedAt;
-      // Al più 7 giorni dopo il giorno scelto (docs/changelog/2026-12-17-tuoi-mestieri-e-date-passate.md).
-      const respondUntil = requestOpenUntil(lead.guidedRequest.expiresAt, lead.guidedRequest.preferredDate ?? null);
+      // Scadenze del 17/12 (docs/changelog/2026-12-17-scadenze-richieste.md).
+      const respondUntil = requestOpenUntil(lead.guidedRequest);
       return {
         id: lead.id,
         status: lead.status,
@@ -2276,10 +2276,12 @@ export class ProfessionalsService {
         // docs/CHANGELOG.md §221): la scadenza della richiesta, finché non
         // hai ancora inviato un preventivo e la richiesta è aperta. Non per
         // le urgenti: lì resta la dicitura di prima (decisione dell'utente).
+        otherProfessionalChosen: !quote && takenByOthers.has(lead.guidedRequest.id),
         respondUntil:
           lead.status === "PENDING" &&
           !lead.guidedRequest.isUrgent &&
           !quote &&
+          !takenByOthers.has(lead.guidedRequest.id) &&
           lead.guidedRequest.status !== "CLOSED" &&
           respondUntil &&
           respondUntil.getTime() > Date.now()

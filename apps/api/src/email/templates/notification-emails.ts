@@ -545,6 +545,20 @@ const BUILDERS: Record<string, Builder> = {
     cta: clientRequests(),
   }),
 
+  // "Hai trovato qualcuno?" a metà del tempo della richiesta, se il cliente ha
+  // preventivi ma non ne ha accettato nessuno (docs/changelog/2026-12-17-scadenze-richieste.md).
+  REQUEST_CHOICE_REMINDER: (_payload, ctx) => ({
+    kind: "notification",
+    subject: "Hai trovato qualcuno? Hai dei preventivi da guardare",
+    greeting: ctx.name,
+    title: "Hai trovato qualcuno?",
+    paragraphs: [
+      `Per la tua richiesta per **${job(ctx)}** hai ricevuto dei preventivi, ma non ne hai ancora scelto uno.`,
+      "Se ti serve ancora, guardali e scegli quello che preferisci. Se hai già trovato qualcuno, apri Le mie richieste e usa “Elimina richiesta”: così i professionisti sanno che non serve più.",
+    ],
+    cta: clientRequests(),
+  }),
+
   // Richiesta inviata quando in zona non c'era nessuno: si è iscritto un
   // professionista compatibile e l'ha ricevuta (docs/CHANGELOG.md §271).
   REQUEST_MATCHED_LATER: (_payload, ctx) => ({

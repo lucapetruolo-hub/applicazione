@@ -151,6 +151,13 @@ export type ProfessionalLead = {
    */
   respondUntil: string | null;
   /**
+   * Il cliente ha già accettato il preventivo di un altro professionista e tu
+   * non avevi ancora risposto: la richiesta è chiusa per te, niente invio
+   * (scelta di Luca del 17/12, docs/changelog/2026-12-17-scadenze-richieste.md).
+   * Con un tuo preventivo già inviato vale `quote.otherProfessionalChosen`.
+   */
+  otherProfessionalChosen?: boolean;
+  /**
    * Quanti altri professionisti hanno ricevuto la stessa richiesta e quanti
    * hanno già inviato un preventivo (docs/CHANGELOG.md §147): solo numeri,
    * mai chi sono né cosa hanno offerto.

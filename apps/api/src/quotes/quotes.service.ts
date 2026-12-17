@@ -191,6 +191,13 @@ export class QuotesService {
       throw new ForbiddenException("Questo preventivo non è più modificabile da qui.");
     }
 
+    // Il cliente ha già accettato il preventivo di un altro professionista:
+    // la richiesta è chiusa per tutti gli altri, niente invii nuovi
+    // (decisione di Luca del 17/12/2026, docs/changelog/2026-12-17-scadenze-richieste.md).
+    if ((!existingQuote || isResend) && (await hasOtherJob(this.prisma, input.requestId))) {
+      throw new ConflictException(OTHER_PROFESSIONAL_CHOSEN);
+    }
+
     // Documento e selfie prima del primo preventivo (decisione dell'utente,
     // docs/CHANGELOG.md §253): così il cliente non riceve mai un preventivo
     // da chi non ha verificato l'identità. Un preventivo già inviato resta
