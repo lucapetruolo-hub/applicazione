@@ -67,6 +67,15 @@ describe("clientToDos", () => {
     assert.equal(text({ issueRefundDeadline: null }), "Com'è andata? Se è tutto a posto conferma che il lavoro è terminato.");
   });
 
+  // Giro delle novità del 17/12/2026: un lavoro interrotto non è "terminato".
+  it("lavoro interrotto: Tocca a te dice che l'ha interrotto, mai terminato", () => {
+    const past = { scheduledAt: "2026-11-30T09:00:00.000Z", scheduledEndAt: "2026-11-30T10:00:00.000Z", issueRefundDeadline: null };
+    const todo = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { ...past, status: "COMPLETED", interruptedAt: "2026-11-30T09:30:00.000Z" })]]), now: NOW })[0]!;
+    assert.equal(todo.text, "Ha interrotto il lavoro prima della fine. Com'è andata?");
+    assert.equal(todo.tag, "Lavoro interrotto");
+    assert.doesNotMatch(todo.text, /terminato/);
+  });
+
   it("Com'è andata?: Tutto bene, e C'è stato un problema solo se si può ancora segnalare", () => {
     const past = { scheduledAt: "2026-11-30T09:00:00.000Z", scheduledEndAt: "2026-11-30T10:00:00.000Z" };
     const [withIssue] = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { ...past, issueTypesAllowed: ["NOT_DONE_WELL"] })]]), now: NOW });

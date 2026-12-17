@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ClientBooking } from "@professionisti/api-client";
-import { bookingCancellationMoney, jobDayCount, quotePriceTotals, rescheduleCancellationLine, type BookingDateChange } from "@professionisti/shared";
+import { bookingCancellationMoney, jobDayCount, quotePriceTotals, rescheduleCancellationLine, rescheduleFreeCancelText, type BookingDateChange } from "@professionisti/shared";
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -95,7 +95,7 @@ export function BookedDateChangeAnswer({
       {dateChange.clientCancelsFree ? (
         // Lo spostamento l'ha chiesto il professionista (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
         <Text fontSize={13} color={brand.grafite70} data-testid="reschedule-free-cancel">
-          Se nessuna data ti va bene, finché non rispondi puoi annullare il lavoro senza perdere l&apos;acconto.
+          {rescheduleFreeCancelText("client", booking.payment?.method === "ONLINE")}
         </Text>
       ) : null}
       {cancelLine && !dateChange.extraDay ? (

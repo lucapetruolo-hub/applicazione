@@ -45,6 +45,8 @@ export type ClientToDoBooking = {
   reviewCorrectionRequested?: boolean;
   clientConfirmedCompletedAt: string | null;
   earlyCompletionAskedAt?: string | null;
+  /** Chiuso con "Interrompi il lavoro": "Ha interrotto il lavoro", non "terminato". */
+  interruptedAt?: string | null;
   reopenRequestedBy: "CLIENT" | "PROFESSIONAL" | null;
   issue: (Pick<JobIssueSummary, "status" | "refundOfferEurCents" | "proRepliedInChat"> & Partial<Pick<JobIssueSummary, "clientInfoDueAt">>) | null;
   payment: Pick<JobPaymentSummary, "method" | "stage" | "balanceDueEurCents" | "balanceAutoChargeAt" | "balanceDirect" | "depositEurCents"> | null;
@@ -342,16 +344,18 @@ export function clientBookingToDos(request: ClientToDoRequest, booking: ClientTo
     // "Com'è andata?" con due risposte: la segnalazione si trova proprio quando serve.
     // Con la data vera e la conseguenza, come Vinted e Amazon (scelta di Luca del 2/12/2026).
     const day = refundDeadlineDay(booking.issueRefundDeadline, now);
+    // Interrotto prima della fine (giro delle novità del 17/12/2026): mai "terminato".
+    const doneBy = booking.interruptedAt ? "Ha interrotto il lavoro prima della fine." : "Ha segnato il lavoro come terminato.";
     const text =
       booking.status === "COMPLETED"
         ? day
-          ? `Ha segnato il lavoro come terminato. ${CLIENT_TO_DO_WORDS.question} Se non rispondi entro ${day} il lavoro si considera confermato e non potrai più chiedere un rimborso.`
-          : `Ha segnato il lavoro come terminato. ${CLIENT_TO_DO_WORDS.question}`
+          ? `${doneBy} ${CLIENT_TO_DO_WORDS.question} Se non rispondi entro ${day} il lavoro si considera confermato e non potrai più chiedere un rimborso.`
+          : `${doneBy} ${CLIENT_TO_DO_WORDS.question}`
         : day
           ? `${CLIENT_TO_DO_WORDS.question} Se è tutto a posto conferma che il lavoro è terminato; per un problema puoi chiedere un rimborso fino a ${day}.`
           : `${CLIENT_TO_DO_WORDS.question} Se è tutto a posto conferma che il lavoro è terminato.`;
     const problemLabel = (booking.issueTypesAllowed?.length ?? 0) > 0 ? CLIENT_TO_DO_WORDS.problem : undefined;
-    list.push({ ...base, kind: "CONFIRM_DONE", tag: "Lavoro da confermare", tone: "plain", text, action: "complete", actionLabel: CLIENT_TO_DO_WORDS.allGood, problemLabel });
+    list.push({ ...base, kind: "CONFIRM_DONE", tag: booking.interruptedAt ? "Lavoro interrotto" : "Lavoro da confermare", tone: "plain", text, action: "complete", actionLabel: CLIENT_TO_DO_WORDS.allGood, problemLabel });
   }
   if (live && booking.canReview && !booking.hasReview) {
     list.push({ ...base, kind: "REVIEW", tag: "Recensione", tone: "plain", text: `${CLIENT_TO_DO_WORDS.question} La tua recensione aiuta gli altri a scegliere.`, action: "review", actionLabel: CLIENT_TO_DO_WORDS.review });

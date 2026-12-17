@@ -1212,6 +1212,9 @@ export class QuotesService {
         data: { bookingId: booking.id, professionalProfileId, proposedBy: "PROFESSIONAL", late: isLateCancellation(booking.scheduledAt, booking.cancellationNoticeHours, now) },
       }),
     ]);
+    // L'acconto si nomina nell'email solo se c'è un acconto online (giro delle novità del 17/12/2026).
+    const payment = await this.prisma.booking.findUnique({ where: { id: booking.id }, select: { jobPayment: { select: { paymentMethod: true } } } });
+    const onlineDeposit = payment?.jobPayment?.paymentMethod === "MANOVIA";
     await this.notificationsService.notify(quote.guidedRequest.clientId, "QUOTE_DATE_CHANGED", {
       guidedRequestId: quote.guidedRequestId,
       quoteId: quote.id,
@@ -1219,6 +1222,7 @@ export class QuotesService {
       booked: true,
       change,
       ...(quote.clientProposedDate ? {} : { fromProfessional: true }),
+      ...(onlineDeposit ? { onlineDeposit: true } : {}),
       ...(note ? { note } : {}),
       from: slotPayload(booking.scheduledAt, booking.scheduledEndAt),
       to: slotPayload(start, end),

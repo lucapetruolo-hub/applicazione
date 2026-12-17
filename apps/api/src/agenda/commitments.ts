@@ -146,6 +146,24 @@ export async function loadCommitments(db: Db, professionalProfileIds: string[], 
 }
 
 /**
+ * Quanti impegni occupano già una fascia dell'agenda in una data: la stessa
+ * regola dell'agenda mostrata al cliente (`countBookingsInSlot` su
+ * `loadCommitments`). Una richiesta di preventivo non occupa la fascia, solo
+ * un lavoro fissato o un lavoro esterno: prima l'invio contava anche le
+ * richieste, perfino chiuse o annullate, e rifiutava all'ultimo passo una
+ * fascia che l'agenda mostrava libera (giro delle novità del 17/12/2026,
+ * docs/changelog/2026-12-17-errori-giro-novita.md).
+ */
+export async function takenInSlot(db: Db, professionalProfileId: string, date: Date, timeSlot: string, mode: "HOME" | "ONLINE"): Promise<number> {
+  const [startTime = "", endTime = ""] = timeSlot.split("-");
+  const dateStr = date.toISOString().slice(0, 10);
+  const from = new Date(`${dateStr}T00:00:00.000Z`);
+  const to = new Date(from.getTime() + 24 * 60 * 60 * 1000);
+  const commitments = (await loadCommitments(db, [professionalProfileId], from, to)).get(professionalProfileId) ?? [];
+  return countBookingsInSlot(commitments, dateStr, startTime, endTime, mode);
+}
+
+/**
  * Blocca l'agenda del professionista fino alla fine della transazione: due
  * accettazioni nello stesso istante passano una alla volta, e la seconda
  * vede il lavoro creato dalla prima (D1 e D4 della verifica, §309).

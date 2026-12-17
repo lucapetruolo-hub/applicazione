@@ -73,6 +73,7 @@ import {
   type QuickQuoteService,
   type SimilarQuote,
   seriousIncidentReportable,
+  rescheduleFreeCancelText,
 } from "@professionisti/shared";
 import { Avatar, Badge, Chip, Icon, Surface, Text, XStack, YStack, brand, radiusDoc, type IconName } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -2687,7 +2688,7 @@ export function RequestCard({
               <BusyTimeNotice bookings={counterBusy.bookings} roomLeft={counterBusy.roomLeft} />
               {canProposeBookedDate || movingVisit ? (
                 <Text fontSize={13} color={brand.grafite70}>
-                  Il cliente accetta o rifiuta: fino ad allora resta l&apos;appuntamento di adesso. Se nessuna data gli va bene, può annullare senza perdere l&apos;acconto.
+                  Il cliente accetta o rifiuta: fino ad allora resta l&apos;appuntamento di adesso. {rescheduleFreeCancelText("professional", booking?.payment?.method === "ONLINE")}
                 </Text>
               ) : null}
               <textarea aria-label="Nota per il cliente" value={counterNote} onChange={(e) => setCounterNote(e.target.value)} placeholder="Nota per il cliente (facoltativa)" rows={2} style={{ ...smallInputStyle, resize: "vertical" }} />

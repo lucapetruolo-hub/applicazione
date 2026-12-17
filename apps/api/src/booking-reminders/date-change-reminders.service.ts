@@ -86,6 +86,7 @@ export class DateChangeRemindersService {
         rescheduleProposedBy: true,
         rescheduleRequestedAt: true,
         clientCantComeAt: true,
+        jobPayment: { select: { paymentMethod: true } },
         professionalProfile: { select: { userId: true } },
         quote: { select: PROPOSAL_FIELDS },
         recurringJob: { select: { quote: { select: PROPOSAL_FIELDS } } },
@@ -114,6 +115,7 @@ export class DateChangeRemindersService {
         ...base,
         audience: "client",
         ...(proposedByProfessionalFirst(booking) ? { clientCancelsFree: true } : {}),
+        ...(booking.jobPayment?.paymentMethod === "MANOVIA" ? { onlineDeposit: true } : {}),
       });
       await this.notificationsService.notify(booking.professionalProfile.userId, "BOOKING_DATE_CHANGE_UNANSWERED", { ...base, audience: "professional" });
       warned++;
@@ -192,6 +194,7 @@ export class DateChangeRemindersService {
         scheduledEndAt: true,
         rescheduleProposedBy: true,
         professionalProfileId: true,
+        jobPayment: { select: { paymentMethod: true } },
         professionalProfile: { select: { userId: true } },
         quote: { select: PROPOSAL_FIELDS },
         recurringJob: { select: { quote: { select: PROPOSAL_FIELDS } } },
@@ -221,6 +224,7 @@ export class DateChangeRemindersService {
           bookingId: booking.id,
           booked: true,
           reminder: true,
+          ...(booking.jobPayment?.paymentMethod === "MANOVIA" ? { onlineDeposit: true } : {}),
           from: {
             start: booking.scheduledAt.toISOString(),
             end: booking.scheduledEndAt?.toISOString() ?? null,

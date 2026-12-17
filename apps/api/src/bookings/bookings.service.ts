@@ -186,17 +186,36 @@ export const EARLY_COMPLETION_NEEDS_CLIENT =
   "Il lavoro è fissato per un altro giorno: prima chiedi al cliente di confermare che è finito, poi lo chiudi con l'importo.";
 
 /**
- * Date di un lavoro chiuso prima del giorno fissato: finisce adesso e dura
- * quanto prima, in orario "di parete" italiano come scheduledAt
- * (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
+ * Date di un lavoro chiuso prima del giorno fissato
+ * (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md), in orario
+ * "di parete" italiano come scheduledAt. `doneAt` è quando il professionista
+ * ha detto che era finito (earlyCompletionAskedAt), non quando lo chiude.
+ *
+ * Il lavoro resta nelle sue ore di sempre, nel giorno in cui è stato fatto:
+ * - già finito a quell'ora: stesse ore di quel giorno (07:30–16:30);
+ * - cominciato all'ora solita e finito prima: dall'ora solita a `doneAt`;
+ * - detto prima dell'ora solita (per esempio alle 6): fatto il giorno prima,
+ *   nelle ore solite.
+ * Prima finiva a `doneAt` e durava quanto prima: un lavoro di 9 ore chiuso
+ * alle 10:13 diventava "01:13–10:13", di notte, sovrapposto agli altri lavori
+ * del giorno in Agenda e nel Giro (giro delle novità del 17/12/2026).
  */
-export function earlyCompletionDates(scheduledAt: Date, scheduledEndAt: Date | null, now: Date = new Date()): { scheduledAt: Date; scheduledEndAt: Date | null } {
-  const end = new Date(Math.floor(wallClockNow(now).getTime() / 60_000) * 60_000);
-  const lengthMs = scheduledEndAt ? Math.max(0, Math.min(scheduledEndAt.getTime() - scheduledAt.getTime(), 12 * 60 * 60_000)) : 0;
-  const start = new Date(end.getTime() - lengthMs);
-  // Mai a cavallo di due giorni: l'inizio resta nel giorno di oggi.
-  const dayStart = new Date(`${end.toISOString().slice(0, 10)}T00:00:00.000Z`);
-  return { scheduledAt: start < dayStart ? dayStart : start, scheduledEndAt: scheduledEndAt ? end : null };
+export function earlyCompletionDates(scheduledAt: Date, scheduledEndAt: Date | null, doneAt: Date = new Date()): { scheduledAt: Date; scheduledEndAt: Date | null } {
+  const MINUTE = 60_000;
+  const DAY = 24 * 60 * MINUTE;
+  const end = new Date(Math.floor(wallClockNow(doneAt).getTime() / MINUTE) * MINUTE);
+  // Ore di un giorno di lavoro: per un lavoro su più giorni quelle di ogni giorno.
+  const total = scheduledEndAt ? Math.max(0, scheduledEndAt.getTime() - scheduledAt.getTime()) : 0;
+  const daily = total > DAY ? total % DAY : total;
+  const lengthMs = Math.min(daily, 12 * 60 * MINUTE);
+  const startTime = scheduledAt.toISOString().slice(11, 16);
+  const startOn = (day: Date) => new Date(`${day.toISOString().slice(0, 10)}T${startTime}:00.000Z`);
+  const withEnd = (start: Date, finish: Date) => ({ scheduledAt: start, scheduledEndAt: scheduledEndAt ? finish : null });
+  const today = startOn(end);
+  if (today.getTime() + lengthMs <= end.getTime()) return withEnd(today, new Date(today.getTime() + lengthMs));
+  if (today.getTime() <= end.getTime()) return withEnd(today, end);
+  const yesterday = new Date(today.getTime() - DAY);
+  return withEnd(yesterday, new Date(yesterday.getTime() + lengthMs));
 }
 
 @Injectable()
@@ -1579,7 +1598,7 @@ export class BookingsService implements OnModuleInit {
           completionDeclarationAcceptedAt: new Date(),
           completionDeclarationVersion: declaration.version,
           // Fatto prima del giorno fissato: in agenda, fatture e conteggi vale oggi.
-          ...(early ? earlyCompletionDates(booking.scheduledAt, booking.scheduledEndAt) : {}),
+          ...(early ? earlyCompletionDates(booking.scheduledAt, booking.scheduledEndAt, booking.earlyCompletionAskedAt ?? new Date()) : {}),
           ...(later && booking.scheduledEndAt ? { scheduledEndAt: jobEndOn(booking.scheduledEndAt, later.today) } : {}),
           // Un'altra data ancora in sospeso (anche "Serve un giorno in più") non serve più.
           ...(booking.rescheduleRequestedAt ? { rescheduleRequestedAt: null, rescheduleProposedBy: null, rescheduleReminderAt: null, rescheduleLastCallAt: null, rescheduleRounds: 0 } : {}),

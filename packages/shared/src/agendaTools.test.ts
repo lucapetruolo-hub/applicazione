@@ -2,6 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   addWorkDays,
+  isItalianHoliday,
+  skippedDaysPhrase,
   jobDayIntervals,
   cleanSkippedDays,
   jobDayOf,
@@ -49,8 +51,24 @@ describe("giorni saltati nei lavori di più giorni", () => {
   it("servono altri giorni: saltano sabato e domenica se finora non si è lavorato nel fine settimana", () => {
     // Da lunedì 7 a giovedì 10, +2 giorni: venerdì 11 e lunedì 14.
     assert.deepEqual(addWorkDays("2026-12-07T08:00:00.000Z", "2026-12-10T17:00:00.000Z", [], 2), { lastDate: "2026-12-14", skipped: ["2026-12-12", "2026-12-13"], workDays: 6 });
-    // Si lavorava anche di sabato: niente salti.
-    assert.equal(addWorkDays("2026-12-04T08:00:00.000Z", "2026-12-05T17:00:00.000Z", [], 2).lastDate, "2026-12-07");
+    // Si lavorava di sabato ma non di domenica: si salta la domenica (e
+    // martedì 8, l'Immacolata) (giro delle novità del 17/12/2026: prima "finirebbe domenica 20").
+    assert.deepEqual(addWorkDays("2026-12-04T08:00:00.000Z", "2026-12-05T17:00:00.000Z", [], 2), { lastDate: "2026-12-09", skipped: ["2026-12-06", "2026-12-08"], workDays: 4 });
+    // Si lavorava anche di domenica: niente salti.
+    assert.equal(addWorkDays("2026-12-05T08:00:00.000Z", "2026-12-06T17:00:00.000Z", [], 1).lastDate, "2026-12-07");
+  });
+  it("servono altri giorni: le feste nazionali si saltano, se finora non si è lavorato in una festa", () => {
+    // Da lunedì 21 a giovedì 24 dicembre, +2: Natale e Santo Stefano (sabato) saltati, poi domenica saltata.
+    const longer = addWorkDays("2026-12-21T08:00:00.000Z", "2026-12-24T17:00:00.000Z", [], 2);
+    assert.deepEqual(longer, { lastDate: "2026-12-29", skipped: ["2026-12-25", "2026-12-26", "2026-12-27"], workDays: 6 });
+    assert.equal(isItalianHoliday("2027-03-29"), true); // Pasquetta 2027
+    assert.equal(isItalianHoliday("2027-03-30"), false);
+  });
+  it("giorni saltati detti a parole", () => {
+    assert.equal(skippedDaysPhrase([]), "");
+    assert.equal(skippedDaysPhrase(["2026-12-12", "2026-12-13"]), "saltando sabato e domenica");
+    assert.equal(skippedDaysPhrase(["2026-12-20"]), "saltando domenica 20");
+    assert.equal(skippedDaysPhrase(["2026-12-25", "2026-12-26", "2026-12-27"]), "saltando venerdì 25 dicembre (festa), sabato 26 dicembre (festa) e domenica 27");
   });
 });
 

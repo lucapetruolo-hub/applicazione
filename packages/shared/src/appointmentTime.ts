@@ -156,3 +156,19 @@ export function appointmentMoment(start: DateLike, end: DateLike | null | undefi
   if (days === 1) return { kind: "tomorrow" };
   return { kind: "days", days };
 }
+
+/**
+ * Momento di un lavoro visto dal cliente: nessuno per un annullato, "finito"
+ * appena il professionista lo chiude (anche interrotto o prima dell'ora di
+ * fine). Prima un lavoro interrotto alle 10 restava "In corso" fino all'ora di
+ * fine scritta (giro delle novità del 17/12/2026,
+ * docs/changelog/2026-12-17-errori-giro-novita.md).
+ */
+export function bookingMoment(
+  booking: { status: string; scheduledAt: DateLike; scheduledEndAt?: DateLike | null; onTheWayAt?: DateLike | null },
+  now: Date = new Date(),
+): AppointmentMoment | null {
+  if (booking.status === "CANCELED" || booking.status === "NO_SHOW") return null;
+  if (booking.status === "COMPLETED") return { kind: "over" };
+  return appointmentMoment(booking.scheduledAt, booking.scheduledEndAt, booking.onTheWayAt, now);
+}

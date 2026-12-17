@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
 import { GeocodingService } from "../geocoding/geocoding.service";
+import { takenInSlot } from "../agenda/commitments";
 import { CronExpression } from "@nestjs/schedule";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient, type ProfessionalProfile } from "@professionisti/database";
@@ -589,19 +590,13 @@ export class GuidedRequestsService {
     try {
       guidedRequest = await this.prisma.$transaction(
         async (tx) => {
-          if (resolvedSlot && targetProfile) {
+          if (resolvedSlot && targetProfile && input.preferredTimeSlot) {
             // Riconta dentro la transazione (isolamento Serializable) per
             // evitare che due clienti superino insieme la capienza massima
             // della stessa fascia nello stesso istante — stesso principio
             // già applicato a ProfessionalsService.bookAgendaSlot.
-            const currentCount = await tx.guidedRequest.count({
-              where: {
-                professionalProfileId: targetProfile.id,
-                preferredDate: resolvedSlot.date,
-                preferredTimeSlot: input.preferredTimeSlot,
-                serviceMode: input.serviceMode,
-              },
-            });
+            // Contano solo i lavori fissati, come nell'agenda (takenInSlot).
+            const currentCount = await takenInSlot(tx, targetProfile.id, resolvedSlot.date, input.preferredTimeSlot, input.serviceMode);
             if (currentCount >= resolvedSlot.maxBookings) {
               throw new ConflictException("Questa fascia ha già raggiunto il numero massimo di richieste.");
             }
@@ -1211,15 +1206,8 @@ export class GuidedRequestsService {
           if (resolvedSlot && newSlot && request.professionalProfileId) {
             // Riconta dentro la transazione, senza questa richiesta: stessa
             // cautela dell'invio contro due clienti sull'ultimo posto.
-            const taken = await tx.guidedRequest.count({
-              where: {
-                id: { not: request.id },
-                professionalProfileId: request.professionalProfileId,
-                preferredDate: resolvedSlot.date,
-                preferredTimeSlot: newSlot.timeSlot,
-                serviceMode: request.serviceMode ?? "HOME",
-              },
-            });
+            // Contano solo i lavori fissati, come nell'agenda (takenInSlot).
+            const taken = await takenInSlot(tx, request.professionalProfileId, resolvedSlot.date, newSlot.timeSlot, request.serviceMode ?? "HOME");
             if (taken >= resolvedSlot.maxBookings) {
               throw new ConflictException("Questo orario è appena stato preso: scegline un altro, oppure \"Nessuna preferenza\".");
             }

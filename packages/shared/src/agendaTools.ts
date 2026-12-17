@@ -644,17 +644,74 @@ export function movedSkippedDays(oldStart: Date | string, oldSkipped: readonly s
  */
 export function addWorkDays(start: Date | string, end: Date | string, skipped: readonly string[] | null | undefined, extra: number): { lastDate: string; skipped: string[]; workDays: number } {
   const current = multiDayDates(start, end, skipped);
-  const skipWeekend = !current.some(isWeekendDate);
+  // Sabato, domenica e festivi si saltano ognuno per conto suo, se finora non
+  // si è lavorato in un giorno così: chi lavora il sabato non lavora per forza
+  // la domenica (giro delle novità del 17/12/2026, "finirebbe domenica 20").
+  const weekday = (date: string) => new Date(`${date}T12:00:00.000Z`).getUTCDay();
+  const workedSaturday = current.some((date) => weekday(date) === 6);
+  const workedSunday = current.some((date) => weekday(date) === 0);
+  const workedHoliday = current.some(isItalianHoliday);
+  const skip = (date: string) =>
+    (weekday(date) === 6 && !workedSaturday) || (weekday(date) === 0 && !workedSunday) || (isItalianHoliday(date) && !workedHoliday);
   const out = [...(skipped ?? [])];
   let day = current[current.length - 1]!;
   let added = 0;
   while (added < extra) {
     day = nextDate(day);
-    if (skipWeekend && isWeekendDate(day)) {
+    if (skip(day)) {
       out.push(day);
       continue;
     }
     added++;
   }
   return { lastDate: day, skipped: [...new Set(out)].sort(), workDays: current.length + extra };
+}
+
+/**
+ * Giorni saltati allungando il lavoro, detti a parole: "saltando sabato e
+ * domenica", "saltando domenica 20", "saltando venerdì 25 dicembre (festa)".
+ * Vuoto se non si salta niente.
+ */
+export function skippedDaysPhrase(dates: readonly string[]): string {
+  if (dates.length === 0) return "";
+  const weekdays = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
+  const months = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+  const sorted = [...dates].sort();
+  const day = (date: string) => new Date(`${date}T12:00:00.000Z`);
+  const isPlainWeekend = sorted.length === 2 && day(sorted[0]!).getUTCDay() === 6 && nextDate(sorted[0]!) === sorted[1] && !sorted.some(isItalianHoliday);
+  if (isPlainWeekend) return "saltando sabato e domenica";
+  const words = sorted.map((date) => {
+    const d = day(date);
+    const holiday = isItalianHoliday(date);
+    return `${weekdays[d.getUTCDay()]} ${d.getUTCDate()}${holiday ? ` ${months[d.getUTCMonth()]} (festa)` : ""}`;
+  });
+  const list = words.length === 1 ? words[0]! : `${words.slice(0, -1).join(", ")} e ${words[words.length - 1]}`;
+  return `saltando ${list}`;
+}
+
+/** Pasqua (calendario gregoriano, metodo di Meeus/Jones/Butcher) come AAAA-MM-GG. */
+function easterDate(year: number): string {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+const ITALIAN_FIXED_HOLIDAYS = ["01-01", "01-06", "04-25", "05-01", "06-02", "08-15", "11-01", "12-08", "12-25", "12-26"];
+
+/** Festa nazionale italiana (Pasquetta compresa); i santi patroni sono locali e restano fuori. */
+export function isItalianHoliday(date: string): boolean {
+  if (ITALIAN_FIXED_HOLIDAYS.includes(date.slice(5, 10))) return true;
+  return date.slice(0, 10) === nextDate(easterDate(Number(date.slice(0, 4))));
 }
