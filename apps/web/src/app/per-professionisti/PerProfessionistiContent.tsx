@@ -71,7 +71,7 @@ export function PerProfessionistiContent({ founders = null }: { founders?: Launc
       <ProPricing isProfessional={Boolean(user?.isProfessional)} founders={founders} />
       <ProFreeSpreadsheet />
       <ProFaq offerMonths={founders?.offerMonths ?? null} />
-      <ProFinalCta ctaHref={ctaHref} ctaLabel={ctaLabel} />
+      <ProFinalCta ctaHref={ctaHref} ctaLabel={ctaLabel} offerMonths={founders?.offerMonths ?? null} />
     </YStack>
   );
 }
@@ -994,7 +994,63 @@ function ProFaq({ offerMonths }: { offerMonths: number | null }) {
  * pagamenti (§174) e l'iscrizione (prima riportava alla scelta del livello,
  * §177; docs/changelog/2026-11-12-pagina-per-professionisti.md).
  */
-function ProFinalCta({ ctaHref, ctaLabel }: { ctaHref: string; ctaLabel: string }) {
+/**
+ * "Cosa ti serve per iscriverti" (scelta di Luca del 17/12/2026 dal confronto
+ * dei moduli di iscrizione, docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md):
+ * le quattro cose che prima si scoprivano un passo alla volta, dette subito
+ * prima del pulsante. Ogni riga dice anche quando serve, perché nessuna blocca
+ * la creazione dell'account.
+ */
+/** Prezzo del livello di partenza, per dire subito quanto costa dove si chiede la carta (prova con chi non conosce il sito, 17/12/2026). */
+const BASE_PRICE = formatEur(SUBSCRIPTION_TIERS.find((tier) => tier.tier === "BASE")?.priceEurCents ?? 0);
+
+function signupNeeds(offerMonths: number | null): { title: string; text: string; icon: IconName }[] {
+  return [
+    { title: "Un documento d'identità", text: "Lo fotografi con il telefono, circa 2 minuti. Serve prima di mandare il primo preventivo.", icon: "id-card" },
+    { title: "Codice fiscale o partita IVA", text: "La partita IVA non è obbligatoria se lavori in modo occasionale.", icon: "file-text" },
+    { title: "Una carta", text: offerMonths ? `Per l'abbonamento: nessun addebito nei ${offerMonths} mesi gratis, poi Base a ${BASE_PRICE} + IVA al mese.` : `Per l'abbonamento, da ${BASE_PRICE} + IVA al mese.`, icon: "credit-card" },
+    { title: "Un conto corrente", text: "Il tuo, in banca o alle Poste: solo se vuoi farti pagare online.", icon: "landmark" },
+  ];
+}
+
+function SignupNeeds({ offerMonths }: { offerMonths: number | null }) {
+  return (
+    <YStack
+      width="100%"
+      maxWidth={520}
+      backgroundColor={brand.calce}
+      borderWidth={1}
+      borderColor={LINE}
+      borderRadius={20}
+      padding="4"
+      gap="3"
+      data-testid="cosa-ti-serve"
+    >
+      <Text render="h3" fontFamily="heading" fontWeight="700" fontSize={18} color={brand.inchiostro}>
+        Cosa ti serve per iscriverti
+      </Text>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 12 }}>
+        {signupNeeds(offerMonths).map((need) => (
+          <li key={need.title} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+            <span style={{ display: "inline-flex", marginTop: 2, flexShrink: 0 }} aria-hidden="true">
+              <Icon name={need.icon} size={18} color={brand.cianografiaScuro} strokeWidth={1.75} />
+            </span>
+            <span style={{ display: "grid", gap: 2 }}>
+              <Text fontSize={16} fontWeight="600" color={brand.grafite}>
+                {need.title}
+              </Text>
+              <Text fontSize={14} color={brand.grafite70}>
+                {need.text}
+              </Text>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </YStack>
+  );
+}
+
+function ProFinalCta({ ctaHref, ctaLabel, offerMonths }: { ctaHref: string; ctaLabel: string; offerMonths: number | null }) {
   return (
     <YStack width="100%" alignItems="center" paddingBottom="9">
       <Band last>
@@ -1014,6 +1070,7 @@ function ProFinalCta({ ctaHref, ctaLabel }: { ctaHref: string; ctaLabel: string 
           <Text fontSize="5" color={brand.grafite70} textAlign="center" maxWidth={520}>
             Crei l&apos;account in un minuto, poi completi il profilo con calma.
           </Text>
+          <SignupNeeds offerMonths={offerMonths} />
           <XStack gap="3" flexWrap="wrap" justifyContent="center">
             {/* Il pulsante principale porta all'iscrizione, non di nuovo ai prezzi
                 (docs/changelog/2026-11-12-pagina-per-professionisti.md). */}

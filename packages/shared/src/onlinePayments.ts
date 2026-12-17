@@ -119,9 +119,10 @@ export function paymentChoiceIsOnline(choice: JobPaymentChoice): boolean {
  * Avviso a chi paga online tutto il massimo accettando (collaudo P-02): sa
  * subito che i soldi restano fermi e che la differenza gli torna.
  */
+export const UPFRONT_PAYMENT_LEAD = "Paghi tutto adesso.";
 export const UPFRONT_PAYMENT_NOTE =
   // La differenza che torna sulla carta la dice la riga con le cifre, solo con la forbice di prezzo (docs/changelog/2026-11-13-annullare-data-passata.md).
-  "Paghi tutto adesso. I soldi restano fermi finché confermi che il lavoro è fatto.";
+  `${UPFRONT_PAYMENT_LEAD} I soldi restano fermi finché confermi che il lavoro è fatto.`;
 
 /**
  * Accanto al prezzo quando il cliente accetta un preventivo, con ogni modo di
@@ -141,19 +142,48 @@ export const CLIENT_NO_EXTRA_COST_NOTE = "Nessun costo in più per te: al sito n
  * conto del professionista e solo se la segnalazione è accolta.
  */
 export const PROTECTED_PAYMENT_LABEL = "Pagamento protetto";
-/** Vale anche per "acconto online, saldo diretto": fermo resta solo quello che passa dalla carta. */
-export const PROTECTED_PAYMENT_NOTE = "Quello che paghi online resta fermo fino alla tua conferma.";
-/** La spiegazione completa, nella pagina unica dei problemi e dei rimborsi. */
-export const PROTECTED_PAYMENT_HREF = "/problemi-e-rimborsi#pagamento-protetto";
-/** Al professionista, dove attiva i pagamenti online e dove sceglie come farsi pagare: un fatto, senza promettere più clienti. */
-export const PROTECTED_PAYMENT_PRO_NOTE = `I clienti vedono "${PROTECTED_PAYMENT_LABEL}" sul tuo preventivo.`;
-/** Il preventivo merita l'etichetta? Sì se tra i modi che il cliente può davvero scegliere ce n'è uno online. */
-export function offersProtectedPayment(selectableChoices: readonly JobPaymentChoice[]): boolean {
-  return selectableChoices.some(paymentChoiceIsOnline);
-}
-
 /** Giorni dopo la chiusura del lavoro in cui i soldi passano al professionista se il cliente non conferma né segnala. */
 export const ONLINE_RELEASE_DAYS = 7;
+/**
+ * La riga accanto a "Pagamento protetto": chi riceve i soldi, quando, e a
+ * quale condizione. Prima "resta fermo fino alla tua conferma": nella prova
+ * con chi non conosce il sito non si capiva fermo dove, né cosa succede al
+ * settimo giorno (Luca, 17/12/2026: "ricontrolla tutto come se fossi allo
+ * scuro", docs/changelog/2026-12-17-pagamento-protetto-limiti.md). Sempre
+ * "confermi che il lavoro è terminato": "confermi il lavoro" si leggeva
+ * anche come "accetti il preventivo".
+ */
+export const PROTECTED_PAYMENT_NOTE = `Il professionista riceve quello che paghi online solo quando confermi che il lavoro è terminato, oppure ${ONLINE_RELEASE_DAYS} giorni dopo la fine del lavoro se non segnali problemi.`;
+/** La stessa cosa con "acconto con la carta, il resto direttamente a lui": vale solo per l'acconto, e lo dice. */
+export const PROTECTED_DEPOSIT_NOTE = `Il professionista riceve l'acconto solo quando confermi che il lavoro è terminato, oppure ${ONLINE_RELEASE_DAYS} giorni dopo la fine del lavoro se non segnali problemi. Il resto lo paghi a lui: non passa dal sito.`;
+/** In home e nei fumetti, dove non c'è un preventivo davanti. */
+export const ONLINE_RELEASE_RULE = `Il professionista riceve i soldi solo quando confermi che il lavoro è terminato, oppure ${ONLINE_RELEASE_DAYS} giorni dopo la fine del lavoro se non segnali problemi.`;
+/** La spiegazione completa, nella pagina unica dei problemi e dei rimborsi. */
+export const PROTECTED_PAYMENT_HREF = "/problemi-e-rimborsi#pagamento-protetto";
+/**
+ * Al professionista, dove attiva i pagamenti online e dove sceglie come farsi
+ * pagare: un fatto, senza promettere più clienti. Dice da sola a quale modo si
+ * riferisce (sotto l'elenco dei modi sembrava di "Tutto diretto", Luca
+ * 17/12/2026) e cosa vuol dire, anche per lui: i soldi arrivano a lavoro
+ * terminato. Mai "a lavoro confermato": nella seconda prova si leggeva
+ * "a lavoro prenotato" (docs/changelog/2026-12-17-pagamento-protetto-limiti.md).
+ */
+export const PROTECTED_PAYMENT_PRO_NOTE = `Chi ti paga tutto con la carta vede "${PROTECTED_PAYMENT_LABEL}": sa che ricevi i soldi solo a lavoro terminato, quando lo conferma o dopo ${ONLINE_RELEASE_DAYS} giorni.`;
+/**
+ * Il bollino sta accanto a un modo solo, quello in cui tutto passa dalla
+ * carta: messo sotto l'elenco dei modi sembrava del pagamento diretto (Luca,
+ * 17/12/2026). Con "acconto online, saldo diretto" fermo resta solo l'acconto:
+ * lì il bollino non c'è, lo dice la finestra "Accetta il preventivo" accanto
+ * alla cifra pagata con la carta.
+ */
+export function showsProtectedPaymentBadge(choice: JobPaymentChoice): boolean {
+  return choice === "ONLINE";
+}
+/** Il preventivo ha il bollino? Sì se tra i modi che il cliente può davvero scegliere c'è "tutto online". */
+export function offersProtectedPayment(selectableChoices: readonly JobPaymentChoice[]): boolean {
+  return selectableChoices.some(showsProtectedPaymentBadge);
+}
+
 
 /**
  * Prezzo finale sopra il minimo del preventivo (decisione di Luca del

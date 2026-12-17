@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { BadgeCheck, MapPin, Shield, Tag, type LucideIcon } from "lucide-react";
 import Link from "@/components/IntentLink";
-import { BRAND, COMPANY, PROFESSIONAL_CATEGORIES, companyDataReady } from "@professionisti/shared";
+import { BRAND, COMPANY, PROFESSIONAL_CATEGORIES, VERIFIED_BADGE_PROMISE, companyDataReady } from "@professionisti/shared";
 import { LogoPlain } from "@/components/LogoPlain";
 import { CookiePreferencesButton, FooterByPath, FooterLoginLink } from "./SiteFooterParts";
 import styles from "./SiteFooter.module.css";
@@ -133,7 +133,7 @@ function FullFooter() {
             attivi: promesse false nel piede sarebbero pratica commerciale
             ingannevole). */}
         <div className={`is_View ${styles.badges}`}>
-          <TrustBadge icon={BadgeCheck}>Badge Verificato: identità controllata con documento e selfie</TrustBadge>
+          <TrustBadge icon={BadgeCheck}>Badge Verificato: {VERIFIED_BADGE_PROMISE}</TrustBadge>
           <TrustBadge icon={Shield}>Recensioni solo da lavori fatti tramite il sito</TrustBadge>
           <TrustBadge icon={Tag}>Gratis per chi cerca</TrustBadge>
         </div>

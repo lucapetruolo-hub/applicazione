@@ -29,6 +29,7 @@ import {
   onlineDepositTooLowProblem,
   depositPreviewLine,
   paymentChoiceIsOnline,
+  showsProtectedPaymentBadge,
   type JobPaymentChoice,
   buildWhatsAppLink,
   formatBookingAddress,
@@ -117,6 +118,8 @@ import { canceledInfoForProfessional } from "@/lib/canceledInfo";
 const JOB_DAY_PILLS = [1, 2, 3, 4, 5];
 
 const QUOTE_CHECKBOX_STYLE = { accentColor: brand.verificato, width: 22, height: 22, flexShrink: 0, margin: 0 } as const;
+/** Rientro di una riga sotto un quadratino: la sua larghezza più lo spazio prima della scritta. */
+const QUOTE_CHECKBOX_INDENT = 30;
 
 /** Da quanti minuti di fascia si chiede l'ora indicativa di arrivo (docs/changelog/2026-11-11-fasce-ampie.md). */
 const ARRIVAL_MIN_RANGE_MIN = 180;
@@ -2360,7 +2363,8 @@ export function RequestCard({
                 {onlinePayments ? (
                   <>
                     {jobPaymentChoices.filter((choice) => !(repeatChosen && choice === "MIXED")).map((choice) => (
-                      <label key={choice} style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontSize: 16 }}>
+                      <YStack key={choice} gap={2}>
+                      <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontSize: 16 }}>
                         <input
                           type="checkbox"
                           checked={paymentOptions.includes(choice)}
@@ -2374,9 +2378,15 @@ export function RequestCard({
                         />
                         {QUOTE_PAYMENT_OPTION_LABEL[choice]}
                       </label>
+                      {/* Cosa vede il cliente, subito sotto il modo a cui si riferisce: sotto l'elenco sembrava di
+                          "Tutto diretto" (Luca, 17/12/2026, docs/changelog/2026-12-17-pagamento-protetto-limiti.md). */}
+                      {showsProtectedPaymentBadge(choice) && paymentOptions.includes(choice) ? (
+                        <YStack paddingLeft={QUOTE_CHECKBOX_INDENT}>
+                          <ProtectedPaymentProNote />
+                        </YStack>
+                      ) : null}
+                      </YStack>
                     ))}
-                    {/* Cosa vede il cliente scegliendo un modo online (docs/changelog/2026-12-17-pagamento-protetto.md). */}
-                    {paymentOptions.some(paymentChoiceIsOnline) ? <ProtectedPaymentProNote /> : null}
                     {paymentOptions.some(paymentChoiceIsOnline) ? (
                       <XStack gap="2" alignItems="center" flexWrap="wrap">
                         <Text fontSize={16} color={brand.grafite}>

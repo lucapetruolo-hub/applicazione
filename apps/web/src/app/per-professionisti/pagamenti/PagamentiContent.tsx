@@ -9,6 +9,7 @@ import {
   faqByIds,
 } from "@professionisti/shared";
 import { Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
+import { ProtectedPaymentProNote } from "@/components/ProtectedPayment";
 import { useAuth } from "@/lib/AuthContext";
 import { useOnlinePayments } from "@/lib/onlinePayments";
 
@@ -169,6 +170,8 @@ export function PagamentiContent() {
             quando il cliente conferma che il lavoro è finito, oppure 7 giorni dopo la chiusura se non conferma e non segnala problemi, e
             parte il bonifico verso la tua banca. Con una segnalazione aperta resta in attesa finché non si chiude.
           </Point>
+          {/* La stessa riga della fascia in /per-professionisti (Luca, 17/12/2026, docs/changelog/2026-12-17-pagamento-protetto-limiti.md). */}
+          {onlinePayments ? <ProtectedPaymentProNote fontSize={16} /> : null}
           <Point n={4} title="Costi" list={STRIPE_FEES}>
             Da quanto il cliente paga online tratteniamo il {ONLINE_APP_FEE_PERCENT}% più l&apos;IVA, tutto compreso. Ogni mese ti mandiamo la
             fattura delle trattenute. Il cliente non paga costi in più.

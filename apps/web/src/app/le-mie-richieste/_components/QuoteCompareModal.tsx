@@ -3,7 +3,7 @@
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { useEffect, useRef } from "react";
 import type { ClientGuidedRequest } from "@professionisti/api-client";
-import { cancellationPhase, cancellationTerms, formatEurRange, offersProtectedPayment, paymentChoiceIsOnline, jobPaymentChoiceCopy, PROTECTED_PAYMENT_LABEL, PROTECTED_PAYMENT_NOTE, quoteComparisonHighlights, quotePriceTotals } from "@professionisti/shared";
+import { cancellationPhase, cancellationTerms, formatEurRange, offersProtectedPayment, paymentChoiceIsOnline, jobPaymentChoiceCopy, PROTECTED_PAYMENT_LABEL, PROTECTED_PAYMENT_NOTE, quoteComparisonHighlights, quotePriceTotals, showsProtectedPaymentBadge, type JobPaymentChoice } from "@professionisti/shared";
 import { Avatar, Badge, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { selectablePaymentChoices } from "@/components/PaymentChoice";
@@ -20,6 +20,20 @@ import { formatQuoteDateRange } from "./QuoteCard";
 
 type Quote = ClientGuidedRequest["quotes"][number];
 type SentTo = ClientGuidedRequest["sentTo"][number];
+
+/**
+ * Il bollino accanto al modo "online con carta", mai sotto l'elenco dei modi:
+ * lì sembrava del pagamento diretto (Luca, 17/12/2026,
+ * docs/changelog/2026-12-17-pagamento-protetto-limiti.md).
+ */
+function protectedBadge(choice: JobPaymentChoice) {
+  return showsProtectedPaymentBadge(choice) ? (
+    <>
+      {" "}
+      <ProtectedPaymentLink className="quote-compare-tag quote-compare-tag--link" />
+    </>
+  ) : null;
+}
 
 export function QuoteCompareModal({
   quotes,
@@ -123,20 +137,20 @@ export function QuoteCompareModal({
                       {choices.length === 0 ? (
                         "Da accordare in chat"
                       ) : choices.length === 1 ? (
-                        jobPaymentChoiceCopy(choices[0]!, q.depositPercent, true).title
+                        <>
+                          {jobPaymentChoiceCopy(choices[0]!, q.depositPercent, true).title}
+                          {protectedBadge(choices[0]!)}
+                        </>
                       ) : (
                         <ul className="quote-compare-list">
                           {choices.map((c) => (
-                            <li key={c}>{jobPaymentChoiceCopy(c, q.depositPercent, true).title}</li>
+                            <li key={c}>
+                              {jobPaymentChoiceCopy(c, q.depositPercent, true).title}
+                              {protectedBadge(c)}
+                            </li>
                           ))}
                         </ul>
                       )}
-                      {/* Stessa etichetta della scheda del preventivo (docs/changelog/2026-12-17-pagamento-protetto.md). */}
-                      {offersProtectedPayment(choices) ? (
-                        <span className="quote-compare-protected">
-                          <ProtectedPaymentLink className="quote-compare-tag quote-compare-tag--link" />
-                        </span>
-                      ) : null}
                     </td>
                   );
                 })}

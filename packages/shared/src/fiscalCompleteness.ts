@@ -139,5 +139,5 @@ export const TRADER_STATUS_COPY: Record<ProfessionalTraderStatus, { label: strin
 /** Testo del badge per chi ha completato la verifica di identità su Stripe (§241). */
 export const STRIPE_VERIFIED_BADGE = {
   label: "Pagamenti online",
-  note: "Si può pagare online con carta: i soldi restano fermi fino alla conferma del cliente. Stripe, il fornitore dei pagamenti, ha controllato i dati del professionista per farlo incassare. Non è una garanzia sulla qualità del lavoro.",
+  note: "Si può pagare online con carta: il professionista riceve i soldi solo quando il cliente conferma che il lavoro è terminato, oppure 7 giorni dopo la fine del lavoro se il cliente non segnala problemi. Stripe, il fornitore dei pagamenti, ha controllato i dati del professionista per farlo incassare. Non è una garanzia sulla qualità del lavoro.",
 };
