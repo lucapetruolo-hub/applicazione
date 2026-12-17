@@ -465,10 +465,13 @@ export function quoteAutoBalanceHint(split: { restIsRange: boolean; nowIsMinimum
   // Seconda lettura a freddo: "Sopra 80 €" non diceva 80 di che cosa, né che fino al minimo l'addebito
   // parte subito e che sopra arriva un avviso (email JOB_BALANCE_DUE con `autoChargeAt`).
   const min = `${formatEurCents(totals.totalMinEurCents)} (il minimo del preventivo)`;
-  const wait = `ti avvisiamo e hai ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore per dire se va bene, poi l'addebito parte`;
+  // Terza lettura a freddo: "l'addebito parte subito" si leggeva "mi addebitano adesso", e non si
+  // capiva cosa succede dicendo di no. Le 48 ore e la segnalazione che ferma l'addebito sono quelle di
+  // `afterCompletion` e `reportIssue` (docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
+  const disagree = "se non sei d'accordo segnali un problema e l'addebito non parte finché la segnalazione è aperta";
   return split.nowIsMinimum
-    ? `Solo se il prezzo finale, scritto dal professionista a lavoro finito, supera ${min}: ${wait} sulla stessa carta.`
-    : `Il prezzo finale lo scrive il professionista a lavoro finito. Fino a ${min} l'addebito parte subito sulla stessa carta; se è di più ${wait}.`;
+    ? `Solo se il prezzo finale, scritto dal professionista a lavoro finito, supera ${min}. In quel caso ti avvisiamo e da quel momento hai ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore: se va bene non devi fare nulla e la differenza si addebita sulla stessa carta, ${disagree}.`
+    : `Il prezzo finale lo scrive il professionista a lavoro finito. Solo allora, se non supera ${min}, il resto si addebita sulla stessa carta. Se lo supera ti avvisiamo e da quel momento hai ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore: se va bene non devi fare nulla e l'addebito parte, ${disagree}.`;
 }
 
 /**

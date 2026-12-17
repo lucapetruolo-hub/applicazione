@@ -166,10 +166,13 @@ export function PagamentiContent() {
             Quando chiudi il lavoro indichi l&apos;importo finale e il cliente paga la differenza, online o direttamente a te secondo il
             modo scelto. Se l&apos;acconto supera l&apos;importo finale, la parte in più torna al cliente.
           </Point>
+          {/* "Arriva subito" sembrava smentire "ricevi i soldi solo quando conferma", e "non lo teniamo noi. Lo
+              sblocchiamo" si contraddiceva (lettura a freddo, docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md). */}
           <Point n={3} title="In attesa, poi il bonifico">
-            Quello che il cliente paga online arriva subito sul tuo conto Stripe e resta in attesa: non lo teniamo noi. Lo sblocchiamo
-            quando il cliente conferma che il lavoro è terminato, oppure 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi, e
-            parte il bonifico verso la tua banca. Con una segnalazione aperta resta in attesa finché non si chiude.
+            Quello che il cliente paga online va sul conto Stripe a tuo nome, non lo teniamo noi, ma resta in attesa: non puoi ancora
+            spostarlo sulla tua banca. Si sblocca quando il cliente conferma che il lavoro è terminato, oppure 7 giorni dopo che l&apos;hai
+            segnato come terminato, se non segnala problemi, e parte il bonifico verso la tua banca. Con una segnalazione aperta resta in
+            attesa finché non si chiude.
           </Point>
           {/* La stessa riga della fascia in /per-professionisti (Luca, 17/12/2026, docs/changelog/2026-12-17-pagamento-protetto-limiti.md). */}
           {onlinePayments ? <OnlinePaymentProNote fontSize={16} /> : null}

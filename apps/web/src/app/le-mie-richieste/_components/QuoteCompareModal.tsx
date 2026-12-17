@@ -3,10 +3,10 @@
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { useEffect, useRef } from "react";
 import type { ClientGuidedRequest } from "@professionisti/api-client";
-import { cancellationPhase, cancellationTerms, formatEurRange, paymentChoiceIsOnline, jobPaymentChoiceCopy, ONLINE_PAYMENT_NOTE, quoteComparisonHighlights, quotePriceTotals, type JobPaymentChoice } from "@professionisti/shared";
+import { cancellationPhase, cancellationTerms, formatEurRange, paymentChoiceIsOnline, ONLINE_PAYMENT_NOTE, quoteComparisonHighlights, quotePriceTotals, type JobPaymentChoice } from "@professionisti/shared";
 import { Avatar, Badge, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
-import { selectablePaymentChoices } from "@/components/PaymentChoice";
+import { COMPARE_PAYMENT_TITLE, selectablePaymentChoices } from "@/components/PaymentChoice";
 import { OnlinePaymentHowLink } from "@/components/OnlinePaymentHow";
 import { formatQuoteDateRange } from "./QuoteCard";
 
@@ -138,14 +138,14 @@ export function QuoteCompareModal({
                         "Da accordare in chat"
                       ) : choices.length === 1 ? (
                         <>
-                          {jobPaymentChoiceCopy(choices[0]!, q.depositPercent, true).title}
+                          {COMPARE_PAYMENT_TITLE[choices[0]!]}
                           {onlineHowLink(choices[0]!)}
                         </>
                       ) : (
                         <ul className="quote-compare-list">
                           {choices.map((c) => (
                             <li key={c}>
-                              {jobPaymentChoiceCopy(c, q.depositPercent, true).title}
+                              {COMPARE_PAYMENT_TITLE[c]}
                               {onlineHowLink(c)}
                             </li>
                           ))}

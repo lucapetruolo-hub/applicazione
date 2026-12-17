@@ -17,6 +17,7 @@ import {
   ONLINE_PAYMENT_NOTE,
   ONLINE_PAYMENT_PRO_NOTE,
 } from "./onlinePayments";
+import { categoryMayHaveTaxBonus } from "./accounting";
 
 // docs/changelog/2026-12-17-pagamento-protetto.md, docs/changelog/2026-12-17-pagamento-protetto-limiti.md
 // e docs/changelog/2026-12-17-percentuali-e-sette-giorni.md: il nome "Pagamento protetto" è stato tolto,
@@ -79,12 +80,14 @@ test("\"A lavoro finito\": dice chi scrive il prezzo finale e quando parte l'add
   const range = quotePaymentSplit("ONLINE", { totalMinEurCents: 8000, totalMaxEurCents: 12000 }, 20)!;
   assert.equal(
     quoteAutoBalanceHint(range, { totalMinEurCents: 8000 }),
-    "Il prezzo finale lo scrive il professionista a lavoro finito. Fino a 80,00\u00a0€ (il minimo del preventivo) l'addebito parte subito sulla stessa carta; se è di più ti avvisiamo e hai 48 ore per dire se va bene, poi l'addebito parte.",
+    // Mai "l'addebito parte subito" (si leggeva "adesso"), e dice cosa succede se non sei d'accordo
+    // (docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
+    "Il prezzo finale lo scrive il professionista a lavoro finito. Solo allora, se non supera 80,00\u00a0€ (il minimo del preventivo), il resto si addebita sulla stessa carta. Se lo supera ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e l'addebito parte, se non sei d'accordo segnali un problema e l'addebito non parte finché la segnalazione è aperta.",
   );
   // Tutto online con la forbice: adesso il minimo, il resto solo se il prezzo finale è più alto.
   const minimumNow = quotePaymentSplit("ONLINE", { totalMinEurCents: 8000, totalMaxEurCents: 12000 }, 100)!;
   assert.equal(minimumNow.nowIsMinimum, true);
-  assert.match(quoteAutoBalanceHint(minimumNow, { totalMinEurCents: 8000 }), /^Solo se il prezzo finale, scritto dal professionista a lavoro finito, supera 80,00\s€ \(il minimo del preventivo\): ti avvisiamo e hai 48 ore per dire se va bene, poi l'addebito parte sulla stessa carta\.$/);
+  assert.match(quoteAutoBalanceHint(minimumNow, { totalMinEurCents: 8000 }), /^Solo se il prezzo finale, scritto dal professionista a lavoro finito, supera 80,00\s€ \(il minimo del preventivo\)\. In quel caso ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e la differenza si addebita sulla stessa carta, se non sei d'accordo segnali un problema e l'addebito non parte finché la segnalazione è aperta\.$/);
 });
 
 test("il modulo del preventivo dice quanto costa farsi pagare online", () => {
@@ -97,4 +100,11 @@ test("nessuna scritta della scelta del pagamento dice \"confermi il lavoro\"", (
     assert.match(body, /quando confermi che il lavoro è terminato/);
     assert.doesNotMatch(body, /confermi il lavoro/);
   }
+});
+
+// docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md
+test("l'avviso della detrazione vale anche per Infissi e serramenti", () => {
+  assert.equal(categoryMayHaveTaxBonus("infissi"), true);
+  assert.equal(categoryMayHaveTaxBonus("idraulico"), true);
+  assert.equal(categoryMayHaveTaxBonus("pulizie"), false);
 });
