@@ -43,12 +43,17 @@ const SAME = {
   photoUrls: [] as string[],
 };
 
-function buildService({ quotes = 0, taken = 0, recentEdits = 0, slot = { allowsHome: true, allowsOnline: false, homeMaxBookings: 1 as number | null, onlineMaxBookings: null as number | null }, request = {} as Partial<typeof BASE> } = {}) {
+function buildService({ quotes = 0, bookings = [] as { scheduledAt: Date; scheduledEndAt: Date; serviceMode: string }[], recentEdits = 0, slot = { allowsHome: true, allowsOnline: false, homeMaxBookings: 1 as number | null, onlineMaxBookings: null as number | null }, request = {} as Partial<typeof BASE> } = {}) {
   const row = { ...BASE, ...request };
   const updateCalls: { data: Record<string, unknown> }[] = [];
   const tx = {
+    booking: {
+      findMany: vi.fn().mockResolvedValue(bookings.map((b) => ({ professionalProfileId: "pro-1", skippedDays: [], ...b }))),
+    },
+    externalJob: { findMany: vi.fn().mockResolvedValue([]) },
+    professionalProfile: { findMany: vi.fn().mockResolvedValue([]) },
     guidedRequest: {
-      count: vi.fn().mockResolvedValue(taken),
+      count: vi.fn().mockResolvedValue(0),
       update: vi.fn((args: { data: Record<string, unknown> }) => {
         updateCalls.push(args);
         return { ...row, ...args.data };
@@ -104,11 +109,30 @@ describe("GuidedRequestsService.update con data e orario", () => {
     expect(notifications.notify).toHaveBeenCalledWith("user-pro-1", "REQUEST_SLOT_CHANGED", expect.anything(), { noEmail: true });
   });
 
-  it("rifiuta un orario già preso da un altro cliente (senza contare questa richiesta)", async () => {
-    const { service, tx, timeline } = buildService({ taken: 1 });
+  it("rifiuta un orario già occupato da un lavoro fissato", async () => {
+    const { service, timeline } = buildService({
+      bookings: [{ scheduledAt: new Date("2026-12-05T15:00:00.000Z"), scheduledEndAt: new Date("2026-12-05T16:00:00.000Z"), serviceMode: "HOME" }],
+    });
     await expect(service.update("client-1", "gr-1", { ...SAME, preferredDate: "2026-12-05", preferredTimeSlot: "15:00-16:00" })).rejects.toThrow("appena stato preso");
-    expect(tx.guidedRequest.count).toHaveBeenCalledWith({ where: expect.objectContaining({ id: { not: "gr-1" }, preferredTimeSlot: "15:00-16:00" }) });
     expect(timeline.log).not.toHaveBeenCalled();
+  });
+
+  // Giro delle novità del 17/12/2026: l'agenda mostrava la fascia libera e il
+  // server la rifiutava, perché contava le richieste (anche chiuse o
+  // annullate). Come nell'agenda, una richiesta non occupa la fascia.
+  it("accetta un orario che ha solo altre richieste, senza lavori fissati", async () => {
+    const { service, tx, updateCalls } = buildService();
+    await service.update("client-1", "gr-1", { ...SAME, preferredDate: "2026-12-05", preferredTimeSlot: "15:00-16:00" });
+    expect(tx.guidedRequest.count).not.toHaveBeenCalled();
+    expect(updateCalls[0]?.data).toMatchObject({ preferredTimeSlot: "15:00-16:00" });
+  });
+
+  it("un lavoro fissato online non occupa la stessa fascia a domicilio", async () => {
+    const { service, updateCalls } = buildService({
+      bookings: [{ scheduledAt: new Date("2026-12-05T15:00:00.000Z"), scheduledEndAt: new Date("2026-12-05T16:00:00.000Z"), serviceMode: "ONLINE" }],
+    });
+    await service.update("client-1", "gr-1", { ...SAME, preferredDate: "2026-12-05", preferredTimeSlot: "15:00-16:00" });
+    expect(updateCalls[0]?.data).toMatchObject({ preferredTimeSlot: "15:00-16:00" });
   });
 
   it("rifiuta un orario che il professionista non offre a domicilio", async () => {

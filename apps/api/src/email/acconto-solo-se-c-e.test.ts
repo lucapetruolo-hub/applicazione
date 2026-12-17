@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { notificationEmail, type NotificationEmailContext } from "./templates/notification-emails";
+
+/**
+ * Giro delle novità del 17/12/2026 (docs/changelog/2026-12-17-errori-giro-novita.md):
+ * col pagamento diretto non c'è acconto, quindi le email sullo spostamento
+ * chiesto dal professionista non lo nominano.
+ */
+const ctx: NotificationEmailContext = { name: "Marta", category: "Imbianchino", city: "Roma", businessName: "Ricci Decorazioni", when: null, proposedWhen: null };
+const slot = { start: "2026-12-21T08:00:00.000Z", end: "2026-12-21T12:00:00.000Z" };
+const text = (type: string, payload: Record<string, unknown>) => notificationEmail(type, payload, ctx)!.paragraphs.join(" ");
+
+describe("acconto nelle email sullo spostamento", () => {
+  it("nuova data dal professionista, pagamento diretto: nessun acconto", () => {
+    const body = text("QUOTE_DATE_CHANGED", { booked: true, fromProfessional: true, bookingId: "b1", from: slot, to: slot });
+    expect(body).not.toMatch(/acconto/);
+    expect(body).toMatch(/puoi annullare il lavoro, anche dentro il preavviso/);
+  });
+  it("nuova data dal professionista, acconto online: lo dice", () => {
+    expect(text("QUOTE_DATE_CHANGED", { booked: true, fromProfessional: true, onlineDeposit: true, bookingId: "b1", from: slot, to: slot })).toMatch(/senza perdere l'acconto/);
+  });
+  it("ultimo avviso al cliente: acconto solo se c'è", () => {
+    const base = { audience: "client", proposedBy: "PROFESSIONAL", clientCancelsFree: true, bookingId: "b1", from: slot, to: slot };
+    expect(text("BOOKING_DATE_CHANGE_UNANSWERED", base)).not.toMatch(/acconto/);
+    expect(text("BOOKING_DATE_CHANGE_UNANSWERED", { ...base, onlineDeposit: true })).toMatch(/senza perdere l'acconto/);
+  });
+});

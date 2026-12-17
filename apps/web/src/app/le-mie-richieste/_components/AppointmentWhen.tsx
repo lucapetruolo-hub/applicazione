@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Text, XStack, YStack, brand, radiusSm } from "@professionisti/ui";
 import {
-  arrivalWindowText, arrivalWord, appointmentMoment, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays, type AppointmentMoment } from "@professionisti/shared";
+  arrivalWindowText, arrivalWord, bookingMoment, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays, type AppointmentMoment } from "@professionisti/shared";
 
 /**
  * Momento dell'appuntamento, ricalcolato ogni minuto così la scheda passa
  * da "domani" a "oggi" e a "com'è andata?" senza ricaricare (docs/CHANGELOG.md
- * §346). Null per un lavoro annullato o già chiuso dal cliente.
+ * §346). Null per un lavoro annullato; "finito" appena il professionista lo chiude.
  */
 export function useAppointmentMoment(booking: ClientBooking): AppointmentMoment | null {
   const [now, setNow] = useState(() => new Date());
@@ -17,8 +17,7 @@ export function useAppointmentMoment(booking: ClientBooking): AppointmentMoment 
     const id = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(id);
   }, []);
-  if (booking.status === "CANCELED" || booking.status === "NO_SHOW") return null;
-  return appointmentMoment(booking.scheduledAt, booking.scheduledEndAt, booking.onTheWayAt, now);
+  return bookingMoment(booking, now);
 }
 
 const MOMENT_TEXT: Partial<Record<AppointmentMoment["kind"], string>> = {

@@ -16,6 +16,7 @@ import {
   jobEndPlusOneDay,
   multiDayDates,
   addWorkDays,
+  skippedDaysPhrase,
   MAX_JOB_DAYS,
   jobOccurrenceOn,
   navigateUrl,
@@ -208,7 +209,8 @@ export function AppointmentPanel({
   const extraDayLabel = longer
     ? formatAppointmentDate(`${longer.lastDate}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" })
     : formatAppointmentDate(new Date(jobEndPlusOneDay(booking.scheduledAt, booking.scheduledEndAt).getTime() - 1), { weekday: "long", day: "numeric", month: "long" });
-  const weekendSkipped = longer ? longer.skipped.some((date) => !(booking.skippedDays ?? []).includes(date)) : false;
+  // Giorni che si saltano allungando (sabato, domenica o festa, ognuno per conto suo).
+  const newlySkipped = longer ? skippedDaysPhrase(longer.skipped.filter((date) => !(booking.skippedDays ?? []).includes(date))) : "";
   // Il cliente non c'è un giorno: dove finirebbe il lavoro spostandolo in fondo.
   const skipDay = booking.status === "CONFIRMED" ? (booking.skipDayRequestedFor ?? null) : null;
   const skipEnd = skipDay && booking.scheduledEndAt ? addWorkDays(booking.scheduledAt, booking.scheduledEndAt, [...(booking.skippedDays ?? []), skipDay], 1).lastDate : null;
@@ -450,7 +452,7 @@ export function AppointmentPanel({
                   </p>
                 ) : (
                   <p style={{ fontSize: 14, marginBottom: 10 }}>
-                    Il lavoro finirebbe <strong>{extraDayLabel}</strong>, con lo stesso orario{weekendSkipped ? ", saltando sabato e domenica" : ""}. Chiediamo al cliente: finché non risponde resta com&apos;è.
+                    Il lavoro finirebbe <strong>{extraDayLabel}</strong>, con lo stesso orario{newlySkipped ? `, ${newlySkipped}` : ""}. Chiediamo al cliente: finché non risponde resta com&apos;è.
                   </p>
                 )}
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
