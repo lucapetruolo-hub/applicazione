@@ -1,7 +1,7 @@
 "use client";
 
 import { formatRating, professionalPath } from "@professionisti/shared";
-import { useEffect, useState, type ReactNode, type TouchEvent } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AdvancedMarker, Map as GoogleMap } from "@vis.gl/react-google-maps";
 import { BadgeCheck, CalendarDays, ChevronLeft, ChevronRight, Star, X } from "lucide-react";
@@ -145,6 +145,8 @@ export function ResultsMap({
   renderSave,
   onSelectedChange,
   loadAvailability,
+  inList,
+  bottomInset = 0,
 }: {
   /** Tutti i professionisti da mostrare come puntini sulla mappa. */
   professionals: MapProfessional[];
@@ -172,6 +174,13 @@ export function ResultsMap({
   onSelectedChange?: (id: string | null) => void;
   /** Agenda di un puntino che non è una scheda della pagina, chiesta all'apertura dell'anteprima. */
   loadAvailability?: (id: string) => Promise<MapAvailability>;
+  /**
+   * Il professionista è nell'elenco a fianco: gli altri sono puntini piccoli e
+   * grigi (docs/changelog/2026-12-17-mappa-ed-elenco-allineati.md). Senza: tutti pieni.
+   */
+  inList?: (pro: MapProfessional) => boolean;
+  /** Spazio in basso occupato da una barra sopra la mappa (da telefono "Vedi elenco"), in px. */
+  bottomInset?: number;
 }) {
   // Fuori da React Compiler: usa `<style jsx>` (docs/CHANGELOG.md §345).
   "use no memo";
@@ -256,7 +265,10 @@ export function ResultsMap({
   };
   const carousel = selected ? withCoords.filter((pro) => pro.id === selected.id || inView(pro)) : [];
   // Schede dell'elenco sotto la mappa da telefono: al massimo STRIP_MAX.
-  const stripPros = fullScreen ? withCoords.filter(inView).slice(0, STRIP_MAX) : [];
+  // Solo chi è nell'elenco: i grigi non sono ancora tra i risultati.
+  const listed = inList ? withCoords.filter(inList) : withCoords;
+  const outside = inList ? withCoords.filter((pro) => !inList(pro)) : [];
+  const stripPros = fullScreen ? listed.filter(inView).slice(0, STRIP_MAX) : [];
   const selectedIndex = selected ? carousel.findIndex((pro) => pro.id === selected.id) : -1;
   const [direction, setDirection] = useState<"next" | "prev" | null>(null);
   const step = (delta: 1 | -1) => {
@@ -266,7 +278,10 @@ export function ResultsMap({
   };
 
   return (
-    <div className={`results-map-container${fullScreen && !selected && stripPros.length > 0 ? " has-strip" : ""}`}>
+    <div
+      className={`results-map-container${fullScreen && !selected && stripPros.length > 0 ? " has-strip" : ""}`}
+      style={{ "--map-bottom-inset": `${bottomInset}px` } as CSSProperties}
+    >
       <GoogleMapGate staticMap={staticMap}>
         <GoogleMap
           mapId={GOOGLE_MAPS_MAP_ID}
@@ -296,7 +311,30 @@ export function ResultsMap({
           {/* Segnaposto avanzati con la foto (o l'icona di categoria) del
               professionista: scelti dall'utente dopo il confronto con i
               classici (docs/CHANGELOG.md §140). */}
-          {groupNearbyPins(withCoords, markerPositions, zoom).map(({ position, members }) => {
+          {/* Fuori dall'elenco: puntini piccoli e grigi, sotto quelli pieni;
+              toccandoli si apre comunque l'anteprima. */}
+          {groupNearbyPins(outside, markerPositions, zoom).map(({ position, members }) => {
+            const first = members[0]!;
+            const isSelected = members.some((pro) => pro.id === selected?.id);
+            const names = members.map((pro) => pro.businessName).join(", ");
+            return (
+              <AdvancedMarker
+                key={`fuori-${first.id}`}
+                position={toLatLng(position)}
+                title={`${members.length > 1 ? `${members.length} professionisti` : first.businessName}, non ancora nell'elenco${members.length > 1 ? `: ${names}` : ""}`}
+                zIndex={isSelected ? 1000 : 0}
+                onClick={() => {
+                  setDirection(null);
+                  setSelected(isSelected ? selected! : first);
+                }}
+              >
+                <div className={`outside-pin${members.length > 1 ? " group" : ""}${isSelected ? " selected" : ""}`}>
+                  {members.length > 1 ? members.length : null}
+                </div>
+              </AdvancedMarker>
+            );
+          })}
+          {groupNearbyPins(listed, markerPositions, zoom).map(({ position, members }) => {
             const first = members[0]!;
             const isSelected = members.some((pro) => pro.id === selected?.id);
             const shown = isSelected ? selected! : first;
@@ -305,8 +343,9 @@ export function ResultsMap({
                 key={first.id}
                 position={toLatLng(position)}
                 title={members.length > 1 ? `${members.length} professionisti: ${members.map((pro) => pro.businessName).join(", ")}` : first.businessName}
-                // Il segnaposto dell'anteprima aperta sta sopra gli altri.
-                zIndex={isSelected ? 1000 : undefined}
+                // Il segnaposto dell'anteprima aperta sta sopra gli altri, i
+                // pieni sopra i grigi.
+                zIndex={isSelected ? 1000 : 10}
                 onClick={() => {
                   setDirection(null);
                   setSelected(isSelected ? shown : first);
@@ -404,6 +443,33 @@ export function ResultsMap({
           border-right: 7px solid transparent;
           border-top: 8px solid #247c7c;
         }
+        /* Fuori dall'elenco: un punto grigio di 14 px col bordo bianco, o un
+           cerchio grigio col numero se sono più d'uno vicini. */
+        .results-map-container :global(.outside-pin) {
+          width: 14px;
+          height: 14px;
+          box-sizing: border-box;
+          border-radius: 50%;
+          background: #8a8f8c;
+          border: 2px solid #ffffff;
+          box-shadow: 0 1px 4px rgba(15, 23, 42, 0.3);
+          cursor: pointer;
+        }
+        .results-map-container :global(.outside-pin.group) {
+          width: auto;
+          min-width: 24px;
+          height: 24px;
+          padding: 0 6px;
+          color: #ffffff;
+          font-size: 12px;
+          font-weight: 700;
+          line-height: 20px;
+          text-align: center;
+        }
+        .results-map-container :global(.outside-pin.selected) {
+          background: ${brand.grafite};
+          transform: scale(1.3);
+        }
         .results-map-container :global(.advanced-pin-count) {
           position: absolute;
           top: -8px;
@@ -438,15 +504,19 @@ export function ResultsMap({
             transition: transform 160ms ease-out;
           }
         }
+        /* "Usa la mappa interattiva" dell'immagine fissa sale sopra la barra "Vedi elenco". */
+        .results-map-container :global(.static-map-button) {
+          bottom: calc(var(--map-bottom-inset, 0px) + 14px);
+        }
         /* "Usa la mappa interattiva" dell'immagine fissa sale sopra l'elenco. */
         .results-map-container.has-strip :global(.static-map-button) {
-          bottom: calc(env(safe-area-inset-bottom, 0px) + 100px);
+          bottom: calc(env(safe-area-inset-bottom, 0px) + var(--map-bottom-inset, 0px) + 100px);
         }
         .map-strip {
           position: absolute;
           left: 0;
           right: 0;
-          bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+          bottom: calc(env(safe-area-inset-bottom, 0px) + var(--map-bottom-inset, 0px) + 12px);
           z-index: 1000;
           display: flex;
           gap: 10px;

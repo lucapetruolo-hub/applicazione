@@ -37,6 +37,12 @@ export type ProfessionalPin = Pick<
 > & {
   /** Prestazione cercata che offre (voce di "Quanto costa"), per il link al profilo. */
   matchedServiceName?: string;
+  /**
+   * Fuori dall'elenco della ricerca per luogo (oltre la zona di chi lavora lì):
+   * puntino grigio finché non si cerca la sua zona con il pulsante della mappa
+   * (docs/changelog/2026-12-17-mappa-ed-elenco-allineati.md).
+   */
+  outsideList?: true;
 };
 
 /** Risposta di GET /professionals/search-page. */

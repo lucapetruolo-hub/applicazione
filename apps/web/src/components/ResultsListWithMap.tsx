@@ -10,7 +10,13 @@ import {
   PROFILE_REQUEST_SOURCE_PARAM,
   PUBLIC_AGENDA_DAYS,
   RESULT_FILTER_PARAMS,
+  SEARCH_FALLBACK_MAX_KM,
   activeResultFilterCount,
+  areaBeyondKm,
+  areaButtonLabel,
+  countInArea,
+  pinInList,
+  professionalsCount,
   agendaToPreviewDays,
   resultFilterEntries,
   resultsPageQuery,
@@ -89,6 +95,12 @@ function sameBounds(a: MapBounds | null, b: MapBounds | null): boolean {
 function sameFilters(a: ResultFilters, b: ResultFilters): boolean {
   return JSON.stringify(resultFilterEntries(a)) === JSON.stringify(resultFilterEntries(b));
 }
+
+/**
+ * Spazio della barra "Vedi elenco" in fondo alla mappa da telefono: 48 px,
+ * sopra la riga di Google (logo e "Termini", che devono restare visibili).
+ */
+const LIST_BAR_SPACE_PX = 66;
 
 /** Attesa prima di chiedere la pagina dopo uno spostamento della mappa o un filtro toccato. */
 const REFRESH_DELAY_MS = 350;
@@ -241,6 +253,7 @@ export function ResultsListWithMap({
   const mapToggleRef = useRef<HTMLButtonElement>(null);
   const mapCloseRef = useRef<HTMLButtonElement>(null);
   const listTopRef = useRef<HTMLDivElement>(null);
+  const listColRef = useRef<HTMLDivElement>(null);
   // "Espandi mappa" (riferimento miodottore.it): allarga la colonna mappa a
   // scapito della lista, solo da desktop — da mobile la mappa è già a piena
   // larghezza quando aperta, non ha senso "espanderla" ulteriormente.
@@ -368,6 +381,16 @@ export function ResultsListWithMap({
     setMobileMapOpen(false);
     // Il fuoco torna al pulsante "Mappa" da cui si era partiti.
     requestAnimationFrame(() => mapToggleRef.current?.focus());
+  }
+
+  // "Vedi elenco" sulla mappa da telefono: si chiude la mappa e l'elenco parte
+  // dalla prima scheda (docs/changelog/2026-12-17-mappa-ed-elenco-allineati.md).
+  function showListFromMap() {
+    setMobileMapOpen(false);
+    requestAnimationFrame(() => {
+      listColRef.current?.scrollIntoView({ block: "start" });
+      mapToggleRef.current?.focus({ preventScroll: true });
+    });
   }
 
   // Mappa a schermo intero: la pagina sotto non scorre, Esc chiude, il
@@ -528,6 +551,36 @@ export function ResultsListWithMap({
   // Le schede della pagina hanno già l'agenda per l'anteprima.
   const shownById = new Map(shown.results.map((pro) => [pro.id, pro]));
   const mapProfessionals: MapProfessional[] = pins ? pins.map((pin) => shownById.get(pin.id) ?? pin) : shown.results;
+  // Mappa ed elenco dicono la stessa cosa (scelta di Luca del 17/12,
+  // docs/changelog/2026-12-17-mappa-ed-elenco-allineati.md): puntini pieni per
+  // chi è nell'elenco, grigi per gli altri. Le schede della pagina hanno perso
+  // il segno "fuori" dei puntini: si guarda il puntino.
+  const pinById = new Map((pins ?? []).map((pin) => [pin.id, pin]));
+  const isInList = (pro: MapProfessional) => pinInList(pinById.get(pro.id) ?? pro, areaBounds);
+  // Quanti ne mostrerà l'elenco cercando nell'inquadratura: gli stessi
+  // puntini che l'API mette nella zona (finché non arrivano, senza numero).
+  const areaCount = pins && liveBounds ? countInArea(pins, liveBounds) : null;
+  // La mappa inquadra più in là dei 100 km fin dove arrivano i puntini.
+  const beyondPins =
+    Boolean(city && fallbackCenter && liveBounds) &&
+    areaBeyondKm(liveBounds!, { lat: fallbackCenter![0], lon: fallbackCenter![1] }, SEARCH_FALLBACK_MAX_KM);
+  // Riga sotto il pulsante, finché non lo si preme: cosa mostra ora l'elenco.
+  const listStillShows = areaBounds
+    ? "L'elenco mostra ancora la zona cercata prima"
+    : city
+      ? `L'elenco mostra ancora la zona di ${city}`
+      : "L'elenco mostra ancora la ricerca di prima";
+  // Perché un puntino è grigio, detto con il luogo: nella prova alla cieca un
+  // puntino grigio senza spiegazione faceva pensare "devo pagare per
+  // diventare grande" (docs/changelog/2026-12-17-mappa-ed-elenco-allineati.md).
+  const someOutside = mapProfessionals.some((pro) => !isInList(pro));
+  const greyMeaning = areaBounds
+    ? "In grigio chi è fuori dalla zona cercata"
+    : city
+      ? `In grigio chi è troppo lontano da ${city}`
+      : "In grigio chi non è nell'elenco";
+  // Barra "Vedi elenco" in fondo alla mappa da telefono, nascosta con l'anteprima aperta.
+  const listBarShown = phoneMapOpen && mapSelectedId === null;
   const loadMapAvailability = useMemo(
     () =>
       async (id: string): Promise<MapAvailability> => {
@@ -701,7 +754,7 @@ export function ResultsListWithMap({
     // desktop "normale" (~1000px, non a schermo intero) ricadeva comunque
     // sotto i 1021px e mostrava il layout impilato da mobile — sbagliato, non
     // era uno schermo stretto. 700px isola davvero solo i telefoni.
-    <div className="results-layout">
+    <div className={`results-layout${showMap && areaBounds ? " area-searched" : ""}`}>
       {showFilters ? (
         <div className="filters-backdrop" role="presentation" onClick={closeOnBackdrop(closeFilters)}>
           <div className="filters-modal" role="dialog" aria-modal="true" aria-label="Filtri">
@@ -998,25 +1051,43 @@ export function ResultsListWithMap({
             {phoneMapOpen || wideScreen ? (
               <div className="map-top-bar">
                 {areaMoved ? (
-                  <button
-                    type="button"
-                    className="map-search-area"
-                    onClick={() => {
-                      setAreaBounds(liveBounds);
-                      setAreaSweep((n) => n + 1);
-                    }}
-                  >
-                    <RotateCw size={16} strokeWidth={2} aria-hidden />
-                    Cerca in quest&apos;area
-                  </button>
+                  <div className="map-area-ask">
+                    {areaCount === 0 ? (
+                      <span className="map-search-area map-area-count" role="status">
+                        Nessun professionista in quest&apos;area
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="map-search-area"
+                        onClick={() => {
+                          setAreaBounds(liveBounds);
+                          setAreaSweep((n) => n + 1);
+                        }}
+                      >
+                        <RotateCw size={16} strokeWidth={2} aria-hidden />
+                        {areaButtonLabel(areaCount)}
+                      </button>
+                    )}
+                    {/* Allargando oltre i 100 km basta dire fin dove arrivano i
+                        puntini: tre scritte una sotto l'altra erano troppe. */}
+                    <span className="map-area-hint">
+                      {beyondPins ? `Sulla mappa vedi solo chi è entro ${SEARCH_FALLBACK_MAX_KM} km da ${city}` : listStillShows}
+                    </span>
+                  </div>
                 ) : areaBounds ? (
-                  <span className="map-search-area map-area-count" role="status">
-                    {areaLoading
-                      ? "Cerco in quest'area…"
-                      : shown.total === 0
-                        ? "Nessun professionista qui"
-                        : `${shown.total} professionist${shown.total === 1 ? "a" : "i"} qui`}
-                  </span>
+                  <div className="map-area-ask">
+                    <span className="map-search-area map-area-count" role="status">
+                      {areaLoading
+                        ? "Cerco in quest'area…"
+                        : shown.total === 0
+                          ? "Nessun professionista qui"
+                          : `${shown.total} professionist${shown.total === 1 ? "a" : "i"} qui`}
+                    </span>
+                    {someOutside ? <span className="map-area-hint">{greyMeaning}</span> : null}
+                  </div>
+                ) : someOutside ? (
+                  <span className="map-area-hint">{greyMeaning}</span>
                 ) : null}
               </div>
             ) : null}
@@ -1053,14 +1124,23 @@ export function ResultsListWithMap({
                   profileHref={mapProfileHref}
                   renderSave={renderMapSave}
                   onSelectedChange={setMapSelectedId}
+                  inList={isInList}
+                  bottomInset={listBarShown ? LIST_BAR_SPACE_PX : 0}
                 />
               ) : null}
             </YStack>
+            {listBarShown ? (
+              <button type="button" className="map-list-bar" onClick={showListFromMap}>
+                <span>{`${professionalsCount(shown.total)} in elenco`}</span>
+                <span aria-hidden="true">·</span>
+                <strong>Vedi elenco</strong>
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}
 
-      <div className="results-list-col">
+      <div ref={listColRef} className="results-list-col">
         <YStack gap="3">
           {/* Il bottone filtri vive DENTRO la colonna lista (sopra
               l'intestazione), non come figlio diretto del layout a righe:
@@ -1144,7 +1224,14 @@ export function ResultsListWithMap({
           {showMap && areaBounds ? (
             <div className="map-area-notice">
               <span>
-                {!areaLoading && shown.total === 0 ? "Nessuno nella zona cercata sulla mappa." : "Solo la zona cercata sulla mappa."}
+                {/* Con il numero: il titolo della pagina resta quello della
+                    città e nella prova alla cieca i due numeri sembravano in
+                    contrasto. */}
+                {areaLoading
+                  ? "Cerco nella zona della mappa…"
+                  : shown.total === 0
+                    ? "Nessuno nella zona cercata sulla mappa."
+                    : `${professionalsCount(shown.total)} nella zona cercata sulla mappa.`}
               </span>
               <button type="button" className="map-area-reset" onClick={() => setAreaBounds(null)}>
                 {city ? `Torna a ${city}` : "Mostra tutti"}
@@ -1534,11 +1621,13 @@ export function ResultsListWithMap({
         }
         /* Al centro, lasciando a destra lo spazio della X (e altrettanto a
            sinistra, perché resti centrato come su miodottore.it). */
+        /* Da telefono sotto la X, a tutta larghezza: "Mostra 12 professionisti
+           in quest'area" non sta tra la X e il bordo. */
         .map-top-bar {
           position: absolute;
-          top: calc(env(safe-area-inset-top, 0px) + 14px);
-          left: 70px;
-          right: 70px;
+          top: calc(env(safe-area-inset-top, 0px) + 68px);
+          left: 12px;
+          right: 12px;
           z-index: 600;
           display: flex;
           justify-content: center;
@@ -1570,6 +1659,52 @@ export function ResultsListWithMap({
           white-space: nowrap;
           box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
           cursor: pointer;
+        }
+        .map-area-ask {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 6px;
+          max-width: 100%;
+        }
+        /* Cosa mostra ora l'elenco, finché non si preme il pulsante. */
+        .map-area-hint {
+          max-width: 100%;
+          padding: 4px 12px;
+          border-radius: 999px;
+          background: ${brand.calce};
+          color: ${brand.grafite};
+          font-size: 13px;
+          font-weight: 600;
+          line-height: 1.35;
+          text-align: center;
+          box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+        }
+        /* Da telefono, in fondo alla mappa: quanti sono nell'elenco e come tornarci. */
+        .map-list-bar {
+          position: absolute;
+          /* A sinistra: a destra in basso ci sono i comandi di Google. */
+          left: 12px;
+          max-width: calc(100% - 76px);
+          bottom: calc(env(safe-area-inset-bottom, 0px) + 30px);
+          z-index: 600;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          min-height: 48px;
+          padding: 0 18px;
+          border: none;
+          border-radius: 999px;
+          background: ${brand.grafite};
+          color: #ffffff;
+          font-size: 15px;
+          white-space: nowrap;
+          box-shadow: 0 6px 18px rgba(15, 23, 42, 0.3);
+          cursor: pointer;
+        }
+        .map-list-bar:focus-visible {
+          outline: 3px solid ${brand.cianografiaPieno};
+          outline-offset: 2px;
         }
         .map-search-area.map-area-count {
           background: ${brand.calce};
@@ -1631,6 +1766,8 @@ export function ResultsListWithMap({
         .results-list-col {
           width: 100%;
           min-width: 0;
+          /* "Vedi elenco" porta qui: sotto l'intestazione fissa del sito. */
+          scroll-margin-top: 80px;
         }
         @media (min-width: 700px) {
           .results-layout {

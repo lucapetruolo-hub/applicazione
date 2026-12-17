@@ -9539,6 +9539,12 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   font-size: 0.75em;
   color: #5e5a54;
 }
+/* Dopo il pulsante della mappa l'elenco mostra un'altra zona, con il suo
+   numero: quello della città nel titolo sembrava in contrasto (prova alla
+   cieca, docs/changelog/2026-12-17-mappa-ed-elenco-allineati.md). */
+.results-title:has(+ .results-layout.area-searched) .results-count {
+  display: none;
+}
 @media (min-width: 1021px) {
   .results-title {
     margin: 4px 0 16px;

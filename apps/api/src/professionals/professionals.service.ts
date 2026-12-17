@@ -619,7 +619,13 @@ export class ProfessionalsService {
   async pins(params: ProfessionalSearchParams, filters: ResultFilters, now = new Date()): Promise<ProfessionalPin[]> {
     // Con un comune: tutti entro SEARCH_FALLBACK_MAX_KM, non tutta Italia
     // (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md).
-    const rows = (await this.aroundSearchedCity(params)) ?? (await this.rankedSearch(params));
+    const around = await this.aroundSearchedCity(params);
+    const rows = around ?? (await this.rankedSearch(params));
+    // Chi è nell'elenco della ricerca per luogo (zona di lavoro, il più
+    // vicino): gli altri puntini sono grigi finché non si cerca la loro zona
+    // (docs/changelog/2026-12-17-mappa-ed-elenco-allineati.md). Basta la
+    // scelta dei trovati di searchScope, senza leggere di nuovo i profili.
+    const listIds = around ? ((await this.searchScope(params))?.distanceById ?? null) : null;
     const found = await this.applyResultFilters(rows, filters, now);
     return found
       .filter((pro) => pro.latitude !== 0 || pro.longitude !== 0)
@@ -641,6 +647,7 @@ export class ProfessionalsService {
           verified: pro.verified,
           ...(pro.distanceKm !== undefined ? { distanceKm: pro.distanceKm } : {}),
           ...(matchedServiceName ? { matchedServiceName } : {}),
+          ...(listIds && !listIds.has(pro.id) ? { outsideList: true as const } : {}),
         };
       });
   }
