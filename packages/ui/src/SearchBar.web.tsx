@@ -106,6 +106,7 @@ export function SearchBar(props: SearchBarProps) {
             onSelect={bar.handleSelectProfessional}
             value={query}
             onChangeText={bar.handleQueryChange}
+            onSubmit={bar.runSearch}
             placeholder="Cosa ti serve?"
             inputClassName="search-pill-input"
             size="3"
@@ -115,7 +116,7 @@ export function SearchBar(props: SearchBarProps) {
         </div>
         <div className={`is_View ${styles.pillDivider}`} aria-hidden="true" />
         <div className={`is_View ${styles.pillCity}`}>
-          <Autocomplete {...cityField} value={city} onChangeText={bar.setCity} placeholder="Città" inputClassName="search-pill-input" size="3" />
+          <Autocomplete {...cityField} value={city} onChangeText={bar.setCity} onSubmit={bar.runSearch} placeholder="Città" inputClassName="search-pill-input" size="3" />
         </div>
         {wrapSearchButton(
           <Button variant="primary" size="3" width={38} height={38} paddingHorizontal={0} borderRadius={999} aria-label="Cerca" onPress={bar.runSearch}>
@@ -163,6 +164,7 @@ export function SearchBar(props: SearchBarProps) {
             onSelect={bar.handleSelectProfessional}
             value={query}
             onChangeText={bar.handleQueryChange}
+            onSubmit={bar.runSearch}
             // Etichetta vera sopra il campo ed esempio corto dentro: quello
             // lungo di prima veniva tagliato ("Es. Idraulico, Elettricis").
             // L'esempio dice che il campo capisce anche il problema (§392,
@@ -195,6 +197,7 @@ export function SearchBar(props: SearchBarProps) {
             {...cityField}
             value={city}
             onChangeText={bar.setCity}
+            onSubmit={bar.runSearch}
             label={mode === "online" ? "Città (facoltativa)" : "Città"}
             focusRef={bar.cityFocusRef}
             id={`${bar.fieldId}-citta`}

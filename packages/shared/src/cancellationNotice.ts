@@ -199,7 +199,9 @@ export function cancellationTerms(input: CancellationTermsInput): CancellationTe
 
   // Prima del preavviso.
   const noticeLine: CancellationLine = {
-    text: stage === "offer" ? `Avvisa almeno ${notice} prima.` : `Se devi annullare, avvisa almeno ${notice} prima.`,
+    // Sempre con "Se devi annullare": da solo "Avvisa almeno 48 ore prima." non diceva di cosa
+    // (giro delle novità del 17/12/2026, docs/changelog/2026-12-17-frasi-giro-novita.md).
+    text: `Se devi annullare, avvisa almeno ${notice} prima.`,
     tone: stage === "offer" ? "plain" : "muted",
   };
   if (money.kind === "kept") {

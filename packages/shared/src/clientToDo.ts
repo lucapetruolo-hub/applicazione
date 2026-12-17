@@ -50,7 +50,7 @@ export type ClientToDoBooking = {
   reopenRequestedBy: "CLIENT" | "PROFESSIONAL" | null;
   issue: (Pick<JobIssueSummary, "status" | "refundOfferEurCents" | "proRepliedInChat"> & Partial<Pick<JobIssueSummary, "clientInfoDueAt">>) | null;
   payment: Pick<JobPaymentSummary, "method" | "stage" | "balanceDueEurCents" | "balanceAutoChargeAt" | "balanceDirect" | "depositEurCents"> | null;
-  dateChange: Pick<BookingDateChange, "proposedBy" | "start" | "end"> | null;
+  dateChange: (Pick<BookingDateChange, "proposedBy" | "start" | "end"> & Partial<Pick<BookingDateChange, "extraDay">>) | null;
   serviceMode?: "HOME" | "ONLINE" | null;
   /** Ultimo giorno per segnalare un problema con rimborso (ora di parete), dall'API. */
   issueRefundDeadline?: string | null;
@@ -282,9 +282,12 @@ export function clientBookingToDos(request: ClientToDoRequest, booking: ClientTo
     list.push({
       ...base,
       kind: "DATE_CHANGE",
-      tag: "Nuova data proposta",
+      // Giorni in più: il lavoro non si sposta, si allunga (giro delle novità del 17/12).
+      tag: booking.dateChange.extraDay ? "Giorni in più" : "Nuova data proposta",
       tone: "warn",
-      text: `Chiede di spostare a ${slotText(booking.dateChange.start, booking.dateChange.end)}. Se non rispondi resta la data di prima.`,
+      text: booking.dateChange.extraDay
+        ? `Gli servono più giorni: il lavoro diventerebbe ${slotText(booking.dateChange.start, booking.dateChange.end)}. Se non rispondi resta com'è.`
+        : `Propone una nuova data: ${slotText(booking.dateChange.start, booking.dateChange.end)}. Se non rispondi resta la data di prima.`,
       action: "open",
       actionLabel: CLIENT_TO_DO_WORDS.answer,
     });

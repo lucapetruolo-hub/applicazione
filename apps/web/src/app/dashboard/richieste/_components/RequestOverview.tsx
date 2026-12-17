@@ -83,7 +83,8 @@ export function tileDetails(
   }
   const join = (parts: (string | null)[]) => parts.filter(Boolean).join(" · ") || null;
   const details: Record<TileKey, string | null> = {
-    da_quotare: join([urgent ? plural(urgent, "urgente", "urgenti") : null, changes ? plural(changes, "modifica", "modifiche") : null]),
+    da_quotare: join([urgent ? plural(urgent, "urgente", "urgenti") : null, // Stesse parole dell'etichetta "Altra data dal cliente" (docs/glossario.md); "1 modifica" non diceva di cosa.
+      changes ? plural(changes, "altra data dal cliente", "altre date dai clienti") : null]),
     in_attesa: oldestSent ? `il più vecchio del ${new Date(oldestSent).toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "Europe/Rome" })}` : null,
     accettata: join([toClose ? `${toClose} da chiudere` : null, next ? `prossimo ${shortDay(next)}` : null]),
     completata: doneThisMonth ? `${doneThisMonth} in questo mese` : null,

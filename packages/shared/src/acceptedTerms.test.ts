@@ -37,7 +37,7 @@ test("accettato in tempo: salva le frasi lette, le cifre e le due ore", () => {
   const terms = buildAcceptedTerms({ ...base, phaseSeen: "free", seenAt: "2026-11-19T06:55:00.000Z", now: BEFORE });
   assert.equal(terms.phaseSeen, "free");
   assert.equal(terms.phaseAtAcceptance, "free");
-  assert.equal(clean(terms.notice), "Avvisa almeno 24 ore prima.");
+  assert.equal(clean(terms.notice), "Se devi annullare, avvisa almeno 24 ore prima.");
   assert.equal(clean(terms.money), "Annullamento gratuito fino a giovedì 19 novembre alle 08:00. Dopo, l'acconto di 24,00 € non è rimborsabile.");
   assert.equal(clean(terms.payment), "24,00 € adesso con la carta, il resto (96,00 €) a lavoro finito direttamente al professionista");
   assert.equal(terms.nowEurCents, 2400);

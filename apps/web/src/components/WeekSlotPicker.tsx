@@ -176,6 +176,10 @@ export function WeekSlotPicker<S extends WeekSlot>({
                         // Radio spento come una fascia non sceglibile: il lettore di schermo la legge "non disponibile".
                         <button key={`full-${time}`} type="button" role="radio" aria-checked={false} disabled className="slot-pill is-full" aria-label={`${time}, al completo`}>
                           {time}
+                          {/* Scritto anche a vista: il solo grigio non diceva perché non si sceglie (giro delle novità del 17/12/2026). */}
+                          <span className="slot-pill-full-note" aria-hidden>
+                            al completo
+                          </span>
                         </button>
                       );
                     }

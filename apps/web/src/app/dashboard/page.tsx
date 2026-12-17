@@ -566,7 +566,7 @@ export default function DashboardTodayPage() {
                   <span className="today-row-sub">
                     {booking.interruptRequestedAt
                       ? "Chiede di interrompere il lavoro"
-                      : `Non c'è ${formatAppointmentDate(`${booking.skipDayRequestedFor}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" })} e chiede di spostarlo in fondo`}
+                      : `Il cliente non c'è ${formatAppointmentDate(`${booking.skipDayRequestedFor}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" })}: chiede di spostare quel giorno alla fine del lavoro`}
                   </span>
                 </span>
                 <span className="today-row-cta">Rispondi</span>

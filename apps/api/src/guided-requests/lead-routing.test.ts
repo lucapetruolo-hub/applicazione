@@ -29,4 +29,10 @@ describe("computeDirectForwardAt (inoltro di una richiesta diretta, §209)", () 
   it("normale: 6 ore contate dalle 8 alle 21 (19:00 → 2 ore oggi e 4 domattina → 12:00)", () => {
     expect(computeDirectForwardAt(false, new Date("2026-09-24T17:00:00Z")).toISOString()).toBe("2026-09-25T10:00:00.000Z");
   });
+
+  // Giro delle novità del 17/12/2026: ore tonde, uguali per cliente e professionista.
+  it("ora tonda in avanti: quarto d'ora per le normali, 5 minuti per le urgenti", () => {
+    expect(computeDirectForwardAt(false, new Date("2026-09-24T08:01:30Z")).toISOString()).toBe("2026-09-24T14:15:00.000Z");
+    expect(computeDirectForwardAt(true, new Date("2026-09-24T08:01:30Z")).toISOString()).toBe("2026-09-24T09:05:00.000Z");
+  });
 });
