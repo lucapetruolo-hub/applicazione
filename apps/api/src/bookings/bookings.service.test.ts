@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { BookingsService } from "./bookings.service";
-import { wallClockNow } from "@professionisti/shared";
+import { JOB_ISSUE_PHOTO_MISSING, wallClockNow } from "@professionisti/shared";
 
 /**
  * Flusso critico: creazione della Booking dall'accettazione di un
@@ -621,7 +621,7 @@ describe("BookingsService.reportIssue — orario dell'appuntamento in ora italia
       scheduledEndAt: new Date("2026-11-05T22:30:00Z"),
       clientConfirmedCompletedAt: null,
       professionalCompletedAt: null,
-      professionalProfile: { userId: "pro-user-1" },
+      professionalProfile: { userId: "pro-user-1", category: { slug: "idraulico" } },
       quote: { guidedRequestId: "gr-1" },
       issue: null,
       jobPayment: null,
@@ -656,7 +656,7 @@ describe("BookingsService.reportIssue — orario dell'appuntamento in ora italia
       clientConfirmedCompletedAt: null,
       professionalCompletedAt: null,
       professionalProfileId: "pro-1",
-      professionalProfile: { userId: "pro-user-1" },
+      professionalProfile: { userId: "pro-user-1", category: { slug: "idraulico" } },
       quote: { guidedRequestId: "gr-1" },
       issue: null,
       jobPayment: null,
@@ -666,6 +666,34 @@ describe("BookingsService.reportIssue — orario dell'appuntamento in ora italia
       "https://example.com/a.jpg",
       "https://example.com/b.mp4",
     ]);
+  });
+  it("Babysitter e Dogsitter: si segnala un servizio non svolto anche senza foto; per gli altri la foto resta obbligatoria", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-06T10:00:00Z"));
+    const booking = (slug: string) => ({
+      id: "b-1",
+      clientId: "client-1",
+      status: "COMPLETED",
+      scheduledAt: new Date("2026-11-05T09:00:00Z"),
+      scheduledEndAt: new Date("2026-11-05T11:00:00Z"),
+      clientConfirmedCompletedAt: null,
+      professionalCompletedAt: null,
+      professionalProfileId: "pro-1",
+      professionalProfile: { userId: "pro-user-1", category: { slug: "idraulico" } },
+      quote: { guidedRequestId: "gr-1", guidedRequest: { category: { slug } } },
+      issue: null,
+      jobPayment: null,
+    });
+    const { service, prisma } = buildService({
+      jobIssue: { create: vi.fn().mockResolvedValue({ id: "is-1", status: "CHAT" }) },
+      jobPayment: { updateMany: vi.fn() },
+    });
+    const input = { type: "BAD_WORK" as const, description: "Non è venuta all'orario concordato.", photoUrls: [] };
+    (prisma.booking.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(booking("idraulico"));
+    await expect(service.reportIssue("client-1", "b-1", input)).rejects.toThrow(JOB_ISSUE_PHOTO_MISSING);
+    (prisma.booking.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(booking("babysitter"));
+    const care = await service.reportIssue("client-1", "b-1", input).then(() => null, (e: unknown) => e);
+    expect(care instanceof Error ? care.message : "").not.toBe(JOB_ISSUE_PHOTO_MISSING);
   });
 });
 

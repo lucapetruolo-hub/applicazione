@@ -72,7 +72,7 @@ import {
   type AcceptedTerms,
   acceptedPaymentForPro,
   chatContactKind,
-  cancelNoteContactMessage, QUOTE_ACCEPTED_EVENT_START, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday, clientBookingToDos, type ClientToDo, type ClientToDoRequest } from "@professionisti/shared";
+  cancelNoteContactMessage, QUOTE_ACCEPTED_EVENT_START, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday, clientBookingToDos, type ClientToDo, type ClientToDoRequest, jobIssuePhotoRequired, JOB_ISSUE_PHOTO_MISSING } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { serializeExtraItem, serializeJobStage } from "./extra-items";
 import { BOOKING_CALENDAR_INCLUDE, bookingCalendar } from "../email/booking-calendar";
@@ -2257,8 +2257,8 @@ export class BookingsService implements OnModuleInit {
     const booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
       include: {
-        professionalProfile: { select: { userId: true } },
-        quote: { select: { guidedRequestId: true } },
+        professionalProfile: { select: { userId: true, category: { select: { slug: true } } } },
+        quote: { select: { guidedRequestId: true, guidedRequest: { select: { category: { select: { slug: true } } } } } },
         issue: { select: { id: true } },
         jobPayment: { select: { paymentMethod: true, balanceAutoChargeAt: true } },
       },
@@ -2268,6 +2268,12 @@ export class BookingsService implements OnModuleInit {
     }
     if (booking.issue) {
       throw new ConflictException("Hai già segnalato un problema su questo lavoro.");
+    }
+    // Foto obbligatoria per un lavoro non andato bene, tranne Babysitter e Dogsitter
+    // (docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md).
+    const jobCategory = booking.quote?.guidedRequest?.category.slug ?? booking.professionalProfile.category.slug;
+    if (jobIssuePhotoRequired(input.type, jobCategory) && input.photoUrls.length === 0) {
+      throw new BadRequestException(JOB_ISSUE_PHOTO_MISSING);
     }
     // Orari degli appuntamenti in ora italiana scritta come UTC: si confrontano con
     // wallClockNow(), non con new Date(), altrimenti la segnalazione si apriva un'ora

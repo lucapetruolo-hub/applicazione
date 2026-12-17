@@ -87,6 +87,7 @@ export function BookingSection({
   onReportProblem,
   rebookHref,
   rebookReminder,
+  careJob = false,
 }: {
   booking: ClientBooking;
   token: string;
@@ -100,6 +101,8 @@ export function BookingSection({
   rebookHref?: string;
   /** "Ti servirà di nuovo?" a lavoro terminato (docs/changelog/2026-11-08-promemoria-manutenzione.md). */
   rebookReminder?: { guidedRequestId: string; remindAt: string | null; categorySlug: string };
+  /** Babysitter o Dogsitter: niente "Mostra le foto del lavoro nel profilo", il profilo non le mostra (docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md). */
+  careJob?: boolean;
 }) {
   const [showClientCompleteModal, setShowClientCompleteModal] = useState(false);
   // Da "Le mie recensioni" si arriva con ?recensione=<id>: la finestra si apre
@@ -1018,7 +1021,7 @@ export function BookingSection({
               </Text>
             </XStack>
             {/* "Lavori fatti": l'ok alle foto del professionista si dà o si toglie anche dopo (docs/changelog/2026-11-08-lavori-fatti.md). */}
-            {booking.myReview && booking.status === "COMPLETED" && booking.professionalCompletionPhotoUrls.length > 0 && !booking.professionalAccountDeleted ? (
+            {booking.myReview && booking.status === "COMPLETED" && booking.professionalCompletionPhotoUrls.length > 0 && !booking.professionalAccountDeleted && !careJob ? (
               <ShowcaseToggle token={token} reviewId={booking.myReview.id} initial={booking.myReview.showcase} professionalName={booking.businessName} />
             ) : null}
             {/* Una volta sola, dopo una segnalazione a lavoro chiuso senza accordo (decisione di Luca del 30/10/2026). */}
@@ -1105,7 +1108,7 @@ export function BookingSection({
           title="Recensisci il professionista"
           subtitle="Com'è andato il lavoro? Raccontalo ora, finché è fresco."
           uploadPhoto={(file) => apiClient.uploadReviewPhoto(token, file).then((r) => r.imageUrl)}
-          showcase={booking.professionalCompletionPhotoUrls.length > 0 ? { photoUrls: booking.professionalCompletionPhotoUrls, professionalName: booking.businessName } : undefined}
+          showcase={booking.professionalCompletionPhotoUrls.length > 0 && !careJob ? { photoUrls: booking.professionalCompletionPhotoUrls, professionalName: booking.businessName } : undefined}
           onSubmit={handleSubmitReview}
           onClose={closeReviewModal}
         />

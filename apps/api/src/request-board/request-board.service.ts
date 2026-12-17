@@ -86,7 +86,7 @@ const SYSTEM = `Riscrivi la richiesta di lavoro di un cliente per una bacheca pu
 
 Rispondi con:
 - title: cosa serve, massimo 8 parole, con la prima lettera maiuscola e senza punto finale (es. "Perdita sotto il lavandino della cucina").
-- summary: una o due frasi, massimo 200 caratteri, con quello che serve a un artigiano per capire il lavoro (cosa non va, da quanto, materiali, misure, quantità).
+- summary: una o due frasi, massimo 200 caratteri, con quello che serve a un professionista per capire il lavoro (cosa non va, da quanto, materiali, misure, quantità).
 - publishable: false se il testo non è una richiesta di lavoro, è offensivo, o senza i dati personali non resta niente di utile.
 
 Togli sempre: nomi di persone, ditte e professionisti, numeri di telefono, email, link, vie, numeri civici, piani e interni, nomi di condomini, quartieri e frazioni, date o periodi in cui la casa resta vuota (ferie, viaggi, ricoveri), allarmi, casseforti, oggetti di valore, salute, bambini, animali, età, prezzi o budget del cliente. Non aggiungere niente che il cliente non ha scritto e non dare consigli su come fare il lavoro.

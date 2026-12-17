@@ -575,6 +575,18 @@ export const JOB_ISSUE_DECISION_TEMPLATES: Record<JobIssueType, { decision: "UPH
       label: "Lavoro conforme al preventivo",
       note: "Il lavoro risulta conforme a quanto concordato nel preventivo e le foto non mostrano difetti. La segnalazione è respinta.",
     },
+    // Babysitter e Dogsitter: niente foto del lavoro, si decide da descrizione e chat
+    // (docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md).
+    {
+      decision: "UPHELD",
+      label: "Babysitter e dogsitter: servizio NON svolto come concordato",
+      note: "Dalla descrizione e dalla chat risulta che il servizio di cura non è stato svolto come concordato (orari, attenzioni o istruzioni ricevute). La segnalazione è accolta.",
+    },
+    {
+      decision: "REJECTED",
+      label: "Babysitter e dogsitter: servizio svolto come concordato",
+      note: "Dalla chat e dalle informazioni raccolte il servizio di cura risulta svolto come concordato. La segnalazione è respinta.",
+    },
     {
       decision: "REJECTED",
       label: "Soluzione offerta e rifiutata",
@@ -906,8 +918,16 @@ export const PROFESSIONAL_JOB_PROBLEM_REASONS = [
   { value: "NOT_PAID", label: "Il cliente non ha pagato" },
   { value: "JOB_DIFFERENT", label: "Il lavoro era diverso da quello descritto" },
   { value: "BEHAVIOR", label: "Comportamento scorretto del cliente" },
+  // Babysitter e Dogsitter (proposta 13, Luca 17/12/2026): la famiglia non rientra o il
+  // proprietario non torna a riprendere il cane (docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md).
+  { value: "NOT_BACK_ON_TIME", label: "Il cliente non è rientrato all'orario concordato", careOnly: true },
   { value: "OTHER", label: "Altro" },
 ] as const;
+
+/** I motivi da mostrare per un lavoro: quelli dei mestieri di cura solo a Babysitter e Dogsitter. */
+export function professionalJobProblemReasonsFor(careJob: boolean) {
+  return PROFESSIONAL_JOB_PROBLEM_REASONS.filter((reason) => careJob || !("careOnly" in reason));
+}
 export type ProfessionalJobProblemReason = (typeof PROFESSIONAL_JOB_PROBLEM_REASONS)[number]["value"];
 /** Inizio del motivo salvato sulla segnalazione: distingue queste da "Segnala richiesta". */
 // Testo salvato nel database e cercato con startsWith: non cambiarlo (glossario: eccezione voluta).

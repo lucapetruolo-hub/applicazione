@@ -1,3 +1,4 @@
+import { ReviewPhotoCheckService } from "../reviews/review-photo-check";
 import { CategoriesModule } from "../categories/categories.module";
 import { SiteCountsModule } from "../site-counts/site-counts.module";
 import { ProfessionalVerificationModule } from "../professional-verification/professional-verification.module";
@@ -19,7 +20,7 @@ import { CoverImageCheckService } from "./cover-image-check";
 @Module({
   imports: [AuthModule, NotificationsModule, GuidedRequestsModule, ProfessionalMetricsModule, TimelineModule, SubscriptionsModule, ProfessionalVerificationModule, CategoriesModule, AgendaModule, SiteCountsModule, ServiceNamesModule],
   controllers: [ProfessionalsController],
-  providers: [ProfessionalsService, AwayService, PersonalLinkService, CoverImageCheckService],
+  providers: [ProfessionalsService, AwayService, PersonalLinkService, CoverImageCheckService, ReviewPhotoCheckService],
   exports: [ProfessionalsService],
 })
 export class ProfessionalsModule {}

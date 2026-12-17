@@ -16,6 +16,7 @@ import {
   jobIssueSanctionNotice,
   professionalRestrictions,
   reportJobIssueSchema,
+  jobIssuePhotoRequired,
 } from "@professionisti/shared";
 
 const HOUR = 60 * 60 * 1000;
@@ -156,12 +157,13 @@ describe("ricorso del professionista (§167)", () => {
 });
 
 describe("prove minime ed esito standard (§167)", () => {
-  it("lavoro non andato bene: serve almeno una foto", () => {
-    expect(reportJobIssueSchema.safeParse({ type: "BAD_WORK", description: "Perdite dal lavandino", photoUrls: [] }).success).toBe(false);
-    expect(
-      reportJobIssueSchema.safeParse({ type: "BAD_WORK", description: "Perdite dal lavandino", photoUrls: ["https://x.it/a.jpg"] }).success,
-    ).toBe(true);
+  it("lavoro non andato bene: serve almeno una foto, tranne per Babysitter e Dogsitter", () => {
     expect(reportJobIssueSchema.safeParse({ type: "NO_SHOW", description: "Non è mai arrivato", photoUrls: [] }).success).toBe(true);
+    expect(jobIssuePhotoRequired("BAD_WORK", "idraulico")).toBe(true);
+    expect(jobIssuePhotoRequired("BAD_WORK", null)).toBe(true);
+    expect(jobIssuePhotoRequired("NO_SHOW", "idraulico")).toBe(false);
+    expect(jobIssuePhotoRequired("BAD_WORK", "babysitter")).toBe(false);
+    expect(jobIssuePhotoRequired("BAD_WORK", "dogsitter")).toBe(false);
   });
   it("il professionista con esito accolto legge del ricorso, tutti leggono di mediazione e giudice", () => {
     const pro = jobIssueOutcomeText({ type: "NO_SHOW", decision: "UPHELD", note: "Nessuna risposta.", audience: "professional" });
