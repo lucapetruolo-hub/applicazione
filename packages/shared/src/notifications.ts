@@ -264,8 +264,8 @@ export const NOTIFICATION_TOPIC_INFO: Record<NotificationTopic, NotificationTopi
     activeChannels: ["inApp", "email"],
   },
   promemoria: {
-    professional: { label: "Promemoria che imposti tu", description: "Il \"ricordamelo\" scelto dal menu di una richiesta." },
-    client: { label: "Promemoria che imposti tu", description: "Il \"ricordamelo\" scelto dal menu di una richiesta e quello per rifare un lavoro terminato." },
+    professional: { label: "Promemoria che imposti tu", description: "Quando su una richiesta scegli \"Ricordamelo domani alle 9\"." },
+    client: { label: "Promemoria che imposti tu", description: "Quando su una richiesta scegli \"Ricordamelo\", anche per rifare un lavoro terminato." },
     // REBOOK_REMINDER: "Ricordamelo tra…" a lavoro terminato, anche via email
     // con "Prenota di nuovo" (docs/changelog/2026-11-08-promemoria-manutenzione.md).
     // REQUEST_REMINDER resta solo sul sito: nessuna email per lui.

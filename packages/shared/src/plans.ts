@@ -380,7 +380,7 @@ export interface SubscriptionCheckoutResult {
  * Proporre Plus nei mesi gratis (decisione di Luca del 25/11/2026,
  * docs/changelog/2026-11-25-conti-del-mese.md): a chi riceve più richieste
  * di quanti lavori Base gli lascia accettare, prima che finisca i lavori
- * (al limite c'è già l'avviso "Hai esaurito l'abbonamento").
+ * (al limite c'è già l'avviso "Hai finito i lavori di …").
  */
 export function shouldSuggestPlus(sub: MySubscription): boolean {
   return (

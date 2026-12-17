@@ -17,7 +17,6 @@ import {
   SITE_ADVICE_LEVEL_LABEL,
   type SiteAdviceLevel,
   asScheduleChange,
-  formatClockDeadline,
   formatItalianUntil,
   jobPlaceLabel,
   serviceModeLabel,
@@ -86,6 +85,13 @@ type Payload = Record<string, unknown>;
 type Builder = (payload: Payload, ctx: NotificationEmailContext) => EmailContent | null;
 
 /** Nota scritta dall'altra parte, riportata nell'email (docs/CHANGELOG.md §196). */
+/** Titolo dell'email sul preventivo con data o orario cambiati: un avviso, non un ordine. */
+const QUOTE_SCHEDULE_CHANGED_TITLE: Record<"date" | "time" | "both", string> = {
+  date: "Nuova data nel preventivo",
+  time: "Nuovo orario nel preventivo",
+  both: "Nuova data e nuovo orario nel preventivo",
+};
+
 function quotedNote(payload: Payload): string[] {
   return typeof payload.note === "string" && payload.note.trim() ? [`Nota: "${payload.note.trim()}"`] : [];
 }
@@ -453,7 +459,9 @@ const BUILDERS: Record<string, Builder> = {
     const among = payload.audience === "chosen" && typeof payload.among === "number" && payload.among > 1 ? payload.among : null;
     // Diretta con "inoltrala se non risponde" (§209): l'ora in cui va anche ad altri.
     const forwardAt = direct ? str(payload.forwardAt) : null;
-    const forwardSoon = forwardAt && new Date(forwardAt).getTime() > Date.now() ? formatClockDeadline(forwardAt) : null;
+    // Nell'email giorno e ora per intero: "stanotte" o "domani" dipendono da
+    // quando la si legge (seconda prova alla cieca, docs/changelog/2026-12-17-prova-alla-cieca.md).
+    const forwardSoon = forwardAt && new Date(forwardAt).getTime() > Date.now() ? formatDayTime(forwardAt) : null;
     const others = among !== null ? (among === 2 ? "un altro professionista" : `altri ${among - 1} professionisti`) : null;
     return {
       kind: "notification",
@@ -536,14 +544,16 @@ const BUILDERS: Record<string, Builder> = {
 
   // "Ti serve ancora?" dopo 30 giorni in attesa di un mestiere che nessuno fa
   // vicino al cliente (docs/changelog/2026-11-17-richieste-in-attesa.md).
-  WAITING_REQUEST_STILL_NEEDED: (_payload, ctx) => ({
+  WAITING_REQUEST_STILL_NEEDED: (payload, ctx) => ({
     kind: "notification",
     subject: "Ti serve ancora? La tua richiesta è in attesa",
     greeting: ctx.name,
     title: "La tua richiesta è ancora in attesa",
     paragraphs: [
       `Non si è ancora iscritto nessuno che fa **${job(ctx)}** vicino a te.`,
-      "Se ti serve ancora non devi fare nulla: la teniamo aperta fino alla scadenza e la mandiamo appena arriva qualcuno. Se hai già risolto, ritirala da Le mie richieste.",
+      // Il giorno di chiusura e lo stesso nome del pulsante di "Hai trovato
+      // qualcuno?" (prova alla cieca, docs/changelog/2026-12-17-prova-alla-cieca.md).
+      `Se ti serve ancora non devi fare nulla: la teniamo aperta ${str(payload.openUntil) ? `fino ${formatItalianUntil(str(payload.openUntil)!, { withTime: false })}` : "fino alla scadenza"} e la mandiamo appena arriva qualcuno. Se hai già risolto, apri Le mie richieste e usa “Elimina richiesta”.`,
     ],
     cta: clientRequests(),
   }),
@@ -806,9 +816,11 @@ const BUILDERS: Record<string, Builder> = {
       kind: "notification",
       subject: `${pro(ctx)} ha modificato ${scheduleChangeObject(change)} dell'appuntamento`,
       greeting: ctx.name,
-      title: `Cambia ${scheduleChangeObject(change)} dell'appuntamento`,
+      // Prima "Cambia l'orario dell'appuntamento": alla prova alla cieca sembrava
+      // un ordine (docs/changelog/2026-12-17-prova-alla-cieca.md).
+      title: QUOTE_SCHEDULE_CHANGED_TITLE[change],
       paragraphs: [
-        `**${pro(ctx)}** ha modificato ${scheduleChangeObject(change)} del preventivo per **${job(ctx)}**. Ecco come è ora:`,
+        `**${pro(ctx)}** ha modificato ${scheduleChangeObject(change)} nel preventivo per **${job(ctx)}**. Ecco come è ora:`,
         ...priceChangeLine(payload),
         ...quotedNote(payload),
       ],
@@ -862,7 +874,12 @@ const BUILDERS: Record<string, Builder> = {
       greeting: ctx.name,
       title: "Data accettata",
       // Il lavoro si fissa accettando il preventivo, col pagamento (collaudo 08/11, E1-02).
-      paragraphs: [`**${pro(ctx)}** ha accettato la data che avevi proposto per **${job(ctx)}**.`, "Accetta il preventivo per fissare l'appuntamento."],
+      // "Accetta il preventivo per fissare" accanto a "Appuntamento:" faceva
+      // credere che fosse già fissato (docs/changelog/2026-12-17-prova-alla-cieca.md).
+      paragraphs: [
+        `**${pro(ctx)}** ha accettato la data che avevi proposto per **${job(ctx)}**.`,
+        "L'appuntamento non è ancora fissato: lo diventa quando accetti il preventivo.",
+      ],
       details: jobDetails(ctx),
       cta: clientRequests(),
     };
@@ -1413,9 +1430,11 @@ const BUILDERS: Record<string, Builder> = {
     const note = str(payload.note);
     return {
       kind: "notification",
-      subject: "Abbiamo rivisto la decisione",
+      // "Decisione rivista" anche quando restava com'era: alla prova alla cieca
+      // sembrava cambiata (docs/changelog/2026-12-17-prova-alla-cieca.md).
+      subject: client || accepted ? "Abbiamo cambiato la decisione" : "Abbiamo rivisto la decisione: resta com'era",
       greeting: ctx.name,
-      title: "Decisione rivista",
+      title: client || accepted ? "Decisione cambiata" : "La decisione resta com'era",
       paragraphs: [
         client
           ? `Il professionista ha chiesto di cambiare la decisione sul lavoro per **${job(ctx)}**. Un'altra persona del nostro team gli ha dato ragione: la tua segnalazione ora non è più accolta.`
@@ -1813,11 +1832,13 @@ const BUILDERS: Record<string, Builder> = {
     details: typeof payload.amountEurCents === "number" ? [{ label: "Rimborso", value: formatEur(payload.amountEurCents) }] : undefined,
     cta: clientRequests(),
   }),
+  // "Completato" e poi "è partito": alla prova alla cieca non si capiva se i soldi
+  // erano già sulla carta (docs/changelog/2026-12-17-prova-alla-cieca.md).
   JOB_REFUND_COMPLETED: (payload, ctx) => ({
     kind: "notification",
-    subject: "Rimborso completato",
+    subject: "Rimborso partito",
     greeting: ctx.name,
-    title: "Rimborso completato",
+    title: "Rimborso partito",
     paragraphs: [
       payload.duplicate === true
         ? `Per **${job(ctx)}** avevi pagato due volte: il secondo pagamento ti è già stato rimborsato. Lo rivedi sulla carta in pochi giorni.`
@@ -3165,9 +3186,9 @@ const BUILDERS: Record<string, Builder> = {
     return {
       kind: "account",
       tone: "urgent",
-      subject: `Hai esaurito l'abbonamento ${tier}`,
+      subject: `Hai finito i lavori di ${tier}`,
       greeting: ctx.name,
-      title: `Hai esaurito l'abbonamento ${tier}`,
+      title: `Hai finito i lavori di ${tier}`,
       paragraphs: [
         "Hai usato tutti i lavori compresi nel tuo livello. Il tuo profilo resta nella ricerca e continui a ricevere le richieste, ma per mandare un preventivo o rispondere a una richiesta nuova passa al livello superiore.",
         `I lavori già presi e i preventivi già mandati restano validi.${until ? ` I lavori ripartono il **${until}**.` : ""}`,

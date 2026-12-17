@@ -259,9 +259,11 @@ export default function NotifichePage() {
                             onClick={() => setOpenTopics((prev) => (isOpen ? prev.filter((t) => t !== topic) : [...prev, topic]))}
                           >
                             <span>
-                              Singoli avvisi{" "}
+                              {/* "Singoli avvisi · tutti e 2 attivi" non si capiva alla prova alla
+                                  cieca (docs/changelog/2026-12-17-prova-alla-cieca.md). */}
+                              Scegli avviso per avviso{" "}
                               <small>
-                                {activeItems === items.length ? `tutti e ${items.length} attivi` : `${activeItems} su ${items.length} attivi`}
+                                {activeItems === items.length ? "tutti accesi" : `${activeItems} accesi su ${items.length}`}
                               </small>
                             </span>
                             <Icon name={isOpen ? "chevron-up" : "chevron-down"} size={18} color={brand.grafite} strokeWidth={2} />

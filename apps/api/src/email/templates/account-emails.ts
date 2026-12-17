@@ -118,10 +118,13 @@ export function passwordChangedEmail(name: string | null): RenderedEmail {
     subject: "La tua password è stata cambiata",
     greeting: name,
     title: "Password cambiata",
-    paragraphs: ["Ti confermiamo che la password del tuo account è appena stata cambiata."],
-    after: [
-      `Se non sei stato tu, reimpostala subito da ${site}/password-dimenticata e scrivici a ${EMAIL_BRAND.supportEmail}.`,
+    paragraphs: [
+      "Ti confermiamo che la password del tuo account è appena stata cambiata.",
+      // Prima un indirizzo scritto per intero e nessun pulsante: alla prova alla
+      // cieca sembrava un'email truffa (docs/changelog/2026-12-17-prova-alla-cieca.md).
+      `Se non sei stato tu, cambiala subito con il pulsante qui sotto e scrivici a ${EMAIL_BRAND.supportEmail}.`,
     ],
+    cta: { label: "Non ero io: cambia la password", url: `${site}/password-dimenticata` },
   });
 }
 
