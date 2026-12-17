@@ -27,6 +27,10 @@ export function formatClockDeadline(value: Date | string, now: Date = new Date()
   const dayKey = (d: Date) => d.toLocaleDateString("it-IT", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Europe/Rome" });
   const time = date.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
   if (dayKey(date) === dayKey(now)) return `le ${time}`;
-  if (dayKey(date) === dayKey(new Date(now.getTime() + 24 * 60 * 60 * 1000))) return `domani alle ${time}`;
+  if (dayKey(date) === dayKey(new Date(now.getTime() + 24 * 60 * 60 * 1000))) {
+    // "domani alle 00:44" si leggeva anche come la notte dopo, 24 ore più
+    // tardi: prima delle 6 è "stanotte" (docs/changelog/2026-12-17-prova-alla-cieca.md).
+    return Number(time.slice(0, 2)) < 6 ? `stanotte alle ${time}` : `domani alle ${time}`;
+  }
   return `${formatItalianUntil(date).replace(/^al(l')? ?/, (m) => (m === "all'" ? "l'" : "il "))}`;
 }

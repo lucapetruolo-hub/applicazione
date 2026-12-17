@@ -42,7 +42,7 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   // Richiesta senza destinatari arrivata a un professionista iscritto dopo (docs/CHANGELOG.md §271).
   REQUEST_MATCHED_LATER: { icon: "🙌", message: "Un professionista compatibile ha ricevuto la tua richiesta." },
   // "Ti serve ancora?" dopo 30 giorni in attesa di un mestiere (docs/changelog/2026-11-17-richieste-in-attesa.md).
-  WAITING_REQUEST_STILL_NEEDED: { icon: "⏳", message: "La tua richiesta è ancora in attesa di chi fa questo lavoro. Se non ti serve più, ritirala." },
+  WAITING_REQUEST_STILL_NEEDED: { icon: "⏳", message: "La tua richiesta è ancora in attesa di chi fa questo lavoro. Se non ti serve più, eliminala da Le mie richieste." },
   // "Hai trovato qualcuno?" a metà del tempo (docs/changelog/2026-12-17-scadenze-richieste.md).
   REQUEST_CHOICE_REMINDER: { icon: "🤔", message: "Hai ricevuto dei preventivi ma non ne hai ancora scelto uno. Se hai già trovato qualcuno, usa “Elimina richiesta”." },
   REQUEST_FORWARD_NO_MATCH: { icon: "📭", message: "Il professionista scelto non ha ancora risposto e in zona non ce ne sono altri disponibili per ora." },
@@ -156,7 +156,7 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   JOB_STRIPE_DISPUTE: { icon: "⚠️", message: "Un cliente ha contestato in banca un pagamento online: scrivi come è andato il lavoro nella scheda, sotto il pagamento." },
   // Rimborso in attesa di fondi sul conto Stripe del professionista (§269).
   JOB_REFUND_PENDING: { icon: "↩️", message: "Il tuo rimborso è in arrivo: ti avvisiamo appena parte verso la carta." },
-  JOB_REFUND_COMPLETED: { icon: "↩️", message: "Rimborso completato: lo rivedi sulla carta in pochi giorni." },
+  JOB_REFUND_COMPLETED: { icon: "↩️", message: "Rimborso partito: lo rivedi sulla carta in pochi giorni." },
   JOB_REFUND_REJECTED: { icon: "↩️", message: "La richiesta di rimborso non è stata accolta: trovi il motivo nell'email." },
   JOB_REFUND_WAITING_FUNDS: { icon: "💳", message: "Un rimborso al cliente aspetta fondi sul tuo conto Stripe: parte appena arrivano." },
   ADMIN_JOB_REFUND_FAILED: { icon: "⚠️", message: "Un rimborso al cliente non è riuscito: controllalo dalla Dashboard Stripe." },

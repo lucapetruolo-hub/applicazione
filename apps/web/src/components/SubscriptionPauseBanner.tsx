@@ -88,7 +88,7 @@ export function SubscriptionPauseBanner({ sub, showAction = true, profileStepsEl
     // Lavori esauriti: il profilo resta nella ricerca, si fermano solo i preventivi nuovi (docs/CHANGELOG.md §362).
     const next = nextTierOf(sub);
     tone = "warn";
-    title = `Hai esaurito l'abbonamento ${subscriptionTierInfo(sub.tier ?? "BASE").label}`;
+    title = `Hai finito i lavori di ${subscriptionTierInfo(sub.tier ?? "BASE").label}`;
     body =
       `Il tuo profilo resta visibile e ricevi le richieste, ma fino al ${shortDate(sub.usage.periodEnd)} non puoi mandare preventivi nuovi. ` +
       (next ? `Passa a ${subscriptionTierInfo(next).label} per rispondere subito: ${upgradeCostText(sub, next).replace(/^P/, "p")}` : "");
