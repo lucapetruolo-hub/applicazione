@@ -2233,6 +2233,10 @@ model ContentReport {
   appealedAt            DateTime?
   appealRejectedAt      DateTime?
   appealRejectNote      String?
+  // "Segnala un fatto grave" del cliente (docs/changelog/2026-12-17-segnala-un-fatto-grave.md):
+  // fino a quando sono state fermate le richieste nuove del professionista. Alla
+  // decisione si tolgono, se nel frattempo nessun'altra misura le ha cambiate.
+  requestsHeldUntil     DateTime?
   // Foto/video allegati dal professionista a "Qualcosa è andato male"
   // (docs/CHANGELOG.md §197), mostrati come anteprime nel pannello admin.
   photoUrls             String[]                @default([])

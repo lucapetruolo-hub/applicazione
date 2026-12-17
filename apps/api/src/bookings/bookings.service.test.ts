@@ -899,3 +899,63 @@ describe("Tutto online con la forbice: il minimo adesso (docs/changelog/2026-11-
     expect(jobPaymentsService.createAtAcceptance).toHaveBeenCalledWith(expect.objectContaining({ choice: "ONLINE", depositPercent: 100, quoteMinEurCents: 20000, quoteMaxEurCents: 30000 }));
   });
 });
+
+// "Segnala un fatto grave" (docs/changelog/2026-12-17-segnala-un-fatto-grave.md).
+describe("BookingsService.reportSeriousIncident", () => {
+  const input = { kind: "HURT" as const, description: "Il bambino è caduto dalle scale e si è fatto male.", goodFaith: true as const };
+  const booking = (overrides: Record<string, unknown> = {}) => ({
+    status: "CONFIRMED",
+    clientId: "client-1",
+    scheduledAt: new Date(Date.now() - 2 * 60 * 60_000),
+    professionalProfileId: "pro-1",
+    professionalProfile: { userId: "pro-user-1", requestsBlockedUntil: null },
+    quote: { guidedRequestId: "gr-1" },
+    ...overrides,
+  });
+  const setup = (found: Record<string, unknown> | null, duplicate: unknown = null) => {
+    const built = buildService({
+      contentReport: { findFirst: vi.fn().mockResolvedValue(duplicate), create: vi.fn().mockResolvedValue({ id: "cr-1" }) },
+      professionalProfile: { findUnique: vi.fn(), update: vi.fn() },
+    });
+    Object.assign(built.notificationsService, { emailAdminsNewReport: vi.fn(), emailSeriousIncidentHold: vi.fn() });
+    (built.prisma.booking.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(found);
+    return built;
+  };
+
+  it("dal cliente: segnalazione sul profilo, richieste del professionista ferme e email a lui, avviso urgente al team", async () => {
+    const { service, prisma, notificationsService } = setup(booking());
+    const result = await service.reportSeriousIncident("client-1", "b-1", input);
+    expect(result).toEqual({ id: "cr-1", requestsHeld: true });
+    const created = (prisma as never as { contentReport: { create: ReturnType<typeof vi.fn> } }).contentReport.create.mock.calls[0]![0].data;
+    expect(created).toMatchObject({ targetType: "PROFESSIONAL_PROFILE", targetId: "pro-1", reason: "Fatto grave: Una persona si è fatta male", claimsIllegal: true });
+    expect(created.requestsHeldUntil).toBeInstanceOf(Date);
+    expect((prisma.professionalProfile as never as { update: ReturnType<typeof vi.fn> }).update).toHaveBeenCalledWith({ where: { id: "pro-1" }, data: { requestsBlockedUntil: created.requestsHeldUntil } });
+    expect((notificationsService as never as { emailSeriousIncidentHold: ReturnType<typeof vi.fn> }).emailSeriousIncidentHold).toHaveBeenCalledWith("pro-user-1", expect.objectContaining({ kindLabel: "Una persona si è fatta male" }));
+    expect((notificationsService as never as { emailAdminsNewReport: ReturnType<typeof vi.fn> }).emailAdminsNewReport).toHaveBeenCalledWith(expect.objectContaining({ reason: expect.stringContaining("entro 24 ore") }));
+  });
+
+  it("dal professionista: segnalazione sulla richiesta, nessuna fermata e nessuna email al cliente", async () => {
+    const { service, prisma, notificationsService } = setup(booking());
+    const result = await service.reportSeriousIncident("pro-user-1", "b-1", input);
+    expect(result.requestsHeld).toBe(false);
+    const created = (prisma as never as { contentReport: { create: ReturnType<typeof vi.fn> } }).contentReport.create.mock.calls[0]![0].data;
+    expect(created).toMatchObject({ targetType: "GUIDED_REQUEST", targetId: "gr-1", requestsHeldUntil: null });
+    expect((prisma.professionalProfile as never as { update: ReturnType<typeof vi.fn> }).update).not.toHaveBeenCalled();
+    expect((notificationsService as never as { emailSeriousIncidentHold: ReturnType<typeof vi.fn> }).emailSeriousIncidentHold).not.toHaveBeenCalled();
+  });
+
+  it("una fermata già più lunga non si accorcia", async () => {
+    const later = new Date(Date.now() + 14 * 24 * 60 * 60_000);
+    const { service, prisma } = setup(booking({ professionalProfile: { userId: "pro-user-1", requestsBlockedUntil: later } }));
+    await service.reportSeriousIncident("client-1", "b-1", input);
+    expect((prisma.professionalProfile as never as { update: ReturnType<typeof vi.fn> }).update).not.toHaveBeenCalled();
+    expect((prisma as never as { contentReport: { create: ReturnType<typeof vi.fn> } }).contentReport.create.mock.calls[0]![0].data.requestsHeldUntil).toBeNull();
+  });
+
+  it("solo le parti del lavoro, solo da quando comincia e una volta sola finché è aperta", async () => {
+    await expect(setup(booking()).service.reportSeriousIncident("altro", "b-1", input)).rejects.toThrow("Questo lavoro non è tuo.");
+    await expect(setup(booking({ scheduledAt: new Date(Date.now() + 5 * 60 * 60_000) })).service.reportSeriousIncident("client-1", "b-1", input)).rejects.toThrow(/da quando il lavoro comincia/);
+    await expect(setup(booking({ scheduledAt: new Date(Date.now() - 40 * 24 * 60 * 60_000) })).service.reportSeriousIncident("client-1", "b-1", input)).rejects.toThrow(/entro 30 giorni/);
+    await expect(setup(booking(), { id: "cr-0" }).service.reportSeriousIncident("client-1", "b-1", input)).rejects.toThrow(/già segnalato/);
+  });
+});

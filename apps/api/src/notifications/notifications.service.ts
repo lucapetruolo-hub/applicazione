@@ -22,10 +22,12 @@ import {
   clientReminderKind,
   clientHeldEmailKind,
   type ClientToDo,
+  SERIOUS_INCIDENT_HOLD_DAYS,
+  SERIOUS_INCIDENT_REVIEW_HOURS,
 } from "@professionisti/shared";
 import { renderEmail, type EmailContent } from "../email/email-layout";
 import { BOOKING_CALENDAR_INCLUDE, bookingCalendar, withCalendar, type BookingCalendar } from "../email/booking-calendar";
-import { adminNewReportEmail, contactReportReceivedEmail, requestSentEmail } from "../email/templates/job-emails";
+import { adminNewReportEmail, contactReportReceivedEmail, requestSentEmail, seriousIncidentHoldEmail } from "../email/templates/job-emails";
 import { frontendUrl } from "../email/email-brand";
 import {
   EMPTY_EMAIL_CONTEXT,
@@ -616,6 +618,21 @@ export class NotificationsService {
     })().catch((err: unknown) => {
       this.logger.error(`Email admin nuova segnalazione non inviata: ${err instanceof Error ? err.message : String(err)}`);
     });
+  }
+
+  /**
+   * Fatto grave segnalato da un cliente: al professionista, subito, perché le sue
+   * richieste nuove si fermano (docs/changelog/2026-12-17-segnala-un-fatto-grave.md).
+   * "Account e sicurezza": non si spegne (DSA art. 17).
+   */
+  async emailSeriousIncidentHold(userId: string, input: { kindLabel: string; jobDay: string }): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, name: true } });
+    if (!user?.email) return;
+    await this.emailService
+      .send({ to: user.email, ...seriousIncidentHoldEmail({ name: user.name, ...input, reviewHours: SERIOUS_INCIDENT_REVIEW_HOURS, holdDays: SERIOUS_INCIDENT_HOLD_DAYS }) })
+      .catch((err: unknown) => {
+        this.logger.error(`Email fatto grave al professionista non inviata: ${err instanceof Error ? err.message : String(err)}`);
+      });
   }
 
   /**

@@ -41,6 +41,7 @@ export * from "./jobIssues";
 export * from "./jobIssueStats";
 export * from "./identityVerificationStats";
 export * from "./jobIssuesSchemas";
+export * from "./seriousIncident";
 export * from "./onlinePayments";
 export * from "./jobStages";
 export * from "./onlinePaymentsSchemas";

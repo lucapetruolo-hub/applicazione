@@ -213,8 +213,14 @@ function ReportCard({ report, token, onChanged, advice }: { report: AdminContent
   return (
     <AdminCard highlight={report.status === "OPEN" || appealPending}>
       <XStack justifyContent="space-between" gap="2" flexWrap="wrap" alignItems="center">
-        <XStack gap="2" alignItems="center" flexWrap="wrap">
+        {/* Si stringe e va a capo: con più etichette ("Fatto grave…") la riga usciva dallo schermo del telefono. */}
+        <XStack gap="2" alignItems="center" flexWrap="wrap" flexShrink={1} minWidth={0} maxWidth="100%">
           <AdminPill>{CONTENT_REPORT_TARGET_LABEL[report.targetType]}</AdminPill>
+          {/* "Segnala un fatto grave" (docs/changelog/2026-12-17-segnala-un-fatto-grave.md): da decidere entro 24 ore. */}
+          {report.seriousIncident ? <AdminPill tone="danger">{report.status === "OPEN" ? "Fatto grave: decidi entro 24 ore" : "Fatto grave"}</AdminPill> : null}
+          {report.seriousIncident && report.status === "OPEN" && report.requestsHeldUntil ? (
+            <AdminPill tone="warn">Richieste del professionista ferme fino alla decisione</AdminPill>
+          ) : null}
           {/* DSA art. 16 (docs/CHANGELOG.md §319): solo per un contenuto illegale chi segnala riceve l'esito. */}
           {report.claimsIllegal ? <AdminPill tone="danger">Illegale secondo chi segnala</AdminPill> : null}
           {report.status === "RESOLVED" ? <AdminPill tone={report.revertedAt ? "neutral" : "danger"}>{report.revertedAt ? "Decisione annullata" : "Accolta"}</AdminPill> : null}

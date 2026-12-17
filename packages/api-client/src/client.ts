@@ -39,6 +39,7 @@ import type {
   ConversationEvent,
   CreateContentReportInput,
   ReportProfessionalJobProblemInput,
+  ReportSeriousIncidentInput,
   ExternalJob,
   ExternalJobInput,
   ExternalJobUpdateInput,
@@ -778,6 +779,10 @@ export type AdminContentReport = {
   appealRejectNote: string | null;
   reporterEmail: string | null;
   reporterName: string | null;
+  /** "Segnala un fatto grave" (docs/changelog/2026-12-17-segnala-un-fatto-grave.md). */
+  seriousIncident?: boolean;
+  /** Fino a quando sono ferme le richieste nuove del professionista per questa segnalazione. */
+  requestsHeldUntil?: string | null;
 };
 
 /** Messaggio dal form "Contatti" del footer, vista admin (richiesta esplicita dell'utente). */
@@ -3049,6 +3054,14 @@ export function createApiClient(config: ApiClientConfig) {
 
     reportProfessionalJobProblem: (token: string, bookingId: string, input: ReportProfessionalJobProblemInput) =>
       request<{ id: string }>(`/bookings/${bookingId}/professional-problem`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(input),
+      }),
+
+    /** "Segnala un fatto grave" (docs/changelog/2026-12-17-segnala-un-fatto-grave.md). */
+    reportSeriousIncident: (token: string, bookingId: string, input: ReportSeriousIncidentInput) =>
+      request<{ id: string; requestsHeld: boolean }>(`/bookings/${bookingId}/serious-incident`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify(input),

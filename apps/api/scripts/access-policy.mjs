@@ -331,6 +331,7 @@ const owned = {
   "PATCH /bookings/:id/complete": booking(),
   "PATCH /bookings/:id/ask-early-completion": booking(),
   "POST /bookings/:id/issue": booking({ body: () => ({ type: "NO_SHOW", description: "Il professionista non si è presentato." }) }),
+  "POST /bookings/:id/serious-incident": booking({ body: () => ({ kind: "HURT", description: "Il bambino è caduto dalle scale durante il lavoro.", goodFaith: true }) }),
   "POST /bookings/:id/issue/appeal": booking({ body: () => ({ text: "Non sono d'accordo con la decisione presa." }) }),
   "PATCH /bookings/:id/issue/chat-outcome": booking({ body: () => ({ outcome: "RESOLVED" }) }),
   "PATCH /bookings/:id/issue/info": booking({ body: () => ({ response: "Ecco le informazioni richieste." }) }),
