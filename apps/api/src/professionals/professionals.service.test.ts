@@ -718,6 +718,22 @@ describe("ricerca leggera: si leggono solo i campi che servono (docs/changelog/2
     expect((findMany.mock.calls[1]![0] as { select: { services: { take?: number } } }).select.services.take).toBeUndefined();
     expect(findMany.mock.calls[0]![0]).toHaveProperty("select");
   });
+
+  it("ordina con il punteggio delle recensioni: poche recensioni pesano meno di tante (docs/changelog/2026-12-17-punteggio-recensioni.md)", async () => {
+    const saved = rows.splice(0, rows.length);
+    const withStars = (id: string, count: number, stars: number | null) => ({ ...light(id, count), reviewCount: count, reviewRating: stars });
+    rows.push(withStars("una-da-5", 1, 5), withStars("bassa", 3, 2), withStars("nuovo", 0, null), withStars("quaranta-da-4-9", 40, 4.9), withStars("cinque-da-5", 5, 5));
+    try {
+      const { service } = build();
+      const page = await service.searchPage({ category: "idraulico" }, { page: 1, pageSize: 20, filters: {}, now: new Date("2026-11-16T10:00:00Z") });
+      // Prima: una sola da 5 stelle davanti a 40 da 4,9, e chi non ne ha sotto le 2 stelle.
+      expect(page.results.map((item) => item.id)).toEqual(["quaranta-da-4-9", "cinque-da-5", "una-da-5", "nuovo", "bassa"]);
+      // La scheda mostra sempre la media vera, non il punteggio.
+      expect(page.results[0]).toMatchObject({ rating: 4.9, reviewCount: 40 });
+    } finally {
+      rows.splice(0, rows.length, ...saved);
+    }
+  });
 });
 
 describe("pagina ordinata dal database (docs/changelog/2026-11-16-stelle-nel-profilo.md)", () => {
