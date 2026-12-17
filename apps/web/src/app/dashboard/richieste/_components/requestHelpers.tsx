@@ -1,6 +1,6 @@
 "use client";
 
-import { REQUEST_TIMING_LABEL, formatAppointmentTimeRange, jobDayIntervals, jobDayOf, leadAudienceLabel, type LeadAudience, formatBookingAddress, formatJobDays, type ProfessionalAvailableSlot, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
+import { REQUEST_TIMING_LABEL, careTimeLabel, formatAppointmentTimeRange, jobDayIntervals, jobDayOf, leadAudienceLabel, type LeadAudience, formatBookingAddress, formatJobDays, type ProfessionalAvailableSlot, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { REQUEST_STAGE_STYLE, professionalStageLabel, type RequestStage } from "@/lib/requestStage";
 import { Info } from "lucide-react";
@@ -30,7 +30,7 @@ export function formatSlotRange(startIso: string, endIso: string | null, skipped
   const dateLabel = start.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const startLabel = start.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
   if (!endIso) return `${dateLabel} · ${startLabel}`;
-  const endLabel = new Date(endIso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  const endLabel = careTimeLabel(new Date(endIso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }));
   return `${dateLabel} · ${startLabel}–${endLabel}`;
 }
 

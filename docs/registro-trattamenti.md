@@ -246,19 +246,23 @@
 - **Finalità**: (a) proporre il mestiere giusto quando il cliente descrive il
   problema con parole sue o con una foto (`apps/api/src/problem-match/`);
   (b) scrivere titolo e riassunto senza dati personali per "Lavori cercati";
-  (c) controllare copertine dei profili e foto delle recensioni mostrate in
-  home (niente contatti, volti, targhe, documenti); (d) preparare per il team
+  (c) controllare copertine dei profili, foto delle recensioni mostrate in
+  home e foto del Portfolio di Babysitter e Dogsitter (niente contatti, volti,
+  bambini, targhe, documenti; `care-portfolio-check.service.ts`); (d) preparare per il team
   una proposta su segnalazioni, messaggi da Contatti e problemi sui lavori,
   che non decide nulla (`apps/api/src/admin/case-advice.service.ts`).
 - **Base giuridica**: legittimo interesse (trovare la persona giusta,
   sicurezza e qualità della piattaforma).
 - **Interessati**: clienti, professionisti, chi scrive da Contatti.
 - **Dati**: testo della richiesta o del caso **già senza email, telefoni,
-  indirizzi e link**; foto rimpicciolite e senza posizione; copertine e foto
-  delle recensioni.
+  indirizzi e link**; foto rimpicciolite e senza posizione; copertine, foto
+  delle recensioni e del Portfolio di Babysitter e Dogsitter.
 - **Decisioni automatizzate**: nessuna con effetti giuridici. Il mestiere
   proposto si cambia sempre ("Suggerimento dell'intelligenza artificiale:
-  può sbagliare"); in Admin decide sempre una persona.
+  può sbagliare"); in Admin decide sempre una persona. Una foto del Portfolio
+  di Babysitter o Dogsitter tolta dal controllo automatico: il professionista
+  riceve un'email con motivo e come chiedere che la riveda una persona (DSA
+  art. 17).
 - **Destinatari esterni**: Anthropic (responsabile, DPA nelle Commercial
   Terms, niente addestramento, cancellazione entro 30 giorni); prima del
   lancio OpenRouter per la sola proposta del mestiere, con un modello
@@ -363,7 +367,7 @@
 | **Openapi** | Controllo CF (Agenzia delle Entrate) e partita IVA (Registro Imprese); invio delle fatture della piattaforma allo SdI | CF, partita IVA; dati delle fatture COM e ABB | Italia — nessun trasferimento | [DA VERIFICARE: DPA di Openapi] |
 | **Didit** | Verifica identità con documento e selfie (dato biometrico) | Immagini del documento, selfie, dati letti dal documento; al sito torna solo l'esito | UE (Spagna) | DPA = allegato A2 dei termini business di Didit, da accettare con l'account della società; immagini cancellate dopo 30 giorni; DPIA in bozza |
 | **Meta** (WhatsApp Business, Cloud API) | Promemoria degli appuntamenti e codice di conferma del numero su WhatsApp (docs/changelog/2026-10-28-promemoria-whatsapp.md) | Numero di cellulare, testo del messaggio (orario, nome dell'attività o nome e iniziale del cliente, categoria e città), stato di consegna | Irlanda (Meta Platforms Ireland), con possibili trasferimenti USA — DPF o SCC [DA VERIFICARE] | **Codice pronto, spento** (senza `WHATSAPP_ACCESS_TOKEN` non parte nulla). Termini WhatsApp Business e Data Processing Terms di Meta da accettare all'attivazione; domanda 69 per l'avvocato |
-| **Anthropic** | Intelligenza artificiale (Claude Haiku): proposta del mestiere, foto della ricerca, copertine, foto delle recensioni in home, testi di "Lavori cercati", proposte all'Admin (§9-ter) | Testi già senza contatti, foto rimpicciolite senza posizione | USA — DPF o SCC | DPA compreso nelle Commercial Terms (niente addestramento, cancellazione entro 30 giorni); da riaccettare con l'account della società |
+| **Anthropic** | Intelligenza artificiale (Claude Haiku): proposta del mestiere, foto della ricerca, copertine, foto delle recensioni in home, Portfolio di Babysitter e Dogsitter, testi di "Lavori cercati", proposte all'Admin (§9-ter) | Testi già senza contatti, foto rimpicciolite senza posizione | USA — DPF o SCC | DPA compreso nelle Commercial Terms (niente addestramento, cancellazione entro 30 giorni); da riaccettare con l'account della società |
 | **OpenRouter** | Proposta del mestiere con un modello gratuito, solo fino al lancio (§9-ter) | Testo della richiesta già senza contatti | USA — SCC [DA VERIFICARE] | Termini di OpenRouter; i fornitori dei modelli gratuiti possono usare i testi (scritto nella Privacy); si spegne al lancio |
 | **Cloudflare** (Turnstile) | Controllo anti-bot su registrazione, password dimenticata e Contatti | Dati tecnici del browser per il controllo, senza cookie di profilazione | USA — DPF | Termini Turnstile / DPA standard di Cloudflare [DA VERIFICARE] |
 | **Open-Meteo** | Meteo nell'agenda, **oggi spento** (`WEATHER_ENABLED`) | Solo coordinate della zona, nessun dato personale | Europa [DA VERIFICARE] | Nessun DPA necessario finché riceve solo coordinate di zona |

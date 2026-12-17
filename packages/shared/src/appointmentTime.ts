@@ -1,3 +1,5 @@
+import { careTimeLabel } from "./careJobs";
+
 /**
  * Orari degli appuntamenti (docs/CHANGELOG.md §287). `Booking.scheduledAt`,
  * `Quote.estimatedStartDate`, `ExternalJob.scheduledAt` e le fasce
@@ -33,7 +35,8 @@ export function formatAppointmentTime(value: DateLike): string {
 
 /** "09:00–13:00", o solo "09:00" senza fine. */
 export function formatAppointmentTimeRange(start: DateLike, end?: DateLike | null): string {
-  return end ? `${formatAppointmentTime(start)}–${formatAppointmentTime(end)}` : formatAppointmentTime(start);
+  // La sera "fino a mezzanotte" finisce alle 23:59: si legge 24:00 (Luca 17/12/2026).
+  return end ? `${formatAppointmentTime(start)}–${careTimeLabel(formatAppointmentTime(end))}` : formatAppointmentTime(start);
 }
 
 /** Giorno dell'appuntamento con le opzioni di `toLocaleDateString` (fuso fisso). */

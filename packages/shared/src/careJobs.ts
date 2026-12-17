@@ -112,3 +112,8 @@ export function careEndChoices(start: string, slotEnd: string): string[] {
   if (end > toMinutes(start)) choices.push(slotEnd);
   return choices;
 }
+
+/** 23:59 si mostra come "24:00": è la fine della sera, mezzanotte (Luca 17/12/2026). */
+export function careTimeLabel(time: string): string {
+  return time === "23:59" ? "24:00" : time;
+}

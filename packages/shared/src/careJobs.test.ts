@@ -106,3 +106,13 @@ describe("orario esatto dentro la fascia chiesta", () => {
     assert.equal(scheduleWithin({ start: "2026-12-25T20:00:00.000Z", end: null }, slot), false);
   });
 });
+
+describe("23:59 si legge 24:00", () => {
+  it("nella pillola e nell'orario del lavoro", async () => {
+    const { careTimeLabel } = await import("./careJobs");
+    const { formatAppointmentTimeRange } = await import("./appointmentTime");
+    assert.equal(careTimeLabel("23:59"), "24:00");
+    assert.equal(careTimeLabel("23:30"), "23:30");
+    assert.equal(formatAppointmentTimeRange("2026-12-25T19:00:00.000Z", "2026-12-25T23:59:00.000Z"), "19:00–24:00");
+  });
+});

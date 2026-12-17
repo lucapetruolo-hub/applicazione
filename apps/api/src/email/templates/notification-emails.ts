@@ -2574,6 +2574,23 @@ const BUILDERS: Record<string, Builder> = {
       cta: { label: "Rifai la verifica", url: `${frontendUrl()}/dashboard/verifica-identita` },
     };
   },
+  // Portfolio di Babysitter e Dogsitter (docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md).
+  PORTFOLIO_PHOTOS_REMOVED: (payload, ctx) => {
+    const count = typeof payload.count === "number" && payload.count > 0 ? Math.floor(payload.count) : 0;
+    return {
+      kind: "account",
+      subject: "Abbiamo tolto delle foto dal tuo Portfolio",
+      greeting: ctx.name,
+      title: "Foto tolte dal Portfolio",
+      paragraphs: [
+        count === 1 ? "Abbiamo tolto dal tuo Portfolio **1 foto o video**." : count > 1 ? `Abbiamo tolto dal tuo Portfolio **${count} tra foto e video**.` : "Abbiamo tolto delle foto dal tuo Portfolio.",
+        "**Motivazione:** tra i tuoi mestieri c'è Babysitter o Dogsitter. Sul profilo di chi fa questi lavori non si mostrano foto con bambini, documenti, targhe o numeri di telefono, e nemmeno video, che non possiamo controllare (punto 14 dei Termini).",
+        "Le altre foto restano. Puoi caricarne di nuove, per esempio giochi, un parco o un animale che hai accudito.",
+        "La decisione l'ha presa un controllo automatico: se pensi che sia un errore, scrivici dal modulo Contatti e la ricontrolla una persona.",
+      ],
+      cta: { label: "Apri il Portfolio", url: `${frontendUrl()}/dashboard/profilo#profilo-portfolio` },
+    };
+  },
   // Tipo cambiato dall'admin (migliorie del collaudo, gruppo 8).
   FISCAL_ENTITY_TYPE_CHANGED: (payload, ctx) => {
     const label = str(payload.label);

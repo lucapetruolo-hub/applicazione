@@ -56,7 +56,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await times.getByRole("radiogroup", { name: "Dalle", exact: true }).getByRole("radio", { name: "20:00", exact: true }).click();
     const ends = times.getByRole("radiogroup", { name: "Alle", exact: true });
     // Si può arrivare fino alla fine della sera.
-    await expect(ends.getByRole("radio", { name: "23:59", exact: true })).toBeVisible();
+    await expect(ends.getByRole("radio", { name: "24:00", exact: true })).toBeVisible();
     await expect(ends.getByRole("radio", { name: "20:00", exact: true })).toHaveCount(0);
     await ends.getByRole("radio", { name: "23:00", exact: true }).click();
     await expect(times).toContainText('Il cliente vede "dalle 20:00 alle 23:00"');

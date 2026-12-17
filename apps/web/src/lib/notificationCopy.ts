@@ -94,6 +94,8 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   STRIPE_ACCOUNT_RESTRICTED: { icon: "⚠️", message: "Stripe ha sospeso i pagamenti online sul tuo account: completa i dati in Fisco e pagamenti." },
   PROFILE_VERIFIED: { icon: "✅", message: "Identità verificata: ora mostri il badge Verificato e puoi inviare preventivi." },
   PROFILE_VERIFICATION_REMOVED: { icon: "⚠️", message: "Abbiamo tolto il badge Verificato dal tuo profilo: rifai la verifica dell'identità." },
+  // Portfolio di Babysitter e Dogsitter (docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md).
+  PORTFOLIO_PHOTOS_REMOVED: { icon: "🖼️", message: "Abbiamo tolto delle foto dal tuo Portfolio: per Babysitter e Dogsitter niente bambini, documenti, targhe o video." },
   // Tipo cambiato dall'admin (migliorie del collaudo, gruppo 8).
   FISCAL_ENTITY_TYPE_CHANGED: { icon: "🧾", message: "Abbiamo cambiato il tipo del tuo account: completa i dati fiscali." },
   // Verifica fiscale e d'identità (docs/CHANGELOG.md §253).
@@ -323,6 +325,9 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   // docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md).
   if (type === "IDENTITY_VERIFICATION_DECLINED" && text(data.reason)) {
     return { icon: "🪪", message: `Verifica dell'identità da rifare. ${text(data.reason)!.replace(/[.!?…\s]*$/u, ".")}` };
+  }
+  if (type === "PORTFOLIO_PHOTOS_REMOVED" && typeof data.count === "number" && data.count > 1) {
+    return { icon: "🖼️", message: `Abbiamo tolto ${Math.floor(data.count)} foto o video dal tuo Portfolio: per Babysitter e Dogsitter niente bambini, documenti, targhe o video.` };
   }
   // Promemoria della carta (docs/changelog/2026-10-30-iscrizione-carta-solida.md).
   if (type === "PROFILE_SETUP_REMINDER" && Array.isArray(data.missing) && data.missing.includes("CARD") && typeof data.launchDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data.launchDate)) {

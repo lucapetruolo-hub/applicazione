@@ -76,6 +76,7 @@ import {
   isCareCategory,
   careStartChoices,
   careEndChoices,
+  careTimeLabel,
   CARE_EXACT_TIMES_ERROR,
 } from "@professionisti/shared";
 import { Avatar, Badge, Chip, Icon, Surface, Text, XStack, YStack, brand, radiusDoc, type IconName } from "@professionisti/ui";
@@ -1385,6 +1386,15 @@ export function RequestCard({
 
       {isOpen ? (
         <YStack paddingHorizontal="4" paddingBottom="4" gap="4" borderTopWidth={1} borderTopColor={brand.filetto}>
+          {/* Babysitter e Dogsitter: "Segnala un fatto grave" in vista anche per il professionista
+              (Luca 17/12/2026, docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md). */}
+          {booking && isCareCategory(gr.categorySlug) && seriousIncidentReportable(booking, new Date()) ? (
+            <YStack marginTop="3" alignItems="flex-start">
+              <CardButton tone="danger" onPress={() => setShowSeriousModal(true)}>
+                Segnala un fatto grave
+              </CardButton>
+            </YStack>
+          ) : null}
           {dateChangePending && lead.quote?.clientProposedDate ? (
             proposalChange ? (
               <ScheduleChangeBox
@@ -2271,7 +2281,7 @@ export function RequestCard({
                             className={`slot-pill${careEnd === time ? " is-on" : ""}`}
                             onClick={() => setCareEnd(time)}
                           >
-                            {time}
+                            {careTimeLabel(time)}
                           </button>
                         ))}
                       </div>
@@ -2279,7 +2289,7 @@ export function RequestCard({
                   ) : null}
                   <Text fontSize={13} color={brand.grafite70}>
                     {careStart && careEnd
-                      ? `Il cliente vede "dalle ${careStart} alle ${careEnd}": è l'orario esatto del lavoro.`
+                      ? `Il cliente vede "dalle ${careStart} alle ${careTimeLabel(careEnd)}": è l'orario esatto del lavoro.`
                       : "Scegli l'ora esatta di inizio e di fine: il cliente deve sapere quando arrivi e quando vai via."}
                   </Text>
                 </YStack>
