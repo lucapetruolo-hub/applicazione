@@ -91,6 +91,7 @@ import {
   publicPosition,
   publicOfficeAddress,
   lastUpdateOf,
+  requestOpenUntil,
 } from "@professionisti/shared";
 import { COUNTED_USER, countingFrom, daySinceLaunch, sinceLaunch } from "../site-counts/counted";
 import { recurringVisitInfo } from "../bookings/recurring-jobs.service";
@@ -2246,6 +2247,8 @@ export class ProfessionalsService {
       // l'ordinamento richiesto dall'utente deve riflettere qualunque delle
       // due cose sia successa più di recente.
       const updatedAt = quote && quote.updatedAt > lead.updatedAt ? quote.updatedAt : lead.updatedAt;
+      // Al più 7 giorni dopo il giorno scelto (docs/changelog/2026-12-17-tuoi-mestieri-e-date-passate.md).
+      const respondUntil = requestOpenUntil(lead.guidedRequest.expiresAt, lead.guidedRequest.preferredDate ?? null);
       return {
         id: lead.id,
         status: lead.status,
@@ -2278,9 +2281,9 @@ export class ProfessionalsService {
           !lead.guidedRequest.isUrgent &&
           !quote &&
           lead.guidedRequest.status !== "CLOSED" &&
-          lead.guidedRequest.expiresAt &&
-          lead.guidedRequest.expiresAt.getTime() > Date.now()
-            ? lead.guidedRequest.expiresAt.toISOString()
+          respondUntil &&
+          respondUntil.getTime() > Date.now()
+            ? respondUntil.toISOString()
             : null,
         competitors: {
           responded: otherQuotesPerRequest.get(lead.guidedRequest.id) ?? 0,

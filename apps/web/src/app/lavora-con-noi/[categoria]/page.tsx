@@ -19,6 +19,7 @@ import { JsonLd } from "@/components/JsonLd";
 import boardStyles from "@/components/requestBoard/BoardPage.module.css";
 import { BoardWeeklySwitch } from "@/components/requestBoard/BoardWeeklySwitch";
 import { BoardVisitMark } from "@/components/requestBoard/BoardVisitMark";
+import { BoardMyTrades } from "@/components/requestBoard/BoardMyTrades";
 
 /**
  * "Lavora con noi" per ogni lavoro (docs/CHANGELOG.md §296, strategia SEO
@@ -106,6 +107,9 @@ export default async function WorkWithUsPage(props: { params: Promise<PageParams
         {page.isCategory ? null : ` Iscriviti con il mestiere più vicino al tuo e scrivi "${page.label}" tra le tue prestazioni: le richieste che aspettano nella tua zona ti arrivano da sole.`}
       </p>
       <BoardWeeklySwitch />
+      {/* Per un professionista collegato: i suoi mestieri, nella sua provincia
+          (docs/changelog/2026-12-17-tuoi-mestieri-e-date-passate.md). */}
+      <BoardMyTrades province={null} current={page.slug} />
       <ol className="work-steps">
         {STEPS.map((step) => (
           <li key={step.title} className="city-facts-item">

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { PROFESSIONAL_CATEGORIES, provinceSlug } from "@professionisti/shared";
+import { PROFESSIONAL_CATEGORIES, PROVINCE_NAMES, provinceSlug } from "@professionisti/shared";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
 import styles from "./BoardPage.module.css";
@@ -13,8 +13,11 @@ import styles from "./BoardPage.module.css";
  * (docs/changelog/2026-12-16-migliorie-giro-pagine.md). Con la provincia
  * scelta portano dritto alle richieste di quella zona.
  */
-export function BoardMyTrades({ province }: { province: string | null }) {
+export function BoardMyTrades({ province, current }: { province: string | null; current?: string }) {
   const { user, token } = useAuth();
+  // Nella pagina di un solo mestiere non c'è la scelta della zona: vale la
+  // provincia dell'indirizzo del professionista (sì di Luca del 17/12).
+  const zone = province ?? (current && user?.province && PROVINCE_NAMES[user.province] ? user.province : null);
   const [slugs, setSlugs] = useState<string[] | null>(null);
 
   useEffect(() => {
@@ -42,7 +45,11 @@ export function BoardMyTrades({ province }: { province: string | null }) {
       <ul className={styles.provinces} aria-label="I tuoi mestieri">
         {slugs.map((slug) => (
           <li key={slug}>
-            <Link className={styles.chip} href={province ? `/lavora-con-noi/${slug}/${provinceSlug(province)}` : `/lavora-con-noi/${slug}`}>
+            <Link
+              className={styles.chip}
+              href={zone ? `/lavora-con-noi/${slug}/${provinceSlug(zone)}` : `/lavora-con-noi/${slug}`}
+              aria-current={slug === current && !zone ? "page" : undefined}
+            >
               {PROFESSIONAL_CATEGORIES.find((category) => category.slug === slug)?.label ?? slug}
             </Link>
           </li>

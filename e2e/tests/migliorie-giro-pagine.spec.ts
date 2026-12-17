@@ -120,3 +120,11 @@ test("risultati: il titolo si vede anche da computer, con quanti sono", async ({
   await expect(title.locator(".results-count")).toHaveText(/ · \d+ professionist[ai]$/);
   await page.screenshot({ path: testInfo.outputPath(`risultati-${testInfo.project.name}.png`) });
 });
+
+test("pagina di un mestiere: i tuoi mestieri portano alla tua provincia", async ({ page }) => {
+  // Sì di Luca del 17/12 (docs/changelog/2026-12-17-tuoi-mestieri-e-date-passate.md).
+  await signIn(page);
+  await page.goto("/lavora-con-noi/elettricista");
+  const mine = page.getByRole("list", { name: "I tuoi mestieri" });
+  await expect(mine.getByRole("link", { name: "Idraulico" })).toHaveAttribute("href", "/lavora-con-noi/idraulico/latina");
+});
