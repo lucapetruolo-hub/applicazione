@@ -363,7 +363,9 @@ function RatiosSection({ totals, previous }: { totals: ProfessionalStatsTotals; 
       before: previous.completed > 0 ? formatEuro(previous.revenueEurCents / previous.completed) : "—",
     },
     {
-      label: "Recensioni ricevute",
+      // "Recensioni ricevute: 5 ★" si leggeva come cinque recensioni (prova alla
+      // cieca, docs/changelog/2026-12-17-prova-alla-cieca.md).
+      label: "Voto medio delle recensioni",
       value: totals.ratingAvg !== null ? `${totals.ratingAvg.toLocaleString("it-IT")} ★` : "—",
       detail: `${totals.reviews} ${totals.reviews === 1 ? "recensione" : "recensioni"} nel periodo`,
       before: previous.ratingAvg !== null ? `${previous.ratingAvg.toLocaleString("it-IT")} ★` : "—",

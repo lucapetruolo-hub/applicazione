@@ -2301,13 +2301,15 @@ export class GuidedRequestsService {
         expiresAt: { gt: now },
         leads: { none: {} },
       },
-      select: { id: true, clientId: true },
+      select: { id: true, clientId: true, expiresAt: true },
     });
     for (const request of stillNeeded) {
       // Prenota l'avviso prima di mandarlo: due giri insieme non lo raddoppiano.
       const claimed = await this.prisma.guidedRequest.updateMany({ where: { id: request.id, stillNeededAskedAt: null }, data: { stillNeededAskedAt: now } });
       if (claimed.count === 0) continue;
-      await this.notificationsService.notify(request.clientId, "WAITING_REQUEST_STILL_NEEDED", { guidedRequestId: request.id });
+      // Il giorno di chiusura: "fino alla scadenza" non diceva quando
+      // (prova alla cieca, docs/changelog/2026-12-17-prova-alla-cieca.md).
+      await this.notificationsService.notify(request.clientId, "WAITING_REQUEST_STILL_NEEDED", { guidedRequestId: request.id, openUntil: request.expiresAt?.toISOString() ?? null });
     }
 
     // "Hai trovato qualcuno?" a metà del tempo della richiesta, se il cliente

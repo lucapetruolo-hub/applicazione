@@ -24,3 +24,10 @@ test("l'ora dell'inoltro si dice come a voce (E6-11)", () => {
   assert.equal(formatClockDeadline(new Date("2026-12-08T08:30:00Z"), now), "l'8 dicembre alle 09:30");
   assert.equal(formatClockDeadline(new Date("2026-11-08T00:30:00Z"), now), "le 01:30");
 });
+
+test("dopo mezzanotte è stanotte, non domani (prova alla cieca del 17/12)", () => {
+  // 17 dicembre 2026, 18:44 in Italia: l'inoltro alle 00:44 è fra sei ore.
+  const now = new Date("2026-12-17T17:44:00Z");
+  assert.equal(formatClockDeadline(new Date("2026-12-17T23:44:00Z"), now), "stanotte alle 00:44");
+  assert.equal(formatClockDeadline(new Date("2026-12-18T05:00:00Z"), now), "domani alle 06:00");
+});

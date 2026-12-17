@@ -1288,9 +1288,14 @@ export function GuidedRequestCard({
             <Text fontSize={16} color={brand.grafite70}>
               Inviata {formatDateTime(request.createdAt)}
             </Text>
+            {/* "65 €" da solo non diceva cos'era (prova alla cieca,
+                docs/changelog/2026-12-17-prova-alla-cieca.md). */}
             {stage === "completata" && booking?.finalAmountEurCents != null ? (
-              <Text fontFamily="body" fontWeight="800" fontSize={18} color={brand.grafite}>
-                {formatEur(booking.finalAmountEurCents)}
+              <Text fontFamily="body" fontSize={16} color={brand.grafite70}>
+                Totale del lavoro{" "}
+                <Text fontFamily="body" fontWeight="800" fontSize={18} color={brand.grafite}>
+                  {formatEur(booking.finalAmountEurCents)}
+                </Text>
               </Text>
             ) : null}
             {/* Mai "Nuovo" (sembrava una richiesta nuova): dice cosa è successo
