@@ -1,4 +1,4 @@
-import { jobDayCount } from "@professionisti/shared";
+import { CARE_EXACT_TIMES_ERROR, CARE_NO_ARRIVAL_ERROR, isCareCategory, jobDayCount } from "@professionisti/shared";
 
 /**
  * Ora indicativa di arrivo dentro la fascia del preventivo
@@ -12,5 +12,16 @@ export function arrivalTimeProblem(startIso: string, endIso: string | undefined,
   const from = startIso.slice(11, 16);
   const to = jobDayCount(startIso, endIso) === 1 ? endIso.slice(11, 16) : null;
   if (arrivalTime < from || (to !== null && arrivalTime >= to)) return "L'ora di arrivo deve cadere dentro la fascia scelta.";
+  return null;
+}
+
+/**
+ * Babysitter e Dogsitter: inizio e fine esatti, niente ora di arrivo
+ * (proposta 8, docs/changelog/2026-12-17-babysitter-orari-esatti.md). `null` = va bene.
+ */
+export function careQuoteTimesProblem(categorySlug: string | null | undefined, endIso: string | undefined, arrivalTime: string | null | undefined): string | null {
+  if (!isCareCategory(categorySlug)) return null;
+  if (arrivalTime) return CARE_NO_ARRIVAL_ERROR;
+  if (!endIso) return CARE_EXACT_TIMES_ERROR;
   return null;
 }

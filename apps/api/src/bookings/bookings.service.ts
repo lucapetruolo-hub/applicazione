@@ -79,7 +79,7 @@ import {
   type AcceptedTerms,
   acceptedPaymentForPro,
   chatContactKind,
-  cancelNoteContactMessage, QUOTE_ACCEPTED_EVENT_START, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday, clientBookingToDos, type ClientToDo, type ClientToDoRequest, jobIssuePhotoRequired, JOB_ISSUE_PHOTO_MISSING } from "@professionisti/shared";
+  cancelNoteContactMessage, QUOTE_ACCEPTED_EVENT_START, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday, clientBookingToDos, type ClientToDo, type ClientToDoRequest, jobIssuePhotoRequired, JOB_ISSUE_PHOTO_MISSING, isCareCategory, CARE_NO_ARRIVAL_ERROR } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { serializeExtraItem, serializeJobStage } from "./extra-items";
 import { BOOKING_CALENDAR_INCLUDE, bookingCalendar } from "../email/booking-calendar";
@@ -1439,13 +1439,18 @@ export class BookingsService implements OnModuleInit {
     if (!professionalProfile) {
       throw new NotFoundException("Profilo professionista non trovato.");
     }
-    const booking = await this.prisma.booking.findUnique({ where: { id: bookingId }, include: { quote: { select: { guidedRequestId: true } } } });
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { quote: { select: { guidedRequestId: true, guidedRequest: { select: { category: { select: { slug: true } } } } } } },
+    });
     if (!booking || booking.professionalProfileId !== professionalProfile.id) {
       throw new ForbiddenException("Questo lavoro non è tuo.");
     }
     if (booking.status !== "CONFIRMED" && booking.status !== "PENDING") {
       throw new BadRequestException("Puoi indicare l'ora di arrivo solo per un lavoro ancora da fare.");
     }
+    // Babysitter e Dogsitter hanno già l'orario esatto (docs/changelog/2026-12-17-babysitter-orari-esatti.md).
+    if (arrivalTime && isCareCategory(booking.quote?.guidedRequest?.category?.slug)) throw new BadRequestException(CARE_NO_ARRIVAL_ERROR);
     const problem = arrivalTimeProblem(booking.scheduledAt.toISOString(), booking.scheduledEndAt?.toISOString(), arrivalTime);
     if (problem) throw new BadRequestException(problem);
     if (booking.arrivalTime === arrivalTime) return { bookingId, arrivalTime };
