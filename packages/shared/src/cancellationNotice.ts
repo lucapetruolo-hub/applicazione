@@ -303,10 +303,13 @@ export function rescheduleCancellationLine(input: {
  * docs/changelog/2026-12-17-errori-giro-novita.md).
  */
 export function rescheduleFreeCancelText(audience: "client" | "professional", onlineDeposit: boolean): string {
+  // "nessuna delle due date" e "ti torna sulla carta": lettura a freddo del 17/12 (Luca sì).
   if (audience === "professional") {
-    return onlineDeposit ? "Se nessuna data gli va bene, può annullare senza perdere l'acconto." : "Se nessuna data gli va bene, può annullare il lavoro, anche dentro il preavviso.";
+    return onlineDeposit
+      ? "Se al cliente non va bene nessuna delle due date, finché non risponde può annullare: l'acconto gli torna sulla carta."
+      : "Se al cliente non va bene nessuna delle due date, può annullare il lavoro, anche dentro il preavviso.";
   }
   return onlineDeposit
-    ? "Se nessuna data ti va bene, finché non rispondi puoi annullare il lavoro senza perdere l'acconto."
-    : "Se nessuna data ti va bene, finché non rispondi puoi annullare il lavoro, anche dentro il preavviso.";
+    ? "Se non ti va bene nessuna delle due date, finché non rispondi puoi annullare il lavoro: l'acconto ti torna sulla carta."
+    : "Se non ti va bene nessuna delle due date, finché non rispondi puoi annullare il lavoro, anche dentro il preavviso.";
 }
