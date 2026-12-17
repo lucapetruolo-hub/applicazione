@@ -25,6 +25,7 @@ import { useDismissableUnreadCount } from "@/lib/useDismissableUnreadCount";
 import { PAYMENT_PAGE_LABEL, startExternalRedirectProgress, stopProgress } from "@/lib/navigationProgress";
 import { RebookReminderBox } from "./RebookReminderBox";
 import { RecommendProfessional } from "./RecommendProfessional";
+import { BookingCareInfo } from "./BookingCareInfo";
 
 // Finestre aperte solo con un tocco: si caricano allora e "Le mie richieste" parte più leggera (docs/changelog/2026-11-09-le-mie-richieste-leggera.md).
 const ClientCompleteModal = dynamic(() => import("@/components/ClientCompleteModal").then((module) => module.ClientCompleteModal));
@@ -817,6 +818,8 @@ export function BookingSection({
           ) : null}
           {upcoming ? <AddToCalendar token={token} bookingId={booking.id} /> : null}
           {upcoming ? <WhatsAppReminderLink token={token} /> : null}
+          {/* Babysitter e Dogsitter: incontro di conoscenza e contatti per le emergenze. */}
+          <BookingCareInfo booking={booking} token={token} />
         </YStack>
 
         {booking.status !== "CANCELED" ? (

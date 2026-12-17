@@ -48,6 +48,7 @@ import {
   toJobPaymentSummary,
   BOARD_MAX_QUOTES,
   isLateCancellation,
+  careMeetingMode,
 } from "@professionisti/shared";
 import { ACTIVE_QUOTE_STATUSES } from "../request-board/board-rules";
 import { PRISMA } from "../prisma/prisma.module";
@@ -333,7 +334,13 @@ export class QuotesService {
       // Preavviso per annullare (di serie quello del profilo) e acconto
       // trattenuto, che ha senso solo con l'acconto online (docs/CHANGELOG.md §348).
       cancellationNoticeHours: input.cancellationNoticeHours ?? existingQuote?.cancellationNoticeHours ?? professionalProfile.cancellationNoticeHours,
-      lateCancelKeepsDeposit: offer.paymentOptions.some(paymentChoiceIsOnline) ? (input.lateCancelKeepsDeposit ?? existingQuote?.lateCancelKeepsDeposit ?? false) : false,
+      // Con l'incontro di conoscenza chiesto dal cliente (Babysitter e Dogsitter) l'acconto torna
+      // sempre: se dopo l'incontro non va avanti annulla gratis
+      // (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md).
+      lateCancelKeepsDeposit:
+        offer.paymentOptions.some(paymentChoiceIsOnline) && !careMeetingMode(lead.guidedRequest.meetingMode)
+          ? (input.lateCancelKeepsDeposit ?? existingQuote?.lateCancelKeepsDeposit ?? false)
+          : false,
       estimatedStartDate: new Date(input.estimatedStartDate),
       estimatedEndDate: input.estimatedEndDate ? new Date(input.estimatedEndDate) : null,
       skippedDays,

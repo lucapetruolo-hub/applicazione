@@ -36,6 +36,10 @@ import {
   recurringSummary,
   appointmentStillAhead,
   careTimeLabel,
+  careTimeDiffersNote,
+  careMeetingLine,
+  CARE_MEETING_QUOTE_NOTE,
+  type CareMeetingMode,
 } from "@professionisti/shared";
 import { PaymentChoice, PaymentOffer, paymentSplit, selectablePaymentChoices } from "@/components/PaymentChoice";
 import { useOnlinePayments } from "@/lib/onlinePayments";
@@ -101,9 +105,15 @@ export function QuoteCard({
   notChosen,
   onDeleteRequest,
   categorySlug,
+  preferredTimeSlot,
+  meetingMode,
   invoiceDefaults,
   sameTradeBookings,
 }: {
+  /** Fascia chiesta dal cliente ("19:00-23:59"): Babysitter e Dogsitter dicono se l'orario proposto è diverso. */
+  preferredTimeSlot?: string | null;
+  /** Incontro di conoscenza chiesto dal cliente (Babysitter e Dogsitter): compreso in ogni preventivo. */
+  meetingMode?: CareMeetingMode | null;
   /** Appuntamenti confermati dello stesso mestiere in altre richieste: avviso sulla stessa ora (collaudo I-11). */
   sameTradeBookings?: SameTimeBookingCandidate[];
   quote: ClientGuidedRequest["quotes"][number];
@@ -182,6 +192,11 @@ export function QuoteCard({
     const before = formatServicePriceRange(quote.previousPrice.minEurCents, quote.previousPrice.maxEurCents);
     return before !== formatServicePriceRange(priceTotals.totalMinEurCents, priceTotals.totalMaxEurCents) ? before : null;
   }, [quote.status, quote.previousPrice, priceTotals]);
+  // Solo sul preventivo da decidere e quando non c'è già il riquadro "prima → ora" di una data nuova.
+  const timeDiffersNote =
+    quote.status === "SENT" && !(quote.previousSchedule && scheduleChangeBetween(quote.previousSchedule, { start: quote.estimatedStartDate, end: quote.estimatedEndDate }))
+      ? careTimeDiffersNote(categorySlug, { start: quote.estimatedStartDate, end: quote.estimatedEndDate }, preferredTimeSlot)
+      : null;
 
   // Modi che il cliente può davvero usare: con uno solo si accetta subito,
   // senza il passaggio della scelta (docs/CHANGELOG.md §339).
@@ -445,6 +460,13 @@ export function QuoteCard({
           <Text fontSize={16} fontWeight="600" color={brand.grafite}>
             {formatQuoteDateRange(quote.estimatedStartDate, quote.estimatedEndDate, quote.skippedDays)}
           </Text>
+          {/* Orario esatto dentro la fascia chiesta (Babysitter e Dogsitter, prova alla cieca del 17/12/2026):
+              non è un cambio di data, ma il cliente deve accorgersi che non è tutta la fascia. */}
+          {timeDiffersNote ? (
+            <Text fontSize={13} color={brand.ottoneScuro} fontWeight="600" data-testid="care-time-differs">
+              {timeDiffersNote}
+            </Text>
+          ) : null}
           {quote.arrivalTime ? (
             // Ora indicativa dentro una fascia lunga (docs/changelog/2026-11-11-fasce-ampie.md).
             <Text fontSize={15} color={brand.grafite70}>
@@ -511,6 +533,18 @@ export function QuoteCard({
                 </Text>
               ))}
             </YStack>
+          </QuoteFact>
+        ) : null}
+        {/* Incontro di conoscenza chiesto nella richiesta: compreso, gratis
+            (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md). */}
+        {meetingMode && quote.status === "SENT" ? (
+          <QuoteFact label="Incontro">
+            <Text fontSize={16} fontWeight="600" color={brand.grafite} data-testid="care-meeting-quote">
+              {careMeetingLine(meetingMode)}
+            </Text>
+            <Text fontSize={14} color={brand.grafite70}>
+              {CARE_MEETING_QUOTE_NOTE}
+            </Text>
           </QuoteFact>
         ) : null}
         {/* Lavoro ricorrente: prezzo a visita (docs/changelog/2026-11-09-lavori-ricorrenti.md). */}

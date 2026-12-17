@@ -40,9 +40,14 @@ import {
   DOG_PHOTO_CATEGORY_SLUG,
   NO_REQUEST_PHOTOS_NOTE,
   withFinalDot,
+  isCareCategory,
+  petDeclarationRequired,
+  PET_DECLARATION_ERROR,
+  type CareMeetingMode,
 } from "@professionisti/shared";
 import { Autocomplete, Button, ButtonArrow, Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { MagneticButton } from "./MagneticButton";
+import { CareRequestOptions } from "./CareRequestOptions";
 import { ApiError, isNetworkError, type LastRequestAddress } from "@professionisti/api-client";
 import { CATEGORY_WHO, joinWithOr, toTrade } from "@/lib/problemChoices";
 import { apiClient } from "@/lib/apiClient";
@@ -250,6 +255,9 @@ export function GuidedRequestForm({
   const [forwardIfNoReply, setForwardIfNoReply] = useState(true);
   // "Mostra in Lavori cercati", acceso di serie (docs/changelog/2026-11-18-bacheca-cliente.md).
   const [boardAllowed, setBoardAllowed] = useState(true);
+  // Babysitter e Dogsitter: incontro di conoscenza e dichiarazione sul cane (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md).
+  const [meetingMode, setMeetingMode] = useState<CareMeetingMode | null>(null);
+  const [petDeclaration, setPetDeclaration] = useState(false);
 
   const initialCategory = searchParams.get("categoria") ?? movedTradeCategory;
   const initialCity = searchParams.get("citta") ?? "";
@@ -1323,6 +1331,12 @@ export function GuidedRequestForm({
       showProblem(problem);
       return;
     }
+    // Dogsitter: la dichiarazione del proprietario è obbligatoria (Termini punto 14).
+    if (!waitingTrade && petDeclarationRequired(requestSlugs) && !petDeclaration) {
+      setError(PET_DECLARATION_ERROR);
+      document.getElementById("pet-declaration")?.focus();
+      return;
+    }
     // Gate di autenticazione all'ultimo passo prima dell'invio (F2.2): tutto
     // il resto del modulo resta compilabile da anonimo.
     if (!user || !token) {
@@ -1379,6 +1393,8 @@ export function GuidedRequestForm({
         professionalProfileIds: chosenMode ? chosenIds : undefined,
         forwardIfNoReply: professionalProfileId ? forwardIfNoReply : false,
         boardAllowed,
+        meetingMode: !waitingTrade && requestSlugs.some(isCareCategory) ? (meetingMode ?? undefined) : undefined,
+        petDeclaration: !waitingTrade && petDeclarationRequired(requestSlugs) ? petDeclaration : undefined,
         viaProfessionalLink: professionalProfileId && viaPersonalLink ? true : undefined,
         preferredDate: finalPreferredDate,
         preferredTimeSlot: finalPreferredTimeSlot,
@@ -2403,6 +2419,19 @@ export function GuidedRequestForm({
             // Nel riepilogo non si richiede "Quando ti serve?": si legge nella riga del lavoro e si cambia con "Modifica".
             urgencyControl={null}
             onEdit={goToStep}
+          />
+        ) : null}
+        {step === 3 && !waitingTrade ? (
+          <CareRequestOptions
+            showMeeting={requestSlugs.some(isCareCategory)}
+            meetingMode={meetingMode}
+            onMeetingMode={setMeetingMode}
+            showPetDeclaration={petDeclarationRequired(requestSlugs)}
+            petDeclaration={petDeclaration}
+            onPetDeclaration={(checked) => {
+              setPetDeclaration(checked);
+              if (checked && error === PET_DECLARATION_ERROR) setError(null);
+            }}
           />
         ) : null}
 

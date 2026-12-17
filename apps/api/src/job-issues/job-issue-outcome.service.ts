@@ -20,6 +20,7 @@ import {
   jobIssueSanctionFor,
   type JobIssueAutoDecision,
   type JobIssueSanction,
+  careMeetingMode,
 } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -504,6 +505,9 @@ export class JobIssueOutcomeService {
         forwardIfNoReply: false,
         // Stessa scelta del cliente sulla richiesta di partenza.
         boardAllowed: !original.boardOptOut,
+        // Babysitter e Dogsitter: stesso incontro e stessa dichiarazione della richiesta di partenza.
+        meetingMode: careMeetingMode(original.meetingMode) ?? undefined,
+        petDeclaration: original.petDeclarationAt ? true : undefined,
       },
       { excludeProfileId: issue.booking.professionalProfileId },
     );

@@ -48,7 +48,7 @@ describe("AccountClosuresService", () => {
     const { service, prisma } = build([]);
     const total = await service.clearOldClientContacts(new Date("2029-03-10T05:30:00Z"));
     const cutoff = new Date("2027-01-10T05:30:00Z");
-    expect(total).toBe(9);
+    expect(total).toBe(11);
     const bookingCall = prisma.booking.updateMany.mock.calls[0]![0];
     expect(bookingCall.where.AND[0]).toEqual({ OR: [{ scheduledEndAt: { lt: cutoff } }, { scheduledEndAt: null, scheduledAt: { lt: cutoff } }] });
     expect(bookingCall.where.OR).toEqual([{ issue: null }, { issue: { status: { notIn: ["CHAT", "OPEN"] } } }]);
@@ -60,5 +60,19 @@ describe("AccountClosuresService", () => {
     expect(requestCall.where.quotes.none.booking.OR).toContainEqual({ issue: { status: { in: ["CHAT", "OPEN"] } } });
     expect(requestCall.data).not.toHaveProperty("city");
     expect(prisma.contactMessage.deleteMany).toHaveBeenCalledWith({ where: { createdAt: { lt: new Date("2027-03-10T05:30:00Z") } } });
+  });
+
+  // docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md
+  it("cancella contatto di emergenza e veterinario 30 giorni dopo la fine o l'annullamento", async () => {
+    const { service, prisma } = build([]);
+    await service.clearOldClientContacts(new Date("2027-01-31T05:30:00Z"));
+    const cutoff = new Date("2027-01-01T05:30:00Z");
+    const emergencyCall = prisma.booking.updateMany.mock.calls[1]![0];
+    expect(emergencyCall.where.AND[0].OR).toEqual([
+      { status: "CANCELED", updatedAt: { lt: cutoff } },
+      { scheduledEndAt: { lt: cutoff } },
+      { scheduledEndAt: null, scheduledAt: { lt: cutoff } },
+    ]);
+    expect(emergencyCall.data).toEqual({ emergencyContactName: null, emergencyContactPhone: null, vetName: null, vetPhone: null, vetConsentAt: null });
   });
 });

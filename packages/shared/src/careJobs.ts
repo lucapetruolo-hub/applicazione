@@ -122,3 +122,110 @@ export function careTimeLabel(time: string): string {
 export function timeSlotLabel(timeSlot: string): string {
   return timeSlot.split("-").map(careTimeLabel).join("–");
 }
+
+/**
+ * Riga per il cliente sotto "Quando" di un preventivo Babysitter o Dogsitter
+ * (prova alla cieca del 17/12/2026, scelta di Luca): l'orario esatto dentro la
+ * fascia chiesta non è un "cambio di data", ma il cliente deve accorgersi che
+ * non è tutta la fascia. `null` per gli altri mestieri, senza fascia chiesta o
+ * con l'orario uguale alla fascia.
+ */
+export function careTimeDiffersNote(
+  categorySlug: string | null | undefined,
+  quote: { start: string; end: string | null },
+  preferredTimeSlot: string | null | undefined,
+): string | null {
+  if (!isCareCategory(categorySlug) || !preferredTimeSlot || !quote.end) return null;
+  const [slotStart, slotEnd] = preferredTimeSlot.split("-");
+  const start = new Date(quote.start).toISOString().slice(11, 16);
+  const end = new Date(quote.end).toISOString().slice(11, 16);
+  if (start === slotStart && end === slotEnd) return null;
+  return `Orario diverso da quello che hai chiesto (${timeSlotLabel(preferredTimeSlot)})`;
+}
+
+/**
+ * Incontro di conoscenza (proposta 10, Luca 17/12/2026, come il "Meet &
+ * Greet" di Pawshake): per Babysitter e Dogsitter il cliente lo chiede nella
+ * richiesta, chi manda il preventivo lo comprende sempre, gratis, e se dopo
+ * l'incontro il cliente non va avanti annulla senza perdere l'acconto. Si fa
+ * dopo l'accettazione, quando i contatti si vedono (CLAUDE.md §5 punto 9).
+ */
+export const CARE_MEETING_MODES = ["IN_PERSON", "VIDEO", "WHATSAPP"] as const;
+export type CareMeetingMode = (typeof CARE_MEETING_MODES)[number];
+
+export const CARE_MEETING_MODE_LABELS: Record<CareMeetingMode, string> = {
+  IN_PERSON: "Di persona",
+  VIDEO: "In videochiamata",
+  WHATSAPP: "Su WhatsApp",
+};
+
+export function careMeetingMode(value: string | null | undefined): CareMeetingMode | null {
+  return (CARE_MEETING_MODES as readonly string[]).includes(value ?? "") ? (value as CareMeetingMode) : null;
+}
+
+export const CARE_MEETING_TITLE = "Incontro di conoscenza";
+export const CARE_MEETING_QUESTION = "Vuoi conoscervi prima del lavoro?";
+export const CARE_MEETING_NO = "Non serve";
+/** Sotto la scelta, per il cliente. */
+export const CARE_MEETING_CLIENT_HINT =
+  "È gratis. Giorno e ora li decidete insieme dopo che hai accettato il preventivo. Se dopo l'incontro non vuoi andare avanti, annulli e non paghi nulla; se hai già pagato qualcosa online, ti torna tutto.";
+
+/** "Incontro di conoscenza in videochiamata": la riga per il professionista e per il cliente. */
+export function careMeetingLine(mode: CareMeetingMode): string {
+  return `${CARE_MEETING_TITLE} ${CARE_MEETING_MODE_LABELS[mode].toLowerCase()}`;
+}
+
+/** Per il professionista, sulla richiesta e sopra "Invia preventivo". */
+export const CARE_MEETING_PRO_NOTE =
+  "Il cliente vuole conoscerti prima del lavoro. L'incontro non si paga. Giorno e ora li decidete insieme dopo che il cliente ha accettato il tuo preventivo. Se dopo l'incontro non vuole andare avanti, può annullare senza pagare nulla.";
+
+/** Per il cliente, nel preventivo. */
+export const CARE_MEETING_CANCEL_NOTE = "Se dopo l'incontro non vuoi andare avanti, annulli e non paghi nulla.";
+export const CARE_MEETING_QUOTE_NOTE = `Gratis, prima del lavoro. ${CARE_MEETING_CANCEL_NOTE}`;
+
+/** Per tutti e due, sul lavoro accettato. */
+export const CARE_MEETING_BOOKING_NOTE = "Accordatevi su giorno e ora in chat o al telefono, prima del lavoro.";
+
+/**
+ * Dichiarazione del proprietario (proposta 18, Termini punto 14): una casella
+ * obbligatoria nelle richieste di Dogsitter, come Rover e Pawshake.
+ */
+export const PET_DECLARATION_CATEGORY_SLUG = "dogsitter";
+
+export function petDeclarationRequired(categorySlugs: readonly string[]): boolean {
+  return categorySlugs.includes(PET_DECLARATION_CATEGORY_SLUG);
+}
+
+export const PET_DECLARATION_TEXT =
+  "Il mio animale ha il microchip (per i cani è obbligatorio) e i vaccini in regola, e non è un animale pericoloso, esotico o selvatico. Se è aggressivo o ha bisogno di cure particolari lo scrivo nella descrizione.";
+export const PET_DECLARATION_ERROR = "Conferma quello che dichiari sul tuo animale.";
+/** Per il professionista, sulla richiesta. */
+export const PET_DECLARATION_PRO_NOTE =
+  "Il proprietario dichiara: microchip e vaccini in regola, nessun animale pericoloso, esotico o selvatico. Se l'animale è aggressivo o ha bisogno di cure deve scriverlo nella descrizione: se non c'è scritto, chiediglielo in chat.";
+
+/**
+ * Contatto di emergenza e veterinario (proposta 17): li scrive il cliente
+ * dopo l'accettazione di un lavoro di Dogsitter, il professionista li vede con
+ * gli altri contatti.
+ */
+export const EMERGENCY_CATEGORY_SLUG = "dogsitter";
+
+export function emergencyInfoAsked(categorySlug: string | null | undefined): boolean {
+  return categorySlug === EMERGENCY_CATEGORY_SLUG;
+}
+
+export const EMERGENCY_TITLE = "Per le emergenze";
+export const EMERGENCY_CLIENT_HINT = "Il dogsitter li vede solo per questo lavoro. Tutto facoltativo.";
+export const EMERGENCY_CONTACT_LABEL = "Chi chiamare se tu non rispondi";
+export const EMERGENCY_VET_LABEL = "Veterinario di fiducia";
+/** La stessa riga, letta dal dogsitter. */
+export const EMERGENCY_CONTACT_PRO_LABEL = "Se il proprietario non risponde, chiama";
+export const VET_CONSENT_TEXT =
+  "Se l'animale sta male e il dogsitter non riesce a sentirti, può portarlo dal veterinario. Le spese le paghi tu.";
+/** Il permesso qui sopra, letto dal professionista. */
+export const VET_CONSENT_PRO = "Se l'animale sta male e non riesci a sentire il proprietario, puoi portarlo dal veterinario. Le spese del veterinario le paga il proprietario.";
+/** Per il professionista, quando il cliente non l'ha ancora scritto. */
+export const EMERGENCY_PRO_EMPTY = "Il cliente non ha ancora scritto un contatto di emergenza.";
+
+/** Contatto di emergenza e veterinario servono solo per il lavoro: si cancellano 30 giorni dopo la fine (o dopo l'annullamento). */
+export const EMERGENCY_INFO_RETENTION_DAYS = 30;

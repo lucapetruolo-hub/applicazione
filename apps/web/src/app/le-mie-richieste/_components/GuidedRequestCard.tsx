@@ -1120,6 +1120,8 @@ export function GuidedRequestCard({
       notChosen={jobChosen && quote.id !== acceptedQuote?.id}
       onDeleteRequest={!booking ? () => setShowDeleteModal(true) : undefined}
       categorySlug={request.categorySlug}
+      preferredTimeSlot={request.preferredTimeSlot}
+      meetingMode={request.meetingMode ?? null}
       invoiceDefaults={invoiceDefaults}
       sameTradeBookings={sameTradeBookings}
     />

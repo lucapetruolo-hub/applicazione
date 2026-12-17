@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { PrismaClient } from "@professionisti/database";
-import { CLIENT_CONTACT_RETENTION_MONTHS, CONTACT_MESSAGE_RETENTION_MONTHS, DELETED_EMAIL_HASH_RETENTION_YEARS } from "@professionisti/shared";
+import { CLIENT_CONTACT_RETENTION_MONTHS, CONTACT_MESSAGE_RETENTION_MONTHS, DELETED_EMAIL_HASH_RETENTION_YEARS, EMERGENCY_INFO_RETENTION_DAYS } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { NotificationsService } from "../notifications/notifications.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
@@ -96,7 +96,26 @@ export class AccountClosuresService {
       },
       data: { address: null, houseNumber: null, addressExtra: null, recipientName: null, recipientSurname: null, recipientPhone: null },
     });
+    // Dogsitter: contatto di emergenza e veterinario servono solo per il lavoro, si cancellano
+    // EMERGENCY_INFO_RETENTION_DAYS giorni dopo la fine o l'annullamento
+    // (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md).
+    const emergencyCutoff = new Date(now.getTime() - EMERGENCY_INFO_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+    const emergency = await this.prisma.booking.updateMany({
+      where: {
+        OR: [{ emergencyContactName: { not: null } }, { emergencyContactPhone: { not: null } }, { vetName: { not: null } }, { vetPhone: { not: null } }, { vetConsentAt: { not: null } }],
+        AND: [
+          {
+            OR: [
+              { status: "CANCELED", updatedAt: { lt: emergencyCutoff } },
+              { scheduledEndAt: { lt: emergencyCutoff } },
+              { scheduledEndAt: null, scheduledAt: { lt: emergencyCutoff } },
+            ],
+          },
+        ],
+      },
+      data: { emergencyContactName: null, emergencyContactPhone: null, vetName: null, vetPhone: null, vetConsentAt: null },
+    });
     const messages = await this.prisma.contactMessage.deleteMany({ where: { createdAt: { lt: messagesCutoff } } });
-    return bookings.count + requests.count + messages.count;
+    return bookings.count + requests.count + emergency.count + messages.count;
   }
 }

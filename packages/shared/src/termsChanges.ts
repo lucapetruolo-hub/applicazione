@@ -184,14 +184,15 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
   },
   {
     // Babysitter e Dogsitter (docs/changelog/2026-12-17-babysitter-casellario-in-regola.md e
-    // 2026-12-17-segnala-un-fatto-grave.md, stesso giorno e prima del lancio: una sola versione).
+    // 2026-12-17-segnala-un-fatto-grave.md, 2026-12-17-mestieri-di-cura-incontro-emergenze.md, stesso giorno e prima del lancio: una sola versione).
     version: "2026-12-17",
     publishedAt: "2026-12-17",
     effectiveAt: "2026-12-17",
     summary: [
       "Nuovo punto 14 per Babysitter e Dogsitter: il bollino Verificato vuol dire solo identità controllata, non precedenti penali; scelta, istruzioni e sorveglianza restano del cliente.",
       "Il certificato del casellario la babysitter lo dichiara sul profilo e lo mostra al primo incontro; quando lavora per una famiglia in modo stabile, il datore di lavoro è la famiglia.",
-      "Il proprietario garantisce microchip e vaccini e avvisa se l'animale è aggressivo; niente animali pericolosi; regole per l'animale non ripreso; la pensione per cani solo con le autorizzazioni di Comune e ASL.",
+      "Il proprietario garantisce microchip e vaccini e avvisa se l'animale è aggressivo (lo dichiara con una casella nella richiesta); niente animali pericolosi; regole per l'animale non ripreso; la pensione per cani solo con le autorizzazioni di Comune e ASL; dopo l'accettazione il proprietario può scrivere chi chiamare in emergenza e il veterinario.",
+      "Incontro di conoscenza per Babysitter e Dogsitter: se il cliente lo chiede è gratis, chi manda il preventivo lo accetta, e se dopo l'incontro il cliente non va avanti annulla senza costi e riceve indietro l'acconto.",
       "Nuovo \"Segnala un fatto grave\" (punto 6): prima il 112, poi lo esaminiamo entro 24 ore; se segnala il cliente, il professionista non riceve richieste nuove fino alla decisione, al massimo per 7 giorni. Per Babysitter e Dogsitter la segnalazione di un lavoro non andato bene non richiede foto.",
       "Ordine dei risultati: al posto della valutazione media conta il punteggio delle recensioni, una media delle stelle in cui poche recensioni pesano meno di tante (ogni profilo parte come se avesse 5 recensioni da 4 stelle).",
     ],

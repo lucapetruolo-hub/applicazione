@@ -352,6 +352,8 @@ const owned = {
   }),
   "POST /bookings/:id/job-payment/refund": booking({ body: () => ({ reason: "Il lavoro non è stato svolto come concordato." }) }),
   "PATCH /bookings/:id/arrival-time": booking({ body: () => ({ arrivalTime: null }) }),
+  // Dogsitter: contatto di emergenza scritto dal cliente (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md).
+  "PATCH /bookings/:id/emergency": booking({ owners: ["clientA"], body: () => ({ emergencyContactName: "Anna", emergencyContactPhone: "", vetName: "", vetPhone: "", vetConsent: false }) }),
   "PATCH /bookings/:id/meeting-link": booking({ body: () => ({ meetingLink: "https://meet.google.com/abc-defg-hij" }) }),
   "PATCH /bookings/:id/note": booking({ body: () => ({ note: "Nota di prova" }) }),
   "POST /bookings/:id/on-the-way": booking(),

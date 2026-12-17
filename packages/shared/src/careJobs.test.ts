@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { requestPhotosAllowed, BABYSITTER_NOT_VERIFIED_NOTE, BABYSITTER_VERIFIED_NOTE, babysitterVerifiedNote, isCareCategory, LIBRETTO_FAMIGLIA, timeSlotLabel } from "./careJobs";
+import { requestPhotosAllowed, BABYSITTER_NOT_VERIFIED_NOTE, BABYSITTER_VERIFIED_NOTE, babysitterVerifiedNote, isCareCategory, LIBRETTO_FAMIGLIA, timeSlotLabel, careTimeDiffersNote, careMeetingMode, careMeetingLine, emergencyInfoAsked, PET_DECLARATION_ERROR } from "./careJobs";
 import { certificationsExample, tradeCertificationTexts, tradeCertificationsFor, validInstallerQualifications } from "./installerQualifications";
 import { professionalJobProblemReasonsFor } from "./jobIssues";
+import { guidedRequestSchema, updateBookingEmergencySchema } from "./schemas";
 
 describe("mestieri di cura", () => {
   it("Babysitter e Dogsitter sono mestieri di cura, l'idraulico no", () => {
@@ -120,4 +121,46 @@ describe("23:59 si legge 24:00", () => {
 it("una fascia che finisce a 23:59 si legge fino alle 24:00, le altre restano uguali", () => {
   assert.equal(timeSlotLabel("19:00-23:59"), "19:00–24:00");
   assert.equal(timeSlotLabel("09:00-10:00"), "09:00–10:00");
+});
+
+describe("orario diverso da quello chiesto (prova alla cieca del 17/12)", () => {
+  it("lo dice al cliente di babysitter e dogsitter quando l'orario non è tutta la fascia", () => {
+    const quote = { start: "2026-12-20T20:00:00.000Z", end: "2026-12-20T23:00:00.000Z" };
+    assert.equal(careTimeDiffersNote("babysitter", quote, "19:00-23:59"), "Orario diverso da quello che hai chiesto (19:00–24:00)");
+    assert.equal(careTimeDiffersNote("dogsitter", quote, "19:00-23:59"), "Orario diverso da quello che hai chiesto (19:00–24:00)");
+  });
+  it("tace con la fascia intera, senza fascia chiesta o negli altri mestieri", () => {
+    assert.equal(careTimeDiffersNote("babysitter", { start: "2026-12-20T19:00:00.000Z", end: "2026-12-20T23:59:00.000Z" }, "19:00-23:59"), null);
+    assert.equal(careTimeDiffersNote("babysitter", { start: "2026-12-20T20:00:00.000Z", end: "2026-12-20T23:00:00.000Z" }, null), null);
+    assert.equal(careTimeDiffersNote("idraulico", { start: "2026-12-20T09:00:00.000Z", end: "2026-12-20T10:00:00.000Z" }, "08:00-12:00"), null);
+  });
+});
+
+describe("dichiarazione del proprietario e contatto di emergenza (proposte 17 e 18)", () => {
+  const base = { description: "Portare a spasso il cane due volte", serviceMode: "ONLINE", city: "Bologna" } as const;
+  it("la richiesta di dogsitter senza la casella non parte", () => {
+    const without = guidedRequestSchema.safeParse({ ...base, categorySlug: "dogsitter" });
+    assert.equal(without.success, false);
+    assert.equal(without.error?.issues[0]?.message, PET_DECLARATION_ERROR);
+    assert.equal(guidedRequestSchema.safeParse({ ...base, categorySlug: "dogsitter", petDeclaration: true }).success, true);
+    assert.equal(guidedRequestSchema.safeParse({ ...base, categorySlug: "babysitter", extraCategorySlugs: ["dogsitter"] }).success, false);
+  });
+  it("gli altri mestieri non la chiedono; l'incontro accetta solo i tre modi", () => {
+    assert.equal(guidedRequestSchema.safeParse({ ...base, categorySlug: "idraulico" }).success, true);
+    assert.equal(guidedRequestSchema.safeParse({ ...base, categorySlug: "babysitter", meetingMode: "VIDEO" }).success, true);
+    assert.equal(guidedRequestSchema.safeParse({ ...base, categorySlug: "babysitter", meetingMode: "CAFFE" }).success, false);
+    assert.equal(careMeetingMode("WHATSAPP"), "WHATSAPP");
+    assert.equal(careMeetingMode("altro"), null);
+    assert.equal(careMeetingLine("VIDEO"), "Incontro di conoscenza in videochiamata");
+  });
+  it("il contatto di emergenza è tutto facoltativo ma il telefono deve essere vero", () => {
+    const empty = { emergencyContactName: "", emergencyContactPhone: "", vetName: "", vetPhone: "", vetConsent: false };
+    assert.equal(updateBookingEmergencySchema.safeParse(empty).success, true);
+    assert.equal(updateBookingEmergencySchema.safeParse({ ...empty, emergencyContactPhone: "12" }).success, false);
+    const ok = updateBookingEmergencySchema.parse({ ...empty, emergencyContactName: " Anna ", emergencyContactPhone: "333 123 4567", vetConsent: true });
+    assert.equal(ok.emergencyContactName, "Anna");
+    assert.match(ok.emergencyContactPhone, /^\+39/);
+    assert.equal(emergencyInfoAsked("dogsitter"), true);
+    assert.equal(emergencyInfoAsked("babysitter"), false);
+  });
 });

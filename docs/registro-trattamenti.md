@@ -124,12 +124,20 @@
   strutturato, voci di preventivo e importo finale, foto/video del lavoro
   svolto (caricate da entrambe le parti), note private del professionista
   (mai visibili al cliente), eventuale segnalazione di mancata
-  presentazione.
+  presentazione. Solo per Dogsitter (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md):
+  nome e telefono di una persona da chiamare in emergenza (dato di un terzo,
+  scritto dal cliente, facoltativo), nome e telefono del veterinario e data
+  del permesso di portare l'animale dal veterinario in urgenza. Li vede solo
+  il dogsitter del lavoro, con gli altri contatti (spariscono se il lavoro è
+  annullato).
 - **Destinatari esterni**: **Cloudinary** per le foto/video del lavoro
   completato.
 - **Conservazione**: nessuna cancellazione automatica — lo storico resta
   per la cronologia condivisa e per l'eventuale contestazione tra le
-  parti.
+  parti. Contatto di emergenza e veterinario: cancellati 30 giorni dopo la
+  fine del lavoro o l'annullamento (`EMERGENCY_INFO_RETENTION_DAYS`,
+  `AccountClosuresService.clearOldClientContacts`) e subito alla chiusura
+  dell'account del cliente.
 
 ## 5. Recensioni (bilaterali, "doppio cieco")
 
