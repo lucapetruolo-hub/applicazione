@@ -26,7 +26,7 @@ const PAGES = {
   pubbliche: [
     "/", "/accedi", "/registrati", "/registrati?ruolo=PROFESSIONAL", "/accessibilita", "/contatti", "/cookie", "/faq",
     "/per-professionisti", "/per-professionisti/pagamenti", "/privacy", "/sicurezza", "/termini",
-    "/password-dimenticata", "/reimposta-password", "/conferma-email", "/completa-profilo", "/preventivo",
+    "/babysitter-in-regola", "/password-dimenticata", "/reimposta-password", "/conferma-email", "/completa-profilo", "/preventivo",
     "/preventivo?categoria=idraulico&citta=Roma", "/urgente", "/cerca", "/cerca?citta=Roma", "/cerca?online=1",
     "/cerca/idraulico", "/cerca/idraulico/roma", "/cerca/idraulico?citta=Roma", "/cerca/idraulico?online=1",
     "/cerca/categoria-finta", "/cerca/idraulico/citta-finta", "/professionista/profilo-finto", "/pagina-finta",

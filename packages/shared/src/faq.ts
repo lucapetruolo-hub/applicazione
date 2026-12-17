@@ -205,6 +205,25 @@ export const FAQ: readonly FaqItem[] = [
     answer:
       "Che abbiamo controllato l'identità del professionista con un documento e un selfie. Esperienza, qualifiche e assicurazione invece le scrive lui, e ne risponde lui.",
   },
+  // Mestieri di cura (docs/changelog/2026-12-17-babysitter-casellario-in-regola.md).
+  {
+    id: "babysitter-sicura",
+    audience: "cliente",
+    topic: "Fiducia e sicurezza",
+    question: "Come scelgo una babysitter o un dogsitter di cui fidarmi?",
+    answer:
+      "Controlliamo solo l'identità. Leggi recensioni e profilo e, al primo incontro, guarda il documento e il certificato del casellario giudiziale: sul profilo vedi se la babysitter dichiara di averlo. La scelta e le istruzioni restano tue.",
+    more: "/termini#cura",
+  },
+  {
+    id: "babysitter-in-regola",
+    audience: "cliente",
+    topic: "Fiducia e sicurezza",
+    question: "Come pago in regola la babysitter?",
+    answer:
+      "Se viene ogni tanto, con il Libretto Famiglia dell'INPS; se viene ogni settimana con orari fissi, con un contratto di lavoro domestico; se ha la partita IVA, ti fa la fattura. Il datore di lavoro sei tu, non il sito.",
+    more: "/babysitter-in-regola",
+  },
   {
     id: "recensioni-vere",
     audience: "cliente",

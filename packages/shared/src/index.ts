@@ -5,6 +5,7 @@ export * from "./availability";
 export * from "./fiscalDeadlines";
 export * from "./categories";
 export * from "./installerQualifications";
+export * from "./careJobs";
 export * from "./cities";
 export * from "./data/comuni";
 export * from "./frazioni";

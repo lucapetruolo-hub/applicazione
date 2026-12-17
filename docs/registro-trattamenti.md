@@ -76,6 +76,11 @@
   pubblicamente** (rimosso dalla resa pubblica in un giro di redesign
   precedente, CLAUDE.md §10) — resta nel database solo per la
   geolocalizzazione sulla mappa.
+- **Nota (17/12/2026)**: la babysitter può spuntare "Ho il certificato del
+  casellario giudiziale" e il profilo lo mostra come dichiarato. Non
+  raccogliamo, non vediamo e non conserviamo il certificato (art. 10 GDPR,
+  art. 2-octies Codice privacy), come Sitly: resta solo la spunta, tolta con
+  il mestiere o con il profilo (docs/changelog/2026-12-17-babysitter-casellario-in-regola.md).
 
 ## 3. Richiesta guidata di preventivo (fan-out lead)
 

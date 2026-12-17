@@ -73,6 +73,7 @@ import {
   serviceCategoryOf,
   validSubTags,
   validInstallerQualifications,
+  dogBoardingProblem,
   qualificationsAllowedFor,
   clientPhoneConfirmed,
   validFgasNumber,
@@ -1618,6 +1619,10 @@ export class ProfessionalsService {
       categorySlugs as ProfessionalCategorySlug[],
       declaredEntityType === "PRIVATE_INDIVIDUAL",
     );
+    // Pensione per cani solo con la dichiarazione delle autorizzazioni
+    // (docs/changelog/2026-12-17-babysitter-casellario-in-regola.md).
+    const boardingProblem = dogBoardingProblem(subTags, installerQualifications);
+    if (boardingProblem) throw new BadRequestException(boardingProblem);
     // Registro F-gas: non inviato = quello salvato; sparisce senza Climatizzazione o Elettrodomestici.
     const fgasRegistrationNumber = validFgasNumber(
       input.fgasRegistrationNumber ?? existingProfile?.fgasRegistrationNumber,

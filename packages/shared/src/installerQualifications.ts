@@ -41,6 +41,38 @@ export const TRADE_CERTIFICATIONS = [
     label: "Pulizia e controllo di camini e canne fumarie (UNI 10847)",
     profileText: "Pulizia e controllo di camini e canne fumarie secondo la norma UNI 10847 (dichiarato)",
   },
+  // Casellario giudiziale della babysitter come su Sitly (scelta di Luca del
+  // 17/12/2026, docs/changelog/2026-12-17-babysitter-casellario-in-regola.md):
+  // solo una dichiarazione, il certificato non lo carichiamo e non lo vediamo
+  // (dati sulle condanne: art. 10 GDPR). La famiglia lo guarda al primo incontro.
+  {
+    code: "casellario",
+    category: "babysitter",
+    label: "Ho il certificato del casellario giudiziale, di meno di 6 mesi, e lo mostro al primo incontro",
+    profileText: "Dichiara di avere il certificato del casellario giudiziale: chiedi di vederlo al primo incontro",
+  },
+  // Certificati facoltativi dei mestieri di cura (proposta 15, Luca 17/12/2026).
+  {
+    code: "primo-soccorso-pediatrico",
+    category: "babysitter",
+    label: "Corso di primo soccorso pediatrico",
+    profileText: "Corso di primo soccorso pediatrico (dichiarato)",
+  },
+  {
+    code: "educatore-cinofilo",
+    category: "dogsitter",
+    label: "Corso di educatore o istruttore cinofilo",
+    profileText: "Corso di educatore o istruttore cinofilo (dichiarato)",
+  },
+  // Pensione per cani a casa propria (proposta 12, Luca 17/12/2026, come
+  // Rover e Pawshake): chi la offre dichiara le autorizzazioni che il suo
+  // Comune e la sua ASL chiedono. Senza, la specializzazione non si salva.
+  {
+    code: "pensione-autorizzata",
+    category: "dogsitter",
+    label: "Per ospitare cani a casa mia ho le autorizzazioni richieste dal mio Comune e dall'ASL",
+    profileText: "Pensione per cani: dichiara di avere le autorizzazioni di Comune e ASL",
+  },
 ] as const satisfies readonly { code: string; category: ProfessionalCategorySlug; label: string; profileText: string }[];
 
 export type TradeCertification = (typeof TRADE_CERTIFICATIONS)[number]["code"];
