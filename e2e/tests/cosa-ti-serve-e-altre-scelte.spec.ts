@@ -83,13 +83,13 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await context.close();
   });
 
-  test(`il badge Verificato promette un documento, non il selfie (${device})`, async ({ browser }, testInfo) => {
+  test(`il bollino Verificato promette un documento, non il selfie (${device})`, async ({ browser }, testInfo) => {
     const context = await browser.newContext({ viewport: size.viewport, isMobile: size.isMobile, locale: "it-IT" });
     const page = await context.newPage();
     await page.goto("/");
-    const promise = page.getByText("Badge Verificato: identità del professionista controllata con un documento");
+    const promise = page.getByText("Bollino Verificato: identità del professionista controllata con un documento");
     await expect(promise).toBeVisible();
-    await expect(page.getByText("Badge Verificato. Identità del professionista controllata con un documento.").first()).toBeVisible();
+    await expect(page.getByText("Bollino Verificato. Identità del professionista controllata con un documento.").first()).toBeVisible();
     // In tutta la home la parola "selfie" non c'è più.
     await expect(page.locator("body")).not.toContainText(/selfie/i);
     await promise.scrollIntoViewIfNeeded();

@@ -23,7 +23,7 @@ const POINTS: { title: string; text: string; online?: boolean }[] = [
     // Identità controllata con Didit, con il selfie o a mano (docs/CHANGELOG.md
     // §253, docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md), non
     // l'assicurazione RC (resta "dichiarata" sul profilo).
-    title: "Badge Verificato",
+    title: "Bollino Verificato",
     text: `${VERIFIED_BADGE_PROMISE.charAt(0).toUpperCase()}${VERIFIED_BADGE_PROMISE.slice(1)}.`,
   },
   {

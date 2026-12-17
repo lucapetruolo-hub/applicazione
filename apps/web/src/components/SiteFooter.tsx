@@ -133,7 +133,7 @@ function FullFooter() {
             attivi: promesse false nel piede sarebbero pratica commerciale
             ingannevole). */}
         <div className={`is_View ${styles.badges}`}>
-          <TrustBadge icon={BadgeCheck}>Badge Verificato: {VERIFIED_BADGE_PROMISE}</TrustBadge>
+          <TrustBadge icon={BadgeCheck}>Bollino Verificato: {VERIFIED_BADGE_PROMISE}</TrustBadge>
           <TrustBadge icon={Shield}>Recensioni solo da lavori fatti tramite il sito</TrustBadge>
           <TrustBadge icon={Tag}>Gratis per chi cerca</TrustBadge>
         </div>

@@ -398,3 +398,16 @@ export function shouldSuggestPlus(sub: MySubscription): boolean {
     sub.upgradeQuotes.some((quote) => quote.tier === "PLUS")
   );
 }
+
+/**
+ * La scheda di Base mostra "Gratis" in grande (e il prezzo barrato) quando
+ * scegliendola non si paga: nei mesi gratis, anche con la carta già data, e
+ * quando il pulsante dice "Riprendi N mesi gratis" (scelta 4 di Luca,
+ * docs/changelog/2026-12-17-scelte-pagine-chiare.md).
+ */
+export function baseTierShownFree(sub: Pick<MySubscription, "state" | "freeMonths" | "freeMonthsWaiting">): boolean {
+  const paidActive = sub.state === "ACTIVE" || sub.state === "PAST_DUE";
+  if (sub.state === "TRIAL") return true;
+  if (paidActive) return sub.freeMonths?.currentMonth != null;
+  return sub.freeMonthsWaiting > 0;
+}

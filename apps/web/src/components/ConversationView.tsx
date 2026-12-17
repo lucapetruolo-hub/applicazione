@@ -648,9 +648,11 @@ export function ConversationView({
         <YStack flexShrink={0}>
           <Icon name="shield-check" size={16} color={brand.cianografiaScuro} strokeWidth={1.75} />
         </YStack>
-        {/* Una riga sola (docs/CHANGELOG.md §198): il dettaglio è in /sicurezza. */}
+        {/* Una riga sola (docs/CHANGELOG.md §198): il dettaglio è in /sicurezza. "La chat resta
+            salvata" lo ha chiesto Luca il 17/12 (docs/changelog/2026-12-17-scelte-pagine-chiare.md):
+            senza "garanzia", che si leggerebbe come una garanzia nostra sul lavoro (CLAUDE.md §5.18). */}
         <Text fontSize={13} color={brand.grafite} flex={1}>
-          Resta in questa chat: non condividere numeri, dati personali o QR code.{" "}
+          Resta in questa chat: non condividere numeri, dati personali o QR code. La chat resta salvata.{" "}
           <Link href="/sicurezza" target="_blank" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
             Scopri di più
           </Link>
