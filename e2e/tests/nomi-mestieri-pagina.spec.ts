@@ -42,6 +42,7 @@ test("mentre si scrive «serramentista» l'elenco propone il mestiere, non «Ti 
   const option = page.getByRole("option", { name: /Infissi e serramenti/ }).first();
   await expect(option).toBeVisible();
   await expect(page.getByRole("option", { name: /Ti serve/ })).toHaveCount(0);
+  await expect(option).toContainText("Fa anche il serramentista");
   await option.click();
   await page.getByRole("button", { name: "Cerca", exact: true }).first().click();
   await expect(page).toHaveURL(/\/cerca\/infissi(\?|$)/);

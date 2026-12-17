@@ -20,7 +20,8 @@ di un mestiere va alla pagina del mestiere. "Ok" di Luca del 17/12 per partire.
 - `buildSearchDestination` (`apps/web/src/lib/searchNavigation.ts`) porta il
   nome a `/cerca/<mestiere>[/<comune>]`, come il nome della categoria.
 - Nell'elenco mentre si scrive, al posto di "Ti serve: …" compare il mestiere
-  con "Categoria", come gli altri mestieri dell'elenco.
+  con la riga "Fa anche il parquettista" (scelta di Luca del 17/12: spiega
+  perché compare un nome diverso); al plurale il nome tra «».
 - `tradeByName` arriva con il dizionario (`problemMatchData.ts`), al primo
   tocco del campo: nessun peso in più all'apertura della pagina.
 
