@@ -23,9 +23,11 @@ import { dateAndTime } from "@/app/dashboard/richieste/_components/requestListMo
 type GroupKey = "da_rispondere" | "accettata" | "da_quotare" | "completata" | "altre";
 
 const GROUPS: { key: GroupKey; title: string; stages: RequestStage[]; startsClosed: boolean; dot: string }[] = [
-  { key: "da_rispondere", title: "Da rispondere", stages: ["in_attesa", "modifica_richiesta"], startsClosed: false, dot: REQUEST_STAGE_STYLE.in_attesa.border },
+  { key: "da_rispondere", title: "Da rispondere", stages: ["in_attesa"], startsClosed: false, dot: REQUEST_STAGE_STYLE.in_attesa.border },
   { key: "accettata", title: "Fissati", stages: ["accettata"], startsClosed: false, dot: REQUEST_STAGE_STYLE.accettata.border },
-  { key: "da_quotare", title: "In attesa di preventivo", stages: ["da_quotare"], startsClosed: false, dot: REQUEST_STAGE_STYLE.da_quotare.border },
+  // Con la data che hai proposto tu aspetti il professionista, non tocca a te
+  // (docs/changelog/2026-12-17-pagine-che-si-capiscono.md).
+  { key: "da_quotare", title: "In attesa del professionista", stages: ["da_quotare", "modifica_richiesta"], startsClosed: false, dot: REQUEST_STAGE_STYLE.da_quotare.border },
   { key: "completata", title: "Terminati", stages: ["completata"], startsClosed: true, dot: REQUEST_STAGE_STYLE.completata.border },
   { key: "altre", title: "Annullate e chiuse", stages: ["annullata", "scaduta", "chiusa"], startsClosed: true, dot: REQUEST_STAGE_STYLE.chiusa.border },
 ];

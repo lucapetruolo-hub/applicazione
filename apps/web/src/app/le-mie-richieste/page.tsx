@@ -73,7 +73,8 @@ type ClientTabKey = "tutte" | RequestStage | "archiviate";
 
 // Sei schede in vista, con le parole del glossario, e le altre nei Filtri
 // (collaudo dell'8/11, E6-17: nove schede in una riga, sul telefono se ne
-// vedevano due e mezza). "Da rispondere" raccoglie anche le modifiche chieste.
+// vedevano due e mezza). "In attesa" raccoglie anche le date che hai proposto tu:
+// tocca al professionista rispondere (docs/changelog/2026-12-17-pagine-che-si-capiscono.md).
 // "Archiviate" è tornata in vista: dentro Filtri nessuno la trovava
 // (docs/changelog/2026-11-10-richieste-archiviate.md).
 const CLIENT_TABS: { key: ClientTabKey; label: string }[] = [
@@ -90,9 +91,9 @@ const MORE_CLIENT_TABS: { key: ClientTabKey; label: string }[] = [
   { key: "scaduta", label: "Chiuse" },
 ];
 /** Stadi raccolti da una scheda, quando non è uno solo. */
-const TAB_STAGES: Partial<Record<ClientTabKey, readonly RequestStage[]>> = { in_attesa: ["in_attesa", "modifica_richiesta"] };
+const TAB_STAGES: Partial<Record<ClientTabKey, readonly RequestStage[]>> = { da_quotare: ["da_quotare", "modifica_richiesta"] };
 function tabOfStage(stage: RequestStage): ClientTabKey {
-  return stage === "modifica_richiesta" ? "in_attesa" : stage;
+  return stage === "modifica_richiesta" ? "da_quotare" : stage;
 }
 
 type SortMode = "recenti" | "vecchie" | "aggiornamento";

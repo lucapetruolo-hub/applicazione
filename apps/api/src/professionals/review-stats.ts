@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "@professionisti/database";
+import { completedThisMonthWhere } from "../common/completed-jobs.util";
 
 /**
  * Stelle, numero di recensioni e lavori finiti nel mese contati dal database
@@ -41,7 +42,7 @@ export async function loadReviewStats(
     `),
     prisma.booking.groupBy({
       by: ["professionalProfileId"],
-      where: { professionalProfileId: { in: profileIds }, status: "COMPLETED", updatedAt: { gte: monthStart, lt: nextMonthStart } },
+      where: { professionalProfileId: { in: profileIds }, ...completedThisMonthWhere(monthStart, nextMonthStart) },
       _count: { _all: true },
     }),
   ]);

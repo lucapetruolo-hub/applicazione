@@ -347,13 +347,13 @@ function RatiosSection({ totals, previous }: { totals: ProfessionalStatsTotals; 
     {
       label: "Richieste a cui hai risposto",
       value: percent(Math.min(totals.quotes, totals.requests), totals.requests),
-      detail: `${totals.quotes} preventivi su ${totals.requests} richieste`,
+      detail: `${totals.quotes === 1 ? "1 preventivo" : `${totals.quotes} preventivi`} su ${totals.requests === 1 ? "1 richiesta" : `${totals.requests} richieste`}`,
       before: percent(Math.min(previous.quotes, previous.requests), previous.requests),
     },
     {
       label: "Preventivi accettati",
       value: percent(totals.won, totals.quotes),
-      detail: `${totals.won} lavori fissati su ${totals.quotes} preventivi`,
+      detail: `${totals.won === 1 ? "1 lavoro fissato" : `${totals.won} lavori fissati`} su ${totals.quotes === 1 ? "1 preventivo" : `${totals.quotes} preventivi`}`,
       before: percent(previous.won, previous.quotes),
     },
     {

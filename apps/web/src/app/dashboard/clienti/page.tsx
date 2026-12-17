@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { formatEurCents, matchesClientSearch, PROFESSIONAL_CLIENT_NOTE_MAX, type ProfessionalClient, type ProfessionalClientJob } from "@professionisti/shared";
+import { formatEurCents, ilGiorno, matchesClientSearch, PROFESSIONAL_CLIENT_NOTE_MAX, type ProfessionalClient, type ProfessionalClientJob } from "@professionisti/shared";
 import { Button, Chip, EmptyState, Icon, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
@@ -43,7 +43,7 @@ function proposalWhen(dateStr: string, time: string): string {
 
 function jobsSummary(client: ProfessionalClient): string {
   const parts = [client.jobsDone === 1 ? "1 lavoro terminato" : `${client.jobsDone} lavori terminati`];
-  if (client.lastJobAt) parts.push(`ultimo il ${formatDay(client.lastJobAt)}`);
+  if (client.lastJobAt) parts.push(`ultimo ${ilGiorno(formatDay(client.lastJobAt))}`);
   if (client.totalEurCents > 0) parts.push(formatEurCents(client.totalEurCents));
   return parts.join(" · ");
 }

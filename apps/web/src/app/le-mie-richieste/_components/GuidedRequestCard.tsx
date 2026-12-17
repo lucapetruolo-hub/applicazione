@@ -2,7 +2,7 @@
 
 import { AddressAutocompleteInput, CancelBookingModal, DeleteRequestModal, JobDocumentsModal, PhoneNumberInput, PhotoLightbox, PhotoPicker, QuoteCompareModal, ReportIssueModal, TimelineModal, VideoTooLongChoice } from "./lazyParts";
 import { HighlightMatch, matchesSearch, useSearchHighlight } from "@/lib/requestSearch";
-import { QUOTE_COMPARE_MIN, REQUEST_TIMING_LABEL, comparableQuotes, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate } from "@professionisti/shared";
+import { QUOTE_COMPARE_MIN, comparableQuotes, ilGiorno, requestTimingNote, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate } from "@professionisti/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -151,6 +151,7 @@ export function GuidedRequestCard({
   onMarkedRead: () => void;
 }) {
   const isOnline = request.serviceMode === "ONLINE";
+  const timingNote = requestTimingNote(request.timing, { open: ["da_quotare", "in_attesa", "modifica_richiesta"].includes(stage), preferredDate: request.preferredDate });
   const router = useRouter();
 
   // Professionista il cui thread è aperto nella cronologia (sezione "Inviata
@@ -603,7 +604,7 @@ export function GuidedRequestCard({
       `Richiesta di preventivo: ${request.categoryLabel}${request.city ? ` a ${request.city}` : isOnline ? " (consulenza online)" : ""}`,
       request.description,
       `Stato: ${clientStageLabel(stage, booking)}`,
-      `Inviata il ${formatDateTime(request.createdAt)}`,
+      `Inviata ${ilGiorno(formatDateTime(request.createdAt))}`,
     ];
     const text = lines.join("\n");
     try {
@@ -1221,10 +1222,11 @@ export function GuidedRequestCard({
               <ClientStagePill stage={stage} moreInfo={canceledInfo !== null} label={clientStageLabel(stage, booking)} />
             </CanceledInfo>
             <ServiceBadge online={isOnline} />
-            {/* Quando serve, scelto alla richiesta (§344): "Oggi" è già il badge Urgente. */}
-            {request.timing === "WEEK" || request.timing === "CALM" ? (
+            {/* Quando serve, scelto alla richiesta (§344), solo finché si aspetta una risposta
+                (docs/changelog/2026-12-17-pagine-che-si-capiscono.md). */}
+            {timingNote ? (
               <Text fontSize={13} fontWeight="600" color={brand.grafite70} alignSelf="center">
-                {REQUEST_TIMING_LABEL[request.timing]}
+                {timingNote}
               </Text>
             ) : null}
           </XStack>

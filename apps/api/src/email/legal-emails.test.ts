@@ -79,7 +79,7 @@ describe("email delle misure sull'account (E4-03)", () => {
 
   it("chiusura fissata: data a 30 giorni e l'account funziona fino ad allora", () => {
     const email = render("ACCOUNT_CLOSURE_SCHEDULED", { note: "Due account", ground: "legge-truffa", closureAt: "2026-12-08T10:00:00.000Z" });
-    expect(email.subject).toBe("Il tuo account verrà chiuso il 8 dicembre 2026");
+    expect(email.subject).toBe("Il tuo account verrà chiuso l'8 dicembre 2026");
     expect(email.text).toContain("Legge violata: Truffa");
     expect(email.text).toContain("Fino ad allora l'account funziona");
   });

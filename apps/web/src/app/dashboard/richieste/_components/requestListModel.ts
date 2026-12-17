@@ -101,7 +101,7 @@ export function listRow(lead: ProfessionalLead, stage: RequestStage, booking: Pr
   let when = `Ricevuta ${formatDateTime(lead.createdAt)}`;
   let whenSort = lead.createdAt;
   if (stage === "modifica_richiesta") {
-    when = `Modifica chiesta ${formatDateTime(lead.updatedAt)}`;
+    when = `Altra data proposta ${formatDateTime(lead.updatedAt)}`;
     whenSort = lead.updatedAt;
   } else if (stage === "in_attesa" && quote) {
     when = `Inviato ${shortDate(quote.sentAt)}`;

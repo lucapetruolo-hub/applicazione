@@ -271,7 +271,7 @@ function PersonalLinkContent() {
                   : <>
                       {`${link.opensThisPeriod > 0 ? "Da lì" : "In questo periodo"}: ${plural(link.requestsThisPeriod, "richiesta", "richieste")} e ${plural(link.jobsThisPeriod, "lavoro preso", "lavori presi")}, `}
                       <Text render="span" fontSize={14} fontWeight="700" color={brand.verificato}>
-                        fuori abbonamento
+                        {link.jobsThisPeriod === 1 ? "non conta nei lavori" : "non contano nei lavori"}
                       </Text>
                       .
                     </>}

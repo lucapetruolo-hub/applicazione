@@ -1,4 +1,4 @@
-import { asScheduleChange, requestEditPartsText, requestSlotText, type RequestEditPart, formatAppointmentDate, formatClockDeadline, formatEur, formatAppointmentTimeRange, jobPlaceLabel, scheduleChangeAlternative, scheduleChangeObject } from "@professionisti/shared";
+import { asScheduleChange, ilGiorno, requestEditPartsText, requestSlotText, type RequestEditPart, formatAppointmentDate, formatClockDeadline, formatEur, formatAppointmentTimeRange, jobPlaceLabel, scheduleChangeAlternative, scheduleChangeObject } from "@professionisti/shared";
 
 /**
  * Testo simpatico per il popup "toast" quando arriva una nuova notifica
@@ -328,7 +328,7 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   if (type === "PROFILE_SETUP_REMINDER" && Array.isArray(data.missing) && data.missing.includes("CARD") && typeof data.launchDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data.launchDate)) {
     // Data del lancio appena fissata (docs/changelog/2026-12-11-avviso-data-del-lancio.md).
     const day = new Date(`${data.launchDate}T12:00:00Z`).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Rome" });
-    return { icon: "📅", message: `Il sito apre ai clienti il ${day}: attiva ora i mesi gratis, poi compila i dati fiscali.` };
+    return { icon: "📅", message: `Il sito apre ai clienti ${ilGiorno(day)}: attiva ora i mesi gratis, poi compila i dati fiscali.` };
   }
   if (type === "PROFILE_SETUP_REMINDER" && Array.isArray(data.missing) && data.missing.includes("CARD")) {
     return { icon: "💳", message: "Aggiungi la carta per attivare i mesi gratis: oggi non paghi nulla." };
@@ -336,7 +336,7 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   // Ultimo avviso prima della chiusura per rinnovo non pagato (docs/changelog/2026-11-08-abbonamento-chiusure-e-rinnovi.md).
   if (type === "SUBSCRIPTION_PAYMENT_FAILED" && typeof data.closesOn === "string") {
     const day = new Date(data.closesOn).toLocaleDateString("it-IT", { day: "numeric", month: "long", timeZone: "Europe/Rome" });
-    return { icon: "⏳", message: `Ultimo avviso: se entro il ${day} il rinnovo non è pagato, l'abbonamento si chiude. Cambia la carta dalla pagina Abbonamento.` };
+    return { icon: "⏳", message: `Ultimo avviso: se entro ${ilGiorno(day)} il rinnovo non è pagato, l'abbonamento si chiude. Cambia la carta dalla pagina Abbonamento.` };
   }
   if (type === "SUBSCRIPTION_PAUSED" && data.reason === "PAYMENT_FAILED") {
     return { icon: "💳", message: "Rinnovo non pagato: il profilo è in pausa finché il pagamento non passa. Cambia la carta dalla pagina Abbonamento." };

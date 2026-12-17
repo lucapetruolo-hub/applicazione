@@ -44,7 +44,7 @@ import {
   type ProfessionalAvailableSlot,
   type ProfessionalBooking,
   type ProfessionalLead,
-  REQUEST_TIMING_LABEL,
+  requestTimingNote,
   CANCELLATION_NOTICE_OPTIONS,
   DEFAULT_CANCELLATION_NOTICE_HOURS,
   cancellationNoticeLabel,
@@ -205,6 +205,7 @@ export function RequestCard({
   const gr = lead.guidedRequest;
   const canRepeat = recurringAllowedForCategory(gr.categorySlug);
   const isOnline = gr.serviceMode === "ONLINE";
+  const timingNote = requestTimingNote(gr.timing, { open: ["da_quotare", "in_attesa", "modifica_richiesta"].includes(stage), preferredDate: gr.preferredDate });
   // Una richiesta online può non avere la città: niente "Idraulico ·" né "Zona:" vuoti
   // (docs/changelog/2026-11-24-domicilio-online-nelle-notifiche.md).
   const hasCity = Boolean(gr.city?.trim());
@@ -1186,7 +1187,7 @@ export function RequestCard({
             {/* Altrimenti a chi è arrivata: solo a te, scelto tra pochi o a più
                 professionisti (docs/changelog/2026-11-10-richiesta-solo-per-te.md).
                 Senza il dato (API non ancora aggiornata durante un rilascio) nessun bollino. */}
-            {gr.fromProfessionalLink ? <Badge variant="fatto">Dal tuo link · fuori abbonamento</Badge> : lead.audience ? <AudienceBadge audience={lead.audience} /> : null}
+            {gr.fromProfessionalLink ? <Badge variant="fatto">Dal tuo link · non conta nei lavori</Badge> : lead.audience ? <AudienceBadge audience={lead.audience} /> : null}
             {/* Ordine invertito su richiesta esplicita dell'utente: lo stato
                 della richiesta (StagePill) precede il badge di modalità
                 (ServiceBadge, "A domicilio"/"Consulenza online"). */}
@@ -1196,10 +1197,11 @@ export function RequestCard({
               <StagePill stage={stage} label={stage === "chiusa" ? closedStageLabel(lead) : stage === "completata" ? professionalStageLabel(stage, booking) : undefined} moreInfo={canceledInfo !== null} />
             </CanceledInfo>
             <ServiceBadge online={isOnline} />
-            {/* Quando serve, scelto dal cliente (§344): "Oggi" è già il badge Urgente. */}
-            {gr.timing === "WEEK" || gr.timing === "CALM" ? (
+            {/* Quando serve, scelto dal cliente (§344), solo finché la richiesta aspetta
+                (docs/changelog/2026-12-17-pagine-che-si-capiscono.md). */}
+            {timingNote ? (
               <Text fontSize={13} fontWeight="600" color={brand.grafite70} alignSelf="center">
-                {REQUEST_TIMING_LABEL[gr.timing]}
+                {timingNote}
               </Text>
             ) : null}
             {stage === "da_quotare" ? deadlines.map((deadline) => <DeadlinePill key={deadline.label} deadline={deadline} />) : null}

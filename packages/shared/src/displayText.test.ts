@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { capitalizeFirst, displayBusinessName, greetingFirstName, requestRowTitle } from "./displayText";
+import { capitalizeFirst, displayBusinessName, greetingFirstName, ilGiorno, requestRowTitle } from "./displayText";
 
 test("solo la prima lettera maiuscola", () => {
   assert.equal(capitalizeFirst("mercoledì 16 dicembre"), "Mercoledì 16 dicembre");
@@ -33,4 +33,13 @@ test("il profilo salva il nome dell'attività tutto maiuscolo con le iniziali ma
   const shape = professionalProfileSelfSchema.shape.businessName;
   assert.equal(shape.parse("PETRUOLO MURATORE"), "Petruolo Muratore");
   assert.equal(shape.parse("Idraulica Ferri"), "Idraulica Ferri");
+});
+
+test("l'8 e l'11 davanti a una data, il per le altre", () => {
+  assert.equal(ilGiorno("8 ottobre 2026"), "l'8 ottobre 2026");
+  assert.equal(ilGiorno("11 novembre"), "l'11 novembre");
+  assert.equal(ilGiorno("1 dicembre"), "l'1 dicembre");
+  assert.equal(ilGiorno("18 ottobre"), "il 18 ottobre");
+  assert.equal(ilGiorno("13 settembre 2026"), "il 13 settembre 2026");
+  assert.equal(ilGiorno("10 dicembre"), "il 10 dicembre");
 });
