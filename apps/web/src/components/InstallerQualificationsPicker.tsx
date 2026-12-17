@@ -1,6 +1,6 @@
 "use client";
 
-import { DOG_BOARDING_DECLARATION, DOG_BOARDING_DECLARATION_HINT, DOG_BOARDING_SUB_TAG, PRIVATE_NO_QUALIFICATIONS_NOTE, installerQualificationsFor, tradeCertificationsFor, type ProfessionalCategorySlug } from "@professionisti/shared";
+import { PRIVATE_NO_QUALIFICATIONS_NOTE, installerQualificationsFor, tradeCertificationsFor, type ProfessionalCategorySlug } from "@professionisti/shared";
 import { Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { keyActivate } from "@/lib/keyActivate";
 
@@ -17,7 +17,6 @@ export function InstallerQualificationsPicker({
   value,
   onChange,
   isPrivate = false,
-  subTags = [],
 }: {
   categorySlugs: readonly ProfessionalCategorySlug[];
   value: readonly string[];
@@ -27,8 +26,6 @@ export function InstallerQualificationsPicker({
    * posto una riga che lo dice (docs/changelog/2026-12-16-imparato-dai-siti-simili.md).
    */
   isPrivate?: boolean;
-  /** Specializzazioni scelte: con "Pensione per cani" la casella delle autorizzazioni dice che serve. */
-  subTags?: readonly string[];
 }) {
   const options = installerQualificationsFor(categorySlugs);
   const certifications = tradeCertificationsFor(categorySlugs);
@@ -75,16 +72,7 @@ export function InstallerQualificationsPicker({
           </Text>
           <YStack gap="2">
             {certifications.map((item) => (
-              <YStack key={item.code} gap="1">
-                <CheckRow checked={value.includes(item.code)} onToggle={() => toggle(item.code)} label={item.label} ariaLabel={item.label} />
-                {/* Pensione per cani: la riga sta subito sotto la casella che serve, non solo come errore in fondo
-                    (docs/changelog/2026-12-17-babysitter-casellario-in-regola.md). */}
-                {item.code === DOG_BOARDING_DECLARATION && subTags.includes(DOG_BOARDING_SUB_TAG) && !value.includes(item.code) ? (
-                  <Text fontSize={13} color={brand.grafite70} data-testid="pensione-serve-dichiarazione">
-                    {DOG_BOARDING_DECLARATION_HINT}
-                  </Text>
-                ) : null}
-              </YStack>
+              <CheckRow key={item.code} checked={value.includes(item.code)} onToggle={() => toggle(item.code)} label={item.label} ariaLabel={item.label} />
             ))}
           </YStack>
         </YStack>

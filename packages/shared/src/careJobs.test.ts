@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { BABYSITTER_NOT_VERIFIED_NOTE, BABYSITTER_VERIFIED_NOTE, babysitterVerifiedNote, dogBoardingProblem, isCareCategory, LIBRETTO_FAMIGLIA } from "./careJobs";
+import { BABYSITTER_NOT_VERIFIED_NOTE, BABYSITTER_VERIFIED_NOTE, babysitterVerifiedNote, isCareCategory, LIBRETTO_FAMIGLIA } from "./careJobs";
 import { certificationsExample, tradeCertificationTexts, tradeCertificationsFor, validInstallerQualifications } from "./installerQualifications";
 
 describe("mestieri di cura", () => {
@@ -27,12 +27,6 @@ describe("mestieri di cura", () => {
     // Tolto il mestiere, sparisce anche la dichiarazione.
     assert.deepEqual(validInstallerQualifications(["casellario"], ["dogsitter"], true), []);
     assert.match(tradeCertificationTexts(["casellario"])[0]!, /^Dichiara di avere il certificato del casellario/);
-  });
-
-  it("la pensione per cani si salva solo con la dichiarazione delle autorizzazioni", () => {
-    assert.match(dogBoardingProblem(["pensione-cani"], [])!, /Comune e dall'ASL/);
-    assert.equal(dogBoardingProblem(["pensione-cani"], ["pensione-autorizzata"]), null);
-    assert.equal(dogBoardingProblem(["passeggiate"], []), null);
   });
 
   it("i numeri del Libretto Famiglia sono quelli dell'INPS", () => {

@@ -26,10 +26,7 @@ e `analisi/mestieri-di-cura/confronto-siti-italiani.md`.
   6 mesi, lo mostro al primo incontro" e "primo soccorso pediatrico";
   Dogsitter "educatore cinofilo" e "autorizzazioni per ospitare cani".
 - Profilo della babysitter: riga sotto "Verificato" (solo identità, il
-  casellario chiedilo tu) e link alla pagina "in regola".
-- Dogsitter con la specializzazione pensione/ospitalità: il profilo non si
-  salva senza la dichiarazione delle autorizzazioni (`dogBoardingProblem`,
-  controllo sul server).
+  casellario chiedilo tu).
 - Due domande nelle FAQ, riga nella Privacy (il casellario non lo
   raccogliamo mai), nota nel registro dei trattamenti.
 
@@ -62,21 +59,22 @@ mamma, una babysitter di 22 anni e un dogsitter di 60. Corretti:
 **Verifica**: `packages/shared/src/careJobs.test.ts` (nuovo) e prove di
 `packages/shared` (453 passate), controllo dei tipi di shared, api, web ed
 e2e, `pnpm lint` del sito (frasi dell'intermediario comprese). Prova nel
-browser `e2e/tests/mestieri-di-cura.spec.ts` (6 passate, telefono e
-computer, controllo di accessibilità axe): profilo della babysitter, pagina
-"in regola", punto 14 dei Termini e profilo del dogsitter con "Pensione per
-cani" rifiutato senza la dichiarazione e salvato con la dichiarazione.
-Provato anche a mano nel modulo del profilo: l'errore compare sopra "Salva
-profilo" con il nome giusto della specializzazione.
+browser `e2e/tests/mestieri-di-cura.spec.ts` (telefono e computer, controllo di
+accessibilità axe): profilo della babysitter, pagina "in regola", punto 14
+dei Termini e profilo del dogsitter (esempio giusto nel campo libero,
+"Pensione per cani" salvata anche senza la casella).
 
 **Terzo giro (Luca 17/12, "1 sì 2 sì 3 no 4 sì")**:
 - L'esempio nel campo libero "Certificazioni e qualifiche" dipende dal primo
   mestiere (`certificationsExample`): a babysitter e dogsitter non si propone
   più il patentino F-gas.
-- Con "Pensione per cani" scelta e la casella delle autorizzazioni vuota, una
-  riga sotto la casella dice che serve (`DOG_BOARDING_DECLARATION_HINT`),
-  oltre all'errore al salvataggio.
-- Sul profilo della babysitter il link "Come pagare in regola la babysitter"
-  va su una riga sua.
+- Pensione per cani: all'inizio il profilo non si salvava senza la casella
+  delle autorizzazioni. Luca: "siamo obbligati? non possiamo semplicemente
+  dargli la possibilità di selezionarlo?". No, l'obbligo è del dogsitter verso
+  Comune e ASL e i Termini lo dicono: la casella è facoltativa come le altre
+  certificazioni, nessun blocco e nessuna riga sotto la casella.
+- Sul profilo della babysitter niente link "Come pagare in regola la
+  babysitter" (Luca: "no", profilo più pulito): la pagina resta, raggiungibile
+  dai Termini e dalle domande frequenti, e resta la sola riga sul casellario.
 - No a una domanda frequente per pagare in regola il dogsitter.
 Prove: `careJobs.test.ts` e una prova in più in `mestieri-di-cura.spec.ts`.

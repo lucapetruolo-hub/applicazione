@@ -1734,7 +1734,7 @@ export default function DashboardProfiloPage() {
             />
           </YStack>
 
-          <InstallerQualificationsPicker categorySlugs={categorySlugs} value={installerQualifications} onChange={setInstallerQualifications} isPrivate={isPrivateWorker} subTags={subTags} />
+          <InstallerQualificationsPicker categorySlugs={categorySlugs} value={installerQualifications} onChange={setInstallerQualifications} isPrivate={isPrivateWorker} />
 
           {/* Registro F-gas (docs/changelog/2026-11-23-termoidraulico.md): solo per chi tocca il gas di condizionatori e frigoriferi. */}
           {hasFgasCategory(categorySlugs) ? (

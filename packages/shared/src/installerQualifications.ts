@@ -65,8 +65,9 @@ export const TRADE_CERTIFICATIONS = [
     profileText: "Corso di educatore o istruttore cinofilo (dichiarato)",
   },
   // Pensione per cani a casa propria (proposta 12, Luca 17/12/2026, come
-  // Rover e Pawshake): chi la offre dichiara le autorizzazioni che il suo
-  // Comune e la sua ASL chiedono. Senza, la specializzazione non si salva.
+  // Rover e Pawshake): chi la offre può dichiarare le autorizzazioni che il
+  // suo Comune e la sua ASL chiedono. Facoltativa (Luca 17/12: non siamo
+  // obbligati a bloccare il profilo, l'obbligo è del dogsitter e lo dicono i Termini).
   {
     code: "pensione-autorizzata",
     category: "dogsitter",

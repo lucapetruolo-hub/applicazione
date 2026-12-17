@@ -126,7 +126,7 @@ export default function TerminiPage() {
               particolari; non si possono affidare animali pericolosi, esotici o selvatici. Se il proprietario non torna a riprendere
               l&apos;animale all&apos;orario concordato e non risponde, il professionista tiene l&apos;animale al sicuro e ci scrive subito: dopo 24
               ore possiamo rivolgerci alle autorità, e le spese della custodia in più le paga il proprietario. Chi offre la pensione per cani a
-              casa propria dichiara di avere le autorizzazioni richieste dal suo Comune e dall&apos;ASL (per sapere quali servono si chiede
+              casa propria deve avere le autorizzazioni richieste dal suo Comune e dall&apos;ASL (per sapere quali servono si chiede
               allo sportello attività produttive del Comune o al servizio veterinario dell&apos;ASL). Nelle richieste e in chat scrivi dei bambini solo quello che serve al
               lavoro, senza foto dei loro volti.
             </>
