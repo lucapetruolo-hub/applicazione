@@ -49,7 +49,7 @@ export const TRADE_CERTIFICATIONS = [
     code: "casellario",
     category: "babysitter",
     label: "Ho il certificato del casellario giudiziale, di meno di 6 mesi, e lo mostro al primo incontro",
-    profileText: "Dichiara di avere il certificato del casellario giudiziale: chiedi di vederlo al primo incontro",
+    profileText: "Dichiara di avere il certificato del casellario giudiziale, fatto da meno di 6 mesi: chiedi di vederlo al primo incontro",
   },
   // Certificati facoltativi dei mestieri di cura (proposta 15, Luca 17/12/2026).
   {

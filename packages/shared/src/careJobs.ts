@@ -61,7 +61,7 @@ export const INPS_DOMESTIC_WORK_URL =
 export const DOG_BOARDING_SUB_TAG = "pensione-cani";
 export const DOG_BOARDING_DECLARATION = "pensione-autorizzata";
 export const DOG_BOARDING_DECLARATION_MISSING =
-  "Per offrire la pensione per cani spunta, in \"Certificazioni\", che hai le autorizzazioni richieste dal tuo Comune e dall'ASL. Se non le hai, togli la specializzazione \"Pensione cani\".";
+  "Per offrire la pensione per cani spunta, in \"Certificazioni\", che hai le autorizzazioni richieste dal tuo Comune e dall'ASL. Se non le hai, togli la specializzazione \"Pensione per cani\".";
 
 export function dogBoardingProblem(subTags: readonly string[], qualifications: readonly string[]): string | null {
   return subTags.includes(DOG_BOARDING_SUB_TAG) && !qualifications.includes(DOG_BOARDING_DECLARATION) ? DOG_BOARDING_DECLARATION_MISSING : null;

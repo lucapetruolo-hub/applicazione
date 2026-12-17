@@ -212,7 +212,7 @@ export const FAQ: readonly FaqItem[] = [
     topic: "Fiducia e sicurezza",
     question: "Come scelgo una babysitter o un dogsitter di cui fidarmi?",
     answer:
-      "Controlliamo solo l'identità. Leggi recensioni e profilo e, al primo incontro, guarda il documento e il certificato del casellario giudiziale: sul profilo vedi se la babysitter dichiara di averlo. La scelta e le istruzioni restano tue.",
+      "Il bollino \"Verificato\" vuol dire solo che abbiamo controllato l'identità. Leggi recensioni e profilo e, al primo incontro, guarda il documento e il certificato del casellario giudiziale (dice se una persona ha condanne penali): sul profilo vedi se la babysitter dichiara di averlo. La scelta e le istruzioni restano tue.",
     more: "/termini#cura",
   },
   {
@@ -221,7 +221,7 @@ export const FAQ: readonly FaqItem[] = [
     topic: "Fiducia e sicurezza",
     question: "Come pago in regola la babysitter?",
     answer:
-      "Se viene ogni tanto, con il Libretto Famiglia dell'INPS; se viene ogni settimana con orari fissi, con un contratto di lavoro domestico; se ha la partita IVA, ti fa la fattura. Il datore di lavoro sei tu, non il sito.",
+      "Per poche ore l'anno, con il Libretto Famiglia dell'INPS; se lavora per te in modo stabile, con un contratto di lavoro domestico; se ha la partita IVA, ti fa la fattura. Il datore di lavoro sei tu, non il sito.",
     more: "/babysitter-in-regola",
   },
   {

@@ -114,18 +114,20 @@ export default function TerminiPage() {
           id: "cura",
           body: (
             <>
-              Per Babysitter e Dogsitter valgono anche queste regole. La piattaforma controlla solo l&apos;identità del professionista, con un
-              documento e un selfie: non controlla i precedenti penali né se è adatto a prendersi cura di un bambino o di un animale. Il
-              certificato del casellario giudiziale non lo raccogliamo: la babysitter può dichiarare sul profilo di averlo e ne risponde, il
-              cliente chiede di vederlo al primo incontro. La scelta della persona, le istruzioni e la sorveglianza restano del cliente. Chi si
-              prende cura di un bambino o di un animale ne risponde per legge (articoli 2048 e 2052 del Codice civile). Quando una babysitter
-              lavora con regolarità per una famiglia, il datore di lavoro è la famiglia, che la mette in regola (
+              Per Babysitter e Dogsitter valgono anche queste regole. Il bollino &quot;Verificato&quot; vuol dire solo che abbiamo controllato
+              l&apos;identità del professionista, con un documento e un selfie: non controlliamo i precedenti penali né se è adatto a prendersi
+              cura di un bambino o di un animale. Il certificato del casellario giudiziale (dice se una persona ha condanne penali) non lo
+              raccogliamo: la babysitter può dichiarare sul profilo di averlo, e quello che dichiara deve essere vero; il cliente chiede di
+              vederlo al primo incontro. La scelta della persona, le istruzioni e la sorveglianza restano del cliente. Se un bambino o un
+              animale fa un danno mentre è affidato a qualcuno, la legge può chiederne conto a chi lo custodiva (articoli 2048 e 2052 del
+              Codice civile). Quando una babysitter lavora per una famiglia in modo stabile, il datore di lavoro è la famiglia, che la mette in regola (
               <Link href={BABYSITTER_PAY_GUIDE_PATH}>{BABYSITTER_PAY_GUIDE_LINK.toLowerCase()}</Link>). Il proprietario di un animale
               garantisce che è identificato con il microchip e vaccinato come chiede la legge e avvisa se è aggressivo o ha bisogno di cure
               particolari; non si possono affidare animali pericolosi, esotici o selvatici. Se il proprietario non torna a riprendere
-              l&apos;animale all&apos;orario concordato e non risponde, il professionista ci avvisa: dopo 24 ore possiamo rivolgerci alle autorità,
-              e le spese della custodia in più restano al proprietario. Chi offre la pensione per cani a casa propria dichiara di avere le
-              autorizzazioni richieste dal suo Comune e dall&apos;ASL. Nelle richieste e in chat scrivi dei bambini solo quello che serve al
+              l&apos;animale all&apos;orario concordato e non risponde, il professionista tiene l&apos;animale al sicuro e ci scrive subito: dopo 24
+              ore possiamo rivolgerci alle autorità, e le spese della custodia in più le paga il proprietario. Chi offre la pensione per cani a
+              casa propria dichiara di avere le autorizzazioni richieste dal suo Comune e dall&apos;ASL (per sapere quali servono si chiede
+              allo sportello attività produttive del Comune o al servizio veterinario dell&apos;ASL). Nelle richieste e in chat scrivi dei bambini solo quello che serve al
               lavoro, senza foto dei loro volti.
             </>
           ),

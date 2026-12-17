@@ -39,6 +39,32 @@ lo dichiara la persona e lo mostra di persona, noi non lo vediamo. La pagina
 domestico sono suoi e tengono il sito nel ruolo di intermediario (CLAUDE.md
 §5.18).
 
+**Secondo giro (Luca: "controlla tutto, fai prove anche come se fossi allo
+scuro")**: i testi sono stati fatti leggere a freddo, senza contesto, come una
+mamma, una babysitter di 22 anni e un dogsitter di 60. Corretti:
+- Libretto Famiglia: "un titolo da 10 € paga al massimo un'ora" (prima si
+  leggeva come un tetto di ore); conta il limite di 2.500 € l'anno alla stessa
+  persona, non "ogni tanto / ogni settimana"; anche la babysitter si registra
+  sull'INPS.
+- Casellario spiegato la prima volta ("dice se una persona ha condanne
+  penali", dove si chiede); "di meno di 6 mesi" anche sul profilo.
+- Termini: "Verificato vuol dire solo identità" (non "controlliamo
+  l'identità" di tutti); responsabilità per legge in parole semplici; cosa fa
+  il dogsitter se il proprietario non torna; a chi chiedere le autorizzazioni
+  della pensione.
+- "Privato" spiegato nella pagina; patronato spiegato.
+- Accessibilità: i titoli delle sezioni delle pagine legali (Termini,
+  Privacy, Cookie, questa pagina) ora sono titoli veri (`h2`) per il lettore
+  di schermo (`LegalPage`).
+- Profilo: l'icona accanto a una certificazione lunga non si rimpicciolisce
+  più.
+
 **Verifica**: `packages/shared/src/careJobs.test.ts` (nuovo) e prove di
-`packages/shared` (453 passate), controllo dei tipi di shared, api e web,
-`pnpm lint` del sito (frasi dell'intermediario comprese).
+`packages/shared` (453 passate), controllo dei tipi di shared, api, web ed
+e2e, `pnpm lint` del sito (frasi dell'intermediario comprese). Prova nel
+browser `e2e/tests/mestieri-di-cura.spec.ts` (6 passate, telefono e
+computer, controllo di accessibilità axe): profilo della babysitter, pagina
+"in regola", punto 14 dei Termini e profilo del dogsitter con "Pensione per
+cani" rifiutato senza la dichiarazione e salvato con la dichiarazione.
+Provato anche a mano nel modulo del profilo: l'errore compare sopra "Salva
+profilo" con il nome giusto della specializzazione.
