@@ -83,6 +83,11 @@ test("Come funziona dell'IA apre un riassunto breve nella Privacy", async ({ pag
   await expect(summary).toContainText("è solo una proposta");
   await expect(summary).toContainText("decide sempre una persona del nostro team");
   await expect(summary).toContainText("vale il testo completo qui sopra");
+  // I punti dei riassunti hanno il pallino dell'elenco (prima un Text in riga senza segno).
+  for (const item of await page.locator("ul > li").filter({ hasText: "Non vendiamo i tuoi dati" }).all()) {
+    await expect(item).toHaveCSS("display", "list-item");
+  }
+  await expect(summary.locator("li").first()).toHaveCSS("display", "list-item");
 });
 
 test("in cima alla chat: l'avviso di sempre e la chat che resta salvata", async ({ browser }) => {

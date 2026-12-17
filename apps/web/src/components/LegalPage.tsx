@@ -119,9 +119,11 @@ export function LegalSummary({
       <Text render={heading} margin={0} fontFamily="heading" fontWeight="700" fontSize="6" color={brand.inchiostro}>
         {title}
       </Text>
-      <YStack render="ul" margin={0} paddingLeft={20} gap="1">
+      {/* Pallino dell'elenco: un Text resta in riga e non ha il segno dell'elenco senza
+          display list-item (scelta di Luca, docs/changelog/2026-12-17-scelte-pagine-chiare.md). */}
+      <YStack render="ul" margin={0} paddingLeft={20} gap="1" style={{ listStyleType: "disc" }}>
         {points.map((point) => (
-          <Text key={point} render="li" fontSize={16} color={brand.grafite} lineHeight="24px">
+          <Text key={point} render="li" fontSize={16} color={brand.grafite} lineHeight="24px" style={{ display: "list-item" }}>
             {point}
           </Text>
         ))}

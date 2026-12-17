@@ -41,3 +41,7 @@ lavoro»".
 `e2e/tests/scelte-pagine-chiare.spec.ts` (home, città, Privacy, chat), prove
 aggiornate (registro azioni, verifica a mano, legale rappresentante), glossario.
 Foto in `anteprime/scelte-pagine-chiare/` della cartella del progetto.
+
+**Dopo** (Luca, 17/12): i riquadri "In breve" di Termini e Privacy mostrano il
+pallino dell'elenco (prima i punti erano senza segno: `display: list-item`
+nel `LegalSummary`). NON chiedere all'avvocato del riassunto sull'IA (Luca: no).
