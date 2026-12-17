@@ -27,6 +27,13 @@ export type RequestSentScreenProps = {
   chosenNames?: string[] | null;
   /** Domanda "salvare i dati per la prossima volta?", gestita dal modulo. */
   saveDefaults: ReactNode;
+  /**
+   * Invito a confermare il telefono, subito dopo l'invio (scelta di Luca del
+   * 17/12/2026, docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md):
+   * è il momento in cui il cliente ha più interesse a farlo. Lo passa il
+   * modulo, che ha l'accesso; non compare se non serve.
+   */
+  phoneInvite?: ReactNode;
   /** Mestiere che nessuno fa ancora vicino al cliente (docs/changelog/2026-11-17-richieste-in-attesa.md). */
   waitingTrade?: string | null;
 };
@@ -53,6 +60,7 @@ export function RequestSentScreen({
   requestsCount,
   chosenNames,
   saveDefaults,
+  phoneInvite = null,
   waitingTrade = null,
 }: RequestSentScreenProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -187,6 +195,8 @@ export function RequestSentScreen({
             </li>
           </ol>
         </YStack>
+
+        {phoneInvite}
 
         <YStack alignItems="center" gap="4">
           <Link href="/le-mie-richieste" style={{ textDecoration: "none" }}>

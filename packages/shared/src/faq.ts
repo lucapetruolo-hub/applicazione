@@ -203,7 +203,7 @@ export const FAQ: readonly FaqItem[] = [
     topic: "Fiducia e sicurezza",
     question: "Cosa vuol dire \"Verificato\" sul profilo?",
     answer:
-      "Che abbiamo controllato l'identità del professionista con un documento e un selfie. Esperienza, qualifiche e assicurazione invece le scrive lui, e ne risponde lui.",
+      "Che abbiamo controllato l'identità del professionista con un documento. Esperienza, qualifiche e assicurazione invece le scrive lui, e ne risponde lui.",
   },
   {
     id: "recensioni-vere",

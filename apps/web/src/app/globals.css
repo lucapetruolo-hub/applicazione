@@ -11929,6 +11929,12 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   align-items: center;
   gap: 8px;
 }
+.guided-material-hint {
+  margin: 0;
+  color: #5e5a54;
+  font-size: 14px;
+  line-height: 20px;
+}
 .guided-examples-label {
   color: #5e5a54;
   font-size: 15px;

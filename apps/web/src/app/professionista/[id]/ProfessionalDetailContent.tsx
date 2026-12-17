@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BRAND, PRIVATE_INSTALLER_CLIENT_NOTE, privateInstallerClientNote, COVER_DESKTOP_SPACE, COVER_PHONE_SPACE, COVER_WIDE_MIN_WIDTH, COVER_WIDE_SPACE, MAX_CHOSEN_PROFESSIONALS, profileCover, PROFILE_REQUEST_SOURCE_PARAM, formatAppointmentDate, STRIPE_VERIFIED_BADGE, TRADER_STATUS_COPY, shownServicePriceUnit, formatServicePriceRange, serviceCategoryOf, subTagLabel, spokenLanguagesInSentence, installerQualificationsText, tradeCertificationTexts, FGAS_REGISTRY_SEARCH_URL, type ProfessionalAgenda, type ProfessionalCategorySlug, type ProfessionalDetail } from "@professionisti/shared";
+import { BRAND, PRIVATE_INSTALLER_CLIENT_NOTE, privateInstallerClientNote, completedJobsByTradeLine, COVER_DESKTOP_SPACE, COVER_PHONE_SPACE, COVER_WIDE_MIN_WIDTH, COVER_WIDE_SPACE, MAX_CHOSEN_PROFESSIONALS, profileCover, PROFILE_REQUEST_SOURCE_PARAM, formatAppointmentDate, STRIPE_VERIFIED_BADGE, TRADER_STATUS_COPY, shownServicePriceUnit, formatServicePriceRange, serviceCategoryOf, subTagLabel, spokenLanguagesInSentence, installerQualificationsText, tradeCertificationTexts, FGAS_REGISTRY_SEARCH_URL, type ProfessionalAgenda, type ProfessionalCategorySlug, type ProfessionalDetail } from "@professionisti/shared";
 import { Badge, BadgeInfo, Button, ProfessionalKindBadge, Chip, EmptyState, Icon, PriceLine, Rating, SERVICE_PRICE_NOTE, brand } from "@professionisti/ui";
 import { IconActionButton } from "@/components/IconActionButton";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
@@ -335,6 +335,8 @@ export function ProfessionalDetailContent({
   // Lavori completati: il totale non è mai meno di quelli del mese (i due
   // numeri arrivano da conti diversi, docs/CHANGELOG.md §349).
   const completedTotal = Math.max(professional.completedJobsTotal, professional.completedThisMonth);
+  // Per mestiere, solo per chi ne fa più di uno e ha lavorato in ognuno (docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md).
+  const completedByTrade = completedJobsByTradeLine(professional.completedJobsByTrade ?? [], completedTotal);
 
   // `?salva=1`: il visitatore ha toccato il cuoricino senza essere entrato
   // ed è tornato qui dopo l'accesso, quindi il profilo si salva da solo
@@ -603,6 +605,11 @@ export function ProfessionalDetailContent({
                       ]
                         .filter(Boolean)
                         .join(" · ")}
+                    </span>
+                  ) : null}
+                  {completedByTrade ? (
+                    <span className={`is_Text ${styles.muted}`} data-testid="lavori-per-mestiere">
+                      {completedByTrade}
                     </span>
                   ) : null}
                 </div>

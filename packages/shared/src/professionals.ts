@@ -1,4 +1,5 @@
 import type { ProfessionalCategorySlug } from "./categories";
+import type { CompletedJobsByTrade } from "./completedJobsByTrade";
 import { DEFAULT_ENGAGEMENT_RADIUS_KM } from "./limits";
 import type { ProfessionalKind, ProfessionalTraderStatus } from "./fiscalCompleteness";
 
@@ -464,6 +465,12 @@ export type ProfessionalDetail = ProfessionalSearchResult & {
    * mostra mai uno zero fuorviante.
    */
   completedJobsTotal: number;
+  /**
+   * Lavori terminati per mestiere: vuoto con un mestiere solo o con un
+   * mestiere ancora senza lavori (`completedJobsByTrade`,
+   * docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md).
+   */
+  completedJobsByTrade: CompletedJobsByTrade[];
   avgResponseTimeMinutes: number | null;
   /** Segnali di fiducia dichiarati dal professionista, non verificati — mai confusi con `verified`. */
   yearsOfExperience: number | null;
