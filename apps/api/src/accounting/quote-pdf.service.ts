@@ -14,6 +14,7 @@ import {
   isRecurringFrequency,
   recurringSummary,
   jobPaymentChoiceCopy,
+  ONLINE_APP_FEE_PERCENT,
   type JobPaymentChoice,
   professionalChargesVat,
   professionalKindOf,
@@ -271,7 +272,7 @@ export class QuotePdfService {
     const online = view.movements.filter((m) => !m.fee && /online/i.test(m.label));
     const totalFees = -fees.reduce((sum, m) => sum + m.amountEurCents, 0);
     const blocks: PdfBlock[] = [
-      { type: "highlight", label: "Trattenute su questo lavoro", value: formatEurCents(totalFees), detail: "7% + IVA dei pagamenti online, IVA compresa", badge: null },
+      { type: "highlight", label: "Trattenute su questo lavoro", value: formatEurCents(totalFees), detail: `${ONLINE_APP_FEE_PERCENT}% + IVA dei pagamenti online, IVA compresa`, badge: null },
       { type: "heading", text: "Pagamenti online del cliente" },
       online.length > 0
         ? { type: "rows", rows: online.map((m) => ({ label: m.label, detail: accountingDateLabel(m.date), value: formatEurCents(m.amountEurCents) })) }

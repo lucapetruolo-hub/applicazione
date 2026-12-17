@@ -1112,6 +1112,7 @@ export function BookingSection({
       {showClientCompleteModal ? (
         <ClientCompleteModal
           directPayment={booking.payment?.method === "DIRECT"}
+          interrupted={interrupted}
           onClose={() => setShowClientCompleteModal(false)}
           onConfirm={handleClientConfirmComplete}
         />

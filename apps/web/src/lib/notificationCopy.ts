@@ -92,8 +92,8 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   PAYOUT_IBAN_MATCHED: { icon: "✅", message: "L'IBAN ora corrisponde al conto su Stripe: è tutto a posto." },
   DAC7_ANNUAL_NOTICE: { icon: "🧾", message: "Abbiamo inviato al fisco i tuoi compensi dell'anno (DAC7)." },
   STRIPE_ACCOUNT_RESTRICTED: { icon: "⚠️", message: "Stripe ha sospeso i pagamenti online sul tuo account: completa i dati in Fisco e pagamenti." },
-  PROFILE_VERIFIED: { icon: "✅", message: "Identità verificata: ora mostri il badge Verificato e puoi inviare preventivi." },
-  PROFILE_VERIFICATION_REMOVED: { icon: "⚠️", message: "Abbiamo tolto il badge Verificato dal tuo profilo: rifai la verifica dell'identità." },
+  PROFILE_VERIFIED: { icon: "✅", message: "Identità verificata: ora mostri il bollino Verificato e puoi inviare preventivi." },
+  PROFILE_VERIFICATION_REMOVED: { icon: "⚠️", message: "Abbiamo tolto il bollino Verificato dal tuo profilo: rifai la verifica dell'identità." },
   // Portfolio di Babysitter e Dogsitter (docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md).
   PORTFOLIO_PHOTOS_REMOVED: { icon: "🖼️", message: "Abbiamo tolto delle foto dal tuo Portfolio: per Babysitter e Dogsitter niente bambini, documenti, targhe o video." },
   // Tipo cambiato dall'admin (migliorie del collaudo, gruppo 8).
@@ -103,7 +103,7 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   // Verifica in attesa ripresa e promemoria (§256).
   IDENTITY_VERIFICATION_HELD: { icon: "🪪", message: "Il tuo documento risulta già su un altro account: lo controlla una persona del nostro team." },
   IDENTITY_VERIFICATION_READY: { icon: "🪪", message: "La verifica dell'identità è di nuovo disponibile: riprendi da dove eri." },
-  IDENTITY_VERIFICATION_EXPIRING: { icon: "🪪", message: "Il documento della tua verifica sta per scadere: rinnovala per tenere il badge Verificato." },
+  IDENTITY_VERIFICATION_EXPIRING: { icon: "🪪", message: "Il documento della tua verifica sta per scadere: rinnovala per tenere il bollino Verificato." },
   IDENTITY_VERIFICATION_REMINDER: { icon: "🪪", message: "Ti manca la verifica dell'identità per inviare preventivi: bastano 2 minuti." },
   // "Completa il profilo" il giorno dopo l'iscrizione (§261).
   PROFILE_SETUP_REMINDER: { icon: "📋", message: "Ti manca poco per completare il profilo: in Oggi trovi il prossimo passo." },

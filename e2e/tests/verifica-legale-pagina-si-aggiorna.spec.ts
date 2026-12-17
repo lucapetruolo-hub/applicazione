@@ -63,7 +63,7 @@ test("finita la verifica del legale rappresentante, la pagina mostra l'esito sen
   state.verified = true;
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 
-  await expect(page.getByText("Il tuo profilo mostra il badge Verificato e puoi inviare preventivi ai clienti.")).toBeVisible();
+  await expect(page.getByText("Il tuo profilo mostra il bollino Verificato e puoi inviare preventivi ai clienti.")).toBeVisible();
   await expect(page.getByText("Link pronto: mandalo a Marco Rossi")).toHaveCount(0);
 });
 

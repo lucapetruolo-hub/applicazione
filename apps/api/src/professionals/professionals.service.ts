@@ -96,6 +96,9 @@ import {
   publicOfficeAddress,
   lastUpdateOf,
   requestOpenUntil,
+  reviewScore,
+  REVIEW_SCORE_PRIOR_COUNT,
+  REVIEW_SCORE_PRIOR_STARS,
 } from "@professionisti/shared";
 import { COUNTED_USER, countingFrom, daySinceLaunch, sinceLaunch } from "../site-counts/counted";
 import { recurringVisitInfo } from "../bookings/recurring-jobs.service";
@@ -134,6 +137,13 @@ import { emptyReviewStats, loadReviewStats } from "./review-stats";
 export const SEARCH_MAX_RESULTS = 100;
 /** Massimo di "Nuovi profili" chiesti in una volta. */
 const NEWEST_MAX = 30;
+
+/**
+ * Lo stesso conto di reviewScore (packages/shared/src/reviewScore.ts) nel
+ * database, con le stesse operazioni nello stesso ordine: le pagine ordinate
+ * qui e quelle ordinate nel codice danno lo stesso elenco.
+ */
+const REVIEW_SCORE_SQL = Prisma.sql`((${REVIEW_SCORE_PRIOR_COUNT}::float8 * ${REVIEW_SCORE_PRIOR_STARS}::float8 + COALESCE(p."reviewRating", 0) * p."reviewCount") / (${REVIEW_SCORE_PRIOR_COUNT}::float8 + p."reviewCount"))`;
 import { computeIsNewProfile } from "../common/new-profile.util";
 import { lastVisibleChange } from "./last-visible-change";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -807,13 +817,14 @@ export class ProfessionalsService {
       ${filters.insured ? Prisma.sql`AND p."hasLiabilityInsurance"` : Prisma.empty}
       ${filters.onlinePayment ? Prisma.sql`AND ${onlinePaymentsEnabled()} AND COALESCE(f."stripePayoutsEnabled", FALSE)` : Prisma.empty}`;
     // Stesso ordine di rankedSearch: abbassati in fondo, poi chi deve ancora
-    // verificare l'identità, boost (non con merito=1), stelle, recensioni,
+    // verificare l'identità, boost (non con merito=1), punteggio delle
+    // recensioni (reviewScore, stesso conto), numero di recensioni,
     // distanza, id (byte per byte, come il confronto tra stringhe del codice).
     const order = Prisma.sql`ORDER BY
       (p."demotedUntil" IS NOT NULL AND p."demotedUntil" > ${now}) ASC,
       (${identityVerificationRequired()} AND NOT p."isDemo" AND NOT p."verified" AND p."identityExpiredAt" IS NULL) ASC,
       ${params.merit ? Prisma.empty : Prisma.sql`EXISTS (SELECT 1 FROM "visibility_boosts" v WHERE v."professionalProfileId" = p."id" AND v."status" = 'ACTIVE') DESC,`}
-      COALESCE(p."reviewRating", 0) DESC, p."reviewCount" DESC, c."dist" ASC, p."id" COLLATE "C" ASC`;
+      ${REVIEW_SCORE_SQL} DESC, p."reviewCount" DESC, c."dist" ASC, p."id" COLLATE "C" ASC`;
 
     const pageOf = (page: number) =>
       this.prisma.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT p."id" ${found} WHERE ${byPanel} ${order} LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`);
@@ -902,8 +913,8 @@ export class ProfessionalsService {
     const today = new Date().toISOString().slice(0, 10);
     const results = profiles.map((profile) => toSearchRow(profile, { category, today, distanceById, serviceKey, canonicalize, problem, problemServiceKey }));
 
-    // Ranking sponsorizzabile: boost attivo prima, poi rating, poi numero
-    // recensioni (CLAUDE.md §1 — il ranking è la leva di monetizzazione).
+    // Ranking sponsorizzabile: boost attivo prima, poi punteggio delle
+    // recensioni (reviewScore), poi numero di recensioni (CLAUDE.md §1 — il ranking è la leva di monetizzazione).
     // Un profilo abbassato per segnalazioni accolte (§167) va in fondo per
     // 14 giorni, anche se ha un boost.
     const now = new Date();
@@ -924,8 +935,10 @@ export class ProfessionalsService {
       // Dalla descrizione del problema, prima chi fa proprio quel lavoro.
       if (problem && Boolean(a.matchedServiceId) !== Boolean(b.matchedServiceId)) return a.matchedServiceId ? -1 : 1;
       if (!merit && a.boosted !== b.boosted) return a.boosted ? -1 : 1;
-      const ratingDiff = (b.rating ?? 0) - (a.rating ?? 0);
-      if (ratingDiff !== 0) return ratingDiff;
+      // Punteggio delle recensioni: media pesata, poche recensioni pesano
+      // meno di tante (docs/changelog/2026-12-17-punteggio-recensioni.md).
+      const scoreDiff = reviewScore(b.rating, b.reviewCount) - reviewScore(a.rating, a.reviewCount);
+      if (scoreDiff !== 0) return scoreDiff;
       const reviewDiff = b.reviewCount - a.reviewCount;
       if (reviewDiff !== 0) return reviewDiff;
       // A parità di tutto, nella ricerca per luogo prima il più vicino.

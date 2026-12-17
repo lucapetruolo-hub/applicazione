@@ -291,3 +291,20 @@ export function rescheduleCancellationLine(input: {
   if (kept) return { text: `Con questa data mancano meno di ${notice}: ${what} non sarà più rimborsabile, anche se annulli.`, tone: "warning" };
   return { text: `Con questa data mancano meno di ${notice} all'appuntamento.`, tone: "muted" };
 }
+
+/**
+ * Riga sotto un'altra data chiesta per primo dal professionista
+ * (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md): finché la
+ * proposta aspetta risposta il cliente annulla senza conseguenze. L'acconto si
+ * nomina solo se c'è un acconto online: col pagamento diretto non c'è
+ * (giro delle novità del 17/12/2026,
+ * docs/changelog/2026-12-17-errori-giro-novita.md).
+ */
+export function rescheduleFreeCancelText(audience: "client" | "professional", onlineDeposit: boolean): string {
+  if (audience === "professional") {
+    return onlineDeposit ? "Se nessuna data gli va bene, può annullare senza perdere l'acconto." : "Se nessuna data gli va bene, può annullare il lavoro, anche dentro il preavviso.";
+  }
+  return onlineDeposit
+    ? "Se nessuna data ti va bene, finché non rispondi puoi annullare il lavoro senza perdere l'acconto."
+    : "Se nessuna data ti va bene, finché non rispondi puoi annullare il lavoro, anche dentro il preavviso.";
+}

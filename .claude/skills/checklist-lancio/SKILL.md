@@ -985,6 +985,16 @@ Cose decise con Luca da non fare prima del lancio, ma da non dimenticare:
   stesso controllo rivedere il limite di 3 mestieri per professionista per i
   mestieri vicini (es. Falegname e parquet + Infissi), con i primi iscritti
   veri (scelta di Luca del 15/12/2026).
+- **Punteggio delle recensioni** (17/12/2026, sì di Luca,
+  docs/changelog/2026-12-17-punteggio-recensioni.md): un mese dopo il lancio,
+  con le recensioni vere, ricontrollare i due numeri della formula
+  (`REVIEW_SCORE_PRIOR_COUNT` = 5 recensioni, `REVIEW_SCORE_PRIOR_STARS` = 4
+  stelle in `packages/shared/src/reviewScore.ts`): se la media vera del sito è
+  molto diversa da 4, proporre a Luca il valore nuovo. Cambiandoli cambiano
+  anche la finestra "Come è ordinato l'elenco", i Termini e la domanda frequente.
+  Nello stesso controllo chiedere a Luca se far pesare di più le recensioni
+  recenti e se far contare nell'ordine la velocità di risposta del
+  professionista (entrambe "vediamo successivamente", 17/12/2026).
 - **Didit Growth entro 11 mesi dal lancio** (15/12/2026, scelta di Luca,
   docs/changelog/2026-12-15-documenti-tenuti-3-anni.md): documenti e selfie si
   tengono 3 anni, ma il piano gratuito di Didit li tiene al massimo 1 anno.

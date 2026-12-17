@@ -55,5 +55,5 @@ export const FAQ_CLIENT_INVOICE: FaqItem = {
   topic: "Pagamenti",
   question: "Chi mi fa la fattura o la ricevuta?",
   answer:
-    "Il professionista, perché il lavoro lo fai fare a lui. Puoi chiedergliela con \"Chiedi la fattura\" dalla scheda del lavoro: gli arrivano i dati che servono. Se vuoi la detrazione per i lavori in casa, di solito serve il bonifico parlante e non la carta: scegli il pagamento diretto.",
+    "Il professionista, perché il lavoro lo fai fare a lui. Puoi chiedergliela con \"Chiedi la fattura\" dalla scheda del lavoro: gli arrivano i dati che servono. Se vuoi la detrazione fiscale per i lavori in casa, di solito serve un bonifico fatto apposta per le detrazioni (la banca lo chiama bonifico parlante) e non la carta: scegli il pagamento diretto.",
 };

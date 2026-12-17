@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
+import { API_URL } from "../fixtures/env";
 import { COMPUTER, PHONE, createClient, createProfessional, createRequestWithQuotes, pageAsClient, wallDay } from "../fixtures/preventivi";
 
 /**
@@ -50,7 +51,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(page.getByText("I soldi non ti arrivano prima di cominciare: restano in attesa fino a lavoro terminato.", { exact: false })).toBeVisible();
     await expect(page.getByText("Ricevi i soldi a lavoro terminato", { exact: true })).toBeVisible();
     await expect(
-      page.getByText("Il bonifico parte quando il cliente conferma che il lavoro è terminato, o 7 giorni dopo che l'hai chiuso se non segnala problemi.", { exact: true }),
+      page.getByText("Il bonifico parte quando il cliente conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.", { exact: true }),
     ).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     // Foto di tutta la fascia (titolo e i tre passi), senza l'avviso dei cookie davanti.
@@ -111,12 +112,51 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // "Accetta il preventivo": sotto "A lavoro finito" chi scrive la cifra e quando parte l'addebito.
     await threeCard.getByText("Accetta preventivo", { exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Accetta il preventivo" });
+    // Detrazione: "bonifico parlante" da solo non si capiva, ora è detto in parole semplici
+    // (docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
+    await expect(
+      dialog.getByText("Vuoi la detrazione fiscale per i lavori in casa? Di solito serve un bonifico fatto apposta per le detrazioni (la banca lo chiama bonifico parlante), non la carta: scegli il pagamento diretto.", { exact: false }),
+    ).toBeVisible();
+    await expect(dialog.getByText("Di solito serve il bonifico parlante, non la carta", { exact: false })).toHaveCount(0);
     await dialog.getByText("Con la carta, sul sito", { exact: true }).click();
     const amounts = dialog.getByTestId("quote-accept-amounts");
     await expect(amounts.getByText(/^Il prezzo finale lo scrive il professionista a lavoro finito\. Fino a 80,00\s€ \(il minimo del preventivo\) l'addebito parte subito sulla stessa carta; se è di più ti avvisiamo e hai 48 ore per dire se va bene, poi l'addebito parte\.$/)).toBeVisible();
     await expect(amounts.getByText("In automatico, sulla stessa carta", { exact: true })).toHaveCount(0);
     await amounts.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`scritte-pagamenti-accetta-${device}.png`) });
+    await page.context().close();
+  });
+
+  test(`Oggi del professionista: l'acconto lo paga il cliente quando accetta, tu lo ricevi a lavoro terminato (${device})`, async ({ browser }, testInfo) => {
+    const pro = await createProfessional(prisma, `Oggi Idraulica ${device}`);
+    const page = await pageAsClient(browser, pro.userId, size);
+    // Dati fiscali e identità a posto, pagamenti online non ancora attivati: resta solo il passo facoltativo.
+    await page.route(`${API_URL}/professionals/me/verification`, (route) =>
+      route.fulfill({
+        json: {
+          isBusiness: false,
+          representativeName: null,
+          representativeLink: null,
+          fiscalDataComplete: true,
+          fiscalMissing: [],
+          taxIdState: "OK",
+          taxIdChecks: [],
+          identity: { available: true, status: "APPROVED", reason: null, updatedAt: null, standby: false, canStart: false, blockedReason: null, renewal: false, manualAvailable: false, manualReview: false },
+          verified: true,
+          publicVisible: true,
+          canSendQuotes: true,
+        },
+      }),
+    );
+    await page.goto("/dashboard");
+    const step = page.getByRole("status", { name: "Completa il profilo" });
+    await expect(step).toContainText("Pagamenti online");
+    await expect(step).toContainText("Il cliente paga l'acconto con la carta quando accetta. Tu lo ricevi a lavoro terminato.");
+    // Prima: "Per farti pagare un acconto online prima del lavoro", che si leggeva "lo incassi prima".
+    await expect(step).not.toContainText("prima del lavoro");
+    await expect(step.getByRole("link", { name: "Attiva" })).toBeVisible();
+    await step.scrollIntoViewIfNeeded();
+    await step.screenshot({ path: testInfo.outputPath(`scritte-pagamenti-oggi-${device}.png`) });
     await page.context().close();
   });
 
@@ -149,7 +189,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const settings = group.getByTestId("quote-online-settings");
     const percent = settings.getByLabel("Percentuale dell'acconto online");
     await expect(percent).toBeVisible();
-    await expect(settings.getByTestId("quote-online-fee")).toContainText("Su quello che il cliente paga online tratteniamo il 7% + IVA. Sul pagamento diretto nulla.");
+    await expect(settings.getByTestId("quote-online-fee")).toContainText("Su quello che il cliente paga online tratteniamo il 7% + IVA (8,54% in tutto). Sul pagamento diretto nulla.");
     await expect(settings.getByRole("link", { name: "Come vieni pagato" })).toHaveAttribute("href", "/per-professionisti/pagamenti");
     // Sotto i due modi online e sopra "Tutto diretto": prima stava sotto il diretto e sembrava suo.
     await expect(async () => {

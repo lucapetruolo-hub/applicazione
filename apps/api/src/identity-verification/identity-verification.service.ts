@@ -137,10 +137,10 @@ export function reminderDue(input: { profileCreatedAt: Date; sent: number; lastS
 const UNCLEAR_REASON =
   "Non siamo riusciti a confermare il documento. Rifai la verifica con un documento valido, inquadrato per intero, con buona luce e senza riflessi.";
 
-export const SANDBOX_BADGE_REASON = "Il badge era stato dato con una verifica di prova: rifai la verifica con documento e selfie.";
+export const SANDBOX_BADGE_REASON = "Il bollino era stato dato con una verifica di prova: rifai la verifica con documento e selfie.";
 export const EXPIRED_BADGE_REASON = "Il documento della tua verifica è scaduto: rifalla con un documento valido. Intanto puoi continuare a inviare preventivi.";
 /** Esito positivo fermato: lo legge il professionista mentre aspetta. */
-const DUPLICATE_DOCUMENT_REASON = `Questo documento risulta già su un altro account: lo controlla una persona del nostro team prima di darti il badge, ${MANUAL_REVIEW_TIME}.`;
+const DUPLICATE_DOCUMENT_REASON = `Questo documento risulta già su un altro account: lo controlla una persona del nostro team prima di darti il bollino, ${MANUAL_REVIEW_TIME}.`;
 const DECLINED_REASON =
   "Il documento o il selfie non sono stati accettati. Usa un documento valido e non scaduto, con buona luce e senza riflessi, e riprova.";
 
@@ -152,7 +152,7 @@ export type BadgeOverTime = "KEEP" | "REMIND" | "REVOKE_SANDBOX" | "REVOKE_EXPIR
 /**
  * Badge "Verificato" nel tempo (decisione dell'utente, docs/CHANGELOG.md
  * §338), con le chiavi vere del fornitore: senza una verifica approvata non
- * di prova il badge cade; alla scadenza del documento (o dopo 5 anni senza
+ * di prova il bollino cade; alla scadenza del documento (o dopo 5 anni senza
  * data) cade anche lui, con un avviso 30 giorni prima.
  */
 export function badgeOverTime(
@@ -645,7 +645,7 @@ export class IdentityVerificationService {
 
   /**
    * Badge nel tempo (§338), ogni mattina e solo con le chiavi vere del
-   * fornitore: in prova le verifiche sono tutte di prova e il badge resta.
+   * fornitore: in prova le verifiche sono tutte di prova e il bollino resta.
    */
   @ScheduledJob("0 9 * * *", { timeZone: "Europe/Rome" })
   async checkBadgesOverTime(now: Date = new Date()): Promise<void> {
@@ -1023,7 +1023,7 @@ export class IdentityVerificationService {
         for (const admin of admins) {
           await this.notificationsService.notify(admin.id, "ADMIN_IDENTITY_MANUAL_REVIEW", { businessName: owner.businessName, duplicate: duplicateHeld });
         }
-        // Il professionista sa perché il badge non arriva ancora.
+        // Il professionista sa perché il bollino non arriva ancora.
         if (duplicateHeld) await this.notificationsService.notify(owner.userId, "IDENTITY_VERIFICATION_HELD", {});
       }
     }

@@ -18,10 +18,13 @@ import { LearnMore } from "@/components/LearnMore";
  */
 export function ClientCompleteModal({
   directPayment,
+  interrupted = false,
   onClose,
   onConfirm,
 }: {
   directPayment: boolean;
+  /** Chiuso con "Interrompi il lavoro": non diciamo "finito" (giro delle novità del 17/12/2026). */
+  interrupted?: boolean;
   onClose: () => void;
   onConfirm: () => Promise<void>;
 }) {
@@ -66,7 +69,7 @@ export function ClientCompleteModal({
       <YStack
         ref={dialogRef as never} role="dialog"
         aria-modal
-        aria-label="Lavoro terminato"
+        aria-label={interrupted ? "Lavoro interrotto" : "Lavoro terminato"}
         width="100%"
         maxWidth={480}
         backgroundColor={brand.calce}
@@ -79,7 +82,7 @@ export function ClientCompleteModal({
       >
         <YStack gap="2">
           <Text fontFamily="heading" fontWeight="800" fontSize="6" color={brand.grafite}>
-            Il lavoro è finito e va bene?
+            {interrupted ? "Il lavoro interrotto va bene così?" : "Il lavoro è finito e va bene?"}
           </Text>
           {/* Poche parole e in positivo (docs/changelog/2026-11-19-conferma-lavoro-terminato-semplice.md):
               "C'è un problema" sta già accanto a "Lavoro terminato" sulla scheda. */}

@@ -104,7 +104,7 @@ export function CategoryChoice({
                       <span className="cat-choice-note">
                         {fromAi ? (
                           <>
-                            Suggerita dall&apos;intelligenza artificiale: può sbagliare. <Link href="/privacy#fornitori">Come funziona</Link>
+                            Suggerita dall&apos;intelligenza artificiale: può sbagliare. <Link href="/privacy#intelligenza-artificiale">Come funziona</Link>
                           </>
                         ) : (
                           "Suggerita dalla tua descrizione"

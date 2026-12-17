@@ -97,23 +97,39 @@ export function LegalList({ items }: { items: { title: string; rows: [label: str
 
 /**
  * "In breve" in cima a Termini e Privacy: le cose più importanti in poche
- * righe per chi non è un giurista. Vale il testo completo che segue.
+ * righe per chi non è un giurista. Vale il testo completo che segue. Con
+ * `title` e `id` fa da riassunto di un solo argomento dentro una sezione
+ * (l'intelligenza artificiale nella Privacy, docs/changelog/2026-12-17-scelte-pagine-chiare.md).
  */
-export function LegalSummary({ points }: { points: string[] }) {
+export function LegalSummary({
+  points,
+  title = "In breve",
+  id,
+  heading = "h2",
+  note = "È un riassunto: vale il testo completo qui sotto.",
+}: {
+  points: string[];
+  title?: string;
+  id?: string;
+  heading?: "h2" | "h3";
+  note?: string;
+}) {
   return (
-    <YStack gap="2" padding="4" borderRadius={20} backgroundColor={brand.cianografiaVelo}>
-      <Text render="h2" margin={0} fontFamily="heading" fontWeight="700" fontSize="6" color={brand.inchiostro}>
-        In breve
+    <YStack id={id} gap="2" padding="4" borderRadius={20} backgroundColor={brand.cianografiaVelo} style={id ? { scrollMarginTop: 96 } : undefined}>
+      <Text render={heading} margin={0} fontFamily="heading" fontWeight="700" fontSize="6" color={brand.inchiostro}>
+        {title}
       </Text>
-      <YStack render="ul" margin={0} paddingLeft={20} gap="1">
+      {/* Pallino dell'elenco: un Text resta in riga e non ha il segno dell'elenco senza
+          display list-item (scelta di Luca, docs/changelog/2026-12-17-scelte-pagine-chiare.md). */}
+      <YStack render="ul" margin={0} paddingLeft={20} gap="1" style={{ listStyleType: "disc" }}>
         {points.map((point) => (
-          <Text key={point} render="li" fontSize={16} color={brand.grafite} lineHeight="24px">
+          <Text key={point} render="li" fontSize={16} color={brand.grafite} lineHeight="24px" style={{ display: "list-item" }}>
             {point}
           </Text>
         ))}
       </YStack>
       <Text fontSize={14} color={brand.grafite70}>
-        È un riassunto: vale il testo completo qui sotto.
+        {note}
       </Text>
     </YStack>
   );

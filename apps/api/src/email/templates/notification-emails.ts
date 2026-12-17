@@ -10,6 +10,7 @@ import {
   JOB_ISSUE_SANCTION_LABEL,
   BAD_WORK_REPORT_DAYS,
   ONLINE_LONG_HOLD_ALERT_DAYS,
+  ONLINE_APP_FEE_PERCENT,
   ONLINE_RELEASE_DAYS,
   ONLINE_MAX_HOLD_DAYS,
   SEARCH_DEMAND_ALERT_DAYS,
@@ -44,6 +45,7 @@ import {
   type ClientToDoAction,
   type ClientToDoKind,
   ilGiorno,
+  rescheduleFreeCancelText,
 } from "@professionisti/shared";
 import { EMAIL_BRAND, frontendUrl } from "../email-brand";
 import type { EmailContent, EmailDetail } from "../email-layout";
@@ -191,7 +193,7 @@ const proFeeNoticeLink = (payload: Payload) => ({
   url: `${frontendUrl()}/dashboard/richieste${str(payload.guidedRequestId) ? `?open=${encodeURIComponent(str(payload.guidedRequestId)!)}&documenti=1` : ""}`,
 });
 function feeDetail(amountEurCents: number): { label: string; value: string } {
-  return { label: "Nostra trattenuta (7% + IVA)", value: formatEur(onlineFeeWithVatEurCents(amountEurCents)) };
+  return { label: `Nostra trattenuta (${ONLINE_APP_FEE_PERCENT}% + IVA)`, value: formatEur(onlineFeeWithVatEurCents(amountEurCents)) };
 }
 
 function proJobDetails(ctx: NotificationEmailContext, extra: { label: string; value: string }[] = []) {
@@ -780,7 +782,7 @@ const BUILDERS: Record<string, Builder> = {
           "Se la accetti l'appuntamento si sposta, con il pagamento com'era. Se la rifiuti resta com'è.",
           // Lo spostamento lo chiede il professionista: annullare non costa nulla
           // finché la proposta aspetta una risposta (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
-          ...(payload.fromProfessional === true ? ["Se nessuna data ti va bene, finché non rispondi puoi annullare il lavoro senza perdere l'acconto."] : []),
+          ...(payload.fromProfessional === true ? [rescheduleFreeCancelText("client", payload.onlineDeposit === true)] : []),
         ],
         details: changeDetails(ctx, payload, "Appuntamento di adesso", "Nuova proposta", true),
         cta: toDoLink(payload, "DATE_CHANGE", "open", CLIENT_TO_DO_WORDS.answer),
@@ -1533,7 +1535,7 @@ const BUILDERS: Record<string, Builder> = {
       details: paymentDetails(payload, ctx, balance ? "Saldo pagato" : "Acconto pagato"),
       cta: { label: "Apri il lavoro", url: clientJobUrl(payload) },
       after: [
-        `I soldi arrivano al professionista quando confermi che il lavoro è finito, o ${ONLINE_RELEASE_DAYS} giorni dopo la chiusura. Se qualcosa non va, segnalalo dal lavoro prima di confermare.`,
+        `I soldi arrivano al professionista quando confermi che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'ha segnato come terminato. Se qualcosa non va, segnalalo dal lavoro prima di confermare.`,
         NOT_A_RECEIPT,
       ],
     };
@@ -1634,7 +1636,7 @@ const BUILDERS: Record<string, Builder> = {
         ? [
             `**${pro(ctx)}** ti ha proposto un'altra data per **${job(ctx)}** e aspetta ancora la tua risposta.`,
             `Se non rispondi resta l'appuntamento di adesso: **${now}**.`,
-            ...(payload.clientCancelsFree === true ? ["Se nessuna data ti va bene, puoi ancora annullare senza perdere l'acconto."] : []),
+            ...(payload.clientCancelsFree === true ? [rescheduleFreeCancelText("client", payload.onlineDeposit === true)] : []),
           ]
         : [
             `**${pro(ctx)}** non ha ancora risposto alla data che hai proposto per **${job(ctx)}**.`,
@@ -2472,7 +2474,7 @@ const BUILDERS: Record<string, Builder> = {
     greeting: ctx.name,
     title: "Identità verificata",
     paragraphs: [
-      "La verifica con documento e selfie è riuscita: il tuo profilo ora mostra il badge **Verificato** nella ricerca e nella tua pagina pubblica.",
+      "La verifica con documento e selfie è riuscita: il tuo profilo ora mostra il bollino **Verificato** nella ricerca e nella tua pagina pubblica.",
       "Da adesso puoi anche inviare preventivi ai clienti.",
     ],
     cta: { label: "Vedi il tuo profilo", url: `${frontendUrl()}/dashboard/profilo` },
@@ -2563,11 +2565,11 @@ const BUILDERS: Record<string, Builder> = {
     const note = str(payload.note);
     return {
       kind: "account",
-      subject: "Badge Verificato tolto dal tuo profilo",
+      subject: "Bollino Verificato tolto dal tuo profilo",
       greeting: ctx.name,
-      title: "Badge Verificato tolto",
+      title: "Bollino Verificato tolto",
       paragraphs: [
-        "Il tuo profilo non mostra più il badge Verificato.",
+        "Il tuo profilo non mostra più il bollino Verificato.",
         ...(note ? [`**Motivazione:** ${note}`] : []),
         "Per riaverlo rifai la verifica con documento e selfie. Ci vogliono circa 2 minuti. Se pensi che sia un errore, scrivici dal modulo Contatti.",
       ],
@@ -2631,7 +2633,7 @@ const BUILDERS: Record<string, Builder> = {
     title: "Controllo a mano da fare",
     paragraphs: [
       payload.duplicate === true
-        ? `La verifica di ${str(payload.businessName) ?? "un professionista"} è andata bene, ma lo stesso documento è già su un altro account: il badge è fermo finché non decide una persona.`
+        ? `La verifica di ${str(payload.businessName) ?? "un professionista"} è andata bene, ma lo stesso documento è già su un altro account: il bollino è fermo finché non decide una persona.`
         : `${str(payload.businessName) ?? "Un professionista"} ha scelto il controllo a mano al posto del selfie: ha caricato il documento e una foto con il documento in mano.`,
       "Apri Verifica profili: trovi i dati scritti accanto a quelli letti dal documento e il link alle foto. Poi premi **Approva** o **Rifiuta**. Se rifiuti, scegli il motivo: il professionista lo legge sul sito e rifà la verifica.",
       payload.duplicate === true ? "Il professionista vede che stiamo controllando il suo documento." : "Gli abbiamo detto che ci vogliono di solito 2 giorni lavorativi.",
@@ -2645,7 +2647,7 @@ const BUILDERS: Record<string, Builder> = {
     greeting: ctx.name,
     title: "Il tuo documento lo controlla una persona",
     paragraphs: [
-      "La verifica è andata bene, ma lo stesso documento risulta già su un altro account. Per sicurezza lo controlla una persona del nostro team prima di darti il badge Verificato.",
+      "La verifica è andata bene, ma lo stesso documento risulta già su un altro account. Per sicurezza lo controlla una persona del nostro team prima di darti il bollino Verificato.",
       "Non devi fare nulla: ti scriviamo appena abbiamo deciso, di solito entro 2 giorni lavorativi. Se hai due account, scrivici dalla pagina Contatti.",
     ],
     cta: { label: "Vedi la verifica", url: `${frontendUrl()}/dashboard/verifica-identita` },
@@ -2666,7 +2668,7 @@ const BUILDERS: Record<string, Builder> = {
     title: "Completa la verifica per inviare preventivi",
     paragraphs: [
       "Per inviare il tuo primo preventivo serve una verifica veloce con documento e selfie: circa 2 minuti.",
-      "Così i clienti vedono il badge **Verificato** sul tuo profilo.",
+      "Così i clienti vedono il bollino **Verificato** sul tuo profilo.",
     ],
     cta: { label: "Fai la verifica", url: `${frontendUrl()}/dashboard/verifica-identita` },
   }),
@@ -2680,7 +2682,7 @@ const BUILDERS: Record<string, Builder> = {
       greeting: ctx.name,
       title: "Rinnova la verifica dell'identità",
       paragraphs: [
-        `Il documento che hai usato per la verifica scade${day ? ` ${ilGiorno(day)}` : " tra poco"}. Da quel giorno il tuo profilo non mostra più il badge **Verificato**.`,
+        `Il documento che hai usato per la verifica scade${day ? ` ${ilGiorno(day)}` : " tra poco"}. Da quel giorno il tuo profilo non mostra più il bollino **Verificato**.`,
         "Per tenerlo rifai la verifica con un documento valido: circa 2 minuti. Puoi continuare a inviare preventivi.",
       ],
       cta: { label: "Rinnova la verifica", url: `${frontendUrl()}/dashboard/verifica-identita` },

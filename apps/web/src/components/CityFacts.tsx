@@ -69,7 +69,7 @@ export function CityFacts({
       ? []
       : [
           { value: String(found.count), label: "professionisti in zona" },
-          ...(verified > 0 ? [{ value: String(verified), label: "con badge Verificato" }] : []),
+          ...(verified > 0 ? [{ value: String(verified), label: "con il bollino Verificato" }] : []),
           averageRating
             ? { value: `${averageRating}/5`, label: `su ${reviewCount} ${reviewCount === 1 ? "recensione" : "recensioni"}` }
             : { value: "Gratis", label: "chiedere un preventivo" },
@@ -90,7 +90,7 @@ export function CityFacts({
   // I numeri stanno già nelle tessere: il testo li ripete solo quando le
   // tessere non ci sono (un solo professionista).
   const intro = [
-    facts.length === 0 ? `${what} a ${city}: un professionista sul sito${verified > 0 ? ", con il badge Verificato" : ""}. ` : "",
+    facts.length === 0 ? `${what} a ${city}: un professionista sul sito${verified > 0 ? ", con il bollino Verificato" : ""}. ` : "",
     facts.length === 0 && averageRating ? `Chi l'ha chiamato dà ${averageRating} stelle su 5. ` : "",
     servicesOffered.length > 0 ? `${facts.length === 0 ? "Lavori" : `${what} a ${city}, lavori`} offerti: ${servicesOffered.join(", ").toLowerCase()}.` : "",
   ].join("").trim();
@@ -137,7 +137,7 @@ export function CityFacts({
       : []),
     {
       question: "Come scelgo a chi affidare il lavoro?",
-      answer: <>Confronta i preventivi e guarda le recensioni: arrivano solo da lavori fatti tramite il sito. Il badge Verificato vuol dire {VERIFIED_BADGE_PROMISE}.</>,
+      answer: <>Confronta i preventivi e guarda le recensioni: arrivano solo da lavori fatti tramite il sito. Il bollino Verificato vuol dire {VERIFIED_BADGE_PROMISE}.</>,
     },
   ];
 
@@ -163,7 +163,7 @@ export function CityFacts({
       {intro ? <p className="city-facts-intro">{intro}</p> : null}
       {reviews.length > 0 ? (
         <>
-          <h3 className="city-facts-subtitle">Cosa dicono i clienti soddisfatti a {city}</h3>
+          <h3 className="city-facts-subtitle">Cosa dicono i clienti soddisfatti dei professionisti di {city}</h3>
           <ul className="city-facts-reviews">
             {reviews.map((review) => (
               <li key={review.id} className="city-facts-review">

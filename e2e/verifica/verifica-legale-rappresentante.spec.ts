@@ -91,7 +91,7 @@ test("il legale rappresentante finisce dal suo telefono e la pagina dell'azienda
 
   // 5. La pagina dell'azienda, mai ricaricata e sempre in primo piano, cambia da sola.
   await company.bringToFront();
-  await expect(company.getByText("Il tuo profilo mostra il badge Verificato e puoi inviare preventivi ai clienti.")).toBeVisible({ timeout: 30_000 });
+  await expect(company.getByText("Il tuo profilo mostra il bollino Verificato e puoi inviare preventivi ai clienti.")).toBeVisible({ timeout: 30_000 });
   await expect(company.getByText(/Link per Marco Rossi/)).toHaveCount(0);
   await company.screenshot({ path: "test-results/verifica-legale-fatta.png" });
   expect((await prisma.professionalProfile.findUniqueOrThrow({ where: { id: profileId } })).verified).toBe(true);
