@@ -104,6 +104,8 @@ const publicRoutes = [
   "GET /request-board/map",
   // Numero di richieste del mese per mestiere e provincia (solo da 10 in su), per le pagine /cerca.
   "GET /request-board/demand",
+  // La scheda scelta con "Rispondi", durante l'iscrizione: mestiere, luogo della scheda e fino a quando (docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
+  "GET /request-board/signup-card",
   // "Avvisami alla prima richiesta" dalla bacheca vuota, senza account (Turnstile).
   "POST /request-board/alerts",
   // Prestazioni standard aggiunte dall'admin (§388), mostrate in iscrizione e nel profilo.
