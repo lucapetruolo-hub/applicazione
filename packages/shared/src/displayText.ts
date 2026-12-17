@@ -38,3 +38,14 @@ export function displayBusinessName(name: string): string {
   if (letters.length < 4 || letters !== letters.toLocaleUpperCase("it-IT")) return trimmed;
   return displayPersonName(trimmed).replace(/\b(E)\b(?=\s)/g, (word, _w, offset: number) => (offset === 0 ? word : word.toLocaleLowerCase("it-IT")));
 }
+
+/**
+ * Articolo davanti a una data: "il 9 ottobre", ma "l'8 ottobre", "l'11
+ * ottobre" e "l'1 ottobre" (controllo della comprensione delle pagine,
+ * docs/changelog/2026-12-17-pagine-che-si-capiscono.md: "ultimo il 8 ottobre").
+ * Con il giorno della settimana davanti resta "il": "il giovedì 8 ottobre"
+ * non si scrive, ma "il" va bene per qualunque testo che non inizi con 1, 8 o 11.
+ */
+export function ilGiorno(dateText: string): string {
+  return /^(1|8|11)(?!\d)/.test(dateText.trim()) ? `l'${dateText.trim()}` : `il ${dateText.trim()}`;
+}

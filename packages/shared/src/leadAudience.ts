@@ -36,7 +36,9 @@ export function leadAudienceLabel(audience: LeadAudience): string {
     case "direct_forwarded":
       return "Inoltrata anche ad altri";
     case "chosen":
-      return `Scelto tra ${audience.among}`;
+      // Prima "Scelto tra 3": si leggeva come "hai vinto tra 3"
+      // (docs/changelog/2026-12-17-pagine-che-si-capiscono.md).
+      return audience.among <= 1 ? "Solo per te" : audience.among === 2 ? "Per te e un altro" : `Per te e altri ${audience.among - 1}`;
     case "shared":
       return "A più professionisti";
   }

@@ -177,7 +177,7 @@ export function DeadlinePill({ deadline }: { deadline: { label: string; urgent: 
 /** Barra orizzontale a step (versione "mini" per questa pagina, distinta da RequestStepper: qui serve il ramo extra "Modifica richiesta"). */
 export function MiniTimeline({ stage }: { stage: RequestStage }) {
   const steps: { key: string; label: string; extra?: boolean }[] = [{ key: "richiesta", label: "Richiesta" }, { key: "preventivo", label: "Preventivo inviato" }];
-  if (stage === "modifica_richiesta") steps.push({ key: "modifica", label: "Modifica richiesta dal cliente", extra: true });
+  if (stage === "modifica_richiesta") steps.push({ key: "modifica", label: "Il cliente propone un'altra data", extra: true });
   steps.push({ key: "accettata", label: "Fissato" }, { key: "completata", label: "Terminato" });
 
   const reachedIndex: Record<RequestStage, number> = {

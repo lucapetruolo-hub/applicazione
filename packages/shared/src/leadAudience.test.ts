@@ -25,7 +25,8 @@ describe("leadAudience", () => {
   it("testi dei bollini", () => {
     assert.equal(leadAudienceLabel({ kind: "direct" }), "Solo per te");
     assert.equal(leadAudienceLabel({ kind: "direct_forwarded" }), "Inoltrata anche ad altri");
-    assert.equal(leadAudienceLabel({ kind: "chosen", among: 3 }), "Scelto tra 3");
+    assert.equal(leadAudienceLabel({ kind: "chosen", among: 3 }), "Per te e altri 2");
+    assert.equal(leadAudienceLabel({ kind: "chosen", among: 2 }), "Per te e un altro");
     assert.equal(leadAudienceLabel({ kind: "shared" }), "A più professionisti");
   });
 });

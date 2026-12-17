@@ -25,6 +25,7 @@ import {
   formatEur as formatEurShared,
   PRO_CHURN_REASONS,
   type ChurnReason,
+  ilGiorno,
 } from "@professionisti/shared";
 import { BankConfirmStep } from "@/components/BankConfirmStep";
 import { ChurnReasonPicker } from "@/components/ChurnReasonPicker";
@@ -127,7 +128,7 @@ function rulesText(sub: MySubscription | null, freeWithCard: boolean): { renewal
   }
   if ((sub?.state === "ACTIVE" || sub?.state === "PAST_DUE") && sub.cancelAtPeriodEnd) {
     return {
-      renewal: sub.currentPeriodEnd ? `Spento: il ${formatDate(sub.currentPeriodEnd)} non paghi nulla. Puoi riaccenderlo qui sotto.` : "Spento: puoi riaccenderlo qui sotto.",
+      renewal: sub.currentPeriodEnd ? `Spento: ${ilGiorno(formatDate(sub.currentPeriodEnd))} non paghi nulla. Puoi riaccenderlo qui sotto.` : "Spento: puoi riaccenderlo qui sotto.",
       change: paidChange,
       cancel: null,
     };
@@ -183,7 +184,7 @@ function statusText(sub: MySubscription): { title: string; detail: string } {
         detail: sub.currentPeriodEnd
           ? sub.returnToBase
             ? `Fino al ${formatDate(sub.currentPeriodEnd)}, poi torni a Base${sub.freeMonthsWaiting ? ` con ${monthsWord(sub.freeMonthsWaiting)} gratis` : ""}.`
-            : `Si rinnova in automatico il ${formatDate(sub.currentPeriodEnd)}. Ti avvisiamo qualche giorno prima.`
+            : `Si rinnova in automatico ${ilGiorno(formatDate(sub.currentPeriodEnd))}. Ti avvisiamo qualche giorno prima.`
           : "Si rinnova in automatico ogni mese.",
       };
     case "PAST_DUE":
@@ -1027,7 +1028,7 @@ function AbbonamentoContent() {
                   {sub.currentPeriodEnd && sub.tier
                     ? sub.returnToBase
                       ? `Il ${formatDate(sub.currentPeriodEnd)} torni a Base${sub.freeMonthsWaiting ? `: ${monthsWord(sub.freeMonthsWaiting)} gratis, poi ${subscriptionPriceLabel(tierPeriodPriceEurCents("BASE", "MONTH"), withVat)} al mese` : ` a ${subscriptionPriceLabel(tierPeriodPriceEurCents("BASE", "MONTH"), withVat)} al mese`}.`
-                      : `Prossimo rinnovo il ${formatDate(sub.currentPeriodEnd)}: ${subscriptionPriceLabel(tierPeriodPriceEurCents(freeWithCard ? "BASE" : sub.tier, interval), withVat)}.`
+                      : `Prossimo rinnovo ${ilGiorno(formatDate(sub.currentPeriodEnd))}: ${subscriptionPriceLabel(tierPeriodPriceEurCents(freeWithCard ? "BASE" : sub.tier, interval), withVat)}.`
                     : interval === "YEAR"
                       ? "Si rinnova ogni anno."
                       : "Si rinnova ogni mese."}{" "}

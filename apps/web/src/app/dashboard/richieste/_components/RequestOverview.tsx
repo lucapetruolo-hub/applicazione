@@ -74,7 +74,10 @@ export function tileDetails(
       }
     }
     if (stage === "completata" && booking) {
-      const doneMonth = new Date(booking.updatedAt).toLocaleDateString("it-IT", { month: "numeric", year: "numeric", timeZone: "Europe/Rome" });
+      // Il giorno del lavoro (con "Lavoro terminato" in anticipo diventa oggi), non
+      // l'ultima modifica: un lavoro di ottobre toccato a dicembre contava "in questo
+      // mese" (docs/changelog/2026-12-17-pagine-che-si-capiscono.md).
+      const doneMonth = new Date(booking.scheduledEndAt ?? booking.scheduledAt).toLocaleDateString("it-IT", { month: "numeric", year: "numeric", timeZone: "Europe/Rome" });
       if (doneMonth === month) doneThisMonth += 1;
     }
   }

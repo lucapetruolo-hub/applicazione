@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 import { X } from "lucide-react";
-import { BANK_DISPUTE_PRO_PHOTOS_MAX, BANK_DISPUTE_REMINDER_DAYS, type BankDisputeProNoteInput, type ProfessionalBankDispute } from "@professionisti/shared";
+import { BANK_DISPUTE_PRO_PHOTOS_MAX, ilGiorno, BANK_DISPUTE_REMINDER_DAYS, type BankDisputeProNoteInput, type ProfessionalBankDispute } from "@professionisti/shared";
 import { Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { CardButton } from "@/components/CardButton";
 import { MediaPreview } from "@/components/MediaPreview";
@@ -70,7 +70,7 @@ export function BankDisputeNotePanel({
           {dispute.open ? (
             <Text fontSize={14} color={brand.grafite70}>
               {dispute.note
-                ? `Spiegazione inviata${dispute.noteAt ? ` il ${formatIssueDeadline(dispute.noteAt)}` : ""}. Puoi cambiarla finché non mandiamo le prove alla banca.`
+                ? `Spiegazione inviata${dispute.noteAt ? ` ${ilGiorno(formatIssueDeadline(dispute.noteAt))}` : ""}. Puoi cambiarla finché non mandiamo le prove alla banca.`
                 : `Il cliente ha contestato il pagamento. Scrivi come è andato il lavoro e aggiungi le foto: le mandiamo noi alla banca.${by ? ` Scrivila entro ${by}.` : ""}`}
             </Text>
           ) : (

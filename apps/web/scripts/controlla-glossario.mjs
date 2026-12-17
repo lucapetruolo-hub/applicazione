@@ -23,6 +23,9 @@ const PHRASES = [
   [/\bPagato a te\b/i, "Arrivati sul tuo conto o Sbloccato"],
   [/\b(pagat[oi]|pagament[oi]|incassat[oi]|saldat[oi])\s+a mano\b/i, "pagamento diretto"],
   [/\bprovvigion[ei]\b/i, "trattenuta (pagine) o commissione (Termini e fatture)"],
+  // Etichette delle schede (docs/glossario.md, docs/changelog/2026-12-17-pagine-che-si-capiscono.md).
+  [/\bfuori abbonamento\b/i, "non conta nei lavori"],
+  [/\bScelto tra \$?\{?\d*/, "Per te e altri N"],
 ];
 
 const files = [];

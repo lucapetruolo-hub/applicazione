@@ -51,7 +51,7 @@ for (const [device, size] of [
     await listView.click();
     await expect(listView).toHaveAttribute("aria-pressed", "true");
 
-    for (const title of ["Da rispondere", "Fissati", "In attesa di preventivo"]) {
+    for (const title of ["Da rispondere", "Fissati", "In attesa del professionista"]) {
       await expect(group(page, title).getByRole("button", { name: new RegExp(`^${title}`) }).first()).toHaveAttribute("aria-expanded", "true");
     }
     const finishedHead = group(page, "Terminati").getByRole("button", { name: /^Terminati/ }).first();

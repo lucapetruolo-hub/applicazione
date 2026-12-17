@@ -55,3 +55,18 @@ commento `glossario: ok`.
 | Riferimento di un lavoro su ogni documento | **Codice lavoro** `L-XXXXXX` | ID, numero pratica |
 | Totale del mese | **In tutto incassi** (online + diretti, meno le trattenute) | utile, guadagno ("netto" solo per ritenuta d'acconto e DAC7) |
 | Abbonamento restituito | **Rimborso dell'abbonamento** | storno |
+
+## Etichette sulle schede delle richieste
+
+Controllo della comprensione delle pagine del 17/12/2026
+(docs/changelog/2026-12-17-pagine-che-si-capiscono.md): un'etichetta dice
+uno stato, mai un'azione, e chi legge deve capire a chi tocca.
+
+| Momento | Parola da usare | Da non usare |
+|---|---|---|
+| Il cliente propone un'altra data per il preventivo (lato professionista) | stato **Altra data dal cliente**, passo "Il cliente propone un'altra data" | Modifica richiesta (è il nome del pulsante del cliente per cambiare la richiesta) |
+| Lo stesso, lato cliente | stato **Hai proposto un'altra data**, nella scheda **In attesa** (tocca al professionista) | In attesa di conferma, dentro "Da rispondere" |
+| Quando serve, scelto dal cliente | **Serve in settimana**, **Serve con calma**, solo finché la richiesta aspetta e senza un giorno scelto | "In settimana" da solo su un lavoro fissato o terminato |
+| Richiesta scelta dal cliente insieme ad altri | **Per te e altri 2** | Scelto tra 3 (sembrava "hai vinto tra 3") |
+| Cliente arrivato dal link personale | **Dal tuo link · non conta nei lavori** | fuori abbonamento (sembrava "si paga a parte") |
+| Lavori terminati nel mese | contati dal giorno di "Lavoro terminato" | dall'ultima modifica del lavoro |

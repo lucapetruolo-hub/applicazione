@@ -43,6 +43,7 @@ import {
   clientToDoPath,
   type ClientToDoAction,
   type ClientToDoKind,
+  ilGiorno,
 } from "@professionisti/shared";
 import { EMAIL_BRAND, frontendUrl } from "../email-brand";
 import type { EmailContent, EmailDetail } from "../email-layout";
@@ -2394,7 +2395,7 @@ const BUILDERS: Record<string, Builder> = {
     return {
       kind: "account",
       tone: "urgent",
-      subject: `Il tuo account verrà chiuso il ${day}`,
+      subject: `Il tuo account verrà chiuso ${ilGiorno(day)}`,
       greeting: ctx.name,
       title: "Chiusura dell'account",
       paragraphs: [
@@ -2648,7 +2649,7 @@ const BUILDERS: Record<string, Builder> = {
       greeting: ctx.name,
       title: "Rinnova la verifica dell'identità",
       paragraphs: [
-        `Il documento che hai usato per la verifica scade${day ? ` il ${day}` : " tra poco"}. Da quel giorno il tuo profilo non mostra più il badge **Verificato**.`,
+        `Il documento che hai usato per la verifica scade${day ? ` ${ilGiorno(day)}` : " tra poco"}. Da quel giorno il tuo profilo non mostra più il badge **Verificato**.`,
         "Per tenerlo rifai la verifica con un documento valido: circa 2 minuti. Puoi continuare a inviare preventivi.",
       ],
       cta: { label: "Rinnova la verifica", url: `${frontendUrl()}/dashboard/verifica-identita` },
@@ -2661,7 +2662,7 @@ const BUILDERS: Record<string, Builder> = {
     // Avviso del giorno in cui si fissa la data del lancio (docs/changelog/2026-12-11-avviso-data-del-lancio.md).
     const launchDay = str(payload.launchDate);
     if (launchDay && missing.includes("CARD"))
-      lines.push(`**Il sito apre ai clienti il ${dayLabel(launchDay)}.** Da oggi puoi attivare i mesi gratis: partono da quel giorno. Subito dopo compili i dati fiscali, che servono per comparire nelle ricerche.`);
+      lines.push(`**Il sito apre ai clienti ${ilGiorno(dayLabel(launchDay))}.** Da oggi puoi attivare i mesi gratis: partono da quel giorno. Subito dopo compili i dati fiscali, che servono per comparire nelle ricerche.`);
     // Carta per i mesi gratis (docs/changelog/2026-10-30-iscrizione-carta-solida.md): va detto il rinnovo automatico.
     if (missing.includes("CARD"))
       lines.push("**Aggiungi la carta per attivare i mesi gratis**: oggi non paghi nulla. Alla fine dei mesi gratis parte Base a 19 € + IVA al mese, in automatico, e puoi annullare quando vuoi.");
@@ -2671,7 +2672,7 @@ const BUILDERS: Record<string, Builder> = {
     if (lines.length === 0) lines.push("Ti mancano ancora alcuni passi per comparire nelle ricerche e rispondere ai clienti.");
     return {
       kind: "account",
-      subject: launchDay && missing.includes("CARD") ? `Il sito apre il ${dayLabel(launchDay)}: attiva i mesi gratis` : missing.includes("CARD") ? "Attiva i tuoi mesi gratis" : "Completa il tuo profilo",
+      subject: launchDay && missing.includes("CARD") ? `Il sito apre ${ilGiorno(dayLabel(launchDay))}: attiva i mesi gratis` : missing.includes("CARD") ? "Attiva i tuoi mesi gratis" : "Completa il tuo profilo",
       greeting: ctx.name,
       title: missing.includes("CARD") ? "Manca solo la carta per i mesi gratis" : "Ti manca poco per iniziare",
       paragraphs: [...lines, "Trovi tutto in Oggi, con il prossimo passo da fare."],
@@ -3377,7 +3378,7 @@ const BUILDERS: Record<string, Builder> = {
         greeting: ctx.name,
         title: "Rinnovo ancora da pagare",
         paragraphs: [
-          `Non siamo ancora riusciti ad addebitare il rinnovo e il tuo profilo è in pausa. Se entro il ${formatDay(closesOn)} il pagamento non riesce, l'abbonamento si chiude e per tornare visibile dovrai sceglierne uno nuovo.`,
+          `Non siamo ancora riusciti ad addebitare il rinnovo e il tuo profilo è in pausa. Se entro ${ilGiorno(formatDay(closesOn))} il pagamento non riesce, l'abbonamento si chiude e per tornare visibile dovrai sceglierne uno nuovo.`,
           "Cambia la carta dalla pagina Abbonamento, con \"Cambia la carta\": il prossimo tentativo userà quella nuova.",
         ],
         cta: subscriptionPage(),
