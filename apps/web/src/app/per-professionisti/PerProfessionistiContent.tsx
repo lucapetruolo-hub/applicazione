@@ -355,7 +355,7 @@ function ProOnlinePayment() {
             Il cliente paga l&apos;acconto quando accetta. Tu lo ricevi a lavoro terminato.
           </Text>
           <Text color={brand.grafite70} fontSize="5" lineHeight="26px">
-            Se chiedi l&apos;acconto online, il lavoro è fissato solo dopo che il cliente ha pagato. I soldi non ti arrivano prima di cominciare: restano in attesa fino a lavoro terminato.
+            Se chiedi l&apos;acconto online, il lavoro è fissato solo dopo che il cliente ha pagato. I soldi non ti arrivano prima di cominciare e nemmeno appena finisci: li ricevi quando il cliente conferma che è terminato, o 7 giorni dopo che l&apos;hai segnato come terminato.
           </Text>
           {/* docs/changelog/2026-12-17-pagamento-protetto.md */}
           <OnlinePaymentProNote fontSize={16} />

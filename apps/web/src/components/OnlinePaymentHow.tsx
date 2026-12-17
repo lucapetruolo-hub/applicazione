@@ -11,7 +11,10 @@ import { Icon, Text, XStack, brand } from "@professionisti/ui";
  * dei modi (docs/changelog/2026-12-17-pagamento-protetto-limiti.md). Fino al
  * 17/12/2026 diceva "Pagamento protetto": Luca ha tolto il nome da tutto il
  * sito, restano due parole di solo fatto
- * (docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
+ * (docs/changelog/2026-12-17-percentuali-e-sette-giorni.md). Il simbolo è la
+ * "i" di informazioni: lo scudo faceva pensare a una protezione senza dirla
+ * (lettura a freddo e Luca, 17/12/2026,
+ * docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
  */
 export function OnlinePaymentHowLink({ className }: { className?: string }) {
   return (
@@ -24,7 +27,7 @@ export function OnlinePaymentHowLink({ className }: { className?: string }) {
       // Comincia con la scritta che si vede (axe label-content-name-mismatch).
       aria-label={`${ONLINE_PAYMENT_HOW_LABEL} il pagamento online, si apre in una nuova scheda`}
     >
-      <Icon name="shield-check" size={14} color={brand.verificato} strokeWidth={2.4} />
+      <Icon name="info" size={14} color={brand.verificato} strokeWidth={2.4} />
       <span>{ONLINE_PAYMENT_HOW_LABEL}</span>
     </a>
   );
@@ -39,7 +42,7 @@ export function OnlinePaymentProNote({ fontSize = 14 }: { fontSize?: number }) {
   return (
     <XStack gap={6} alignItems="flex-start" data-testid="pagamento-online-pro">
       <span style={{ display: "inline-flex", marginTop: 3, flexShrink: 0 }}>
-        <Icon name="shield-check" size={14} color={brand.verificato} strokeWidth={2.4} />
+        <Icon name="info" size={14} color={brand.verificato} strokeWidth={2.4} />
       </span>
       <Text fontSize={fontSize} color={brand.grafite70} flex={1} minWidth={0}>
         {ONLINE_PAYMENT_PRO_NOTE}

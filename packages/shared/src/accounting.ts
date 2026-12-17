@@ -160,6 +160,9 @@ export const HOME_RENOVATION_CATEGORIES: readonly ProfessionalCategorySlug[] = [
   "climatizzazione",
   "muratore",
   "falegname",
+  // Mestiere nuovo del 15/12/2026: la detrazione sugli infissi è tra le più chieste
+  // (docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
+  "infissi",
 ];
 
 export function categoryMayHaveTaxBonus(slug: string | null | undefined): boolean {

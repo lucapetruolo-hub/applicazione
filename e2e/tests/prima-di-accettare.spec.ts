@@ -40,7 +40,7 @@ test("le righe del riquadro si leggono per intero e la cifra resta dentro il riq
   // Chi fissa la cifra e quando parte l'addebito (docs/changelog/2026-12-17-scritte-pagamenti-chiare.md):
   // prima solo "In automatico, sulla stessa carta".
   // \s: tra la cifra e "€" c'è uno spazio non separabile.
-  const REST_HINT = /^Il prezzo finale lo scrive il professionista a lavoro finito\. Fino a 80,00\s€ \(il minimo del preventivo\) l'addebito parte subito sulla stessa carta; se è di più ti avvisiamo e hai 48 ore per dire se va bene, poi l'addebito parte\.$/;
+  const REST_HINT = /^Il prezzo finale lo scrive il professionista a lavoro finito\. Solo allora, se non supera 80,00\s€ \(il minimo del preventivo\), il resto si addebita sulla stessa carta\. Se lo supera ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e l'addebito parte, se non sei d'accordo segnali un problema e l'addebito non parte finché la segnalazione è aperta\.$/;
   await expect(amounts.getByText(REST_HINT)).toBeVisible();
 
   // Foto del riquadro per guardarlo a occhio (in locale: FOTO_PRIMA_DI_ACCETTARE=percorso.png).
@@ -57,8 +57,9 @@ test("le righe del riquadro si leggono per intero e la cifra resta dentro il riq
     // La colonna del testo è larga almeno 150 px: mai una lettera per riga.
     expect(rect.width, label).toBeGreaterThanOrEqual(150);
     // Niente parole spezzate a metà: l'etichetta sta in tre righe; la spiegazione, che ora è una frase
-    // intera a tutta larghezza, in cinque delle sue righe piccole.
-    expect(rect.height, label).toBeLessThanOrEqual(wanted === REST_HINT ? 5 * 20 : 3 * 24);
+    // intera a tutta larghezza, in otto delle sue righe piccole (dal 17/12/2026 dice anche cosa succede
+    // se non sei d'accordo, docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
+    expect(rect.height, label).toBeLessThanOrEqual(wanted === REST_HINT ? 8 * 20 : 3 * 24);
     expect(rect.x + rect.width, label).toBeLessThanOrEqual(box.x + box.width + 1);
   }
   const amountTexts = await amounts.locator("span, div").filter({ hasText: /^(da )?[\d.,–\s\u00A0]+€( a [\d.,\s\u00A0]+€)?$/ }).all();
