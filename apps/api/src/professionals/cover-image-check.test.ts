@@ -28,6 +28,12 @@ describe("controllo della copertina (docs/changelog/2026-11-13-copertina-profilo
     expect(coverRejectedMessage("non-controllata")).toMatch(/Riprova/);
   });
 
+  it("babysitter e dogsitter: niente \"attrezzi\", si dice cosa non deve vedersi", () => {
+    expect(coverRejectedMessage("non-adatta")).toMatch(/attrezzi/);
+    expect(coverRejectedMessage("non-adatta", true)).not.toMatch(/attrezzi/);
+    expect(coverRejectedMessage("non-adatta", true)).toMatch(/bambini/);
+  });
+
   it("Lavori fatti di Babysitter e Dogsitter: istruzioni loro, niente bambini", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "chiave");
     const service = new CoverImageCheckService();

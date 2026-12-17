@@ -275,6 +275,8 @@ notification("ACCOUNT_SUSPENDED", "Tutti", "Segnalazioni e moderazione", { note:
 notification("ACCOUNT_CLOSURE_SCHEDULED", "Tutti", "Segnalazioni e moderazione", { note: "Hai usato due account professionista con la stessa partita IVA.", ground: "termini-account", closureAt: "2026-12-08T10:00:00.000Z" });
 notification("ACCOUNT_CLOSED", "Tutti", "Segnalazioni e moderazione", { note: "Hai usato due account professionista con la stessa partita IVA.", ground: "termini-account" });
 notification("ACCOUNT_REACTIVATED", "Tutti", "Segnalazioni e moderazione", { note: "Sospensione annullata dopo verifica." });
+// Portfolio di Babysitter e Dogsitter (docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md).
+notification("PORTFOLIO_PHOTOS_REMOVED", "Professionista", "Segnalazioni e moderazione", { count: 2 });
 notification("TERMS_CHANGED", "Tutti", "Account e sicurezza", { version: "2026-10-30" });
 add("admin-nuova-segnalazione", "Segnalazioni e moderazione", "Admin", adminNewReportEmail({ what: "Recensione", reason: "Contiene insulti" }));
 

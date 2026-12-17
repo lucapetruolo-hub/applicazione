@@ -358,6 +358,9 @@ model ProfessionalProfile {
   // lavori svolti". Stesso pattern/limite di GuidedRequest.photoUrls,
   // stesso upload Cloudinary già in uso per l'immagine profilo.
   portfolioUrls                String[]  @default([])
+  // Babysitter e Dogsitter: foto dei Lavori fatti già guardate dall'IA (niente bambini).
+  // Sul profilo pubblico di cura si vedono solo queste (docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md).
+  portfolioCheckedUrls         String[]  @default([])
   verified                     Boolean   @default(false)
   // Verifica manuale fatta da un admin in /admin/verifiche (docs/CHANGELOG.md
   // §200): documento d'identità e partita IVA (o codice fiscale) controllati.

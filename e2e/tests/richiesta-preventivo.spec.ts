@@ -200,6 +200,9 @@ test("Cerca il tuo lavoro sopra le pillole: trova dentro i mestieri, dice perchÃ
   await page.keyboard.press("Escape");
   await expect(search).toHaveValue("");
   await expect(pills.getByRole("button", { name: "Babysitter" })).toBeVisible();
+  // Le pillole tornano con una dissolvenza di 0,18 s (.cat-tiles-ready): il contrasto si misura
+  // a dissolvenza finita, altrimenti axe legge i colori a metÃ  e la prova fallisce a caso.
+  await page.locator(".cat-search-wrap").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished)));
   const results = await new AxeBuilder({ page }).include(".cat-search-wrap").analyze();
   expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 });

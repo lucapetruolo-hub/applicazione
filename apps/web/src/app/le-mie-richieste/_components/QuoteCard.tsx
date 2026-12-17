@@ -35,6 +35,7 @@ import {
   type SameTimeBookingCandidate,
   recurringSummary,
   appointmentStillAhead,
+  careTimeLabel,
 } from "@professionisti/shared";
 import { PaymentChoice, PaymentOffer, paymentSplit, selectablePaymentChoices } from "@/components/PaymentChoice";
 import { useOnlinePayments } from "@/lib/onlinePayments";
@@ -70,7 +71,7 @@ export function formatQuoteDateRange(startIso: string, endIso: string | null, sk
   // Lavoro su più giorni (docs/CHANGELOG.md §310): "dal 4 al 6 novembre · ogni giorno 08:00–17:00".
   const days = formatJobDays(startIso, endIso, skipped);
   if (days) return `${days} · ogni giorno ${formatAppointmentTimeRange(startIso, endIso)}`;
-  const endLabel = new Date(endIso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  const endLabel = careTimeLabel(new Date(endIso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }));
   return `${formatQuoteDate(startIso)}–${endLabel}`;
 }
 

@@ -50,11 +50,13 @@ export function carePortfolioRejectedMessage(verdict: Exclude<CoverCheckVerdict,
 }
 
 /** Messaggio per il professionista: dice cosa togliere, mai un generico "errore". */
-export function coverRejectedMessage(verdict: Exclude<CoverCheckVerdict, "ok">): string {
+export function coverRejectedMessage(verdict: Exclude<CoverCheckVerdict, "ok">, care = false): string {
   if (verdict === "contatti") {
     return "Nella copertina si vede un contatto (telefono, email, sito, social o QR code). I contatti si scambiano solo dopo che il cliente accetta il preventivo: scegli un'altra immagine o ritagliala senza.";
   }
   if (verdict === "non-adatta") {
+    // Babysitter e Dogsitter non hanno "attrezzi" (docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md).
+    if (care) return "Questa immagine non si può usare come copertina: non devono vedersi bambini, documenti o targhe. Scegli una foto di giochi, di un parco, di un animale o una delle copertine pronte.";
     return "Questa immagine non si può usare come copertina. Scegli una foto dei tuoi lavori, dei tuoi attrezzi o una delle copertine pronte.";
   }
   return "Non siamo riusciti a controllare l'immagine. Riprova tra qualche minuto o scegli una delle copertine pronte.";
