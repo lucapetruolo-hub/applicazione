@@ -40,7 +40,7 @@ import {
   DOG_PHOTO_CATEGORY_SLUG,
   NO_REQUEST_PHOTOS_NOTE,
 } from "@professionisti/shared";
-import { Autocomplete, Button, ButtonArrow, Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
+import { Autocomplete, Button, ButtonArrow, Icon, InfoTip, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { MagneticButton } from "./MagneticButton";
 import { ApiError, isNetworkError, type LastRequestAddress } from "@professionisti/api-client";
 import { CATEGORY_WHO, joinWithOr, toTrade } from "@/lib/problemChoices";
@@ -1493,10 +1493,13 @@ export function GuidedRequestForm({
         // successivo puoi iniziare la ricerca nella zona
         // dell'intervento" — spiega sia perché il campo è facoltativo
         // sia perché può comunque avere senso compilarlo.
-        <Text fontSize={13} color={brand.grafite70}>
-          Per una consulenza online non è obbligatorio indicare la città. Se pensi che in un secondo momento possa
-          servire anche un lavoro sul posto, indicala comunque: potrai usarla per iniziare la ricerca nella
-          zona del lavoro.
+        // Riga breve e il perché nella "i" (docs/changelog/2026-12-17-spiegazioni-dietro-la-i.md).
+        <Text fontSize={13} color={brand.grafite70} data-riga-breve="">
+          Per una consulenza online la città non è obbligatoria.{" "}
+          <InfoTip label="perché indicare la città" title="Città per l'online" testId="info-citta-online">
+            Se in un secondo momento può servire anche un lavoro sul posto, indicala comunque: potrai usarla per iniziare la ricerca
+            nella zona del lavoro.
+          </InfoTip>
         </Text>
       ) : null}
     </YStack>
@@ -1819,12 +1822,21 @@ export function GuidedRequestForm({
         ) : (
         <YStack gap="2">
           <FieldLabel>{dogPhotos ? "Foto del cane (facoltative)" : "Foto per il professionista"}</FieldLabel>
-          <Text fontSize={13} color={brand.grafite70}>
+          {/* Sempre scritto chi vede le foto e cosa non metterci (dati delle persone); come caricarle
+              sta nella "i" (docs/changelog/2026-12-17-spiegazioni-dietro-la-i.md). */}
+          <Text fontSize={13} color={brand.grafite70} data-riga-breve="">
+            {/* "Le vede il professionista: niente numeri…" si leggeva anche "il professionista non vedrà i miei
+                numeri", e al singolare sembrava uno solo (prova alla cieca del 17/12/2026). */}
             {dogPhotos
-              ? `Se vuoi, fino a ${MAX_PHOTOS} foto o video del cane, così il dogsitter capisce taglia e carattere. Le vedono i dogsitter: niente persone, documenti o numeri di telefono.`
-              : `${firstMustBePhoto
-                  ? "Prima una foto del problema da vicino, poi altre foto o video (massimo 1 minuto). "
-                  : `Fino a ${MAX_PHOTOS} foto o video del problema, anche più insieme; i video al massimo 1 minuto. `}Le vede il professionista: niente numeri di telefono, documenti o persone.`}
+              ? "Non fotografare persone, documenti o numeri di telefono: le foto le vedono i dogsitter che ricevono la richiesta."
+              : "Non fotografare numeri di telefono, documenti o persone: le foto le vedono i professionisti che ricevono la richiesta."}{" "}
+            <InfoTip label={dogPhotos ? "come fare le foto del cane" : "come fare foto e video"} title={dogPhotos ? "Foto del cane" : "Foto e video"} testId="info-foto">
+              {dogPhotos
+                ? `Se vuoi, fino a ${MAX_PHOTOS} foto o video del cane, così il dogsitter capisce taglia e carattere.`
+                : firstMustBePhoto
+                  ? "Prima una foto del problema da vicino, poi altre foto o video. I video al massimo 1 minuto."
+                  : `Fino a ${MAX_PHOTOS} foto o video del problema, anche più insieme. I video al massimo 1 minuto.`}
+            </InfoTip>
           </Text>
           <div
             ref={photoReorderRef}

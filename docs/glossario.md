@@ -74,3 +74,18 @@ uno stato, mai un'azione, e chi legge deve capire a chi tocca.
 | Lavori terminati nel mese | contati dal giorno di "Lavoro terminato" | dall'ultima modifica del lavoro |
 | Profilo iscritto da meno di 30 giorni (home e profilo) | bollino **Iscritto da poco** (`BADGE_INFO.newProfile.title`) | Nuovo |
 | Segno sul profilo (Verificato, Pagamenti online, RC dichiarata…) | **bollino** ("il bollino Verificato") | badge (lo blocca `controlla-glossario.mjs`) |
+
+## Righe sempre visibili e "i"
+
+Scelta di Luca del 17/12/2026 (docs/changelog/2026-12-17-spiegazioni-dietro-la-i.md):
+le spiegazioni sotto voci, pulsanti, bollini e campi stanno su tre livelli.
+
+| Livello | Cosa ci va | Come |
+|---|---|---|
+| **A, sempre visibile** | soldi, tempi, obblighi, chi vede i dati, e quello che la legge vuole prima di pagare o impegnarsi | una riga, **al massimo 20 parole**, con `data-riga-breve` sull'elemento: la prova `e2e/tests/spiegazioni-dietro-la-i.spec.ts` la conta |
+| **B, nella "i"** | il "come funziona", i consigli, i perché | `InfoTip` di `@professionisti/ui`, un componente solo in tutto il sito: si apre col tocco o con Invio, mai passando col mouse |
+| **C, pagina completa** | regole intere, casi particolari | link "Scopri di più" dentro la "i" (`moreHref`) o pagina di aiuto |
+
+Mai nella "i" una cifra, una scadenza o un obbligo che serve prima di pagare:
+quella riga resta scritta. La "i" non si mette dentro un pulsante o un
+interruttore (un pulsante dentro un pulsante non si usa con la tastiera).
