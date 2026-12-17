@@ -1,4 +1,4 @@
-import { arrivalTimeProblem } from "./arrival-time";
+import { arrivalTimeProblem, careQuoteTimesProblem } from "./arrival-time";
 import { SubscriptionsService } from "../subscriptions/subscriptions.service";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma, type PrismaClient } from "@professionisti/database";
@@ -292,12 +292,16 @@ export class QuotesService {
     const arrivalTime = input.arrivalTime ?? null;
     const arrivalProblem = arrivalTimeProblem(input.estimatedStartDate, input.estimatedEndDate, arrivalTime);
     if (arrivalProblem) throw new BadRequestException(arrivalProblem);
+    // Babysitter e Dogsitter: inizio e fine esatti, niente ora di arrivo
+    // (proposta 8, docs/changelog/2026-12-17-babysitter-orari-esatti.md).
+    const careProblem = careQuoteTimesProblem(lead.guidedRequest.category.slug, input.estimatedEndDate, arrivalTime);
+    if (careProblem) throw new BadRequestException(careProblem);
 
     // Lavoro ricorrente solo per i mestieri a visite ripetute
     // (docs/changelog/2026-11-09-lavori-ricorrenti.md); assente = come prima.
     const repeatEvery = input.repeatEvery === undefined ? (existingQuote?.repeatEvery ?? null) : input.repeatEvery;
     if (repeatEvery && !recurringAllowedForCategory(lead.guidedRequest.category.slug)) {
-      throw new BadRequestException("Il lavoro ricorrente si può proporre solo per pulizie, giardiniere, babysitter e dogsitter.");
+      throw new BadRequestException("Il lavoro ricorrente si può proporre solo per pulizie, giardiniere e dogsitter.");
     }
     // Ogni visita si paga come la prima (decisione di Luca del 09/11): online
     // con la carta salvata o diretto. Acconto online con saldo diretto no:

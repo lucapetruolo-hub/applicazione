@@ -54,3 +54,15 @@ export function scheduleChangeOf(change: ScheduleChange): string {
   if (change === "time") return "dell'orario";
   return "di data e orario";
 }
+
+/**
+ * Orario esatto dentro la fascia chiesta, lo stesso giorno (Babysitter e
+ * Dogsitter, docs/changelog/2026-12-17-babysitter-orari-esatti.md): "dalle
+ * 20:00 alle 23:00" dentro "19:00–23:59" non è una data nuova, è l'orario
+ * preciso della fascia scelta dal cliente.
+ */
+export function scheduleWithin(inner: { start: DateLike; end?: DateLike | null }, outer: { start: DateLike; end?: DateLike | null }): boolean {
+  if (!inner.end || !outer.end) return false;
+  const [is, ie, os, oe] = [iso(inner.start), iso(inner.end), iso(outer.start), iso(outer.end)];
+  return is.slice(0, 10) === os.slice(0, 10) && ie.slice(0, 10) === oe.slice(0, 10) && is >= os && ie <= oe;
+}

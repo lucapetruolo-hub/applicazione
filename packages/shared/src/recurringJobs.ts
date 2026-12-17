@@ -19,8 +19,13 @@ export const RECURRING_FREQUENCY_LABELS: Record<RecurringFrequency, string> = {
   MONTHLY: "Ogni mese",
 };
 
-/** Mestieri che lavorano a visite ripetute: solo per questi il preventivo offre la scelta. */
-export const RECURRING_CATEGORY_SLUGS = ["pulizie", "giardiniere", "babysitter", "dogsitter"] as const;
+/**
+ * Mestieri che lavorano a visite ripetute: solo per questi il preventivo offre la scelta.
+ * La Babysitter no (Luca 17/12/2026, docs/changelog/2026-12-17-babysitter-orari-esatti.md):
+ * ogni volta una richiesta nuova, con la trattenuta normale, per restare una bacheca
+ * e non l'intermediario di un lavoro domestico continuativo.
+ */
+export const RECURRING_CATEGORY_SLUGS = ["pulizie", "giardiniere", "dogsitter"] as const;
 
 export function recurringAllowedForCategory(slug: string | null | undefined): boolean {
   return !!slug && (RECURRING_CATEGORY_SLUGS as readonly string[]).includes(slug);

@@ -29,12 +29,16 @@ type Draft = { workDays: number[]; base: Range[]; special: Record<number, Range[
 const rangesKey = (ranges: Range[]) => ranges.map((r) => `${r.start}-${r.end}`).join(",");
 
 function shortTime(time: string): string {
+  // 23:59 è "mezzanotte" negli orari di partenza della sera (docs/changelog/2026-12-17-babysitter-orari-esatti.md).
+  if (time === "23:59") return "24";
   const [h, m] = time.split(":");
   return m === "00" ? String(Number(h)) : `${Number(h)}.${m}`;
 }
 
+/** "8–13 e 14–20", "8–13, 14–19 e 19–24". */
 export function rangesLabel(ranges: Range[]): string {
-  return ranges.map((r) => `${shortTime(r.start)}–${shortTime(r.end)}`).join(" e ");
+  const labels = ranges.map((r) => `${shortTime(r.start)}–${shortTime(r.end)}`);
+  return labels.length <= 2 ? labels.join(" e ") : `${labels.slice(0, -1).join(", ")} e ${labels[labels.length - 1]}`;
 }
 
 function minutes(time: string): number {
@@ -93,10 +97,12 @@ export function starterDaysLabel(template: AgendaWeekTemplate): string {
   const positions = workDays.map((day) => WEEK_ORDER.indexOf(day));
   const consecutive = positions.every((pos, i) => i === 0 || pos === positions[i - 1]! + 1);
   const days =
-    workDays.length === 1
+    workDays.length === 7
+      ? "tutti i giorni"
+      : workDays.length === 1
       ? names[0]!
       : consecutive && workDays.length > 2
-        ? `dal ${names[0]} al ${names[names.length - 1]}`
+        ? `dal ${names[0]} ${names[names.length - 1] === "domenica" ? "alla" : "al"} ${names[names.length - 1]}`
         : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
   // "14–20" non si spezza a capo sul telefono.
   return `${days}, ${rangesLabel(base).replaceAll("–", "\u2060–\u2060")}`;

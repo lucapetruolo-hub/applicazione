@@ -6,8 +6,7 @@ import {
   findComuneByName,
   italianComuni,
   jobOccurrenceOn,
-  starterWeekTemplate,
-  starterHomeCapacity,
+  starterWeekTemplateFor,
   PUBLIC_AGENDA_DAYS,
   wallClockToday,
   weekTemplateSync,
@@ -85,12 +84,12 @@ export class AgendaService {
   async weekTemplate(userId: string): Promise<AgendaWeekTemplateState> {
     const profile = await this.prisma.professionalProfile.findUnique({
       where: { userId },
-      select: { agendaWeekTemplate: true, agendaTemplateFilledUntil: true, agendaStarterHoursAt: true, remoteAvailable: true, multiDayJobsBlockAgenda: true },
+      select: { agendaWeekTemplate: true, agendaTemplateFilledUntil: true, agendaStarterHoursAt: true, remoteAvailable: true, multiDayJobsBlockAgenda: true, category: { select: { slug: true } }, extraCategories: { select: { slug: true } } },
     });
     if (!profile) throw new NotFoundException("Profilo professionista non trovato.");
     const parsed = agendaWeekTemplateSchema.safeParse(profile.agendaWeekTemplate);
     return {
-      template: parsed.success ? parsed.data : starterWeekTemplate(profile.remoteAvailable),
+      template: parsed.success ? parsed.data : starterWeekTemplateFor(profile.remoteAvailable, [profile.category?.slug ?? "", ...(profile.extraCategories ?? []).map((c) => c.slug)]),
       active: profile.agendaTemplateFilledUntil !== null,
       changedDays: 0,
       starter: profile.agendaStarterHoursAt !== null,
@@ -119,7 +118,8 @@ export class AgendaService {
     ]);
     if (!profile || profile.agendaTemplateFilledUntil || slotCount > 0) return;
     // Babysitter: 1 cliente per fascia, non 5 (collaudo C-15).
-    await this.syncWeekTemplate(professionalProfileId, starterWeekTemplate(remoteAvailable, starterHomeCapacity(categorySlugs)), null, null);
+    // Babysitter e Dogsitter: anche sera e domenica (docs/changelog/2026-12-17-babysitter-orari-esatti.md).
+    await this.syncWeekTemplate(professionalProfileId, starterWeekTemplateFor(remoteAvailable, categorySlugs), null, null);
     await this.prisma.professionalProfile.update({ where: { id: professionalProfileId }, data: { agendaStarterHoursAt: new Date() } });
   }
 

@@ -73,6 +73,10 @@ import {
   type QuickQuoteService,
   type SimilarQuote,
   seriousIncidentReportable,
+  isCareCategory,
+  careStartChoices,
+  careEndChoices,
+  CARE_EXACT_TIMES_ERROR,
 } from "@professionisti/shared";
 import { Avatar, Badge, Chip, Icon, Surface, Text, XStack, YStack, brand, radiusDoc, type IconName } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -377,6 +381,21 @@ export function RequestCard({
     setSeenArrivalRangeKey(arrivalRangeKey);
     if (arrivalTime && !arrivalChoices.includes(arrivalTime)) setArrivalTime("");
   }
+  // Babysitter e Dogsitter: ora esatta di inizio e di fine dentro la fascia, al posto
+  // di "Verso che ora passi?" (proposta 8, docs/changelog/2026-12-17-babysitter-orari-esatti.md).
+  const careTimes = isCareCategory(gr.categorySlug);
+  const careSlot = careTimes && modeAvailableSlots.length > 0 && !useManualDateTime ? (modeAvailableSlots.find((sl) => slotKey(sl) === selectedSlotKey) ?? null) : null;
+  const [careStart, setCareStart] = useState("");
+  const [careEnd, setCareEnd] = useState("");
+  const careSlotKey = careSlot ? slotKey(careSlot) : "";
+  const [seenCareSlotKey, setSeenCareSlotKey] = useState(careSlotKey);
+  if (seenCareSlotKey !== careSlotKey) {
+    setSeenCareSlotKey(careSlotKey);
+    setCareStart("");
+    setCareEnd("");
+  }
+  const careStarts = careSlot ? careStartChoices(careSlot.startTime, careSlot.endTime) : [];
+  const careEnds = careSlot && careStart ? careEndChoices(careStart, careSlot.endTime) : [];
 
   const [showCounterForm, setShowCounterForm] = useState(false);
   // "Sposta" su una sola visita di un lavoro ricorrente (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
@@ -633,10 +652,12 @@ export function RequestCard({
     if (modeAvailableSlots.length > 0 && !useManualDateTime) {
       const slot = modeAvailableSlots.find((sl) => slotKey(sl) === selectedSlotKey);
       if (!slot) return setQuoteError("Scegli un orario dalla tua agenda.");
-      estimatedStartDate = new Date(`${slot.date}T${slot.startTime}:00.000Z`).toISOString();
-      estimatedEndDate = new Date(`${slot.date}T${slot.endTime}:00.000Z`).toISOString();
+      if (careTimes && (!careStart || !careEnd)) return setQuoteError(CARE_EXACT_TIMES_ERROR);
+      estimatedStartDate = new Date(`${slot.date}T${careTimes ? careStart : slot.startTime}:00.000Z`).toISOString();
+      estimatedEndDate = new Date(`${slot.date}T${careTimes ? careEnd : slot.endTime}:00.000Z`).toISOString();
     } else {
       if (!manualDate) return setQuoteError("Indica una data di inizio stimata.");
+      if (careTimes && (!manualStartTime || !manualEndTime)) return setQuoteError(CARE_EXACT_TIMES_ERROR);
       if (manualEndTime && !manualStartTime) return setQuoteError("Indica anche l'ora di inizio.");
       if (manualStartTime && manualEndTime && manualEndTime <= manualStartTime) return setQuoteError("L'ora di fine deve essere dopo l'ora di inizio.");
       if (manualStartTime) {
@@ -647,7 +668,7 @@ export function RequestCard({
       }
     }
 
-    const arrival = arrivalRange && arrivalTime ? arrivalTime : null;
+    const arrival = !careTimes && arrivalRange && arrivalTime ? arrivalTime : null;
     if (arrival && arrivalRange && (arrival < arrivalRange.start || arrival >= arrivalRange.end)) {
       return setQuoteError(`L'ora di arrivo deve essere tra le ${arrivalRange.start} e le ${arrivalRange.end}.`);
     }
@@ -2185,7 +2206,7 @@ export function RequestCard({
                   <XStack gap="2" flexWrap="wrap">
                     <ItalianDateInput ariaLabel="Data" value={manualDate} onChange={setManualDate} style={{ ...smallInputStyle, flex: 1, minWidth: 130 }} />
                     <ItalianTimeInput ariaLabel="Ora di inizio" value={manualStartTime} onChange={setManualStartTime} style={{ ...smallInputStyle, flex: 1, minWidth: 100 }} />
-                    <ItalianTimeInput ariaLabel="Ora di fine (facoltativa)" value={manualEndTime} onChange={setManualEndTime} style={{ ...smallInputStyle, flex: 1, minWidth: 100 }} />
+                    <ItalianTimeInput ariaLabel={careTimes ? "Ora di fine" : "Ora di fine (facoltativa)"} value={manualEndTime} onChange={setManualEndTime} style={{ ...smallInputStyle, flex: 1, minWidth: 100 }} />
                   </XStack>
                   {/* Richiesta esplicita dell'utente: una data/orario inserita
                       a mano non fa parte delle fasce configurate in agenda —
@@ -2212,7 +2233,57 @@ export function RequestCard({
                 </YStack>
               )}
               <BusyTimeNotice bookings={quoteBusy.bookings} roomLeft={quoteBusy.roomLeft} />
-              {arrivalRange ? (
+              {careSlot ? (
+                // Babysitter e Dogsitter: orario esatto, obbligatorio (docs/changelog/2026-12-17-babysitter-orari-esatti.md).
+                <YStack gap="1" data-testid="orario-esatto">
+                  <Text fontSize={13} fontWeight="700" color={brand.grafite} id={`care-start-${gr.id}`}>
+                    Dalle
+                  </Text>
+                  <div className="slot-pills" role="radiogroup" aria-labelledby={`care-start-${gr.id}`}>
+                    {careStarts.map((time) => (
+                      <button
+                        key={time}
+                        type="button"
+                        role="radio"
+                        aria-checked={careStart === time}
+                        className={`slot-pill${careStart === time ? " is-on" : ""}`}
+                        onClick={() => {
+                          setCareStart(time);
+                          if (careEnd && careEnd <= time) setCareEnd("");
+                        }}
+                      >
+                        {time}
+                      </button>
+                    ))}
+                  </div>
+                  {careStart ? (
+                    <>
+                      <Text fontSize={13} fontWeight="700" color={brand.grafite} id={`care-end-${gr.id}`}>
+                        Alle
+                      </Text>
+                      <div className="slot-pills" role="radiogroup" aria-labelledby={`care-end-${gr.id}`}>
+                        {careEnds.map((time) => (
+                          <button
+                            key={time}
+                            type="button"
+                            role="radio"
+                            aria-checked={careEnd === time}
+                            className={`slot-pill${careEnd === time ? " is-on" : ""}`}
+                            onClick={() => setCareEnd(time)}
+                          >
+                            {time}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : null}
+                  <Text fontSize={13} color={brand.grafite70}>
+                    {careStart && careEnd
+                      ? `Il cliente vede "dalle ${careStart} alle ${careEnd}": è l'orario esatto del lavoro.`
+                      : "Scegli l'ora esatta di inizio e di fine: il cliente deve sapere quando arrivi e quando vai via."}
+                  </Text>
+                </YStack>
+              ) : arrivalRange && !careTimes ? (
                 // Fascia lunga: ora indicativa di arrivo, facoltativa (scelta di Luca, docs/changelog/2026-11-11-fasce-ampie.md).
                 <YStack gap="1">
                   <Text fontSize={13} fontWeight="700" color={brand.grafite} id={`arrival-${gr.id}`}>

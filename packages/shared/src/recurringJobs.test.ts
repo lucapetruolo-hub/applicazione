@@ -35,6 +35,8 @@ test("le date passate non si creano: si riparte dalla prossima", () => {
 test("solo i mestieri a visite ripetute", () => {
   assert.equal(recurringAllowedForCategory("pulizie"), true);
   assert.equal(recurringAllowedForCategory("dogsitter"), true);
+  // Babysitter: niente serie, ogni volta una richiesta nuova (Luca 17/12/2026).
+  assert.equal(recurringAllowedForCategory("babysitter"), false);
   assert.equal(recurringAllowedForCategory("idraulico"), false);
   assert.equal(recurringAllowedForCategory(null), false);
 });

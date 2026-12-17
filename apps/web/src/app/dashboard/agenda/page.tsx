@@ -1856,7 +1856,8 @@ function DashboardAgendaContent() {
     if (closedSet.has(dateStr) || dateStr < todayStr) return [];
     return slots
       .filter((slot) => slotAppliesOnDateStr(slot, dateStr))
-      .map((slot) => ({ date: dateStr, start: timeMinutes(slot.start), end: timeMinutes(slot.end) }));
+      // Fascia "fino a mezzanotte" (23:59): conta come 24:00, sennò "4 h 59 libere" (docs/changelog/2026-12-17-babysitter-orari-esatti.md).
+      .map((slot) => ({ date: dateStr, start: timeMinutes(slot.start), end: slot.end === "23:59" ? 24 * 60 : timeMinutes(slot.end) }));
   }
 
   /** Minuti liberi di un giorno: fasce meno gli appuntamenti che ci cadono dentro (`null` senza fasce). */

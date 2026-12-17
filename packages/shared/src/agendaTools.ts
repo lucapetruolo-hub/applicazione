@@ -5,6 +5,7 @@
  */
 
 import type { AgendaWeekTemplate, WeekTemplateSlot } from "./agendaToolsSchemas";
+import { isCareCategory } from "./careJobs";
 /**
  * Settimana tipo con il suo stato (docs/CHANGELOG.md §323): `active` dopo il
  * primo "Salva la settimana", da lì vale per tutte le settimane;
@@ -44,6 +45,30 @@ export function starterWeekTemplate(online: boolean, homeMax: number = STARTER_S
     onlineMax: online ? STARTER_SLOT_CAPACITY : null,
   });
   return { days: [0, 1, 2, 3, 4, 5, 6].map((day) => (day === 0 ? [] : [slot("08:00", "13:00"), slot("14:00", "20:00")])) };
+}
+
+/**
+ * Orari di partenza di Babysitter e Dogsitter (proposta 9, Luca 17/12/2026,
+ * docs/changelog/2026-12-17-babysitter-orari-esatti.md): tutti i giorni,
+ * domenica compresa, con la sera fino a mezzanotte (19–23:59), perché le
+ * famiglie li cercano soprattutto la sera e nel fine settimana.
+ */
+export function careStarterWeekTemplate(online: boolean, homeMax: number = STARTER_SLOT_CAPACITY): AgendaWeekTemplate {
+  const slot = (start: string, end: string) => ({
+    start,
+    end,
+    allowsHome: true,
+    allowsOnline: online,
+    homeMax,
+    onlineMax: online ? STARTER_SLOT_CAPACITY : null,
+  });
+  return { days: [0, 1, 2, 3, 4, 5, 6].map(() => [slot("08:00", "13:00"), slot("14:00", "19:00"), slot("19:00", "23:59")]) };
+}
+
+/** Orari di partenza secondo i mestieri: con un mestiere di cura (Babysitter, Dogsitter) anche sera e domenica. */
+export function starterWeekTemplateFor(online: boolean, categorySlugs: readonly string[]): AgendaWeekTemplate {
+  const homeMax = starterHomeCapacity(categorySlugs);
+  return categorySlugs.some((slug) => isCareCategory(slug)) ? careStarterWeekTemplate(online, homeMax) : starterWeekTemplate(online, homeMax);
 }
 
 /**
