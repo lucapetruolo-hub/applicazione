@@ -295,6 +295,9 @@ export const NOTIFICATION_TOPIC_INFO: Record<NotificationTopic, NotificationTopi
       // Badge "Verificato" assegnato o tolto da un admin (docs/CHANGELOG.md §200).
       "PROFILE_VERIFIED",
       "PROFILE_VERIFICATION_REMOVED",
+      // Foto del Portfolio tolte dal controllo automatico a chi fa Babysitter o Dogsitter: decisione
+      // automatica con il motivo (DSA art. 17, docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md).
+      "PORTFOLIO_PHOTOS_REMOVED",
       // Verifica fiscale e d'identità (docs/CHANGELOG.md §253): documento e
       // selfie da rifare, codice fiscale o P.IVA risultati inesistenti.
       "IDENTITY_VERIFICATION_DECLINED",

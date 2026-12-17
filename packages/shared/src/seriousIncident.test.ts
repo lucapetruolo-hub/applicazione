@@ -41,3 +41,11 @@ describe("Segnala un fatto grave", () => {
     assert.equal(isSeriousIncidentReason(null), false);
   });
 });
+
+it("fatto grave in Da fare: scadenza a 24 ore, poi in ritardo", async () => {
+  const { seriousIncidentDue } = await import("./seriousIncident");
+  const created = new Date("2026-12-17T10:00:00Z");
+  assert.equal(seriousIncidentDue(created, new Date("2026-12-18T09:59:00Z")).overdue, false);
+  assert.equal(seriousIncidentDue(created, new Date("2026-12-18T10:01:00Z")).overdue, true);
+  assert.equal(seriousIncidentDue(created).dueAt.toISOString(), "2026-12-18T10:00:00.000Z");
+});

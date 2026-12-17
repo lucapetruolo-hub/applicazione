@@ -89,6 +89,21 @@ test("professionista: fatto grave dal menu del lavoro, nessuna fermata per nessu
   await page.context().close();
 });
 
+for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
+  test(`babysitter: anche lei ha il fatto grave in vista nel lavoro (${device})`, async ({ browser }, testInfo) => {
+    const { pro, request } = await careJob("babysitter", `Giulia Pulsante ${device}`);
+    const page = await pageAsClient(browser, pro.userId, size);
+    await page.goto(`/dashboard/richieste?open=${request.id}`);
+    const button = page.getByRole("button", { name: "Segnala un fatto grave" }).first();
+    await button.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath(`fatto-grave-babysitter-pulsante-${device}.png`) });
+    await button.click();
+    const dialog = page.getByRole("dialog", { name: "Segnala un fatto grave" });
+    await expect(dialog).toContainText("non riceve nessun avviso");
+    await page.context().close();
+  });
+}
+
 test("lavoro dell'idraulico: il fatto grave sta nel menu, non in vista", async ({ browser }) => {
   const { client, request } = await careJob("idraulico", "Idraulica Menu");
   const page = await pageAsClient(browser, client.id, PHONE);
@@ -127,5 +142,32 @@ test("admin da telefono: il fatto grave è in cima, con le etichette dentro lo s
   // Con più etichette la riga usciva dallo schermo e copriva "Risolvi" (pagina larga 870 px su 412).
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.viewport.width);
   await page.screenshot({ path: testInfo.outputPath("fatto-grave-admin-telefono.png") });
+  await context.close();
+});
+
+test("admin: un fatto grave fermo da più di 24 ore è in rosso in Da fare", async ({ browser }, testInfo) => {
+  const { client, pro } = await careJob("babysitter", "Giulia Ritardo");
+  await prisma.contentReport.create({
+    data: {
+      reporterId: client.id, targetType: "PROFESSIONAL_PROFILE", targetId: pro.id, reason: "Fatto grave: Una persona si è fatta male",
+      details: "Il bambino è caduto e nessuno mi ha avvisato.", claimsIllegal: true, goodFaithAt: new Date(), createdAt: new Date(Date.now() - 25 * 3_600_000),
+    },
+  });
+  const admin = await prisma.user.create({
+    data: { role: "ADMIN", email: `admin-ritardo-${Date.now()}@test.it`, name: "Admin", emailVerifiedAt: new Date(), legalConsentAt: new Date(), adminRoles: ["SUPER"], adminTotpEnabledAt: new Date() },
+  });
+  const context = await browser.newContext({
+    baseURL: WEB_URL, locale: "it-IT", viewport: COMPUTER.viewport,
+    storageState: { cookies: [], origins: [{ origin: WEB_URL, localStorage: [{ name: "cookie-consent-v1", value: "denied" }, { name: "professionisti_token", value: testToken(admin.id, { amfa: Math.floor(Date.now() / 1000) }) }] }] },
+  });
+  const page = await context.newPage();
+  await page.goto("/admin");
+  await expect(page.getByText("Fatto grave: oltre 24 ore").first()).toBeVisible();
+  await expect(page.getByText("fatto grave: da decidere entro 24 ore").first()).toBeVisible();
+  // Titolo senza "Segnalazione:" davanti (prima: "Segnalazione: Fatto grave: …").
+  await expect(page.getByText("Fatto grave: Una persona si è fatta male", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/^Segnalazione: Fatto grave/)).toHaveCount(0);
+  await page.getByText("Fatto grave: oltre 24 ore").first().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("fatto-grave-admin-oltre-24-ore.png") });
   await context.close();
 });

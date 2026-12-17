@@ -60,3 +60,13 @@ export function seriousIncidentReportable(booking: { status: string; scheduledAt
   const start = new Date(booking.scheduledAt).getTime();
   return start - now.getTime() <= 60 * 60_000 && now.getTime() - start <= SERIOUS_INCIDENT_REPORT_DAYS * 24 * 60 * 60_000;
 }
+
+/**
+ * Admin "Da fare" (Luca 17/12/2026, docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md):
+ * un fatto grave ha la scadenza di 24 ore dalla segnalazione; passata, va in
+ * cima in rosso finché qualcuno non decide.
+ */
+export function seriousIncidentDue(createdAt: Date, now: Date = new Date()): { dueAt: Date; overdue: boolean } {
+  const dueAt = new Date(createdAt.getTime() + SERIOUS_INCIDENT_REVIEW_HOURS * 3_600_000);
+  return { dueAt, overdue: now.getTime() > dueAt.getTime() };
+}

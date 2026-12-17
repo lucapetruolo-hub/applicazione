@@ -27,6 +27,8 @@ import {
   type SiteCheckKey,
   REVIEW_HOLD_REASON_LABEL,
   type ReviewHoldReason,
+  isSeriousIncidentReason,
+  seriousIncidentDue,
 } from "@professionisti/shared";
 import { personLabel } from "./user-signals";
 import { sdiProviderFromEnv } from "../accounting/sdi-provider";
@@ -311,19 +313,23 @@ export class AdminQueueService {
       });
     }
     for (const r of reports) {
+      // Fatto grave: da decidere entro 24 ore, poi in rosso in cima
+      // (docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md).
+      const serious = isSeriousIncidentReason(r.reason) ? seriousIncidentDue(r.createdAt, now) : null;
       items.push({
         key: `CONTENT_REPORT:${r.id}`,
         kind: "CONTENT_REPORT",
         href: "/admin/segnalazioni",
-        title: `Segnalazione: ${r.reason}`,
+        // "Fatto grave: …" è già un titolo: senza "Segnalazione:" davanti, che dava due volte i due punti.
+        title: serious ? r.reason : `Segnalazione: ${r.reason}`,
         detail: short(r.details),
         who: `da ${personName(r.reporter)}`,
         amountEurCents: null,
-        dueAt: null,
-        dueNote: null,
+        dueAt: serious ? serious.dueAt.toISOString() : null,
+        dueNote: serious ? "fatto grave: da decidere entro 24 ore" : null,
         createdAt: r.createdAt.toISOString(),
-        status: r.claimsIllegal ? "Contenuto illegale" : "Da decidere",
-        danger: false,
+        status: serious ? (serious.overdue ? "Fatto grave: oltre 24 ore" : "Fatto grave") : r.claimsIllegal ? "Contenuto illegale" : "Da decidere",
+        danger: serious?.overdue ?? false,
       });
     }
     for (const r of reportAppeals) {

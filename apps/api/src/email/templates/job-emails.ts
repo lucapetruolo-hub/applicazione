@@ -3,7 +3,7 @@ import { calendarDetail } from "../booking-calendar";
 import { frontendUrl } from "../email-brand";
 import { renderEmail, type RenderedEmail } from "../email-layout";
 import { descriptionDetail, formatAppointmentDay, formatAppointmentTime } from "../email-format";
-import { formatJobDays, REQUEST_TIMING_LABEL, type RequestTiming } from "@professionisti/shared";
+import { formatJobDays, REQUEST_TIMING_LABEL, type RequestTiming, timeSlotLabel } from "@professionisti/shared";
 
 /**
  * Email legate a una richiesta o a un appuntamento che non nascono da una
@@ -120,7 +120,7 @@ export function requestSentEmail(input: {
 /** "Oggi, urgente", "In settimana", "Con calma", o il giorno e la fascia scelti nell'agenda. */
 function whenDetail(summary: RequestSummary, isUrgent: boolean): { label: string; value: string }[] {
   if (summary.preferredDate) {
-    const slot = summary.preferredTimeSlot?.replace("-", "–");
+    const slot = summary.preferredTimeSlot ? timeSlotLabel(summary.preferredTimeSlot) : undefined;
     return [{ label: "Quando", value: `${formatAppointmentDay(summary.preferredDate)}${slot ? `, ${slot}` : ""}` }];
   }
   if (summary.timing === "TODAY" || (!summary.timing && isUrgent)) return [{ label: "Quando", value: "Oggi, urgente" }];
