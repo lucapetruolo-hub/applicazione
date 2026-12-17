@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  offersProtectedPayment,
   paymentChoiceIsOnline,
   quotePaymentShortLine,
   quotePaymentSplit,
@@ -8,6 +9,7 @@ import {
   type JobPaymentChoice,
 } from "@professionisti/shared";
 import { Badge, Text, XStack, YStack, brand } from "@professionisti/ui";
+import { ProtectedPayment } from "@/components/ProtectedPayment";
 
 /**
  * Scelta del metodo di pagamento accettando un preventivo
@@ -90,6 +92,8 @@ export function PaymentOffer({
           );
         })
       )}
+      {/* Con un modo online tra quelli che il cliente può scegliere (docs/changelog/2026-12-17-pagamento-protetto.md). */}
+      {offersProtectedPayment(options) ? <ProtectedPayment /> : null}
       {onlineHidden && options.length > 0 ? (
         <Text fontSize={13} color={brand.grafite70}>
           Il pagamento online con carta sarà disponibile a breve.

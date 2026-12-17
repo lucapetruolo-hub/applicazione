@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, LegalSummary } from "@/components/LegalPage";
-import { BAD_WORK_REPORT_DAYS, BRAND, JOB_ISSUE_PRO_REPLY_HOURS, NO_SHOW_REPORT_DAYS } from "@professionisti/shared";
+import { BAD_WORK_REPORT_DAYS, BRAND, JOB_ISSUE_PRO_REPLY_HOURS, NO_SHOW_REPORT_DAYS, ONLINE_RELEASE_DAYS, PROTECTED_PAYMENT_LABEL } from "@professionisti/shared";
 
 export const metadata: Metadata = {
   title: "Problemi e rimborsi",
@@ -19,7 +19,7 @@ export default function ProblemiERimborsiPage() {
   return (
     <LegalPage
       title="Problemi e rimborsi"
-      updatedAt="19 novembre 2026"
+      updatedAt="17 dicembre 2026"
       intro={
         <LegalSummary
           points={[
@@ -31,6 +31,14 @@ export default function ProblemiERimborsiPage() {
         />
       }
       sections={[
+        {
+          // Dove porta l'etichetta dei preventivi (scelta di Luca del 17/12/2026,
+          // docs/changelog/2026-12-17-pagamento-protetto.md). Solo quello che il sito fa già:
+          // mai "garanzia" del sito né una cifra promessa.
+          id: "pagamento-protetto",
+          heading: `Quando accetti: cosa vuol dire "${PROTECTED_PAYMENT_LABEL}"`,
+          body: `Lo leggi sui preventivi che puoi pagare online con la carta. I soldi che paghi online non vanno subito al professionista: restano fermi finché confermi che il lavoro è terminato, oppure per ${ONLINE_RELEASE_DAYS} giorni dopo il lavoro se non confermi e non segnali nulla. Se in quei giorni segnali un problema, restano fermi finché non si chiude: se non vi accordate decide il nostro team dopo aver sentito entrambi e, se hai ragione, il rimborso ti arriva da quei soldi. Vale solo per quello che paghi online: se scegli l'acconto online e il resto direttamente al professionista, vale per l'acconto. Non è un giudizio sulla qualità del lavoro e il sito non promette una cifra: del lavoro risponde il professionista. Al sito non paghi nulla in più.`,
+        },
         {
           id: "prima-del-lavoro",
           heading: "Prima del lavoro: annullare",

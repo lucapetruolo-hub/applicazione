@@ -5,6 +5,7 @@ import { HighlightMatch } from "@/lib/requestSearch";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { retryOnNetworkError } from "@professionisti/api-client";
 import Link from "next/link";
+import { ProtectedPaymentProNote } from "@/components/ProtectedPayment";
 import { useRouter } from "next/navigation";
 import {
   arrivalWindowText, arrivalWindowEndBefore, arrivalTimeChoices,
@@ -2374,6 +2375,8 @@ export function RequestCard({
                         {QUOTE_PAYMENT_OPTION_LABEL[choice]}
                       </label>
                     ))}
+                    {/* Cosa vede il cliente scegliendo un modo online (docs/changelog/2026-12-17-pagamento-protetto.md). */}
+                    {paymentOptions.some(paymentChoiceIsOnline) ? <ProtectedPaymentProNote /> : null}
                     {paymentOptions.some(paymentChoiceIsOnline) ? (
                       <XStack gap="2" alignItems="center" flexWrap="wrap">
                         <Text fontSize={16} color={brand.grafite}>

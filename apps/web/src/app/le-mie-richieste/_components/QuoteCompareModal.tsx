@@ -3,10 +3,11 @@
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { useEffect, useRef } from "react";
 import type { ClientGuidedRequest } from "@professionisti/api-client";
-import { cancellationPhase, cancellationTerms, formatEurRange, paymentChoiceIsOnline, jobPaymentChoiceCopy, quoteComparisonHighlights, quotePriceTotals } from "@professionisti/shared";
+import { cancellationPhase, cancellationTerms, formatEurRange, offersProtectedPayment, paymentChoiceIsOnline, jobPaymentChoiceCopy, PROTECTED_PAYMENT_LABEL, PROTECTED_PAYMENT_NOTE, quoteComparisonHighlights, quotePriceTotals } from "@professionisti/shared";
 import { Avatar, Badge, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { selectablePaymentChoices } from "@/components/PaymentChoice";
+import { ProtectedPaymentLink } from "@/components/ProtectedPayment";
 import { formatQuoteDateRange } from "./QuoteCard";
 
 /**
@@ -130,6 +131,12 @@ export function QuoteCompareModal({
                           ))}
                         </ul>
                       )}
+                      {/* Stessa etichetta della scheda del preventivo (docs/changelog/2026-12-17-pagamento-protetto.md). */}
+                      {offersProtectedPayment(choices) ? (
+                        <span className="quote-compare-protected">
+                          <ProtectedPaymentLink className="quote-compare-tag quote-compare-tag--link" />
+                        </span>
+                      ) : null}
                     </td>
                   );
                 })}
@@ -217,6 +224,12 @@ export function QuoteCompareModal({
           <Text fontSize={13} color={brand.grafite70}>
             Prezzi e date sono scritti da ciascun professionista.
           </Text>
+          {/* Una riga sola per tutta la tabella, non una per colonna. */}
+          {quotes.some((q) => offersProtectedPayment(selectablePaymentChoices(q.paymentOptions, onlineAvailable))) ? (
+            <Text fontSize={13} color={brand.grafite70} data-testid="confronto-pagamento-protetto-riga">
+              {PROTECTED_PAYMENT_LABEL}: {PROTECTED_PAYMENT_NOTE.charAt(0).toLowerCase() + PROTECTED_PAYMENT_NOTE.slice(1)}
+            </Text>
+          ) : null}
         </YStack>
       </div>
     </div>

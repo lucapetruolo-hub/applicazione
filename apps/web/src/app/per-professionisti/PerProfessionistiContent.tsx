@@ -2,6 +2,7 @@
 
 import { getImageProps } from "next/image";
 import Link from "next/link";
+import { ProtectedPaymentProNote } from "@/components/ProtectedPayment";
 import type { ReactNode } from "react";
 import { preload } from "react-dom";
 import { Check } from "lucide-react";
@@ -348,6 +349,8 @@ function ProOnlinePayment() {
           <Text color={brand.grafite70} fontSize="5" lineHeight="26px">
             Se chiedi l&apos;acconto online, il lavoro è fissato solo dopo che il cliente ha pagato.
           </Text>
+          {/* docs/changelog/2026-12-17-pagamento-protetto.md */}
+          <ProtectedPaymentProNote fontSize={16} />
           <Text color={brand.grafite70} fontSize={15} lineHeight="22px">
             {ONLINE_APP_FEE_PERCENT}% + IVA tutto compreso, solo sui pagamenti online. Il pagamento diretto resta gratis.{" "}
             <Link href="/per-professionisti/pagamenti" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>

@@ -30,7 +30,9 @@ export const BADGE_INFO: Record<BadgeInfoKey, { title: string; text: string; not
     // online": "Paga online" sembrava "si paga solo online" (Luca,
     // docs/changelog/2026-11-06-filtro-pagamenti-online.md).
     title: "Pagamenti online",
-    text: "Puoi pagare online con carta: Stripe, il servizio dei pagamenti, ha controllato i dati del professionista per farlo incassare.",
+    // "I soldi restano fermi fino alla tua conferma": scelta di Luca del 17/12/2026
+    // (docs/changelog/2026-12-17-pagamento-protetto.md).
+    text: "Puoi pagare online con carta: i soldi restano fermi fino alla tua conferma. Stripe, il servizio dei pagamenti, ha controllato i dati del professionista per farlo incassare.",
     note: "Non è una garanzia sulla qualità del lavoro.",
   },
   boosted: {
