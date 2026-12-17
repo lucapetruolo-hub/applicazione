@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BUBBLE_CSS, bubblePlace, bubbleWidth, BUBBLE_WIDTH, type BubblePlace } from "./bubble.web";
+import { Icon } from "./Icon";
 import { brand } from "./tokens";
 
 export type InfoTipProps = {
@@ -20,12 +21,12 @@ export type InfoTipProps = {
   testId?: string;
 };
 
-// Il tasto "i": cerchio di 22 px, area di tocco di 44 px (prova alla cieca del
+// Il tasto "i": simbolo "info" di 20 px (lo stesso dei pagamenti con la carta), area di tocco di 44 px (prova alla cieca del
 // 17/12: "piccola, la prendo a fatica"), stesso verde scuro dei link. Un solo blocco di stile per pagina, anche con molte "i".
 const CSS = `${BUBBLE_CSS}
-.info-tip{all:unset;position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;box-sizing:border-box;width:22px;height:22px;margin:0 2px;border-radius:999px;border:1.5px solid ${brand.cianografiaScuro};color:${brand.cianografiaScuro};font:700 13px/1 Georgia,"Times New Roman",serif;font-style:italic;cursor:pointer;vertical-align:-4px;-webkit-tap-highlight-color:transparent}
+.info-tip{all:unset;position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;box-sizing:border-box;width:24px;height:24px;margin:0 1px;border-radius:999px;cursor:pointer;vertical-align:-6px;-webkit-tap-highlight-color:transparent}
 .info-tip::before{content:"";position:absolute;inset:-11px}
-.info-tip[aria-expanded="true"]{background:${brand.cianografiaScuro};color:#fff}
+.info-tip[aria-expanded="true"]{background:${brand.gesso}}
 .info-tip:focus-visible{outline:2px solid ${brand.cianografiaScuro};outline-offset:2px}
 .info-tip-pop{padding-right:44px}
 .info-tip-close{all:unset;position:absolute;top:6px;right:6px;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:999px;color:${brand.grafite70};font:400 22px/1 system-ui,sans-serif;cursor:pointer}
@@ -119,7 +120,10 @@ export function InfoTip({ label, title, children, moreHref, moreLabel = "Scopri 
           else setOpen(true);
         }}
       >
-        <span aria-hidden="true">i</span>
+        {/* Lo stesso simbolo di "Come funziona" accanto ai pagamenti con la carta (OnlinePaymentHow). */}
+        <span aria-hidden="true" style={{ display: "inline-flex" }}>
+          <Icon name="info" size={20} color={brand.cianografiaScuro} strokeWidth={2.2} />
+        </span>
       </button>
       {open
         ? createPortal(
