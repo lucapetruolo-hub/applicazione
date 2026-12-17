@@ -60,6 +60,10 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(label).toBeVisible();
     await expect(label).toHaveText("Come funziona");
     await expect(label).toHaveAccessibleName("Come funziona il pagamento online, si apre in una nuova scheda");
+    // La "i" di informazioni, non lo scudo: faceva pensare a una protezione senza dirla
+    // (docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
+    await expect(label.locator("svg.lucide-info")).toHaveCount(1);
+    await expect(label.locator("svg.lucide-shield-check")).toHaveCount(0);
     // Il nome di prima non c'è più da nessuna parte.
     await expect(page.getByText(/protett/i)).toHaveCount(0);
     // Il bollino sta accanto a "Con la carta", prima del pagamento diretto: sotto l'elenco dei modi
@@ -90,8 +94,9 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const column = (name: string) => headers.findIndex((h) => h.includes(name));
     const payRow = dialog.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Pagamento" }) });
     const onlineCell = payRow.getByRole("cell").nth(column("Carta Idraulica"));
-    // Dentro la voce "Online con carta", non dopo l'elenco.
-    await expect(onlineCell.getByRole("listitem").filter({ hasText: "Online con carta" }).getByTestId("pagamento-come-funziona")).toBeVisible();
+    // Dentro la voce "Con la carta, sul sito" (lo stesso nome della scheda, prima "Online con carta"), non dopo l'elenco.
+    await expect(onlineCell.getByRole("listitem").filter({ hasText: "Con la carta, sul sito" }).getByTestId("pagamento-come-funziona")).toBeVisible();
+    await expect(dialog.getByText("Online con carta", { exact: false })).toHaveCount(0);
     await expect(onlineCell.getByRole("listitem").filter({ hasText: "Diretto" }).getByTestId("pagamento-come-funziona")).toHaveCount(0);
     await expect(onlineCell.getByTestId("pagamento-come-funziona")).toHaveCount(1);
     await expect(payRow.getByRole("cell").nth(column("Contanti Idraulica")).getByTestId("pagamento-come-funziona")).toHaveCount(0);
@@ -283,6 +288,9 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const payNote = page.getByTestId("pagamento-online-pro");
     await expect(payNote).toHaveText("Al cliente lo diciamo prima che paghi: ricevi i soldi, anche l'acconto, solo quando conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.");
     await expect(page.getByText(/protett/i)).toHaveCount(0);
+    // "Arriva subito sul tuo conto Stripe" sembrava smentire "ricevi i soldi solo quando conferma".
+    await expect(page.getByText("va sul conto Stripe a tuo nome, non lo teniamo noi, ma resta in attesa: non puoi ancora spostarlo sulla tua banca.", { exact: false })).toBeVisible();
+    await expect(page.getByText("arriva subito sul tuo conto Stripe", { exact: false })).toHaveCount(0);
     await payNote.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`come-funziona-come-vieni-pagato-${device}.png`) });
     // In home: solo "Pagamento online", con i 7 giorni.

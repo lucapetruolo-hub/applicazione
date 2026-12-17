@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "@professionisti/ui";
 import type { ProfessionalAgenda } from "@professionisti/shared";
+import { careTimeLabel, timeSlotLabel } from "@professionisti/shared";
 import { WeekSlotPicker, shortDayLabel } from "@/components/WeekSlotPicker";
 
 /**
@@ -56,9 +57,9 @@ export function pickableSlotValue(slot: Pick<PickableAgendaSlot, "date" | "start
 export function pickableSlotLabel(slot: PickableAgendaSlot): string {
   const date = new Date(`${slot.date}T00:00:00Z`);
   const dateLabel = date.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-  if (slot.remaining === undefined) return `${dateLabel} · ${slot.startTime}–${slot.endTime}`;
+  if (slot.remaining === undefined) return `${dateLabel} · ${slot.startTime}–${careTimeLabel(slot.endTime)}`;
   const seatsLabel = slot.remaining === 1 ? "1 posto libero" : `${slot.remaining} posti liberi`;
-  return `${dateLabel} · ${slot.startTime}–${slot.endTime} (${seatsLabel})`;
+  return `${dateLabel} · ${slot.startTime}–${careTimeLabel(slot.endTime)} (${seatsLabel})`;
 }
 
 export function RequestSlotChoice({
@@ -105,7 +106,7 @@ export function RequestSlotChoice({
             <Icon name="calendar" size={22} color="currentColor" strokeWidth={1.8} />
           </span>
           <span className="cat-choice-text">
-            <span className="cat-choice-name">{`${shortDayLabel(date)} · ${timeSlot.replace("-", "–")}`}</span>
+            <span className="cat-choice-name">{`${shortDayLabel(date)} · ${timeSlotLabel(timeSlot)}`}</span>
             <span className="cat-choice-note">
               {serviceMode === "HOME" ? "A domicilio" : "Online"} · {cardNote}
             </span>

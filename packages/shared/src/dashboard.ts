@@ -53,6 +53,11 @@ export type MyProfessionalProfile = {
   imageUrl: string | null;
   /** Foto reali di lavori svolti (fino a 10), mostrate in una galleria sul profilo pubblico. */
   portfolioUrls: string[];
+  /**
+   * Babysitter e Dogsitter: foto del Portfolio non ancora controllate, che i
+   * clienti non vedono ancora (docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md).
+   */
+  portfolioPendingUrls?: string[];
   /** Copertina del profilo pubblico: foto caricata o copertina pronta (docs/changelog/2026-11-13-copertina-profilo.md). */
   coverImageUrl?: string | null;
   coverPreset?: string | null;

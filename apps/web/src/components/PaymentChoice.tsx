@@ -35,6 +35,17 @@ const OFFER_TITLE: Record<JobPaymentChoice, string> = {
   DIRECT: "Direttamente al professionista, in contanti o con bonifico",
 };
 
+/**
+ * Nomi dei modi nel confronto dei preventivi: gli stessi della scheda (prima "Online con carta",
+ * un terzo nome per lo stesso modo, docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
+ * Il diretto resta corto: la colonna è stretta.
+ */
+export const COMPARE_PAYMENT_TITLE: Record<JobPaymentChoice, string> = {
+  ONLINE: OFFER_TITLE.ONLINE,
+  MIXED: OFFER_TITLE.MIXED,
+  DIRECT: "Direttamente al professionista",
+};
+
 /** Nomi dei modi nella scelta "Come vuoi pagare?", più corti: le cifre stanno sotto. */
 const CHOICE_TITLE: Record<JobPaymentChoice, string> = {
   ONLINE: "Con la carta, sul sito",

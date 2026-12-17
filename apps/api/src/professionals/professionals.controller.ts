@@ -7,6 +7,7 @@ import {
   Header,
   Headers,
   Param,
+  Optional,
   Patch,
   Post,
   Put,
@@ -64,6 +65,7 @@ import { SiteCountsService } from "../site-counts/site-counts.service";
 import { ProfessionalsService } from "./professionals.service";
 import { PersonalLinkService } from "./personal-link.service";
 import { PlaceLookupService } from "../geocoding/place-lookup.service";
+import { CarePortfolioCheckService } from "./care-portfolio-check.service";
 import { CARE_PORTFOLIO_CHECK_INSTRUCTIONS, CARE_PORTFOLIO_PHOTO_ONLY, CoverImageCheckService, carePortfolioRejectedMessage, coverRejectedMessage } from "./cover-image-check";
 import { photoMediaType } from "../problem-match/problem-match.service";
 import { readFile } from "node:fs/promises";
@@ -120,6 +122,7 @@ export class ProfessionalsController {
     private readonly personalLink: PersonalLinkService,
     private readonly coverCheck: CoverImageCheckService,
     private readonly placeLookup: PlaceLookupService,
+    @Optional() private readonly carePortfolioCheck?: CarePortfolioCheckService,
   ) {}
 
   /**
@@ -342,7 +345,7 @@ export class ProfessionalsController {
     if (!mediaType) throw new BadRequestException("La copertina deve essere un'immagine JPEG, PNG o WebP.");
     await this.professionalsService.assertHasProfile(req.user.userId);
     const verdict = await this.coverCheck.check(file.buffer, mediaType);
-    if (verdict !== "ok") throw new BadRequestException(coverRejectedMessage(verdict));
+    if (verdict !== "ok") throw new BadRequestException(coverRejectedMessage(verdict, await this.professionalsService.isCareProfessional(req.user.userId)));
     const coverImageUrl = await this.cloudinaryService.uploadImage(file, "professionisti-copertine", req.user.userId, { width: COVER_WIDTH, height: COVER_HEIGHT, crop: "fill" });
     await this.professionalsService.updateMyCover(req.user.userId, { coverImageUrl, coverPreset: null });
     return { coverImageUrl, coverPreset: null };
@@ -388,7 +391,8 @@ export class ProfessionalsController {
     // Babysitter e Dogsitter: niente bambini nei Lavori fatti, e quindi
     // niente video, che l'IA non guarda (proposta 7, docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md).
     // Vale con i mestieri salvati o con quelli scelti adesso nel modulo (`?cura=1`).
-    if (careParam === "1" || (await this.professionalsService.isCareProfessional(req.user.userId))) {
+    const care = careParam === "1" || (await this.professionalsService.isCareProfessional(req.user.userId));
+    if (care) {
       // Solo dentro la cartella dei caricamenti temporanei (come cloudinary.service.ts).
       const tempPath = temporaryUploadPath(file.path);
       const image = tempPath ? await readFile(tempPath) : file.buffer;
@@ -401,6 +405,8 @@ export class ProfessionalsController {
       }
     }
     const imageUrl = await this.cloudinaryService.uploadMedia(file, "professionisti-portfolio", req.user.userId);
+    // Già guardata: sul profilo pubblico si vede subito, senza un secondo controllo.
+    if (care) await this.carePortfolioCheck?.markChecked(req.user.userId, imageUrl);
     return { imageUrl };
   }
 

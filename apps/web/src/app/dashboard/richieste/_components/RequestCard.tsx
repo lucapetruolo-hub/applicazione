@@ -76,7 +76,9 @@ import {
   isCareCategory,
   careStartChoices,
   careEndChoices,
+  careTimeLabel,
   CARE_EXACT_TIMES_ERROR,
+  timeSlotLabel,
 } from "@professionisti/shared";
 import { Avatar, Badge, Chip, Icon, Surface, Text, XStack, YStack, brand, radiusDoc, type IconName } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -243,7 +245,7 @@ export function RequestCard({
   // lavoro finiva in agenda nel giorno sbagliato.
   const requestedSlotText =
     gr.preferredDate && gr.preferredTimeSlot
-      ? `${new Date(`${gr.preferredDate}T00:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })} · ${gr.preferredTimeSlot.replace("-", "–")}`
+      ? `${new Date(`${gr.preferredDate}T00:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })} · ${timeSlotLabel(gr.preferredTimeSlot)}`
       : null;
   const requestedSlot = gr.preferredDate && gr.preferredTimeSlot ? modeAvailableSlots.find((sl) => sl.date === gr.preferredDate && `${sl.startTime}-${sl.endTime}` === gr.preferredTimeSlot) : undefined;
   const [selectedSlotKey, setSelectedSlotKey] = useState(requestedSlot ? slotKey(requestedSlot) : "");
@@ -595,7 +597,7 @@ export function RequestCard({
               day: "numeric",
               month: "long",
               timeZone: "UTC",
-            })} · ${gr.preferredTimeSlot.replace("-", "–")}`,
+            })} · ${timeSlotLabel(gr.preferredTimeSlot)}`,
           }
         : null;
 
@@ -1386,6 +1388,15 @@ export function RequestCard({
 
       {isOpen ? (
         <YStack paddingHorizontal="4" paddingBottom="4" gap="4" borderTopWidth={1} borderTopColor={brand.filetto}>
+          {/* Babysitter e Dogsitter: "Segnala un fatto grave" in vista anche per il professionista
+              (Luca 17/12/2026, docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md). */}
+          {booking && isCareCategory(gr.categorySlug) && seriousIncidentReportable(booking, new Date()) ? (
+            <YStack marginTop="3" alignItems="flex-start">
+              <CardButton tone="danger" onPress={() => setShowSeriousModal(true)}>
+                Segnala un fatto grave
+              </CardButton>
+            </YStack>
+          ) : null}
           {dateChangePending && lead.quote?.clientProposedDate ? (
             proposalChange ? (
               <ScheduleChangeBox
@@ -2272,7 +2283,7 @@ export function RequestCard({
                             className={`slot-pill${careEnd === time ? " is-on" : ""}`}
                             onClick={() => setCareEnd(time)}
                           >
-                            {time}
+                            {careTimeLabel(time)}
                           </button>
                         ))}
                       </div>
@@ -2280,7 +2291,7 @@ export function RequestCard({
                   ) : null}
                   <Text fontSize={13} color={brand.grafite70}>
                     {careStart && careEnd
-                      ? `Il cliente vede "dalle ${careStart} alle ${careEnd}": è l'orario esatto del lavoro.`
+                      ? `Il cliente vede "dalle ${careStart} alle ${careTimeLabel(careEnd)}": è l'orario esatto del lavoro.`
                       : "Scegli l'ora esatta di inizio e di fine: il cliente deve sapere quando arrivi e quando vai via."}
                   </Text>
                 </YStack>

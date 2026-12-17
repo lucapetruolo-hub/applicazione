@@ -140,7 +140,8 @@ export function setupJourney(status: MyVerificationStatus, stripeVerified: boole
   else if (before.state !== "done" || !fiscalReady)
     steps.push({ ...base, state: "locked", text: !planReady ? "Dopo il piano." : identityStep ? "Dopo la verifica dell'identità." : "Dopo i dati fiscali." });
   else steps.push({ ...base, state: "current", // Mai "acconto prima del lavoro": si leggeva "lo incassi prima" (docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
-    text: "Il cliente paga l'acconto con la carta quando accetta. Tu lo ricevi a lavoro terminato.", action: { href: PAYMENTS_ANCHOR, label: "Attiva i pagamenti online" } });
+    // "A lavoro terminato" da solo si leggeva "appena finisco" (docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
+    text: "Il cliente paga l'acconto con la carta quando accetta. Tu lo ricevi quando conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.", action: { href: PAYMENTS_ANCHOR, label: "Attiva i pagamenti online" } });
 
   return steps;
 }

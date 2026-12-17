@@ -2,7 +2,7 @@
 
 import { AddressAutocompleteInput, CancelBookingModal, DeleteRequestModal, JobDocumentsModal, PhoneNumberInput, PhotoLightbox, PhotoPicker, QuoteCompareModal, ReportIssueModal, SeriousIncidentModal, TimelineModal, VideoTooLongChoice } from "./lazyParts";
 import { HighlightMatch, matchesSearch, useSearchHighlight } from "@/lib/requestSearch";
-import { NO_REQUEST_PHOTOS_NOTE, seriousIncidentReportable, QUOTE_COMPARE_MIN, comparableQuotes, ilGiorno, isCareCategory, requestPhotosAllowed, requestTimingNote, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate } from "@professionisti/shared";
+import { NO_REQUEST_PHOTOS_NOTE, seriousIncidentReportable, QUOTE_COMPARE_MIN, comparableQuotes, ilGiorno, isCareCategory, requestPhotosAllowed, requestTimingNote, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate, timeSlotLabel } from "@professionisti/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -1482,7 +1482,7 @@ export function GuidedRequestCard({
               <Icon name="calendar" size={14} color={brand.grafite70} strokeWidth={1.5} />
               <Text fontSize={16} color={brand.grafite70}>
                 Orario chiesto: {formatAppointmentDate(`${request.preferredDate}T00:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" })} ·{" "}
-                {request.preferredTimeSlot.replace("-", "–")}
+                {timeSlotLabel(request.preferredTimeSlot)}
               </Text>
             </XStack>
           ) : null}

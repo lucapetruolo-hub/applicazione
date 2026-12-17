@@ -48,7 +48,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // Il titolo di prima faceva credere di incassare l'acconto prima di cominciare.
     await expect(page.getByText("Tu lavori tranquillo", { exact: false })).toHaveCount(0);
     await expect(page.getByText("Il bonifico parte alla conferma", { exact: false })).toHaveCount(0);
-    await expect(page.getByText("I soldi non ti arrivano prima di cominciare: restano in attesa fino a lavoro terminato.", { exact: false })).toBeVisible();
+    await expect(page.getByText("I soldi non ti arrivano prima di cominciare e nemmeno appena finisci: li ricevi quando il cliente conferma che è terminato, o 7 giorni dopo che l'hai segnato come terminato.", { exact: false })).toBeVisible();
     await expect(page.getByText("Ricevi i soldi a lavoro terminato", { exact: true })).toBeVisible();
     await expect(
       page.getByText("Il bonifico parte quando il cliente conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.", { exact: true }),
@@ -72,6 +72,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(
       page.getByText("Assistenza se qualcosa va storto. Con il pagamento online segnali il problema: se la segnalazione è accolta ti torna tutto o una parte di quello che hai pagato.", { exact: true }),
     ).toBeVisible();
+    // "Contatti privati" non diceva di chi sono i contatti.
+    await expect(page.getByText("Contatti privati. Il professionista vede telefono e indirizzo solo se accetti il suo preventivo.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Solo necessari", exact: true }).click();
     await point.scrollIntoViewIfNeeded();
     // La sezione compare con una dissolvenza: si aspetta che sia finita prima della foto.
@@ -120,7 +122,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(dialog.getByText("Di solito serve il bonifico parlante, non la carta", { exact: false })).toHaveCount(0);
     await dialog.getByText("Con la carta, sul sito", { exact: true }).click();
     const amounts = dialog.getByTestId("quote-accept-amounts");
-    await expect(amounts.getByText(/^Il prezzo finale lo scrive il professionista a lavoro finito\. Fino a 80,00\s€ \(il minimo del preventivo\) l'addebito parte subito sulla stessa carta; se è di più ti avvisiamo e hai 48 ore per dire se va bene, poi l'addebito parte\.$/)).toBeVisible();
+    await expect(amounts.getByText(/^Il prezzo finale lo scrive il professionista a lavoro finito\. Solo allora, se non supera 80,00\s€ \(il minimo del preventivo\), il resto si addebita sulla stessa carta\. Se lo supera ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e l'addebito parte, se non sei d'accordo segnali un problema e l'addebito non parte finché la segnalazione è aperta\.$/)).toBeVisible();
     await expect(amounts.getByText("In automatico, sulla stessa carta", { exact: true })).toHaveCount(0);
     await amounts.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`scritte-pagamenti-accetta-${device}.png`) });
@@ -151,7 +153,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await page.goto("/dashboard");
     const step = page.getByRole("status", { name: "Completa il profilo" });
     await expect(step).toContainText("Pagamenti online");
-    await expect(step).toContainText("Il cliente paga l'acconto con la carta quando accetta. Tu lo ricevi a lavoro terminato.");
+    await expect(step).toContainText("Il cliente paga l'acconto con la carta quando accetta. Tu lo ricevi quando conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.");
     // Prima: "Per farti pagare un acconto online prima del lavoro", che si leggeva "lo incassi prima".
     await expect(step).not.toContainText("prima del lavoro");
     await expect(step.getByRole("link", { name: "Attiva" })).toBeVisible();
