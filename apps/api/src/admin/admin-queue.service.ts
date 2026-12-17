@@ -410,7 +410,7 @@ export class AdminQueueService {
         href: "/admin/verifiche",
         title: duplicate ? "Documento già usato da un altro account" : "Documento da controllare a mano",
         detail: duplicate
-          ? "Il badge è fermo: confronta i dati in Verifica profili, poi Approva o Rifiuta."
+          ? "Il bollino è fermo: confronta i dati in Verifica profili, poi Approva o Rifiuta."
           : "Apri Verifica profili: confronta i dati e guarda le foto, poi Approva o Rifiuta.",
         who: proName(r.professionalProfile),
         amountEurCents: null,

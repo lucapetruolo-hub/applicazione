@@ -33,7 +33,7 @@ export const BADGE_INFO: Record<BadgeInfoKey, { title: string; text: string; not
     // "I soldi restano fermi fino alla tua conferma": scelta di Luca del 17/12/2026
     // (docs/changelog/2026-12-17-pagamento-protetto.md); con i 7 giorni, come nelle altre
     // scritte (docs/changelog/2026-12-17-pagamento-protetto-limiti.md).
-    text: "Puoi pagare online con carta: il professionista riceve i soldi solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo la fine del lavoro se non segnali problemi. Stripe, il servizio dei pagamenti, ha controllato i dati del professionista per farlo incassare.",
+    text: "Puoi pagare online con carta: il professionista riceve i soldi solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo che l'ha segnato come terminato, se non segnali problemi. Stripe, il servizio dei pagamenti, ha controllato i dati del professionista per farlo incassare.",
     note: "Non è una garanzia sulla qualità del lavoro.",
   },
   boosted: {

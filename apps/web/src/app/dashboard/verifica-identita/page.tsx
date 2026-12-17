@@ -232,7 +232,7 @@ function ActionPanel({
   if (status.verified) {
     return (
       <Panel icon="badge-check" tone="ok" title="Identità verificata">
-        <Text color={brand.grafite70}>Il tuo profilo mostra il badge Verificato e puoi inviare preventivi ai clienti.</Text>
+        <Text color={brand.grafite70}>Il tuo profilo mostra il bollino Verificato e puoi inviare preventivi ai clienti.</Text>
         {stripeVerified ? (
           <Link href="/dashboard/richieste" style={{ textDecoration: "none", alignSelf: "flex-start" }}>
             <Button tabIndex={-1} variant="primary">Vai alle richieste</Button>
@@ -365,7 +365,7 @@ function ActionPanel({
         {representative
           ? `La fa ${representative}, il legale rappresentante: servono il suo documento e un suo selfie. Serve prima del primo preventivo e ci vogliono circa 2 minuti.`
           : identity.renewal
-            ? "Il documento della tua verifica è scaduto: rifalla con un documento valido per riavere il badge Verificato. Intanto puoi continuare a inviare preventivi."
+            ? "Il documento della tua verifica è scaduto: rifalla con un documento valido per riavere il bollino Verificato. Intanto puoi continuare a inviare preventivi."
             : "Serve prima del tuo primo preventivo: così i clienti sanno che dietro il profilo ci sei davvero tu. Ci vogliono circa 2 minuti."}
       </Text>
       <YStack gap="2-5">

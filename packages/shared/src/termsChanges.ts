@@ -193,6 +193,7 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
       "Il certificato del casellario la babysitter lo dichiara sul profilo e lo mostra al primo incontro; quando lavora per una famiglia in modo stabile, il datore di lavoro è la famiglia.",
       "Il proprietario garantisce microchip e vaccini e avvisa se l'animale è aggressivo; niente animali pericolosi; regole per l'animale non ripreso; la pensione per cani solo con le autorizzazioni di Comune e ASL.",
       "Nuovo \"Segnala un fatto grave\" (punto 6): prima il 112, poi lo esaminiamo entro 24 ore; se segnala il cliente, il professionista non riceve richieste nuove fino alla decisione, al massimo per 7 giorni. Per Babysitter e Dogsitter la segnalazione di un lavoro non andato bene non richiede foto.",
+      "Ordine dei risultati: al posto della valutazione media conta il punteggio delle recensioni, una media delle stelle in cui poche recensioni pesano meno di tante (ogni profilo parte come se avesse 5 recensioni da 4 stelle).",
     ],
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,

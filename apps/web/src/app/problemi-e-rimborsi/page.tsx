@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalList, LegalPage, LegalSummary } from "@/components/LegalPage";
-import { BAD_WORK_REPORT_DAYS, BRAND, JOB_ISSUE_PRO_REPLY_HOURS, NO_SHOW_REPORT_DAYS, ONLINE_RELEASE_DAYS, PROTECTED_PAYMENT_LABEL } from "@professionisti/shared";
+import { BAD_WORK_REPORT_DAYS, BRAND, JOB_ISSUE_PRO_REPLY_HOURS, NO_SHOW_REPORT_DAYS, ONLINE_RELEASE_DAYS, ONLINE_RELEASE_RULE } from "@professionisti/shared";
 
 export const metadata: Metadata = {
   title: "Problemi e rimborsi",
@@ -35,17 +35,21 @@ export default function ProblemiERimborsiPage() {
           // Dove porta l'etichetta dei preventivi (scelta di Luca del 17/12/2026,
           // docs/changelog/2026-12-17-pagamento-protetto.md). Solo quello che il sito fa già:
           // mai "garanzia" del sito né una cifra promessa.
-          id: "pagamento-protetto",
-          heading: `Quando accetti: cosa vuol dire "${PROTECTED_PAYMENT_LABEL}"`,
+          // Il 17/12/2026 Luca ha tolto il nome "Pagamento protetto": resta la spiegazione, col titolo di solo fatto
+          // (docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
+          id: "pagamento-online",
+          heading: "Come funziona il pagamento online",
           // Riscritta a punti dopo la prova con chi non conosce il sito (Luca, 17/12/2026,
           // docs/changelog/2026-12-17-pagamento-protetto-limiti.md): in un solo paragrafo non si
           // capiva cosa succede al settimo giorno, né cosa NON è compreso.
-          body: `Lo leggi accanto al pagamento con la carta. In una riga: paghi online, ma il professionista riceve i soldi solo quando confermi che il lavoro è terminato. Al sito non paghi nulla.`,
+          // La stessa frase di tutto il sito: "solo quando confermi" da solo era smentito due righe sotto
+          // (lettura a freddo, docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
+          body: `In una riga: paghi con la carta sul sito. ${ONLINE_RELEASE_RULE} Al sito non paghi nulla.`,
           after: (
             <LegalList
               items={[
                 {
-                  title: "Cosa vuol dire",
+                  title: "Cosa succede ai soldi",
                   rows: [
                     ["Quando paghi", "Quello che paghi con la carta il professionista non lo può incassare subito: lo riceve quando confermi che il lavoro è terminato."],
                     ["Se non confermi", `${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato i soldi passano a lui, se nel frattempo non hai segnalato un problema.`],
@@ -56,7 +60,7 @@ export default function ProblemiERimborsiPage() {
                   ],
                 },
                 {
-                  title: "Cosa non vuol dire",
+                  title: "I limiti",
                   rows: [
                     ["Non è una garanzia sul lavoro", "Del lavoro risponde il professionista. Il sito non paga danni e non ti rimborsa più di quello che hai pagato online."],
                     ["Non vale per i soldi dati al professionista", `Quello che paghi direttamente a lui non passa dal sito. Se scegli "acconto con la carta, il resto direttamente a lui", vale solo per l'acconto.`],

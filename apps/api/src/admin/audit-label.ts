@@ -241,7 +241,7 @@ export function auditLabel(row: { entityType: string; fieldName: string | null; 
     case "FiscalRepresentative":
       return `Legale rappresentante: ${[v.firstName, v.lastName].filter((x) => typeof x === "string").join(" ") || "aggiornato"}`;
     case "ProfessionalProfile":
-      if (fieldName === "verified") return value === true ? "Badge \"Verificato\" dato" : "Badge \"Verificato\" tolto";
+      if (fieldName === "verified") return value === true ? "Bollino \"Verificato\" dato" : "Bollino \"Verificato\" tolto";
       if (fieldName === "jobIssueSanction") {
         const sanction = asText(v.sanction);
         return `Misura per i problemi segnalati: ${SANCTION_LABEL[sanction] ?? sanction}${v.until ? ` fino al ${date(v.until)}` : ""}`;

@@ -2,14 +2,13 @@
 
 import {
   paymentChoiceIsOnline,
-  showsProtectedPaymentBadge,
   quotePaymentShortLine,
   quotePaymentSplit,
   quotePaymentSplitLine,
   type JobPaymentChoice,
 } from "@professionisti/shared";
 import { Badge, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { ProtectedPaymentLink } from "@/components/ProtectedPayment";
+import { OnlinePaymentHowLink } from "@/components/OnlinePaymentHow";
 
 /**
  * Scelta del metodo di pagamento accettando un preventivo
@@ -87,13 +86,14 @@ export function PaymentOffer({
                   oppure
                 </Text>
               ) : null}
-              {/* Il bollino accanto al modo a cui si riferisce, mai sotto l'elenco: lì sembrava del
-                  pagamento diretto (Luca, 17/12/2026, docs/changelog/2026-12-17-pagamento-protetto-limiti.md). */}
+              {/* "Come funziona" accanto a ogni modo con la carta, mai sotto l'elenco: lì sembrava del
+                  pagamento diretto (Luca, 17/12/2026, docs/changelog/2026-12-17-pagamento-protetto-limiti.md,
+                  docs/changelog/2026-12-17-percentuali-e-sette-giorni.md). */}
               <XStack columnGap={10} rowGap={2} alignItems="center" flexWrap="wrap">
                 <Text fontSize={16} fontWeight="600" color={brand.grafite}>
                   {OFFER_TITLE[option]}
                 </Text>
-                {showsProtectedPaymentBadge(option) ? <ProtectedPaymentLink /> : null}
+                {paymentChoiceIsOnline(option) ? <OnlinePaymentHowLink /> : null}
               </XStack>
               {short ? (
                 <Text fontSize={14} color={brand.grafite70}>

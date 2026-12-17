@@ -26,9 +26,14 @@ const PHRASES = [
   // Etichette delle schede (docs/glossario.md, docs/changelog/2026-12-17-pagine-che-si-capiscono.md).
   [/\bfuori abbonamento\b/i, "non conta nei lavori"],
   [/\bScelto tra \$?\{?\d*/, "Per te e altri N"],
+  // "badge" e "bollino" si leggevano nella stessa pagina: resta "bollino" (Luca, 17/12/2026).
+  [/\b(il|un|del|al|con|col|nel|dal|sul) badge\b|\bBadge \\?"?Verificato/i, "bollino"],
   // "Confermi il lavoro" si leggeva "accetti il preventivo" (lettura a freddo del 17/12,
   // docs/changelog/2026-12-17-scritte-pagamenti-chiare.md).
   [/\bconferm(i|a|ano) il lavoro\b|\ba lavoro confermato\b/i, "conferma che il lavoro è terminato"],
+  // Il nome "Pagamento protetto" è stato tolto da tutto il sito (Luca, 17/12/2026: "dobbiamo essere
+  // inattaccabili", docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
+  [/\b(pagament[oi]|acconto)( online)? protett[oi]\b/i, '"Come funziona" e la frase su chi riceve i soldi e quando'],
 ];
 
 const files = [];

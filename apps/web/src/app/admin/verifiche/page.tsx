@@ -283,7 +283,7 @@ function ManualReviewCard({ row, onDecided }: { row: Row; onDecided: (message: s
                     : error || !check
                       ? "Non hai visto il confronto dei dati. Approvi solo se hai controllato le foto."
                       : allGood
-                        ? "Il professionista riceve subito il badge Verificato. Hai guardato le foto?"
+                        ? "Il professionista riceve subito il bollino Verificato. Hai guardato le foto?"
                         : "Il confronto ha trovato qualcosa da guardare. Approvi lo stesso?"}
                 </Text>
                 <XStack gap="2" flexWrap="wrap">
@@ -503,7 +503,7 @@ export default function AdminVerifichePage() {
     <YStack gap="4">
       <AdminPageHeader
         title="Verifica profili"
-        description="Il sito controlla da solo documento, selfie, codice fiscale e partita IVA. Tu decidi solo i documenti da controllare a mano: li trovi in alto, in Da decidere. Qui puoi anche ricontrollare i dati fiscali o togliere il badge."
+        description="Il sito controlla da solo documento, selfie, codice fiscale e partita IVA. Tu decidi solo i documenti da controllare a mano: li trovi in alto, in Da decidere. Qui puoi anche ricontrollare i dati fiscali o togliere il bollino."
       />
 
       <AdminTabs

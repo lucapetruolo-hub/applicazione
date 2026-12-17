@@ -26,6 +26,7 @@ import {
   PRO_CHURN_REASONS,
   type ChurnReason,
   ilGiorno,
+  baseTierShownFree,
 } from "@professionisti/shared";
 import { BankConfirmStep } from "@/components/BankConfirmStep";
 import { ChurnReasonPicker } from "@/components/ChurnReasonPicker";
@@ -738,8 +739,10 @@ function AbbonamentoContent() {
               // Senza la carta Base non è ancora "il tuo livello": il pulsante attiva i mesi gratis.
               const current = paidActive && sub?.tier === tier.tier;
               const lower = paidActive && sub?.tier ? tierRank(tier.tier) < tierRank(sub.tier) : false;
-              // Nei mesi gratis Base è gratis: il prezzo barrato mostra quanto vale.
-              const freeNow = (inTrial || freeWithCard) && tier.tier === "BASE";
+              // Nei mesi gratis Base è gratis: il prezzo barrato mostra quanto vale. Anche
+              // quando il pulsante dice "Riprendi N mesi gratis": prima "19 €" in grande
+              // contraddiceva il pulsante (scelta 4 di Luca, docs/changelog/2026-12-17-scelte-pagine-chiare.md).
+              const freeNow = Boolean(sub && baseTierShownFree(sub)) && tier.tier === "BASE";
               // Plus e Pro nei mesi gratis solo dal lancio (prima non c'è limite di lavori).
               const fromLaunch = !current && !lower && (inTrial || freeWithCard) && !upgradeQuoteOf(sub!, tier.tier) && tier.tier !== "BASE";
               const disabled = current || lower || pendingTier !== null || !sub?.checkoutAvailable;

@@ -120,7 +120,7 @@ export function setupJourney(status: MyVerificationStatus, stripeVerified: boole
     if (!fiscalReady) identityStep = { ...base, state: "locked", text: planReady ? "Dopo i dati fiscali. Serve per rispondere ai preventivi." : "Dopo il piano. Serve per rispondere ai preventivi." };
     else if (identity.standby) identityStep = { ...base, state: "waiting", text: "Il servizio di verifica non risponde: ti avvisiamo noi appena puoi continuare." };
     else if (identity.renewal && identity.status !== "PROCESSING" && identity.status !== "STARTED")
-      identityStep = { ...base, state: "current", text: "Il documento è scaduto: rifai la verifica per riavere il badge.", action: { href, label: "Rinnova la verifica" } };
+      identityStep = { ...base, state: "current", text: "Il documento è scaduto: rifai la verifica per riavere il bollino.", action: { href, label: "Rinnova la verifica" } };
     else if (identity.status === "PROCESSING") identityStep = { ...base, state: "waiting", text: "Stiamo controllando documento e selfie: di solito bastano pochi minuti." };
     else if (identity.status === "DECLINED" || identity.status === "EXPIRED")
       identityStep = { ...base, state: "current", text: identity.reason ?? "Non è andata a buon fine: puoi riprovare.", action: { href, label: "Rifai la verifica" } };
@@ -139,7 +139,8 @@ export function setupJourney(status: MyVerificationStatus, stripeVerified: boole
   if (stripeVerified) steps.push({ ...base, state: "done", text: "Puoi ricevere acconti e saldi online." });
   else if (before.state !== "done" || !fiscalReady)
     steps.push({ ...base, state: "locked", text: !planReady ? "Dopo il piano." : identityStep ? "Dopo la verifica dell'identità." : "Dopo i dati fiscali." });
-  else steps.push({ ...base, state: "current", text: "Per farti pagare un acconto online prima del lavoro.", action: { href: PAYMENTS_ANCHOR, label: "Attiva i pagamenti online" } });
+  else steps.push({ ...base, state: "current", // Mai "acconto prima del lavoro": si leggeva "lo incassi prima" (docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
+    text: "Il cliente paga l'acconto con la carta quando accetta. Tu lo ricevi a lavoro terminato.", action: { href: PAYMENTS_ANCHOR, label: "Attiva i pagamenti online" } });
 
   return steps;
 }

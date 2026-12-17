@@ -187,7 +187,7 @@ test("controllo a mano: Da fare dell'Admin, Rifiuta con il motivo, poi Approva",
   await expect(card2.getByRole("status")).toContainText("I dati coincidono");
   await card2.getByRole("button", { name: "Approva" }).click();
   // Sempre una conferma prima del badge.
-  await expect(card2).toContainText("Il professionista riceve subito il badge Verificato");
+  await expect(card2).toContainText("Il professionista riceve subito il bollino Verificato");
   await card2.getByRole("button", { name: "Sì, approva" }).click();
   await expect(admin.getByText(`Rossi Idraulica ${stamp} ora è verificato`)).toBeVisible();
   expect((await diditSession(second)).status).toBe("Approved");
