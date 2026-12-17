@@ -109,3 +109,19 @@ test("pensione per cani: il profilo non si salva senza la dichiarazione delle au
   expect(profile.subTags).toEqual(["pensione-cani"]);
   expect(profile.installerQualifications).toEqual(["pensione-autorizzata"]);
 });
+
+test("il mio profilo da dogsitter: con \"Pensione per cani\" la riga sta sotto la casella delle autorizzazioni", async ({ browser }, testInfo) => {
+  const dogs = await careWorker("Marco Cuccia", "dogsitter");
+  await prisma.professionalProfile.update({ where: { id: dogs.id }, data: { subTags: ["pensione-cani"] } });
+  const page = await pageAsClient(browser, dogs.userId, PHONE);
+  await page.goto("/dashboard/profilo");
+  const hint = page.getByTestId("pensione-serve-dichiarazione");
+  await expect(hint).toHaveText(/Hai scelto "Pensione per cani": per salvare il profilo spunta questa casella/);
+  // Niente esempio da impiantista nel campo libero.
+  await expect(page.getByRole("textbox", { name: "Certificazioni e qualifiche" })).toHaveAttribute("placeholder", /primo soccorso veterinario/);
+  await hint.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("pensione-riga-sotto-casella-telefono.png") });
+  await page.getByRole("checkbox", { name: /Per ospitare cani a casa mia/ }).click();
+  await expect(hint).toHaveCount(0);
+  await page.context().close();
+});

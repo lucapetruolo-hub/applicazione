@@ -68,3 +68,15 @@ computer, controllo di accessibilità axe): profilo della babysitter, pagina
 cani" rifiutato senza la dichiarazione e salvato con la dichiarazione.
 Provato anche a mano nel modulo del profilo: l'errore compare sopra "Salva
 profilo" con il nome giusto della specializzazione.
+
+**Terzo giro (Luca 17/12, "1 sì 2 sì 3 no 4 sì")**:
+- L'esempio nel campo libero "Certificazioni e qualifiche" dipende dal primo
+  mestiere (`certificationsExample`): a babysitter e dogsitter non si propone
+  più il patentino F-gas.
+- Con "Pensione per cani" scelta e la casella delle autorizzazioni vuota, una
+  riga sotto la casella dice che serve (`DOG_BOARDING_DECLARATION_HINT`),
+  oltre all'errore al salvataggio.
+- Sul profilo della babysitter il link "Come pagare in regola la babysitter"
+  va su una riga sua.
+- No a una domanda frequente per pagare in regola il dogsitter.
+Prove: `careJobs.test.ts` e una prova in più in `mestieri-di-cura.spec.ts`.

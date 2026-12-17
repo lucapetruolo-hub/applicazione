@@ -588,7 +588,8 @@ export function ProfessionalDetailContent({
                       (docs/changelog/2026-12-17-babysitter-casellario-in-regola.md). */}
                   {babysitterVerifiedNote(professional.categories.map((category) => category.slug), professional.verified) ? (
                     <span className={`is_Text ${styles.small}`} data-testid="babysitter-verificato">
-                      {babysitterVerifiedNote(professional.categories.map((category) => category.slug), professional.verified)}{" "}
+                      {babysitterVerifiedNote(professional.categories.map((category) => category.slug), professional.verified)}
+                      <br />
                       <Link href={BABYSITTER_PAY_GUIDE_PATH} className={styles.inlineLink}>
                         {BABYSITTER_PAY_GUIDE_LINK}
                       </Link>

@@ -63,6 +63,10 @@ export const DOG_BOARDING_DECLARATION = "pensione-autorizzata";
 export const DOG_BOARDING_DECLARATION_MISSING =
   "Per offrire la pensione per cani spunta, in \"Certificazioni\", che hai le autorizzazioni richieste dal tuo Comune e dall'ASL. Se non le hai, togli la specializzazione \"Pensione per cani\".";
 
+/** Riga sotto la casella delle autorizzazioni, quando "Pensione per cani" è scelta e la casella no. */
+export const DOG_BOARDING_DECLARATION_HINT =
+  "Hai scelto \"Pensione per cani\": per salvare il profilo spunta questa casella. Se non hai le autorizzazioni, togli quella specializzazione.";
+
 export function dogBoardingProblem(subTags: readonly string[], qualifications: readonly string[]): string | null {
   return subTags.includes(DOG_BOARDING_SUB_TAG) && !qualifications.includes(DOG_BOARDING_DECLARATION) ? DOG_BOARDING_DECLARATION_MISSING : null;
 }
