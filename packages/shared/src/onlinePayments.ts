@@ -133,57 +133,48 @@ export const UPFRONT_PAYMENT_NOTE =
 export const CLIENT_NO_EXTRA_COST_NOTE = "Nessun costo in più per te: al sito non paghi nulla.";
 
 /**
- * "Pagamento protetto" (scelta di Luca del 17/12/2026 dopo il confronto con i
- * siti simili, docs/changelog/2026-12-17-pagamento-protetto.md): l'etichetta
- * sui preventivi che il cliente può pagare online. Dice una cosa che il sito
- * fa già (i soldi pagati online restano fermi fino alla conferma del cliente,
- * o `ONLINE_RELEASE_DAYS` giorni dopo il lavoro) e porta alla spiegazione
- * completa. Mai "garanzia" e mai una cifra massima: il rimborso viene dal
- * conto del professionista e solo se la segnalazione è accolta.
+ * Il simbolo con "Come funziona" accanto ai modi di pagare con la carta, nei
+ * preventivi: porta alla spiegazione completa. Il 17/12/2026 si chiamava
+ * "Pagamento protetto" (docs/changelog/2026-12-17-pagamento-protetto.md); lo
+ * stesso giorno Luca ha tolto il nome da tutto il sito ("forse promettiamo
+ * troppo, dobbiamo essere inattaccabili"): restano due parole di solo fatto
+ * e la frase su chi riceve i soldi e quando
+ * (docs/changelog/2026-12-17-percentuali-e-sette-giorni.md). Mai "protetto",
+ * mai "garanzia", mai una cifra massima: lo ferma `pnpm lint`
+ * (`controlla-glossario.mjs`).
  */
-export const PROTECTED_PAYMENT_LABEL = "Pagamento protetto";
+export const ONLINE_PAYMENT_HOW_LABEL = "Come funziona";
 /** Giorni dopo la chiusura del lavoro in cui i soldi passano al professionista se il cliente non conferma né segnala. */
 export const ONLINE_RELEASE_DAYS = 7;
 /**
- * La riga accanto a "Pagamento protetto": chi riceve i soldi, quando, e a
+ * La riga sul pagamento con la carta: chi riceve i soldi, quando, e a
  * quale condizione. Prima "resta fermo fino alla tua conferma": nella prova
  * con chi non conosce il sito non si capiva fermo dove, né cosa succede al
  * settimo giorno (Luca, 17/12/2026: "ricontrolla tutto come se fossi allo
  * scuro", docs/changelog/2026-12-17-pagamento-protetto-limiti.md). Sempre
  * "confermi che il lavoro è terminato": "confermi il lavoro" si leggeva
- * anche come "accetti il preventivo".
+ * anche come "accetti il preventivo". I 7 giorni si contano da quando il
+ * professionista segna il lavoro come terminato (`releaseDueAt`): lo dicono
+ * tutte le scritte con le stesse parole, non "dopo la fine del lavoro"
+ * (Luca, 17/12/2026, docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
  */
-export const PROTECTED_PAYMENT_NOTE = `Il professionista riceve quello che paghi online solo quando confermi che il lavoro è terminato, oppure ${ONLINE_RELEASE_DAYS} giorni dopo la fine del lavoro se non segnali problemi.`;
+export const ONLINE_PAYMENT_NOTE = `Il professionista riceve quello che paghi online solo quando confermi che il lavoro è terminato, oppure ${ONLINE_RELEASE_DAYS} giorni dopo che l'ha segnato come terminato, se non segnali problemi.`;
 /** La stessa cosa con "acconto con la carta, il resto direttamente a lui": vale solo per l'acconto, e lo dice. */
-export const PROTECTED_DEPOSIT_NOTE = `Il professionista riceve l'acconto solo quando confermi che il lavoro è terminato, oppure ${ONLINE_RELEASE_DAYS} giorni dopo la fine del lavoro se non segnali problemi. Il resto lo paghi a lui: non passa dal sito.`;
+export const ONLINE_DEPOSIT_NOTE = `Il professionista riceve l'acconto solo quando confermi che il lavoro è terminato, oppure ${ONLINE_RELEASE_DAYS} giorni dopo che l'ha segnato come terminato, se non segnali problemi. Il resto lo paghi a lui: non passa dal sito.`;
 /** In home e nei fumetti, dove non c'è un preventivo davanti. */
-export const ONLINE_RELEASE_RULE = `Il professionista riceve i soldi solo quando confermi che il lavoro è terminato, oppure ${ONLINE_RELEASE_DAYS} giorni dopo la fine del lavoro se non segnali problemi.`;
+export const ONLINE_RELEASE_RULE = `Il professionista riceve i soldi solo quando confermi che il lavoro è terminato, oppure ${ONLINE_RELEASE_DAYS} giorni dopo che l'ha segnato come terminato, se non segnali problemi.`;
 /** La spiegazione completa, nella pagina unica dei problemi e dei rimborsi. */
-export const PROTECTED_PAYMENT_HREF = "/problemi-e-rimborsi#pagamento-protetto";
+export const ONLINE_PAYMENT_HOW_HREF = "/problemi-e-rimborsi#pagamento-online";
 /**
  * Al professionista, dove attiva i pagamenti online e dove sceglie come farsi
- * pagare: un fatto, senza promettere più clienti. Dice da sola a quale modo si
- * riferisce (sotto l'elenco dei modi sembrava di "Tutto diretto", Luca
- * 17/12/2026) e cosa vuol dire, anche per lui: i soldi arrivano a lavoro
- * terminato. Mai "a lavoro confermato": nella seconda prova si leggeva
- * "a lavoro prenotato" (docs/changelog/2026-12-17-pagamento-protetto-limiti.md).
+ * pagare: un fatto, senza promettere più clienti. Vale per tutti e due i modi
+ * online e dice che anche l'acconto arriva a lavoro terminato: nel modulo del
+ * preventivo "Acconto online" faceva pensare di incassarlo prima di
+ * cominciare (lettura a freddo e Luca, 17/12/2026,
+ * docs/changelog/2026-12-17-percentuali-e-sette-giorni.md). Mai "a lavoro
+ * confermato": si leggeva "a lavoro prenotato".
  */
-export const PROTECTED_PAYMENT_PRO_NOTE = `Chi ti paga tutto con la carta vede "${PROTECTED_PAYMENT_LABEL}": sa che ricevi i soldi solo a lavoro terminato, quando lo conferma o dopo ${ONLINE_RELEASE_DAYS} giorni.`;
-/**
- * Il bollino sta accanto a un modo solo, quello in cui tutto passa dalla
- * carta: messo sotto l'elenco dei modi sembrava del pagamento diretto (Luca,
- * 17/12/2026). Con "acconto online, saldo diretto" fermo resta solo l'acconto:
- * lì il bollino non c'è, lo dice la finestra "Accetta il preventivo" accanto
- * alla cifra pagata con la carta.
- */
-export function showsProtectedPaymentBadge(choice: JobPaymentChoice): boolean {
-  return choice === "ONLINE";
-}
-/** Il preventivo ha il bollino? Sì se tra i modi che il cliente può davvero scegliere c'è "tutto online". */
-export function offersProtectedPayment(selectableChoices: readonly JobPaymentChoice[]): boolean {
-  return selectableChoices.some(showsProtectedPaymentBadge);
-}
-
+export const ONLINE_PAYMENT_PRO_NOTE = `Al cliente lo diciamo prima che paghi: ricevi i soldi, anche l'acconto, solo quando conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi.`;
 
 /**
  * Prezzo finale sopra il minimo del preventivo (decisione di Luca del
@@ -208,13 +199,6 @@ export function balanceChargeWaitsForClient(finalAmountEurCents: number, quoteMi
  * pagamento.
  */
 export const ONLINE_APP_FEE_PERCENT = 7;
-/**
- * Nel modulo del preventivo, sotto i modi online: quanto costa farsi pagare
- * online. Prima il modulo non lo diceva e il professionista lo scopriva in
- * "Come vieni pagato" (lettura a freddo del 17/12/2026,
- * docs/changelog/2026-12-17-scritte-pagamenti-chiare.md).
- */
-export const ONLINE_FEE_QUOTE_NOTE = `Su quello che il cliente paga online tratteniamo il ${ONLINE_APP_FEE_PERCENT}% + IVA. Sul pagamento diretto nulla.`;
 /** IVA della trattenuta (22%), come in `accounting.ts`. */
 const ONLINE_FEE_VAT_BASIS_POINTS = 2200;
 /**
@@ -237,6 +221,15 @@ export function onlineFeeWithVatPercentLabel(basisPoints: number = ONLINE_APP_FE
   return `${percent.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%`;
 }
 
+/**
+ * Nel modulo del preventivo, sotto i modi online: quanto costa farsi pagare
+ * online. Prima il modulo non lo diceva e il professionista lo scopriva in
+ * "Come vieni pagato" (lettura a freddo del 17/12/2026,
+ * docs/changelog/2026-12-17-scritte-pagamenti-chiare.md). Con la percentuale
+ * che esce davvero dal pagamento, IVA compresa: "7% + IVA" da solo lasciava il
+ * dubbio (docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
+ */
+export const ONLINE_FEE_QUOTE_NOTE = `Su quello che il cliente paga online tratteniamo il ${ONLINE_APP_FEE_PERCENT}% + IVA (${onlineFeeWithVatPercentLabel()} in tutto). Sul pagamento diretto nulla.`;
 /** Esempio in euro della trattenuta, per i testi (Pagamenti, attivazione dei pagamenti online): 200 € se non indicato. */
 export function onlineFeeExample(amountEurCents = 20_000): { amountEurCents: number; feeEurCents: number; taxableEurCents: number; vatEurCents: number; netEurCents: number } {
   const feeEurCents = onlineFeeWithVatEurCents(amountEurCents);

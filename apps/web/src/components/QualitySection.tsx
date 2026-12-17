@@ -27,7 +27,8 @@ const POINTS: { title: string; text: string; online?: boolean }[] = [
     text: `${VERIFIED_BADGE_PROMISE.charAt(0).toUpperCase()}${VERIFIED_BADGE_PROMISE.slice(1)}.`,
   },
   {
-    title: "Pagamento online protetto",
+    // Solo "Pagamento online": Luca ha tolto "protetto" da tutto il sito (docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
+    title: "Pagamento online",
     // Chi riceve i soldi, quando e a quale condizione: "bloccati" e "fermi" non dicevano dove (docs/changelog/2026-12-17-pagamento-protetto-limiti.md).
     text: ONLINE_RELEASE_RULE,
     online: true,

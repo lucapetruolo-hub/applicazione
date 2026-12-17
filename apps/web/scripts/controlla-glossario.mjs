@@ -31,6 +31,9 @@ const PHRASES = [
   // "Confermi il lavoro" si leggeva "accetti il preventivo" (lettura a freddo del 17/12,
   // docs/changelog/2026-12-17-scritte-pagamenti-chiare.md).
   [/\bconferm(i|a|ano) il lavoro\b|\ba lavoro confermato\b/i, "conferma che il lavoro è terminato"],
+  // Il nome "Pagamento protetto" è stato tolto da tutto il sito (Luca, 17/12/2026: "dobbiamo essere
+  // inattaccabili", docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
+  [/\b(pagament[oi]|acconto)( online)? protett[oi]\b/i, '"Come funziona" e la frase su chi riceve i soldi e quando'],
 ];
 
 const files = [];

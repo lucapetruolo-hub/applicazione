@@ -44,6 +44,7 @@ commento `glossario: ok`.
 | Il cliente paga con la carta sul sito | **pagamento online**, **pagato online** | pagato con Stripe, incasso elettronico |
 | Il cliente paga in contanti, bonifico o POS | **pagamento diretto**, **pagato direttamente** | pagato a mano, fuori piattaforma |
 | Pagato online, il cliente non ha ancora confermato che il lavoro è terminato | **In attesa** ("arrivano sul tuo conto quando il cliente conferma che il lavoro è terminato") | Bloccati, congelati, trattenuti |
+| I soldi pagati con la carta aspettano la conferma | **"Come funziona"** accanto ai modi con la carta e la frase "Il professionista riceve… solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo che l'ha segnato come terminato" | Pagamento protetto, acconto protetto, garanzia (Luca 17/12/2026) |
 | Il cliente dice che il lavoro è fatto | **conferma che il lavoro è terminato** | conferma il lavoro, a lavoro confermato (si leggono "accetta il preventivo") |
 | Il cliente conferma (o passano 7 giorni) | **Sbloccato**, "parte il bonifico" | liberato, accreditato, Pagato a te |
 | I soldi arrivano in banca | **In banca**, **Arrivati sul tuo conto** | payout, versamento |

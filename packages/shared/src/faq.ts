@@ -14,7 +14,7 @@
  */
 import { BAD_WORK_REPORT_DAYS, JOB_ISSUE_EVIDENCE_HOURS, JOB_ISSUE_PRO_REPLY_HOURS } from "./jobIssues";
 import { MAX_CHOSEN_PROFESSIONALS, MAX_PROFESSIONAL_CATEGORIES } from "./limits";
-import { ONLINE_APP_FEE_PERCENT, ONLINE_DEPOSIT_PERCENT, ONLINE_RELEASE_DAYS } from "./onlinePayments";
+import { ONLINE_APP_FEE_PERCENT, ONLINE_DEPOSIT_PERCENT, ONLINE_RELEASE_DAYS, onlineFeeWithVatPercentLabel } from "./onlinePayments";
 import { MAX_AWAY_DAYS } from "./away";
 import { PAST_DUE_GRACE_DAYS, SUBSCRIPTION_TIERS } from "./plans";
 import { FAQ_CLIENT_INVOICE, FAQ_HOME, type FaqAudience, type FaqItem } from "./faqHome";
@@ -489,7 +489,7 @@ export const FAQ: readonly FaqItem[] = [
     audience: "professionista",
     topic: "Pagamenti e documenti",
     question: "Quanto trattenete sui pagamenti online?",
-    answer: `Il ${ONLINE_APP_FEE_PERCENT}% + IVA di quanto pagato online, tutto compreso: dentro ci sono anche i costi della carta e del bonifico. Sui pagamenti diretti non tratteniamo nulla.`,
+    answer: `Il ${ONLINE_APP_FEE_PERCENT}% + IVA di quanto pagato online, cioè ${onlineFeeWithVatPercentLabel()} in tutto: dentro ci sono anche i costi della carta e del bonifico. Sui pagamenti diretti non tratteniamo nulla.`,
     onlineOnly: true,
     more: "/per-professionisti/pagamenti",
   },
@@ -498,7 +498,7 @@ export const FAQ: readonly FaqItem[] = [
     audience: "professionista",
     topic: "Pagamenti e documenti",
     question: "Quando arriva il bonifico?",
-    answer: `Quando il cliente conferma che il lavoro è finito, oppure ${ONLINE_RELEASE_DAYS} giorni dopo la chiusura se non segnala problemi. Da lì il bonifico arriva sulla tua banca in 1-4 giorni lavorativi.`,
+    answer: `Quando il cliente conferma che il lavoro è terminato, oppure ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi. Da lì il bonifico arriva sulla tua banca in 1-4 giorni lavorativi.`,
     onlineOnly: true,
   },
   {

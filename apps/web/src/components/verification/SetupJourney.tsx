@@ -139,7 +139,8 @@ export function setupJourney(status: MyVerificationStatus, stripeVerified: boole
   if (stripeVerified) steps.push({ ...base, state: "done", text: "Puoi ricevere acconti e saldi online." });
   else if (before.state !== "done" || !fiscalReady)
     steps.push({ ...base, state: "locked", text: !planReady ? "Dopo il piano." : identityStep ? "Dopo la verifica dell'identità." : "Dopo i dati fiscali." });
-  else steps.push({ ...base, state: "current", text: "Per farti pagare un acconto online prima del lavoro.", action: { href: PAYMENTS_ANCHOR, label: "Attiva i pagamenti online" } });
+  else steps.push({ ...base, state: "current", // Mai "acconto prima del lavoro": si leggeva "lo incassi prima" (docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
+    text: "Il cliente paga l'acconto con la carta quando accetta. Tu lo ricevi a lavoro terminato.", action: { href: PAYMENTS_ANCHOR, label: "Attiva i pagamenti online" } });
 
   return steps;
 }

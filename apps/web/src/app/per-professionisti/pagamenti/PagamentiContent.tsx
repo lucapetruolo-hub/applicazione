@@ -6,10 +6,11 @@ import {
   formatEurCents,
   ONLINE_APP_FEE_PERCENT,
   onlineFeeExample,
+  onlineFeeWithVatPercentLabel,
   faqByIds,
 } from "@professionisti/shared";
 import { Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { ProtectedPaymentProNote } from "@/components/ProtectedPayment";
+import { OnlinePaymentProNote } from "@/components/OnlinePaymentHow";
 import { useAuth } from "@/lib/AuthContext";
 import { useOnlinePayments } from "@/lib/onlinePayments";
 
@@ -79,7 +80,7 @@ const STRIPE_FEES = ["Commissione Stripe per il pagamento: la paghiamo noi", "Co
 // (docs/changelog/2026-11-12-pagina-per-professionisti.md).
 const SUMMARY = [
   "Online il cliente paga un acconto quando accetta e il saldo a lavoro chiuso, sul tuo conto Stripe.",
-  `Online tratteniamo il ${ONLINE_APP_FEE_PERCENT}% + IVA, commissioni Stripe comprese.`,
+  `Online tratteniamo il ${ONLINE_APP_FEE_PERCENT}% + IVA (${onlineFeeWithVatPercentLabel()} in tutto), commissioni Stripe comprese.`,
   "Il pagamento diretto non ha commissioni né limiti.",
 ];
 
@@ -167,13 +168,13 @@ export function PagamentiContent() {
           </Point>
           <Point n={3} title="In attesa, poi il bonifico">
             Quello che il cliente paga online arriva subito sul tuo conto Stripe e resta in attesa: non lo teniamo noi. Lo sblocchiamo
-            quando il cliente conferma che il lavoro è finito, oppure 7 giorni dopo la chiusura se non conferma e non segnala problemi, e
+            quando il cliente conferma che il lavoro è terminato, oppure 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi, e
             parte il bonifico verso la tua banca. Con una segnalazione aperta resta in attesa finché non si chiude.
           </Point>
           {/* La stessa riga della fascia in /per-professionisti (Luca, 17/12/2026, docs/changelog/2026-12-17-pagamento-protetto-limiti.md). */}
-          {onlinePayments ? <ProtectedPaymentProNote fontSize={16} /> : null}
+          {onlinePayments ? <OnlinePaymentProNote fontSize={16} /> : null}
           <Point n={4} title="Costi" list={STRIPE_FEES}>
-            Da quanto il cliente paga online tratteniamo il {ONLINE_APP_FEE_PERCENT}% più l&apos;IVA, tutto compreso. Ogni mese ti mandiamo la
+            Da quanto il cliente paga online tratteniamo il {ONLINE_APP_FEE_PERCENT}% più l&apos;IVA, cioè {onlineFeeWithVatPercentLabel()} in tutto: dentro ci sono anche i costi della carta e del bonifico. Ogni mese ti mandiamo la
             fattura delle trattenute. Il cliente non paga costi in più.
           </Point>
           <FeeExample />
