@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { careTimeLabel } from "@professionisti/shared";
 import { Icon } from "@professionisti/ui";
 
 /**
@@ -170,7 +171,7 @@ export function WeekSlotPicker<S extends WeekSlot>({
               ) : (
                 <div className="slot-pills" role="radiogroup" aria-label={`Orari di ${full}`}>
                   {items.map(({ slot, isFull }) => {
-                    const time = `${slot.startTime}–${slot.endTime}`;
+                    const time = `${slot.startTime}–${careTimeLabel(slot.endTime)}`;
                     if (isFull) {
                       return (
                         // Radio spento come una fascia non sceglibile: il lettore di schermo la legge "non disponibile".

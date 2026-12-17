@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { requestPhotosAllowed, BABYSITTER_NOT_VERIFIED_NOTE, BABYSITTER_VERIFIED_NOTE, babysitterVerifiedNote, isCareCategory, LIBRETTO_FAMIGLIA } from "./careJobs";
+import { requestPhotosAllowed, BABYSITTER_NOT_VERIFIED_NOTE, BABYSITTER_VERIFIED_NOTE, babysitterVerifiedNote, isCareCategory, LIBRETTO_FAMIGLIA, timeSlotLabel } from "./careJobs";
 import { certificationsExample, tradeCertificationTexts, tradeCertificationsFor, validInstallerQualifications } from "./installerQualifications";
 import { professionalJobProblemReasonsFor } from "./jobIssues";
 
@@ -115,4 +115,9 @@ describe("23:59 si legge 24:00", () => {
     assert.equal(careTimeLabel("23:30"), "23:30");
     assert.equal(formatAppointmentTimeRange("2026-12-25T19:00:00.000Z", "2026-12-25T23:59:00.000Z"), "19:00–24:00");
   });
+});
+
+it("una fascia che finisce a 23:59 si legge fino alle 24:00, le altre restano uguali", () => {
+  assert.equal(timeSlotLabel("19:00-23:59"), "19:00–24:00");
+  assert.equal(timeSlotLabel("09:00-10:00"), "09:00–10:00");
 });

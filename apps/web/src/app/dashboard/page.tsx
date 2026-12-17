@@ -3,7 +3,7 @@
 import { Fragment, startTransition, useCallback, useEffect, useState } from "react";
 import Link from "@/components/IntentLink";
 import { Check, CheckCircle2, Clock, Navigation, Phone, Truck } from "lucide-react";
-import { AGENDA_LOOKAHEAD_DAYS, displayBusinessName, greetingFirstName, insightsCompareSubtitle, JOB_ISSUE_LABEL, bookingToClose, formatAppointmentDate, formatAppointmentTime, formatAppointmentTimeRange, jobDayCount, invoiceToDo, issueToDoForProfessional, jobOccurrences, leadAudienceLabel, navigateUrl, onTheWaySentToday, scheduleChangeBetween, wallClockNow, wallClockToday, type AgendaAttention, type ChatAwaitingReply, type DayAhead, type ExternalJob, type MySubscription, type ProfessionalBooking, type ProfessionalInsights, type ProfessionalLead } from "@professionisti/shared";
+import { AGENDA_LOOKAHEAD_DAYS, displayBusinessName, greetingFirstName, insightsCompareSubtitle, JOB_ISSUE_LABEL, bookingToClose, formatAppointmentDate, formatAppointmentTime, formatAppointmentTimeRange, jobDayCount, invoiceToDo, issueToDoForProfessional, jobOccurrences, leadAudienceLabel, navigateUrl, onTheWaySentToday, scheduleChangeBetween, wallClockNow, wallClockToday, type AgendaAttention, type ChatAwaitingReply, type DayAhead, type ExternalJob, type MySubscription, type ProfessionalBooking, type ProfessionalInsights, type ProfessionalLead, timeSlotLabel } from "@professionisti/shared";
 import { Badge, Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { loadMyProfessionalProfile, loadMySubscription } from "@/lib/myProfessionalProfile";
@@ -983,7 +983,7 @@ function leadReceived(iso: string): string {
 function leadWanted(request: ProfessionalLead["guidedRequest"]): string | null {
   if (request.preferredDate) {
     const day = new Date(`${request.preferredDate}T00:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-    return `Per ${day}${request.preferredTimeSlot ? `, ${request.preferredTimeSlot.replace("-", "–")}` : ""}`;
+    return `Per ${day}${request.preferredTimeSlot ? `, ${timeSlotLabel(request.preferredTimeSlot)}` : ""}`;
   }
   if (request.timing === "WEEK") return "Per questa settimana";
   if (request.timing === "CALM") return "Con calma, senza fretta";

@@ -78,6 +78,7 @@ import {
   careEndChoices,
   careTimeLabel,
   CARE_EXACT_TIMES_ERROR,
+  timeSlotLabel,
 } from "@professionisti/shared";
 import { Avatar, Badge, Chip, Icon, Surface, Text, XStack, YStack, brand, radiusDoc, type IconName } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -244,7 +245,7 @@ export function RequestCard({
   // lavoro finiva in agenda nel giorno sbagliato.
   const requestedSlotText =
     gr.preferredDate && gr.preferredTimeSlot
-      ? `${new Date(`${gr.preferredDate}T00:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })} · ${gr.preferredTimeSlot.replace("-", "–")}`
+      ? `${new Date(`${gr.preferredDate}T00:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })} · ${timeSlotLabel(gr.preferredTimeSlot)}`
       : null;
   const requestedSlot = gr.preferredDate && gr.preferredTimeSlot ? modeAvailableSlots.find((sl) => sl.date === gr.preferredDate && `${sl.startTime}-${sl.endTime}` === gr.preferredTimeSlot) : undefined;
   const [selectedSlotKey, setSelectedSlotKey] = useState(requestedSlot ? slotKey(requestedSlot) : "");
@@ -596,7 +597,7 @@ export function RequestCard({
               day: "numeric",
               month: "long",
               timeZone: "UTC",
-            })} · ${gr.preferredTimeSlot.replace("-", "–")}`,
+            })} · ${timeSlotLabel(gr.preferredTimeSlot)}`,
           }
         : null;
 

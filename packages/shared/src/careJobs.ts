@@ -117,3 +117,8 @@ export function careEndChoices(start: string, slotEnd: string): string[] {
 export function careTimeLabel(time: string): string {
   return time === "23:59" ? "24:00" : time;
 }
+
+/** Fascia "19:00-23:59" da mostrare: "19:00–24:00" (prova alla cieca del 17/12: "23:59 sembra un errore"). */
+export function timeSlotLabel(timeSlot: string): string {
+  return timeSlot.split("-").map(careTimeLabel).join("–");
+}

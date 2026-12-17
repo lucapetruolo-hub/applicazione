@@ -39,6 +39,14 @@ dogsitter"): "sì" alle migliorie proposte prima di unire le PR #701, #702 e
   (`portfolioPendingUrls`).
 - **Titolo in Admin**: "Fatto grave: …" invece di "Segnalazione: Fatto grave:
   …" (due volte i due punti, Luca "si" alle 17:07).
+- **Prova alla cieca** (Luca 17/12: "fai sempre delle prove alla cieca"): due
+  lettori senza contesto, una babysitter con poca pratica e una mamma alla prima
+  volta, solo con le foto. Corretti: "Orario chiesto: … 19:00–23:59" ("sembra un
+  errore") ora "19:00–24:00" ovunque si mostra una fascia (`timeSlotLabel`:
+  richiesta del cliente, Oggi e Richieste del professionista, scelta della
+  fascia, email); l'email delle foto tolte ha il link "Chiedi che le ricontrolli
+  una persona" e parole più semplici. Esito in `analisi/prove-alla-cieca.md`
+  della cartella del progetto.
 - **Prova instabile "Cerca il tuo lavoro"**: axe misurava il contrasto durante
   la dissolvenza di 0,18 s delle pillole (`.cat-tiles-ready`). La prova ora
   aspetta la fine delle animazioni; il controllo axe resta uguale. Senza la

@@ -82,6 +82,9 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(facts).not.toContainText("Arrivo tra le");
     // L'orario esatto dentro la sera chiesta non è una "nuova data".
     await expect(clientPage.getByText("Nuova data proposta")).toHaveCount(0);
+    // La sera chiesta si legge "19:00–24:00", non "23:59" (prova alla cieca del 17/12).
+    await expect(clientPage.getByText(/Orario chiesto: .* · 19:00–24:00/)).toBeVisible();
+    await expect(clientPage.getByText("23:59")).toHaveCount(0);
     await facts.scrollIntoViewIfNeeded();
     await clientPage.waitForTimeout(400);
     await clientPage.screenshot({ path: testInfo.outputPath(`orario-esatto-cliente-${device}.png`) });

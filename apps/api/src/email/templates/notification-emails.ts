@@ -2586,11 +2586,12 @@ const BUILDERS: Record<string, Builder> = {
       title: "Foto tolte dal Portfolio",
       paragraphs: [
         count === 1 ? "Abbiamo tolto dal tuo Portfolio **1 foto o video**." : count > 1 ? `Abbiamo tolto dal tuo Portfolio **${count} tra foto e video**.` : "Abbiamo tolto delle foto dal tuo Portfolio.",
-        "**Motivazione:** tra i tuoi mestieri c'è Babysitter o Dogsitter. Sul profilo di chi fa questi lavori non si mostrano foto con bambini, documenti, targhe o numeri di telefono, e nemmeno video, che non possiamo controllare (punto 14 dei Termini).",
+        "**Motivazione:** tra i tuoi mestieri c'è Babysitter o Dogsitter. Sul profilo di chi fa questi lavori non si mostrano foto con bambini, documenti, targhe o numeri di telefono, e nemmeno video, che non possiamo controllare (sono le regole per Babysitter e Dogsitter, al punto 14 dei Termini di servizio).",
         "Le altre foto restano. Puoi caricarne di nuove, per esempio giochi, un parco o un animale che hai accudito.",
-        "La decisione l'ha presa un controllo automatico: se pensi che sia un errore, scrivici dal modulo Contatti e la ricontrolla una persona.",
+        "Le foto le ha guardate il computer, con un controllo automatico: se pensi che abbia sbagliato, scrivici dal link qui sotto e le ricontrolla una persona.",
       ],
       cta: { label: "Apri il Portfolio", url: `${frontendUrl()}/dashboard/profilo#profilo-portfolio` },
+      secondaryLink: { label: "Chiedi che le ricontrolli una persona", url: `${frontendUrl()}/contatti` },
     };
   },
   // Tipo cambiato dall'admin (migliorie del collaudo, gruppo 8).
