@@ -100,7 +100,7 @@ test("anche cercando il mestiere si scelgono più professionisti", async ({ page
   expect(href).toContain("scelti=");
   expect(href).not.toContain("descrizione=");
   // Come un cliente al primo accesso: prima risponde al banner dei cookie, che sta sopra la barra.
-  await page.getByRole("button", { name: "Rifiuta" }).click();
+  await page.getByRole("button", { name: "Solo necessari" }).click();
   await bar.getByRole("link").click();
   await expect(page).toHaveURL(/\/preventivo\?/);
   await expect(page.getByText(first).filter({ visible: true }).first()).toBeVisible();

@@ -1273,7 +1273,7 @@ export function GuidedRequestCard({
             {/* Chi ha annullato, quando e perché, come nella scheda del professionista
                 (docs/changelog/2026-11-24-chi-ha-annullato-e-quando.md). */}
             <CanceledInfo info={canceledInfo}>
-              <ClientStagePill stage={stage} moreInfo={canceledInfo !== null} label={clientStageLabel(stage, booking)} />
+              <ClientStagePill stage={stage} moreInfo={canceledInfo !== null} label={clientStageLabel(stage, booking)} interrupted={Boolean(booking?.interruptedAt)} />
             </CanceledInfo>
             <ServiceBadge online={isOnline} />
             {/* Quando serve, scelto alla richiesta (§344), solo finché si aspetta una risposta

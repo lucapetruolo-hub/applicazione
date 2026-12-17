@@ -2,7 +2,7 @@
 
 import { REQUEST_TIMING_LABEL, formatAppointmentDate, formatAppointmentTimeRange, jobDayIntervals, jobDayOf, leadAudienceLabel, type LeadAudience, formatBookingAddress, formatJobDays, type ProfessionalAvailableSlot, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
-import { REQUEST_STAGE_STYLE, professionalStageLabel, type RequestStage } from "@/lib/requestStage";
+import { REQUEST_STAGE_STYLE, stageStyleFor, professionalStageLabel, type RequestStage } from "@/lib/requestStage";
 import { Info } from "lucide-react";
 
 export const smallInputStyle = { padding: 10, borderRadius: radiusDoc, border: `1px solid ${brand.bordoCampo}`, fontSize: 16, fontFamily: "inherit", color: brand.grafite };
@@ -109,11 +109,11 @@ export function leadSearchText(lead: ProfessionalLead, stage: RequestStage | und
 }
 
 /** `label` sostituisce il nome dello stato, per esempio "Ritirata dal cliente" su una richiesta chiusa (docs/CHANGELOG.md §343). */
-export function StagePill({ stage, label, moreInfo }: { stage: RequestStage; label?: string; moreInfo?: boolean }) {
-  const s = STAGE_STYLE[stage];
+export function StagePill({ stage, label, moreInfo, interrupted }: { stage: RequestStage; label?: string; moreInfo?: boolean; interrupted?: boolean }) {
+  const s = stageStyleFor(stage, interrupted ? { interruptedAt: "si" } : null);
   return (
     <XStack alignItems="center" gap={6} paddingHorizontal="3" paddingVertical={8} borderRadius={999} backgroundColor={s.bg}>
-      <Icon name={s.icon} size={15} strokeWidth={2} color={s.fg} />
+      {s.icon ? <Icon name={s.icon} size={15} strokeWidth={2} color={s.fg} /> : null}
       <Text fontFamily="body" fontSize={16} fontWeight="700" color={s.fg}>
         {label ?? s.label}
       </Text>

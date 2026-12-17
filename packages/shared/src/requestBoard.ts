@@ -326,3 +326,31 @@ export function boardUncoveredAd(
   const link = `${siteUrl.replace(/\/$/, "")}/lavora-con-noi/${row.trade}/${provinceSlug(row.province)}`;
   return `Fai il lavoro di ${row.tradeLabel.toLowerCase()} in provincia di ${row.provinceName}? Sul nostro sito ${clients} un preventivo e nessun professionista è vicino. Guarda le richieste e iscriviti: il prezzo lo decidi tu. ${link}`;
 }
+
+/**
+ * La richiesta scelta con "Rispondi" in Lavori cercati, ricordata durante
+ * l'iscrizione: mestiere, luogo anonimo della scheda e fino a quando resta
+ * aperta (prova alla cieca del 17/12/2026, Luca sì,
+ * docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
+ */
+export type BoardSignupCard = {
+  tradeLabel: string;
+  place: string;
+  /** Fine della richiesta: la sua scadenza o la fine dei giorni in bacheca, la prima delle due. */
+  until: string;
+};
+
+/** Ultimo giorno in bacheca: la scadenza della richiesta o la fine dei giorni in bacheca, la prima delle due. */
+export function boardSignupUntil(boardAt: Date, expiresAt: Date | null): Date {
+  const listedUntil = new Date(boardAt.getTime() + BOARD_LISTING_DAYS * 24 * 60 * 60_000);
+  return expiresAt && expiresAt.getTime() < listedUntil.getTime() ? expiresAt : listedUntil;
+}
+
+const SIGNUP_DAY = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
+
+/** "Idraulico a Bormio: la richiesta resta aperta fino a martedì 12 gennaio. Appena finisci l'iscrizione puoi mandare il preventivo." */
+export function boardSignupNote(card: BoardSignupCard | null): string {
+  if (!card) return "La richiesta che hai scelto ti aspetta: appena finisci l'iscrizione puoi mandare il preventivo.";
+  const where = card.place.startsWith("Provincia di ") ? `in ${card.place.charAt(0).toLowerCase()}${card.place.slice(1)}` : `a ${card.place}`;
+  return `${card.tradeLabel} ${where}: la richiesta resta aperta fino a ${SIGNUP_DAY.format(new Date(card.until))}. Appena finisci l'iscrizione puoi mandare il preventivo.`;
+}

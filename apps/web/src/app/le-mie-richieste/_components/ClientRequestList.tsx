@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "@professionisti/ui";
 import { formatAppointmentDate, formatAppointmentTimeRange, formatEur, formatEurRange, formatJobDays, quotePriceTotals } from "@professionisti/shared";
 import type { ClientBooking, ClientGuidedRequest } from "@professionisti/api-client";
-import { REQUEST_STAGE_STYLE, clientStageLabel, type RequestStage } from "@/lib/requestStage";
+import { REQUEST_STAGE_STYLE, clientStageLabel, stageStyleFor, type RequestStage } from "@/lib/requestStage";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { DocumentsMenu } from "@/components/DocumentsMenu";
 import { formatQuoteDateRange } from "./QuoteCard";
@@ -73,7 +73,7 @@ function shortSlot(start: string, end: string | null, skipped?: string[]): strin
 
 function rowOf(request: ClientGuidedRequest, stage: RequestStage, booking: ClientBooking | null): Row {
   const group = GROUPS.find((g) => g.stages.includes(stage))?.key ?? "altre";
-  const style = REQUEST_STAGE_STYLE[stage];
+  const style = stageStyleFor(stage, booking);
   const openQuotes = request.quotes.filter((q) => q.status === "SENT" || q.status === "MODIFICATION_REQUESTED");
 
   let when = `Inviata ${shortDate(request.createdAt)}`;

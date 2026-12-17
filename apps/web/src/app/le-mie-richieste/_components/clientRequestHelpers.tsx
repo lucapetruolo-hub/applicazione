@@ -4,7 +4,7 @@ import type { ClientBooking, ClientGuidedRequest } from "@professionisti/api-cli
 import { REQUEST_TIMING_LABEL } from "@professionisti/shared";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { formatBookingAddress } from "@professionisti/shared";
-import { REQUEST_STAGE_STYLE, clientStageLabel, type RequestStage } from "@/lib/requestStage";
+import { REQUEST_STAGE_STYLE, stageStyleFor, clientStageLabel, type RequestStage } from "@/lib/requestStage";
 import { Info } from "lucide-react";
 
 // Foto E video (richiesta esplicita dell'utente), fino a 5 elementi
@@ -66,11 +66,11 @@ export function clientRequestSearchText(request: ClientGuidedRequest, stage: Req
 }
 
 /** Stessa pillola colorata di /dashboard/richieste, testo lato cliente (`CLIENT_STAGE_LABEL`). */
-export function ClientStagePill({ stage, moreInfo, label }: { stage: RequestStage; moreInfo?: boolean; label?: string }) {
-  const s = STAGE_STYLE[stage];
+export function ClientStagePill({ stage, moreInfo, label, interrupted }: { stage: RequestStage; moreInfo?: boolean; label?: string; interrupted?: boolean }) {
+  const s = stageStyleFor(stage, interrupted ? { interruptedAt: "si" } : null);
   return (
     <XStack alignItems="center" gap={6} paddingHorizontal="3" paddingVertical={8} borderRadius={999} backgroundColor={s.bg}>
-      <Icon name={s.icon} size={15} strokeWidth={2} color={s.fg} />
+      {s.icon ? <Icon name={s.icon} size={15} strokeWidth={2} color={s.fg} /> : null}
       <Text fontFamily="body" fontSize={16} fontWeight="700" color={s.fg}>
         {label ?? clientStageLabel(stage)}
       </Text>

@@ -782,7 +782,7 @@ const BUILDERS: Record<string, Builder> = {
           "Se la accetti l'appuntamento si sposta, con il pagamento com'era. Se la rifiuti resta com'è.",
           // Lo spostamento lo chiede il professionista: annullare non costa nulla
           // finché la proposta aspetta una risposta (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
-          ...(payload.fromProfessional === true ? [rescheduleFreeCancelText("client", payload.onlineDeposit === true)] : []),
+          ...(payload.fromProfessional === true ? [rescheduleFreeCancelText("client", payload.onlineDeposit === true, typeof payload.noticeHours === "number" ? payload.noticeHours : null)] : []),
         ],
         details: changeDetails(ctx, payload, "Appuntamento di adesso", "Nuova proposta", true),
         cta: toDoLink(payload, "DATE_CHANGE", "open", CLIENT_TO_DO_WORDS.answer),
@@ -1636,7 +1636,7 @@ const BUILDERS: Record<string, Builder> = {
         ? [
             `**${pro(ctx)}** ti ha proposto un'altra data per **${job(ctx)}** e aspetta ancora la tua risposta.`,
             `Se non rispondi resta l'appuntamento di adesso: **${now}**.`,
-            ...(payload.clientCancelsFree === true ? [rescheduleFreeCancelText("client", payload.onlineDeposit === true)] : []),
+            ...(payload.clientCancelsFree === true ? [rescheduleFreeCancelText("client", payload.onlineDeposit === true, typeof payload.noticeHours === "number" ? payload.noticeHours : null)] : []),
           ]
         : [
             `**${pro(ctx)}** non ha ancora risposto alla data che hai proposto per **${job(ctx)}**.`,

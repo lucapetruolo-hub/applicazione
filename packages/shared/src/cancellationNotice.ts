@@ -302,14 +302,23 @@ export function rescheduleCancellationLine(input: {
  * (giro delle novità del 17/12/2026,
  * docs/changelog/2026-12-17-errori-giro-novita.md).
  */
-export function rescheduleFreeCancelText(audience: "client" | "professional", onlineDeposit: boolean): string {
+export function rescheduleFreeCancelText(
+  audience: "client" | "professional",
+  onlineDeposit: boolean,
+  noticeHours?: number | null,
+): string {
   // "nessuna delle due date" e "ti torna sulla carta": lettura a freddo del 17/12 (Luca sì).
+  // "Dopo, valgono le regole di sempre" e le ore vere al posto di "dentro il
+  // preavviso": prova alla cieca del 17/12 (Luca sì,
+  // docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
+  const after = "Dopo, valgono le regole di sempre per annullare.";
+  const late = `anche se mancano meno di ${cancellationNoticeLabel(noticeHours)}`;
   if (audience === "professional") {
     return onlineDeposit
-      ? "Se al cliente non va bene nessuna delle due date, finché non risponde può annullare: l'acconto gli torna sulla carta."
-      : "Se al cliente non va bene nessuna delle due date, può annullare il lavoro, anche dentro il preavviso.";
+      ? `Se al cliente non va bene nessuna delle due date, finché non risponde può annullare: l'acconto gli torna sulla carta. ${after}`
+      : `Se al cliente non va bene nessuna delle due date, finché non risponde può annullare il lavoro, ${late}. ${after}`;
   }
   return onlineDeposit
-    ? "Se non ti va bene nessuna delle due date, finché non rispondi puoi annullare il lavoro: l'acconto ti torna sulla carta."
-    : "Se non ti va bene nessuna delle due date, finché non rispondi puoi annullare il lavoro, anche dentro il preavviso.";
+    ? `Se non ti va bene nessuna delle due date, finché non rispondi puoi annullare il lavoro: l'acconto ti torna sulla carta. ${after}`
+    : `Se non ti va bene nessuna delle due date, finché non rispondi puoi annullare il lavoro, ${late}. ${after}`;
 }

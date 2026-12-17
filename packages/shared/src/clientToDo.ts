@@ -245,6 +245,11 @@ function quoteFrom(quote: QuoteForToDo): number {
   return min;
 }
 
+/** "di lunedì 14 dicembre", o "dal 4 al 12 dicembre" per un lavoro su più giorni. */
+function reviewJobDay(job: Pick<ClientToDoBooking, "scheduledAt" | "scheduledEndAt">): string {
+  return formatJobDays(job.scheduledAt, job.scheduledEndAt) ?? `di ${formatAppointmentDate(job.scheduledAt, { weekday: "long", day: "numeric", month: "long" })}`;
+}
+
 function slotText(start: string, end: string | null): string {
   const days = formatJobDays(start, end);
   const time = formatAppointmentTimeRange(start, end);
@@ -456,6 +461,17 @@ export function clientToDos(input: {
         actionLabel: "Rispondi",
       });
     }
+  }
+  // Recensione a una ditta con un altro lavoro ancora da fare: si dice quale
+  // lavoro, altrimenti sembra la recensione di quello che deve ancora venire
+  // (prova alla cieca del 17/12/2026, docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
+  const jobs = [...input.jobs.values()];
+  for (const todo of list) {
+    if (todo.kind !== "REVIEW" || !todo.bookingId) continue;
+    const done = jobs.find((job) => job.id === todo.bookingId);
+    if (!done) continue;
+    const another = jobs.some((job) => job.id !== done.id && job.professionalProfileId === done.professionalProfileId && (job.status === "CONFIRMED" || job.status === "PENDING"));
+    if (another) todo.text = `Com'è andato il lavoro ${reviewJobDay(done)}? La tua recensione aiuta gli altri a scegliere.`;
   }
   return list.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }

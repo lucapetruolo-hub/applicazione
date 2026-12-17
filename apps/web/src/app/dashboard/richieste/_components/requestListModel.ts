@@ -1,5 +1,5 @@
 import { csvCell, requestRowTitle, bookingToClose, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays, formatEur, formatEurRange, quotePriceTotals, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
-import { REQUEST_STAGE_STYLE, closedStageLabel, professionalStageLabel, leadTabBucket, type RequestStage } from "@/lib/requestStage";
+import { REQUEST_STAGE_STYLE, closedStageLabel, stageStyleFor, professionalStageLabel, leadTabBucket, type RequestStage } from "@/lib/requestStage";
 import { leadDeadlines } from "@/lib/leadDeadline";
 import { professionalPaymentLabel } from "@/components/JobPaymentStatus";
 import { formatDateTime } from "./requestHelpers";
@@ -95,7 +95,7 @@ export function isToClose(booking: ProfessionalBooking | null | undefined, wallN
 export function listRow(lead: ProfessionalLead, stage: RequestStage, booking: ProfessionalBooking | null | undefined, wallNow: Date): ListRow {
   const gr = lead.guidedRequest;
   const group = listGroupOf(lead, stage);
-  const style = REQUEST_STAGE_STYLE[stage];
+  const style = stageStyleFor(stage, booking);
   const quote = lead.quote;
 
   let when = `Ricevuta ${formatDateTime(lead.createdAt)}`;
