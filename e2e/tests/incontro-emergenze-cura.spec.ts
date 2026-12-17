@@ -94,7 +94,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await proPage.goto("/dashboard/richieste");
     await proPage.getByText(description, { exact: false }).first().click();
     await expect(proPage.getByTestId("care-meeting-pro")).toContainText("Incontro di conoscenza di persona");
-    await expect(proPage.getByTestId("care-meeting-pro")).toContainText("Se dopo l'incontro non va avanti, annulla e l'acconto gli torna.");
+    await expect(proPage.getByTestId("care-meeting-pro")).toContainText("Se dopo l'incontro non vuole andare avanti, può annullare senza pagare nulla.");
     await expect(proPage.getByTestId("pet-declared-pro")).toContainText("microchip e vaccini in regola");
     await proPage.getByTestId("care-meeting-pro").scrollIntoViewIfNeeded();
     await proPage.waitForTimeout(300);

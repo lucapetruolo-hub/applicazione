@@ -168,7 +168,7 @@ export const CARE_MEETING_QUESTION = "Vuoi conoscervi prima del lavoro?";
 export const CARE_MEETING_NO = "Non serve";
 /** Sotto la scelta, per il cliente. */
 export const CARE_MEETING_CLIENT_HINT =
-  "È gratis. Vi accordate dopo che hai accettato il preventivo. Se dopo l'incontro non vuoi andare avanti, annulli e non paghi nulla: anche l'acconto ti torna.";
+  "È gratis. Giorno e ora li decidete insieme dopo che hai accettato il preventivo. Se dopo l'incontro non vuoi andare avanti, annulli e non paghi nulla; se hai già pagato qualcosa online, ti torna tutto.";
 
 /** "Incontro di conoscenza in videochiamata": la riga per il professionista e per il cliente. */
 export function careMeetingLine(mode: CareMeetingMode): string {
@@ -177,7 +177,7 @@ export function careMeetingLine(mode: CareMeetingMode): string {
 
 /** Per il professionista, sulla richiesta e sopra "Invia preventivo". */
 export const CARE_MEETING_PRO_NOTE =
-  "Il cliente vuole conoscerti prima del lavoro. È gratis ed è compreso nel preventivo: vi accordate dopo che lo accetta. Se dopo l'incontro non va avanti, annulla e l'acconto gli torna.";
+  "Il cliente vuole conoscerti prima del lavoro. L'incontro non si paga. Giorno e ora li decidete insieme dopo che il cliente ha accettato il tuo preventivo. Se dopo l'incontro non vuole andare avanti, può annullare senza pagare nulla.";
 
 /** Per il cliente, nel preventivo. */
 export const CARE_MEETING_CANCEL_NOTE = "Se dopo l'incontro non vuoi andare avanti, annulli e non paghi nulla.";
@@ -201,7 +201,7 @@ export const PET_DECLARATION_TEXT =
 export const PET_DECLARATION_ERROR = "Conferma quello che dichiari sul tuo animale.";
 /** Per il professionista, sulla richiesta. */
 export const PET_DECLARATION_PRO_NOTE =
-  "Il proprietario dichiara: microchip e vaccini in regola, nessun animale pericoloso, esotico o selvatico. Se è aggressivo o ha bisogno di cure lo trovi scritto nella descrizione.";
+  "Il proprietario dichiara: microchip e vaccini in regola, nessun animale pericoloso, esotico o selvatico. Se l'animale è aggressivo o ha bisogno di cure deve scriverlo nella descrizione: se non c'è scritto, chiediglielo in chat.";
 
 /**
  * Contatto di emergenza e veterinario (proposta 17): li scrive il cliente
@@ -223,7 +223,7 @@ export const EMERGENCY_CONTACT_PRO_LABEL = "Se il proprietario non risponde, chi
 export const VET_CONSENT_TEXT =
   "Se l'animale sta male e il dogsitter non riesce a sentirti, può portarlo dal veterinario. Le spese le paghi tu.";
 /** Il permesso qui sopra, letto dal professionista. */
-export const VET_CONSENT_PRO = "Se l'animale sta male e non riesci a sentire il proprietario, puoi portarlo dal veterinario. Le spese sono sue.";
+export const VET_CONSENT_PRO = "Se l'animale sta male e non riesci a sentire il proprietario, puoi portarlo dal veterinario. Le spese del veterinario le paga il proprietario.";
 /** Per il professionista, quando il cliente non l'ha ancora scritto. */
 export const EMERGENCY_PRO_EMPTY = "Il cliente non ha ancora scritto un contatto di emergenza.";
 
