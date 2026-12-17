@@ -60,6 +60,7 @@ const CLIENT_NEWS: Record<string, Entry> = {
   GUIDED_REQUEST_EXPIRED: ["Richiesta scaduta"],
   REQUEST_MATCHED_LATER: ["Professionista trovato"],
   WAITING_REQUEST_STILL_NEEDED: ["Ti serve ancora?", true],
+  REQUEST_CHOICE_REMINDER: ["Hai trovato qualcuno?", true],
   PROFESSIONAL_ON_THE_WAY: ["In arrivo"],
   JOB_DAY_DONE: ["Si continua domani"],
   JOB_DATES_UPDATED: ["Calendario aggiornato"],

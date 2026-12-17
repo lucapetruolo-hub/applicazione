@@ -1076,6 +1076,9 @@ model GuidedRequest {
   waitingTradeKey       String?
   // Quando è partita la domanda "Ti serve ancora?" (30 giorni senza nessuno).
   stillNeededAskedAt    DateTime?
+  // Quando è partito "Hai trovato qualcuno?" a metà del tempo della richiesta
+  // (preventivi arrivati, nessuno accettato; docs/changelog/2026-12-17-scadenze-richieste.md).
+  choiceReminderSentAt  DateTime?
   // Bacheca "Lavori cercati" (docs/changelog/2026-11-17-bacheca-lavori-cercati.md):
   // quando è entrata nella bacheca pubblica, con titolo e riassunto riscritti
   // dall'IA senza dati personali, luogo già ridotto ("Provincia di …" nei

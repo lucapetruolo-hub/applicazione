@@ -28,6 +28,8 @@ export function classifyLeadStage(lead: ProfessionalLead): RequestStage {
   if (lead.status === "DECLINED") return "chiusa";
 
   const quote = lead.quote;
+  // Senza un tuo preventivo, dopo che il cliente ha scelto un altro (17/12).
+  if (!quote && lead.otherProfessionalChosen) return "chiusa";
   if (!quote) return "da_quotare";
   // Il cliente ha accettato il preventivo di un altro (docs/CHANGELOG.md §346).
   if (quote.otherProfessionalChosen) return "chiusa";
@@ -102,7 +104,7 @@ export function bookingStageStyle(status: ProfessionalBooking["status"]): (typeo
 export function closedStageLabel(lead: ProfessionalLead): string {
   if (lead.guidedRequest.withdrawnByClient) return "Ritirata dal cliente";
   if (lead.status === "DECLINED") return "Rifiutata da te";
-  if (lead.quote?.otherProfessionalChosen) return "Scelto un altro";
+  if (lead.quote?.otherProfessionalChosen || lead.otherProfessionalChosen) return "Scelto un altro";
   if (lead.quote?.status === "WITHDRAWN") return "Preventivo ritirato";
   if (lead.quote?.status === "REJECTED") return lead.quote.canResend ? "Rifiutato, puoi rimandarlo" : "Preventivo rifiutato";
   return "Chiusa";
@@ -124,7 +126,7 @@ export function describeClosedReason(lead: ProfessionalLead): string {
   const withdrawn = lead.guidedRequest.withdrawnByClient;
   if (withdrawn) return withdrawn.reason ? `Il cliente l'ha ritirata: ${REQUEST_WITHDRAW_REASON_PROFESSIONAL_LABEL[withdrawn.reason]}.` : "Il cliente l'ha ritirata.";
   if (lead.status === "DECLINED") return "Hai rifiutato questa richiesta." + (lead.declineNote ? ` Nota: "${lead.declineNote}"` : "");
-  if (lead.quote?.otherProfessionalChosen) return "Il cliente ha scelto un altro professionista per questa richiesta.";
+  if (lead.quote?.otherProfessionalChosen || lead.otherProfessionalChosen) return "Il cliente ha scelto un altro professionista per questa richiesta.";
   if (lead.quote?.status === "WITHDRAWN") return "Hai ritirato il preventivo inviato per questa richiesta.";
   if (lead.quote?.status === "REJECTED")
     return "Il cliente ha rifiutato il preventivo che hai inviato." + (lead.quote.rejectionNote ? ` Nota: "${lead.quote.rejectionNote}"` : "");
