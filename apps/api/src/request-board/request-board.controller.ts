@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, HttpCode, NotFoundException, Post, Query, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { Throttle } from "@nestjs/throttler";
 import { BOARD_MAP_TIMINGS, boardAlertSchema, boardReplySchema, isBoardTrade, isProfessionalCategorySlug, PROVINCE_NAMES, type BoardAlertInput, type BoardReplyInput } from "@professionisti/shared";
@@ -77,6 +77,20 @@ export class RequestBoardController {
     const slug = category?.trim() ?? "";
     if (!isProfessionalCategorySlug(slug) || !PROVINCE_NAMES[code]) throw new BadRequestException("Mestiere o provincia non validi.");
     return this.demands.get(`${slug}|${code}`, () => this.board.demand(slug, code));
+  }
+
+  /**
+   * La scheda scelta con "Rispondi", per ricordarla durante l'iscrizione
+   * (prova alla cieca del 17/12/2026): solo mestiere, luogo anonimo e fino a
+   * quando resta aperta, come già mostra la bacheca a tutti.
+   */
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get("signup-card")
+  async signupCard(@Query("id") id?: string) {
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) throw new BadRequestException("Richiesta non valida.");
+    const card = await this.board.signupCard(id);
+    if (!card) throw new NotFoundException("Questa richiesta non è più in Lavori cercati.");
+    return card;
   }
 
   /** Riquadro "Lavori cercati" nella pagina Oggi: solo le richieste a cui chi chiede può rispondere. */

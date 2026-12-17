@@ -78,6 +78,27 @@ export const REQUEST_STAGE_STYLE: Record<RequestStage, { label: string; icon: Ic
 };
 
 /**
+ * Lavoro chiuso con "Interrompi il lavoro": grigio e senza spunta, perché il
+ * verde con la spunta faceva pensare a un lavoro finito bene (prova alla
+ * cieca del 17/12/2026, Luca sì, docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
+ */
+export const INTERRUPTED_STAGE_STYLE: { label: string; icon: IconName | null; fg: string; bg: string; border: string } = {
+  label: "Interrotto",
+  icon: null,
+  fg: brand.grafite70,
+  bg: brand.gesso,
+  border: brand.filetto,
+};
+
+/** Stile della pillola di una richiesta, con il caso "Interrotto". */
+export function stageStyleFor(
+  stage: RequestStage,
+  booking?: { interruptedAt?: string | null } | null,
+): { label: string; icon: IconName | null; fg: string; bg: string; border: string } {
+  return stage === "completata" && booking?.interruptedAt ? INTERRUPTED_STAGE_STYLE : REQUEST_STAGE_STYLE[stage];
+}
+
+/**
  * Stesso stile per un lavoro accettato (`ProfessionalBooking`, non un
  * `ProfessionalLead`) — richiesta esplicita dell'utente: "rendi la
  * dashboard del professionista più colorata e omogenea alle richieste

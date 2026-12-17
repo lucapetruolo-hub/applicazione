@@ -55,7 +55,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     ).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     // Foto di tutta la fascia (titolo e i tre passi), senza l'avviso dei cookie davanti.
-    await page.getByRole("button", { name: "Rifiuta", exact: true }).click();
+    await page.getByRole("button", { name: "Solo necessari", exact: true }).click();
     await title.locator("xpath=ancestor::*[.//ol][1]").screenshot({ path: testInfo.outputPath(`scritte-pagamenti-per-professionisti-${device}.png`) });
     await context.close();
   });
@@ -74,7 +74,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     ).toBeVisible();
     // "Contatti privati" non diceva di chi sono i contatti.
     await expect(page.getByText("Contatti privati. Il professionista vede telefono e indirizzo solo se accetti il suo preventivo.", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Rifiuta", exact: true }).click();
+    await page.getByRole("button", { name: "Solo necessari", exact: true }).click();
     await point.scrollIntoViewIfNeeded();
     // La sezione compare con una dissolvenza: si aspetta che sia finita prima della foto.
     await page.waitForTimeout(1200);

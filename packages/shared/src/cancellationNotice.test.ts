@@ -1,9 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { freeCancellationUntilLabel } from "./cancellationNotice";
+import { freeCancellationUntilLabel, rescheduleFreeCancelText as freeCancel } from "./cancellationNotice";
 
 // Orari "di parete": 10 novembre 08:00 italiane salvate come 08:00 UTC.
 test("annullamento gratuito fino al giorno e all'ora prima del preavviso", () => {
   assert.equal(freeCancellationUntilLabel("2026-11-10T08:00:00.000Z", 24), "lunedì 9 novembre alle 08:00");
   assert.equal(freeCancellationUntilLabel("2026-11-10T08:00:00.000Z", 72), "sabato 7 novembre alle 08:00");
+});
+
+// Prova alla cieca del 17/12/2026 (docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
+
+test("annullare dopo un'altra data del professionista: ore vere e cosa vale dopo", () => {
+  for (const audience of ["client", "professional"] as const) {
+    for (const online of [true, false]) {
+      const text = freeCancel(audience, online, 48);
+      assert.ok(text.endsWith("Dopo, valgono le regole di sempre per annullare."), text);
+      assert.ok(!text.includes("preavviso"), text);
+    }
+    assert.match(freeCancel(audience, false, 48), /anche se mancano meno di 48 ore/);
+    assert.match(freeCancel(audience, false, null), /anche se mancano meno di 24 ore/);
+  }
 });

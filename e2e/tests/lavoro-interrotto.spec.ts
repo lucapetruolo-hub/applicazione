@@ -104,6 +104,11 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
     await expect(clientPage.getByText("Interrotto", { exact: true }).first()).toBeVisible();
     await expect(clientPage.getByText("Terminato", { exact: true })).toHaveCount(0);
+    // Grigio e senza spunta: il verde con la spunta sembrava "finito bene"
+    // (prova alla cieca del 17/12/2026, docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
+    const pill = clientPage.getByText("Interrotto", { exact: true }).last();
+    await expect(pill).toHaveCSS("color", "rgb(94, 90, 84)");
+    await expect(pill.locator("xpath=..").locator("svg")).toHaveCount(0);
     // Il riquadro per confermare dice che è stato interrotto.
     await expect(clientPage.getByText("Lavoro interrotto", { exact: true })).toBeVisible();
     await expect(clientPage.getByRole("button", { name: "Conferma", exact: true })).toBeVisible();

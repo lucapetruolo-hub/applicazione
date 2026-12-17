@@ -14,10 +14,17 @@ describe("acconto nelle email sullo spostamento", () => {
   it("nuova data dal professionista, pagamento diretto: nessun acconto", () => {
     const body = text("QUOTE_DATE_CHANGED", { booked: true, fromProfessional: true, bookingId: "b1", from: slot, to: slot });
     expect(body).not.toMatch(/acconto/);
-    expect(body).toMatch(/puoi annullare il lavoro, anche dentro il preavviso/);
+    expect(body).toMatch(/puoi annullare il lavoro, anche se mancano meno di 24 ore\. Dopo, valgono le regole di sempre per annullare\./);
+    expect(body).not.toMatch(/preavviso/);
+  });
+  it("prova alla cieca del 17/12: le ore vere del lavoro, non \"preavviso\"", () => {
+    const body = text("QUOTE_DATE_CHANGED", { booked: true, fromProfessional: true, noticeHours: 72, bookingId: "b1", from: slot, to: slot });
+    expect(body).toMatch(/anche se mancano meno di 3 giorni/);
   });
   it("nuova data dal professionista, acconto online: lo dice", () => {
-    expect(text("QUOTE_DATE_CHANGED", { booked: true, fromProfessional: true, onlineDeposit: true, bookingId: "b1", from: slot, to: slot })).toMatch(/l'acconto ti torna sulla carta/);
+    expect(text("QUOTE_DATE_CHANGED", { booked: true, fromProfessional: true, onlineDeposit: true, bookingId: "b1", from: slot, to: slot })).toMatch(
+      /l'acconto ti torna sulla carta\. Dopo, valgono le regole di sempre per annullare\./,
+    );
   });
   it("ultimo avviso al cliente: acconto solo se c'è", () => {
     const base = { audience: "client", proposedBy: "PROFESSIONAL", clientCancelsFree: true, bookingId: "b1", from: slot, to: slot };

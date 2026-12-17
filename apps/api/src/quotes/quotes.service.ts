@@ -1234,6 +1234,7 @@ export class QuotesService {
       change,
       ...(quote.clientProposedDate ? {} : { fromProfessional: true }),
       ...(onlineDeposit ? { onlineDeposit: true } : {}),
+      noticeHours: booking.cancellationNoticeHours,
       ...(note ? { note } : {}),
       from: slotPayload(booking.scheduledAt, booking.scheduledEndAt),
       to: slotPayload(start, end),

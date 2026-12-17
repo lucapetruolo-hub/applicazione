@@ -20,6 +20,7 @@ import {
   italianComuni,
   PROVINCE_NAMES,
   BOARD_REPLY_RADIUS_KM,
+  boardSignupUntil,
   boardTradeLabel,
   findComuneByName,
   isBoardTrade,
@@ -28,6 +29,7 @@ import {
   type BoardCard,
   type BoardPage,
   type BoardReplyResult,
+  type BoardSignupCard,
   type BoardSummary,
   type BoardTrade,
 } from "@professionisti/shared";
@@ -232,6 +234,35 @@ export class RequestBoardService {
       this.logger.warn(`Riassunto della bacheca non riuscito: la richiesta riprova al prossimo giro. ${error instanceof Error ? error.message : ""}`);
       return null;
     }
+  }
+
+  /**
+   * La scheda scelta con "Rispondi", ricordata durante l'iscrizione: solo
+   * quello che la bacheca mostra già a tutti (mestiere e luogo anonimo) e fino
+   * a quando resta aperta, o null se non è più in bacheca (prova alla cieca del
+   * 17/12/2026, docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
+   */
+  async signupCard(id: string, now: Date = new Date()): Promise<BoardSignupCard | null> {
+    const row = await this.prisma.guidedRequest.findFirst({
+      where: { ...this.listedWhere(now), id },
+      select: {
+        id: true,
+        boardTrade: true,
+        boardTitle: true,
+        boardSummary: true,
+        boardPlace: true,
+        boardProvince: true,
+        boardAt: true,
+        serviceMode: true,
+        timing: true,
+        expiresAt: true,
+        _count: { select: { quotes: { where: { status: { in: [...ACTIVE_QUOTE_STATUSES] } } } } },
+      },
+    });
+    if (!row?.boardAt) return null;
+    const card = boardCardOf({ ...row, photoCount: 0, quoteCount: row._count.quotes });
+    if (!card) return null;
+    return { tradeLabel: card.tradeLabel, place: card.place, until: boardSignupUntil(row.boardAt, row.expiresAt).toISOString() };
   }
 
   /** Una pagina di schede per mestiere e provincia (o di tutta Italia), prima quelle con meno preventivi. */

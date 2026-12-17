@@ -7,6 +7,7 @@ import type {
   BoardMapBounds,
   BoardMapResult,
   BoardNearMe,
+  BoardSignupCard,
   BoardSummary,
   BoardReplyResult,
   BoardAlertInput,
@@ -1584,6 +1585,8 @@ export function createApiClient(config: ApiClientConfig) {
     /** Riquadro "Lavori cercati" nella pagina Oggi: richieste a cui il professionista può rispondere. */
     getBoardNearMe: (token: string) => request<BoardNearMe>("/request-board/near-me", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
     /** Mestiere e provincia con almeno una scheda, per i link e per Google. */
+    /** La richiesta scelta con "Rispondi", ricordata durante l'iscrizione (prova alla cieca del 17/12/2026). */
+    getBoardSignupCard: (id: string) => request<BoardSignupCard>(`/request-board/signup-card?id=${encodeURIComponent(id)}`, { cache: "no-store" }),
     getRequestBoardSummary: () => request<BoardSummary>("/request-board/summary", { cache: "no-store" }),
     /** Richieste del mese per mestiere e provincia (null sotto le 10), per le pagine /cerca. */
     getRequestDemand: (category: string, province: string) =>

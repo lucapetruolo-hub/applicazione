@@ -203,4 +203,15 @@ describe("nextClientAppointment", () => {
     assert.equal(next?.guidedRequestId, "r2");
     assert.equal(next?.when, "Giovedì 3 dicembre, 09:00–11:00");
   });
+  // Prova alla cieca del 17/12/2026 (docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
+  it("recensione a una ditta con un altro lavoro da fare: dice quale lavoro", () => {
+    const done = booking("r1", { status: "COMPLETED", canReview: true, clientConfirmedCompletedAt: "2026-11-25T12:00:00.000Z", scheduledAt: "2026-11-24T09:00:00.000Z", scheduledEndAt: "2026-11-24T11:00:00.000Z" });
+    const alone = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", done]]), now: NOW }).find((t) => t.kind === "REVIEW");
+    assert.equal(alone?.text, "Com'è andata? La tua recensione aiuta gli altri a scegliere.");
+    const next = booking("r2");
+    const both = clientToDos({ requests: [request("r1"), request("r2")], jobs: new Map([["r1", done], ["r2", next]]), now: NOW }).find((t) => t.kind === "REVIEW");
+    assert.equal(both?.text, "Com'è andato il lavoro di martedì 24 novembre? La tua recensione aiuta gli altri a scegliere.");
+    const other = clientToDos({ requests: [request("r1"), request("r2")], jobs: new Map([["r1", done], ["r2", booking("r2", { professionalProfileId: "p2" })]]), now: NOW }).find((t) => t.kind === "REVIEW");
+    assert.equal(other?.text, alone?.text);
+  });
 });

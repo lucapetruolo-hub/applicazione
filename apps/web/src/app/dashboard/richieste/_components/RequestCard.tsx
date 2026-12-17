@@ -1236,7 +1236,7 @@ export function RequestCard({
             {/* Chi ha annullato, quando e perché, al passaggio del mouse o con un tocco
                 (docs/changelog/2026-11-24-chi-ha-annullato-e-quando.md). */}
             <CanceledInfo info={canceledInfo}>
-              <StagePill stage={stage} label={stage === "chiusa" ? closedStageLabel(lead) : stage === "completata" ? professionalStageLabel(stage, booking) : undefined} moreInfo={canceledInfo !== null} />
+              <StagePill stage={stage} label={stage === "chiusa" ? closedStageLabel(lead) : stage === "completata" ? professionalStageLabel(stage, booking) : undefined} moreInfo={canceledInfo !== null} interrupted={Boolean(booking?.interruptedAt)} />
             </CanceledInfo>
             <ServiceBadge online={isOnline} />
             {/* Quando serve, scelto dal cliente (§344), solo finché la richiesta aspetta
@@ -2841,7 +2841,7 @@ export function RequestCard({
               <BusyTimeNotice bookings={counterBusy.bookings} roomLeft={counterBusy.roomLeft} />
               {canProposeBookedDate || movingVisit ? (
                 <Text fontSize={13} color={brand.grafite70}>
-                  Il cliente accetta o rifiuta: fino ad allora resta l&apos;appuntamento di adesso. {rescheduleFreeCancelText("professional", booking?.payment?.method === "ONLINE")}
+                  Il cliente accetta o rifiuta: fino ad allora resta l&apos;appuntamento di adesso. {rescheduleFreeCancelText("professional", booking?.payment?.method === "ONLINE", lead.quote?.cancellationNoticeHours)}
                 </Text>
               ) : null}
               <textarea aria-label="Nota per il cliente" value={counterNote} onChange={(e) => setCounterNote(e.target.value)} placeholder="Nota per il cliente (facoltativa)" rows={2} style={{ ...smallInputStyle, resize: "vertical" }} />

@@ -100,7 +100,7 @@ export function BookedDateChangeAnswer({
       {dateChange.clientCancelsFree ? (
         // Lo spostamento l'ha chiesto il professionista (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
         <Text fontSize={13} color={brand.grafite70} data-testid="reschedule-free-cancel">
-          {rescheduleFreeCancelText("client", booking.payment?.method === "ONLINE")}
+          {rescheduleFreeCancelText("client", booking.payment?.method === "ONLINE", booking.cancellationNoticeHours)}
         </Text>
       ) : null}
       {cancelLine && !dateChange.extraDay ? (

@@ -21,7 +21,7 @@ const buttonStyle = {
   fontFamily: "inherit",
 } as const;
 
-/** Stesso aspetto per "Rifiuta" e "Accetta": verde di marca pieno, nessuno dei due spinto più dell'altro. */
+/** Stesso aspetto per "Solo necessari" e "Accetta": verde di marca pieno, nessuno dei due spinto più dell'altro. */
 const choiceStyle = { ...buttonStyle, backgroundColor: "#1e6b6e", color: "#ffffff", border: "1.5px solid #1e6b6e" } as const;
 
 export function CookieBanner() {
@@ -161,9 +161,11 @@ export function CookieBanner() {
         {/* Due bottoni identici: rifiutare dev'essere facile quanto accettare
             (Garante privacy, linee guida cookie 2021; EDPB 03/2022). Prima
             "Accetta" era pieno e "Rifiuta" solo bordato (ispezione del 2/12/2026,
-            docs/changelog/2026-12-02-recesso-54-bis.md). */}
+            docs/changelog/2026-12-02-recesso-54-bis.md). "Solo necessari" al
+            posto di "Rifiuta": accanto al "Rifiuta" di una data si confondevano
+            (prova alla cieca del 17/12/2026, docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md). */}
         <button type="button" onClick={deny} style={choiceStyle}>
-          Rifiuta
+          Solo necessari
         </button>
         <button type="button" onClick={accept} style={choiceStyle}>
           Accetta

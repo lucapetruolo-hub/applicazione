@@ -13,6 +13,8 @@ import {
   passwordContainsEmail,
   passwordProblem,
   subscriptionTierInfo,
+  boardSignupNote,
+  type BoardSignupCard,
   type ProfessionalCategorySlug,
   type ProfessionalEntityTypeValue,
   type SubscriptionTier,
@@ -222,7 +224,7 @@ function entityChoiceFromParam(param: string | null) {
   return ENTITY_CHOICES.find((choice) => choice.param === param) ?? null;
 }
 
-function EntityTypeScreen({ hrefFor, onBack, chosenTier, boardRequest = false }: { hrefFor: (param: string) => string; onBack: () => void; chosenTier: SubscriptionTier | null; boardRequest?: boolean }) {
+function EntityTypeScreen({ hrefFor, onBack, chosenTier, boardRequestId = null }: { hrefFor: (param: string) => string; onBack: () => void; chosenTier: SubscriptionTier | null; boardRequestId?: string | null }) {
   return (
     <ProfessionalSignupLayout
       step={1}
@@ -232,7 +234,7 @@ function EntityTypeScreen({ hrefFor, onBack, chosenTier, boardRequest = false }:
       subtitle="Così ti chiediamo solo i dati fiscali che servono a te."
       onBack={onBack}
       chosenTier={chosenTier}
-      boardRequest={boardRequest}
+      boardRequestId={boardRequestId}
       showClientLink={false}
     >
       <YStack gap="3">
@@ -297,6 +299,37 @@ function SignupChoicesSummary({
 
 
 /**
+ * La richiesta scelta in Lavori cercati: mestiere, luogo e fino a quando resta
+ * aperta (prova alla cieca del 17/12/2026, docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
+ * Se non è più in bacheca la riga non compare: niente promessa che non vale.
+ */
+function BoardRequestNote({ id }: { id: string }) {
+  const [card, setCard] = useState<BoardSignupCard | null | "gone">(null);
+  useEffect(() => {
+    let alive = true;
+    apiClient
+      .getBoardSignupCard(id)
+      .then((found) => alive && setCard(found))
+      .catch((error: unknown) => {
+        // Senza rete resta la frase generica; una richiesta chiusa toglie la riga.
+        if (alive && !isNetworkError(error)) setCard("gone");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+  if (card === "gone") return null;
+  return (
+    <XStack gap="2" alignItems="flex-start" role="note" data-testid="signup-board-request">
+      <Icon name="clock" size={16} color={brand.verificato} />
+      <Text fontSize={15} color={brand.grafite} flex={1}>
+        {boardSignupNote(card)}
+      </Text>
+    </XStack>
+  );
+}
+
+/**
  * Registrazione del professionista nella stessa scheda della scelta del
  * ruolo (docs/CHANGELOG.md §181). Una colonna sola anche sul computer, senza
  * foto e vantaggi accanto (scelta di Luca,
@@ -312,12 +345,12 @@ function ProfessionalSignupLayout({
   subtitle = "Poi completi il profilo e ricevi le richieste.",
   showClientLink = true,
   chosenTier = null,
-  boardRequest = false,
+  boardRequestId = null,
   onBack,
 }: {
   children: ReactNode;
-  /** Arriva da "Rispondi" in Lavori cercati: si ricorda che la richiesta lo aspetta (giro delle novità del 17/12). */
-  boardRequest?: boolean;
+  /** Arriva da "Rispondi" in Lavori cercati: si ricorda quale richiesta lo aspetta e fino a quando (giro delle novità e prova alla cieca del 17/12). */
+  boardRequestId?: string | null;
   step?: number;
   /** Accanto a "Passo N di 3" (sul primo: quanto ci vuole). */
   stepNote?: string;
@@ -336,14 +369,7 @@ function ProfessionalSignupLayout({
         <Surface className="auth-card-in pro-signup-card" width="100%" borderRadius={radiusDocLg} padding="6" gap="5">
           <AuthStepHeader icon={icon} title={title} subtitle={subtitle || undefined} step={{ current: step, total: PRO_STEPS, note: stepNote }} onBack={onBack} />
           {chosenTier ? <ChosenPlanChip tier={chosenTier} changeHref={CHANGE_PLAN_HREF} /> : null}
-          {boardRequest ? (
-            <XStack gap="2" alignItems="flex-start" role="note" data-testid="signup-board-request">
-              <Icon name="clock" size={16} color={brand.verificato} />
-              <Text fontSize={15} color={brand.grafite} flex={1}>
-                La richiesta che hai scelto ti aspetta: appena finisci l&apos;iscrizione puoi mandare il preventivo.
-              </Text>
-            </XStack>
-          ) : null}
+          {boardRequestId ? <BoardRequestNote id={boardRequestId} /> : null}
           {children}
           {showClientLink ? (
             <Text fontSize={16} textAlign="center" color={brand.grafite70}>
@@ -527,7 +553,7 @@ function RegistratiForm() {
   }
 
   if (!entityChoice) {
-    return <EntityTypeScreen hrefFor={(param) => hrefWith("tipo", param)} onBack={() => setParam("ruolo", null)} chosenTier={chosenTier} boardRequest={!!boardRequestId} />;
+    return <EntityTypeScreen hrefFor={(param) => hrefWith("tipo", param)} onBack={() => setParam("ruolo", null)} chosenTier={chosenTier} boardRequestId={boardRequestId} />;
   }
 
   // Con Google Sign-In questa pagina può autenticare anche un account
@@ -939,7 +965,7 @@ function RegistratiForm() {
 
   return (
     <>
-    <ProfessionalSignupLayout onBack={() => setParam("tipo", null)} boardRequest={!!boardRequestId}>{formFields}</ProfessionalSignupLayout>
+    <ProfessionalSignupLayout onBack={() => setParam("tipo", null)} boardRequestId={boardRequestId}>{formFields}</ProfessionalSignupLayout>
     {pendingGoogleIdToken ? (
       <GoogleConsentModal
         consent={legalConsent}
