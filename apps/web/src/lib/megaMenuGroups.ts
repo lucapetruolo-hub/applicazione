@@ -25,7 +25,7 @@ export const MEGA_MENU_MICRO_DESCRIPTION: Record<ProfessionalCategorySlug, strin
   imbianchino: "Tinteggiature interni ed esterni",
   pulizie: "Casa, ufficio, fine cantiere",
   giardiniere: "Manutenzione e progettazione giardini",
-  traslochi: "Traslochi, sgomberi e svuota cantine",
+  traslochi: "Locali, lunga distanza, svuota cantine",
   fabbro: "Serrature, cancelli, aperture porte",
   climatizzazione: "Caldaie, condizionatori e pompe di calore",
   muratore: "Ristrutturazioni e opere murarie",

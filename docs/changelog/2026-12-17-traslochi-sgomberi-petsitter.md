@@ -48,7 +48,7 @@ correzioni). "ok" del 17/12 per partire.
   (Tappezziere), lavare divani e tappeti = pulizie; smartphone e computer =
   nessun mestiere (Tecnico informatico). Banco rifatto, vedi sotto.
 - "Cerca il tuo lavoro": svuotacantine, educatore e addestratore cinofilo.
-  Menu: "Traslochi, sgomberi e svuota cantine" e "Cani e gatti: passeggiate,
+  Menu: "Locali, lunga distanza, svuota cantine" e "Cani e gatti: passeggiate,
   visite, educazione".
 - Frase del banco dei mestieri nuovi M026 ("La televisione non si accende
   più") ora etichettata Elettrodomestici (cartella del progetto).
