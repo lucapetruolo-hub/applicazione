@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BRAND, PRIVATE_INSTALLER_CLIENT_NOTE, privateInstallerClientNote, completedJobsByTradeLine, COVER_DESKTOP_SPACE, COVER_PHONE_SPACE, COVER_WIDE_MIN_WIDTH, COVER_WIDE_SPACE, MAX_CHOSEN_PROFESSIONALS, profileCover, PROFILE_REQUEST_SOURCE_PARAM, formatAppointmentDate, STRIPE_VERIFIED_BADGE, TRADER_STATUS_COPY, shownServicePriceUnit, formatServicePriceRange, serviceCategoryOf, subTagLabel, spokenLanguagesInSentence, installerQualificationsText, tradeCertificationTexts, FGAS_REGISTRY_SEARCH_URL, type ProfessionalAgenda, type ProfessionalCategorySlug, type ProfessionalDetail } from "@professionisti/shared";
+import { babysitterVerifiedNote, BRAND, PRIVATE_INSTALLER_CLIENT_NOTE, privateInstallerClientNote, completedJobsByTradeLine, COVER_DESKTOP_SPACE, COVER_PHONE_SPACE, COVER_WIDE_MIN_WIDTH, COVER_WIDE_SPACE, MAX_CHOSEN_PROFESSIONALS, profileCover, PROFILE_REQUEST_SOURCE_PARAM, formatAppointmentDate, STRIPE_VERIFIED_BADGE, TRADER_STATUS_COPY, shownServicePriceUnit, formatServicePriceRange, serviceCategoryOf, subTagLabel, spokenLanguagesInSentence, installerQualificationsText, tradeCertificationTexts, FGAS_REGISTRY_SEARCH_URL, type ProfessionalAgenda, type ProfessionalCategorySlug, type ProfessionalDetail } from "@professionisti/shared";
 import { Badge, BadgeInfo, Button, ProfessionalKindBadge, Chip, EmptyState, Icon, PriceLine, Rating, SERVICE_PRICE_NOTE, brand } from "@professionisti/ui";
 import { IconActionButton } from "@/components/IconActionButton";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
@@ -584,6 +584,13 @@ export function ProfessionalDetailContent({
                   {privateInstallerClientNote(professional.traderStatus === "PRIVATE", professional.categories.map((category) => category.slug)) ? (
                     <span className={`is_Text ${styles.small}`} data-testid="privato-impianti">
                       {PRIVATE_INSTALLER_CLIENT_NOTE}
+                    </span>
+                  ) : null}
+                  {/* Babysitter: "Verificato" è solo l'identità, il casellario lo chiede la famiglia
+                      (docs/changelog/2026-12-17-babysitter-casellario-in-regola.md). */}
+                  {babysitterVerifiedNote(professional.categories.map((category) => category.slug), professional.verified) ? (
+                    <span className={`is_Text ${styles.small}`} data-testid="babysitter-verificato">
+                      {babysitterVerifiedNote(professional.categories.map((category) => category.slug), professional.verified)}
                     </span>
                   ) : null}
                   {professional.rating !== null ? (

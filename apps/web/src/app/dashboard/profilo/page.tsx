@@ -29,7 +29,7 @@ import {
   type MyProfessionalProfile,
   type MyProfilePreview,
   type MyVerificationStatus,
-  type ProfessionalCategorySlug, professionalPath, validInstallerQualifications, qualificationServicesFor, hasFgasCategory, validFgasNumber, FGAS_NUMBER_MAX_LENGTH, parseSubscriptionTier, subscriptionTierInfo, type SubscriptionTier, profileTextContactMessage, DEFAULT_ENGAGEMENT_RADIUS_KM, DEFAULT_URGENT_ENGAGEMENT_RADIUS_KM
+  type ProfessionalCategorySlug, professionalPath, validInstallerQualifications, certificationsExample, qualificationServicesFor, hasFgasCategory, validFgasNumber, FGAS_NUMBER_MAX_LENGTH, parseSubscriptionTier, subscriptionTierInfo, type SubscriptionTier, profileTextContactMessage, DEFAULT_ENGAGEMENT_RADIUS_KM, DEFAULT_URGENT_ENGAGEMENT_RADIUS_KM
 } from "@professionisti/shared";
 import { Autocomplete, Button, Chip, Icon, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -1767,7 +1767,7 @@ export default function DashboardProfiloPage() {
             <textarea aria-label="Certificazioni e qualifiche"
               value={certifications}
               onChange={(e) => setCertifications(e.target.value)}
-              placeholder="Es. Patentino gas F-gas, certificazione impianti elettrici CEI 64-8."
+              placeholder={certificationsExample(categorySlugs)}
               rows={2}
               maxLength={500}
               style={{ ...inputStyle, resize: "vertical" }}

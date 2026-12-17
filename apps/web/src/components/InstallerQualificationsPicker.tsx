@@ -68,7 +68,7 @@ export function InstallerQualificationsPicker({
             Certificazioni
           </Text>
           <Text fontSize={13} color={brand.grafite70}>
-            Spunta solo se hai il certificato. Sul profilo i clienti la vedono come dichiarata da te.
+            Spunta solo quello che hai davvero. Sul profilo i clienti vedono che lo dichiari tu.
           </Text>
           <YStack gap="2">
             {certifications.map((item) => (

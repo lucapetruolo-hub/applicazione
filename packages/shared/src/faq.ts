@@ -205,6 +205,25 @@ export const FAQ: readonly FaqItem[] = [
     answer:
       "Che abbiamo controllato l'identità del professionista con un documento. Esperienza, qualifiche e assicurazione invece le scrive lui, e ne risponde lui.",
   },
+  // Mestieri di cura (docs/changelog/2026-12-17-babysitter-casellario-in-regola.md).
+  {
+    id: "babysitter-sicura",
+    audience: "cliente",
+    topic: "Fiducia e sicurezza",
+    question: "Come scelgo una babysitter o un dogsitter di cui fidarmi?",
+    answer:
+      "Il bollino \"Verificato\" vuol dire solo che abbiamo controllato l'identità. Leggi recensioni e profilo e, al primo incontro, guarda il documento e il certificato del casellario giudiziale (dice se una persona ha condanne penali): sul profilo vedi se la babysitter dichiara di averlo. La scelta e le istruzioni restano tue.",
+    more: "/termini#cura",
+  },
+  {
+    id: "babysitter-in-regola",
+    audience: "cliente",
+    topic: "Fiducia e sicurezza",
+    question: "Come pago in regola la babysitter?",
+    answer:
+      "Per poche ore l'anno, con il Libretto Famiglia dell'INPS; se lavora per te in modo stabile, con un contratto di lavoro domestico; se ha la partita IVA, ti fa la fattura. Il datore di lavoro sei tu, non il sito.",
+    more: "/babysitter-in-regola",
+  },
   {
     id: "recensioni-vere",
     audience: "cliente",

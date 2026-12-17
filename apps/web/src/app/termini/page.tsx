@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { LegalList, LegalPage, LegalSummary } from "@/components/LegalPage";
 import { OnlinePaymentsTermsNote } from "@/components/OnlinePaymentsTermsNote";
-import { BRAND, TERMS_CHANGES, formatTermsDate } from "@professionisti/shared";
+import { BABYSITTER_PAY_GUIDE_LINK, BABYSITTER_PAY_GUIDE_PATH, BRAND, TERMS_CHANGES, formatTermsDate } from "@professionisti/shared";
 
 export const metadata: Metadata = {
   title: "Termini di Servizio",
@@ -13,7 +14,7 @@ export default function TerminiPage() {
   return (
     <LegalPage
       title="Termini di Servizio"
-      updatedAt="16 dicembre 2026"
+      updatedAt="17 dicembre 2026"
       historyHref="#versioni"
       intro={
         <LegalSummary
@@ -29,7 +30,7 @@ export default function TerminiPage() {
       sections={[
         {
           heading: `1. Cos'è ${BRAND.name}`,
-          body: BRAND.name + " è una piattaforma che mette in contatto chi cerca un professionista per lavori alla casa (idraulici, elettricisti, imbianchini e altre categorie) con i professionisti iscritti. La piattaforma facilita il contatto e lo scambio di preventivi: il contratto di lavoro si conclude sempre e solo tra cliente e professionista, che restano gli unici responsabili dell'esecuzione e della qualità del lavoro. Il cliente può pagare il lavoro online sulla piattaforma, con le garanzie descritte al punto 5, oppure direttamente al professionista. Ai professionisti la piattaforma offre anche, compresi nell'abbonamento, strumenti per gestire richieste, preventivi, agenda, promemoria e documenti.",
+          body: BRAND.name + " è una piattaforma che mette in contatto chi cerca un professionista per lavori e servizi per la casa e la famiglia (idraulici, elettricisti, imbianchini, babysitter, dogsitter e altre categorie) con i professionisti iscritti. La piattaforma facilita il contatto e lo scambio di preventivi: il contratto di lavoro si conclude sempre e solo tra cliente e professionista, che restano gli unici responsabili dell'esecuzione e della qualità del lavoro. Il cliente può pagare il lavoro online sulla piattaforma, con le garanzie descritte al punto 5, oppure direttamente al professionista. Ai professionisti la piattaforma offre anche, compresi nell'abbonamento, strumenti per gestire richieste, preventivi, agenda, promemoria e documenti.",
         },
         {
           heading: "2. Account",
@@ -105,6 +106,31 @@ export default function TerminiPage() {
         {
           heading: "13. Legge applicabile",
           body: "Vale la legge italiana; per i consumatori resta fermo il foro del luogo di residenza e restano sempre i diritti che la legge del loro paese gli riconosce. Bozza da far verificare a un legale prima del lancio definitivo.",
+        },
+        {
+          // Babysitter e Dogsitter (docs/changelog/2026-12-17-babysitter-casellario-in-regola.md),
+          // sul modello dei termini di Babysits, Sitly, Rover e Pawshake.
+          heading: "14. Cura di bambini e animali",
+          id: "cura",
+          body: (
+            <>
+              Per Babysitter e Dogsitter valgono anche queste regole. Il bollino &quot;Verificato&quot; vuol dire solo che abbiamo controllato
+              l&apos;identità del professionista, con un documento e un selfie: non controlliamo i precedenti penali né se è adatto a prendersi
+              cura di un bambino o di un animale. Il certificato del casellario giudiziale (dice se una persona ha condanne penali) non lo
+              raccogliamo: la babysitter può dichiarare sul profilo di averlo, e quello che dichiara deve essere vero; il cliente chiede di
+              vederlo al primo incontro. La scelta della persona, le istruzioni e la sorveglianza restano del cliente. Se un bambino o un
+              animale fa un danno mentre è affidato a qualcuno, la legge può chiederne conto a chi lo custodiva (articoli 2048 e 2052 del
+              Codice civile). Quando una babysitter lavora per una famiglia in modo stabile, il datore di lavoro è la famiglia, che la mette in regola (
+              <Link href={BABYSITTER_PAY_GUIDE_PATH}>{BABYSITTER_PAY_GUIDE_LINK.toLowerCase()}</Link>). Il proprietario di un animale
+              garantisce che è identificato con il microchip e vaccinato come chiede la legge e avvisa se è aggressivo o ha bisogno di cure
+              particolari; non si possono affidare animali pericolosi, esotici o selvatici. Se il proprietario non torna a riprendere
+              l&apos;animale all&apos;orario concordato e non risponde, il professionista tiene l&apos;animale al sicuro e ci scrive subito: dopo 24
+              ore possiamo rivolgerci alle autorità, e le spese della custodia in più le paga il proprietario. Chi offre la pensione per cani a
+              casa propria deve avere le autorizzazioni richieste dal suo Comune e dall&apos;ASL (per sapere quali servono si chiede
+              allo sportello attività produttive del Comune o al servizio veterinario dell&apos;ASL). Nelle richieste e in chat scrivi dei bambini solo quello che serve al
+              lavoro, senza foto dei loro volti.
+            </>
+          ),
         },
         {
           heading: "Versioni dei termini",

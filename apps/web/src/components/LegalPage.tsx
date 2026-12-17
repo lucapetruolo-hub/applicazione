@@ -54,7 +54,7 @@ export function LegalPage({
         {intro}
         {sections.map((section) => (
           <YStack key={section.heading} id={section.id} gap="2" style={{ scrollMarginTop: 96 }}>
-            <Text fontFamily="heading" fontWeight="700" fontSize="6" color={brand.grafite}>
+            <Text render="h2" margin={0} fontFamily="heading" fontWeight="700" fontSize="6" color={brand.grafite}>
               {section.heading}
             </Text>
             <Text fontSize={16} color={brand.grafite70} lineHeight="24px">

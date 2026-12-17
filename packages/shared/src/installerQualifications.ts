@@ -41,6 +41,39 @@ export const TRADE_CERTIFICATIONS = [
     label: "Pulizia e controllo di camini e canne fumarie (UNI 10847)",
     profileText: "Pulizia e controllo di camini e canne fumarie secondo la norma UNI 10847 (dichiarato)",
   },
+  // Casellario giudiziale della babysitter come su Sitly (scelta di Luca del
+  // 17/12/2026, docs/changelog/2026-12-17-babysitter-casellario-in-regola.md):
+  // solo una dichiarazione, il certificato non lo carichiamo e non lo vediamo
+  // (dati sulle condanne: art. 10 GDPR). La famiglia lo guarda al primo incontro.
+  {
+    code: "casellario",
+    category: "babysitter",
+    label: "Ho il certificato del casellario giudiziale, di meno di 6 mesi, e lo mostro al primo incontro",
+    profileText: "Dichiara di avere il certificato del casellario giudiziale, fatto da meno di 6 mesi: chiedi di vederlo al primo incontro",
+  },
+  // Certificati facoltativi dei mestieri di cura (proposta 15, Luca 17/12/2026).
+  {
+    code: "primo-soccorso-pediatrico",
+    category: "babysitter",
+    label: "Corso di primo soccorso pediatrico",
+    profileText: "Corso di primo soccorso pediatrico (dichiarato)",
+  },
+  {
+    code: "educatore-cinofilo",
+    category: "dogsitter",
+    label: "Corso di educatore o istruttore cinofilo",
+    profileText: "Corso di educatore o istruttore cinofilo (dichiarato)",
+  },
+  // Pensione per cani a casa propria (proposta 12, Luca 17/12/2026, come
+  // Rover e Pawshake): chi la offre può dichiarare le autorizzazioni che il
+  // suo Comune e la sua ASL chiedono. Facoltativa (Luca 17/12: non siamo
+  // obbligati a bloccare il profilo, l'obbligo è del dogsitter e lo dicono i Termini).
+  {
+    code: "pensione-autorizzata",
+    category: "dogsitter",
+    label: "Per ospitare cani a casa mia ho le autorizzazioni richieste dal mio Comune e dall'ASL",
+    profileText: "Pensione per cani: dichiara di avere le autorizzazioni di Comune e ASL",
+  },
 ] as const satisfies readonly { code: string; category: ProfessionalCategorySlug; label: string; profileText: string }[];
 
 export type TradeCertification = (typeof TRADE_CERTIFICATIONS)[number]["code"];
@@ -173,4 +206,29 @@ export function hasFgasCategory(categorySlugs: readonly ProfessionalCategorySlug
 export function validFgasNumber(value: string | null | undefined, categorySlugs: readonly ProfessionalCategorySlug[]): string | null {
   const trimmed = value?.trim() ?? "";
   return trimmed && hasFgasCategory(categorySlugs) ? trimmed : null;
+}
+
+/**
+ * Esempio nel campo libero "Certificazioni e qualifiche" del profilo, scelto
+ * dal primo mestiere: a una babysitter non si propone il patentino F-gas
+ * (Luca, 17/12/2026, docs/changelog/2026-12-17-babysitter-casellario-in-regola.md).
+ */
+const CERTIFICATIONS_EXAMPLES: Partial<Record<ProfessionalCategorySlug, string>> = {
+  idraulico: "Es. Corso per installatore di caldaie, patentino da saldatore.",
+  elettricista: "Es. Certificazione impianti elettrici CEI 64-8, corso PES/PAV.",
+  climatizzazione: "Es. Patentino F-gas, corso sulle pompe di calore.",
+  elettrodomestici: "Es. Patentino F-gas, corsi delle marche che ripari.",
+  infissi: "Es. Corso di posa in opera dei serramenti.",
+  antennista: "Es. Corso sui sistemi satellitari, corso sulla videosorveglianza.",
+  pulizie: "Es. Corso di sanificazione, uso sicuro dei prodotti chimici.",
+  giardiniere: "Es. Patentino per i prodotti fitosanitari, corso di potatura.",
+  muratore: "Es. Corso sicurezza nei cantieri, corso per lavori in quota.",
+  babysitter: "Es. Diploma di educatrice, corso di disostruzione pediatrica, lingue che parli con i bambini.",
+  dogsitter: "Es. Corso di primo soccorso veterinario, esperienza con cani di grossa taglia.",
+};
+const DEFAULT_CERTIFICATIONS_EXAMPLE = "Es. Corsi fatti, attestati, diplomi utili al tuo lavoro.";
+
+export function certificationsExample(categorySlugs: readonly ProfessionalCategorySlug[]): string {
+  const first = categorySlugs.find((slug) => CERTIFICATIONS_EXAMPLES[slug]);
+  return first ? CERTIFICATIONS_EXAMPLES[first]! : DEFAULT_CERTIFICATIONS_EXAMPLE;
 }

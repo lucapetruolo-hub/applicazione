@@ -182,6 +182,19 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,
   },
+  {
+    // Babysitter e Dogsitter (docs/changelog/2026-12-17-babysitter-casellario-in-regola.md).
+    version: "2026-12-17",
+    publishedAt: "2026-12-17",
+    effectiveAt: "2026-12-17",
+    summary: [
+      "Nuovo punto 14 per Babysitter e Dogsitter: il bollino Verificato vuol dire solo identità controllata, non precedenti penali; scelta, istruzioni e sorveglianza restano del cliente.",
+      "Il certificato del casellario la babysitter lo dichiara sul profilo e lo mostra al primo incontro; quando lavora per una famiglia in modo stabile, il datore di lavoro è la famiglia.",
+      "Il proprietario garantisce microchip e vaccini e avvisa se l'animale è aggressivo; niente animali pericolosi; regole per l'animale non ripreso; la pensione per cani solo con le autorizzazioni di Comune e ASL.",
+    ],
+    // Prima del lancio: nessun avviso agli account di prova.
+    notify: false,
+  },
 ];
 
 export function findTermsChange(version: string): TermsChange | undefined {

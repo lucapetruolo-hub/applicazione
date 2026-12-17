@@ -323,6 +323,11 @@
   align-items: flex-start;
 }
 
+/* L'icona resta piena anche accanto a una riga che va a capo (casellario della babysitter, 17/12/2026). */
+.fact > svg {
+  flex-shrink: 0;
+}
+
 /* Agenda */
 .agendaHead {
   position: relative;

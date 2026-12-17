@@ -37,6 +37,7 @@ const INDEXABLE = [
   ["/termini", "/termini"],
   ["/cookie", "/cookie"],
   ["/accessibilita", "/accessibilita"],
+  ["/babysitter-in-regola", "/babysitter-in-regola"],
   ["/cerca/idraulico/latina/impianti-gas", "/cerca/idraulico/latina/impianti-gas"],
   ["/prezzi/idraulico", "/prezzi/idraulico"],
   ["/prezzi/idraulico/latina", "/prezzi/idraulico/latina"],
