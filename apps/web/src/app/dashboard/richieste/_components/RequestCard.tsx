@@ -2795,6 +2795,7 @@ export function RequestCard({
       {showProblemModal && booking ? (
         <ProfessionalProblemModal
           clientName={clientName}
+          categorySlug={gr.categorySlug}
           onClose={() => {
             setShowProblemModal(false);
             onChanged();

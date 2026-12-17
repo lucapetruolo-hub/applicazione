@@ -58,15 +58,16 @@ import { OwnMediaUrlsPipe } from "../common/own-media-urls.pipe";
 import { MulterExceptionFilter } from "../common/multer-exception.filter";
 import { JwtAuthGuard, type AuthenticatedRequest } from "../auth/jwt-auth.guard";
 import { VerifiedEmailGuard } from "../auth/verified-email.guard";
-import { CloudinaryService } from "../cloudinary/cloudinary.service";
+import { CloudinaryService, removeTemporaryFile } from "../cloudinary/cloudinary.service";
 import { CategoriesService } from "../categories/categories.service";
 import { SiteCountsService } from "../site-counts/site-counts.service";
 import { ProfessionalsService } from "./professionals.service";
 import { PersonalLinkService } from "./personal-link.service";
 import { PlaceLookupService } from "../geocoding/place-lookup.service";
-import { CoverImageCheckService, coverRejectedMessage } from "./cover-image-check";
+import { CARE_PORTFOLIO_CHECK_INSTRUCTIONS, CARE_PORTFOLIO_PHOTO_ONLY, CoverImageCheckService, carePortfolioRejectedMessage, coverRejectedMessage } from "./cover-image-check";
 import { photoMediaType } from "../problem-match/problem-match.service";
-import { MEDIA_UPLOAD_DIR } from "../common/media-upload";
+import { readFile } from "node:fs/promises";
+import { MEDIA_UPLOAD_DIR, temporaryUploadPath } from "../common/media-upload";
 import { ShortCache, SUMMARY_BROWSER_CACHE_CONTROL, SUMMARY_CACHE_MS } from "../common/short-cache";
 
 /** Parametri di ricerca come arrivano nell'indirizzo (tutti facoltativi). */
@@ -380,9 +381,24 @@ export class ProfessionalsController {
       },
     }),
   )
-  async uploadPortfolioPhoto(@Req() req: AuthenticatedRequest, @UploadedFile() file?: Express.Multer.File) {
+  async uploadPortfolioPhoto(@Req() req: AuthenticatedRequest, @UploadedFile() file?: Express.Multer.File, @Query("cura") careParam?: string) {
     if (!file) {
       throw new BadRequestException("Nessuna immagine o video caricato.");
+    }
+    // Babysitter e Dogsitter: niente bambini nei Lavori fatti, e quindi
+    // niente video, che l'IA non guarda (proposta 7, docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md).
+    // Vale con i mestieri salvati o con quelli scelti adesso nel modulo (`?cura=1`).
+    if (careParam === "1" || (await this.professionalsService.isCareProfessional(req.user.userId))) {
+      // Solo dentro la cartella dei caricamenti temporanei (come cloudinary.service.ts).
+      const tempPath = temporaryUploadPath(file.path);
+      const image = tempPath ? await readFile(tempPath) : file.buffer;
+      const mediaType = photoMediaType(image);
+      const verdict = mediaType ? await this.coverCheck.check(image, mediaType, CARE_PORTFOLIO_CHECK_INSTRUCTIONS) : null;
+      if (verdict !== "ok") {
+        // Il file scartato non resta sul disco temporaneo.
+        await removeTemporaryFile(file);
+        throw new BadRequestException(verdict === null ? CARE_PORTFOLIO_PHOTO_ONLY : carePortfolioRejectedMessage(verdict));
+      }
     }
     const imageUrl = await this.cloudinaryService.uploadMedia(file, "professionisti-portfolio", req.user.userId);
     return { imageUrl };

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 import { X } from "lucide-react";
-import { BAD_WORK_REPORT_DAYS, JOB_ISSUE_LABEL, NO_SHOW_REPORT_DAYS, refundDeadlineDay, type JobIssueType, type ReportJobIssueInput } from "@professionisti/shared";
+import { BAD_WORK_REPORT_DAYS, JOB_ISSUE_PHOTO_MISSING, jobIssuePhotoRequired, JOB_ISSUE_LABEL, NO_SHOW_REPORT_DAYS, refundDeadlineDay, type JobIssueType, type ReportJobIssueInput } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { MediaPreview } from "@/components/MediaPreview";
 import { UploadingDots } from "@/components/UploadingDots";
@@ -57,6 +57,7 @@ export function ReportIssueModal({
   late = false,
   hasReview = false,
   refundDeadline = null,
+  categorySlug = null,
 }: {
   businessName: string;
   phone: string | null;
@@ -75,6 +76,8 @@ export function ReportIssueModal({
   hasReview?: boolean;
   /** Fino a quando si può chiedere un rimborso (`issueRefundDeadline`): la stessa data di "Com'è andata?" in Tocca a te. */
   refundDeadline?: string | null;
+  /** Mestiere del lavoro: per Babysitter e Dogsitter la foto non è obbligatoria (`jobIssuePhotoRequired`). */
+  categorySlug?: string | null;
 }) {
   const refundDay = assisted && !late ? refundDeadlineDay(refundDeadline) : null;
   const [type, setType] = useState<JobIssueType | null>(allowedTypes.length === 1 ? (allowedTypes[0] ?? null) : null);
@@ -114,8 +117,8 @@ export function ReportIssueModal({
     }
     // Prove minime (docs/CHANGELOG.md §167): le foto per un lavoro fatto
     // male; per la mancata presentazione basta la chat.
-    if (type === "BAD_WORK" && photoUrls.length === 0) {
-      setError("Aggiungi almeno una foto del lavoro: ci serve per valutare la segnalazione.");
+    if (type && jobIssuePhotoRequired(type, categorySlug) && photoUrls.length === 0) {
+      setError(JOB_ISSUE_PHOTO_MISSING);
       return;
     }
     setIsSaving(true);
@@ -277,7 +280,11 @@ export function ReportIssueModal({
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value.slice(0, 2000))}
-                placeholder={type === "NO_SHOW" ? "Es. ho aspettato fino alle 11, non ha risposto al telefono" : "Es. la perdita è ricominciata il giorno dopo"}
+                placeholder={type === "NO_SHOW" ? "Es. ho aspettato fino alle 11, non ha risposto al telefono" : categorySlug === "dogsitter"
+                      ? "Es. il cane è tornato senza aver fatto la passeggiata"
+                      : categorySlug === "babysitter"
+                        ? "Es. è andata via un'ora prima dell'orario concordato"
+                        : "Es. la perdita è ricominciata il giorno dopo"}
                 aria-label="Cosa è successo"
                 style={{
                   width: "100%",
@@ -296,7 +303,7 @@ export function ReportIssueModal({
 
             <YStack gap="1">
               <Text fontSize={13} color={brand.grafite70}>
-                {type === "BAD_WORK" ? `Foto o video del lavoro (almeno una, fino a ${MAX_PHOTOS})` : `Foto o video (opzionale, fino a ${MAX_PHOTOS})`}
+                {type && jobIssuePhotoRequired(type, categorySlug) ? `Foto o video del lavoro (almeno una, fino a ${MAX_PHOTOS})` : categorySlug === "babysitter" ? `Foto o video (opzionale, fino a ${MAX_PHOTOS}, senza bambini)` : `Foto o video (opzionale, fino a ${MAX_PHOTOS})`}
               </Text>
               <XStack flexWrap="wrap" gap="2">
                 {photoUrls.map((url) => (

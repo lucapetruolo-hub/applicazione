@@ -1,5 +1,6 @@
 import { SubscriptionsService } from "../subscriptions/subscriptions.service";
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
+import { ReviewPhotoCheckService } from "../reviews/review-photo-check";
 import { Prisma, type PrismaClient } from "@professionisti/database";
 import {
   quotePaymentOffer,
@@ -74,6 +75,7 @@ import {
   serviceCategoryOf,
   validSubTags,
   validInstallerQualifications,
+  isCareCategory,
   qualificationsAllowedFor,
   clientPhoneConfirmed,
   validFgasNumber,
@@ -430,6 +432,9 @@ export class ProfessionalsService {
     private readonly professionalVerificationService: ProfessionalVerificationService,
     private readonly agendaService: AgendaService,
     private readonly serviceNamesService: ServiceNamesService,
+    // Foto delle recensioni sul profilo di Babysitter e Dogsitter: solo quelle controllate
+    // (docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md). Facoltativo per le prove.
+    @Optional() private readonly reviewPhotoCheck?: ReviewPhotoCheckService,
   ) {}
 
   private readonly logger = new Logger(ProfessionalsService.name);
@@ -1412,6 +1417,17 @@ export class ProfessionalsService {
       .sort((a, b) => b.review.createdAt.getTime() - a.review.createdAt.getTime());
     const reviews = reviewed.map(({ review }) => review);
     const reviewCount = reviews.length;
+    // Lavori di Babysitter e Dogsitter: sul profilo solo le foto delle recensioni già guardate
+    // dall'IA (niente bambini, niente volti) e niente "Lavori fatti", che sono foto del lavoro
+    // mai controllate. Conta il mestiere della richiesta, così chi fa anche l'idraulico tiene i
+    // suoi (proposta 7, docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md).
+    const careJob = (booking: (typeof reviewed)[number]["booking"]) => isCareCategory(booking.quote?.guidedRequest.category.slug ?? profile.category.slug);
+    const careReviewsToCheck = reviewed.filter(({ review, booking }) => careJob(booking) && review.homePhotosCheckedAt === null);
+    if (careReviewsToCheck.length > 0) {
+      this.reviewPhotoCheck?.checkInBackground(careReviewsToCheck.map(({ review }) => ({ id: review.id, hasPhotos: review.photoUrls.length > 0 })));
+    }
+    const shownReviewPhotos = ({ review, booking }: (typeof reviewed)[number]) =>
+      careJob(booking) ? (review.homePhotosCheckedAt ? review.homePhotoUrls : []) : review.photoUrls;
     const rating =
       reviewCount > 0 ? Math.round((reviews.reduce((sum, review) => sum + review.rating, 0) / reviewCount) * 10) / 10 : null;
 
@@ -1475,7 +1491,7 @@ export class ProfessionalsService {
       // "Lavori fatti" (docs/changelog/2026-11-08-lavori-fatti.md): foto di fine
       // lavoro del professionista con l'ok del cliente, recensione visibile.
       finishedJobs: reviewed
-        .filter(({ review, booking }) => review.showcaseConsentAt !== null && booking.status === "COMPLETED" && booking.professionalCompletionPhotoUrls.length > 0)
+        .filter(({ review, booking }) => !careJob(booking) && review.showcaseConsentAt !== null && booking.status === "COMPLETED" && booking.professionalCompletionPhotoUrls.length > 0)
         .slice(0, FINISHED_JOBS_SHOWN)
         .map(({ review, booking }) => ({
           id: review.id,
@@ -1489,7 +1505,7 @@ export class ProfessionalsService {
         id: review.id,
         rating: review.rating,
         comment: review.comment,
-        photoUrls: review.photoUrls,
+        photoUrls: shownReviewPhotos({ review, booking }),
         createdAt: review.createdAt.toISOString(),
         // Pagina pubblica: solo nome e iniziale del cognome (§216).
         clientName: publicClientName(booking.client),
@@ -1847,6 +1863,16 @@ export class ProfessionalsService {
   }
 
   /** La copertina si aggiunge a un profilo già salvato (docs/changelog/2026-11-13-copertina-profilo.md). */
+  /** Babysitter o Dogsitter tra i mestieri salvati (per il controllo delle foto dei Lavori fatti). */
+  async isCareProfessional(userId: string): Promise<boolean> {
+    const profile = await this.prisma.professionalProfile.findUnique({
+      where: { userId },
+      select: { category: { select: { slug: true } }, extraCategories: { select: { slug: true } } },
+    });
+    if (!profile) return false;
+    return [profile.category.slug, ...profile.extraCategories.map((category) => category.slug)].some(isCareCategory);
+  }
+
   async assertHasProfile(userId: string): Promise<void> {
     const profile = await this.prisma.professionalProfile.findUnique({ where: { userId }, select: { id: true } });
     if (!profile) throw new BadRequestException("Salva prima il profilo, poi aggiungi la copertina.");

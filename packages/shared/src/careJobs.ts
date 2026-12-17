@@ -53,3 +53,30 @@ export const LIBRETTO_FAMIGLIA = {
 /** Scheda INPS sui lavoratori domestici (assunzione, contributi). */
 export const INPS_DOMESTIC_WORK_URL =
   "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.formalizzare-l-assunzione-di-un-lavoratore-domestico.html";
+
+/**
+ * Richieste di Babysitter senza foto (proposta 4, Luca 17/12/2026,
+ * docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md): le foto
+ * sarebbero quasi sempre di bambini. Se servono, si mandano in chat dopo.
+ */
+export const NO_REQUEST_PHOTOS_CATEGORY_SLUGS = ["babysitter"] as const satisfies readonly ProfessionalCategorySlug[];
+
+export function requestPhotosAllowed(categorySlugs: readonly string[]): boolean {
+  return !categorySlugs.some((slug) => (NO_REQUEST_PHOTOS_CATEGORY_SLUGS as readonly string[]).includes(slug));
+}
+
+export const NO_REQUEST_PHOTOS_NOTE = "Per la babysitter non si caricano foto. Dei bambini basta scrivere età, orari e abitudini.";
+export const NO_REQUEST_PHOTOS_ERROR = "Nelle richieste per la babysitter non si caricano foto. Togli le foto e invia di nuovo.";
+
+/** Dogsitter: le foto sono del cane e sono facoltative, non "del problema". */
+export const DOG_PHOTO_CATEGORY_SLUG = "dogsitter";
+
+/**
+ * Segnalazione "lavoro non andato bene" (proposta 5, Luca 17/12/2026): per
+ * i mestieri di cura la foto non serve (un pomeriggio con i bambini non si
+ * fotografa), basta la descrizione. Per gli altri mestieri resta obbligatoria.
+ */
+export function jobIssuePhotoRequired(type: string, categorySlug: string | null | undefined): boolean {
+  return type === "BAD_WORK" && !isCareCategory(categorySlug);
+}
+export const JOB_ISSUE_PHOTO_MISSING = "Aggiungi almeno una foto del lavoro: ci serve per valutare la segnalazione.";

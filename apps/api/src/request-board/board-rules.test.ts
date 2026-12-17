@@ -45,6 +45,11 @@ describe("bacheca: mestiere", () => {
     // Mestiere scritto dall'IA senza pagina: non entra (e non finisce tra i tuttofare).
     expect(boardTradeOf({ categorySlug: "tuttofare", waitingTrade: "Restauratore", waitingTradeKey: null })).toBeNull();
   });
+
+  it("le richieste di Babysitter non vanno mai in bacheca, quelle di Dogsitter sì", () => {
+    expect(boardTradeOf({ categorySlug: "babysitter", waitingTrade: null, waitingTradeKey: null })).toBeNull();
+    expect(boardTradeOf({ categorySlug: "dogsitter", waitingTrade: null, waitingTradeKey: null })).toBe("dogsitter");
+  });
 });
 
 describe("bacheca: testo", () => {

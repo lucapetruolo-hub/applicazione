@@ -29,7 +29,7 @@ import {
   type MyProfessionalProfile,
   type MyProfilePreview,
   type MyVerificationStatus,
-  type ProfessionalCategorySlug, professionalPath, validInstallerQualifications, certificationsExample, qualificationServicesFor, hasFgasCategory, validFgasNumber, FGAS_NUMBER_MAX_LENGTH, parseSubscriptionTier, subscriptionTierInfo, type SubscriptionTier, profileTextContactMessage, DEFAULT_ENGAGEMENT_RADIUS_KM, DEFAULT_URGENT_ENGAGEMENT_RADIUS_KM
+  type ProfessionalCategorySlug, professionalPath, validInstallerQualifications, certificationsExample, isCareCategory, qualificationServicesFor, hasFgasCategory, validFgasNumber, FGAS_NUMBER_MAX_LENGTH, parseSubscriptionTier, subscriptionTierInfo, type SubscriptionTier, profileTextContactMessage, DEFAULT_ENGAGEMENT_RADIUS_KM, DEFAULT_URGENT_ENGAGEMENT_RADIUS_KM
 } from "@professionisti/shared";
 import { Autocomplete, Button, Chip, Icon, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -1097,7 +1097,7 @@ export default function DashboardProfiloPage() {
     setPortfolioPhotoError(null);
     setIsUploadingPortfolioPhoto(true);
     try {
-      const result = await apiClient.uploadMyPortfolioPhoto(token as string, file);
+      const result = await apiClient.uploadMyPortfolioPhoto(token as string, file, { care: categorySlugs.some(isCareCategory) });
       setPortfolioUrls((prev) => [...prev, result.imageUrl].slice(0, MAX_PORTFOLIO_PHOTOS));
     } catch (err) {
       setPortfolioPhotoError(err instanceof Error ? err.message : "Errore durante il caricamento della foto.");

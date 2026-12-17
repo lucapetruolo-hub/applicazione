@@ -8,17 +8,15 @@ import { JOB_ISSUE_REFUND_PERCENTS, PROFESSIONAL_JOB_PROBLEM_REASONS, Profession
  * (docs/changelog/2026-11-02-oggi-piu-leggera.md).
  */
 // Prove minime (§167): per un lavoro non andato bene almeno una foto; per
-// la mancata presentazione basta la chat, che l'admin legge.
-export const reportJobIssueSchema = z
-  .object({
-    type: z.enum(jobIssueTypes),
-    description: z.string().trim().min(10, "Descrivi cosa è successo (almeno 10 caratteri).").max(2000),
-    photoUrls: z.array(z.string().url()).max(5).default([]),
-  })
-  .refine((v) => v.type !== "BAD_WORK" || v.photoUrls.length > 0, {
-    message: "Aggiungi almeno una foto del lavoro: ci serve per valutare la segnalazione.",
-    path: ["photoUrls"],
-  });
+// la mancata presentazione basta la chat, che l'admin legge. La foto
+// obbligatoria dipende dal mestiere (Babysitter e Dogsitter no,
+// `jobIssuePhotoRequired`): la controlla il server, che conosce il lavoro
+// (docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md).
+export const reportJobIssueSchema = z.object({
+  type: z.enum(jobIssueTypes),
+  description: z.string().trim().min(10, "Descrivi cosa è successo (almeno 10 caratteri).").max(2000),
+  photoUrls: z.array(z.string().url()).max(5).default([]),
+});
 export type ReportJobIssueInput = z.infer<typeof reportJobIssueSchema>;
 
 export const jobIssueResponseSchema = z.object({

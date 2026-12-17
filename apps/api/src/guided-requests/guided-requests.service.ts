@@ -3,7 +3,7 @@ import { GeocodingService } from "../geocoding/geocoding.service";
 import { CronExpression } from "@nestjs/schedule";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient, type ProfessionalProfile } from "@professionisti/database";
-import { requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeCategory, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf, requestCloseLimits, requestOpenUntil, type RequestOpenInput, URGENT_REQUEST_OPEN_DAYS, requestChoiceReminderAt, choiceReminderCreatedBefore } from "@professionisti/shared";
+import { requestPhotosAllowed, NO_REQUEST_PHOTOS_ERROR, requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeCategory, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf, requestCloseLimits, requestOpenUntil, type RequestOpenInput, URGENT_REQUEST_OPEN_DAYS, requestChoiceReminderAt, choiceReminderCreatedBefore } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summary";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
@@ -184,6 +184,8 @@ export class GuidedRequestsService {
     const input = withTimingUrgency(rawInput);
     const { extraCategorySlugs, ...rest } = input;
     const slugs = [input.categorySlug, ...(extraCategorySlugs ?? [])];
+    // Prima di creare qualunque richiesta: con la Babysitter tra i mestieri niente foto.
+    if (input.photoUrls?.length && !requestPhotosAllowed(slugs)) throw new BadRequestException(NO_REQUEST_PHOTOS_ERROR);
     if (slugs.length === 1) {
       const created = await this.create(clientId, rest);
       return { ...created, requests: [{ ...created, categorySlug: input.categorySlug }] };
@@ -467,6 +469,10 @@ export class GuidedRequestsService {
     let category = await this.prisma.category.findUnique({ where: { slug: input.categorySlug } });
     if (!category) {
       throw new BadRequestException("Categoria non valida.");
+    }
+    // Babysitter: niente foto nella richiesta (docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md).
+    if (input.photoUrls?.length && !requestPhotosAllowed([category.slug])) {
+      throw new BadRequestException(NO_REQUEST_PHOTOS_ERROR);
     }
     const matchPoint = opts.checksDone ? (opts.matchPoint ?? null) : await this.assertAddressInCity(input);
     // Non vale per il rinvio fatto dal sistema dopo una mancata
@@ -1157,6 +1163,10 @@ export class GuidedRequestsService {
     }
 
     const newPhotos = input.photoUrls ?? request.photoUrls;
+    if (input.photoUrls?.length) {
+      const requestCategory = await this.prisma.category.findUnique({ where: { id: request.categoryId }, select: { slug: true } });
+      if (requestCategory && !requestPhotosAllowed([requestCategory.slug])) throw new BadRequestException(NO_REQUEST_PHOTOS_ERROR);
+    }
     const parts: RequestEditPart[] = [];
     if (input.description.trim() !== request.description.trim()) parts.push("description");
     if (newPhotos.join("\n") !== request.photoUrls.join("\n")) parts.push("photos");

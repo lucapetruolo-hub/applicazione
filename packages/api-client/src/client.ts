@@ -2117,8 +2117,9 @@ export function createApiClient(config: ApiClientConfig) {
         body: JSON.stringify({ preset }),
       }),
 
-    uploadMyPortfolioPhoto: (token: string, file: Blob) =>
-      uploadFile<{ imageUrl: string }>("/professionals/me/portfolio-photos", token, file, "image"),
+    /** `care`: mestieri scelti nel modulo con Babysitter o Dogsitter, la foto passa dal controllo dei bambini. */
+    uploadMyPortfolioPhoto: (token: string, file: Blob, opts: { care?: boolean } = {}) =>
+      uploadFile<{ imageUrl: string }>(`/professionals/me/portfolio-photos${opts.care ? "?cura=1" : ""}`, token, file, "image"),
 
     /** `recent`: senza lo storico (lavori finiti e fermi da più di 3 mesi), che si carica con `myLeadHistory`. */
     myLeads: (token: string, opts: { recent?: boolean } = {}) =>

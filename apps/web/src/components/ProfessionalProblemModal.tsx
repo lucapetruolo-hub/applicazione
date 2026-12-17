@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 import { X } from "lucide-react";
-import { PROFESSIONAL_JOB_PROBLEM_REASONS, type ProfessionalJobProblemReason, type ReportProfessionalJobProblemInput } from "@professionisti/shared";
+import { PROFESSIONAL_JOB_PROBLEM_REASONS, isCareCategory, professionalJobProblemReasonsFor, type ProfessionalJobProblemReason, type ReportProfessionalJobProblemInput } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { MediaPreview } from "@/components/MediaPreview";
 import { UploadingDots } from "@/components/UploadingDots";
@@ -35,8 +35,11 @@ export function ProfessionalProblemModal({
   onClose,
   onSubmit,
   uploadPhoto,
+  categorySlug = null,
 }: {
   clientName: string;
+  /** Mestiere del lavoro: Babysitter e Dogsitter hanno un motivo in più. */
+  categorySlug?: string | null;
   onClose: () => void;
   onSubmit: (input: ReportProfessionalJobProblemInput) => Promise<void>;
   uploadPhoto: (file: File) => Promise<string>;
@@ -141,7 +144,7 @@ export function ProfessionalProblemModal({
                 Motivo
               </Text>
               <select aria-label="Motivo" value={reason} onChange={(e) => setReason(e.target.value as ProfessionalJobProblemReason)} style={fieldStyle}>
-                {PROFESSIONAL_JOB_PROBLEM_REASONS.map((option) => (
+                {professionalJobProblemReasonsFor(isCareCategory(categorySlug)).map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>

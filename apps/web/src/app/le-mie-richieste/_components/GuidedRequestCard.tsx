@@ -2,7 +2,7 @@
 
 import { AddressAutocompleteInput, CancelBookingModal, DeleteRequestModal, JobDocumentsModal, PhoneNumberInput, PhotoLightbox, PhotoPicker, QuoteCompareModal, ReportIssueModal, TimelineModal, VideoTooLongChoice } from "./lazyParts";
 import { HighlightMatch, matchesSearch, useSearchHighlight } from "@/lib/requestSearch";
-import { QUOTE_COMPARE_MIN, comparableQuotes, ilGiorno, requestTimingNote, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate } from "@professionisti/shared";
+import { NO_REQUEST_PHOTOS_NOTE, QUOTE_COMPARE_MIN, comparableQuotes, ilGiorno, isCareCategory, requestPhotosAllowed, requestTimingNote, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate } from "@professionisti/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -791,6 +791,8 @@ export function GuidedRequestCard({
           ) : null}
           <input aria-label="Scala, piano, interno" value={addressExtra} onChange={(e) => setAddressExtra(e.target.value)} placeholder="Scala, piano, interno (facoltativo)" style={textareaStyle} />
 
+          {/* Babysitter: niente foto nella richiesta, anche modificandola (docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md). */}
+          {requestPhotosAllowed([request.categorySlug]) ? (
           <YStack gap="1">
             <Text fontSize={13} color={brand.grafite70}>
               Foto o video (opzionale, fino a {MAX_REQUEST_PHOTOS}; i video al massimo 1 minuto)
@@ -898,6 +900,11 @@ export function GuidedRequestCard({
                 ))
               : null}
           </YStack>
+          ) : (
+            <Text fontSize={13} color={brand.grafite70}>
+              {NO_REQUEST_PHOTOS_NOTE}
+            </Text>
+          )}
 
           {error ? (
             <Text color={brand.urgenza} fontSize={16}>
@@ -1088,6 +1095,7 @@ export function GuidedRequestCard({
         onReportProblem={booking.issueTypesAllowed.length > 0 ? () => setShowReportModal(true) : null}
         rebookHref={rebookHref}
         rebookReminder={{ guidedRequestId: request.id, remindAt: request.myState.rebookRemindAt ?? null, categorySlug: request.categorySlug }}
+        careJob={isCareCategory(request.categorySlug)}
         unreadCount={combineUnreadCounts(
           bookingUnreadCounts?.get(booking.id),
           threadUnreadCounts?.get(`${request.id}:${booking.professionalProfileId}`),
@@ -1639,6 +1647,7 @@ export function GuidedRequestCard({
           late={booking.issueLate}
           hasReview={booking.hasReview}
           refundDeadline={booking.issueRefundDeadline}
+          categorySlug={request.categorySlug}
           onClose={() => {
             setShowReportModal(false);
             onChanged();

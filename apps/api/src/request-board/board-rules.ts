@@ -50,6 +50,9 @@ export function boardListingCutoff(now: Date): Date {
  * senza chiave (es. "Restauratore") non ha ancora una pagina: null.
  */
 export function boardTradeOf(request: { categorySlug: string; waitingTrade: string | null; waitingTradeKey: string | null }): BoardTrade | null {
+  // Le richieste di Babysitter parlano di bambini: mai su una pagina pubblica, come
+  // su Le Cicogne e Sitly (Luca 17/12/2026, docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md).
+  if (request.categorySlug === "babysitter" && !request.waitingTrade) return null;
   if (request.waitingTrade) {
     if (!isWaitingTradeKey(request.waitingTradeKey)) return null;
     // Antennista e antifurto ora sono un mestiere del sito: la scheda va lì

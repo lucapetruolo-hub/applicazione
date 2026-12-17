@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { BABYSITTER_NOT_VERIFIED_NOTE, BABYSITTER_VERIFIED_NOTE, babysitterVerifiedNote, isCareCategory, LIBRETTO_FAMIGLIA } from "./careJobs";
+import { requestPhotosAllowed, BABYSITTER_NOT_VERIFIED_NOTE, BABYSITTER_VERIFIED_NOTE, babysitterVerifiedNote, isCareCategory, LIBRETTO_FAMIGLIA } from "./careJobs";
 import { certificationsExample, tradeCertificationTexts, tradeCertificationsFor, validInstallerQualifications } from "./installerQualifications";
+import { professionalJobProblemReasonsFor } from "./jobIssues";
 
 describe("mestieri di cura", () => {
   it("Babysitter e Dogsitter sono mestieri di cura, l'idraulico no", () => {
@@ -46,5 +47,19 @@ describe("esempio nel campo libero delle certificazioni", () => {
   it("vale il primo mestiere che ha un esempio, poi uno generico", () => {
     assert.equal(certificationsExample(["babysitter", "pulizie"]), certificationsExample(["babysitter"]));
     assert.equal(certificationsExample(["tuttofare"]), "Es. Corsi fatti, attestati, diplomi utili al tuo lavoro.");
+  });
+});
+
+describe("richieste, segnalazioni e motivi dei mestieri di cura", () => {
+  it("foto nella richiesta: mai con la Babysitter tra i mestieri", () => {
+    assert.equal(requestPhotosAllowed(["babysitter"]), false);
+    assert.equal(requestPhotosAllowed(["pulizie", "babysitter"]), false);
+    assert.equal(requestPhotosAllowed(["dogsitter"]), true);
+    assert.equal(requestPhotosAllowed(["idraulico"]), true);
+  });
+  it("il motivo \"non è rientrato\" solo per i mestieri di cura", () => {
+    assert.ok(professionalJobProblemReasonsFor(true).some((reason) => reason.value === "NOT_BACK_ON_TIME"));
+    assert.ok(!professionalJobProblemReasonsFor(false).some((reason) => reason.value === "NOT_BACK_ON_TIME"));
+    assert.equal(professionalJobProblemReasonsFor(false).at(-1)?.value, "OTHER");
   });
 });

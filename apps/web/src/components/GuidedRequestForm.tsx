@@ -36,6 +36,9 @@ import {
   showsMaterialHint,
   DUPLICATE_REQUEST_CODE,
   requestTextContactMessage,
+  requestPhotosAllowed,
+  DOG_PHOTO_CATEGORY_SLUG,
+  NO_REQUEST_PHOTOS_NOTE,
 } from "@professionisti/shared";
 import { Autocomplete, Button, ButtonArrow, Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { MagneticButton } from "./MagneticButton";
@@ -920,7 +923,17 @@ export function GuidedRequestForm({
   // La prima foto dell'elenco; se il cliente ha tolto le foto e restano video,
   // un fotogramma del primo video.
   // La prima foto deve essere una foto solo dove l'IA può guardarla.
-  const firstMustBePhoto = suggestionsOn;
+  // Babysitter: niente foto; Dogsitter: foto del cane facoltative, non "del problema"
+  // (docs/changelog/2026-12-17-mestieri-di-cura-bacheca-foto.md).
+  const photosAllowed = requestPhotosAllowed(categorySlugs);
+  const dogPhotos = photosAllowed && categorySlugs.length > 0 && categorySlugs.every((slug) => slug === DOG_PHOTO_CATEGORY_SLUG);
+  const firstMustBePhoto = suggestionsOn && !dogPhotos;
+  // Diventata una richiesta per la babysitter: le foto già messe si tolgono (non partono e non restano caricate).
+  useEffect(() => {
+    if (photosAllowed || photos.length === 0) return;
+    for (const photo of photos) media.remove(photo.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photosAllowed, photos.length]);
   const photoFirstOnly = firstMustBePhoto && photos.length === 0;
   const firstPhotoUrl = (photos.find((item) => !item.isVideo) ?? photos[0])?.id ?? null;
   const textNotUnderstoodByAi =
@@ -1360,7 +1373,7 @@ export function GuidedRequestForm({
         isUrgent,
         timing: timing ?? (finalPreferredDate ? timingForPreferredDate(finalPreferredDate) : undefined),
         serviceMode,
-        photoUrls: uploadedUrls,
+        photoUrls: requestPhotosAllowed(requestSlugs) ? uploadedUrls : [],
         professionalProfileId,
         professionalProfileIds: chosenMode ? chosenIds : undefined,
         forwardIfNoReply: professionalProfileId ? forwardIfNoReply : false,
@@ -1796,13 +1809,22 @@ export function GuidedRequestForm({
             e 2026-11-15-foto-sotto-la-descrizione.md):
             la foto per l'IA si mette nella ricerca, queste le vede solo chi
             riceve la richiesta. La foto della ricerca entra già qui. */}
+        {!photosAllowed ? (
+          <YStack gap="2" data-testid="richiesta-senza-foto">
+            <FieldLabel>Foto</FieldLabel>
+            <Text fontSize={13} color={brand.grafite70}>
+              {NO_REQUEST_PHOTOS_NOTE}
+            </Text>
+          </YStack>
+        ) : (
         <YStack gap="2">
-          <FieldLabel>Foto per il professionista</FieldLabel>
+          <FieldLabel>{dogPhotos ? "Foto del cane (facoltative)" : "Foto per il professionista"}</FieldLabel>
           <Text fontSize={13} color={brand.grafite70}>
-            {firstMustBePhoto
-              ? "Prima una foto del problema da vicino, poi altre foto o video (massimo 1 minuto). "
-              : `Fino a ${MAX_PHOTOS} foto o video del problema, anche più insieme; i video al massimo 1 minuto. `}
-            Le vede il professionista: niente numeri di telefono, documenti o persone.
+            {dogPhotos
+              ? `Se vuoi, fino a ${MAX_PHOTOS} foto o video del cane, così il dogsitter capisce taglia e carattere. Le vedono i dogsitter: niente persone, documenti o numeri di telefono.`
+              : `${firstMustBePhoto
+                  ? "Prima una foto del problema da vicino, poi altre foto o video (massimo 1 minuto). "
+                  : `Fino a ${MAX_PHOTOS} foto o video del problema, anche più insieme; i video al massimo 1 minuto. `}Le vede il professionista: niente numeri di telefono, documenti o persone.`}
           </Text>
           <div
             ref={photoReorderRef}
@@ -1948,6 +1970,7 @@ export function GuidedRequestForm({
             </Text>
           ) : null}
         </YStack>
+        )}
 
         {waitingTrade ? (
           <YStack gap="2" id="guided-field-categorie" className={stepOneInvalid === "categorie" ? "field-invalid-frame" : undefined}>
