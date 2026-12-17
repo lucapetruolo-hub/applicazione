@@ -64,7 +64,7 @@ function clientView(payment: JobPaymentSummary): View {
       icon: "lock",
       title: "Acconto pagato",
       // Col saldo diretto il saldo ha il suo riquadro accanto: qui solo l'acconto.
-      body: payment.balanceDirect ? "Arriva al professionista quando confermi il lavoro." : `Arriva al professionista quando confermi il lavoro.${savedCard}`,
+      body: payment.balanceDirect ? "Arriva al professionista quando confermi che il lavoro è terminato." : `Arriva al professionista quando confermi che il lavoro è terminato.${savedCard}`,
       step: 1,
     };
   }
@@ -91,7 +91,7 @@ function clientView(payment: JobPaymentSummary): View {
       tone: "blocked",
       icon: "lock",
       title: "Pagato",
-      body: `Arriva al professionista quando confermi il lavoro${until ? `, o da solo il ${until}` : ""}.`,
+      body: `Arriva al professionista quando confermi che il lavoro è terminato${until ? `, o da solo il ${until}` : ""}.`,
       step: 1,
     };
   }
@@ -132,7 +132,7 @@ function professionalView(payment: JobPaymentSummary): View {
       tone: "blocked",
       icon: "lock",
       title: "Acconto ricevuto",
-      body: payment.balanceDirect ? "Lo ricevi in banca quando il cliente conferma il lavoro." : "Lo ricevi in banca col saldo, quando il cliente conferma il lavoro.",
+      body: payment.balanceDirect ? "Lo ricevi in banca quando il cliente conferma che il lavoro è terminato." : "Lo ricevi in banca col saldo, quando il cliente conferma che il lavoro è terminato.",
       step: 1,
     };
   }
@@ -162,7 +162,7 @@ function professionalView(payment: JobPaymentSummary): View {
       tone: "blocked",
       icon: "lock",
       title: "Pagato dal cliente",
-      body: `Lo ricevi in banca quando il cliente conferma il lavoro${until ? `, o da solo il ${until}` : ""}.`,
+      body: `Lo ricevi in banca quando il cliente conferma che il lavoro è terminato${until ? `, o da solo il ${until}` : ""}.`,
       step: 1,
     };
   }

@@ -2,7 +2,7 @@
 
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { HighlightMatch } from "@/lib/requestSearch";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { retryOnNetworkError } from "@professionisti/api-client";
 import Link from "next/link";
 import { ProtectedPaymentProNote } from "@/components/ProtectedPayment";
@@ -30,6 +30,7 @@ import {
   depositPreviewLine,
   paymentChoiceIsOnline,
   showsProtectedPaymentBadge,
+  ONLINE_FEE_QUOTE_NOTE,
   type JobPaymentChoice,
   buildWhatsAppLink,
   formatBookingAddress,
@@ -2364,7 +2365,12 @@ export function RequestCard({
                 ) : null}
                 {onlinePayments ? (
                   <>
-                    {jobPaymentChoices.filter((choice) => !(repeatChosen && choice === "MIXED")).map((choice) => (
+                    {/* Prima i modi online, poi le loro impostazioni (acconto e costo), poi il diretto: "Acconto online 20 %"
+                        sotto "Tutto diretto" sembrava riguardare il diretto, e il costo dell'online non era scritto
+                        (lettura a freddo del 17/12/2026, docs/changelog/2026-12-17-scritte-pagamenti-chiare.md). */}
+                    {[true, false].map((onlineGroup) => (
+                      <Fragment key={onlineGroup ? "online" : "diretto"}>
+                    {jobPaymentChoices.filter((choice) => !(repeatChosen && choice === "MIXED") && paymentChoiceIsOnline(choice) === onlineGroup).map((choice) => (
                       <YStack key={choice} gap={2}>
                       <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontSize: 16 }}>
                         <input
@@ -2389,6 +2395,8 @@ export function RequestCard({
                       ) : null}
                       </YStack>
                     ))}
+                    {onlineGroup && paymentOptions.some(paymentChoiceIsOnline) ? (
+                      <YStack gap="2" paddingLeft={QUOTE_CHECKBOX_INDENT} data-testid="quote-online-settings">
                     {paymentOptions.some(paymentChoiceIsOnline) ? (
                       <XStack gap="2" alignItems="center" flexWrap="wrap">
                         <Text fontSize={16} color={brand.grafite}>
@@ -2435,6 +2443,16 @@ export function RequestCard({
                         Con una forbice di prezzo il cliente paga subito il minimo e il resto, se serve, a lavoro finito con la stessa carta.
                       </Text>
                     ) : null}
+                        <Text fontSize={13} color={brand.grafite70} data-testid="quote-online-fee">
+                          {ONLINE_FEE_QUOTE_NOTE}{" "}
+                          <Link href="/per-professionisti/pagamenti" target="_blank" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
+                            Come vieni pagato
+                          </Link>
+                        </Text>
+                      </YStack>
+                    ) : null}
+                      </Fragment>
+                    ))}
                     {/* Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md): lavori da 5 giorni, tutto online. */}
                     {stagesAvailable ? (
                       <YStack gap="2" marginTop="1" data-testid="quote-stages">

@@ -43,7 +43,8 @@ commento `glossario: ok`.
 |---|---|---|
 | Il cliente paga con la carta sul sito | **pagamento online**, **pagato online** | pagato con Stripe, incasso elettronico |
 | Il cliente paga in contanti, bonifico o POS | **pagamento diretto**, **pagato direttamente** | pagato a mano, fuori piattaforma |
-| Pagato online, il lavoro non è ancora confermato | **In attesa** ("arrivano sul tuo conto quando il cliente conferma il lavoro") | Bloccati, congelati, trattenuti |
+| Pagato online, il cliente non ha ancora confermato che il lavoro è terminato | **In attesa** ("arrivano sul tuo conto quando il cliente conferma che il lavoro è terminato") | Bloccati, congelati, trattenuti |
+| Il cliente dice che il lavoro è fatto | **conferma che il lavoro è terminato** | conferma il lavoro, a lavoro confermato (si leggono "accetta il preventivo") |
 | Il cliente conferma (o passano 7 giorni) | **Sbloccato**, "parte il bonifico" | liberato, accreditato, Pagato a te |
 | I soldi arrivano in banca | **In banca**, **Arrivati sul tuo conto** | payout, versamento |
 | Prima parte e resto del prezzo | **acconto** e **saldo** | anticipo, caparra (ha un altro significato legale) |
