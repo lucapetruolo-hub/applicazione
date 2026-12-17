@@ -26,6 +26,9 @@ const PHRASES = [
   // Etichette delle schede (docs/glossario.md, docs/changelog/2026-12-17-pagine-che-si-capiscono.md).
   [/\bfuori abbonamento\b/i, "non conta nei lavori"],
   [/\bScelto tra \$?\{?\d*/, "Per te e altri N"],
+  // "Confermi il lavoro" si leggeva "accetti il preventivo" (lettura a freddo del 17/12,
+  // docs/changelog/2026-12-17-scritte-pagamenti-chiare.md).
+  [/\bconferm(i|a|ano) il lavoro\b|\ba lavoro confermato\b/i, "conferma che il lavoro è terminato"],
 ];
 
 const files = [];

@@ -33,8 +33,10 @@ const POINTS: { title: string; text: string; online?: boolean }[] = [
     online: true,
   },
   {
-    title: "Assistenza e rimborso",
-    text: "Con il pagamento online, se qualcosa va storto ti aiutiamo.",
+    // Prima "Assistenza e rimborso": il titolo prometteva un rimborso che la frase sotto non diceva
+    // (lettura a freddo del 17/12/2026, docs/changelog/2026-12-17-scritte-pagamenti-chiare.md).
+    title: "Assistenza se qualcosa va storto",
+    text: "Con il pagamento online segnali il problema: se la segnalazione è accolta ti torna tutto o una parte di quello che hai pagato.",
     online: true,
   },
 ];

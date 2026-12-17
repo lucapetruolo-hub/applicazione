@@ -1463,7 +1463,7 @@ const BUILDERS: Record<string, Builder> = {
     title: "Acconto pagato",
     paragraphs: [
       `Il cliente ha pagato online l'acconto per il lavoro **${job(ctx)}**.`,
-      "Lo ricevi in banca quando il cliente conferma il lavoro.",
+      "Lo ricevi in banca quando il cliente conferma che il lavoro è terminato.",
       FEE_NOTICE_LINE,
     ],
     details: proJobDetails(ctx, typeof payload.amountEurCents === "number" ? [{ label: "Acconto", value: formatEur(payload.amountEurCents) }, feeDetail(payload.amountEurCents)] : []),
@@ -1477,7 +1477,7 @@ const BUILDERS: Record<string, Builder> = {
     title: "Saldo pagato",
     paragraphs: [
       `Il cliente ha pagato online il saldo per il lavoro **${job(ctx)}**.`,
-      "Lo ricevi in banca quando il cliente conferma il lavoro.",
+      "Lo ricevi in banca quando il cliente conferma che il lavoro è terminato.",
       FEE_NOTICE_LINE,
     ],
     details: typeof payload.amountEurCents === "number" ? [{ label: "Saldo", value: formatEur(payload.amountEurCents) }, feeDetail(payload.amountEurCents)] : undefined,
@@ -1511,7 +1511,7 @@ const BUILDERS: Record<string, Builder> = {
     title: "Paga il saldo",
     paragraphs: [
       `**${pro(ctx)}** ha chiuso il lavoro per **${job(ctx)}**. Paga il saldo online per completare il pagamento.`,
-      "Il professionista riceve i soldi quando confermi il lavoro.",
+      "Il professionista riceve i soldi quando confermi che il lavoro è terminato.",
     ],
     details: typeof payload.amountEurCents === "number" ? [{ label: "Saldo da pagare", value: formatEur(payload.amountEurCents) }] : undefined,
     cta: { label: "Paga il saldo", url: `${frontendUrl()}/le-mie-richieste` },
@@ -1546,11 +1546,11 @@ const BUILDERS: Record<string, Builder> = {
     title: "Saldo pagato",
     paragraphs: [
       `**${pro(ctx)}** ha chiuso il lavoro per **${job(ctx)}**: abbiamo addebitato il saldo sulla carta usata per l'acconto.`,
-      "Il professionista riceve i soldi quando confermi il lavoro. Se c'è un problema, segnalalo dalla richiesta.",
+      "Il professionista riceve i soldi quando confermi che il lavoro è terminato. Se c'è un problema, segnalalo dalla richiesta.",
     ],
     detailsTitle: "Il tuo pagamento",
     details: paymentDetails(payload, ctx, "Saldo pagato"),
-    cta: { label: "Conferma il lavoro", url: clientJobUrl(payload) },
+    cta: { label: "Conferma che è terminato", url: clientJobUrl(payload) },
     after: [NOT_A_RECEIPT],
   }),
   JOB_BALANCE_UNPAID: (_payload, ctx) => ({
@@ -1610,7 +1610,7 @@ const BUILDERS: Record<string, Builder> = {
     const deadline = str(payload.deadline);
     return {
       kind: "notification",
-      subject: `${CLIENT_TO_DO_WORDS.question} Conferma il lavoro con ${pro(ctx)}`,
+      subject: `${CLIENT_TO_DO_WORDS.question} Conferma che il lavoro con ${pro(ctx)} è terminato`,
       greeting: ctx.name,
       title: CLIENT_TO_DO_WORDS.question,
       paragraphs: [

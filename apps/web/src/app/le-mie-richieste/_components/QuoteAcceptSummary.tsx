@@ -15,6 +15,7 @@ import {
   formatServicePriceRange,
   jobPaymentChoiceCopy,
   quotePaymentRestText,
+  quoteAutoBalanceHint,
   paymentChoiceIsOnline,
   quotePriceTaxNote,
   recurringSummary,
@@ -140,10 +141,9 @@ export function QuoteAcceptSummary({
                 ? line(
                     "A lavoro finito",
                     // Il saldo online parte da solo: prima lo diceva solo la pagina di Stripe (docs/changelog/2026-11-08-prova-persone-simulate.md).
+                    // Chi fissa la cifra e quando parte l'addebito (docs/changelog/2026-12-17-scritte-pagamenti-chiare.md).
                     split.restOnline
-                      ? split.nowIsMinimum
-                        ? "Solo se il prezzo finale è più alto, in automatico sulla stessa carta"
-                        : "In automatico, sulla stessa carta"
+                      ? quoteAutoBalanceHint(split, priceTotals)
                       : split.nowIsMinimum
                         ? "Solo se il prezzo finale è più alto, direttamente al professionista"
                         : "Direttamente al professionista",

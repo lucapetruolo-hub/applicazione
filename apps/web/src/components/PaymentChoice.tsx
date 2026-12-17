@@ -76,10 +76,17 @@ export function PaymentOffer({
           Il professionista accetta solo il pagamento online, che non è ancora attivo: scrivigli dalla chat per accordarvi.
         </Text>
       ) : (
-        options.map((option) => {
+        options.map((option, index) => {
           const short = quotePaymentShortLine(option, priceTotals, depositPercent);
           return (
             <YStack key={option} gap={2}>
+              {/* "oppure" tra un modo e l'altro: senza, chi non conosce il sito leggeva l'elenco come cose da
+                  fare tutte (lettura a freddo del 17/12/2026, docs/changelog/2026-12-17-scritte-pagamenti-chiare.md). */}
+              {index > 0 ? (
+                <Text fontSize={13} color={brand.grafite70} data-testid="pagamento-oppure">
+                  oppure
+                </Text>
+              ) : null}
               {/* Il bollino accanto al modo a cui si riferisce, mai sotto l'elenco: lì sembrava del
                   pagamento diretto (Luca, 17/12/2026, docs/changelog/2026-12-17-pagamento-protetto-limiti.md). */}
               <XStack columnGap={10} rowGap={2} alignItems="center" flexWrap="wrap">

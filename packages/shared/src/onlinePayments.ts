@@ -208,6 +208,13 @@ export function balanceChargeWaitsForClient(finalAmountEurCents: number, quoteMi
  * pagamento.
  */
 export const ONLINE_APP_FEE_PERCENT = 7;
+/**
+ * Nel modulo del preventivo, sotto i modi online: quanto costa farsi pagare
+ * online. Prima il modulo non lo diceva e il professionista lo scopriva in
+ * "Come vieni pagato" (lettura a freddo del 17/12/2026,
+ * docs/changelog/2026-12-17-scritte-pagamenti-chiare.md).
+ */
+export const ONLINE_FEE_QUOTE_NOTE = `Su quello che il cliente paga online tratteniamo il ${ONLINE_APP_FEE_PERCENT}% + IVA. Sul pagamento diretto nulla.`;
 /** IVA della trattenuta (22%), come in `accounting.ts`. */
 const ONLINE_FEE_VAT_BASIS_POINTS = 2200;
 /**
@@ -323,8 +330,8 @@ export function jobPaymentChoiceCopy(
       body:
         depositPercent >= 100
           ? // Con una forbice di prezzo si paga il minimo (docs/changelog/2026-11-13-tutto-online-forbice.md).
-            "Paghi ora con la carta. Se il prezzo va da un minimo a un massimo, ora paghi il minimo e il resto solo se serve, a lavoro finito. Il professionista riceve i soldi quando confermi il lavoro; se qualcosa va storto ti assistiamo noi."
-          : `Paghi ora un acconto del ${depositPercent}% del prezzo minimo. Il resto lo paghi a lavoro finito, in automatico con la stessa carta. Il professionista riceve i soldi quando confermi il lavoro; se qualcosa va storto ti assistiamo noi.`,
+            "Paghi ora con la carta. Se il prezzo va da un minimo a un massimo, ora paghi il minimo e il resto solo se serve, a lavoro finito. Il professionista riceve i soldi quando confermi che il lavoro è terminato; se qualcosa va storto ti assistiamo noi."
+          : `Paghi ora un acconto del ${depositPercent}% del prezzo minimo. Il resto lo paghi a lavoro finito, in automatico con la stessa carta. Il professionista riceve i soldi quando confermi che il lavoro è terminato; se qualcosa va storto ti assistiamo noi.`,
     };
   }
   if (choice === "MIXED") {
@@ -446,6 +453,29 @@ export function quotePaymentRestText(split: { restMinEurCents: number; restMaxEu
   return split.restIsRange && split.restMinEurCents < split.restMaxEurCents
     ? `da ${formatEurCents(split.restMinEurCents)} a ${formatEurCents(split.restMaxEurCents)}`
     : formatEurCents(split.restMaxEurCents);
+}
+
+/**
+ * Sotto "A lavoro finito" nella finestra "Accetta il preventivo", quando il
+ * resto si paga con la stessa carta: chi fissa la cifra e quando parte
+ * l'addebito. Prima "In automatico, sulla stessa carta": chi non conosce il
+ * sito non capiva chi sceglie la cifra dentro la forbice né se poteva dire
+ * la sua (lettura a freddo del 17/12/2026,
+ * docs/changelog/2026-12-17-scritte-pagamenti-chiare.md). Dice quello che
+ * il sito fa già: prezzo finale scritto dal professionista alla chiusura,
+ * `BALANCE_AUTO_CHARGE_WAIT_HOURS` ore al cliente se supera il minimo. Il
+ * massimo lo dice già la cifra accanto ("da 56,00 € a 96,00 €"): sopra il
+ * massimo del preventivo non parte nessun addebito da solo (§267).
+ */
+export function quoteAutoBalanceHint(split: { restIsRange: boolean; nowIsMinimum: boolean }, totals: { totalMinEurCents: number }): string {
+  if (!split.restIsRange) return "Quando il professionista chiude il lavoro, in automatico sulla stessa carta.";
+  // Seconda lettura a freddo: "Sopra 80 €" non diceva 80 di che cosa, né che fino al minimo l'addebito
+  // parte subito e che sopra arriva un avviso (email JOB_BALANCE_DUE con `autoChargeAt`).
+  const min = `${formatEurCents(totals.totalMinEurCents)} (il minimo del preventivo)`;
+  const wait = `ti avvisiamo e hai ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore per dire se va bene, poi l'addebito parte`;
+  return split.nowIsMinimum
+    ? `Solo se il prezzo finale, scritto dal professionista a lavoro finito, supera ${min}: ${wait} sulla stessa carta.`
+    : `Il prezzo finale lo scrive il professionista a lavoro finito. Fino a ${min} l'addebito parte subito sulla stessa carta; se è di più ${wait}.`;
 }
 
 /**

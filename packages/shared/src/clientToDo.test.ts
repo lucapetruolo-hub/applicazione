@@ -63,8 +63,8 @@ describe("clientToDos", () => {
     assert.match(text({}), /per un problema puoi chiedere un rimborso fino a lunedì 7 dicembre\.$/);
     assert.match(text({ status: "COMPLETED" }), /Se non rispondi entro lunedì 7 dicembre il lavoro si considera confermato e non potrai più chiedere un rimborso\.$/);
     // Data passata o assente: niente frase sulla scadenza.
-    assert.equal(text({ issueRefundDeadline: "2026-11-30T10:00:00.000Z" }), "Com'è andata? Se è tutto a posto conferma il lavoro.");
-    assert.equal(text({ issueRefundDeadline: null }), "Com'è andata? Se è tutto a posto conferma il lavoro.");
+    assert.equal(text({ issueRefundDeadline: "2026-11-30T10:00:00.000Z" }), "Com'è andata? Se è tutto a posto conferma che il lavoro è terminato.");
+    assert.equal(text({ issueRefundDeadline: null }), "Com'è andata? Se è tutto a posto conferma che il lavoro è terminato.");
   });
 
   it("Com'è andata?: Tutto bene, e C'è stato un problema solo se si può ancora segnalare", () => {

@@ -37,7 +37,11 @@ test("le righe del riquadro si leggono per intero e la cifra resta dentro il riq
   const amounts = dialog.getByTestId("quote-accept-amounts");
   await expect(amounts.getByText("Paghi ora, con la carta")).toBeVisible();
   await expect(amounts.getByText("A lavoro finito", { exact: true })).toBeVisible();
-  await expect(amounts.getByText("In automatico, sulla stessa carta")).toBeVisible();
+  // Chi fissa la cifra e quando parte l'addebito (docs/changelog/2026-12-17-scritte-pagamenti-chiare.md):
+  // prima solo "In automatico, sulla stessa carta".
+  // \s: tra la cifra e "€" c'è uno spazio non separabile.
+  const REST_HINT = /^Il prezzo finale lo scrive il professionista a lavoro finito\. Fino a 80,00\s€ \(il minimo del preventivo\) l'addebito parte subito sulla stessa carta; se è di più ti avvisiamo e hai 48 ore per dire se va bene, poi l'addebito parte\.$/;
+  await expect(amounts.getByText(REST_HINT)).toBeVisible();
 
   // Foto del riquadro per guardarlo a occhio (in locale: FOTO_PRIMA_DI_ACCETTARE=percorso.png).
   if (process.env.FOTO_PRIMA_DI_ACCETTARE) {
@@ -46,13 +50,15 @@ test("le righe del riquadro si leggono per intero e la cifra resta dentro il riq
   const box = (await amounts.boundingBox())!;
   // Niente che sporge dal riquadro.
   expect(await amounts.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  for (const label of ["Paghi ora, con la carta", "In automatico, sulla stessa carta"]) {
-    const text = amounts.getByText(label, { exact: true });
+  for (const wanted of ["Paghi ora, con la carta", REST_HINT]) {
+    const label = String(wanted);
+    const text = amounts.getByText(wanted, { exact: true });
     const rect = (await text.boundingBox())!;
     // La colonna del testo è larga almeno 150 px: mai una lettera per riga.
     expect(rect.width, label).toBeGreaterThanOrEqual(150);
-    // Niente parole spezzate a metà: la riga non è più alta di tre righe di testo.
-    expect(rect.height, label).toBeLessThanOrEqual(3 * 24);
+    // Niente parole spezzate a metà: l'etichetta sta in tre righe; la spiegazione, che ora è una frase
+    // intera a tutta larghezza, in cinque delle sue righe piccole.
+    expect(rect.height, label).toBeLessThanOrEqual(wanted === REST_HINT ? 5 * 20 : 3 * 24);
     expect(rect.x + rect.width, label).toBeLessThanOrEqual(box.x + box.width + 1);
   }
   const amountTexts = await amounts.locator("span, div").filter({ hasText: /^(da )?[\d.,–\s\u00A0]+€( a [\d.,\s\u00A0]+€)?$/ }).all();
@@ -64,7 +70,7 @@ test("le righe del riquadro si leggono per intero e la cifra resta dentro il riq
   }
   // La cifra del resto sta sulla riga di "A lavoro finito", non sotto la spiegazione.
   const restLabel = (await amounts.getByText("A lavoro finito", { exact: true }).boundingBox())!;
-  const restHint = (await amounts.getByText("In automatico, sulla stessa carta").boundingBox())!;
+  const restHint = (await amounts.getByText(REST_HINT).boundingBox())!;
   const restAmount = (await amounts.getByText(/^(da|fino a) [\d]/).boundingBox())!;
   expect(restAmount.y).toBeLessThan(restHint.y);
   expect(Math.abs(restAmount.y + restAmount.height - (restLabel.y + restLabel.height))).toBeLessThanOrEqual(8);

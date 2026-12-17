@@ -348,8 +348,8 @@ export function clientBookingToDos(request: ClientToDoRequest, booking: ClientTo
           ? `Ha segnato il lavoro come terminato. ${CLIENT_TO_DO_WORDS.question} Se non rispondi entro ${day} il lavoro si considera confermato e non potrai più chiedere un rimborso.`
           : `Ha segnato il lavoro come terminato. ${CLIENT_TO_DO_WORDS.question}`
         : day
-          ? `${CLIENT_TO_DO_WORDS.question} Se è tutto a posto conferma il lavoro; per un problema puoi chiedere un rimborso fino a ${day}.`
-          : `${CLIENT_TO_DO_WORDS.question} Se è tutto a posto conferma il lavoro.`;
+          ? `${CLIENT_TO_DO_WORDS.question} Se è tutto a posto conferma che il lavoro è terminato; per un problema puoi chiedere un rimborso fino a ${day}.`
+          : `${CLIENT_TO_DO_WORDS.question} Se è tutto a posto conferma che il lavoro è terminato.`;
     const problemLabel = (booking.issueTypesAllowed?.length ?? 0) > 0 ? CLIENT_TO_DO_WORDS.problem : undefined;
     list.push({ ...base, kind: "CONFIRM_DONE", tag: "Lavoro da confermare", tone: "plain", text, action: "complete", actionLabel: CLIENT_TO_DO_WORDS.allGood, problemLabel });
   }
