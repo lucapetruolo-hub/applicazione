@@ -31,7 +31,7 @@ export const TRADE_OTHER_NAMES: Record<ProfessionalCategorySlug, readonly string
   imbianchino: ["pittore", "pittore edile", "tinteggiatore", "decoratore", "verniciatore", "stuccatore"],
   pulizie: ["impresa di pulizie", "addetto alle pulizie", "colf", "collaboratrice domestica", "domestica", "donna delle pulizie", "lavavetri"],
   giardiniere: ["manutentore del verde", "potatore", "vivaista", "paesaggista", "arboricoltore", "tree climber"],
-  traslochi: ["traslocatore", "sgomberatore", "facchino", "ditta di traslochi"],
+  traslochi: ["traslocatore", "sgomberatore", "facchino", "ditta di traslochi", "svuotacantine", "svuota cantine"],
   fabbro: ["fabbro ferraio", "carpentiere metallico", "saldatore", "serraturiere"],
   climatizzazione: ["caldaista", "frigorista", "condizionatorista", "termotecnico", "tecnico caldaie", "manutentore caldaie", "climatizzatorista", "spazzacamino", "fumista", "stufista", "tecnico stufe a pellet"],
   muratore: ["edile", "impresa edile", "capomastro", "piastrellista", "pavimentista", "cartongessista", "intonacatore", "lattoniere", "conciatetti", "impermeabilizzatore", "ristrutturatore"],
@@ -41,7 +41,7 @@ export const TRADE_OTHER_NAMES: Record<ProfessionalCategorySlug, readonly string
   "tende-da-sole": ["tendista", "installatore di tende da sole", "zanzariere"],
   infissi: ["serramentista", "infissista", "posatore di infissi", "posatore di serramenti"],
   antennista: ["installatore di antenne", "installatore di antifurto", "installatore di allarmi", "installatore di impianti di sicurezza", "installatore di videosorveglianza"],
-  dogsitter: ["petsitter", "pet sitter", "dog sitter", "dog walker", "catsitter", "cat sitter"],
+  dogsitter: ["petsitter", "pet sitter", "dog sitter", "dog walker", "catsitter", "cat sitter", "educatore cinofilo", "addestratore cinofilo"],
   babysitter: ["baby sitter", "tata", "bambinaia"],
 };
 

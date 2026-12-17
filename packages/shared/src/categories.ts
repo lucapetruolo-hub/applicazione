@@ -45,9 +45,11 @@ export const PROFESSIONAL_CATEGORIES = [
   },
   {
     slug: "traslochi",
-    label: "Traslochi",
+    // Rinominato con gli sgomberi (scelta di Luca del 15/12/2026,
+    // docs/changelog/2026-12-17-traslochi-sgomberi-petsitter.md): slug uguale.
+    label: "Traslochi e sgomberi",
     icon: "truck",
-    subTags: ["locali", "lunga-distanza", "smontaggio-mobili"],
+    subTags: ["locali", "lunga-distanza", "smontaggio-mobili", "sgomberi"],
   },
   {
     slug: "fabbro",
@@ -126,9 +128,11 @@ export const PROFESSIONAL_CATEGORIES = [
   // §217, richiesta dell'utente).
   {
     slug: "dogsitter",
-    label: "Dogsitter",
+    // Anche gatti ed educazione del cane (scelta di Luca del 15/12/2026,
+    // docs/changelog/2026-12-17-traslochi-sgomberi-petsitter.md): slug uguale.
+    label: "Dogsitter e petsitter",
     icon: "dog",
-    subTags: ["passeggiate", "visite-a-domicilio", "pensione-cani"],
+    subTags: ["passeggiate", "visite-a-domicilio", "pensione-cani", "gatti", "educazione-cane"],
   },
   {
     slug: "babysitter",
@@ -213,6 +217,7 @@ export const SUB_TAG_LABELS: Record<(typeof PROFESSIONAL_CATEGORIES)[number]["su
   locali: "Traslochi locali",
   "lunga-distanza": "Lunga distanza",
   "smontaggio-mobili": "Smontaggio mobili",
+  sgomberi: "Sgomberi e svuota cantine",
   "apertura-porte": "Apertura porte",
   serrature: "Serrature",
   cancelli: "Cancelli",
@@ -243,6 +248,8 @@ export const SUB_TAG_LABELS: Record<(typeof PROFESSIONAL_CATEGORIES)[number]["su
   passeggiate: "Passeggiate",
   "visite-a-domicilio": "Visite a domicilio",
   "pensione-cani": "Pensione per cani",
+  gatti: "Gatti e altri animali",
+  "educazione-cane": "Educazione del cane",
   serate: "Serate",
   "dopo-scuola": "Dopo scuola",
   neonati: "Neonati",
@@ -337,6 +344,9 @@ export const POPULAR_SERVICES: Record<ProfessionalCategorySlug, string[]> = {
     "Pulizie settimanali",
     "Pulizia vetri",
     "Pulizia profonda di cucina e bagno",
+    "Pulizia divani, tappeti e materassi",
+    "Stiratura",
+    "Pulizie condominiali",
   ],
   giardiniere: [
     "Manutenzione giardino",
@@ -347,6 +357,8 @@ export const POPULAR_SERVICES: Record<ProfessionalCategorySlug, string[]> = {
     "Impianto di irrigazione",
     "Rimozione ceppi",
     "Semina e rifacimento prato",
+    "Potatura alberi",
+    "Manutenzione piscine",
   ],
   traslochi: [
     "Trasloco locale",
@@ -357,6 +369,7 @@ export const POPULAR_SERVICES: Record<ProfessionalCategorySlug, string[]> = {
     "Trasporto singoli mobili",
     "Sgombero cantine e appartamenti",
     "Piccoli traslochi",
+    "Smaltimento ingombranti",
   ],
   fabbro: [
     "Apertura porte bloccate",
@@ -395,6 +408,9 @@ export const POPULAR_SERVICES: Record<ProfessionalCategorySlug, string[]> = {
     "Rifacimento fughe",
     "Riparazione crepe nei muri",
     "Trasformazione vasca in doccia",
+    "Rifacimento tetto",
+    "Pulizia e riparazione grondaie",
+    "Cappotto termico",
   ],
   falegname: [
     "Mobili su misura",
@@ -407,6 +423,7 @@ export const POPULAR_SERVICES: Record<ProfessionalCategorySlug, string[]> = {
     "Posa e riparazione parquet",
     "Levigatura e lamatura parquet",
     "Posa pavimento laminato",
+    "Pergolati in legno",
   ],
   tuttofare: [
     "Piccole riparazioni domestiche",
@@ -420,6 +437,7 @@ export const POPULAR_SERVICES: Record<ProfessionalCategorySlug, string[]> = {
     "Riparazione tapparelle",
     "Fissaggio a muro (mensole, quadri, TV)",
     "Riparazione elettrodomestici",
+    "Montaggio cucine",
   ],
   elettrodomestici: [
     "Riparazione lavatrice",
@@ -430,6 +448,7 @@ export const POPULAR_SERVICES: Record<ProfessionalCategorySlug, string[]> = {
     "Riparazione piano cottura a induzione",
     "Riparazione microonde",
     "Riparazione cappa aspirante",
+    "Riparazione TV",
   ],
   infissi: [
     "Sostituzione finestre e infissi",
@@ -468,6 +487,8 @@ export const POPULAR_SERVICES: Record<ProfessionalCategorySlug, string[]> = {
     "Accudimento durante le vacanze",
     "Accompagnamento dal veterinario",
     "Dogsitter durante l'orario di lavoro",
+    "Visita ai gatti",
+    "Educazione del cane",
   ],
   babysitter: [
     "Babysitting serale",

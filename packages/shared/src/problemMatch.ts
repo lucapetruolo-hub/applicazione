@@ -32,7 +32,7 @@ const RULES: readonly Rule[] = [
   // Elettricista (lettera a)
   { words: ["elettricist"], weights: { elettricista: 5 } },
   { words: ["salvavit", "differenzial", "magnetotermic", "quadro elettric", "quadretto", "impianto elettric", "salta la corrente", "salta corrente", "saltata la corrente", "va via la corrente", "senza corrente", "manca la corrente", "corrente"], weights: { elettricista: 3 } },
-  { words: ["presa", "prese", "interruttor", "lampadar", "plafonier", "punti luce", "punto luce", "faretto", "faretti", "illuminazion", "luce", "luci ", "dimmer", "crepuscolar", "temporizzator", "invertitor", "cavi elettric", "cavo elettric", "fili elettric", "filo volante", "fili", "contatore", "domotic", "smart"], weights: { elettricista: 3 } },
+  { words: ["presa", "prese", "interruttor", "lampadar", "plafonier", "punti luce", "punto luce", "faretto", "faretti", "illuminazion", "luce", "luci ", "dimmer", "crepuscolar", "temporizzator", "invertitor", "cavi elettric", "cavo elettric", "fili elettric", "filo volante", "fili", "contatore", "domotic", "casa smart", "presa smart", "prese smart", "lampadine smart", "lampadina smart"], weights: { elettricista: 3 } },
   { words: ["citofon", "videocitofon", "campanell", "apriporta", "cicalin"], weights: { elettricista: 3 } },
   // Tapparella col motore: impianto elettrico (DM 37/2008), poi il
   // serramentista (miglioria scelta da Luca il 16/12/2026,
@@ -65,6 +65,10 @@ const RULES: readonly Rule[] = [
   // Muratore e ristrutturazioni
   { words: ["murator", "impresa edile", "ditta edile", "ristruttur", "rifare il bagno", "rifacimento", "demoli", "opere murarie"], weights: { muratore: 5 } },
   { words: ["crepa", "crepe", "cavillatur", "intonac", "piastrell", "mattonell", "fughe", "massetto", "sottofondo", "solaio", "tramezz", "cartongesso", "controsoffitt", "muretto", "muro di cinta", "facciata", "cappotto", "efflorescenz", "vespaio", "foratoni", "laterizi", "cemento", "calcestruzz", "gres", "klinker", "vetrocemento", "nicchia", "tracce", "traccia", "rasare", "rasatura"], weights: { muratore: 3 } },
+  { words: ["cappotto termico", "isolamento a cappotto", "fare il cappotto"], weights: { muratore: 6 } },
+  // Grondaie e pluviali (anche intasati): muratore, non idraulico
+  // (docs/changelog/2026-12-17-traslochi-sgomberi-petsitter.md).
+  { words: ["grondai", "pluvial", "canale di gronda", "canali di gronda"], weights: { muratore: 6 } },
   { words: ["infiltraz", "infiltazion", "impermeabilizz", "impermebilizz", "lastrico", "terrazz", "balcon", "poggiolo", "guaina", "comignolo", "grondai", "pluvial", "umidita", "risalita", "bocche di lupo", "sgretol"], weights: { muratore: 3 } },
   // Tetti (tra le ricerche più frequenti su Google, analisi/servizi-piu-cercati.md).
   // "luci " parola intera nella riga dell'elettricista: "lucidare il marmo" non è una luce.
@@ -84,9 +88,17 @@ const RULES: readonly Rule[] = [
   { words: ["pulizi", "pulire", "pulisca", "pulit", "puluzie", "sporc", "spolver", "sanificaz", "igienizz", "donna delle pulizie", "signora delle pulizie", "colf", "domestica", "stirar", "stiro", "stiratur", "aspirapolver", "lavare", "lavaggio", "smacchi", "aloni", "guano", "calcare", "fine cantiere", "fine lavori", "post ristrutturazione", "termine della ristrutturazione", "terminato la ristrutturazione", "dopo la ristrutturazione", "impresa di pulizie"], weights: { pulizie: 4 } },
   // Pulire i pannelli solari è delle pulizie, non dell'elettricista.
   { words: ["pulizia pannell", "pulizia dei pannell", "pulizia del pannell", "pulizia impianto fotovoltaic", "pulizia dell impianto fotovoltaic", "pulire i pannell", "pulire pannell", "lavaggio pannell", "lavaggio dei pannell", "lavare i pannell"], weights: { pulizie: 10 } },
+  // Divani, tappeti e materassi da lavare, piscine da pulire
+  // (docs/changelog/2026-12-17-traslochi-sgomberi-petsitter.md).
+  { words: ["pulizia divan", "pulizia del divan", "lavaggio divan", "lavaggio del divan", "lavare il divan", "pulire il divan", "pulizia tappet", "lavaggio tappet", "pulizia materass", "igienizzazione materass", "lavare i tappet"], weights: { pulizie: 6 } },
   { words: ["pulizia completa", "pulizia accurata", "pulizia approfondita", "pulizia dettagliata", "pulizia a fondo", "pulire a fondo", "sporcata", "squadra di pulizie"], weights: { pulizie: 6 } },
 
   // Giardiniere
+  // Ingombranti da smaltire: Traslochi e sgomberi (domanda A all'avvocato
+  // sull'Albo gestori ambientali); piscina da pulire: giardiniere
+  // (docs/changelog/2026-12-17-traslochi-sgomberi-petsitter.md).
+  { words: ["ingombrant", "smaltire", "smaltimento mobili", "smaltimento di mobili", "discarica", "isola ecologica"], weights: { traslochi: 6 } },
+  { words: ["pulizia piscin", "pulizia della piscin", "manutenzione piscin", "manutenzione della piscin", "pulire la piscin", "piscina verde", "acqua della piscina"], weights: { giardiniere: 6 } },
   { words: ["giardinier", "giardino", "prato", "erba", "siepe", "siepi", "potar", "potatur", "albero", "alberi", "pianta", "piante", "fiori", "aiuol", "irrigaz", "irrigator", "tagliaerba", "rasaerba", "sfalci", "ceppo", "radici", "terreno", "terriccio", "sacchi di terra", "vanga", "rastrell", "orto", "lumache", "concim", "foglie", "ibiscus", "fioriera"], weights: { giardiniere: 4 } },
   { words: ["recinzion", "staccionat"], weights: { giardiniere: 2, fabbro: 2 } },
 
@@ -200,6 +212,12 @@ type OutRule = { words: readonly string[]; kind: ProblemOutOfService };
 const APPLIANCE_BRANDS = ["candy", "whirlpool", "hotpoint", "indesit", "electrolux", "smeg", "beko", "miele", "zoppas", "hoover", "aeg"];
 const APPLIANCES = [...APPLIANCE_BRANDS, "lavatric", "lavastovigli", "lavapiatti", "frigo", "frigorifer", "congelator", "freezer", "asciugatric", "microonde", "forno", "piano a induzione", "piastra induzione", "piano induzione", "purificator", "aspirapolvere", "elettrodomestic", "cappa aspirante"];
 const APPLIANCE_FAULT = ["non scarica", "non parte", "non si accende", "non funziona", "non lava", "non raffredda", "non congela", "non asciuga", "non scalda", "si blocca", "errore", "codice", "rumor", "fa scattare", "fumo", "ghiacci", "spegnerla", "lava male", "pompa", "ventola", "temperatur", "instabilit", "non mi scarica", "non aspira", "non carica", "non si apre", "ripar", "aggiust", "guast", "rotto", "rotta", "si e rott", "assistenza", "non va", "perde acqua", "acqua per terra", "acqua a terra", "si spegne", "non centrifuga", "oblo", "guarnizion", "resistenz", "scheda elettronica"];
+/**
+ * Televisore guasto: Elettrodomestici, mai l'antennista se non si parla di
+ * segnale o canali (docs/changelog/2026-12-17-traslochi-sgomberi-petsitter.md).
+ */
+const TV_WORDS = ["tv", "televisor", "televisione", "smart tv"];
+const TV_SIGNAL = ["antenn", "parabol", "canali", "canale", "segnale", "decoder", "digitale terrestre", "presa", "satellitar", "sky", "a muro", "staffa", "appendere", "fissare"];
 /** Punti di un guasto con l'elettrodomestico nominato: vince su "scarico" o "perde" dell'idraulico. */
 const APPLIANCE_FAULT_POINTS = 10;
 /** Punti dell'elettrodomestico nominato con un pericolo elettrico ("bruciato"): secondo dopo l'elettricista. */
@@ -394,6 +412,12 @@ export function matchProblem(description: string): ProblemMatch {
   const applianceFault =
     APPLIANCES.some((word) => containsWord(text, word)) && APPLIANCE_FAULT.some((word) => containsWord(text, word));
   if (applianceFault) add("elettrodomestici", APPLIANCE_FAULT_POINTS);
+  const tvFault =
+    !applianceFault &&
+    TV_WORDS.some((word) => containsWord(text, word)) &&
+    APPLIANCE_FAULT.some((word) => containsWord(text, word)) &&
+    !TV_SIGNAL.some((word) => containsWord(text, word));
+  if (tvFault) add("elettrodomestici", APPLIANCE_FAULT_POINTS);
   const safety = SAFETY_RULES.find((rule) => rule.test(text))?.kind ?? null;
   // Un pericolo indica anche chi deve intervenire (DM 37/2008).
   if (safety === "gas") {
@@ -413,6 +437,10 @@ export function matchProblem(description: string): ProblemMatch {
     .sort((a, b) => b.score - a.score);
 
   const outOfService: ProblemOutOfService | null = OUT_RULES.find((rule) => rule.words.some((word) => containsWord(text, word)))?.kind ?? null;
+
+  // Un lavoro che nessun mestiere fa ("ho le blatte in cucina"): niente
+  // mestieri deboli presi da parole di contorno.
+  if (outOfService !== null && (categories[0]?.score ?? 0) < CONFIDENT_MIN) categories.length = 0;
 
   const [first, second] = categories;
   let question: ProblemQuestion | null = null;

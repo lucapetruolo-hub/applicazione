@@ -41,7 +41,10 @@ export const SERVICE_WORDS: readonly { category: ProfessionalCategorySlug; servi
   { category: "imbianchino", service: "Rasatura pareti", words: ["rasar", "rasatur"] },
   { category: "imbianchino", service: "Decorazioni pareti", words: ["stucco veneziano", "decoraz", "carta da parati", "parati"] },
   { category: "imbianchino", service: "Tinteggiatura interni", words: ["tinteggi", "imbianc", "pitturar", "ridipinger", "dare il bianco", "camera", "stanza", "appartamento"] },
-  // Pulizie
+  // Pulizie (divani, stiratura e condomini: docs/changelog/2026-12-17-traslochi-sgomberi-petsitter.md)
+  { category: "pulizie", service: "Pulizia divani, tappeti e materassi", words: ["divano", "divani", "tappet", "materass", "moquette", "poltron"] },
+  { category: "pulizie", service: "Stiratura", words: ["stirar", "stiro", "stiratur", "camicie"] },
+  { category: "pulizie", service: "Pulizie condominiali", words: ["condomin", "androne", "scale del palazzo"] },
   { category: "pulizie", service: "Pulizie di fine cantiere", words: ["fine cantiere", "fine lavori", "post ristrutturazione", "dopo la ristrutturazione", "dopo i lavori", "terminato la ristrutturazione"] },
   { category: "pulizie", service: "Pulizie post-trasloco", words: ["trasloco", "trasferiment", "prima di entrare", "casa nuova"] },
   { category: "pulizie", service: "Sanificazione ambienti", words: ["sanificaz", "igienizz", "disinfett"] },
@@ -50,6 +53,8 @@ export const SERVICE_WORDS: readonly { category: ProfessionalCategorySlug; servi
   { category: "pulizie", service: "Pulizia profonda di cucina e bagno", words: ["pulizia a fondo", "pulire a fondo", "pulizia profonda", "pulizia approfondita", "calcare", "sgrassar"] },
   { category: "pulizie", service: "Pulizia vetri", words: ["vetri", "vetrate", "finestre"] },
   // Giardiniere
+  { category: "giardiniere", service: "Manutenzione piscine", words: ["piscin"] },
+  { category: "giardiniere", service: "Potatura alberi", words: ["potare gli alberi", "potare alberi", "potare l albero", "potare un albero", "potatura degli alberi", "potatura alberi", "potatura dell albero", "potare gli ulivi", "potatura degli ulivi", "potatura ulivi", "potare gli olivi", "alberi da frutto"] },
   { category: "giardiniere", service: "Potatura siepi", words: ["siepe", "siepi", "potar", "potatur"] },
   { category: "giardiniere", service: "Taglio erba", words: ["erba", "tagliaerba", "rasaerba", "sfalci", "falciare"] },
   { category: "giardiniere", service: "Rimozione alberi", words: ["abbatter", "abbattimento", "tagliare un albero", "tagliare l albero", "rimuovere un albero"] },
@@ -58,6 +63,7 @@ export const SERVICE_WORDS: readonly { category: ProfessionalCategorySlug; servi
   { category: "giardiniere", service: "Semina e rifacimento prato", words: ["seminar", "prato nuovo", "rifare il prato", "prato a rotoli"] },
   // Traslochi
   { category: "traslochi", service: "Sgombero cantine e appartamenti", words: ["sgomber", "svuotar", "svuota cantin"] },
+  { category: "traslochi", service: "Smaltimento ingombranti", words: ["ingombrant", "smaltir", "smaltiment", "discarica", "isola ecologica"] },
   { category: "traslochi", service: "Trasloco lunga distanza", words: ["altra citta", "altra regione", "lunga distanza", "dall estero", "all estero"] },
   { category: "traslochi", service: "Trasloco locale", words: ["trasloc", "trasferiment", "trasferisc"] },
   { category: "traslochi", service: "Trasporto con montacarichi", words: ["montacarichi", "autoscala"] },
@@ -92,7 +98,10 @@ export const SERVICE_WORDS: readonly { category: ProfessionalCategorySlug; servi
   { category: "muratore", service: "Ristrutturazione cucina", words: ["rifare la cucina", "ristrutturare la cucina", "ristrutturazione della cucina", "ristrutturazione cucina"] },
   { category: "muratore", service: "Realizzazione cartongesso", words: ["cartongesso", "controsoffitt", "parete divisoria"] },
   { category: "muratore", service: "Demolizioni", words: ["demoli", "abbattere un muro", "abbattere una parete", "buttare giu"] },
+  { category: "muratore", service: "Cappotto termico", words: ["cappotto"] },
+  { category: "muratore", service: "Rifacimento tetto", words: ["tetto", "tetti", "tegol", "coppi", "copertura"] },
   { category: "muratore", service: "Impermeabilizzazione terrazzi e balconi", words: ["impermeabilizz", "lastrico", "terrazz", "balcon", "guaina"] },
+  { category: "muratore", service: "Pulizia e riparazione grondaie", words: ["grondai", "pluvial", "canale di gronda", "canali di gronda"] },
   { category: "muratore", service: "Risanamento umidità e infiltrazioni", words: ["umidita", "risalita", "infiltraz", "efflorescenz"] },
   { category: "muratore", service: "Rifacimento fughe", words: ["fughe", "fuga"] },
   { category: "muratore", service: "Posa piastrelle", words: ["piastrell", "mattonell", "rivestiment"] },
@@ -118,6 +127,7 @@ export const SERVICE_WORDS: readonly { category: ProfessionalCategorySlug; servi
   { category: "antennista", service: "Manutenzione impianto antifurto", words: ["suona da solo", "suona da sola", "suona sempre", "non si spegne", "non si inserisce", "non si disinserisce", "batteria", "guast", "manutenz", "falsi allarmi", "falso allarme"] },
   { category: "antennista", service: "Installazione impianto antifurto", words: ["antifurto", "allarm", "sensori", "sirena"] },
   // Falegname
+  { category: "falegname", service: "Pergolati in legno", words: ["pergolat", "gazebo", "tettoia"] },
   { category: "falegname", service: "Mobili su misura", words: ["su misura", "cabina armadio"] },
   { category: "falegname", service: "Levigatura e lamatura parquet", words: ["levigar", "levigatur", "lamar", "lamatur", "verniciare il parquet", "verniciatura del parquet", "parquet rovinato", "parquet graffiato", "parquet opaco"] },
   { category: "falegname", service: "Posa pavimento laminato", words: ["laminato", "flottante"] },
@@ -129,6 +139,7 @@ export const SERVICE_WORDS: readonly { category: ProfessionalCategorySlug; servi
   { category: "falegname", service: "Montaggio mobili", words: ["montare", "montaggio"] },
   { category: "falegname", service: "Riparazione mobili", words: ["cassett", "anta", "ante", "armadio", "mobile", "tavolo", "sedia"] },
   // Tutto Fare
+  { category: "tuttofare", service: "Montaggio cucine", words: ["montaggio cucina", "montaggio della cucina", "montare la cucina", "montare una cucina", "montaggio cucine", "cucina ikea", "cucina nuova da montare"] },
   { category: "tuttofare", service: "Montaggio mobili", words: ["ikea", "pax", "kallax", "billy"] },
   { category: "tuttofare", service: "Montaggio zanzariere", words: ["zanzarier"] },
   { category: "tuttofare", service: "Riparazione tapparelle", words: ["tapparell", "avvolgibil", "cinghia"] },
@@ -141,7 +152,11 @@ export const SERVICE_WORDS: readonly { category: ProfessionalCategorySlug; servi
   { category: "dogsitter", service: "Pensione per cani", words: ["pensione", "tenerlo a casa tua", "ospitare il cane"] },
   { category: "dogsitter", service: "Accudimento durante le vacanze", words: ["vacanz", "ferie"] },
   { category: "dogsitter", service: "Accompagnamento dal veterinario", words: ["veterinari"] },
-  { category: "dogsitter", service: "Visita a domicilio", words: ["dargli da mangiare", "dare da mangiare", "visita a domicilio", "passare a casa", "gatto", "gatti"] },
+  { category: "dogsitter", service: "Educazione del cane", words: ["educator", "educazione", "addestr", "tira al guinzaglio", "aggressiv", "non obbedisce"] },
+  { category: "dogsitter", service: "Visita ai gatti", words: ["gatto", "gatti", "gattin", "gatta", "lettiera", "cat sitter", "catsitter"] },
+  { category: "dogsitter", service: "Visita a domicilio", words: ["dargli da mangiare", "dare da mangiare", "visita a domicilio", "passare a casa"] },
+  // Elettrodomestici: il televisore guasto (docs/changelog/2026-12-17-traslochi-sgomberi-petsitter.md)
+  { category: "elettrodomestici", service: "Riparazione TV", words: ["tv", "televisor", "televisione"] },
   // Babysitter
   { category: "babysitter", service: "Uscita da scuola e compiti", words: ["uscita da scuola", "prendere a scuola", "prenderli a scuola", "compiti", "doposcuola"] },
   { category: "babysitter", service: "Accudimento neonati", words: ["neonat", "pochi mesi"] },

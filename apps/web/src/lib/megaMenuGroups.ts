@@ -25,7 +25,7 @@ export const MEGA_MENU_MICRO_DESCRIPTION: Record<ProfessionalCategorySlug, strin
   imbianchino: "Tinteggiature interni ed esterni",
   pulizie: "Casa, ufficio, fine cantiere",
   giardiniere: "Manutenzione e progettazione giardini",
-  traslochi: "Locali e lunga distanza",
+  traslochi: "Locali, lunga distanza, svuota cantine",
   fabbro: "Serrature, cancelli, aperture porte",
   climatizzazione: "Caldaie, condizionatori e pompe di calore",
   muratore: "Ristrutturazioni e opere murarie",
@@ -35,7 +35,7 @@ export const MEGA_MENU_MICRO_DESCRIPTION: Record<ProfessionalCategorySlug, strin
   "tende-da-sole": "Tende da sole, pergotende, zanzariere",
   infissi: "Finestre, porte blindate, tapparelle",
   antennista: "Antenne, antifurto, videosorveglianza",
-  dogsitter: "Passeggiate e cura del tuo cane",
+  dogsitter: "Cani e gatti: passeggiate, visite, educazione",
   babysitter: "Bambini a casa, serate e dopo scuola",
 };
 
