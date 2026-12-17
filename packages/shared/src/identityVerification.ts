@@ -169,7 +169,7 @@ export function taxIdCheckMessage(check: Pick<TaxIdCheckView, "kind" | "status" 
  * deve valere per tutti e due i percorsi (scelta di Luca del 17/12/2026,
  * docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md).
  */
-export const VERIFIED_BADGE_PROMISE = "identità controllata con un documento";
+export const VERIFIED_BADGE_PROMISE = "identità del professionista controllata con un documento";
 
 /** Messaggio dell'API quando manca la verifica dell'identità per inviare un preventivo. */
 export const IDENTITY_REQUIRED_FOR_QUOTES_MESSAGE =

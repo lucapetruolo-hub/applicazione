@@ -12370,9 +12370,6 @@ textarea[id^="contatti-"][aria-invalid="true"] {
 .quote-compare-tag--link {
   white-space: nowrap;
 }
-.quote-compare-protected {
-  display: block;
-}
 .protected-payment-link:hover,
 .quote-compare-tag--link:hover {
   text-decoration-thickness: 2px;

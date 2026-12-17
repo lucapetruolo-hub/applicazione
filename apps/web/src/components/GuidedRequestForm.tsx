@@ -1701,6 +1701,14 @@ export function GuidedRequestForm({
               }}
             />
           </div>
+          {/* Nei mestieri con pezzi: cambia il preventivo sapere se il cliente li ha già
+              (docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md). Subito sotto il campo in cui
+              va scritto, non sotto "Ti serve": lì non si capiva dove scriverlo (prova del 17/12/2026). */}
+          {materialHintOn ? (
+            <p id="guided-material-hint" className="guided-material-hint" data-testid="suggerimento-materiale">
+              {MATERIAL_HINT}
+            </p>
+          ) : null}
           {/* Cosa ha capito il sito, subito sotto la descrizione: chi scrive da
               telefono non vede la scelta più in basso (test con 5 persone,
               docs/changelog/2026-11-16-scelta-categoria-attesa-ia.md). */}
@@ -1723,13 +1731,6 @@ export function GuidedRequestForm({
                 </button>
               )}
             </div>
-          ) : null}
-          {/* Nei mestieri con pezzi: cambia il preventivo sapere se il cliente li ha già
-              (docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md). */}
-          {materialHintOn ? (
-            <p id="guided-material-hint" className="guided-material-hint" data-testid="suggerimento-materiale">
-              {MATERIAL_HINT}
-            </p>
           ) : null}
           {showExamples ? (
             // Due esempi da toccare, come in home (scelta di Luca): riconosciuti

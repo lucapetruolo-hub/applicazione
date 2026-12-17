@@ -23,10 +23,12 @@ export function completedJobsByTrade(
   return rows.every((row) => row.count > 0) ? rows : [];
 }
 
-/** "di cui Idraulico 8 · Climatizzazione 4", oppure niente se i conti non tornano con il totale mostrato. */
+/** "di cui Idraulico: 8 · Climatizzazione: 4", oppure niente se i conti non tornano con il totale mostrato. */
 export function completedJobsByTradeLine(rows: readonly CompletedJobsByTrade[], shownTotal: number): string | null {
   if (rows.length < 2) return null;
   const sum = rows.reduce((total, row) => total + row.count, 0);
   if (sum > shownTotal) return null;
-  return `di cui ${rows.map((row) => `${row.label} ${row.count}`).join(" · ")}`;
+  // "Idraulico: 2", con i due punti: senza, "Idraulico 2" si leggeva come un nome. Lo spazio che non
+  // va a capo tiene il numero accanto al suo mestiere (prova con chi non conosce il sito, 17/12/2026).
+  return `di cui ${rows.map((row) => `${row.label}:\u00a0${row.count}`).join(" · ")}`;
 }

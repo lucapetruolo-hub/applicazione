@@ -58,7 +58,8 @@ async function twoTrades(name: string) {
 
 for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
   test(`per i professionisti: "Cosa ti serve per iscriverti" prima del pulsante (${device})`, async ({ browser }, testInfo) => {
-    const context = await browser.newContext({ viewport: size.viewport, isMobile: size.isMobile, locale: "it-IT" });
+    // Da visitatore, senza accesso: è chi legge "Cosa ti serve" prima di iscriversi (di serie le prove partono da un professionista già entrato).
+    const context = await browser.newContext({ viewport: size.viewport, isMobile: size.isMobile, locale: "it-IT", storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
     await page.goto("/per-professionisti");
     const needs = page.getByTestId("cosa-ti-serve");
@@ -68,7 +69,10 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     for (const text of ["Un documento d'identità", "Codice fiscale o partita IVA", "Una carta", "Un conto corrente"]) {
       await expect(needs.getByText(text, { exact: true })).toBeVisible();
     }
-    await expect(needs.getByText("Solo se vuoi farti pagare online.")).toBeVisible();
+    await expect(needs.getByText("Il tuo, in banca o alle Poste: solo se vuoi farti pagare online.")).toBeVisible();
+    // Come si fa la verifica e quanto costa l'abbonamento: scritti qui, non da scoprire dopo.
+    await expect(needs.getByText("Lo fotografi con il telefono, circa 2 minuti. Serve prima di mandare il primo preventivo.")).toBeVisible();
+    await expect(needs.getByText(/19\s€ \+ IVA al mese\.$/)).toBeVisible();
     // Sta sopra il pulsante per iscriversi dell'ultima fascia.
     const cta = page.getByRole("link", { name: "Iscriviti gratis" }).last();
     expect((await needs.boundingBox())!.y).toBeLessThan((await cta.boundingBox())!.y);
@@ -83,9 +87,9 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const context = await browser.newContext({ viewport: size.viewport, isMobile: size.isMobile, locale: "it-IT" });
     const page = await context.newPage();
     await page.goto("/");
-    const promise = page.getByText("Badge Verificato: identità controllata con un documento");
+    const promise = page.getByText("Badge Verificato: identità del professionista controllata con un documento");
     await expect(promise).toBeVisible();
-    await expect(page.getByText("Badge Verificato. Identità controllata con un documento.").first()).toBeVisible();
+    await expect(page.getByText("Badge Verificato. Identità del professionista controllata con un documento.").first()).toBeVisible();
     // In tutta la home la parola "selfie" non c'è più.
     await expect(page.locator("body")).not.toContainText(/selfie/i);
     await promise.scrollIntoViewIfNeeded();
@@ -98,9 +102,9 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const page = await pageAsClient(browser, client.id, size);
     await page.goto(`/preventivo?categoria=idraulico&citta=Latina&modalita=ONLINE&descrizione=${encodeURIComponent("Il rubinetto della cucina perde")}`);
     const hint = page.getByTestId("suggerimento-materiale");
-    await expect(hint).toHaveText("Scrivi anche se il materiale ce l'hai già.");
+    await expect(hint).toHaveText("Se il materiale ce l'hai già, scrivilo qui.");
     const field = page.getByRole("textbox", { name: "Descrivi il lavoro" });
-    await expect(field).toHaveAccessibleDescription("Scrivi anche se il materiale ce l'hai già.");
+    await expect(field).toHaveAccessibleDescription("Se il materiale ce l'hai già, scrivilo qui.");
     await field.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`suggerimento-materiale-${device}.png`) });
     await field.fill("Il rubinetto della cucina perde, quello nuovo ce l'ho già");
@@ -131,7 +135,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await send(invited);
     const invite = invited.getByTestId("phone-confirm-invite");
     await expect(invite).toBeVisible();
-    await expect(invite).toHaveText('Conferma il telefono: i professionisti vedono "Telefono confermato" sulla tua richiesta.');
+    await expect(invite).toHaveText('Conferma il tuo numero: sulla richiesta i professionisti leggono "Telefono confermato", non il numero.');
     await expect(invite).toHaveAttribute("href", "/account/notifiche#whatsapp");
     // Prima del pulsante "Vai alle mie richieste".
     expect((await invite.boundingBox())!.y).toBeLessThan((await invited.getByRole("link", { name: "Vai alle mie richieste" }).boundingBox())!.y);
@@ -157,7 +161,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await page.goto(`/professionista/${both.id}`);
     await expect(page.getByText("3 lavori terminati", { exact: false }).first()).toBeVisible();
     const line = page.getByTestId("lavori-per-mestiere");
-    await expect(line).toHaveText(/^di cui Idraulico 2 · Climatizzazione.* 1$/);
+    await expect(line).toHaveText(/^di cui Idraulico:\s2 · Climatizzazione e caldaie:\s1$/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`lavori-per-mestiere-${device}.png`) });
 

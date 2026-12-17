@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MATERIAL_HINT, MATERIAL_HINT_CATEGORY_SLUGS, PROFESSIONAL_CATEGORIES, showsMaterialHint } from "./index";
 
-/** Suggerimento "Scrivi anche se il materiale ce l'hai già" (docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md). */
+/** Suggerimento "Se il materiale ce l'hai già, scrivilo qui." (docs/changelog/2026-12-17-cosa-ti-serve-e-altre-scelte.md). */
 test("il suggerimento sul materiale c'è solo nei mestieri con pezzi", () => {
   assert.equal(showsMaterialHint(["idraulico"], "Il rubinetto perde"), true);
   assert.equal(showsMaterialHint(["pulizie", "infissi"], "Finestre da cambiare"), true);

@@ -27,9 +27,9 @@ test("un lavoro di un mestiere che il profilo non ha più non si conta", () => {
 
 test("la riga segue l'ordine dei mestieri e non supera mai il totale mostrato", () => {
   const rows = completedJobsByTrade([IDRAULICO, CLIMA], ["idraulico", "climatizzazione", "idraulico"]);
-  assert.equal(completedJobsByTradeLine(rows, 3), "di cui Idraulico 2 · Climatizzazione e caldaie 1");
+  assert.equal(completedJobsByTradeLine(rows, 3), "di cui Idraulico:\u00a02 · Climatizzazione e caldaie:\u00a01");
   // Lavori presi dall'agenda senza richiesta: il totale è più alto, "di cui" resta vero.
-  assert.equal(completedJobsByTradeLine(rows, 5), "di cui Idraulico 2 · Climatizzazione e caldaie 1");
+  assert.equal(completedJobsByTradeLine(rows, 5), "di cui Idraulico:\u00a02 · Climatizzazione e caldaie:\u00a01");
   assert.equal(completedJobsByTradeLine(rows, 2), null);
   assert.equal(completedJobsByTradeLine([], 4), null);
 });

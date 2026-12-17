@@ -1,14 +1,17 @@
 "use client";
 
-import { PROTECTED_PAYMENT_HREF, PROTECTED_PAYMENT_LABEL, PROTECTED_PAYMENT_NOTE, PROTECTED_PAYMENT_PRO_NOTE } from "@professionisti/shared";
-import { Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
+import { PROTECTED_PAYMENT_HREF, PROTECTED_PAYMENT_LABEL, PROTECTED_PAYMENT_PRO_NOTE } from "@professionisti/shared";
+import { Icon, Text, XStack, brand } from "@professionisti/ui";
 
 /**
- * Etichetta "Pagamento protetto" sui preventivi che il cliente può pagare
- * online (scelta di Luca del 17/12/2026, docs/changelog/2026-12-17-pagamento-protetto.md):
- * toccandola si apre la spiegazione completa in /problemi-e-rimborsi, in una
- * nuova scheda per non perdere il preventivo aperto. Sotto, una riga sola che
- * dice cosa vuol dire. Mai "garanzia" né una cifra.
+ * Bollino "Pagamento protetto" accanto al modo "con la carta" dei preventivi
+ * che il cliente può pagare online (scelta di Luca del 17/12/2026,
+ * docs/changelog/2026-12-17-pagamento-protetto.md): toccandolo si apre la
+ * spiegazione completa in /problemi-e-rimborsi, in una nuova scheda per non
+ * perdere il preventivo aperto. Sta sempre accanto al modo a cui si
+ * riferisce, mai sotto l'elenco dei modi
+ * (docs/changelog/2026-12-17-pagamento-protetto-limiti.md). Mai "garanzia" né
+ * una cifra.
  */
 export function ProtectedPaymentLink({ className }: { className?: string }) {
   return (
@@ -24,17 +27,6 @@ export function ProtectedPaymentLink({ className }: { className?: string }) {
       <Icon name="shield-check" size={14} color={brand.verificato} strokeWidth={2.4} />
       <span>{PROTECTED_PAYMENT_LABEL}</span>
     </a>
-  );
-}
-
-export function ProtectedPayment() {
-  return (
-    <YStack gap={2} alignItems="flex-start">
-      <ProtectedPaymentLink />
-      <Text fontSize={13} color={brand.grafite70} data-testid="pagamento-protetto-riga">
-        {PROTECTED_PAYMENT_NOTE}
-      </Text>
-    </YStack>
   );
 }
 

@@ -8,7 +8,7 @@ import { FAQ, VERIFIED_BADGE_PROMISE } from "./index";
  * clienti deve valere per tutti e due i percorsi.
  */
 test("la promessa del badge Verificato ai clienti non nomina il selfie", () => {
-  assert.equal(VERIFIED_BADGE_PROMISE, "identità controllata con un documento");
+  assert.equal(VERIFIED_BADGE_PROMISE, "identità del professionista controllata con un documento");
   const answer = FAQ.find((item) => item.id === "verificato")!.answer;
   assert.match(answer, /con un documento\./);
   assert.doesNotMatch(answer, /selfie/i);

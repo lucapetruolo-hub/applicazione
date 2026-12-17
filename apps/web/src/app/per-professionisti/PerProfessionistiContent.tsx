@@ -1001,12 +1001,15 @@ function ProFaq({ offerMonths }: { offerMonths: number | null }) {
  * prima del pulsante. Ogni riga dice anche quando serve, perché nessuna blocca
  * la creazione dell'account.
  */
+/** Prezzo del livello di partenza, per dire subito quanto costa dove si chiede la carta (prova con chi non conosce il sito, 17/12/2026). */
+const BASE_PRICE = formatEur(SUBSCRIPTION_TIERS.find((tier) => tier.tier === "BASE")?.priceEurCents ?? 0);
+
 function signupNeeds(offerMonths: number | null): { title: string; text: string; icon: IconName }[] {
   return [
-    { title: "Un documento d'identità", text: "Per la verifica, circa 2 minuti dal telefono. Serve prima del primo preventivo.", icon: "id-card" },
+    { title: "Un documento d'identità", text: "Lo fotografi con il telefono, circa 2 minuti. Serve prima di mandare il primo preventivo.", icon: "id-card" },
     { title: "Codice fiscale o partita IVA", text: "La partita IVA non è obbligatoria se lavori in modo occasionale.", icon: "file-text" },
-    { title: "Una carta", text: offerMonths ? "Nessun addebito nei mesi gratis." : "Per l'abbonamento.", icon: "credit-card" },
-    { title: "Un conto corrente", text: "Solo se vuoi farti pagare online.", icon: "building-2" },
+    { title: "Una carta", text: offerMonths ? `Per l'abbonamento: nessun addebito nei ${offerMonths} mesi gratis, poi Base a ${BASE_PRICE} + IVA al mese.` : `Per l'abbonamento, da ${BASE_PRICE} + IVA al mese.`, icon: "credit-card" },
+    { title: "Un conto corrente", text: "Il tuo, in banca o alle Poste: solo se vuoi farti pagare online.", icon: "landmark" },
   ];
 }
 

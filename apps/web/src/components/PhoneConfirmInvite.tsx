@@ -21,7 +21,8 @@ export function PhoneConfirmInvite({ token }: { token: string }) {
         <span style={{ display: "inline-flex", marginTop: 3, flexShrink: 0 }}>
           <Icon name="phone" size={16} color={brand.cianografiaScuro} />
         </span>
-        <Text fontSize={16} fontWeight="600" color={brand.cianografiaScuro}>
+        {/* Sottolineata: senza, non si capiva che si può toccare (prova con chi non conosce il sito, 17/12/2026). */}
+        <Text fontSize={16} fontWeight="600" color={brand.cianografiaScuro} textDecorationLine="underline">
           {CLIENT_PHONE_CONFIRM_INVITE}
         </Text>
       </XStack>

@@ -551,7 +551,7 @@ export const MATERIAL_HINT_CATEGORY_SLUGS: readonly ProfessionalCategorySlug[] =
   "tende-da-sole",
 ];
 
-export const MATERIAL_HINT = "Scrivi anche se il materiale ce l'hai già.";
+export const MATERIAL_HINT = "Se il materiale ce l'hai già, scrivilo qui.";
 
 /**
  * Il suggerimento si vede con almeno un mestiere "con pezzi" tra quelli

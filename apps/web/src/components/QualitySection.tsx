@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { VERIFIED_BADGE_PROMISE } from "@professionisti/shared";
+import { ONLINE_RELEASE_RULE, VERIFIED_BADGE_PROMISE } from "@professionisti/shared";
 import { Icon, Section, brand } from "@professionisti/ui";
 import { useOnlinePayments } from "@/lib/onlinePayments";
 import styles from "./QualitySection.module.css";
@@ -28,7 +28,8 @@ const POINTS: { title: string; text: string; online?: boolean }[] = [
   },
   {
     title: "Pagamento online protetto",
-    text: "I soldi restano bloccati fino alla tua conferma, o 7 giorni dopo il lavoro.",
+    // Chi riceve i soldi, quando e a quale condizione: "bloccati" e "fermi" non dicevano dove (docs/changelog/2026-12-17-pagamento-protetto-limiti.md).
+    text: ONLINE_RELEASE_RULE,
     online: true,
   },
   {

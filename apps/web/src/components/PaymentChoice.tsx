@@ -1,15 +1,15 @@
 "use client";
 
 import {
-  offersProtectedPayment,
   paymentChoiceIsOnline,
+  showsProtectedPaymentBadge,
   quotePaymentShortLine,
   quotePaymentSplit,
   quotePaymentSplitLine,
   type JobPaymentChoice,
 } from "@professionisti/shared";
 import { Badge, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { ProtectedPayment } from "@/components/ProtectedPayment";
+import { ProtectedPaymentLink } from "@/components/ProtectedPayment";
 
 /**
  * Scelta del metodo di pagamento accettando un preventivo
@@ -80,9 +80,14 @@ export function PaymentOffer({
           const short = quotePaymentShortLine(option, priceTotals, depositPercent);
           return (
             <YStack key={option} gap={2}>
-              <Text fontSize={16} fontWeight="600" color={brand.grafite}>
-                {OFFER_TITLE[option]}
-              </Text>
+              {/* Il bollino accanto al modo a cui si riferisce, mai sotto l'elenco: lì sembrava del
+                  pagamento diretto (Luca, 17/12/2026, docs/changelog/2026-12-17-pagamento-protetto-limiti.md). */}
+              <XStack columnGap={10} rowGap={2} alignItems="center" flexWrap="wrap">
+                <Text fontSize={16} fontWeight="600" color={brand.grafite}>
+                  {OFFER_TITLE[option]}
+                </Text>
+                {showsProtectedPaymentBadge(option) ? <ProtectedPaymentLink /> : null}
+              </XStack>
               {short ? (
                 <Text fontSize={14} color={brand.grafite70}>
                   {short}
@@ -92,8 +97,6 @@ export function PaymentOffer({
           );
         })
       )}
-      {/* Con un modo online tra quelli che il cliente può scegliere (docs/changelog/2026-12-17-pagamento-protetto.md). */}
-      {offersProtectedPayment(options) ? <ProtectedPayment /> : null}
       {onlineHidden && options.length > 0 ? (
         <Text fontSize={13} color={brand.grafite70}>
           Il pagamento online con carta sarà disponibile a breve.
