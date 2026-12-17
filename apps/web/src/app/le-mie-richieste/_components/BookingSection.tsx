@@ -1210,7 +1210,8 @@ export function ChangeLinks({ booking, onReschedule, onMessage, onCancel }: { bo
         Serve cambiare?
       </Text>
       {/* "Non posso più" → un'altra data invece di perdere l'appuntamento (docs/changelog/2026-10-28-promemoria-whatsapp.md). */}
-      {onReschedule && booking.status === "CONFIRMED" ? (
+      {/* Con una proposta del professionista in attesa il pulsante sta già nel suo riquadro: niente doppione (giro delle novità del 17/12). */}
+      {onReschedule && booking.status === "CONFIRMED" && booking.dateChange?.proposedBy !== "PROFESSIONAL" ? (
         <CardButton compact onPress={onReschedule}>
           Proponi un&apos;altra data
         </CardButton>
