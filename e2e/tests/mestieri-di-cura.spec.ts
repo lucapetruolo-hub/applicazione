@@ -125,7 +125,12 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await page.goto(`/preventivo?categoria=dogsitter&citta=Latina&modalita=HOME&descrizione=${encodeURIComponent("Passeggiata per un labrador di 3 anni, la mattina.")}`);
     const dog = page.getByText("Foto del cane (facoltative)", { exact: true });
     await expect(dog).toBeVisible();
-    await expect(page.getByText("così il dogsitter capisce taglia e carattere", { exact: false })).toBeVisible();
+    // Chi vede le foto resta scritto; il perché delle foto del cane sta nella "i"
+    // (docs/changelog/2026-12-17-spiegazioni-dietro-la-i.md).
+    await expect(page.getByText("le foto le vedono i dogsitter che ricevono la richiesta", { exact: false })).toBeVisible();
+    await page.getByRole("button", { name: "Più informazioni: come fare le foto del cane" }).click();
+    await expect(page.getByRole("dialog", { name: "Foto del cane" })).toContainText("così il dogsitter capisce taglia e carattere");
+    await page.keyboard.press("Escape");
     await expect(page.getByTestId("richiesta-senza-foto")).toHaveCount(0);
     await dog.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`richiesta-dogsitter-${device}.png`) });
