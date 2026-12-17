@@ -10,6 +10,7 @@ import {
   JOB_ISSUE_SANCTION_LABEL,
   BAD_WORK_REPORT_DAYS,
   ONLINE_LONG_HOLD_ALERT_DAYS,
+  ONLINE_APP_FEE_PERCENT,
   ONLINE_RELEASE_DAYS,
   ONLINE_MAX_HOLD_DAYS,
   SEARCH_DEMAND_ALERT_DAYS,
@@ -191,7 +192,7 @@ const proFeeNoticeLink = (payload: Payload) => ({
   url: `${frontendUrl()}/dashboard/richieste${str(payload.guidedRequestId) ? `?open=${encodeURIComponent(str(payload.guidedRequestId)!)}&documenti=1` : ""}`,
 });
 function feeDetail(amountEurCents: number): { label: string; value: string } {
-  return { label: "Nostra trattenuta (7% + IVA)", value: formatEur(onlineFeeWithVatEurCents(amountEurCents)) };
+  return { label: `Nostra trattenuta (${ONLINE_APP_FEE_PERCENT}% + IVA)`, value: formatEur(onlineFeeWithVatEurCents(amountEurCents)) };
 }
 
 function proJobDetails(ctx: NotificationEmailContext, extra: { label: string; value: string }[] = []) {
@@ -1533,7 +1534,7 @@ const BUILDERS: Record<string, Builder> = {
       details: paymentDetails(payload, ctx, balance ? "Saldo pagato" : "Acconto pagato"),
       cta: { label: "Apri il lavoro", url: clientJobUrl(payload) },
       after: [
-        `I soldi arrivano al professionista quando confermi che il lavoro è finito, o ${ONLINE_RELEASE_DAYS} giorni dopo la chiusura. Se qualcosa non va, segnalalo dal lavoro prima di confermare.`,
+        `I soldi arrivano al professionista quando confermi che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'ha segnato come terminato. Se qualcosa non va, segnalalo dal lavoro prima di confermare.`,
         NOT_A_RECEIPT,
       ],
     };

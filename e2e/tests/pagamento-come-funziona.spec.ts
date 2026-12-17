@@ -4,11 +4,13 @@ import { PrismaClient } from "@professionisti/database";
 import { COMPUTER, PHONE, createClient, createProfessional, createRequestWithQuotes, pageAsClient, wallDay } from "../fixtures/preventivi";
 
 /**
- * "Pagamento protetto" (scelta di Luca del 17/12/2026,
- * docs/changelog/2026-12-17-pagamento-protetto.md): l'etichetta sui preventivi
- * che il cliente può pagare online, anche nel confronto, porta alla spiegazione
- * completa; al professionista la stessa cosa è detta dove sceglie come farsi
- * pagare e in "Per i professionisti". Mai "garanzia", mai una cifra.
+ * "Come funziona" accanto ai modi di pagare con la carta (Luca, 17/12/2026:
+ * prima il nome "Pagamento protetto", docs/changelog/2026-12-17-pagamento-protetto.md,
+ * tolto lo stesso giorno da tutto il sito,
+ * docs/changelog/2026-12-17-percentuali-e-sette-giorni.md): nei preventivi,
+ * anche nel confronto, porta alla spiegazione completa; al professionista è
+ * detto quando riceve i soldi dove sceglie come farsi pagare e in "Per i
+ * professionisti". Mai "protetto", mai "garanzia", mai una cifra.
  */
 const prisma = new PrismaClient();
 
@@ -41,7 +43,7 @@ const quoteOffersOnline = (page: Page, quoteId: string) =>
   });
 
 for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
-  test(`preventivi: "Pagamento protetto" solo dove si può pagare online, e porta alla spiegazione (${device})`, async ({ browser }, testInfo) => {
+  test(`preventivi: "Come funziona" solo accanto ai modi con la carta, e porta alla spiegazione (${device})`, async ({ browser }, testInfo) => {
     const client = await createClient(prisma);
     const online = await createProfessional(prisma, `Carta Idraulica ${device}`);
     const direct = await createProfessional(prisma, `Contanti Idraulica ${device}`);
@@ -54,9 +56,12 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
 
     const onlineCard = page.locator(`#quote-${quotes[0]!.id}`);
     const directCard = page.locator(`#quote-${quotes[1]!.id}`);
-    const label = onlineCard.getByTestId("pagamento-protetto");
+    const label = onlineCard.getByTestId("pagamento-come-funziona");
     await expect(label).toBeVisible();
-    await expect(label).toHaveText("Pagamento protetto");
+    await expect(label).toHaveText("Come funziona");
+    await expect(label).toHaveAccessibleName("Come funziona il pagamento online, si apre in una nuova scheda");
+    // Il nome di prima non c'è più da nessuna parte.
+    await expect(page.getByText(/protett/i)).toHaveCount(0);
     // Il bollino sta accanto a "Con la carta", prima del pagamento diretto: sotto l'elenco dei modi
     // sembrava del pagamento diretto (Luca, 17/12/2026, docs/changelog/2026-12-17-pagamento-protetto-limiti.md).
     const cardTitle = (await onlineCard.getByText("Con la carta, sul sito", { exact: true }).boundingBox())!;
@@ -64,16 +69,14 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const badge = (await label.boundingBox())!;
     expect(badge.y + badge.height, "il bollino sta sopra il pagamento diretto").toBeLessThanOrEqual(directTitle.y + 1);
     expect(badge.y, "il bollino sta sulla riga di \"Con la carta\" o subito sotto").toBeLessThanOrEqual(cardTitle.y + cardTitle.height + 8);
-    // Niente riga di spiegazione sotto l'elenco: la spiegazione si apre toccando il bollino.
-    await expect(onlineCard.getByTestId("pagamento-protetto-riga")).toHaveCount(0);
     // Chi accetta solo il pagamento diretto non ha il bollino.
     await expect(directCard.getByText("Direttamente al professionista", { exact: false }).first()).toBeVisible();
-    await expect(directCard.getByTestId("pagamento-protetto")).toHaveCount(0);
+    await expect(directCard.getByTestId("pagamento-come-funziona")).toHaveCount(0);
     // Si può toccare: almeno 24 px.
     expect(badge.height).toBeGreaterThanOrEqual(24);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await label.scrollIntoViewIfNeeded();
-    await onlineCard.screenshot({ path: testInfo.outputPath(`pagamento-protetto-preventivo-${device}.png`) });
+    await onlineCard.screenshot({ path: testInfo.outputPath(`come-funziona-preventivo-${device}.png`) });
     const axe = await new AxeBuilder({ page }).include(`#quote-${quotes[0]!.id}`).analyze();
     expect(seriousOnly(axe.violations)).toEqual([]);
 
@@ -88,26 +91,29 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const payRow = dialog.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Pagamento" }) });
     const onlineCell = payRow.getByRole("cell").nth(column("Carta Idraulica"));
     // Dentro la voce "Online con carta", non dopo l'elenco.
-    await expect(onlineCell.getByRole("listitem").filter({ hasText: "Online con carta" }).getByTestId("pagamento-protetto")).toBeVisible();
-    await expect(onlineCell.getByRole("listitem").filter({ hasText: "Diretto" }).getByTestId("pagamento-protetto")).toHaveCount(0);
-    await expect(onlineCell.getByTestId("pagamento-protetto")).toHaveCount(1);
-    await expect(payRow.getByRole("cell").nth(column("Contanti Idraulica")).getByTestId("pagamento-protetto")).toHaveCount(0);
-    await expect(dialog.getByTestId("confronto-pagamento-protetto-riga")).toHaveText("Pagamento protetto: il professionista riceve quello che paghi online solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo la fine del lavoro se non segnali problemi.");
+    await expect(onlineCell.getByRole("listitem").filter({ hasText: "Online con carta" }).getByTestId("pagamento-come-funziona")).toBeVisible();
+    await expect(onlineCell.getByRole("listitem").filter({ hasText: "Diretto" }).getByTestId("pagamento-come-funziona")).toHaveCount(0);
+    await expect(onlineCell.getByTestId("pagamento-come-funziona")).toHaveCount(1);
+    await expect(payRow.getByRole("cell").nth(column("Contanti Idraulica")).getByTestId("pagamento-come-funziona")).toHaveCount(0);
+    await expect(dialog.getByTestId("confronto-pagamento-online-riga")).toHaveText("Con la carta: il professionista riceve quello che paghi online solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo che l'ha segnato come terminato, se non segnali problemi.");
     await payRow.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: testInfo.outputPath(`pagamento-protetto-confronto-${device}.png`) });
+    await page.screenshot({ path: testInfo.outputPath(`come-funziona-confronto-${device}.png`) });
     const axeDialog = await new AxeBuilder({ page }).include(".quote-compare-overlay").analyze();
     expect(seriousOnly(axeDialog.violations)).toEqual([]);
 
     // Toccandola si apre la spiegazione completa, in una nuova scheda: il preventivo resta aperto.
-    const [explain] = await Promise.all([page.context().waitForEvent("page"), payRow.getByTestId("pagamento-protetto").click()]);
+    const [explain] = await Promise.all([page.context().waitForEvent("page"), payRow.getByTestId("pagamento-come-funziona").click()]);
     await explain.waitForLoadState("domcontentloaded");
-    expect(new URL(explain.url()).pathname + new URL(explain.url()).hash).toBe("/problemi-e-rimborsi#pagamento-protetto");
-    const section = explain.locator("#pagamento-protetto");
+    expect(new URL(explain.url()).pathname + new URL(explain.url()).hash).toBe("/problemi-e-rimborsi#pagamento-online");
+    const section = explain.locator("#pagamento-online");
     await expect(section).toBeVisible();
-    await expect(section.getByText('Quando accetti: cosa vuol dire "Pagamento protetto"')).toBeVisible();
-    // Due elenchi: cosa vuol dire e cosa no. Dice in chiaro cosa succede al settimo giorno.
-    await expect(section.getByText("Cosa vuol dire", { exact: true })).toBeVisible();
-    await expect(section.getByText("Cosa non vuol dire", { exact: true })).toBeVisible();
+    await expect(section.getByRole("heading", { name: "Come funziona il pagamento online" })).toBeVisible();
+    await expect(section).not.toContainText(/protett/i);
+    // Due elenchi: cosa succede ai soldi e i limiti. Dice in chiaro cosa succede al settimo giorno.
+    await expect(section.getByText("Cosa succede ai soldi", { exact: true })).toBeVisible();
+    // La riga in cima dice la regola intera: "solo quando confermi" da solo era smentito due righe sotto.
+    await expect(section).toContainText("In una riga: paghi con la carta sul sito. Il professionista riceve i soldi solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo che l'ha segnato come terminato, se non segnali problemi. Al sito non paghi nulla.");
+    await expect(section.getByText("I limiti", { exact: true })).toBeVisible();
     await expect(section.getByText("7 giorni dopo che il professionista ha segnato il lavoro come terminato i soldi passano a lui, se nel frattempo non hai segnalato un problema.", { exact: false })).toBeVisible();
     // "confermi il lavoro" si leggeva anche come "accetti il preventivo": sempre "che il lavoro è terminato".
     await expect(section).not.toContainText("lavoro confermato");
@@ -115,11 +121,11 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(section.getByText("Il sito non paga danni e non ti rimborsa più di quello che hai pagato online.", { exact: false })).toBeVisible();
     await expect(section.getByText("vale solo per l'acconto", { exact: false })).toBeVisible();
     await section.scrollIntoViewIfNeeded();
-    await explain.screenshot({ path: testInfo.outputPath(`pagamento-protetto-spiegazione-${device}.png`) });
+    await explain.screenshot({ path: testInfo.outputPath(`come-funziona-spiegazione-${device}.png`) });
     await page.context().close();
   });
 
-  test(`"Accetta il preventivo": il bollino sta nel riquadro di quello che paghi con la carta, con i 7 giorni (${device})`, async ({ browser }, testInfo) => {
+  test(`"Accetta il preventivo": la riga dei 7 giorni e "Come funziona" stanno accanto a quello che paghi con la carta (${device})`, async ({ browser }, testInfo) => {
     const client = await createClient(prisma);
     const pro = await createProfessional(prisma, `Accetta Idraulica ${device}`);
     const { request, quotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallDay(5, "10:00"), paymentOptions: ["ONLINE", "MIXED", "DIRECT"] });
@@ -133,39 +139,60 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     });
     await page.goto(`/le-mie-richieste?open=${request.id}`);
     const card = page.locator(`#quote-${quotes[0]!.id}`);
-    // Tre modi: un solo bollino, accanto a "Con la carta, sul sito".
-    await expect(card.getByTestId("pagamento-protetto")).toHaveCount(1);
-    await card.getByTestId("pagamento-protetto").scrollIntoViewIfNeeded();
-    await card.screenshot({ path: testInfo.outputPath(`pagamento-protetto-tre-modi-${device}.png`) });
+    // Tre modi: "Come funziona" accanto ai due modi con la carta, non accanto al pagamento diretto.
+    const links = card.getByTestId("pagamento-come-funziona");
+    await expect(links).toHaveCount(2);
+    const directTitle = (await card.getByText("Direttamente al professionista", { exact: false }).first().boundingBox())!;
+    for (const link of await links.all()) {
+      const box = (await link.boundingBox())!;
+      expect(box.y + box.height, "sta sopra il pagamento diretto").toBeLessThanOrEqual(directTitle.y + 1);
+      expect(box.height).toBeGreaterThanOrEqual(24);
+    }
+    // Le due misure insieme e ripetute: la pagina si assesta mentre carica. Il link è più alto
+    // della riga (area di tocco), quindi si guarda il suo centro.
+    await expect(async () => {
+      const [mixedTitle, secondLink] = await Promise.all([
+        card.getByText("Acconto con la carta, il resto direttamente a lui", { exact: true }).boundingBox(),
+        links.nth(1).boundingBox(),
+      ]);
+      expect(secondLink!.y + secondLink!.height / 2, "il secondo sta sulla riga dell'acconto con la carta o subito sotto").toBeGreaterThanOrEqual(mixedTitle!.y);
+    }).toPass({ timeout: 5000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await links.first().scrollIntoViewIfNeeded();
+    await card.screenshot({ path: testInfo.outputPath(`come-funziona-tre-modi-${device}.png`) });
+    const axeCard = await new AxeBuilder({ page }).include(`#quote-${quotes[0]!.id}`).analyze();
+    expect(seriousOnly(axeCard.violations)).toEqual([]);
     await card.getByText("Accetta preventivo", { exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Accetta il preventivo" });
     const choice = dialog.getByRole("radiogroup", { name: "Come vuoi pagare" });
     await choice.getByRole("radio", { name: /^Con la carta, sul sito/ }).check();
     const amounts = dialog.getByTestId("quote-accept-amounts");
-    const protectedBox = amounts.getByTestId("quote-accept-protected");
-    await expect(protectedBox.getByTestId("pagamento-protetto")).toHaveText("Pagamento protetto");
-    await expect(protectedBox).toContainText("Il professionista riceve quello che paghi online solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo la fine del lavoro se non segnali problemi.");
+    const protectedBox = amounts.getByTestId("quote-accept-online-note");
+    await expect(protectedBox.getByTestId("pagamento-come-funziona")).toHaveText("Come funziona");
+    await expect(protectedBox).toContainText("Il professionista riceve quello che paghi online solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo che l'ha segnato come terminato, se non segnali problemi.");
+    await expect(dialog.getByText(/protett/i)).toHaveCount(0);
     await protectedBox.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: testInfo.outputPath(`pagamento-protetto-accetta-carta-${device}.png`) });
+    await page.screenshot({ path: testInfo.outputPath(`come-funziona-accetta-carta-${device}.png`) });
     const axe = await new AxeBuilder({ page }).include('[data-testid="quote-accept-amounts"]').analyze();
     expect(seriousOnly(axe.violations)).toEqual([]);
-    // Acconto con la carta e resto diretto: niente bollino, e la riga sta subito sotto l'acconto,
-    // prima della cifra che si paga a lui: in fondo al riquadro sembrava valere per tutto il prezzo.
+    // Acconto con la carta e resto diretto: la riga e "Come funziona" stanno subito sotto l'acconto,
+    // prima della cifra che si paga a lui: in fondo al riquadro sembravano valere per tutto il prezzo.
     await choice.getByRole("radio", { name: /^Acconto con la carta/ }).check();
-    await expect(dialog.getByTestId("pagamento-protetto")).toHaveCount(0);
     const depositNote = amounts.getByTestId("quote-accept-deposit-note");
-    await expect(depositNote).toContainText("Il professionista riceve l'acconto solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo la fine del lavoro se non segnali problemi. Il resto lo paghi a lui: non passa dal sito.");
+    await expect(dialog.getByTestId("pagamento-come-funziona")).toHaveCount(1);
+    await expect(depositNote.getByTestId("pagamento-come-funziona")).toHaveText("Come funziona");
+    await expect(depositNote).toContainText("Il professionista riceve l'acconto solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo che l'ha segnato come terminato, se non segnali problemi. Il resto lo paghi a lui: non passa dal sito.");
     await expect(async () => {
       const [noteBox, restBox] = await Promise.all([depositNote.boundingBox(), amounts.getByText("A lavoro finito", { exact: true }).boundingBox()]);
       expect(noteBox!.y + noteBox!.height).toBeLessThanOrEqual(restBox!.y + 1);
     }).toPass({ timeout: 5000 });
     await depositNote.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: testInfo.outputPath(`pagamento-protetto-accetta-acconto-${device}.png`) });
-    // Pagamento diretto: nessun bollino.
+    await page.screenshot({ path: testInfo.outputPath(`come-funziona-accetta-acconto-${device}.png`) });
+    // Pagamento diretto: niente "Come funziona".
     await choice.getByRole("radio", { name: /^Diretto al professionista/ }).check();
-    await expect(dialog.getByTestId("pagamento-protetto")).toHaveCount(0);
-    await expect(dialog.getByTestId("quote-accept-protected")).toHaveCount(0);
-    await page.screenshot({ path: testInfo.outputPath(`pagamento-protetto-accetta-diretto-${device}.png`) });
+    await expect(dialog.getByTestId("pagamento-come-funziona")).toHaveCount(0);
+    await expect(dialog.getByTestId("quote-accept-online-note")).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath(`come-funziona-accetta-diretto-${device}.png`) });
     await page.context().close();
   });
 
@@ -181,11 +208,11 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const card = page.locator(`#quote-${quotes[0]!.id}`);
     await expect(card.getByText("Direttamente al professionista", { exact: false }).first()).toBeVisible();
     await expect(card.getByText("Il pagamento online con carta sarà disponibile a breve.")).toBeVisible();
-    await expect(card.getByTestId("pagamento-protetto")).toHaveCount(0);
+    await expect(card.getByTestId("pagamento-come-funziona")).toHaveCount(0);
     await page.context().close();
   });
 
-  test(`professionista: scegliendo un modo online legge cosa vedono i clienti (${device})`, async ({ browser }, testInfo) => {
+  test(`professionista: scegliendo un modo online legge quando riceve i soldi, acconto compreso (${device})`, async ({ browser }, testInfo) => {
     const pro = await createProfessional(prisma, `Preventivo Idraulica ${device}`);
     const client = await createClient(prisma);
     const category = await prisma.category.findFirstOrThrow({ where: { slug: "idraulico" } });
@@ -206,24 +233,35 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await page.getByRole("button", { name: "Prepara il preventivo" }).first().click();
     const group = page.getByRole("group", { name: "Come vuoi essere pagato" });
     await expect(group).toBeVisible();
-    const note = group.getByTestId("pagamento-protetto-pro");
+    const settings = group.getByTestId("quote-online-settings");
+    const note = settings.getByTestId("pagamento-online-pro");
     const onlineBox = group.getByLabel("Acconto online e saldo online");
     const mixedBox = group.getByLabel("Acconto online e saldo diretto");
+    const directBox = group.getByLabel("Tutto diretto", { exact: false });
     await onlineBox.setChecked(true);
     await mixedBox.setChecked(false);
-    await expect(note).toHaveText('Chi ti paga tutto con la carta vede "Pagamento protetto": sa che ricevi i soldi solo a lavoro terminato, quando lo conferma o dopo 7 giorni.');
-    // Subito sotto "Acconto online e saldo online", prima degli altri modi: sotto l'elenco sembrava di "Tutto diretto".
-    // Le tre posizioni lette nello stesso istante, e riprovate finché la pagina non ha finito di scorrere.
+    await directBox.setChecked(true);
+    await expect(note).toHaveText("Al cliente lo diciamo prima che paghi: ricevi i soldi, anche l'acconto, solo quando conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.");
+    // Il blocco dice a quali modi si riferisce: sotto la seconda casella sembrava solo suo.
+    await expect(settings.getByText("Per i modi online qui sopra", { exact: true })).toBeVisible();
+    // Sta nel blocco dei modi online, sotto le due caselle online e sopra "Tutto diretto": sotto l'elenco sembrava del diretto.
+    // Le posizioni lette nello stesso istante, e riprovate finché la pagina non ha finito di scorrere.
     await expect(async () => {
-      const [noteBox, onlineRect, mixedRect] = await Promise.all([note.boundingBox(), onlineBox.boundingBox(), mixedBox.boundingBox()]);
-      expect(noteBox!.y).toBeGreaterThan(onlineRect!.y);
-      expect(noteBox!.y + noteBox!.height).toBeLessThanOrEqual(mixedRect!.y + 1);
+      const [noteBox, mixedRect, directRect] = await Promise.all([note.boundingBox(), mixedBox.boundingBox(), directBox.boundingBox()]);
+      expect(noteBox!.y).toBeGreaterThan(mixedRect!.y);
+      expect(noteBox!.y + noteBox!.height).toBeLessThanOrEqual(directRect!.y + 1);
     }).toPass({ timeout: 5000 });
+    await expect(group.getByText(/protett/i)).toHaveCount(0);
     await group.scrollIntoViewIfNeeded();
-    await group.screenshot({ path: testInfo.outputPath(`pagamento-protetto-professionista-${device}.png`) });
-    // Senza "tutto online" la riga sparisce, anche se resta l'acconto online con il saldo diretto.
+    await group.screenshot({ path: testInfo.outputPath(`come-funziona-professionista-${device}.png`) });
+    const axe = await new AxeBuilder({ page }).include('[data-testid="quote-online-settings"]').analyze();
+    expect(seriousOnly(axe.violations)).toEqual([]);
+    // Vale anche con il solo acconto online: è lì che si pensava di incassarlo prima di cominciare.
     await onlineBox.setChecked(false);
     await mixedBox.setChecked(true);
+    await expect(note).toBeVisible();
+    // Col solo pagamento diretto il blocco sparisce.
+    await mixedBox.setChecked(false);
     await expect(note).toHaveCount(0);
     await page.context().close();
   });
@@ -233,27 +271,31 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const page = await pageAsClient(browser, client.id, size);
     await onlineOn(page);
     await page.goto("/per-professionisti");
-    const note = page.getByTestId("pagamento-protetto-pro");
-    await expect(note).toHaveText('Chi ti paga tutto con la carta vede "Pagamento protetto": sa che ricevi i soldi solo a lavoro terminato, quando lo conferma o dopo 7 giorni.');
+    const note = page.getByTestId("pagamento-online-pro");
+    await expect(note).toHaveText("Al cliente lo diciamo prima che paghi: ricevi i soldi, anche l'acconto, solo quando conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.");
+    await expect(page.getByText(/protett/i)).toHaveCount(0);
     await expect(page.getByText("garanzia", { exact: false })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await note.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: testInfo.outputPath(`pagamento-protetto-per-professionisti-${device}.png`) });
+    await page.screenshot({ path: testInfo.outputPath(`come-funziona-per-professionisti-${device}.png`) });
     // La stessa riga nella pagina "Come vieni pagato".
     await page.goto("/per-professionisti/pagamenti");
-    const payNote = page.getByTestId("pagamento-protetto-pro");
-    await expect(payNote).toHaveText('Chi ti paga tutto con la carta vede "Pagamento protetto": sa che ricevi i soldi solo a lavoro terminato, quando lo conferma o dopo 7 giorni.');
+    const payNote = page.getByTestId("pagamento-online-pro");
+    await expect(payNote).toHaveText("Al cliente lo diciamo prima che paghi: ricevi i soldi, anche l'acconto, solo quando conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.");
+    await expect(page.getByText(/protett/i)).toHaveCount(0);
     await payNote.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: testInfo.outputPath(`pagamento-protetto-come-vieni-pagato-${device}.png`) });
-    // In home: "fermi", con i 7 giorni.
+    await page.screenshot({ path: testInfo.outputPath(`come-funziona-come-vieni-pagato-${device}.png`) });
+    // In home: solo "Pagamento online", con i 7 giorni.
     await page.goto("/");
-    const quality = page.getByText("Il professionista riceve i soldi solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo la fine del lavoro se non segnali problemi.").first();
+    const quality = page.getByText("Il professionista riceve i soldi solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo che l'ha segnato come terminato, se non segnali problemi.").first();
     await expect(quality).toBeVisible();
+    await expect(page.getByText("Pagamento online.", { exact: true })).toBeVisible();
+    await expect(page.getByText(/pagamento online protetto/i)).toHaveCount(0);
     await expect(page.getByText("restano bloccati", { exact: false })).toHaveCount(0);
     await quality.scrollIntoViewIfNeeded();
     // La sezione compare con una dissolvenza: si aspetta che sia finita prima della foto.
     await page.waitForTimeout(1200);
-    await page.screenshot({ path: testInfo.outputPath(`pagamento-protetto-home-${device}.png`) });
+    await page.screenshot({ path: testInfo.outputPath(`come-funziona-home-${device}.png`) });
     await page.context().close();
   });
 }

@@ -5,7 +5,7 @@ import { HighlightMatch } from "@/lib/requestSearch";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { retryOnNetworkError } from "@professionisti/api-client";
 import Link from "next/link";
-import { ProtectedPaymentProNote } from "@/components/ProtectedPayment";
+import { OnlinePaymentProNote } from "@/components/OnlinePaymentHow";
 import { useRouter } from "next/navigation";
 import {
   arrivalWindowText, arrivalWindowEndBefore, arrivalTimeChoices,
@@ -29,7 +29,6 @@ import {
   onlineDepositTooLowProblem,
   depositPreviewLine,
   paymentChoiceIsOnline,
-  showsProtectedPaymentBadge,
   ONLINE_FEE_QUOTE_NOTE,
   type JobPaymentChoice,
   buildWhatsAppLink,
@@ -2464,17 +2463,15 @@ export function RequestCard({
                         />
                         {QUOTE_PAYMENT_OPTION_LABEL[choice]}
                       </label>
-                      {/* Cosa vede il cliente, subito sotto il modo a cui si riferisce: sotto l'elenco sembrava di
-                          "Tutto diretto" (Luca, 17/12/2026, docs/changelog/2026-12-17-pagamento-protetto-limiti.md). */}
-                      {showsProtectedPaymentBadge(choice) && paymentOptions.includes(choice) ? (
-                        <YStack paddingLeft={QUOTE_CHECKBOX_INDENT}>
-                          <ProtectedPaymentProNote />
-                        </YStack>
-                      ) : null}
                       </YStack>
                     ))}
                     {onlineGroup && paymentOptions.some(paymentChoiceIsOnline) ? (
                       <YStack gap="2" paddingLeft={QUOTE_CHECKBOX_INDENT} data-testid="quote-online-settings">
+                        {/* Il blocco vale per tutti e due i modi online: sotto la seconda casella sembrava solo suo
+                            (lettura a freddo e Luca, 17/12/2026, docs/changelog/2026-12-17-percentuali-e-sette-giorni.md). */}
+                        <Text fontSize={13} fontWeight="600" color={brand.grafite70}>
+                          Per i modi online qui sopra
+                        </Text>
                     {paymentOptions.some(paymentChoiceIsOnline) ? (
                       <XStack gap="2" alignItems="center" flexWrap="wrap">
                         <Text fontSize={16} color={brand.grafite}>
@@ -2521,6 +2518,10 @@ export function RequestCard({
                         Con una forbice di prezzo il cliente paga subito il minimo e il resto, se serve, a lavoro finito con la stessa carta.
                       </Text>
                     ) : null}
+                        {/* Quando riceve i soldi, acconto compreso: "Acconto online" faceva pensare di incassarlo prima
+                            di cominciare. Sotto l'elenco dei modi sembrava di "Tutto diretto" (Luca, 17/12/2026,
+                            docs/changelog/2026-12-17-pagamento-protetto-limiti.md): qui sta nel blocco dei modi online. */}
+                        <OnlinePaymentProNote />
                         <Text fontSize={13} color={brand.grafite70} data-testid="quote-online-fee">
                           {ONLINE_FEE_QUOTE_NOTE}{" "}
                           <Link href="/per-professionisti/pagamenti" target="_blank" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>

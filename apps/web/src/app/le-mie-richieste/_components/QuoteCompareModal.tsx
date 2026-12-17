@@ -3,11 +3,11 @@
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { useEffect, useRef } from "react";
 import type { ClientGuidedRequest } from "@professionisti/api-client";
-import { cancellationPhase, cancellationTerms, formatEurRange, offersProtectedPayment, paymentChoiceIsOnline, jobPaymentChoiceCopy, PROTECTED_PAYMENT_LABEL, PROTECTED_PAYMENT_NOTE, quoteComparisonHighlights, quotePriceTotals, showsProtectedPaymentBadge, type JobPaymentChoice } from "@professionisti/shared";
+import { cancellationPhase, cancellationTerms, formatEurRange, paymentChoiceIsOnline, jobPaymentChoiceCopy, ONLINE_PAYMENT_NOTE, quoteComparisonHighlights, quotePriceTotals, type JobPaymentChoice } from "@professionisti/shared";
 import { Avatar, Badge, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { selectablePaymentChoices } from "@/components/PaymentChoice";
-import { ProtectedPaymentLink } from "@/components/ProtectedPayment";
+import { OnlinePaymentHowLink } from "@/components/OnlinePaymentHow";
 import { formatQuoteDateRange } from "./QuoteCard";
 
 /**
@@ -22,15 +22,15 @@ type Quote = ClientGuidedRequest["quotes"][number];
 type SentTo = ClientGuidedRequest["sentTo"][number];
 
 /**
- * Il bollino accanto al modo "online con carta", mai sotto l'elenco dei modi:
+ * "Come funziona" accanto ai modi con la carta, mai sotto l'elenco dei modi:
  * lì sembrava del pagamento diretto (Luca, 17/12/2026,
  * docs/changelog/2026-12-17-pagamento-protetto-limiti.md).
  */
-function protectedBadge(choice: JobPaymentChoice) {
-  return showsProtectedPaymentBadge(choice) ? (
+function onlineHowLink(choice: JobPaymentChoice) {
+  return paymentChoiceIsOnline(choice) ? (
     <>
       {" "}
-      <ProtectedPaymentLink className="quote-compare-tag quote-compare-tag--link" />
+      <OnlinePaymentHowLink className="quote-compare-tag quote-compare-tag--link" />
     </>
   ) : null;
 }
@@ -139,14 +139,14 @@ export function QuoteCompareModal({
                       ) : choices.length === 1 ? (
                         <>
                           {jobPaymentChoiceCopy(choices[0]!, q.depositPercent, true).title}
-                          {protectedBadge(choices[0]!)}
+                          {onlineHowLink(choices[0]!)}
                         </>
                       ) : (
                         <ul className="quote-compare-list">
                           {choices.map((c) => (
                             <li key={c}>
                               {jobPaymentChoiceCopy(c, q.depositPercent, true).title}
-                              {protectedBadge(c)}
+                              {onlineHowLink(c)}
                             </li>
                           ))}
                         </ul>
@@ -239,9 +239,9 @@ export function QuoteCompareModal({
             Prezzi e date sono scritti da ciascun professionista.
           </Text>
           {/* Una riga sola per tutta la tabella, non una per colonna. */}
-          {quotes.some((q) => offersProtectedPayment(selectablePaymentChoices(q.paymentOptions, onlineAvailable))) ? (
-            <Text fontSize={13} color={brand.grafite70} data-testid="confronto-pagamento-protetto-riga">
-              {PROTECTED_PAYMENT_LABEL}: {PROTECTED_PAYMENT_NOTE.charAt(0).toLowerCase() + PROTECTED_PAYMENT_NOTE.slice(1)}
+          {quotes.some((q) => selectablePaymentChoices(q.paymentOptions, onlineAvailable).some(paymentChoiceIsOnline)) ? (
+            <Text fontSize={13} color={brand.grafite70} data-testid="confronto-pagamento-online-riga">
+              Con la carta: {ONLINE_PAYMENT_NOTE.charAt(0).toLowerCase() + ONLINE_PAYMENT_NOTE.slice(1)}
             </Text>
           ) : null}
         </YStack>

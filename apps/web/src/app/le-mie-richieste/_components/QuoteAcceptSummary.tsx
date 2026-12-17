@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { paymentSplit } from "@/components/PaymentChoice";
 import { CancellationTermsLines } from "@/components/CancellationTermsLines";
-import { ProtectedPaymentLink } from "@/components/ProtectedPayment";
+import { OnlinePaymentHowLink } from "@/components/OnlinePaymentHow";
 import type { ClientGuidedRequest } from "@professionisti/api-client";
 import {
   TRADER_STATUS_COPY,
@@ -20,9 +20,8 @@ import {
   quotePriceTaxNote,
   recurringSummary,
   stageAmountsEurCents,
-  PROTECTED_DEPOSIT_NOTE,
-  PROTECTED_PAYMENT_HREF,
-  PROTECTED_PAYMENT_NOTE,
+  ONLINE_DEPOSIT_NOTE,
+  ONLINE_PAYMENT_NOTE,
   UPFRONT_PAYMENT_LEAD,
   type JobPaymentChoice,
 } from "@professionisti/shared";
@@ -130,12 +129,12 @@ export function QuoteAcceptSummary({
                   cui si riferisce, e dice che il resto non passa dal sito. In fondo al riquadro sembrava
                   valere per tutto il prezzo (prova con chi non conosce il sito, 17/12/2026). */}
               {!split.restOnline ? (
-                <Text fontSize={13} color={brand.grafite70} data-testid="quote-accept-deposit-note">
-                  {PROTECTED_DEPOSIT_NOTE}{" "}
-                  <Link href={PROTECTED_PAYMENT_HREF} target="_blank" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
-                    Come funziona
-                  </Link>
-                </Text>
+                <YStack gap={2} alignItems="flex-start" data-testid="quote-accept-deposit-note">
+                  <Text fontSize={13} color={brand.grafite70}>
+                    {ONLINE_DEPOSIT_NOTE}
+                  </Text>
+                  <OnlinePaymentHowLink />
+                </YStack>
               ) : null}
               {split.restMaxEurCents > 0 && restSplit
                 ? line(
@@ -170,16 +169,17 @@ export function QuoteAcceptSummary({
             {CLIENT_NO_EXTRA_COST_NOTE}
           </Text>
           {/* Una volta sola, dentro il riquadro delle cifre: prima la stessa frase compariva tre volte. */}
-          {/* Tutto con la carta: il bollino e la riga valgono per tutto il riquadro (Luca, 17/12/2026,
+          {/* Tutto con la carta: la riga vale per tutto il riquadro (Luca, 17/12/2026,
               docs/changelog/2026-12-17-pagamento-protetto-limiti.md). Dice chi riceve i soldi, quando e
-              a quale condizione: prima "riceve i soldi quando confermi", senza i 7 giorni. */}
+              a quale condizione; sotto, "Come funziona" porta alla spiegazione completa (il nome di prima
+              è stato tolto: docs/changelog/2026-12-17-percentuali-e-sette-giorni.md). */}
           {split && split.restOnline ? (
-            <YStack gap={2} alignItems="flex-start" data-testid="quote-accept-protected">
-              <ProtectedPaymentLink />
+            <YStack gap={2} alignItems="flex-start" data-testid="quote-accept-online-note">
               <Text fontSize={13} color={brand.grafite70}>
                 {split.restMaxEurCents === 0 ? `${UPFRONT_PAYMENT_LEAD} ` : ""}
-                {PROTECTED_PAYMENT_NOTE}
+                {ONLINE_PAYMENT_NOTE}
               </Text>
+              <OnlinePaymentHowLink />
             </YStack>
           ) : null}
         </YStack>

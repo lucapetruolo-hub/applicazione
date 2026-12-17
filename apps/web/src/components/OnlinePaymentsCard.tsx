@@ -2,10 +2,10 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { formatEurCents, ONLINE_APP_FEE_PERCENT, onlineFeeExample } from "@professionisti/shared";
+import { formatEurCents, ONLINE_APP_FEE_PERCENT, onlineFeeExample, onlineFeeWithVatPercentLabel } from "@professionisti/shared";
 import { Badge, Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { PayoutSummary } from "@/components/PayoutSummary";
-import { ProtectedPaymentProNote } from "@/components/ProtectedPayment";
+import { OnlinePaymentProNote } from "@/components/OnlinePaymentHow";
 
 /**
  * Pagamenti online in fondo a Dati fiscali e pagamenti (docs/CHANGELOG.md
@@ -62,9 +62,9 @@ export function OnlinePaymentsCard({
               </Link>
             </Text>
             {/* Cosa ci guadagna, detto come un fatto (docs/changelog/2026-12-17-pagamento-protetto.md). */}
-            <ProtectedPaymentProNote fontSize={16} />
+            <OnlinePaymentProNote fontSize={16} />
             <Text fontSize={13} color={brand.grafite70}>
-              Costo: {ONLINE_APP_FEE_PERCENT}% + IVA, commissioni Stripe comprese. Su {formatEurCents(EXAMPLE.amountEurCents)} ti arrivano{" "}
+              Costo: {ONLINE_APP_FEE_PERCENT}% + IVA ({onlineFeeWithVatPercentLabel()} in tutto), commissioni Stripe comprese. Su {formatEurCents(EXAMPLE.amountEurCents)} ti arrivano{" "}
               {formatEurCents(EXAMPLE.netEurCents)}.
             </Text>
             {/* docs/changelog/2026-12-11-stripe-chiede-di-nuovo-il-documento.md */}
