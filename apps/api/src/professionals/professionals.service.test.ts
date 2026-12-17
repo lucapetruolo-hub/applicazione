@@ -445,7 +445,12 @@ describe("ricerca a pagine e puntini della mappa (docs/changelog/2026-11-16-pagi
       firstServiceNames: () => Promise<string[]>;
       sortsInDatabase: () => boolean;
       buildAvailabilityPreviews: (ids: string[], options: { days?: number; completeDays?: number }) => Promise<Map<string, { days: unknown[] }>>;
+      searchScope: (params: { city?: string }) => Promise<{ distanceById: Map<string, number> | null } | null>;
     };
+    // Chi è nell'elenco della ricerca per luogo: i trovati con la città.
+    vi.spyOn(inner, "searchScope").mockImplementation(async (params) => ({
+      distanceById: params.city ? new Map(byCity.map((item) => [item.id, 1])) : null,
+    }));
     const ranked = vi.spyOn(inner, "rankedSearch").mockImplementation(async (params) => (params.city ? byCity : withoutCity).map((item) => ({ ...item })));
     // "Nessuno lavora qui" nella prova: tutti oltre i 25 km di serie.
     vi.spyOn(inner, "rankedSearchWithArea").mockImplementation(async (params) => {
@@ -541,6 +546,21 @@ describe("ricerca a pagine e puntini della mappa (docs/changelog/2026-11-16-pagi
     const { service } = build([pro("lontano", { distanceKm: 37.6 })]);
     const page = await service.searchPage({ category: "idraulico", city: "Latina" }, { page: 1, pageSize: 20, filters: {}, now });
     expect(page.nearestOutsideKm).toBe(38);
+  });
+
+  // Mappa ed elenco allineati (docs/changelog/2026-12-17-mappa-ed-elenco-allineati.md).
+  it("con una città i puntini di chi non è nell'elenco sono segnati fuori, gli altri no", async () => {
+    const latina = pro("latina");
+    const aprilia = pro("aprilia", { latitude: 41.6, longitude: 12.7, city: "Aprilia", distanceKm: undefined });
+    const { service } = build([latina], [latina, aprilia]);
+    const pins = await service.pins({ category: "idraulico", city: "Latina" }, {}, now);
+    expect(pins.map((item) => [item.id, item.outsideList ?? false])).toEqual([
+      ["latina", false],
+      ["aprilia", true],
+    ]);
+    // Senza città la mappa e l'elenco sono la stessa ricerca: nessuno è fuori.
+    const all = await service.pins({ category: "idraulico" }, {}, now);
+    expect(all.every((item) => item.outsideList === undefined)).toBe(true);
   });
 
   it("i puntini sono tutti i trovati con i filtri, leggeri e senza chi non ha coordinate", async () => {
