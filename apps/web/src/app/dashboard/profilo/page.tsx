@@ -2339,7 +2339,10 @@ export default function DashboardProfiloPage() {
                   </Text>
                 ) : null}
                 <Text fontSize={16} color={brand.grafite70}>
-                  Nella tua agenda ci sono già degli orari di partenza: dal lunedì al sabato, 8–13 e 14–20. I clienti li
+                  {/* Babysitter e Dogsitter: anche sera e domenica (docs/changelog/2026-12-17-babysitter-orari-esatti.md). */}
+                  {categorySlugs.some(isCareCategory)
+                    ? "Nella tua agenda ci sono già degli orari di partenza: tutti i giorni, 8–13, 14–19 e la sera 19–24. I clienti li"
+                    : "Nella tua agenda ci sono già degli orari di partenza: dal lunedì al sabato, 8–13 e 14–20. I clienti li"}
                   vedono sul tuo profilo. {missingAfterFirstSave.length > 0 ? "Puoi controllarli anche dopo." : "Vuoi controllarli adesso?"}
                 </Text>
                 {preview?.visibility === "FISCAL_DATA_MISSING" ? (

@@ -80,3 +80,35 @@ export function jobIssuePhotoRequired(type: string, categorySlug: string | null 
   return type === "BAD_WORK" && !isCareCategory(categorySlug);
 }
 export const JOB_ISSUE_PHOTO_MISSING = "Aggiungi almeno una foto del lavoro: ci serve per valutare la segnalazione.";
+
+/**
+ * Ora esatta di inizio e di fine (proposta 8, Luca 17/12/2026,
+ * docs/changelog/2026-12-17-babysitter-orari-esatti.md): una famiglia deve
+ * sapere "dalle 19:00 alle 23:00", non "arrivo tra le 19 e le 20". Per
+ * Babysitter e Dogsitter il preventivo ha sempre inizio e fine precisi e
+ * niente ora di arrivo indicativa.
+ */
+export const CARE_EXACT_TIMES_ERROR = "Per babysitter e dogsitter indica l'ora esatta di inizio e di fine.";
+export const CARE_NO_ARRIVAL_ERROR = "Per babysitter e dogsitter non si indica l'ora di arrivo: l'orario del preventivo è già quello esatto.";
+
+/** Passo delle ore esatte nel preventivo: mezz'ora. */
+export const CARE_TIME_STEP_MIN = 30;
+
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const toTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/** Ore di inizio possibili dentro la fascia "HH:MM"-"HH:MM": ogni mezz'ora, prima della fine. */
+export function careStartChoices(slotStart: string, slotEnd: string): string[] {
+  const choices: string[] = [];
+  for (let minutes = toMinutes(slotStart); minutes < toMinutes(slotEnd); minutes += CARE_TIME_STEP_MIN) choices.push(toTime(minutes));
+  return choices;
+}
+
+/** Ore di fine possibili dopo `start`: ogni mezz'ora, fino alla fine della fascia compresa (anche 23:59). */
+export function careEndChoices(start: string, slotEnd: string): string[] {
+  const choices: string[] = [];
+  const end = toMinutes(slotEnd);
+  for (let minutes = toMinutes(start) + CARE_TIME_STEP_MIN; minutes < end; minutes += CARE_TIME_STEP_MIN) choices.push(toTime(minutes));
+  if (end > toMinutes(start)) choices.push(slotEnd);
+  return choices;
+}

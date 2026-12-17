@@ -41,7 +41,7 @@ const COMPLETE_PROFILE_TEXT =
   "**Poi bastano pochi minuti:** completa il profilo con la tua attività, la zona in cui lavori e qualche foto. Più è completo, più richieste ricevi.";
 
 // Orari di partenza dell'agenda (docs/CHANGELOG.md §365), gli stessi di `starterWeekTemplate`.
-const STARTER_HOURS_TEXT = "Completato il profilo, la tua agenda parte già con degli orari: dal lunedì al sabato, 8–13 e 14–20. Li cambi quando vuoi da Agenda.";
+const STARTER_HOURS_TEXT = "Completato il profilo, la tua agenda parte già con degli orari: dal lunedì al sabato, 8–13 e 14–20 (per babysitter e dogsitter tutti i giorni, anche la sera). Li cambi quando vuoi da Agenda.";
 
 function backupCode(verify: EmailVerification) {
   return { label: "Il pulsante non si apre? Scrivi questo codice sul sito:", value: verify.code, backup: true };
