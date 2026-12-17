@@ -222,7 +222,7 @@ function entityChoiceFromParam(param: string | null) {
   return ENTITY_CHOICES.find((choice) => choice.param === param) ?? null;
 }
 
-function EntityTypeScreen({ hrefFor, onBack, chosenTier }: { hrefFor: (param: string) => string; onBack: () => void; chosenTier: SubscriptionTier | null }) {
+function EntityTypeScreen({ hrefFor, onBack, chosenTier, boardRequest = false }: { hrefFor: (param: string) => string; onBack: () => void; chosenTier: SubscriptionTier | null; boardRequest?: boolean }) {
   return (
     <ProfessionalSignupLayout
       step={1}
@@ -232,6 +232,7 @@ function EntityTypeScreen({ hrefFor, onBack, chosenTier }: { hrefFor: (param: st
       subtitle="Così ti chiediamo solo i dati fiscali che servono a te."
       onBack={onBack}
       chosenTier={chosenTier}
+      boardRequest={boardRequest}
       showClientLink={false}
     >
       <YStack gap="3">
@@ -311,9 +312,12 @@ function ProfessionalSignupLayout({
   subtitle = "Poi completi il profilo e ricevi le richieste.",
   showClientLink = true,
   chosenTier = null,
+  boardRequest = false,
   onBack,
 }: {
   children: ReactNode;
+  /** Arriva da "Rispondi" in Lavori cercati: si ricorda che la richiesta lo aspetta (giro delle novità del 17/12). */
+  boardRequest?: boolean;
   step?: number;
   /** Accanto a "Passo N di 3" (sul primo: quanto ci vuole). */
   stepNote?: string;
@@ -332,6 +336,14 @@ function ProfessionalSignupLayout({
         <Surface className="auth-card-in pro-signup-card" width="100%" borderRadius={radiusDocLg} padding="6" gap="5">
           <AuthStepHeader icon={icon} title={title} subtitle={subtitle || undefined} step={{ current: step, total: PRO_STEPS, note: stepNote }} onBack={onBack} />
           {chosenTier ? <ChosenPlanChip tier={chosenTier} changeHref={CHANGE_PLAN_HREF} /> : null}
+          {boardRequest ? (
+            <XStack gap="2" alignItems="flex-start" role="note" data-testid="signup-board-request">
+              <Icon name="clock" size={16} color={brand.verificato} />
+              <Text fontSize={15} color={brand.grafite} flex={1}>
+                La richiesta che hai scelto ti aspetta: appena finisci l&apos;iscrizione puoi mandare il preventivo.
+              </Text>
+            </XStack>
+          ) : null}
           {children}
           {showClientLink ? (
             <Text fontSize={16} textAlign="center" color={brand.grafite70}>
@@ -515,7 +527,7 @@ function RegistratiForm() {
   }
 
   if (!entityChoice) {
-    return <EntityTypeScreen hrefFor={(param) => hrefWith("tipo", param)} onBack={() => setParam("ruolo", null)} chosenTier={chosenTier} />;
+    return <EntityTypeScreen hrefFor={(param) => hrefWith("tipo", param)} onBack={() => setParam("ruolo", null)} chosenTier={chosenTier} boardRequest={!!boardRequestId} />;
   }
 
   // Con Google Sign-In questa pagina può autenticare anche un account
@@ -927,7 +939,7 @@ function RegistratiForm() {
 
   return (
     <>
-    <ProfessionalSignupLayout onBack={() => setParam("tipo", null)}>{formFields}</ProfessionalSignupLayout>
+    <ProfessionalSignupLayout onBack={() => setParam("tipo", null)} boardRequest={!!boardRequestId}>{formFields}</ProfessionalSignupLayout>
     {pendingGoogleIdToken ? (
       <GoogleConsentModal
         consent={legalConsent}

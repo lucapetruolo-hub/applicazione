@@ -44,6 +44,12 @@ export type AutocompleteProps<T> = {
   inputStart?: ReactNode;
   inputEnd?: ReactNode;
   id?: string;
+  /**
+   * Invio senza un'opzione evidenziata: avvia la ricerca come il pulsante
+   * "Cerca" (giro delle novità del 17/12: da computer l'Invio nel campo città
+   * non faceva niente).
+   */
+  onSubmit?: () => void;
   /** Nome per il lettore di schermo quando l'etichetta visibile non è legata al campo: senza, si legge il segnaposto ("Es. Milano"). */
   "aria-label"?: string;
   /**
@@ -93,6 +99,7 @@ export function useAutocomplete<T>({
   items,
   getLabel,
   onSelect,
+  onSubmit,
   value,
   onChangeText,
   placeholder,
@@ -217,6 +224,12 @@ export function useAutocomplete<T>({
   // Frecce, Invio ed Esc come in AddressAutocompleteInput (§324): il
   // lettore di schermo legge l'opzione evidenziata.
   function handleKey(key: string, preventDefault: () => void) {
+    if (enterAction(key, showDropdown, activeIndex, !!onSubmit) === "submit") {
+      preventDefault();
+      setIsFocused(false);
+      onSubmit?.();
+      return;
+    }
     if (key === "Escape") {
       setIsFocused(false);
       return;
@@ -294,4 +307,14 @@ export function useAutocomplete<T>({
     handleFocus,
     handleBlur,
   };
+}
+
+/**
+ * Cosa fa Invio nel campo: sceglie l'opzione evidenziata, altrimenti avvia la
+ * ricerca se il campo ne ha una (`onSubmit`), altrimenti niente.
+ */
+export function enterAction(key: string, showDropdown: boolean, activeIndex: number, canSubmit: boolean): "choose" | "submit" | null {
+  if (key !== "Enter") return null;
+  if (showDropdown && activeIndex >= 0) return "choose";
+  return canSubmit ? "submit" : null;
 }

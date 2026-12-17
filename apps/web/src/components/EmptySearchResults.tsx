@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { SEARCH_FALLBACK_MAX_KM } from "@professionisti/shared";
 import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
 
 /**
@@ -41,7 +42,13 @@ export function EmptySearchResults({
             {title}
           </Text>
           <Text color={brand.grafite70} fontSize={16}>
-            {online ? "Per ora nessuno offre consulenza online qui." : "Per ora non ci sono professionisti in questa zona."} Invia
+            {/* Fin dove si è cercato: la ricerca guarda fino a SEARCH_FALLBACK_MAX_KM (giro delle novità del 17/12). */}
+            {online
+              ? "Per ora nessuno offre consulenza online qui."
+              : city
+                ? `Per ora non ci sono professionisti entro ${SEARCH_FALLBACK_MAX_KM} km da ${city}.`
+                : "Per ora non ci sono professionisti in questa zona."}{" "}
+            Invia
             lo stesso la richiesta: ti avvisiamo appena ce n'è uno compatibile.
           </Text>
         </YStack>
