@@ -131,6 +131,27 @@ export const UPFRONT_PAYMENT_NOTE =
  */
 export const CLIENT_NO_EXTRA_COST_NOTE = "Nessun costo in più per te: al sito non paghi nulla.";
 
+/**
+ * "Pagamento protetto" (scelta di Luca del 17/12/2026 dopo il confronto con i
+ * siti simili, docs/changelog/2026-12-17-pagamento-protetto.md): l'etichetta
+ * sui preventivi che il cliente può pagare online. Dice una cosa che il sito
+ * fa già (i soldi pagati online restano fermi fino alla conferma del cliente,
+ * o `ONLINE_RELEASE_DAYS` giorni dopo il lavoro) e porta alla spiegazione
+ * completa. Mai "garanzia" e mai una cifra massima: il rimborso viene dal
+ * conto del professionista e solo se la segnalazione è accolta.
+ */
+export const PROTECTED_PAYMENT_LABEL = "Pagamento protetto";
+/** Vale anche per "acconto online, saldo diretto": fermo resta solo quello che passa dalla carta. */
+export const PROTECTED_PAYMENT_NOTE = "Quello che paghi online resta fermo fino alla tua conferma.";
+/** La spiegazione completa, nella pagina unica dei problemi e dei rimborsi. */
+export const PROTECTED_PAYMENT_HREF = "/problemi-e-rimborsi#pagamento-protetto";
+/** Al professionista, dove attiva i pagamenti online e dove sceglie come farsi pagare: un fatto, senza promettere più clienti. */
+export const PROTECTED_PAYMENT_PRO_NOTE = `I clienti vedono "${PROTECTED_PAYMENT_LABEL}" sul tuo preventivo.`;
+/** Il preventivo merita l'etichetta? Sì se tra i modi che il cliente può davvero scegliere ce n'è uno online. */
+export function offersProtectedPayment(selectableChoices: readonly JobPaymentChoice[]): boolean {
+  return selectableChoices.some(paymentChoiceIsOnline);
+}
+
 /** Giorni dopo la chiusura del lavoro in cui i soldi passano al professionista se il cliente non conferma né segnala. */
 export const ONLINE_RELEASE_DAYS = 7;
 

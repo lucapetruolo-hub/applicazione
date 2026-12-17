@@ -12344,6 +12344,33 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   font-size: 12px;
   font-weight: 700;
 }
+/* "Pagamento protetto": etichetta che porta alla spiegazione completa
+   (docs/changelog/2026-12-17-pagamento-protetto.md). Almeno 24 px di altezza per il tocco. */
+.protected-payment-link,
+.quote-compare-tag--link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  color: #145656;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.protected-payment-link {
+  font-size: 14px;
+  padding: 2px 0;
+}
+.quote-compare-tag--link {
+  white-space: nowrap;
+}
+.quote-compare-protected {
+  display: block;
+}
+.protected-payment-link:hover,
+.quote-compare-tag--link:hover {
+  text-decoration-thickness: 2px;
+}
 .quote-compare-note {
   display: block;
   margin-top: 4px;
