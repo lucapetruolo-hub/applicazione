@@ -114,7 +114,10 @@ export default function TerminiPage() {
           id: "cura",
           body: (
             <>
-              Per Babysitter e Dogsitter valgono anche queste regole. Il bollino &quot;Verificato&quot; vuol dire solo che abbiamo controllato
+              Per Babysitter e Dogsitter valgono anche queste regole. Nella richiesta il cliente può chiedere un incontro di conoscenza prima del
+              lavoro, di persona, in videochiamata o su WhatsApp: è gratis e chi manda il preventivo lo accetta; cliente e professionista lo
+              fissano dopo l&apos;accettazione, quando si vedono i contatti, e se dopo l&apos;incontro il cliente non vuole andare avanti annulla
+              il lavoro senza costi e l&apos;acconto online gli viene restituito per intero. Il bollino &quot;Verificato&quot; vuol dire solo che abbiamo controllato
               l&apos;identità del professionista, con un documento e un selfie: non controlliamo i precedenti penali né se è adatto a prendersi
               cura di un bambino o di un animale. Il certificato del casellario giudiziale (dice se una persona ha condanne penali) non lo
               raccogliamo: la babysitter può dichiarare sul profilo di averlo, e quello che dichiara deve essere vero; il cliente chiede di
@@ -123,7 +126,9 @@ export default function TerminiPage() {
               Codice civile). Quando una babysitter lavora per una famiglia in modo stabile, il datore di lavoro è la famiglia, che la mette in regola (
               <Link href={BABYSITTER_PAY_GUIDE_PATH}>{BABYSITTER_PAY_GUIDE_LINK.toLowerCase()}</Link>). Il proprietario di un animale
               garantisce che è identificato con il microchip e vaccinato come chiede la legge e avvisa se è aggressivo o ha bisogno di cure
-              particolari; non si possono affidare animali pericolosi, esotici o selvatici. Se il proprietario non torna a riprendere
+              particolari; non si possono affidare animali pericolosi, esotici o selvatici. Nella richiesta di Dogsitter il proprietario lo dichiara spuntando la
+              casella; dopo l&apos;accettazione può scrivere chi chiamare in emergenza e il veterinario e dare il permesso di portarci
+              l&apos;animale se sta male e non si riesce a sentirlo, con le spese a suo carico. Se il proprietario non torna a riprendere
               l&apos;animale all&apos;orario concordato e non risponde, il professionista tiene l&apos;animale al sicuro e ci scrive subito: dopo 24
               ore possiamo rivolgerci alle autorità, e le spese della custodia in più le paga il proprietario. Chi offre la pensione per cani a
               casa propria deve avere le autorizzazioni richieste dal suo Comune e dall&apos;ASL (per sapere quali servono si chiede

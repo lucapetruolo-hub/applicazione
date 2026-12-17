@@ -80,6 +80,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(facts).toContainText("20:00");
     await expect(facts).toContainText("23:00");
     await expect(facts).not.toContainText("Arrivo tra le");
+    // Ma il cliente si accorge che non è tutta la sera chiesta (prova alla cieca del 17/12, Luca sì).
+    await expect(facts.getByTestId("care-time-differs")).toHaveText("Orario diverso da quello che hai chiesto (19:00–24:00)");
     // L'orario esatto dentro la sera chiesta non è una "nuova data".
     await expect(clientPage.getByText("Nuova data proposta")).toHaveCount(0);
     // La sera chiesta si legge "19:00–24:00", non "23:59" (prova alla cieca del 17/12).

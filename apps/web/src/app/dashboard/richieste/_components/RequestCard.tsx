@@ -74,6 +74,15 @@ import {
   seriousIncidentReportable,
   rescheduleFreeCancelText,
   isCareCategory,
+  careMeetingLine,
+  CARE_MEETING_PRO_NOTE,
+  PET_DECLARATION_PRO_NOTE,
+  emergencyInfoAsked,
+  EMERGENCY_TITLE,
+  EMERGENCY_CONTACT_PRO_LABEL,
+  EMERGENCY_VET_LABEL,
+  EMERGENCY_PRO_EMPTY,
+  VET_CONSENT_PRO,
   careStartChoices,
   careEndChoices,
   careTimeLabel,
@@ -723,7 +732,8 @@ export function RequestCard({
         ...(stagePercents.length > 0 && offered.includes("ONLINE") ? { stagePercents } : {}),
         ...(rememberPaymentOffer ? { rememberPaymentOffer: true } : {}),
         cancellationNoticeHours: noticeHours,
-        lateCancelKeepsDeposit: offered.some(paymentChoiceIsOnline) && keepDeposit,
+        // Con l'incontro di conoscenza l'acconto torna sempre (lo decide anche il server).
+        lateCancelKeepsDeposit: offered.some(paymentChoiceIsOnline) && keepDeposit && !gr.meetingMode,
         ...(canRepeat ? { repeatEvery } : {}),
       }));
       setRememberPaymentOffer(false);
@@ -1454,6 +1464,23 @@ export function RequestCard({
               <Text fontSize={16} color={brand.grafite} lineHeight="19px">
                 <HighlightMatch text={gr.description} />
               </Text>
+              {/* Babysitter e Dogsitter: incontro di conoscenza e dichiarazione del proprietario
+                  (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md). */}
+              {gr.meetingMode ? (
+                <YStack gap={2} data-testid="care-meeting-pro">
+                  <Text fontSize={15} fontWeight="700" color={brand.grafite}>
+                    {careMeetingLine(gr.meetingMode)}
+                  </Text>
+                  <Text fontSize={13} color={brand.grafite70}>
+                    {CARE_MEETING_PRO_NOTE}
+                  </Text>
+                </YStack>
+              ) : null}
+              {gr.petDeclared ? (
+                <Text fontSize={13} color={brand.grafite70} data-testid="pet-declared-pro">
+                  {PET_DECLARATION_PRO_NOTE}
+                </Text>
+              ) : null}
               {gr.photoUrls.length > 0 ? (
                 <XStack gap="2" className="scroll-fade" style={{ overflowX: "auto" }}>
                   {gr.photoUrls.map((url, i) => (
@@ -1565,6 +1592,44 @@ export function RequestCard({
                           {[revealedPhone ? formatPhoneForDisplay(revealedPhone) : null, revealedEmail].filter(Boolean).join(" · ")}
                         </Text>
                       ) : null}
+                    </YStack>
+                  ) : null}
+                  {/* Dogsitter: contatto di emergenza e veterinario scritti dal cliente, con gli altri contatti
+                      (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md). */}
+                  {booking && booking.status !== "CANCELED" && emergencyInfoAsked(gr.categorySlug) ? (
+                    <YStack gap={2} paddingTop="1" data-testid="emergency-pro">
+                      <Text fontSize={13} fontWeight="800" color={brand.grafite70} textTransform="uppercase">
+                        {EMERGENCY_TITLE}
+                      </Text>
+                      {booking.emergencyContactPhone || booking.vetPhone || booking.vetConsent ? (
+                        <>
+                          {booking.emergencyContactPhone ? (
+                            <Text fontSize={15} color={brand.grafite} style={{ overflowWrap: "anywhere", userSelect: "text" }}>
+                              {EMERGENCY_CONTACT_PRO_LABEL}: {[booking.emergencyContactName, formatPhoneForDisplay(booking.emergencyContactPhone)].filter(Boolean).join(" · ")}{" "}
+                              <a href={`tel:${booking.emergencyContactPhone}`} style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
+                                Chiama
+                              </a>
+                            </Text>
+                          ) : null}
+                          {booking.vetPhone ? (
+                            <Text fontSize={15} color={brand.grafite} style={{ overflowWrap: "anywhere", userSelect: "text" }}>
+                              {EMERGENCY_VET_LABEL}: {[booking.vetName, formatPhoneForDisplay(booking.vetPhone)].filter(Boolean).join(" · ")}{" "}
+                              <a href={`tel:${booking.vetPhone}`} style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
+                                Chiama
+                              </a>
+                            </Text>
+                          ) : null}
+                          {booking.vetConsent ? (
+                            <Text fontSize={13} color={brand.grafite70}>
+                              {VET_CONSENT_PRO}
+                            </Text>
+                          ) : null}
+                        </>
+                      ) : (
+                        <Text fontSize={13} color={brand.grafite70}>
+                          {EMERGENCY_PRO_EMPTY} Chiedilo prima del lavoro.
+                        </Text>
+                      )}
                     </YStack>
                   ) : null}
                   {!booking ? (
@@ -2334,7 +2399,7 @@ export function RequestCard({
                 {/* Durata a pillole (docs/CHANGELOG.md §349); oltre 5 giorni,
                     caso raro, resta il menu fino al massimo. */}
                 <Text fontSize={13} fontWeight="700" color={brand.grafite} id={`job-days-${gr.id}`}>
-                  Durata
+                  Quanti giorni?
                 </Text>
                 <div className="slot-pills" role="radiogroup" aria-labelledby={`job-days-${gr.id}`}>
                   {JOB_DAY_PILLS.map((n) => (
@@ -2641,7 +2706,11 @@ export function RequestCard({
                 {/* Due scelte chiare al posto di una casella: "sempre rimborsabile" non si
                     vedeva, era solo la casella non spuntata (Luca, 11/11,
                     docs/changelog/2026-11-11-rosso-solo-errori.md). */}
-                {onlinePayments && paymentOptions.some(paymentChoiceIsOnline) ? (
+                {onlinePayments && paymentOptions.some(paymentChoiceIsOnline) && gr.meetingMode ? (
+                  <Text fontSize={13} color={brand.grafite70} data-testid="care-meeting-deposit">
+                    Il cliente ha chiesto un incontro di conoscenza: se annulla, l&apos;acconto online gli torna sempre.
+                  </Text>
+                ) : onlinePayments && paymentOptions.some(paymentChoiceIsOnline) ? (
                   <YStack gap="1" role="radiogroup" aria-label="Acconto online se il cliente annulla più tardi">
                     <Text fontSize={16} fontWeight="700" color={brand.grafite}>
                       Se annulla più tardi, l&apos;acconto online:
@@ -2669,7 +2738,7 @@ export function RequestCard({
                   ) : (
                     <Text fontSize={13} color={brand.grafite70}>
                       L&apos;appuntamento è tra meno di {cancellationNoticeLabel(CANCELLATION_NOTICE_OPTIONS[0])}: il preavviso per questo lavoro è già passato.
-                      {onlinePayments && paymentOptions.some(paymentChoiceIsOnline) && keepDeposit
+                      {onlinePayments && paymentOptions.some(paymentChoiceIsOnline) && keepDeposit && !gr.meetingMode
                         ? " Se il cliente annulla, l'acconto online resta a te: glielo diciamo prima che accetti."
                         : " Se il cliente annulla non paga niente: glielo diciamo prima che accetti."}
                     </Text>

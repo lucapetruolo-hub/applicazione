@@ -148,9 +148,20 @@ import type {
   ProfessionalPin,
   ProfessionalSearchPage,
   LastUpdate,
+  CareMeetingMode,
+  UpdateBookingEmergencyInput,
 } from "@professionisti/shared";
 
 export type BookingStatus = "PENDING" | "CONFIRMED" | "COMPLETED" | "CANCELED" | "NO_SHOW";
+
+/** Dogsitter: chi chiamare in emergenza e veterinario (stesso changelog di meetingMode). */
+export type BookingEmergency = {
+  contactName: string | null;
+  contactPhone: string | null;
+  vetName: string | null;
+  vetPhone: string | null;
+  vetConsent: boolean;
+};
 
 export type ClientBooking = {
   id: string;
@@ -255,6 +266,10 @@ export type ClientBooking = {
   recurring: RecurringVisitInfo | null;
   /** Link per una consulenza video (Meet/Zoom/ecc.), impostato dal professionista — richiesta esplicita dell'utente. */
   meetingLink: string | null;
+  /** Babysitter e Dogsitter: incontro di conoscenza chiesto nella richiesta (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md). Facoltativo solo per un'API non ancora aggiornata. */
+  meetingMode?: CareMeetingMode | null;
+  /** Dogsitter: contatto di emergenza e veterinario scritti dal cliente. */
+  emergency?: BookingEmergency;
   /** A domicilio o online (docs/changelog/2026-11-25-orari-di-arrivo-validi.md): "Arrivo" o "Ti contatta" davanti all'ora; null per i lavori di prima. */
   serviceMode: "HOME" | "ONLINE" | null;
   /** Il professionista ha eliminato l'account (soft-delete) — richiesta esplicita dell'utente, mostra "Account eliminato" con possibilità di eliminare la prenotazione dalla lista. */
@@ -347,6 +362,9 @@ export type ClientGuidedRequest = {
   /** Valorizzati solo se la richiesta è nata da una fascia generica dell'agenda (vedi packages/shared/src/availability.ts). */
   preferredDate: string | null;
   preferredTimeSlot: string | null;
+  /** Babysitter e Dogsitter: incontro di conoscenza chiesto (null se non serve) e dichiarazione sul cane. Facoltativi solo per un'API non ancora aggiornata. */
+  meetingMode?: CareMeetingMode | null;
+  petDeclared?: boolean;
   /** Professionisti a cui è stata inoltrata la richiesta (fan-out o singolo, vedi GuidedRequestsService.listForClient). */
   sentTo: {
     id: string;
@@ -2441,6 +2459,14 @@ export function createApiClient(config: ApiClientConfig) {
     /** Nota privata del professionista su una prenotazione (mai vista dal cliente). */
     updateBookingNote: (token: string, bookingId: string, input: UpdateBookingNoteInput) =>
       request<{ bookingId: string; professionalNote: string | null }>(`/bookings/${bookingId}/note`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(input),
+      }),
+
+    /** Dogsitter: il cliente scrive contatto di emergenza e veterinario (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md). */
+    updateBookingEmergency: (token: string, bookingId: string, input: UpdateBookingEmergencyInput) =>
+      request<{ bookingId: string; emergency: BookingEmergency }>(`/bookings/${bookingId}/emergency`, {
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify(input),

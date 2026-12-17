@@ -12,6 +12,7 @@ import { displayBusinessName } from "./displayText";
 import { accountMeasures, contentReportReason, contentReportReasonCodes, moderationGroundCodes } from "./moderation";
 import { newPasswordSchema } from "./passwordSchema";
 import { REQUEST_TIMINGS } from "./requestTiming";
+import { CARE_MEETING_MODES, PET_DECLARATION_ERROR, petDeclarationRequired } from "./careJobs";
 import {
   capitalizeItemName,
   MAX_CHOSEN_PROFESSIONALS,
@@ -487,6 +488,18 @@ export const guidedRequestSchema = z
      */
     waitingTradeKey: z.string().max(40).optional(),
     waitingTrade: z.string().max(100).optional(),
+    /**
+     * Babysitter e Dogsitter (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md):
+     * incontro di conoscenza chiesto prima del lavoro; il server lo tiene solo
+     * per i mestieri di cura.
+     */
+    meetingMode: z.enum(CARE_MEETING_MODES).optional(),
+    /** Dogsitter: il proprietario dichiara microchip, vaccini e niente animali pericolosi (obbligatoria). */
+    petDeclaration: z.boolean().optional(),
+  })
+  .refine((data) => !petDeclarationRequired([data.categorySlug, ...data.extraCategorySlugs]) || data.petDeclaration === true, {
+    message: PET_DECLARATION_ERROR,
+    path: ["petDeclaration"],
   })
   .refine((data) => !(data.waitingTradeKey || data.waitingTrade) || (!data.professionalProfileId && !data.professionalProfileIds && data.extraCategorySlugs.length === 0 && !data.preferredDate), {
     message: "Una richiesta in attesa di un mestiere va a tutti quelli che lo fanno, con un solo mestiere.",
@@ -890,6 +903,20 @@ export const updateBookingMeetingLinkSchema = z.object({
     }),
 });
 export type UpdateBookingMeetingLinkInput = z.infer<typeof updateBookingMeetingLinkSchema>;
+
+/**
+ * Dogsitter: contatto di emergenza, veterinario e permesso di portarci
+ * l'animale (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md).
+ * Tutto facoltativo: un campo vuoto toglie il dato.
+ */
+export const updateBookingEmergencySchema = z.object({
+  emergencyContactName: z.string().trim().max(120),
+  emergencyContactPhone: phoneNumberSchema,
+  vetName: z.string().trim().max(120),
+  vetPhone: phoneNumberSchema,
+  vetConsent: z.boolean(),
+});
+export type UpdateBookingEmergencyInput = z.infer<typeof updateBookingEmergencySchema>;
 
 /** Ora indicativa di arrivo scritta dopo, da "Oggi" (docs/changelog/2026-11-11-fasce-ampie.md); `null` la toglie. */
 export const updateBookingArrivalTimeSchema = z.object({

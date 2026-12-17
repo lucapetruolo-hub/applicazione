@@ -4,7 +4,7 @@ import { takenInSlot } from "../agenda/commitments";
 import { CronExpression } from "@nestjs/schedule";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient, type ProfessionalProfile } from "@professionisti/database";
-import { requestPhotosAllowed, NO_REQUEST_PHOTOS_ERROR, requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeCategory, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, scheduleWithin, isCareCategory, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf, requestCloseLimits, requestOpenUntil, type RequestOpenInput, URGENT_REQUEST_OPEN_DAYS, requestChoiceReminderAt, choiceReminderCreatedBefore } from "@professionisti/shared";
+import { requestPhotosAllowed, NO_REQUEST_PHOTOS_ERROR, requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeCategory, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, scheduleWithin, isCareCategory, PET_DECLARATION_CATEGORY_SLUG, careMeetingMode, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf, requestCloseLimits, requestOpenUntil, type RequestOpenInput, URGENT_REQUEST_OPEN_DAYS, requestChoiceReminderAt, choiceReminderCreatedBefore } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summary";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
@@ -627,6 +627,10 @@ export class GuidedRequestsService {
               province: input.province?.trim() || null,
               isUrgent: input.isUrgent,
               timing: input.timing ?? null,
+              // Babysitter e Dogsitter: incontro di conoscenza e dichiarazione del
+              // proprietario (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md).
+              meetingMode: isCareCategory(category.slug) ? (input.meetingMode ?? null) : null,
+              petDeclarationAt: category.slug === PET_DECLARATION_CATEGORY_SLUG && input.petDeclaration ? new Date() : null,
               serviceMode: input.serviceMode,
               professionalProfileId: targetProfile?.id,
               forwardIfNoReply: !!targetProfile && input.forwardIfNoReply,
@@ -958,6 +962,9 @@ export class GuidedRequestsService {
         // per permettere al cliente di modificare le foto già inviate in
         // /le-mie-richieste — prima non erano esposte affatto lato cliente.
         photoUrls: request.photoUrls,
+        // Babysitter e Dogsitter (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md).
+        meetingMode: careMeetingMode(request.meetingMode),
+        petDeclared: request.petDeclarationAt !== null,
         serviceMode: request.serviceMode,
         isUrgent: request.isUrgent,
         timing: request.timing,

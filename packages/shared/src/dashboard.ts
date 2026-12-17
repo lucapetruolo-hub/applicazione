@@ -9,6 +9,7 @@ import type { LastUpdate } from "./lastUpdate";
 import type { RecurringFrequency, RecurringVisitInfo } from "./recurringJobs";
 import type { LeadAudience } from "./leadAudience";
 import type { JobStage } from "./jobStages";
+import type { CareMeetingMode } from "./careJobs";
 /**
  * Anteprima del proprio profilo pubblico (docs/CHANGELOG.md §252): gli stessi
  * dati della pagina pubblica e se i clienti la vedono già, o perché no.
@@ -263,6 +264,10 @@ export type ProfessionalLead = {
      * per un'API non ancora aggiornata.
      */
     clientPhoneConfirmed?: boolean;
+    /** Babysitter e Dogsitter: incontro di conoscenza chiesto dal cliente, null se non serve. */
+    meetingMode?: CareMeetingMode | null;
+    /** Dogsitter: il proprietario ha dichiarato microchip, vaccini e niente animali pericolosi. */
+    petDeclared?: boolean;
     /**
      * Telefono/email/indirizzo NON esposti a questo livello — decisione di
      * privacy ribaltata di nuovo su richiesta esplicita dell'utente ("non
@@ -385,6 +390,13 @@ export type ProfessionalBooking = {
   recipientName: string | null;
   recipientSurname: string | null;
   recipientPhone: string | null;
+  /** Dogsitter: contatto di emergenza e veterinario scritti dal cliente dopo l'accettazione; null come gli altri contatti quando non si vedono. */
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
+  vetName?: string | null;
+  vetPhone?: string | null;
+  /** Permesso di portare l'animale dal veterinario in urgenza, spese del proprietario. */
+  vetConsent?: boolean;
   street: string | null;
   houseNumber: string | null;
   addressExtra: string | null;

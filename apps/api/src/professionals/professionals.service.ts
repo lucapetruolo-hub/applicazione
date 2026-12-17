@@ -99,6 +99,7 @@ import {
   reviewScore,
   REVIEW_SCORE_PRIOR_COUNT,
   REVIEW_SCORE_PRIOR_STARS,
+  careMeetingMode,
 } from "@professionisti/shared";
 import { COUNTED_USER, countingFrom, daySinceLaunch, sinceLaunch } from "../site-counts/counted";
 import { recurringVisitInfo } from "../bookings/recurring-jobs.service";
@@ -2443,6 +2444,9 @@ export class ProfessionalsService {
           clientDetailsUnlocked: quote?.booking != null,
           // Solo il fatto che il telefono è confermato, mai il numero (docs/changelog/2026-12-16-telefono-confermato.md).
           clientPhoneConfirmed: clientPhoneConfirmed(lead.guidedRequest.client, lead.guidedRequest.recipientPhone),
+          // Babysitter e Dogsitter (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md).
+          meetingMode: careMeetingMode(lead.guidedRequest.meetingMode),
+          petDeclared: lead.guidedRequest.petDeclarationAt !== null,
           // Telefono/email/indirizzo NON esposti finché il preventivo non è
           // accettato — decisione di privacy ribaltata di nuovo su richiesta
           // esplicita dell'utente rispetto alla correzione precedente (che
@@ -2775,6 +2779,13 @@ export class ProfessionalsService {
         recipientName: booking.recipientName,
         recipientSurname: booking.recipientSurname,
         recipientPhone: hidden ? null : booking.recipientPhone,
+        // Dogsitter: contatto di emergenza e veterinario, spariscono con gli altri contatti
+        // (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md).
+        emergencyContactName: hidden ? null : booking.emergencyContactName,
+        emergencyContactPhone: hidden ? null : booking.emergencyContactPhone,
+        vetName: hidden ? null : booking.vetName,
+        vetPhone: hidden ? null : booking.vetPhone,
+        vetConsent: !hidden && booking.vetConsentAt !== null,
         street: hidden ? null : booking.street,
         houseNumber: hidden ? null : booking.houseNumber,
         addressExtra: hidden ? null : booking.addressExtra,

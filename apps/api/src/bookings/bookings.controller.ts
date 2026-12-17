@@ -25,6 +25,7 @@ import {
   appealJobIssueSchema,
   type AppealJobIssueInput,
   updateBookingMeetingLinkSchema,
+  updateBookingEmergencySchema,
   updateBookingArrivalTimeSchema,
   type UpdateBookingArrivalTimeInput,
   updateBookingNoteSchema,
@@ -35,6 +36,7 @@ import {
   type ReportJobIssueInput,
   type ReportProfessionalJobProblemInput,
   type UpdateBookingMeetingLinkInput,
+  type UpdateBookingEmergencyInput,
   type UpdateBookingNoteInput,
   reportSeriousIncidentSchema,
   type ReportSeriousIncidentInput,
@@ -208,6 +210,17 @@ export class BookingsController {
     @Body(new ZodValidationPipe(updateBookingNoteSchema)) body: UpdateBookingNoteInput,
   ) {
     return this.bookingsService.updateProfessionalNote(req.user.userId, id, body.note);
+  }
+
+  /** Dogsitter: contatto di emergenza e veterinario, li scrive il cliente (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md). */
+  @UseGuards(JwtAuthGuard)
+  @Patch(":id/emergency")
+  updateEmergency(
+    @Req() req: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(updateBookingEmergencySchema)) body: UpdateBookingEmergencyInput,
+  ) {
+    return this.bookingsService.updateEmergency(req.user.userId, id, body);
   }
 
   /** Link per una consulenza video (Meet, Zoom, ecc.) — richiesta esplicita dell'utente, visibile al cliente. */

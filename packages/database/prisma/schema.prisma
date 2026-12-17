@@ -987,6 +987,13 @@ model GuidedRequest {
   isUrgent              Boolean                      @default(false)
   // Null per le richieste di prima della scelta dei tempi (§344).
   timing                RequestTiming?
+  // Babysitter e Dogsitter (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md):
+  // incontro di conoscenza chiesto dal cliente ("IN_PERSON", "VIDEO",
+  // "WHATSAPP"), null se non serve; il preventivo lo comprende sempre e
+  // l'acconto torna se il cliente annulla. petDeclarationAt: quando il
+  // proprietario ha dichiarato microchip, vaccini e niente animali pericolosi.
+  meetingMode           String?
+  petDeclarationAt      DateTime?
   // Nullable: le richieste create prima di questa funzionalità non hanno
   // un tipo esplicito (mai un backfill retroattivo, stessa convenzione già
   // usata per altri campi opzionali di questo modello) — obbligatorio lato
@@ -1555,6 +1562,15 @@ model Booking {
   recipientName    String?
   recipientSurname String?
   recipientPhone   String?
+  // Dogsitter (stesso changelog): chi chiamare se il proprietario non
+  // risponde, veterinario di fiducia e permesso di portarci l'animale in
+  // urgenza. Li scrive il cliente dopo l'accettazione; il professionista li
+  // vede con gli altri contatti, e spariscono con loro (annullato, account chiuso).
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  vetName               String?
+  vetPhone              String?
+  vetConsentAt          DateTime?
   street           String?
   houseNumber      String?
   addressExtra     String?

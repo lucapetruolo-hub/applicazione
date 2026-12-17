@@ -3,6 +3,9 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import { Prisma, type PrismaClient } from "@professionisti/database";
 import type Stripe from "stripe";
 import {
+  careMeetingMode,
+  emergencyInfoAsked,
+  type UpdateBookingEmergencyInput,
   balanceChargeWaitsForClient,
   JOB_ISSUE_LABEL,
   completionDeviation,
@@ -1490,6 +1493,40 @@ export class BookingsService implements OnModuleInit {
     return { bookingId, arrivalTime };
   }
 
+  /**
+   * Dogsitter: il cliente scrive chi chiamare in emergenza, il veterinario e il
+   * permesso di portarci l'animale (proposta 17,
+   * docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md). Solo sul
+   * suo lavoro non annullato e non terminato; il professionista li vede con gli
+   * altri contatti.
+   */
+  async updateEmergency(clientId: string, bookingId: string, input: UpdateBookingEmergencyInput) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: { clientId: true, status: true, vetConsentAt: true, quote: { select: { guidedRequest: { select: { category: { select: { slug: true } } } } } } },
+    });
+    if (!booking || booking.clientId !== clientId) throw new ForbiddenException("Questo lavoro non è tuo.");
+    if (!emergencyInfoAsked(booking.quote?.guidedRequest.category.slug)) throw new BadRequestException("Il contatto di emergenza si scrive solo nei lavori di dogsitter.");
+    if (booking.status !== "PENDING" && booking.status !== "CONFIRMED") throw new BadRequestException("Questo lavoro è chiuso o annullato.");
+    const emergency = {
+      contactName: input.emergencyContactName.trim() || null,
+      contactPhone: input.emergencyContactPhone || null,
+      vetName: input.vetName.trim() || null,
+      vetPhone: input.vetPhone || null,
+    };
+    await this.prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        emergencyContactName: emergency.contactName,
+        emergencyContactPhone: emergency.contactPhone,
+        vetName: emergency.vetName,
+        vetPhone: emergency.vetPhone,
+        vetConsentAt: input.vetConsent ? (booking.vetConsentAt ?? new Date()) : null,
+      },
+    });
+    return { bookingId, emergency: { ...emergency, vetConsent: input.vetConsent } };
+  }
+
   async updateMeetingLink(professionalUserId: string, bookingId: string, meetingLink: string) {
     const professionalProfile = await this.prisma.professionalProfile.findUnique({ where: { userId: professionalUserId } });
     if (!professionalProfile) {
@@ -1950,7 +1987,7 @@ export class BookingsService implements OnModuleInit {
         ...(recurringSkip ? { skippedAt: new Date() } : {}),
         // Account chiuso: niente più indirizzo né telefono per il professionista (collaudo B-01).
         ...(opts.accountClosed
-          ? { cancellationNote: CLIENT_ACCOUNT_CLOSED_NOTE, street: null, houseNumber: null, addressExtra: null, recipientPhone: null }
+          ? { cancellationNote: CLIENT_ACCOUNT_CLOSED_NOTE, street: null, houseNumber: null, addressExtra: null, recipientPhone: null, emergencyContactName: null, emergencyContactPhone: null, vetName: null, vetPhone: null, vetConsentAt: null }
           : {}),
       },
     });
@@ -2836,6 +2873,16 @@ export class BookingsService implements OnModuleInit {
       // Link della consulenza video (Meet/Zoom/ecc.), impostato dal
       // professionista — richiesta esplicita dell'utente.
       meetingLink: booking.meetingLink,
+      // Babysitter e Dogsitter (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md):
+      // incontro di conoscenza della richiesta, contatto di emergenza e veterinario scritti dal cliente.
+      meetingMode: careMeetingMode(booking.quote?.guidedRequest.meetingMode),
+      emergency: {
+        contactName: booking.emergencyContactName,
+        contactPhone: booking.emergencyContactPhone,
+        vetName: booking.vetName,
+        vetPhone: booking.vetPhone,
+        vetConsent: booking.vetConsentAt !== null,
+      },
       // A domicilio o online: "Arrivo" o "Ti contatta" davanti all'ora (docs/changelog/2026-11-25-orari-di-arrivo-validi.md).
       serviceMode: booking.serviceMode ?? null,
       // Il professionista ha eliminato l'account (soft-delete, simmetrico a

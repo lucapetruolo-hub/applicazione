@@ -34,6 +34,7 @@ export type {
   AdminReportTarget,
   AuthResult,
   ClientBooking,
+  BookingEmergency,
   ClientGuidedRequest,
   LastRequestAddress,
   ProfessionalReviewSummary,
