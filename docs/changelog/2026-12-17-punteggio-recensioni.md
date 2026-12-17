@@ -21,9 +21,15 @@ recensioni. Proposta con esempi nel thread, Luca: "ok" alle scelte 1-4.
   Tutto il resto dell'ordine (abbassati, verifica dell'identità, problema,
   sponsorizzati, merito=1) non cambia.
 
-- Testo della finestra e della domanda frequente con la formula scritta, senza
-  l'esempio "1 da 5 contro 40 da 4,9" (Luca, 17/12: "spiegare con la formula,
-  non fare anche l'esempio").
+- Testo della finestra e della domanda frequente senza formula né esempio:
+  "più recensioni ha un professionista, più conta la sua media" (Luca, 17/12,
+  dopo aver visto che nessun concorrente pubblica una formula). Nei Termini
+  resta la regola intera (5 recensioni da 4 stelle di partenza), perché i
+  criteri e il loro peso vanno dichiarati ai professionisti (Reg. UE
+  2019/1150 art. 5).
+- Recensioni recenti che pesano di più (come MioDottore e Amazon) e velocità
+  di risposta nell'ordine (come Thumbtack): Luca "vediamo successivamente",
+  nel controllo di un mese dopo il lancio.
 
 **Perché**: con l'ordine di prima una sola recensione da 5 stelle (anche di un
 conoscente) passava davanti a 40 recensioni da 4,9. Conta soprattutto nei

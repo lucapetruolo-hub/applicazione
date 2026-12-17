@@ -972,9 +972,8 @@ export function ResultsListWithMap({
                 {/* Punteggio delle recensioni: reviewScore in packages/shared/src/reviewScore.ts
                     (docs/changelog/2026-12-17-punteggio-recensioni.md). */}
                 <li>
-                  poi il punteggio delle recensioni, che conta sia le stelle sia quante sono le recensioni: punteggio = (5 × 4 + somma
-                  delle stelle ricevute) ÷ (5 + numero di recensioni). È come se ogni profilo partisse con 5 recensioni da 4 stelle:
-                  così poche recensioni pesano meno di tante, e chi non ne ha ancora parte da 4;
+                  poi il punteggio delle recensioni, che tiene conto sia delle stelle sia di quante sono: più recensioni ha un
+                  professionista, più conta la sua media;
                 </li>
                 <li>a parità di punteggio, il numero di recensioni ricevute;</li>
                 <li>se hai cercato un luogo, a parità di tutto il più vicino.</li>
