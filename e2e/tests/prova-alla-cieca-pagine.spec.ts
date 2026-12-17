@@ -1,0 +1,53 @@
+import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@professionisti/database";
+import { COMPUTER, createClient, createProfessional, pageAsClient } from "../fixtures/preventivi";
+
+/**
+ * Prova alla cieca del 17/12/2026 (docs/changelog/2026-12-17-prova-alla-cieca.md):
+ * scritte che due lettori senza contesto hanno capito diverse da quello che il
+ * sito fa.
+ */
+const prisma = new PrismaClient();
+
+test.beforeEach(({}, testInfo) => {
+  test.skip(testInfo.project.name !== "telefono-italia", "Basta un progetto: le scritte sono le stesse da telefono e da computer.");
+});
+
+test.afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+test("Privacy in breve: non promette più del punto 5", async ({ page }) => {
+  await page.goto("/privacy");
+  await expect(page.getByText("indirizzo e telefono dati per un lavoro restano per il tempo scritto lì")).toBeVisible();
+  await expect(page.getByText("Puoi vedere, scaricare e correggere i tuoi dati quando vuoi, e chiederci di cancellarli.")).toBeVisible();
+  await expect(page.getByText("correggere o cancellare i tuoi dati quando vuoi")).toHaveCount(0);
+});
+
+test("cliente: richiesta in attesa con l'orologio, non il fulmine, e avvisi uno per uno", async ({ browser }) => {
+  const client = await createClient(prisma, "Ada");
+  const category = await prisma.category.findFirstOrThrow({ where: { slug: "idraulico" } });
+  await prisma.guidedRequest.create({
+    data: { clientId: client.id, categoryId: category.id, description: "Scarico del bagno lento da una settimana.", city: "Latina", serviceMode: "HOME" },
+  });
+  const page = await pageAsClient(browser, client.id, COMPUTER);
+  await page.goto("/le-mie-richieste");
+  const pill = page.getByText("In attesa di preventivo").first().locator("..");
+  await expect(pill.locator("svg.lucide-clock")).toHaveCount(1);
+  await expect(pill.locator("svg.lucide-zap")).toHaveCount(0);
+
+  await page.goto("/account/notifiche");
+  await expect(page.getByRole("button", { name: /Scegli avviso per avviso/ }).first()).toBeVisible();
+  await expect(page.getByText(/tutti e \d+ attivi/)).toHaveCount(0);
+  await expect(page.getByText(/ricordamelo" scelto dal menu/)).toHaveCount(0);
+  await page.context().close();
+});
+
+test("professionista: in Statistiche il voto medio non sembra un numero di recensioni", async ({ browser }) => {
+  const pro = await createProfessional(prisma, `Idraulica Voto Medio ${Date.now()}`);
+  const page = await pageAsClient(browser, pro.userId, COMPUTER);
+  await page.goto("/dashboard/statistiche");
+  await expect(page.getByText("Voto medio delle recensioni")).toBeVisible();
+  await expect(page.getByText("Recensioni ricevute", { exact: true })).toHaveCount(0);
+  await page.context().close();
+});

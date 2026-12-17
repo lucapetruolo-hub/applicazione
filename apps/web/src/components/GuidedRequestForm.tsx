@@ -1822,10 +1822,10 @@ export function GuidedRequestForm({
           <FieldLabel>{dogPhotos ? "Foto del cane (facoltative)" : "Foto per il professionista"}</FieldLabel>
           <Text fontSize={13} color={brand.grafite70}>
             {dogPhotos
-              ? `Se vuoi, fino a ${MAX_PHOTOS} foto o video del cane, così il dogsitter capisce taglia e carattere. Le vedono i dogsitter: niente persone, documenti o numeri di telefono.`
+              ? `Se vuoi, fino a ${MAX_PHOTOS} foto o video del cane, così il dogsitter capisce taglia e carattere. Le vedono i dogsitter a cui arriva la richiesta: non fotografare persone, documenti o numeri di telefono.`
               : `${firstMustBePhoto
                   ? "Prima una foto del problema da vicino, poi altre foto o video (massimo 1 minuto). "
-                  : `Fino a ${MAX_PHOTOS} foto o video del problema, anche più insieme; i video al massimo 1 minuto. `}Le vede il professionista: niente numeri di telefono, documenti o persone.`}
+                  : `Fino a ${MAX_PHOTOS} foto o video del problema, anche più insieme; i video al massimo 1 minuto. `}Le vedono i professionisti a cui arriva la richiesta: non fotografare numeri di telefono, documenti o persone.`}
           </Text>
           <div
             ref={photoReorderRef}

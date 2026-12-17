@@ -26,8 +26,10 @@ export default function PrivacyPage() {
             "Usiamo i tuoi dati per farti trovare un professionista o dei clienti, e per la sicurezza del sito.",
             "Al professionista diamo telefono, email e indirizzo solo quando accetti un suo preventivo.",
             "Non vendiamo i tuoi dati a nessuno.",
-            "Ogni dato ha un tempo di conservazione, scritto al punto 5; chiudendo l'account nome e contatti si cancellano subito.",
-            "Puoi vedere, scaricare, correggere o cancellare i tuoi dati quando vuoi.",
+            // Prima prometteva più del punto 5 (indirizzo e telefono dei lavori restano
+            // 26 mesi): prova alla cieca, docs/changelog/2026-12-17-prova-alla-cieca.md.
+            "Ogni dato ha un tempo di conservazione, scritto al punto 5: chiudendo l'account, nome e contatti dell'account si cancellano subito; indirizzo e telefono dati per un lavoro restano per il tempo scritto lì.",
+            "Puoi vedere, scaricare e correggere i tuoi dati quando vuoi, e chiederci di cancellarli.",
           ]}
         />
       }

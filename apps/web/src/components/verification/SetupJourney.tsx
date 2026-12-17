@@ -267,10 +267,17 @@ export function JourneyProgress({ steps, here }: { steps: JourneyStep[]; here: J
   // (docs/changelog/2026-11-08-prova-persone-simulate.md).
   const nowIndex = steps[pageIndex]!.state === "done" ? steps.findIndex((step) => step.state === "current") : -1;
   const index = nowIndex >= 0 ? nowIndex : pageIndex;
+  // Restano solo passi facoltativi: "Passo 4 di 4" su Dati fiscali già fatti
+  // sembrava un errore alla prova alla cieca (docs/changelog/2026-12-17-prova-alla-cieca.md).
+  const onlyOptionalLeft = steps.every((step) => step.optional || step.state === "done");
   return (
     <nav aria-label="Percorso per completare il profilo">
       <Text fontSize={16} fontWeight="700" color={brand.grafite70} marginBottom="2">
-        Passo {index + 1} di {steps.length}
+        {/* Da telefono i nomi delle tappe non si vedono: il pallino pieno del
+            passo facoltativo sembrava ancora da fare (seconda prova alla cieca). */}
+        {onlyOptionalLeft
+          ? `Passi obbligatori fatti${steps.some((step) => step.optional && step.state !== "done") ? `. ${steps.filter((step) => step.optional && step.state !== "done").map((step) => step.title).join(", ")}: facoltativo` : ""}`
+          : `Passo ${index + 1} di ${steps.length}`}
       </Text>
       <ol className={steps.length > 3 ? "journey-bar is-many" : "journey-bar"}>
         {steps.map((step, i) => (

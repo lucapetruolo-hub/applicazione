@@ -111,7 +111,10 @@ export function requestSentEmail(input: {
     after: [
       count > 1
         ? "C'è un errore? Ogni categoria ha la sua richiesta: aprila e tocca Modifica, finché non ricevi un preventivo."
-        : "C'è un errore? Puoi correggere la richiesta finché non ricevi un preventivo.",
+        : editable
+          ? "C'è un errore? Tocca Modifica richiesta: puoi correggerla finché non ricevi un preventivo."
+          : // Senza il pulsante Modifica si dice dove trovarlo (prova alla cieca, docs/changelog/2026-12-17-prova-alla-cieca.md).
+            "C'è un errore? Apri la richiesta e tocca Modifica: puoi correggerla finché non ricevi un preventivo.",
       "I tuoi contatti restano riservati: il professionista vede telefono e indirizzo solo dopo che hai accettato il suo preventivo.",
     ],
   });

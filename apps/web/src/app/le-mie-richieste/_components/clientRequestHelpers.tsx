@@ -68,9 +68,14 @@ export function clientRequestSearchText(request: ClientGuidedRequest, stage: Req
 /** Stessa pillola colorata di /dashboard/richieste, testo lato cliente (`CLIENT_STAGE_LABEL`). */
 export function ClientStagePill({ stage, moreInfo, label, interrupted }: { stage: RequestStage; moreInfo?: boolean; label?: string; interrupted?: boolean }) {
   const s = stageStyleFor(stage, interrupted ? { interruptedAt: "si" } : null);
+  // Il fulmine di "Da rispondere" (il professionista deve agire) accanto a "In
+  // attesa di preventivo" sembrava "urgente" alla prova alla cieca: il cliente
+  // aspetta, quindi l'orologio (docs/changelog/2026-12-17-prova-alla-cieca.md).
+  // "Interrotto" non ha icona (docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
+  const icon = stage === "da_quotare" ? "clock" : s.icon;
   return (
     <XStack alignItems="center" gap={6} paddingHorizontal="3" paddingVertical={8} borderRadius={999} backgroundColor={s.bg}>
-      {s.icon ? <Icon name={s.icon} size={15} strokeWidth={2} color={s.fg} /> : null}
+      {icon ? <Icon name={icon} size={15} strokeWidth={2} color={s.fg} /> : null}
       <Text fontFamily="body" fontSize={16} fontWeight="700" color={s.fg}>
         {label ?? clientStageLabel(stage)}
       </Text>

@@ -23,7 +23,7 @@ describe("email dei preventivi (collaudo 08/11)", () => {
   });
 
   it("data del cliente accettata: si dice di accettare il preventivo per fissare l'appuntamento", () => {
-    expect(renderEmail(notificationEmail("QUOTE_DATE_CONFIRMED", {}, ctx)!).text).toContain("Accetta il preventivo per fissare l'appuntamento");
+    expect(renderEmail(notificationEmail("QUOTE_DATE_CONFIRMED", {}, ctx)!).text).toContain("lo diventa quando accetti il preventivo");
   });
 
   it("preventivo accettato: il professionista legge come paga il cliente (docs/changelog/2026-11-19-pagamento-scelto-al-professionista.md)", () => {
