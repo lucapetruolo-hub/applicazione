@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { DAC7_QUARTER_LABEL, accountingDateLabel, dac7QuarterCompensation, dac7YearStatus, formatEurCents, type Dac7YearSummary } from "@professionisti/shared";
-import { Badge, Button, EmptyState, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
+import { Badge, Button, EmptyState, InfoTip, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { FiscoArea } from "@/components/fisco/FiscoArea";
-import { LearnMore } from "@/components/LearnMore";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { PdfButton } from "../../documenti/_components/DocumentParts";
@@ -47,16 +46,16 @@ export default function Dac7SummaryPage() {
       <FiscoArea tab="dac7" heading="Dati DAC7">
         <YStack gap="5">
           <div data-print-hide>
-            <LearnMore fontSize={16} summary="I compensi che comunichiamo ogni anno al fisco.">
-              <Text fontSize={16} color={brand.grafite70}>
+            <Text fontSize={16} color={brand.grafite70} data-riga-breve>
+              I compensi che comunichiamo ogni anno al fisco.{" "}
+              <InfoTip label="cosa comunichiamo al fisco" title="Dati DAC7" testId="info-dac7">
                 Lo chiede la direttiva europea DAC7: entro il 31 gennaio comunichiamo i compensi dell&apos;anno prima, insieme ai tuoi dati fiscali,
                 e ti avvisiamo per email.
-              </Text>
-              <Text fontSize={16} color={brand.grafite70}>
+                <br />
                 I compensi di ogni trimestre sono &quot;Pagato diretto&quot; più &quot;Online, netto&quot;: è il dato che comunichiamo. Gli importi sono quelli che indichi a &quot;Lavoro
-                terminato&quot;; quelli online sono già senza la nostra trattenuta (con l&apos;IVA), che comunichiamo a parte.
-              </Text>
-            </LearnMore>
+                terminato&quot;; quelli online sono già senza la nostra trattenuta, IVA compresa. La trattenuta la comunichiamo a parte.
+              </InfoTip>
+            </Text>
           </div>
 
           {isLoading || data === undefined ? (

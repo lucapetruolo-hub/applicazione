@@ -13,8 +13,7 @@ import {
   type PlatformInvoiceLine,
   type PlatformInvoiceView,
 } from "@professionisti/shared";
-import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { LearnMore } from "@/components/LearnMore";
+import { Button, InfoTip, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { downloadTextFile } from "@/components/admin/adminUi";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
@@ -137,13 +136,16 @@ export default function InvoicePage() {
       ) : null}
 
       <YStack gap="2" borderTopWidth={1} borderColor={brand.filetto} paddingTop="3">
-        <LearnMore fontSize={16} summary="Dati per il commercialista">
-          {platformInvoiceTechnicalNotes(invoice).map((line) => (
-            <Text key={line} fontSize={16} color={brand.grafite70}>
-              {line}
-            </Text>
-          ))}
-        </LearnMore>
+        <Text fontSize={16} color={brand.grafite70}>
+          Dati per il commercialista{" "}
+          <InfoTip label="dati per il commercialista" title="Dati per il commercialista" testId="info-dati-commercialista">
+            {platformInvoiceTechnicalNotes(invoice).map((line) => (
+              <span key={line} style={{ display: "block", marginTop: 4 }}>
+                {line}
+              </span>
+            ))}
+          </InfoTip>
+        </Text>
         <Text fontSize={16} color={brand.grafite70}>
           {platformInvoiceOriginalNote(hasRecipientCode)}
         </Text>

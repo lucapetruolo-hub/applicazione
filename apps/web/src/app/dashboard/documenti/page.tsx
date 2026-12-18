@@ -14,10 +14,9 @@ import {
   type MissingClientDocument,
   type MySubscription,
 } from "@professionisti/shared";
-import { Button, EmptyState, Field, Surface, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
+import { Button, EmptyState, Field, InfoTip, Surface, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { FiscoArea } from "@/components/fisco/FiscoArea";
 import { ConsentCheckbox } from "@/components/ConsentCheckbox";
-import { LearnMore } from "@/components/LearnMore";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
@@ -62,15 +61,16 @@ export default function DocumentsPage() {
   return (
     <FiscoArea tab="documenti" heading="Fatture e documenti">
       <YStack gap="5">
-        <LearnMore fontSize={16} summary="Le nostre fatture e l'estratto di ogni mese, da scaricare o dare al commercialista.">
-          <Text fontSize={16} color={brand.grafite70}>
+        <Text fontSize={16} color={brand.grafite70} data-riga-breve>
+          Le nostre fatture e l&apos;estratto di ogni mese, da scaricare o dare al commercialista.{" "}
+          <InfoTip label="fatture ed estratto" title="Fatture ed estratto" testId="info-documenti">
             Ogni mese ti mandiamo una fattura con le trattenute sui pagamenti online, e una per l&apos;abbonamento quando lo paghi. Sono già
-            pagate: passale al tuo commercialista, sono costi della tua attività.
-          </Text>
-          <Text fontSize={16} color={brand.grafite70}>
+            pagate (le trattenute le togliamo dai pagamenti online, l&apos;abbonamento lo paghi con la carta): passale al tuo
+            commercialista, sono costi della tua attività.
+            <br />
             L&apos;estratto del mese mette insieme quanto ti hanno pagato i clienti, quanto abbiamo trattenuto e i bonifici arrivati.
-          </Text>
-        </LearnMore>
+          </InfoTip>
+        </Text>
 
         {free ? (
           <Link href="/dashboard/documenti/mese-gratuito" style={{ textDecoration: "none" }}>
@@ -367,24 +367,22 @@ function AccountantCard({ token, initial }: { token: string; initial: DocumentsO
       <Text render="h2" fontFamily="heading" fontSize={22} fontWeight="800" color={brand.inchiostro}>
         Il tuo commercialista
       </Text>
-      <LearnMore fontSize={16} summary="Cosa dargli: con la spunta qui sotto gli arriva quasi tutto da solo.">
-        {/* Cosa dare al commercialista (docs/changelog/2026-10-30-documenti-migliorie.md). */}
-        <YStack gap="2">
+      <Text fontSize={16} color={brand.grafite70} data-riga-breve>
+        Cosa dargli: con la spunta qui sotto gli arriva quasi tutto da solo.{" "}
+        <InfoTip label="cosa dare al commercialista" title="Cosa dare al commercialista" testId="info-commercialista">
+          {/* Cosa dare al commercialista (docs/changelog/2026-10-30-documenti-migliorie.md). */}
           {[
             ["Ogni mese", "l'estratto, con i pagamenti dei clienti, le nostre trattenute e i bonifici, più le nostre fatture del mese in PDF."],
             ["A gennaio", "il riepilogo dell'anno delle ricevute che hai dato ai clienti, se lavori senza partita IVA."],
             ["Quando serve", "i dati DAC7 che comunichiamo all'Agenzia delle Entrate, da Fisco e pagamenti → Dati DAC7."],
             ["Da te", "le fatture che fai col tuo programma e le spese della tua attività: quelle noi non le vediamo."],
           ].map(([when, what]) => (
-            <Text key={when} fontSize={16} color={brand.grafite70}>
-              <Text fontWeight="800" color={brand.grafite}>
-                {when}:
-              </Text>{" "}
-              {what}
-            </Text>
+            <span key={when} style={{ display: "block", marginTop: 4 }}>
+              <b>{when}:</b> {what}
+            </span>
           ))}
-        </YStack>
-      </LearnMore>
+        </InfoTip>
+      </Text>
       <Field
         label="Email del commercialista"
         aria-label="Email del commercialista"
