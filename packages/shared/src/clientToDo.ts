@@ -1,3 +1,4 @@
+import { trimEndChars } from "./trimEnd";
 import { appointmentMoment, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays, wallClockNow } from "./appointmentTime";
 import type { JobIssueSummary } from "./jobIssues";
 import type { JobPaymentSummary } from "./onlinePayments";
@@ -256,16 +257,16 @@ function quoteFrom(quote: QuoteForToDo): number {
 export const CLIENT_TODO_JOB_NAME_MAX = 40;
 
 export function jobName(request: Pick<ClientToDoRequest, "categoryLabel" | "description">): string {
-  const text = request.description?.replace(/\s+/g, " ").trim().replace(/[.!]+$/, "");
+  const text = request.description ? trimEndChars(request.description.replace(/\s+/g, " ").trim(), ".!") : "";
   if (!text) return request.categoryLabel;
-  const sentence = text.split(/(?<=[.!?])\s/)[0]!.replace(/[.!]+$/, "");
+  const sentence = trimEndChars(text.split(/(?<=[.!?])\s/)[0]!, ".!");
   // Fino alla prima virgola o parentesi: "Imbiancare tutto l'appartamento", senza i dettagli.
   const pause = sentence.search(/,|\s\(|;|:/);
   const first = pause >= 12 ? sentence.slice(0, pause) : sentence;
   if (first.length <= CLIENT_TODO_JOB_NAME_MAX) return first;
   const cut = first.slice(0, CLIENT_TODO_JOB_NAME_MAX);
   const space = cut.lastIndexOf(" ");
-  return `${(space > 20 ? cut.slice(0, space) : cut).replace(/[,;:\s]+$/, "")}…`;
+  return `${trimEndChars(space > 20 ? cut.slice(0, space) : cut, ",;: ")}…`;
 }
 
 /** "di lunedì 14 dicembre", o "dal 4 al 12 dicembre" per un lavoro su più giorni. */
