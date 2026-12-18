@@ -177,7 +177,9 @@ export class ProfessionalsController {
   /** Tutti i trovati come puntini leggeri per la mappa, con gli stessi filtri della pagina. */
   @Get("pins")
   async pins(@Query() query: SearchQuery) {
-    return this.professionalsService.pins(await this.searchParams(query), parseResultFilters((name) => query[name]));
+    // Con l'inquadratura: solo i puntini dentro, anche oltre i 100 km dalla città (docs/changelog/2026-12-18-mappa-allargata.md).
+    const bounds = parseBounds(query);
+    return this.professionalsService.pins(await this.searchParams(query), parseResultFilters((name) => query[name]), new Date(), bounds ?? undefined);
   }
 
   /**
