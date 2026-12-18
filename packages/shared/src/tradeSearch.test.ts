@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { matchProblem } from "./problemMatch";
-import { searchTrades } from "./tradeSearch";
+import { searchTrades, tradeByName } from "./tradeSearch";
 import { tradeSearchReason } from "./tradeSearchReason";
 
 const slugs = (query: string) => searchTrades(query, matchProblem).map((result) => result.slug);
@@ -102,3 +102,28 @@ test("Traslochi e sgomberi, Dogsitter e petsitter: nomi nuovi e altri nomi", () 
   assert.equal(slugs("sgomberi")[0], "traslochi");
 });
 
+
+// Scelta 8 di Luca del 15/12/2026 (docs/changelog/2026-12-17-nomi-dei-mestieri-pagina.md).
+test("tradeByName: il nome intero di un mestiere porta alla sua pagina, anche al plurale e con l'articolo", () => {
+  const cases: [string, string][] = [
+    ["parquettista", "falegname"],
+    ["parquettisti", "falegname"],
+    ["un parquettista", "falegname"],
+    ["pittore", "imbianchino"],
+    ["colf", "pulizie"],
+    ["serramentista", "infissi"],
+    ["spazzacamino", "climatizzazione"],
+    ["piastrellista", "muratore"],
+    ["stagnino", "idraulico"],
+    ["svuotacantine", "traslochi"],
+    ["Falegname e parquet", "falegname"],
+    ["manutentore del verde", "giardiniere"],
+  ];
+  for (const [query, slug] of cases) assert.equal(tradeByName(query), slug, query);
+});
+
+test("tradeByName: un nome con più mestieri, una specializzazione o un problema non bastano", () => {
+  for (const query of ["termoidraulico", "impiantista", "parquet", "rubinetto che gocciola", "cerco un parquettista", "parquetista", ""]) {
+    assert.equal(tradeByName(query), null, query);
+  }
+});
