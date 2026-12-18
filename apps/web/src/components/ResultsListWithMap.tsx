@@ -14,9 +14,11 @@ import {
   activeResultFilterCount,
   areaBeyondKm,
   areaButtonLabel,
+  areaContains,
   countInArea,
   pinInList,
   professionalsCount,
+  widenArea,
   agendaToPreviewDays,
   resultFilterEntries,
   resultsPageQuery,
@@ -319,6 +321,42 @@ export function ResultsListWithMap({
     };
   }, [shouldMountMap, pinsKey]);
 
+  // Allargando la mappa oltre i 100 km dalla città si vedono tutti quelli
+  // dell'inquadratura, non solo i vicini (scelta di Luca del 18/12,
+  // docs/changelog/2026-12-18-mappa-allargata.md). Si chiedono per una zona un
+  // po' più grande, e di nuovo solo quando la mappa ne esce.
+  const [widePins, setWidePins] = useState<{ key: string; area: MapBounds; list: ProfessionalPin[] } | null>(null);
+  const wantsWide =
+    Boolean(city && fallbackCenter && liveBounds) &&
+    areaBeyondKm(liveBounds!, { lat: fallbackCenter![0], lon: fallbackCenter![1] }, SEARCH_FALLBACK_MAX_KM, 1);
+  const wideReady = widePins !== null && widePins.key === pinsKey;
+  const wideCovered = wideReady && liveBounds !== null && areaContains(widePins!.area, liveBounds);
+  useEffect(() => {
+    if (!shouldMountMap || !wantsWide || wideCovered || !liveBounds) return;
+    let active = true;
+    const area = widenArea(liveBounds);
+    const [query, pinFilters] = JSON.parse(pinsKey) as [ProfessionalSearchQuery, ResultFilters];
+    // Una sola richiesta quando la mappa si ferma, non a ogni scatto.
+    const timer = setTimeout(() => {
+      apiClient.getProfessionalPins(query, resultsPageQuery(pinFilters, 1, area)).then(
+        (list) => {
+          if (active) setWidePins({ key: pinsKey, area, list });
+        },
+        () => undefined,
+      );
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [shouldMountMap, wantsWide, wideCovered, liveBounds, pinsKey]);
+  // Puntini vicini più quelli della mappa allargata, una volta sola ciascuno.
+  const allPins = useMemo(() => {
+    if (!pins || !wideReady) return pins;
+    const seen = new Set(pins.map((pin) => pin.id));
+    return [...pins, ...widePins!.list.filter((pin) => !seen.has(pin.id))];
+  }, [pins, wideReady, widePins]);
+
   function handleBoundsChange(bounds: MapBounds) {
     // Su mobile la mappa parte chiusa (display:none) ma resta montata: una mappa
     // inizializzata in un contenitore di dimensione zero calcola un
@@ -550,20 +588,17 @@ export function ResultsListWithMap({
   // Puntini: tutti i trovati quando sono arrivati, altrimenti le schede della pagina.
   // Le schede della pagina hanno già l'agenda per l'anteprima.
   const shownById = new Map(shown.results.map((pro) => [pro.id, pro]));
-  const mapProfessionals: MapProfessional[] = pins ? pins.map((pin) => shownById.get(pin.id) ?? pin) : shown.results;
+  const mapProfessionals: MapProfessional[] = allPins ? allPins.map((pin) => shownById.get(pin.id) ?? pin) : shown.results;
   // Mappa ed elenco dicono la stessa cosa (scelta di Luca del 17/12,
   // docs/changelog/2026-12-17-mappa-ed-elenco-allineati.md): puntini pieni per
   // chi è nell'elenco, grigi per gli altri. Le schede della pagina hanno perso
   // il segno "fuori" dei puntini: si guarda il puntino.
-  const pinById = new Map((pins ?? []).map((pin) => [pin.id, pin]));
+  const pinById = new Map((allPins ?? []).map((pin) => [pin.id, pin]));
   const isInList = (pro: MapProfessional) => pinInList(pinById.get(pro.id) ?? pro, areaBounds);
   // Quanti ne mostrerà l'elenco cercando nell'inquadratura: gli stessi
   // puntini che l'API mette nella zona (finché non arrivano, senza numero).
-  const areaCount = pins && liveBounds ? countInArea(pins, liveBounds) : null;
-  // La mappa inquadra più in là dei 100 km fin dove arrivano i puntini.
-  const beyondPins =
-    Boolean(city && fallbackCenter && liveBounds) &&
-    areaBeyondKm(liveBounds!, { lat: fallbackCenter![0], lon: fallbackCenter![1] }, SEARCH_FALLBACK_MAX_KM);
+  // Con la mappa allargata il numero aspetta i puntini della zona.
+  const areaCount = allPins && liveBounds && (!wantsWide || wideCovered) ? countInArea(allPins, liveBounds) : null;
   // Riga sotto il pulsante, finché non lo si preme: cosa mostra ora l'elenco.
   const listStillShows = areaBounds
     ? "L'elenco mostra ancora la zona cercata prima"
@@ -577,8 +612,13 @@ export function ResultsListWithMap({
   const greyMeaning = areaBounds
     ? "In grigio chi è fuori dalla zona cercata"
     : city
-      ? `In grigio chi è troppo lontano da ${city}`
+      ? `In grigio chi non lavora nella zona di ${city}`
       : "In grigio chi non è nell'elenco";
+  // La zona cercata va oltre i 100 km dalla città: l'elenco ha anche chi non
+  // ci va a lavorare, e va detto (prova alla cieca del 18/12).
+  const areaFarFromCity =
+    Boolean(city && fallbackCenter && areaBounds) &&
+    areaBeyondKm(areaBounds!, { lat: fallbackCenter![0], lon: fallbackCenter![1] }, SEARCH_FALLBACK_MAX_KM, 1);
   // Barra "Vedi elenco" in fondo alla mappa da telefono, nascosta con l'anteprima aperta.
   const listBarShown = phoneMapOpen && mapSelectedId === null;
   const loadMapAvailability = useMemo(
@@ -1069,11 +1109,7 @@ export function ResultsListWithMap({
                         {areaButtonLabel(areaCount)}
                       </button>
                     )}
-                    {/* Allargando oltre i 100 km basta dire fin dove arrivano i
-                        puntini: tre scritte una sotto l'altra erano troppe. */}
-                    <span className="map-area-hint">
-                      {beyondPins ? `Sulla mappa vedi solo chi è entro ${SEARCH_FALLBACK_MAX_KM} km da ${city}` : listStillShows}
-                    </span>
+                    <span className="map-area-hint">{listStillShows}</span>
                   </div>
                 ) : areaBounds ? (
                   <div className="map-area-ask">
@@ -1210,7 +1246,10 @@ export function ResultsListWithMap({
               </Text>
             </YStack>
           ) : null}
-          {page.nearestOutsideKm !== null && !nearestInHeader ? (
+          {/* Dopo "Cerca in quest'area" l'elenco non è più quello della città:
+              la frase "nessuno lavora fino a" contraddiceva il numero della zona
+              (prova alla cieca del 18/12, docs/changelog/2026-12-18-mappa-allargata.md). */}
+          {page.nearestOutsideKm !== null && !nearestInHeader && !(showMap && areaBounds) ? (
             <YStack backgroundColor={brand.calce} borderWidth={1} borderColor={brand.filetto} borderRadius="4" padding="3">
               <Text color={brand.grafite} fontSize={16}>
                 {page.total > 1
@@ -1231,7 +1270,9 @@ export function ResultsListWithMap({
                   ? "Cerco nella zona della mappa…"
                   : shown.total === 0
                     ? "Nessuno nella zona cercata sulla mappa."
-                    : `${professionalsCount(shown.total)} nella zona cercata sulla mappa.`}
+                    : areaFarFromCity
+                      ? `${professionalsCount(shown.total)} nella zona cercata sulla mappa, anche lontano da ${city}: su ogni scheda c'è la distanza da ${city}.`
+                      : `${professionalsCount(shown.total)} nella zona cercata sulla mappa.`}
               </span>
               <button type="button" className="map-area-reset" onClick={() => setAreaBounds(null)}>
                 {city ? `Torna a ${city}` : "Mostra tutti"}

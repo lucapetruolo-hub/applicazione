@@ -581,10 +581,14 @@ export class ProfessionalsService {
     const { rows: main, outsideArea } = await this.rankedSearchWithArea(params);
     let candidates = main;
     if (options.bounds) {
-      // Con una città, "Cerca in quest'area" guarda solo entro
-      // SEARCH_FALLBACK_MAX_KM, come i puntini della mappa, e ogni scheda ha la
-      // sua distanza dalla città (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md).
-      const pool = params.city ? ((await this.aroundSearchedCity(params)) ?? (await this.rankedSearch({ ...params, city: undefined }))) : main;
+      // Con una città, "Cerca in quest'area" guarda entro SEARCH_FALLBACK_MAX_KM
+      // e, se la mappa è stata allargata, anche più in là dentro l'inquadratura,
+      // come i puntini (scelta di Luca del 18/12,
+      // docs/changelog/2026-12-18-mappa-allargata.md); ogni scheda ha la sua
+      // distanza dalla città (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md).
+      const pool = params.city
+        ? ((await this.aroundSearchedCity(params, options.bounds)) ?? (await this.rankedSearch({ ...params, city: undefined })))
+        : main;
       const fromMain = new Map(main.map((pro, index) => [pro.id, { pro, index }]));
       const inBounds = (pro: SearchRow) => withinBounds(pro, options.bounds!);
       const seen = new Set<string>();
@@ -617,11 +621,15 @@ export class ProfessionalsService {
    * Con un comune, tutti quelli entro SEARCH_FALLBACK_MAX_KM (aroundSearchedCity),
    * anche fuori dal raggio della lista.
    */
-  async pins(params: ProfessionalSearchParams, filters: ResultFilters, now = new Date()): Promise<ProfessionalPin[]> {
+  async pins(params: ProfessionalSearchParams, filters: ResultFilters, now = new Date(), bounds?: ResultsBounds): Promise<ProfessionalPin[]> {
     // Con un comune: tutti entro SEARCH_FALLBACK_MAX_KM, non tutta Italia
-    // (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md).
-    const around = await this.aroundSearchedCity(params);
-    const rows = around ?? (await this.rankedSearch(params));
+    // (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md). Con
+    // l'inquadratura (mappa allargata oltre i 100 km, scelta di Luca del 18/12,
+    // docs/changelog/2026-12-18-mappa-allargata.md) solo quelli dentro, a
+    // qualunque distanza.
+    const around = await this.aroundSearchedCity(params, bounds);
+    const all = around ?? (await this.rankedSearch(params));
+    const rows = bounds ? all.filter((pro) => withinBounds(pro, bounds)) : all;
     // Chi è nell'elenco della ricerca per luogo (zona di lavoro, il più
     // vicino): gli altri puntini sono grigi finché non si cerca la loro zona
     // (docs/changelog/2026-12-17-mappa-ed-elenco-allineati.md). Basta la
@@ -661,14 +669,15 @@ export class ProfessionalsService {
    * (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md). null = la città
    * non è un comune riconosciuto.
    */
-  private async aroundSearchedCity(params: ProfessionalSearchParams): Promise<SearchRow[] | null> {
+  private async aroundSearchedCity(params: ProfessionalSearchParams, bounds?: ResultsBounds): Promise<SearchRow[] | null> {
     const comune = searchOrigin(params);
     if (!comune) return null;
     const all = await this.rankedSearch({ ...params, city: undefined });
     return all.flatMap((pro) => {
       if (pro.latitude === 0 && pro.longitude === 0) return [];
       const km = calculateDistanceKm(comune.lat, comune.lon, pro.latitude, pro.longitude);
-      return km <= SEARCH_FALLBACK_MAX_KM ? [{ ...pro, distanceKm: roundedKm(km) }] : [];
+      // Oltre i 100 km solo chi sta nella mappa allargata dal cliente.
+      return km <= SEARCH_FALLBACK_MAX_KM || (bounds && withinBounds(pro, bounds)) ? [{ ...pro, distanceKm: roundedKm(km) }] : [];
     });
   }
 

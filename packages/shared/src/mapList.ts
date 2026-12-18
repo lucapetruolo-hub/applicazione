@@ -61,3 +61,25 @@ export function areaBeyondKm(area: MapArea, center: { lat: number; lon: number }
     area.west < center.lon - km / lonKm
   );
 }
+
+/**
+ * Allargando la mappa oltre i 100 km dal luogo cercato si vedono tutti i
+ * professionisti dell'inquadratura (scelta di Luca del 18/12,
+ * docs/changelog/2026-12-18-mappa-allargata.md): i puntini in più si chiedono
+ * per una zona un po' più grande, così piccoli spostamenti non li richiedono.
+ */
+export function widenArea(area: MapArea, factor = 0.25): MapArea {
+  const lat = (area.north - area.south) * factor;
+  const lon = (area.east - area.west) * factor;
+  return {
+    north: Math.min(90, area.north + lat),
+    south: Math.max(-90, area.south - lat),
+    east: Math.min(180, area.east + lon),
+    west: Math.max(-180, area.west - lon),
+  };
+}
+
+/** L'inquadratura `inner` sta tutta dentro `outer`. */
+export function areaContains(outer: MapArea, inner: MapArea): boolean {
+  return inner.north <= outer.north && inner.south >= outer.south && inner.east <= outer.east && inner.west >= outer.west;
+}

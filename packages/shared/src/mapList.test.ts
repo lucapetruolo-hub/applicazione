@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { areaBeyondKm, areaButtonLabel, countInArea, pinInList, professionalsCount } from "./mapList";
+import { areaBeyondKm, areaButtonLabel, areaContains, countInArea, pinInList, professionalsCount, widenArea } from "./mapList";
 
 /** Mappa ed elenco allineati (docs/changelog/2026-12-17-mappa-ed-elenco-allineati.md). */
 
@@ -43,4 +43,13 @@ test("oltre 100 km dal luogo cercato la mappa lo dice", () => {
   assert.equal(areaBeyondKm({ north: 45.6, south: 45.3, east: 9.4, west: 7.6 }, milano, 100), false);
   // Un lato a ~200 km sì.
   assert.equal(areaBeyondKm({ north: 45.6, south: 45.3, east: 9.4, west: 6.6 }, milano, 100), true);
+});
+
+test("la zona chiesta è più grande e contiene l'inquadratura, uno spostamento piccolo resta dentro", () => {
+    const area = { north: 46, south: 44, east: 10, west: 8 };
+    const wide = widenArea(area);
+    assert.deepEqual(wide, { north: 46.5, south: 43.5, east: 10.5, west: 7.5 });
+    assert.ok(areaContains(wide, area));
+    assert.ok(areaContains(wide, { north: 46.3, south: 44.3, east: 10.2, west: 8.2 }));
+    assert.ok(!areaContains(wide, { north: 47, south: 45, east: 10, west: 8 }));
 });
