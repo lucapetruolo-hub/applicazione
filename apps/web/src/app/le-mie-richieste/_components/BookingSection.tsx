@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
-import { bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
+import { bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
 import { AppointmentWhen, useAppointmentMoment } from "./AppointmentWhen";
 import { AddToCalendar } from "./AddToCalendar";
 import { WhatsAppReminderLink } from "@/components/WhatsAppReminderLink";
@@ -407,6 +407,20 @@ export function BookingSection({
 
   return (
     <YStack gap="3" paddingTop="3">
+      {interrupted && booking.interruptedAt ? (
+        // Chi, quando, perché e quanto (Luca sì il 18/12, docs/changelog/2026-12-18-migliorie-prova-alla-cieca.md).
+        <Text fontSize={15} color={brand.grafite} data-testid="interrupted-info">
+          {interruptedJobText({
+            businessName: booking.businessName,
+            interruptedAt: booking.interruptedAt,
+            askedByClient: Boolean(booking.interruptRequestedAt),
+            reason: booking.completionChangeReason,
+            finalAmountEurCents: booking.finalAmountEurCents,
+            quoteMinEurCents: totals.totalMinEurCents,
+            quoteMaxEurCents: totals.totalMaxEurCents,
+          })}
+        </Text>
+      ) : null}
       {onTheWay ? (
         <XStack gap="3" alignItems="center" backgroundColor={brand.cianografiaVelo} borderRadius={radiusDoc} padding="3">
           <Icon name="truck" size={22} color={brand.cianografiaScuro} />
