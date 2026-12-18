@@ -575,10 +575,25 @@ export const MATERIAL_HINT_CATEGORY_SLUGS: readonly ProfessionalCategorySlug[] =
 export const MATERIAL_HINT = "Se il materiale ce l'hai già, scrivilo qui.";
 
 /**
+ * Quanti mestieri sono scelti nella richiesta. Prima "1 di 3": i lettori della
+ * prova alla cieca del 18/12/2026 lo leggevano come un passo o una foto
+ * (docs/changelog/2026-12-18-quattro-dubbi-dei-lettori.md).
+ */
+export function chosenTradesText(count: number, max: number): string {
+  if (count <= 0) return `Scegli fino a ${max}`;
+  return `${count} ${count === 1 ? "mestiere scelto" : "mestieri scelti"}, massimo ${max}`;
+}
+
+/**
  * Il suggerimento si vede con almeno un mestiere "con pezzi" tra quelli
  * scelti, e sparisce quando il cliente ne ha già parlato nella descrizione.
+ * Solo dopo che ha cominciato a scrivere: a campo vuoto, con il mestiere
+ * arrivato dal link, una babysitter e una dogsitter lo leggevano come una
+ * frase per tutti (prova alla cieca del 18/12/2026,
+ * docs/changelog/2026-12-18-quattro-dubbi-dei-lettori.md).
  */
 export function showsMaterialHint(categorySlugs: readonly string[], description: string): boolean {
+  if (description.trim().length < 4) return false;
   if (!categorySlugs.some((slug) => (MATERIAL_HINT_CATEGORY_SLUGS as readonly string[]).includes(slug))) return false;
   return !/material|ce l['’ ]?ho gi[aà]|l['’ ]?ho gi[aà] (comprat|pres|acquistat)|gi[aà] (comprat|acquistat)|da comprare/i.test(description);
 }

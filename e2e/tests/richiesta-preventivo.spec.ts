@@ -147,7 +147,7 @@ test("la descrizione sceglie la categoria suggerita: scheda con Cambia e pannell
   const card = chosenCard(page);
   await expect(card.getByText("Elettricista", { exact: true })).toBeVisible();
   await expect(card.getByText("Suggerita dalla tua descrizione")).toBeVisible();
-  await expect(page.getByText("1 di 3")).toBeVisible();
+  await expect(page.getByText("1 mestiere scelto, massimo 3")).toBeVisible();
   // Le altre 14 non sono più in vista: si cambiano dal pannello.
   await expect(page.locator(".cat-tile")).toHaveCount(0);
 
@@ -162,12 +162,12 @@ test("la descrizione sceglie la categoria suggerita: scheda con Cambia e pannell
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("button", { name: /Idraulico/, pressed: true })).toBeVisible();
   await panel.getByRole("button", { name: /^Pulizie/ }).click();
-  await expect(panel.getByText("2 di 3 scelte")).toBeVisible();
+  await expect(panel.getByText("2 mestieri scelti, massimo 3")).toBeVisible();
   await panel.getByRole("button", { name: "Fatto" }).click();
   await expect(panel).toHaveCount(0);
   await expect(change).toBeFocused();
   await expect(card.getByText("Pulizie", { exact: true })).toBeVisible();
-  await expect(page.getByText("2 di 3")).toBeVisible();
+  await expect(page.getByText("2 mestieri scelti, massimo 3")).toBeVisible();
 
   await description.fill("Salta la corrente quando accendo il forno");
   await expect(card.getByText("Idraulico", { exact: true })).toBeVisible();
@@ -300,7 +300,7 @@ test("+ mestiere proposto: si dice prima che è una richiesta in più", async ({
   await page.getByRole("button", { name: "Aggiungi Idraulico" }).click();
   await expect(chosenCard(page).getByText("Idraulico", { exact: true })).toBeVisible();
   await expect(page.getByText("Partono 2 richieste, una per mestiere.")).toBeVisible();
-  await expect(page.getByText("2 di 3 · 2 richieste")).toBeVisible();
+  await expect(page.getByText("2 mestieri scelti, massimo 3")).toBeVisible();
   // Il mestiere aggiunto si toglie con la "×" della sua riga.
   await chosenCard(page).getByRole("button", { name: "Togli Idraulico" }).click();
   await expect(chosenCard(page).getByText("Idraulico", { exact: true })).toHaveCount(0);

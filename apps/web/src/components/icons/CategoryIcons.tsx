@@ -46,12 +46,21 @@ function Imbianchino(props: IconProps) {
   );
 }
 
+/**
+ * Flacone spray. Prima una spatola che, grande al posto della foto, sembrava
+ * una matita "modifica" (prova alla cieca del 18/12/2026,
+ * docs/changelog/2026-12-18-quattro-dubbi-dei-lettori.md).
+ */
 function Pulizie(props: IconProps) {
   return (
-    <svg {...base(props)}>
-      <path d="M14.5 3 21 9.5l-2 2-6.5-6.5Z" strokeLinejoin="round" />
-      <path d="M13 6.5 4 15.5V20h4.5L17 11.5" />
-      <path d="m4 20 2-2" />
+    <svg {...base(props)} data-icon="pulizie-spray">
+      <path d="M7 3h6.5l2.5 2.5" />
+      <path d="M9 3v3" />
+      <path d="M8 6h4v3" />
+      <path d="M7.5 9h5a2 2 0 0 1 2 2v9a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a3 3 0 0 1 3-3Z" />
+      <path d="M19 3.5h.01" />
+      <path d="M21 6h.01" />
+      <path d="M19 8.5h.01" />
     </svg>
   );
 }
