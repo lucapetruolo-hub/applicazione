@@ -106,6 +106,12 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(clientPage.getByText("Terminato", { exact: true })).toHaveCount(0);
     // Grigio e senza spunta: il verde con la spunta sembrava "finito bene"
     // (prova alla cieca del 17/12/2026, docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
+    // Chi, come avevi chiesto, perché e quanto (Luca sì il 18/12, docs/changelog/2026-12-18-migliorie-prova-alla-cieca.md).
+    const info = clientPage.getByTestId("interrupted-info");
+    await expect(info).toContainText("ha interrotto il lavoro");
+    await expect(info).toContainText("come avevi chiesto");
+    await expect(info).toContainText('Motivo: "D\'accordo con il cliente, fatta una stanza su tre"');
+    await expect(info).toContainText("Per il lavoro fatto chiede");
     const pill = clientPage.getByText("Interrotto", { exact: true }).last();
     await expect(pill).toHaveCSS("color", "rgb(94, 90, 84)");
     await expect(pill.locator("xpath=..").locator("svg")).toHaveCount(0);

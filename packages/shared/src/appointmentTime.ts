@@ -83,7 +83,10 @@ export function formatJobDays(start: DateLike, end?: DateLike | null, skipped?: 
     if (isWeekend(day)) weekends.push(day);
   }
   const allWeekends = weekends.length > 0 && weekends.every((day) => skipped.includes(day));
-  const others = allWeekends ? skipped.filter((date) => !isWeekend(date)) : [...skipped];
+  // Solo i giorni dentro il lavoro: uno interrotto prima finisce prima di un
+  // giorno saltato ("dal 16 al 17, tranne il 19", seconda prova alla cieca del 18/12/2026).
+  const inside = skipped.filter((date) => date >= first && date <= last);
+  const others = allWeekends ? inside.filter((date) => !isWeekend(date)) : inside;
   const days = others.map((date) => DAY_ONLY.format(new Date(`${date}T12:00:00.000Z`)));
   const except = days.length === 0 ? "" : `, tranne ${days.length === 1 ? `${/^(8|11)\b/.test(days[0]!) ? "l'" : "il "}${days[0]}` : `i giorni ${days.slice(0, -1).join(", ")} e ${days.at(-1)}`}`;
   return `${range}${except}${allWeekends ? ", sabato e domenica esclusi" : ""}`;

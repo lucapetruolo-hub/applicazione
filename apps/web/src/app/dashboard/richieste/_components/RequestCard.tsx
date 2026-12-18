@@ -5,6 +5,7 @@ import { HighlightMatch } from "@/lib/requestSearch";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { retryOnNetworkError } from "@professionisti/api-client";
 import Link from "next/link";
+import { CancelRulesText } from "@/components/CancelRulesText";
 import { OnlinePaymentProNote } from "@/components/OnlinePaymentHow";
 import { useRouter } from "next/navigation";
 import {
@@ -2841,7 +2842,7 @@ export function RequestCard({
               <BusyTimeNotice bookings={counterBusy.bookings} roomLeft={counterBusy.roomLeft} />
               {canProposeBookedDate || movingVisit ? (
                 <Text fontSize={13} color={brand.grafite70}>
-                  Il cliente accetta o rifiuta: fino ad allora resta l&apos;appuntamento di adesso. {rescheduleFreeCancelText("professional", booking?.payment?.method === "ONLINE", lead.quote?.cancellationNoticeHours)}
+                  Il cliente accetta o rifiuta: fino ad allora resta l&apos;appuntamento di adesso. <CancelRulesText text={rescheduleFreeCancelText("professional", booking?.payment?.method === "ONLINE", lead.quote?.cancellationNoticeHours)} />
                 </Text>
               ) : null}
               <textarea aria-label="Nota per il cliente" value={counterNote} onChange={(e) => setCounterNote(e.target.value)} placeholder="Nota per il cliente (facoltativa)" rows={2} style={{ ...smallInputStyle, resize: "vertical" }} />

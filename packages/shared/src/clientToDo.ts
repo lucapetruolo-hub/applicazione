@@ -24,6 +24,8 @@ type QuoteForToDo = {
 export type ClientToDoRequest = {
   id: string;
   categoryLabel: string;
+  /** Descrizione del cliente: il suo inizio fa da nome del lavoro nelle voci. */
+  description?: string | null;
   status: "OPEN" | "MATCHED" | "CLOSED";
   myState: { archivedAt: string | null };
   quotes: QuoteForToDo[];
@@ -245,6 +247,27 @@ function quoteFrom(quote: QuoteForToDo): number {
   return min;
 }
 
+/**
+ * Nome del lavoro nelle voci di "Tocca a te": l'inizio della descrizione del
+ * cliente, con il mestiere se manca; con più lavori della stessa ditta non si
+ * capiva a quale si riferiva una voce (seconda prova alla cieca del 17/12/2026,
+ * Luca sì il 18/12, docs/changelog/2026-12-18-migliorie-prova-alla-cieca.md).
+ */
+export const CLIENT_TODO_JOB_NAME_MAX = 40;
+
+export function jobName(request: Pick<ClientToDoRequest, "categoryLabel" | "description">): string {
+  const text = request.description?.replace(/\s+/g, " ").trim().replace(/[.!]+$/, "");
+  if (!text) return request.categoryLabel;
+  const sentence = text.split(/(?<=[.!?])\s/)[0]!.replace(/[.!]+$/, "");
+  // Fino alla prima virgola o parentesi: "Imbiancare tutto l'appartamento", senza i dettagli.
+  const pause = sentence.search(/,|\s\(|;|:/);
+  const first = pause >= 12 ? sentence.slice(0, pause) : sentence;
+  if (first.length <= CLIENT_TODO_JOB_NAME_MAX) return first;
+  const cut = first.slice(0, CLIENT_TODO_JOB_NAME_MAX);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 20 ? cut.slice(0, space) : cut).replace(/[,;:\s]+$/, "")}…`;
+}
+
 /** "di lunedì 14 dicembre", o "dal 4 al 12 dicembre" per un lavoro su più giorni. */
 function reviewJobDay(job: Pick<ClientToDoBooking, "scheduledAt" | "scheduledEndAt">): string {
   return formatJobDays(job.scheduledAt, job.scheduledEndAt) ?? `di ${formatAppointmentDate(job.scheduledAt, { weekday: "long", day: "numeric", month: "long" })}`;
@@ -264,7 +287,7 @@ function slotText(start: string, end: string | null): string {
  * (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
  */
 export function clientBookingToDos(request: ClientToDoRequest, booking: ClientToDoBooking, now: Date = new Date()): ClientToDo[] {
-  const who = `${booking.businessName} · ${request.categoryLabel}`;
+  const who = `${booking.businessName} · ${jobName(request)}`;
   const base = { guidedRequestId: request.id, bookingId: booking.id, professionalProfileId: booking.professionalProfileId, title: who };
   if (booking.professionalAccountDeleted) return [];
   const list: ClientToDo[] = [];
@@ -436,7 +459,7 @@ export function clientToDos(input: {
           professionalProfileId: open.length === 1 ? open[0]!.professionalProfileId : null,
           tag: open.length > 1 ? "Preventivi arrivati" : "Preventivo arrivato",
           tone: "warn",
-          title: open.length > 1 ? `${request.categoryLabel} · ${open.length} preventivi` : `${open[0]!.businessName} · ${request.categoryLabel}`,
+          title: open.length > 1 ? `${request.categoryLabel} · ${open.length} preventivi` : `${open[0]!.businessName} · ${jobName(request)}`,
           text: `${waitingText(open, now)} ${priceText} Accettalo per fissare l'appuntamento.`.replace(/\s+/g, " ").trim(),
           action: "open",
           actionLabel: open.length > 1 ? "Confronta i preventivi" : "Guarda il preventivo",
@@ -455,7 +478,7 @@ export function clientToDos(input: {
         professionalProfileId: chat.professionalProfileId,
         tag: "Messaggio",
         tone: "plain",
-        title: `${chat.businessName} · ${request.categoryLabel}`,
+        title: `${chat.businessName} · ${jobName(request)}`,
         text: chat.messageCount > 1 ? `Ti ha scritto ${chat.messageCount} messaggi e aspetta una risposta.` : "Ti ha scritto e aspetta una risposta.",
         action: "chat",
         actionLabel: "Rispondi",
@@ -495,7 +518,7 @@ export function nextClientAppointment(
   return {
     guidedRequestId: request.id,
     when: when.charAt(0).toUpperCase() + when.slice(1),
-    who: `${booking.businessName} · ${request.categoryLabel}${booking.serviceMode === "ONLINE" ? " · Online" : ""}`,
+    who: `${booking.businessName} · ${jobName(request)}${booking.serviceMode === "ONLINE" ? " · Online" : ""}`,
     booking,
   };
 }
