@@ -11050,10 +11050,6 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   outline: 2px solid #247c7c;
   outline-offset: 2px;
 }
-.radius-more summary {
-  color: #186163;
-  min-height: 24px;
-}
 
 /* Tabelle admin da telefono (docs/CHANGELOG.md §349): ogni riga diventa una
    scheda corta, la prima colonna (o quella segnata .admin-cell-main) in

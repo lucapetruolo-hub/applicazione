@@ -171,9 +171,11 @@ export function categoryMayHaveTaxBonus(slug: string | null | undefined): boolea
 
 export const TAX_BONUS_PAYMENT_NOTE = {
   // "Bonifico parlante" da solo non si capiva (lettura a freddo e Luca, 17/12/2026,
-  // docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
-  short: "Vuoi la detrazione fiscale per i lavori in casa? Di solito serve un bonifico fatto apposta per le detrazioni (la banca lo chiama bonifico parlante), non la carta: scegli il pagamento diretto.",
-  more: "Per i bonus su ristrutturazioni e risparmio energetico la legge chiede di pagare con un bonifico \"parlante\" (con la causale del bonus). Se ti interessa, scegli il pagamento diretto e chiedi al professionista i dati per il bonifico.",
+  // docs/changelog/2026-12-17-percentuali-e-sette-giorni.md). Dal 18/12/2026 (scelta 1
+  // di Luca, docs/changelog/2026-12-18-detrazione-dietro-la-i.md) resta visibile solo
+  // la riga corta; il perché e il bonifico sono nella "i".
+  short: "Detrazione fiscale? Di solito serve il pagamento diretto.",
+  more: "Per i bonus su ristrutturazioni e risparmio energetico di solito serve un bonifico fatto apposta per le detrazioni (la banca lo chiama bonifico parlante), non la carta. Se ti interessa, scegli il pagamento diretto e chiedi al professionista i dati per il bonifico.",
 };
 
 // --- Le nostre fatture al professionista ------------------------------------

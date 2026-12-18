@@ -114,12 +114,20 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // "Accetta il preventivo": sotto "A lavoro finito" chi scrive la cifra e quando parte l'addebito.
     await threeCard.getByText("Accetta preventivo", { exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Accetta il preventivo" });
-    // Detrazione: "bonifico parlante" da solo non si capiva, ora è detto in parole semplici
-    // (docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
-    await expect(
-      dialog.getByText("Vuoi la detrazione fiscale per i lavori in casa? Di solito serve un bonifico fatto apposta per le detrazioni (la banca lo chiama bonifico parlante), non la carta: scegli il pagamento diretto.", { exact: false }),
-    ).toBeVisible();
+    // Detrazione: riga corta sempre visibile, il bonifico in parole semplici nella "i"
+    // (scelta 1 di Luca, docs/changelog/2026-12-18-detrazione-dietro-la-i.md).
+    await expect(dialog.locator("[data-riga-breve]", { hasText: "Detrazione fiscale? Di solito serve il pagamento diretto." })).toBeVisible();
     await expect(dialog.getByText("Di solito serve il bonifico parlante, non la carta", { exact: false })).toHaveCount(0);
+    await page.waitForTimeout(400); // la foto dopo la breve comparsa della finestra
+    await page.screenshot({ path: testInfo.outputPath(`scritte-pagamenti-detrazione-${device}.png`) });
+    await dialog.getByRole("button", { name: "Più informazioni: detrazione fiscale e pagamento" }).click();
+    const taxInfo = page.getByRole("dialog", { name: "Detrazione fiscale" });
+    await expect(taxInfo).toContainText("un bonifico fatto apposta per le detrazioni (la banca lo chiama bonifico parlante), non la carta");
+    await page.waitForTimeout(400); // la foto dopo la breve comparsa del fumetto
+    await page.screenshot({ path: testInfo.outputPath(`scritte-pagamenti-detrazione-aperta-${device}.png`) });
+    await page.keyboard.press("Escape");
+    await expect(taxInfo).toHaveCount(0);
+    await expect(dialog).toBeVisible();
     await dialog.getByText("Con la carta, sul sito", { exact: true }).click();
     const amounts = dialog.getByTestId("quote-accept-amounts");
     await expect(amounts.getByText(/^Il prezzo finale lo scrive il professionista a lavoro finito\. Solo allora, se non supera 80,00\s€ \(il minimo del preventivo\), il resto si addebita sulla stessa carta\. Se lo supera ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e l'addebito parte, se non sei d'accordo segnali un problema e l'addebito non parte finché la segnalazione è aperta\.$/)).toBeVisible();

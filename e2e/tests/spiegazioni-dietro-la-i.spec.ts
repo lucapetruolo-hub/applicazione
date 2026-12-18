@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@professionisti/database";
+import { testToken } from "../fixtures/preventivi";
 
 /**
  * Spiegazioni dietro la "i" (docs/changelog/2026-12-17-spiegazioni-dietro-la-i.md,
@@ -13,7 +14,7 @@ import { PrismaClient } from "@professionisti/database";
  */
 const RIGA_BREVE_MAX_PAROLE = 20;
 const prisma = new PrismaClient();
-const ids = { privato: "" };
+const ids = { privato: "", privatoUtente: "" };
 const PRIVATE_NOTE = "Lavora come privato, non come professionista: i diritti del consumatore (per esempio il recesso) non si applicano ai lavori fatti con questa persona.";
 
 test.beforeEach(({}, testInfo) => {
@@ -41,6 +42,7 @@ test.beforeAll(async () => {
     },
   });
   ids.privato = profile.id;
+  ids.privatoUtente = user.id;
 });
 
 test.afterAll(async () => {
@@ -123,3 +125,29 @@ test("richiesta di preventivo: chi vede le foto resta scritto, come caricarle ne
   await page.keyboard.press("Escape");
   await expect(pop).toHaveCount(0);
 });
+
+// Primo gruppo della scelta 4 (docs/changelog/2026-12-18-spiegazioni-sul-posto-nella-i.md): le spiegazioni
+// che si aprivano sotto la riga con "Scopri di più" ora sono la stessa "i".
+for (const caso of [
+  { url: "/dashboard/fiscale/dac7", nome: "cosa comunichiamo al fisco", titolo: "Dati DAC7", testo: "entro il 31 gennaio comunichiamo i compensi" },
+  { url: "/dashboard/il-tuo-link", nome: "come funziona il tuo link", titolo: "Come funziona il tuo link", testo: "Vale per i clienti nuovi sul sito." },
+  { url: "/dashboard/documenti", nome: "fatture ed estratto", titolo: "Fatture ed estratto", testo: "l'abbonamento lo paghi con la carta" },
+]) {
+  test(`area del professionista, ${caso.titolo}: la spiegazione è nella i, non sotto la riga`, async ({ page }) => {
+    await page.addInitScript((value) => {
+      localStorage.setItem("professionisti_token", value);
+      localStorage.setItem("cookie-consent-v1", "denied");
+    }, testToken(ids.privatoUtente));
+    await page.goto(caso.url);
+    const trigger = page.getByRole("button", { name: `Più informazioni: ${caso.nome}` });
+    await expect(trigger).toBeVisible();
+    await righeBrevi(page);
+    await expect(page.getByText(caso.testo, { exact: false })).toHaveCount(0);
+    await trigger.click();
+    const pop = page.getByRole("dialog", { name: caso.titolo });
+    await expect(pop).toContainText(caso.testo);
+    await page.keyboard.press("Escape");
+    await expect(pop).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  });
+}
