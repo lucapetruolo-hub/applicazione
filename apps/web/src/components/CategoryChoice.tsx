@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { PROFESSIONAL_CATEGORIES, tradeSearchReason, type ProfessionalCategorySlug } from "@professionisti/shared";
+import { PROFESSIONAL_CATEGORIES, chosenTradesText, tradeSearchReason, type ProfessionalCategorySlug } from "@professionisti/shared";
 import { Icon } from "@professionisti/ui";
 import { CATEGORY_ACCENT, CategoryIcon } from "@/components/icons/CategoryIcons";
 import { CategoryTiles } from "@/components/CategoryTiles";
@@ -245,7 +245,7 @@ function CategoryPanel({
             <h2 id={titleId} className="cat-sheet-title">
               Chi ti serve
               <span className="cat-sheet-count" aria-live="polite">
-                {value.length > 0 ? `${value.length} di ${max} scelte` : `Scegli fino a ${max}`}
+                {chosenTradesText(value.length, max)}
               </span>
             </h2>
             <button type="button" className="cat-sheet-done" onClick={onClose}>

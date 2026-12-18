@@ -94,7 +94,7 @@ const coverScrollScript = `if(!location.hash&&scrollY<5)scrollTo(0,matchMedia("(
 /**
  * Segnale che sopra c'è la copertina (miglioria approvata da Luca il
  * 16/11/2026, docs/changelog/2026-11-16-copertina-da-computer.md): un piccolo
- * pulsante tondo con la freccia in su accanto al percorso, che porta in cima
+ * pulsante tondo accanto al percorso (dal 18/12 "Vedi lo sfondo" con l'occhio), che porta in cima
  * alla foto. Sparisce quando si è già in cima. Non cambia l'apertura della
  * pagina: il percorso gli lascia solo lo spazio a destra.
  */
@@ -110,8 +110,7 @@ function CoverPeekButton() {
     <button
       type="button"
       className={`${styles.coverPeek}${atTop ? ` ${styles.coverPeekHidden}` : ""}`}
-      aria-label="Vedi la foto di copertina"
-      title="Vedi la foto di copertina"
+      aria-label="Vedi lo sfondo del profilo"
       tabIndex={atTop ? -1 : undefined}
       aria-hidden={atTop || undefined}
       onClick={() => {
@@ -119,7 +118,11 @@ function CoverPeekButton() {
         window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
       }}
     >
-      <Icon name="chevron-up" size={18} color={brand.cianografiaScuro} />
+      <Icon name="eye" size={16} color={brand.cianografiaScuro} strokeWidth={2.2} />
+      {/* Con la scritta: la sola freccia in su non diceva cosa fa, e "Vedi la foto" faceva
+          pensare a una foto del professionista (prova alla cieca del 18/12/2026,
+          docs/changelog/2026-12-18-quattro-dubbi-dei-lettori.md). */}
+      <span>Vedi lo sfondo</span>
     </button>
   );
 }
@@ -492,7 +495,7 @@ export function ProfessionalDetailContent({
               >
                 {/* Foto grande (140px, richiesta esplicita dell'utente): chi apre
                     la pagina deve riconoscere bene di chi si tratta. */}
-                <ProfessionalAvatar imageUrl={professional.imageUrl} categorySlug={professional.categorySlug} size={140} mobileSize={96} shape="portrait" />
+                <ProfessionalAvatar imageUrl={professional.imageUrl} categorySlug={professional.categorySlug} size={140} mobileSize={96} shape="portrait" name={professional.businessName} />
               </div>
               <div className={`is_View ${styles.identityText}`}>
                 {/* Da telefono nome, mestieri e città restano accanto alla foto;
