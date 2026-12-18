@@ -32,6 +32,8 @@ export { Chip } from "./Chip";
 export type { ChipProps } from "./Chip";
 export { Badge } from "./Badge";
 export { BadgeInfo } from "./BadgeInfo";
+export { InfoTip } from "./InfoTip";
+export type { InfoTipProps } from "./InfoTip";
 export { ProfessionalKindBadge } from "./ProfessionalKindBadge";
 export type { ProfessionalKindValue } from "./ProfessionalKindBadge";
 export type { BadgeInfoProps } from "./BadgeInfo";

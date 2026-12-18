@@ -4,12 +4,11 @@ import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "r
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { babysitterVerifiedNote, BRAND, PRIVATE_INSTALLER_CLIENT_NOTE, privateInstallerClientNote, completedJobsByTradeLine, COVER_DESKTOP_SPACE, COVER_PHONE_SPACE, COVER_WIDE_MIN_WIDTH, COVER_WIDE_SPACE, MAX_CHOSEN_PROFESSIONALS, profileCover, PROFILE_REQUEST_SOURCE_PARAM, formatAppointmentDate, STRIPE_VERIFIED_BADGE, TRADER_STATUS_COPY, shownServicePriceUnit, formatServicePriceRange, serviceCategoryOf, subTagLabel, spokenLanguagesInSentence, installerQualificationsText, tradeCertificationTexts, FGAS_REGISTRY_SEARCH_URL, type ProfessionalAgenda, type ProfessionalCategorySlug, type ProfessionalDetail } from "@professionisti/shared";
-import { Badge, BadgeInfo, Button, ProfessionalKindBadge, Chip, EmptyState, Icon, PriceLine, Rating, SERVICE_PRICE_NOTE, brand } from "@professionisti/ui";
+import { Badge, BadgeInfo, Button, InfoTip, ProfessionalKindBadge, Chip, EmptyState, Icon, PriceLine, Rating, SERVICE_PRICE_NOTE, brand } from "@professionisti/ui";
 import { IconActionButton } from "@/components/IconActionButton";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
 import { ProfessionalAvatar } from "@/components/ProfessionalAvatar";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
-import { LearnMore } from "@/components/LearnMore";
 import { ProfileQuoteCta } from "@/components/ProfileQuoteCta";
 import { ChosenProsBar, chosenRequestHref } from "@/components/ChosenProsBar";
 import { requestDescriptionParam } from "@/lib/requestDescription";
@@ -573,11 +572,15 @@ export function ProfessionalDetailContent({
                   </div>
                   {/* Privato o professionista (Codice del consumo art. 49-bis, docs/CHANGELOG.md §241): per un privato
                       l'avviso sui diritti del consumatore resta sempre scritto, non solo nel fumetto: una riga breve
-                      e il testo intero dietro "Scopri di più" (docs/changelog/2026-11-10-foto-profilo-telefono.md). */}
+                      (docs/changelog/2026-11-10-foto-profilo-telefono.md) e il testo intero nella "i", come in tutto
+                      il sito (docs/changelog/2026-12-17-spiegazioni-dietro-la-i.md). */}
                   {professional.traderStatus === "PRIVATE" ? (
-                    <LearnMore summary={TRADER_STATUS_COPY.PRIVATE.short}>
-                      <span className={`is_Text ${styles.small}`}>{TRADER_STATUS_COPY.PRIVATE.note}</span>
-                    </LearnMore>
+                    <span className={`is_Text ${styles.small}`} data-riga-breve="">
+                      {TRADER_STATUS_COPY.PRIVATE.short}{" "}
+                      <InfoTip label="cosa vuol dire lavorare da privato" title="Privato" moreHref="/termini#recesso" testId="info-privato">
+                        {TRADER_STATUS_COPY.PRIVATE.note}
+                      </InfoTip>
+                    </span>
                   ) : null}
                   {/* Privato in un mestiere di impianti: cosa può fare, in una riga (DM 37/2008 art. 8,
                       docs/changelog/2026-12-16-imparato-dai-siti-simili.md). */}
