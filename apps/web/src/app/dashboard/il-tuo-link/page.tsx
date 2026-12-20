@@ -15,7 +15,7 @@ import {
   type MyPersonalLink,
   type PersonalLinkBadgeTheme,
 } from "@professionisti/shared";
-import { Button, Icon, Surface, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
+import { Button, Icon, InfoTip, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { SITE_URL } from "@/lib/siteUrl";
@@ -92,7 +92,6 @@ function PersonalLinkContent() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<"link" | "message" | "code" | "badge" | "colleague" | null>(null);
   const [canShare, setCanShare] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   // Da "Invita questo cliente" di un lavoro aggiunto da te: il nome è già scritto.
   const [clientName, setClientName] = useState(() => (searchParams.get("nome") ?? "").slice(0, 60));
   // Il messaggio si riscrive col nome finché il professionista non lo cambia a mano.
@@ -203,20 +202,18 @@ function PersonalLinkContent() {
               </Text>
             </span>
           </div>
-          <Text fontSize={16} color={brand.grafite70}>
+          <Text fontSize={16} color={brand.grafite70} data-riga-breve>
             Mandalo ai tuoi clienti: le loro richieste arrivano solo a te.{" "}
-            <button type="button" className="link-button" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>
-              {moreOpen ? "Chiudi" : "Scopri di più"}
-            </button>
+            {/* Prima "Scopri di più" che apriva l'elenco sotto (docs/changelog/2026-12-18-spiegazioni-sul-posto-nella-i.md). */}
+            <InfoTip label="come funziona il tuo link" title="Come funziona il tuo link" testId="info-tuo-link">
+              <ul className="info-tip-list">
+                <li>Chi apre il tuo link arriva al tuo profilo e ti chiede un preventivo come sempre.</li>
+                <li>Il lavoro non conta nei lavori del mese, anche quando li hai finiti: a questi clienti puoi sempre rispondere.</li>
+                <li>La richiesta non passa ad altri professionisti, a meno che sia il cliente a sceglierlo.</li>
+                <li>Vale per i clienti nuovi sul sito. Chi ti aveva già trovato con la ricerca resta un cliente arrivato dal sito.</li>
+              </ul>
+            </InfoTip>
           </Text>
-          {moreOpen ? (
-            <Surface borderRadius={radiusDoc} padding="4" gap="2" backgroundColor={brand.cianografiaVelo}>
-              <Text color={brand.grafite}>• Chi apre il tuo link arriva al tuo profilo e ti chiede un preventivo come sempre.</Text>
-              <Text color={brand.grafite}>• Il lavoro non conta nei lavori del mese, anche quando li hai finiti: a questi clienti puoi sempre rispondere.</Text>
-              <Text color={brand.grafite}>• La richiesta non passa ad altri professionisti, a meno che sia il cliente a sceglierlo.</Text>
-              <Text color={brand.grafite}>• Vale per i clienti nuovi sul sito. Chi ti aveva già trovato con la ricerca resta un cliente arrivato dal sito.</Text>
-            </Surface>
-          ) : null}
         </YStack>
 
         {error ? (

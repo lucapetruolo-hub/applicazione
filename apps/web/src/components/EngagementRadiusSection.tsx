@@ -10,7 +10,7 @@
 // i valori correnti come props.
 import { useState } from "react";
 import dynamic from "next/dynamic";
-import { Button, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
+import { Button, InfoTip, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { DEFAULT_ENGAGEMENT_RADIUS_KM, MAX_ENGAGEMENT_RADIUS_KM, MAX_URGENT_ENGAGEMENT_RADIUS_KM } from "@professionisti/shared";
 import { WaitBarSignal } from "@/components/WaitBar";
 
@@ -78,23 +78,17 @@ export function EngagementRadiusSection({
         <Text fontFamily="heading" fontWeight="800" fontSize="5" color={brand.grafite}>
           Raggio di ingaggio
         </Text>
-        {/* Una riga e "Scopri di più" (docs/CHANGELOG.md §349), prima due paragrafi. */}
-        <Text fontSize={13} color={brand.grafite70}>
-          Fin dove ti mandiamo in automatico le richieste dei clienti vicini.
-        </Text>
-        <details className="bio-tips radius-more">
-          <summary>Scopri di più</summary>
-          <YStack gap="1" paddingTop="1">
-            <Text fontSize={13} color={brand.grafite70}>
-              Di partenza sono {DEFAULT_ENGAGEMENT_RADIUS_KM} km per le richieste standard, e puoi scegliere da 1 a {MAX_ENGAGEMENT_RADIUS_KM} km. Per le
+        {/* Una riga e la "i" (docs/CHANGELOG.md §349, docs/changelog/2026-12-18-spiegazioni-sul-posto-nella-i.md). */}
+        <Text fontSize={13} color={brand.grafite70} data-riga-breve>
+          Fin dove ti mandiamo in automatico le richieste dei clienti vicini.{" "}
+          <InfoTip label="come funziona il raggio" title="Raggio di ingaggio" testId="info-raggio">
+            Di partenza sono {DEFAULT_ENGAGEMENT_RADIUS_KM} km per le richieste standard, e puoi scegliere da 1 a {MAX_ENGAGEMENT_RADIUS_KM} km. Per le
               richieste urgenti puoi scegliere un raggio diverso, fino a {MAX_URGENT_ENGAGEMENT_RADIUS_KM} km.
-            </Text>
-            <Text fontSize={13} color={brand.grafite70}>
-              Il raggio non ti limita: nella ricerca del sito resti visibile a tutti i clienti, e chiunque, anche da più lontano, può
+            <br />
+            Il raggio non ti limita: nella ricerca del sito resti visibile a tutti i clienti, e chiunque, anche da più lontano, può
               aprire il tuo profilo e mandarti una richiesta direttamente.
-            </Text>
-          </YStack>
-        </details>
+          </InfoTip>
+        </Text>
       </YStack>
 
       <EngagementRadiusMap
