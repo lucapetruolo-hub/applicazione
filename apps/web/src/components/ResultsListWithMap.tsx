@@ -145,6 +145,7 @@ export function ResultsListWithMap({
   city,
   cityCenter,
   header,
+  areaTitle,
   nearestInHeader = false,
   footer,
   otherSection,
@@ -177,6 +178,8 @@ export function ResultsListWithMap({
   cityCenter?: [number, number];
   /** Contenuto mostrato in cima alla colonna sinistra, allineato con l'inizio della mappa (titolo/filtri categoria). */
   header?: ReactNode;
+  /** Titolo quando l'elenco segue la mappa ("Idraulico nella zona della mappa"): prende il posto di quello della città (docs/changelog/2026-12-20-mappa-come-airbnb.md). */
+  areaTitle?: string;
   /** La riga "Nessun professionista entro…" la dice già l'intestazione (mestiere che quasi nessuno fa). */
   nearestInHeader?: boolean;
   /**
@@ -1133,6 +1136,10 @@ export function ResultsListWithMap({
 
       <div ref={listColRef} className="results-list-col">
         <YStack gap="3">
+          {/* Il titolo della città ("Idraulico a Roma") con la mappa su tutta
+              Italia stonava per tutti i lettori della prova alla cieca del
+              20/12: al suo posto questo (quello della città è nascosto dal CSS). */}
+          {showMap && areaBounds && areaTitle ? <h2 className="results-title results-area-title">{areaTitle}</h2> : null}
           {/* Il bottone filtri vive DENTRO la colonna lista (sopra
               l'intestazione), non come figlio diretto del layout a righe:
               su desktop (>=700px) il contenitore e' un flex orizzontale, e

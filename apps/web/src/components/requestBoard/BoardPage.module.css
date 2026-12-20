@@ -375,7 +375,6 @@
   gap: 8px;
   pointer-events: none;
 }
-.mapSearch,
 .mapNear {
   pointer-events: auto;
   height: 40px;
@@ -387,11 +386,6 @@
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(15, 59, 59, 0.18);
 }
-.mapSearch {
-  border: 0;
-  background: #1e6b6e;
-  color: #fff;
-}
 .mapNear {
   border: 1px solid #d9d1c6;
   background: #fff;
@@ -401,7 +395,6 @@
   opacity: 0.7;
   cursor: default;
 }
-.mapSearch:focus-visible,
 .mapNear:focus-visible,
 .linkButton:focus-visible {
   outline: 2px solid #1e6b6e;

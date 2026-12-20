@@ -64,8 +64,10 @@ function readFilters(): Filters {
 /**
  * Mappa dei "Lavori cercati" con filtri ed elenco (analisi/bacheca-mappa-piano.md,
  * "vai" di Luca del 19/11/2026): parte dalla provincia scelta, dalla zona del
- * professionista o da tutta Italia; spostando la mappa compare "Cerca in
- * quest'area"; "Vicino a me" la centra sul telefono senza salvare la
+ * professionista o da tutta Italia; spostata la mappa, quando si ferma
+ * l'elenco segue la zona da solo, come la ricerca dei professionisti (scelta
+ * di Luca del 20/12, docs/changelog/2026-12-20-mappa-come-airbnb.md; prima
+ * c'era "Cerca in quest'area"); "Vicino a me" la centra sul telefono senza salvare la
  * posizione. Il professionista vede il cerchio dei 100 km in cui può rispondere.
  * Solo nel browser (`BoardMapLazy`): filtri ricordati e mappa non esistono sul server.
  * Una provincia nuova rimonta il componente (key dalla pagina).
@@ -126,19 +128,23 @@ export function BoardMapSection({ province }: { province: string | null }) {
 
   useEffect(() => {
     let cancelled = false;
-    apiClient
-      .getRequestBoardMap({ trade: filters.trade || null, timing: filters.timing || null, bounds: searched })
-      .then((result) => {
-        if (cancelled) return;
-        setData(result);
-        setNowMs(Date.now());
-        setError(false);
-      })
-      .catch(() => {
-        if (!cancelled) setError(true);
-      });
+    // Un attimo di attesa: spostando la mappa più volte parte una richiesta sola.
+    const timer = setTimeout(() => {
+      apiClient
+        .getRequestBoardMap({ trade: filters.trade || null, timing: filters.timing || null, bounds: searched })
+        .then((result) => {
+          if (cancelled) return;
+          setData(result);
+          setNowMs(Date.now());
+          setError(false);
+        })
+        .catch(() => {
+          if (!cancelled) setError(true);
+        });
+    }, 300);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [filters, searched]);
 
@@ -171,7 +177,6 @@ export function BoardMapSection({ province }: { province: string | null }) {
     );
   }
 
-  const canSearchArea = visible !== null && !sameBounds(visible.bounds, searched);
   const points = data?.points ?? [];
   const shownCards = (data?.cards ?? []).filter((card) => !selected || pointKey(card) === selected);
   const selectedPoint = selected ? points.find((point) => pointKey(point) === selected) : undefined;
@@ -223,25 +228,18 @@ export function BoardMapSection({ province }: { province: string | null }) {
               countBoardUse("MAPPA");
             }
             setVisible({ bounds, view: current });
+            const next = current.zoom <= 6 ? null : bounds;
             if (firstIdle.current) {
               firstIdle.current = false;
-              setSearched(current.zoom <= 6 ? null : bounds);
+              setSearched(next);
+            } else if (next ? !sameBounds(next, searched) : searched !== null) {
+              // Spostata dalla persona: l'elenco segue la mappa (conta come la vecchia "Cerca in quest'area").
+              countBoardUse("CERCA_AREA");
+              setSearched(next);
             }
           }}
         />
         <div className={styles.mapActions}>
-          {canSearchArea ? (
-            <button
-              type="button"
-              className={styles.mapSearch}
-              onClick={() => {
-                countBoardUse("CERCA_AREA");
-                setSearched(visible.view.zoom <= 6 ? null : visible.bounds);
-              }}
-            >
-              Cerca in quest&apos;area
-            </button>
-          ) : null}
           <button type="button" className={styles.mapNear} onClick={nearMe} disabled={locating === "busy"}>
             {locating === "busy" ? "Cerco…" : "Vicino a me"}
           </button>

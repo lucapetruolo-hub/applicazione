@@ -49,3 +49,26 @@ Italia; "Roma · a 24 km dal centro di Roma" (comune grande e dati di prova);
   127-148 ms, sotto i 200 ms) contro 0-55 ms di prima, perché ora a ogni
   fermata della mappa si ridisegna anche l'elenco; puntini stabili in ~3,1 s
   (prima ~2,8 s).
+
+## Seconda parte (20/12, Luca "si" alle migliorie 1 e 3)
+
+**Richiesta**: far cambiare il titolo quando si sposta la mappa; usare lo
+stesso modo nella mappa "Lavori cercati" dei professionisti.
+
+**Decisione**:
+- Spostata la mappa, sopra l'elenco il titolo diventa "Idraulico nella zona
+  della mappa" (al singolare come il titolo della città, perché i mestieri non
+  hanno il plurale nel codice) e il titolo "Idraulico a Roma" con il numero
+  sparisce (`.results-title:has(+ .results-layout.area-searched)`).
+- "Lavori cercati" (`BoardMapSection`): tolto "Cerca in quest'area"; quando la
+  mappa si ferma l'elenco cerca da solo nella zona (300 ms di attesa, sotto lo
+  zoom 6 torna l'elenco di tutta la zona di lavoro). Il conteggio d'uso
+  `CERCA_AREA` resta, contato a ogni spostamento; la Privacy dice "spostamenti
+  della mappa".
+
+**Prova alla cieca** (20/12, cliente mai stato sul sito e imbianchino con poca
+pratica): entrambi capiscono il titolo nuovo e che l'elenco dei lavori segue la
+mappa senza pulsante.
+
+**Verifica**: web typecheck e lint; dal vivo in locale (titolo da computer e
+telefono, bacheca: richieste caricate a ogni fermata della mappa dopo lo zoom).
