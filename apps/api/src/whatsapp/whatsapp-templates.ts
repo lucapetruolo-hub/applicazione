@@ -121,7 +121,10 @@ export const PROFESSIONAL_DAY_TEMPLATES: readonly WhatsAppTemplateDefinition[] =
     },
   ];
 
-const CLIENT_REMINDER_END = "\n\nCi sarai? Rispondi con un pulsante qui sotto.";
+// "Non posso più" non annulla: lo dice il messaggio stesso, come l'email del
+// giorno prima (prova alla cieca del 17/12, docs/changelog/2026-12-20-migliorie-prova-alla-cieca.md).
+const CLIENT_REMINDER_END =
+  "\n\nCi sarai? Rispondi con un pulsante qui sotto: «Non posso più» avvisa il professionista ma non annulla: l'appuntamento resta finché non proponi un'altra data o lo annulli dalla richiesta.";
 const REQUEST_BUTTON = {
   text: "Apri la richiesta",
   exampleSuffix: "le-mie-richieste?open=esempio",

@@ -289,7 +289,7 @@ export default function DashboardStatistichePage() {
               </details>
             </section>
 
-            <RatiosSection totals={data.totals} previous={data.previous} />
+            <RatiosSection totals={data.totals} previous={data.previous} reviewsAllTime={data.reviewsAllTime} />
             <ZoneComparison token={token} />
           </>
         ) : null}
@@ -342,7 +342,7 @@ function MetricTile({
 }
 
 /** Rapporti che dicono come stai lavorando, non solo quanto. */
-function RatiosSection({ totals, previous }: { totals: ProfessionalStatsTotals; previous: ProfessionalStatsTotals }) {
+function RatiosSection({ totals, previous, reviewsAllTime }: { totals: ProfessionalStatsTotals; previous: ProfessionalStatsTotals; reviewsAllTime?: number }) {
   const ratios = [
     {
       label: "Richieste a cui hai risposto",
@@ -365,9 +365,9 @@ function RatiosSection({ totals, previous }: { totals: ProfessionalStatsTotals; 
     {
       // "Recensioni ricevute: 5 ★" si leggeva come cinque recensioni (prova alla
       // cieca, docs/changelog/2026-12-17-prova-alla-cieca.md).
-      label: "Voto medio delle recensioni",
+      label: "Voto medio nel periodo",
       value: totals.ratingAvg !== null ? `${totals.ratingAvg.toLocaleString("it-IT")} ★` : "—",
-      detail: `${totals.reviews} ${totals.reviews === 1 ? "recensione" : "recensioni"} nel periodo`,
+      detail: `${totals.reviews} ${totals.reviews === 1 ? "recensione" : "recensioni"} nel periodo${reviewsAllTime !== undefined ? `, ${reviewsAllTime} in tutto` : ""}`,
       before: previous.ratingAvg !== null ? `${previous.ratingAvg.toLocaleString("it-IT")} ★` : "—",
     },
     // Spostamenti chiesti dentro il preavviso per annullare

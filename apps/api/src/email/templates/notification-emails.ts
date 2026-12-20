@@ -826,7 +826,8 @@ const BUILDERS: Record<string, Builder> = {
       ],
       details: [...(slotText(payload.to) ? changeDetails(ctx, payload, "Prima", "Nuova proposta", true) : jobDetails(ctx)), ...quoteFigureRows(payload)],
       cta: clientRequests(),
-      after: ["Se non ti va bene puoi proporre un'altra data o scrivere al professionista in chat."],
+      // Prima diceva solo cosa fare se non va bene (prova alla cieca, docs/changelog/2026-12-20-migliorie-prova-alla-cieca.md).
+      after: ["Se ti va bene, accetta il preventivo: così l'appuntamento è fissato. Se non ti va bene puoi proporre un'altra data o scrivere al professionista in chat."],
     };
   },
   // Preventivo aggiornato (voci o note) senza cambio di data (docs/CHANGELOG.md §196).

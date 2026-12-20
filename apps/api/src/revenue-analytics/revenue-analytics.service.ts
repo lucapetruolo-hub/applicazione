@@ -208,9 +208,12 @@ export class RevenueAnalyticsService {
     const previousEndInclusive = new Date(start.getTime() - DAY_MS);
     const previousStart = new Date(start.getTime() - spanDays * DAY_MS);
 
-    const [rows, previousRows] = await Promise.all([
+    const [rows, previousRows, reviewsAllTime] = await Promise.all([
       this.loadStatsRows(professionalProfileId, start, endInclusive),
       this.loadStatsRows(professionalProfileId, previousStart, previousEndInclusive),
+      // "1 recensione nel periodo" senza il totale non diceva quante in tutto
+      // (prova alla cieca, docs/changelog/2026-12-20-migliorie-prova-alla-cieca.md).
+      this.prisma.review.count({ where: { hiddenAt: null, booking: { professionalProfileId } } }),
     ]);
     const granularity = spanDays <= MAX_DAILY_SPAN_DAYS ? "day" : "month";
     return {
@@ -222,6 +225,7 @@ export class RevenueAnalyticsService {
       previousFrom: dayKey(previousStart),
       previousTo: dayKey(previousEndInclusive),
       previous: totalsOf(previousRows),
+      reviewsAllTime,
     };
   }
 
