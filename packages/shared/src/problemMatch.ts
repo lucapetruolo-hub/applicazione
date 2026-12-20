@@ -203,6 +203,9 @@ export const TRADE_NAMES: readonly { words: readonly string[]; categories: reado
   { words: ["tecnico elettrodomestic", "tecnico di elettrodomestic", "tecnico per elettrodomestic", "tecnico lavatric", "tecnico della lavatric", "tecnico frigorifer", "tecnico del frigorifer", "tecnico lavastovigli", "tecnico della lavastovigli", "riparatore", "riparatori", "tecnico per la lavatric", "tecnico per il frigo", "tecnico per la lavastovigli", "tecnico per l asciugatric", "tecnico per il forno", "assistenza elettrodomestic", "centro assistenza", "assistenza tecnica"], categories: ["elettrodomestici"] },
 ];
 
+/** Lavori che il dizionario non decide mai da solo (vedi `confident`). */
+const ALWAYS_ASK_WORDS = ["amianto", "eternit"];
+
 type OutRule = { words: readonly string[]; kind: ProblemOutOfService };
 
 // Guasti degli elettrodomestici: solo con un verbo da guasto o di riparazione,
@@ -461,9 +464,14 @@ export function matchProblem(description: string): ProblemMatch {
 
   // Sicuro solo se un mestiere stacca nettamente gli altri e non c'è niente
   // che lo contraddica: ogni altro caso passa all'intelligenza artificiale.
+  // Amianto ed eternit li decide sempre l'IA: servono ditte iscritte all'Albo
+  // gestori ambientali, nessun mestiere del sito
+  // (docs/changelog/2026-12-20-confini-tra-mestieri.md).
+  const alwaysAsk = ALWAYS_ASK_WORDS.some((word) => containsWord(text, word));
   const confident =
-    (trade !== undefined && outOfService === null) ||
-    (first !== undefined && first.score >= CONFIDENT_MIN && (second === undefined || first.score - second.score >= CONFIDENT_GAP) && outOfService === null && question === null);
+    !alwaysAsk &&
+    ((trade !== undefined && outOfService === null) ||
+    (first !== undefined && first.score >= CONFIDENT_MIN && (second === undefined || first.score - second.score >= CONFIDENT_GAP) && outOfService === null && question === null));
 
   const service = first && outOfService === null ? serviceFromWords(text, first.slug) : null;
 
