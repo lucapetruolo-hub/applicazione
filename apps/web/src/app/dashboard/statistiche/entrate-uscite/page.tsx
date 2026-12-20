@@ -16,7 +16,7 @@ import {
   type CashbookSettings,
   type ExpenseCategory,
 } from "@professionisti/shared";
-import { Button, Icon, Text, YStack, brand, type IconName } from "@professionisti/ui";
+import { Button, Icon, InfoTip, Text, YStack, brand, type IconName } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { PageLoading } from "@/components/PageLoading";
@@ -484,15 +484,15 @@ function TaxCard({ data, onOpenSettings }: { data: CashbookOverview; onOpenSetti
       </div>
       <p className="cb-card-text">
         Da mettere da parte. Stima, da confermare con il tuo commercialista: incassato × {t.coefficientPercent}%
-        {t.socialSecurityPaidEurCents > 0 ? ` meno i contributi INPS segnati (${eur(t.socialSecurityPaidEurCents)})` : ""}, al {t.ratePercent}%.
-      </p>
-      <details className="cb-more">
-        <summary>Scopri di più</summary>
-        <p>
+        {t.socialSecurityPaidEurCents > 0 ? ` meno i contributi INPS segnati (${eur(t.socialSecurityPaidEurCents)})` : ""}, al {t.ratePercent}%. Non comprende i
+        contributi INPS da pagare.{" "}
+        {/* I contributi INPS esclusi sono soldi: restano in vista (prova alla cieca del 20/12/2026).
+            Prima "Scopri di più" che apriva il testo sotto (docs/changelog/2026-12-20-spiegazioni-nella-i-gruppo-2.md). */}
+        <InfoTip label="come è calcolata la stima" title="Come è calcolata la stima" testId="info-stima-imposta">
           Nel forfettario le spese non abbassano le tasse: le conta già il coefficiente. Contano solo i contributi INPS pagati, che puoi segnare come spesa
-          &quot;Contributi INPS&quot;. I contributi INPS da pagare non sono in questa stima.
-        </p>
-      </details>
+          &quot;Contributi INPS&quot;. Coefficiente e aliquota (5% o 15%) li cambi in Impostazioni.
+        </InfoTip>
+      </p>
     </section>
   );
 }
