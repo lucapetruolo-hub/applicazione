@@ -501,6 +501,10 @@ export class QuotesService {
         businessName: professionalProfile.businessName,
         // Se cambiano anche le cifre, l'email le dice insieme alla data.
         ...priceFigures,
+        // Il totale sempre, per vederlo prima di accettare (Luca sì il 20/12, docs/changelog/2026-12-20-migliorie-prova-alla-cieca.md).
+        total: formatServicePriceRange(totalsAfter.totalMinEurCents, totalsAfter.totalMaxEurCents),
+        // "(non cambia)" solo quando è sicuro: c'era un totale e non è un nuovo invio.
+        ...(totalsBefore && !isResend && !priceChanged ? { totalUnchanged: true } : {}),
         ...itemFigures,
         change: scheduleChange,
         // Prima e dopo nell'email (docs/CHANGELOG.md §228).
@@ -1451,9 +1455,14 @@ export class QuotesService {
       { start: quote.clientProposedDate ?? quote.estimatedStartDate, end: quote.clientProposedEndDate ?? quote.estimatedEndDate },
       { start: estimatedStartDate, end: estimatedEndDate },
     );
+    // Il totale sempre, per vederlo prima di accettare (Luca sì il 20/12, docs/changelog/2026-12-20-migliorie-prova-alla-cieca.md).
+    const totals = quotePriceTotals(await this.prisma.quoteItem.findMany({ where: { quoteId: quote.id }, select: { priceMinEurCents: true, priceMaxEurCents: true } }));
     await this.notificationsService.notify(quote.guidedRequest.clientId, "QUOTE_DATE_CHANGED", {
       guidedRequestId: quote.guidedRequestId,
       quoteId: quote.id,
+      total: formatServicePriceRange(totals.totalMinEurCents, totals.totalMaxEurCents),
+      // Qui cambia solo la data: le voci restano quelle.
+      totalUnchanged: true,
       ...(change ? { change } : { noteOnly: true, ...(quote.professionalCounterNote?.trim() ? { previousNote: quote.professionalCounterNote.trim() } : {}) }),
       ...(input.note?.trim() ? { note: input.note.trim() } : {}),
       from: slotPayload(quote.clientProposedDate ?? quote.estimatedStartDate, quote.clientProposedDate ? quote.clientProposedEndDate : quote.estimatedEndDate),

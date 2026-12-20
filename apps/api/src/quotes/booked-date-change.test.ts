@@ -307,3 +307,14 @@ describe("chi ha chiesto per primo lo spostamento", () => {
     expect(proposedByProfessionalFirst({ rescheduleRequestedAt: null, rescheduleProposedBy: null, clientCantComeAt: null })).toBe(false);
   });
 });
+
+describe("Nuovo orario in un preventivo non ancora accettato", () => {
+  it("l'email al cliente ha il totale del preventivo anche se il prezzo non cambia (migliorie del 20/12)", async () => {
+    const { service, quote, prisma, notify } = setup();
+    Object.assign(quote, { status: "MODIFICATION_REQUESTED", clientProposedDate: FAR, clientProposedEndDate: FAR_END });
+    prisma.quote.findUnique.mockImplementation((async () => ({ ...quote, booking: null })) as unknown as typeof prisma.quote.findUnique);
+    Object.assign(prisma, { quoteItem: { findMany: vi.fn(async () => [{ priceMinEurCents: 8000, priceMaxEurCents: 8000 }, { priceMinEurCents: 4000, priceMaxEurCents: 6000 }]) } });
+    await service.counterProposeDate("pro1", "q1", PROPOSAL);
+    expect(notify).toHaveBeenCalledWith("c1", "QUOTE_DATE_CHANGED", expect.objectContaining({ total: "120–140\u00A0€", totalUnchanged: true }));
+  });
+});

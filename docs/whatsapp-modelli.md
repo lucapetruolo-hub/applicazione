@@ -40,7 +40,7 @@ caratteri, pulsanti entro 25, nessuna promozione.
   >
   > Hai l'appuntamento con {{2}}. Indirizzo e dettagli sono nella tua richiesta.
   >
-  > Ci sarai? Rispondi con un pulsante qui sotto: «Non posso più» avvisa il professionista ma non annulla: l'appuntamento resta finché non proponi un'altra data o lo annulli dalla richiesta.
+  > Ci sarai? Rispondi con un pulsante qui sotto: «Non posso più» avvisa il professionista ma non annulla: l'appuntamento resta finché non proponi un'altra data o lo annulli dalla richiesta. «Non ricevere più» ferma tutti i nostri messaggi WhatsApp, non le email.
 
 - Esempio delle variabili: {{1}} = "giovedì 5 novembre alle 10:30", {{2}} = "Rossi Idraulica"
 - Piè di pagina: "Messaggio automatico: rispondi con i pulsanti"
@@ -60,7 +60,7 @@ preavviso inizi (mai di notte, al massimo le 20 della sera prima).
   >
   > Hai l'appuntamento con {{2}}. Se non puoi più esserci, annulla dalla tua richiesta entro {{3}}: così l'acconto ti torna indietro.
   >
-  > Ci sarai? Rispondi con un pulsante qui sotto: «Non posso più» avvisa il professionista ma non annulla: l'appuntamento resta finché non proponi un'altra data o lo annulli dalla richiesta.
+  > Ci sarai? Rispondi con un pulsante qui sotto: «Non posso più» avvisa il professionista ma non annulla: l'appuntamento resta finché non proponi un'altra data o lo annulli dalla richiesta. «Non ricevere più» ferma tutti i nostri messaggi WhatsApp, non le email.
 
 - Esempio delle variabili: {{1}} = "giovedì 5 novembre alle 10:30", {{2}} = "Rossi Idraulica", {{3}} = "martedì 3 novembre alle 10:30"
 - Piè di pagina e pulsanti: come `promemoria_appuntamento_cliente`

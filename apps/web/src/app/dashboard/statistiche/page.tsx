@@ -75,9 +75,22 @@ function formatMetric(key: MetricKey, value: number): string {
   return key === "revenueEurCents" ? formatEuro(value) : new Intl.NumberFormat("it-IT").format(Math.round(value));
 }
 
-function percent(numerator: number, denominator: number): string {
-  return denominator > 0 ? `${Math.round((numerator / denominator) * 100)}%` : "—";
+/**
+ * Al posto del trattino "—", che alla prova alla cieca sembrava un errore o una
+ * pagina che carica (Luca sì il 20/12, docs/changelog/2026-12-20-migliorie-prova-alla-cieca.md).
+ */
+const NO_DATA = "Nessun dato";
+const NO_RATING = "Nessun voto";
+
+function percent(numerator: number, denominator: number, empty: string): string {
+  return denominator > 0 ? `${Math.round((numerator / denominator) * 100)}%` : empty;
 }
+
+/** Cosa manca, detto per nome: "Nessun dato" ovunque sembrava una pagina rotta (seconda prova alla cieca del 20/12). */
+const NO_REQUESTS = "Nessuna richiesta";
+const NO_QUOTES = "Nessun preventivo";
+const NO_COMPLETED = "Nessun lavoro terminato";
+const EMPTY_VALUES = new Set([NO_REQUESTS, NO_QUOTES, NO_COMPLETED, NO_RATING]);
 
 export default function DashboardStatistichePage() {
   const { user, token, isLoading } = useAuth();
@@ -289,7 +302,7 @@ export default function DashboardStatistichePage() {
               </details>
             </section>
 
-            <RatiosSection totals={data.totals} previous={data.previous} reviewsAllTime={data.reviewsAllTime} />
+            <RatiosSection totals={data.totals} previous={data.previous} reviewsAllTime={data.reviewsAllTime} ratingAvgAllTime={data.ratingAvgAllTime ?? null} />
             <ZoneComparison token={token} />
           </>
         ) : null}
@@ -342,33 +355,46 @@ function MetricTile({
 }
 
 /** Rapporti che dicono come stai lavorando, non solo quanto. */
-function RatiosSection({ totals, previous, reviewsAllTime }: { totals: ProfessionalStatsTotals; previous: ProfessionalStatsTotals; reviewsAllTime?: number }) {
+function RatiosSection({
+  totals,
+  previous,
+  reviewsAllTime,
+  ratingAvgAllTime,
+}: {
+  totals: ProfessionalStatsTotals;
+  previous: ProfessionalStatsTotals;
+  reviewsAllTime?: number;
+  ratingAvgAllTime: number | null;
+}) {
   const ratios = [
     {
       label: "Richieste a cui hai risposto",
-      value: percent(Math.min(totals.quotes, totals.requests), totals.requests),
+      value: percent(Math.min(totals.quotes, totals.requests), totals.requests, NO_REQUESTS),
       detail: `${totals.quotes === 1 ? "1 preventivo" : `${totals.quotes} preventivi`} su ${totals.requests === 1 ? "1 richiesta" : `${totals.requests} richieste`}`,
-      before: percent(Math.min(previous.quotes, previous.requests), previous.requests),
+      before: percent(Math.min(previous.quotes, previous.requests), previous.requests, NO_REQUESTS),
     },
     {
       label: "Preventivi accettati",
-      value: percent(totals.won, totals.quotes),
+      value: percent(totals.won, totals.quotes, NO_QUOTES),
       detail: `${totals.won === 1 ? "1 lavoro fissato" : `${totals.won} lavori fissati`} su ${totals.quotes === 1 ? "1 preventivo" : `${totals.quotes} preventivi`}`,
-      before: percent(previous.won, previous.quotes),
+      before: percent(previous.won, previous.quotes, NO_QUOTES),
     },
     {
       label: "Valore medio per lavoro",
-      value: totals.completed > 0 ? formatEuro(totals.revenueEurCents / totals.completed) : "—",
+      value: totals.completed > 0 ? formatEuro(totals.revenueEurCents / totals.completed) : NO_COMPLETED,
       detail: `${totals.completed} ${totals.completed === 1 ? "lavoro terminato" : "lavori terminati"}`,
-      before: previous.completed > 0 ? formatEuro(previous.revenueEurCents / previous.completed) : "—",
+      before: previous.completed > 0 ? formatEuro(previous.revenueEurCents / previous.completed) : NO_COMPLETED,
     },
     {
       // "Recensioni ricevute: 5 ★" si leggeva come cinque recensioni (prova alla
       // cieca, docs/changelog/2026-12-17-prova-alla-cieca.md).
       label: "Voto medio nel periodo",
-      value: totals.ratingAvg !== null ? `${totals.ratingAvg.toLocaleString("it-IT")} ★` : "—",
-      detail: `${totals.reviews} ${totals.reviews === 1 ? "recensione" : "recensioni"} nel periodo${reviewsAllTime !== undefined ? `, ${reviewsAllTime} in tutto` : ""}`,
-      before: previous.ratingAvg !== null ? `${previous.ratingAvg.toLocaleString("it-IT")} ★` : "—",
+      value: totals.ratingAvg !== null ? `${totals.ratingAvg.toLocaleString("it-IT")} ★` : NO_RATING,
+      // Accanto, il voto di sempre del profilo (Luca sì il 20/12, docs/changelog/2026-12-20-migliorie-prova-alla-cieca.md).
+      // Su una riga sua, se no il 4,6 sembrava del periodo (seconda prova alla cieca del 20/12).
+      detail: `${totals.reviews} ${totals.reviews === 1 ? "recensione" : "recensioni"} nel periodo`,
+      extra: allTimeReviewsText(reviewsAllTime, ratingAvgAllTime),
+      before: previous.ratingAvg !== null ? `${previous.ratingAvg.toLocaleString("it-IT")} ★` : NO_RATING,
     },
     // Spostamenti chiesti dentro il preavviso per annullare
     // (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md): meno sono, più i clienti si fidano.
@@ -391,14 +417,22 @@ function RatiosSection({ totals, previous, reviewsAllTime }: { totals: Professio
         {ratios.map((r) => (
           <div key={r.label} className="pstats-ratio">
             <span className="pstats-kpi-label">{r.label}</span>
-            <span className="pstats-ratio-value">{r.value}</span>
+            <span className={EMPTY_VALUES.has(r.value) ? "pstats-ratio-value pstats-ratio-value-empty" : "pstats-ratio-value"}>{r.value}</span>
             <span className="pstats-ratio-detail">{r.detail}</span>
+            {"extra" in r && r.extra ? <span className="pstats-ratio-detail pstats-ratio-alltime">{r.extra}</span> : null}
             <span className="pstats-ratio-detail">Periodo precedente: {r.before}</span>
           </div>
         ))}
       </div>
     </section>
   );
+}
+
+/** "Da sempre: 4,6 ★ su 12 recensioni" (niente se l'API non lo manda). */
+function allTimeReviewsText(reviews: number | undefined, ratingAvg: number | null): string | undefined {
+  if (reviews === undefined) return undefined;
+  const count = `${reviews} ${reviews === 1 ? "recensione" : "recensioni"}`;
+  return reviews > 0 && ratingAvg !== null ? `Da sempre: ${ratingAvg.toLocaleString("it-IT")} ★ su ${count}` : `Da sempre: ${count}`;
 }
 
 function formatMinutes(minutes: number): string {
@@ -437,17 +471,17 @@ function ZoneComparison({ token }: { token: string | null }) {
     {
       label: "Visite al profilo, ultimi 30 giorni",
       mine: String(insights.profileViews30d),
-      area: insights.areaAvgProfileViews30d !== null ? String(insights.areaAvgProfileViews30d) : "—",
+      area: insights.areaAvgProfileViews30d !== null ? String(insights.areaAvgProfileViews30d) : NO_DATA,
     },
     {
       label: "Tempo per rispondere a una richiesta",
-      mine: insights.avgResponseTimeMinutes !== null ? formatMinutes(insights.avgResponseTimeMinutes) : "—",
-      area: insights.areaAvgResponseTimeMinutes !== null ? formatMinutes(insights.areaAvgResponseTimeMinutes) : "—",
+      mine: insights.avgResponseTimeMinutes !== null ? formatMinutes(insights.avgResponseTimeMinutes) : NO_DATA,
+      area: insights.areaAvgResponseTimeMinutes !== null ? formatMinutes(insights.areaAvgResponseTimeMinutes) : NO_DATA,
     },
     {
       label: "Risposta in chat, di solito",
-      mine: insights.chatReplyMinutes != null ? formatMinutes(insights.chatReplyMinutes) : "—",
-      area: insights.areaChatReplyMinutes != null ? formatMinutes(insights.areaChatReplyMinutes) : "—",
+      mine: insights.chatReplyMinutes != null ? formatMinutes(insights.chatReplyMinutes) : NO_DATA,
+      area: insights.areaChatReplyMinutes != null ? formatMinutes(insights.areaChatReplyMinutes) : NO_DATA,
     },
   ];
   return (

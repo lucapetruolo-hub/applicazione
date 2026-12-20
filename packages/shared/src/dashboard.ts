@@ -725,6 +725,8 @@ export type ProfessionalStats = {
   previous: ProfessionalStatsTotals;
   /** Recensioni visibili di sempre, accanto a quelle del periodo (migliorie della prova alla cieca, 20/12/2026). */
   reviewsAllTime?: number;
+  /** Voto medio di sempre, quello del profilo pubblico (stesse migliorie). */
+  ratingAvgAllTime?: number | null;
 };
 
 /**
