@@ -45,11 +45,13 @@ test("cliente: richiesta in attesa con l'orologio, non il fulmine, e avvisi uno 
 
 test("professionista: in Statistiche il voto medio non sembra un numero di recensioni", async ({ browser }) => {
   const pro = await createProfessional(prisma, `Idraulica Voto Medio ${Date.now()}`);
+  // Le stelle di sempre del profilo, quelle che vede il cliente (Luca sì il 20/12).
+  await prisma.professionalProfile.update({ where: { id: pro.id }, data: { reviewCount: 12, reviewRating: 4.6 } });
   const page = await pageAsClient(browser, pro.userId, COMPUTER);
   await page.goto("/dashboard/statistiche");
   await expect(page.getByText("Voto medio nel periodo")).toBeVisible();
   // Il totale di sempre accanto a quelle del periodo (migliorie del 20/12).
-  await expect(page.getByText("0 recensioni nel periodo, 0 in tutto")).toBeVisible();
+  await expect(page.getByText("0 recensioni nel periodo. In tutto: 12 recensioni, voto medio 4,6 ★")).toBeVisible();
   await expect(page.getByText("Recensioni ricevute", { exact: true })).toHaveCount(0);
   await page.context().close();
 });

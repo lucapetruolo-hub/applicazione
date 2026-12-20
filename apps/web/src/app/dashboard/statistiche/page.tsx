@@ -289,7 +289,7 @@ export default function DashboardStatistichePage() {
               </details>
             </section>
 
-            <RatiosSection totals={data.totals} previous={data.previous} reviewsAllTime={data.reviewsAllTime} />
+            <RatiosSection totals={data.totals} previous={data.previous} reviewsAllTime={data.reviewsAllTime} ratingAvgAllTime={data.ratingAvgAllTime ?? null} />
             <ZoneComparison token={token} />
           </>
         ) : null}
@@ -342,7 +342,17 @@ function MetricTile({
 }
 
 /** Rapporti che dicono come stai lavorando, non solo quanto. */
-function RatiosSection({ totals, previous, reviewsAllTime }: { totals: ProfessionalStatsTotals; previous: ProfessionalStatsTotals; reviewsAllTime?: number }) {
+function RatiosSection({
+  totals,
+  previous,
+  reviewsAllTime,
+  ratingAvgAllTime,
+}: {
+  totals: ProfessionalStatsTotals;
+  previous: ProfessionalStatsTotals;
+  reviewsAllTime?: number;
+  ratingAvgAllTime: number | null;
+}) {
   const ratios = [
     {
       label: "Richieste a cui hai risposto",
@@ -367,7 +377,8 @@ function RatiosSection({ totals, previous, reviewsAllTime }: { totals: Professio
       // cieca, docs/changelog/2026-12-17-prova-alla-cieca.md).
       label: "Voto medio nel periodo",
       value: totals.ratingAvg !== null ? `${totals.ratingAvg.toLocaleString("it-IT")} ★` : "—",
-      detail: `${totals.reviews} ${totals.reviews === 1 ? "recensione" : "recensioni"} nel periodo${reviewsAllTime !== undefined ? `, ${reviewsAllTime} in tutto` : ""}`,
+      // Accanto, il voto di sempre del profilo (Luca sì il 20/12, docs/changelog/2026-12-20-migliorie-prova-alla-cieca.md).
+      detail: `${totals.reviews} ${totals.reviews === 1 ? "recensione" : "recensioni"} nel periodo${allTimeReviewsText(reviewsAllTime, ratingAvgAllTime)}`,
       before: previous.ratingAvg !== null ? `${previous.ratingAvg.toLocaleString("it-IT")} ★` : "—",
     },
     // Spostamenti chiesti dentro il preavviso per annullare
@@ -399,6 +410,13 @@ function RatiosSection({ totals, previous, reviewsAllTime }: { totals: Professio
       </div>
     </section>
   );
+}
+
+/** ". In tutto: 12 recensioni, voto medio 4,6 ★" (vuoto se l'API non lo manda). */
+function allTimeReviewsText(reviews: number | undefined, ratingAvg: number | null): string {
+  if (reviews === undefined) return "";
+  const count = `${reviews} ${reviews === 1 ? "recensione" : "recensioni"}`;
+  return reviews > 0 && ratingAvg !== null ? `. In tutto: ${count}, voto medio ${ratingAvg.toLocaleString("it-IT")} ★` : `. In tutto: ${count}`;
 }
 
 function formatMinutes(minutes: number): string {

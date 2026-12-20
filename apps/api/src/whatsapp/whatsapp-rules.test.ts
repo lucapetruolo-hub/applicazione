@@ -165,7 +165,7 @@ describe("testi dei messaggi", () => {
       "Rossi Idraulica",
     ]);
     expect(text).toBe(
-      "*Promemoria: giovedì 5 novembre alle 10:30*\n\nHai l'appuntamento con Rossi Idraulica. Indirizzo e dettagli sono nella tua richiesta.\n\nCi sarai? Rispondi con un pulsante qui sotto: «Non posso più» avvisa il professionista ma non annulla: l'appuntamento resta finché non proponi un'altra data o lo annulli dalla richiesta.",
+      "*Promemoria: giovedì 5 novembre alle 10:30*\n\nHai l'appuntamento con Rossi Idraulica. Indirizzo e dettagli sono nella tua richiesta.\n\nCi sarai? Rispondi con un pulsante qui sotto: «Non posso più» avvisa il professionista ma non annulla: l'appuntamento resta finché non proponi un'altra data o lo annulli dalla richiesta. «Non ricevere più» ferma tutti i nostri messaggi WhatsApp, non le email.",
     );
     expect(text).not.toContain("domani");
   });

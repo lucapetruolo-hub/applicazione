@@ -229,7 +229,12 @@ function quoteFigureRows(payload: Payload): { label: string; value: string }[] {
     : [];
   return [
     ...items.map((item) => ({ label: item.name, value: item.price })),
-    ...(typeof payload.priceAfter === "string" ? [{ label: "Totale indicativo", value: payload.priceAfter }] : []),
+    // Il totale anche quando non cambia (Luca sì il 20/12, docs/changelog/2026-12-20-migliorie-prova-alla-cieca.md).
+    ...(typeof payload.priceAfter === "string"
+      ? [{ label: "Totale indicativo", value: payload.priceAfter }]
+      : typeof payload.total === "string"
+        ? [{ label: "Totale indicativo", value: payload.total }]
+        : []),
   ];
 }
 
