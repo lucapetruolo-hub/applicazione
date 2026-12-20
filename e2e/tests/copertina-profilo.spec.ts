@@ -101,11 +101,8 @@ test("scorrendo in su si vede la copertina", async ({ page }) => {
 
 test("il pulsante con la freccia porta in cima alla copertina e poi sparisce", async ({ page }) => {
   await openAndMeasure(page, ids.withCover, "Marco Bianchi Idraulica");
-  const peek = page.getByRole("button", { name: "Vedi lo sfondo del profilo" });
+  const peek = page.getByRole("button", { name: "Vedi la foto di copertina" });
   await expect(peek).toBeVisible();
-  // Con la scritta, su una riga sola: la sola freccia non si capiva (prova alla cieca del 18/12/2026).
-  await expect(peek).toHaveText("Vedi lo sfondo");
-  expect((await peek.boundingBox())!.height).toBeLessThanOrEqual(40);
   await peek.click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(peek).toBeHidden();
@@ -113,7 +110,7 @@ test("il pulsante con la freccia porta in cima alla copertina e poi sparisce", a
 
 test("senza copertina niente pulsante con la freccia", async ({ page }) => {
   await openAndMeasure(page, ids.withoutCover, "Luisa Neri Idraulica");
-  await expect(page.getByRole("button", { name: "Vedi lo sfondo del profilo" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Vedi la foto di copertina" })).toHaveCount(0);
 });
 
 test("senza foto del profilo: iniziali sotto l'icona del mestiere, come nelle schede", async ({ page }) => {

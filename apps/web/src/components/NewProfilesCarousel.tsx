@@ -14,7 +14,7 @@ import text from "./NewProfilesCarousel.module.css";
 // esiste per non far sembrare vuota una "vetrina in evidenza", questo è
 // semplicemente l'elenco dei più recenti, corretto anche con pochi profili).
 const VISIBLE_COUNT = 21;
-// Bollino "Iscritto da poco" per i profili creati negli ultimi 30 giorni (portato qui
+// Bollino "Da poco sul sito" per i profili creati negli ultimi 30 giorni (portato qui
 // dalla vecchia vetrina di ProfessionalsShowcase, docs/CHANGELOG.md §219).
 const NEW_PROFILE_WINDOW_DAYS = 30;
 // Stesso tetto alla cascata delle altre card animate in home (CLAUDE.md §105).

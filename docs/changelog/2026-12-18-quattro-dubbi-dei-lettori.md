@@ -14,18 +14,23 @@ alla cieca della PR 716.
    massimo 3" (`chosenTradesText` in `packages/shared/src/categories.ts`). Con
    più mestieri la riga "Partono N richieste, una per mestiere." resta sotto
    la scheda, quindi "· 2 richieste" non si ripete in alto.
-3. **Freccia in su sulla copertina**: da sola non diceva cosa fa. Ora
-   "Vedi lo sfondo" con l'occhio. Nella seconda prova i lettori capiscono cosa
-   fa, ma dicono che non serve e che non sanno come tornare: proposta a Luca
-   di toglierlo (va contro la miglioria approvata il 16/11).
+3. **Freccia in su sulla copertina**: provata con la scritta "Vedi la foto",
+   poi "Vedi lo sfondo" con l'occhio. Nella seconda prova i lettori capivano
+   cosa fa ma lo trovavano inutile. Proposte a Luca: toglierlo, tenere la
+   scritta o tornare alla sola freccia. **Luca 20/12: resta la sola freccia**,
+   come prima. Codice del pulsante invariato.
 4. **"Se il materiale ce l'hai già, scrivilo qui."**: si vedeva a campo vuoto
    con il mestiere arrivato dal link, e una babysitter la leggeva come una
    frase per tutti. Ora compare solo dopo che si è cominciato a scrivere (4
    caratteri), e resta solo per i mestieri con pezzi.
 
+5. **"Iscritto da poco"** diventa **"Da poco sul sito"** (fumetto "Sul sito da
+   meno di 30 giorni."): era al maschile anche per le donne (Luca 20/12, sì).
+   Stesso bollino in profilo, schede dei risultati e home (`BADGE_INFO.newProfile`).
+
 **Verifica**: `packages/shared/src/materialHint.test.ts` (fallisce senza la
-correzione: 2 prove su 5), `e2e/tests/copertina-profilo.spec.ts` (scritta del
-pulsante, iniziali), `e2e/tests/richiesta-preventivo.spec.ts` (nuove scritte),
+correzione: 2 prove su 5), `e2e/tests/copertina-profilo.spec.ts` (iniziali),
+`scelte-pagine-chiare` e `bollini-telefono` (nuovo nome del bollino), `e2e/tests/richiesta-preventivo.spec.ts` (nuove scritte),
 `cosa-ti-serve-e-altre-scelte.spec.ts` invariata: 66 prove verdi in locale,
 telefono e computer. Prova alla cieca in due giri, registro
 `analisi/prove-alla-cieca.md` (cartella del progetto), foto in

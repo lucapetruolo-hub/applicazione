@@ -115,7 +115,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
     detailsLabel,
     collapsedPrice,
   } = useProfessionalCardModel(props, useIsPhone());
-  // Sul telefono "Iscritto da poco" e "Assicurazione RC" dietro un "+N" (vedi professionalCardModel.ts).
+  // Sul telefono "Da poco sul sito" e "Assicurazione RC" dietro un "+N" (vedi professionalCardModel.ts).
   const extraBadgeClass = showAllBadges ? styles.extraBadgeShown : styles.extraBadge;
 
   // Freccia per scorrere i giorni della mini-agenda.
@@ -227,7 +227,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
                   <BadgeInfo info="newProfile">
                     <div className={cx("is_View", styles.badge, styles.badgeGreen)}>
                       <Icon name="sprout" size={13} color={brand.cianografiaScuro} strokeWidth={2} />
-                      <span className={cx("is_Text font_body", styles.badgeText, styles.textGreenDark)}>Iscritto da poco</span>
+                      <span className={cx("is_Text font_body", styles.badgeText, styles.textGreenDark)}>Da poco sul sito</span>
                     </div>
                   </BadgeInfo>
                 </div>
