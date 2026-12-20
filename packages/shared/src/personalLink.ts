@@ -39,7 +39,10 @@ export function personalLinkStorageKey(professionalProfileId: string): string {
  * diventa "S.r.l.." (prova alla cieca del 18/12/2026).
  */
 function nameBeforeDot(businessName: string): string {
-  return businessName.trim().replace(/\.+$/, "");
+  // Un ciclo e non /\.+$/: con tanti punti di fila quell'espressione rallenta (avviso CodeQL sulla PR 724).
+  let name = businessName.trim();
+  while (name.endsWith(".")) name = name.slice(0, -1);
+  return name;
 }
 
 /** Messaggio già pronto di "Invita un tuo cliente", che il professionista può cambiare. */

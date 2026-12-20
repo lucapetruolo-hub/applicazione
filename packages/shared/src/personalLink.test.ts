@@ -109,4 +109,11 @@ describe("messaggi d'invito con un nome che finisce con il punto", () => {
     assert.match(colleagueInviteMessage(input), /sono Ricci Decorazioni S\.r\.l\. Per preventivi/);
     assert.doesNotMatch(personalInviteMessage(input), /\.\./);
   });
+
+  it("un nome con moltissimi punti di fila non rallenta (avviso CodeQL)", () => {
+    const input = { businessName: `a${".".repeat(50000)}b`, siteName: "Professionisti", url: "https://esempio.it/p/abc123" };
+    const start = Date.now();
+    personalInviteMessage(input);
+    assert.ok(Date.now() - start < 200);
+  });
 });
