@@ -180,6 +180,25 @@ function tradeSearchIndex(): Entry[] {
 }
 
 /**
+ * Il mestiere quando tutto quello scritto è un suo nome ("parquettista",
+ * "pittore", "colf", "serramentista"): la barra di ricerca porta alla pagina
+ * del mestiere e non ai risultati per problema (scelta 8 di Luca del
+ * 15/12/2026, docs/changelog/2026-12-17-nomi-dei-mestieri-pagina.md). Solo
+ * nomi interi e scritti giusti, mai specializzazioni o prestazioni. Un nome
+ * che porta a più mestieri ("termoidraulico", "impiantista") dà `null`: i
+ * risultati per problema li mostrano tutti.
+ */
+export function tradeByName(query: string): ProfessionalCategorySlug | null {
+  const words = tradeSearchWords(query);
+  if (words.length === 0) return null;
+  const slugs = new Set<ProfessionalCategorySlug>();
+  for (const entry of tradeSearchIndex()) {
+    if ((entry.kind === "nome" || entry.kind === "altro-nome") && wholeName(words, entry)) slugs.add(entry.slug);
+  }
+  return slugs.size === 1 ? [...slugs][0]! : null;
+}
+
+/**
  * Mestieri che corrispondono a quello scritto, dal motivo più forte. Gli
  * errori di battitura contano solo se non c'è niente di scritto giusto; il
  * dizionario dei problemi (`matchProblem`, facoltativo) solo se non c'è

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { PROFESSIONAL_CATEGORIES, type ProblemExample } from "@professionisti/shared";
-import { useProblemMatch, type ProblemMatcher } from "@/lib/problemMatchLazy";
+import { tradeNameMatcher, useProblemMatch, type ProblemMatcher } from "@/lib/problemMatchLazy";
 import type { ProfessionalSuggestion } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { cachedPopularOrder, loadPopularOrder } from "@/lib/categoryOrder";
@@ -79,6 +79,22 @@ function categorySlugFor(query: string): string | undefined {
   return PROFESSIONAL_CATEGORIES.find((category) => category.label.toLowerCase() === normalized)?.slug;
 }
 
+/** Nomi femminili: "Fa anche la colf". */
+const FEMININE_NAMES = /^(colf|domestica|collaboratrice|donna|bambinaia|addetta|impresa)\b/;
+
+/**
+ * Riga sotto il mestiere quando si è scritto un altro suo nome ("Fa anche il
+ * parquettista", scelta di Luca del 17/12/2026): spiega perché compare un nome
+ * diverso. Al plurale, dove l'articolo suonerebbe strano, il nome tra «».
+ */
+export function alsoDoes(query: string): string {
+  const name = query.trim().toLowerCase().replace(/^(un|uno|una|il|lo|la|l')\s*/, "").replace(/\s+/g, " ");
+  const first = name.split(" ")[0] ?? "";
+  if (/i$/.test(first)) return `Per «${name}»`;
+  const article = /^[aeiou]/.test(name) ? "l'" : FEMININE_NAMES.test(name) ? "la " : /^(s[^aeiou]|z|gn|ps|x|y)/.test(name) ? "lo " : "il ";
+  return `Fa anche ${article}${name}`;
+}
+
 /**
  * "Ti serve: Idraulico" in cima all'elenco mentre si descrive il problema
  * (docs/CHANGELOG.md §392): solo il dizionario, nessuna chiamata al server a
@@ -86,7 +102,13 @@ function categorySlugFor(query: string): string | undefined {
  */
 function problemSuggestion(query: string, matchProblem: ProblemMatcher | null): ProfessionalSuggestion | null {
   // Il dizionario arriva al primo tocco del campo (`problemMatchLazy.ts`): prima, niente "Ti serve".
-  if (!matchProblem || !looksLikeProblem(query, matchProblem)) return null;
+  if (!matchProblem) return null;
+  // Il nome di un mestiere ("parquettista") propone la pagina del mestiere,
+  // non i risultati per problema (docs/changelog/2026-12-17-nomi-dei-mestieri-pagina.md).
+  const named = categorySlugFor(query) ? undefined : tradeNameMatcher()?.(query);
+  const namedLabel = named ? PROFESSIONAL_CATEGORIES.find((category) => category.slug === named)?.label : undefined;
+  if (named && namedLabel) return { id: `category:${named}`, name: query, title: namedLabel, subtitle: alsoDoes(query), categorySlug: named, city: "" };
+  if (!looksLikeProblem(query, matchProblem)) return null;
   const match = matchProblem(query);
   const first = match.outOfService ? undefined : match.categories[0];
   const label = first ? PROFESSIONAL_CATEGORIES.find((category) => category.slug === first.slug)?.label : undefined;

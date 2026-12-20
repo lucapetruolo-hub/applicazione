@@ -8,13 +8,19 @@ import { useEffect, useState } from "react";
  * problema bisogna prima toccare il campo, quindi arriva in tempo.
  */
 export type ProblemMatcher = typeof import("./problemMatchData").matchProblem;
+/** Il mestiere di un nome scritto per intero ("parquettista" → falegname), arriva con il dizionario. */
+export type TradeNameMatcher = typeof import("./problemMatchData").tradeByName;
 
 let loaded: ProblemMatcher | null = null;
+let loadedTradeName: TradeNameMatcher | null = null;
 let pending: Promise<ProblemMatcher> | null = null;
 
 export function loadProblemMatch(): Promise<ProblemMatcher> {
   pending ??= import("./problemMatchData").then(
-    (module) => (loaded = module.matchProblem),
+    (module) => {
+      loadedTradeName = module.tradeByName;
+      return (loaded = module.matchProblem);
+    },
     (error: unknown) => {
       // Rete caduta: al prossimo tentativo si riprova.
       pending = null;
@@ -22,6 +28,17 @@ export function loadProblemMatch(): Promise<ProblemMatcher> {
     },
   );
   return pending;
+}
+
+/** Il riconoscimento dei nomi dei mestieri, che arriva insieme al dizionario. */
+export async function loadTradeName(): Promise<TradeNameMatcher> {
+  await loadProblemMatch();
+  return loadedTradeName!;
+}
+
+/** Già arrivato con il dizionario, o `null`: per chi ha già in mano il dizionario da `useProblemMatch`. */
+export function tradeNameMatcher(): TradeNameMatcher | null {
+  return loadedTradeName;
 }
 
 /**
