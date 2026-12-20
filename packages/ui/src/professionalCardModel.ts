@@ -124,6 +124,8 @@ export type ProfessionalCardProps = {
   /** Le altre categorie del professionista (fino a 2), mostrate dopo `categoryLabel`. */
   otherCategoryLabels?: string[];
   city: string;
+  /** Quartiere o frazione ("Lido di Ostia"), scritto prima del comune: "Lido di Ostia (Roma)". */
+  cityArea?: string;
   /** Distanza in km dal luogo cercato (ricerca per luogo): mostrata accanto alla città. */
   distanceKm?: number;
   /** Da dove si misura la distanza: "dal centro di Roma" (prova alla cieca del 17/12, docs/changelog/2026-12-20-mappa-come-airbnb.md). */

@@ -335,6 +335,12 @@ model ProfessionalProfile {
   city                         String
   latitude                     Float
   longitude                    Float
+  // Quartiere o frazione della posizione pubblica (~1 km), da Google, scritto
+  // sulle schede al posto di "Roma · a 24 km dal centro di Roma"
+  // (docs/changelog/2026-12-20-quartiere-sulle-schede.md). `cityAreaPosition`
+  // è la posizione pubblica per cui è stato chiesto: se cambia si richiede.
+  cityArea                     String?
+  cityAreaPosition             String?
   bio                          String?
   // Indirizzo del negozio/laboratorio (facoltativo: molti professionisti a
   // domicilio non ne hanno uno da mostrare pubblicamente), mostrato nella

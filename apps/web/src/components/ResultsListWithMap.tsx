@@ -672,6 +672,7 @@ export function ResultsListWithMap({
       categoryLabel={pro.categoryLabel}
       otherCategoryLabels={pro.categories?.filter((category) => category.slug !== pro.categorySlug).map((category) => category.label)}
       city={pro.city}
+      cityArea={pro.cityArea}
       distanceKm={pro.distanceKm}
       distanceFrom={distanceFrom}
       subTags={pro.subTags.map(subTagLabel)}

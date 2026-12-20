@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 import { Rating } from "./Rating";
 import { PriceLine } from "./PriceLine";
 import { brand } from "./tokens";
-import { formatDistanceKm } from "./cardText";
+import { cardPlaceLine } from "./cardText";
 import {
   SERVICE_PRICE_NOTE,
   AGENDA_VISIBLE_DAYS_PHONE,
@@ -66,6 +66,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
   const {
     businessName,
     city,
+    cityArea,
     distanceKm,
     distanceFrom,
     rating,
@@ -278,7 +279,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
           <div className={cx("is_View", styles.iconLine)}>
             <Icon name="map-pin" size={13} color={brand.grafite70} strokeWidth={1.5} />
             <span className={cx("is_Text", styles.city)}>
-              {distanceKm !== undefined ? `${city} · ${formatDistanceKm(distanceKm)}${distanceFrom ? ` ${distanceFrom}` : ""}` : city}
+              {cardPlaceLine({ city, cityArea, distanceKm, distanceFrom })}
             </span>
           </div>
           {/* In grigio (docs/CHANGELOG.md §349): è un dato, non un'azione. */}

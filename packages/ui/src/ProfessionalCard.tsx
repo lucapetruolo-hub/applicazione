@@ -8,7 +8,7 @@ import { Rating } from "./Rating";
 import { Surface } from "./Surface";
 import { PriceLine } from "./PriceLine";
 import { brand, radiusDoc } from "./tokens";
-import { formatDistanceKm } from "./cardText";
+import { cardPlaceLine } from "./cardText";
 import {
   SERVICE_PRICE_NOTE,
   AGENDA_VISIBLE_DAYS_PHONE,
@@ -44,6 +44,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
   const {
     businessName,
     city,
+    cityArea,
     distanceKm,
     distanceFrom,
     rating,
@@ -331,7 +332,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
           <XStack gap="1" alignItems="center">
             <Icon name="map-pin" size={13} color={brand.grafite70} strokeWidth={1.5} />
             <Text fontSize={16} color={brand.grafite70}>
-              {distanceKm !== undefined ? `${city} · ${formatDistanceKm(distanceKm)}${distanceFrom ? ` ${distanceFrom}` : ""}` : city}
+              {cardPlaceLine({ city, cityArea, distanceKm, distanceFrom })}
             </Text>
           </XStack>
           {/* In grigio (docs/CHANGELOG.md §349): è un dato, non un'azione, e

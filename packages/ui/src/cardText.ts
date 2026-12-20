@@ -27,3 +27,19 @@ export function formatDistanceKm(distanceKm: number): string {
   return `a ${rounded.toString().replace(".", ",")} km`;
 }
 
+
+/**
+ * Riga del luogo sulla scheda (docs/changelog/2026-12-20-quartiere-sulle-schede.md):
+ * "Lido di Ostia · a 24 km dal centro di Roma" invece di "Roma · a 24 km dal
+ * centro di Roma" (non si capiva, prova alla cieca del 20/12). Il comune tra
+ * parentesi solo quando la riga non lo dice già: "Lido di Ostia (Roma)".
+ * "dal centro di Roma" resta intero: con "dal centro" da solo i lettori non
+ * sapevano di quale centro.
+ */
+export function cardPlaceLine(input: { city: string; cityArea?: string; distanceKm?: number; distanceFrom?: string }): string {
+  const from = input.distanceKm !== undefined ? input.distanceFrom : undefined;
+  const sayscity = from === `dal centro di ${input.city}`;
+  const place = input.cityArea ? (sayscity ? input.cityArea : `${input.cityArea} (${input.city})`) : input.city;
+  if (input.distanceKm === undefined) return place;
+  return `${place} · ${formatDistanceKm(input.distanceKm)}${from ? ` ${from}` : ""}`;
+}
