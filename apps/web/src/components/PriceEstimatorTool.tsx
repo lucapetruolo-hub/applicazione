@@ -110,7 +110,10 @@ export function PriceEstimatorTool({ children, initialEntries }: { children?: Re
   const filtered = (entries ?? []).filter((entry) => serviceNameMatches(entry.name, query));
   const visibleEntries = showFullList ? filtered : mostAdded.slice(0, IDLE_VISIBLE_COUNT);
 
-  if (hidden) return <>{children}</>;
+  // Senza prezzi restano le sole domande, senza titolo: tolto lo spazio sopra la loro sezione, che sommato a quello
+  // della sezione prima lasciava un vuoto di 112 px da telefono e 128 da computer (prova alla cieca e Luca,
+  // 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md; `.home-faq-alone` in globals.css).
+  if (hidden) return children ? <div className="home-faq-alone">{children}</div> : null;
 
   return (
     // Larga come le altre sezioni della home, con le voci su due colonne da

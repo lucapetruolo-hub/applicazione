@@ -1111,7 +1111,7 @@ export class OnlineMoneyService {
     finalAmountEurCents: number,
     appFeeEurCents: number,
     opts: { autoCharge?: boolean; waitForClient?: boolean; now?: Date } = {},
-  ): Promise<{ balanceDueEurCents: number; autoChargedEurCents: number; autoChargeAt?: Date }> {
+  ): Promise<{ balanceDueEurCents: number; autoChargedEurCents: number; autoChargeAt?: Date; paidEurCents?: number }> {
     const jp = await this.prisma.jobPayment.findUniqueOrThrow({ where: { id: jobPaymentId } });
     // Col saldo diretto (§237) da Stripe passa solo l'acconto: il saldo online è già a zero.
     const onlineTarget = onlineTargetEurCents(finalAmountEurCents, jp);
@@ -1145,7 +1145,9 @@ export class OnlineMoneyService {
       return { balanceDueEurCents: due, autoChargedEurCents: 0, autoChargeAt };
     }
     if (due > 0 && opts.autoCharge && (await this.chargeSavedCard(jp.id, due))) return { balanceDueEurCents: 0, autoChargedEurCents: due };
-    return { balanceDueEurCents: due, autoChargedEurCents: 0 };
+    // Quanto è già pagato online: l'email "Paga il saldo" lo scrive accanto al prezzo finale
+    // (docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md). Col saldo diretto non serve: nessun saldo online.
+    return { balanceDueEurCents: due, autoChargedEurCents: 0, ...(jp.balanceDirect ? {} : { paidEurCents: jp.paidEurCents }) };
   }
 
   /**

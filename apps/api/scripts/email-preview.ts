@@ -191,7 +191,7 @@ notification("BOOKING_REOPENED_BY_CLIENT", "Professionista", "Lavori e appuntame
 
 // Pagamenti
 notification("JOB_DEPOSIT_PAID", "Professionista", "Pagamenti dei lavori", { amountEurCents: 3600 });
-notification("JOB_BALANCE_DUE", "Cliente", "Pagamenti dei lavori", { amountEurCents: 14400, aboveQuote: true });
+notification("JOB_BALANCE_DUE", "Cliente", "Pagamenti dei lavori", { amountEurCents: 14400, aboveQuote: true, finalAmountEurCents: 18000, paidEurCents: 3600, quoteMinEurCents: 12000, quoteMaxEurCents: 16000 });
 notification("JOB_PAYMENT_CONFIRMED", "Cliente", "Pagamenti dei lavori", { part: "deposit", amountEurCents: 3600, paidTotalEurCents: 3600, remainingEurCents: null, balanceDirect: false, cardBrand: "visa", cardLast4: "4242", paidAt: new Date().toISOString(), paymentRef: "pi_3QxYzAbCdEf12345" });
 notification("JOB_PAYMENT_CONFIRMED", "Cliente", "Pagamenti dei lavori", { part: "balance", amountEurCents: 14400, paidTotalEurCents: 18000, remainingEurCents: 0, cardBrand: "visa", cardLast4: "4242", paidAt: new Date().toISOString(), paymentRef: "pi_3QxYzAbCdEf12345" });
 notification("JOB_BALANCE_AUTO_CHARGED", "Cliente", "Pagamenti dei lavori", { part: "balance", amountEurCents: 14400, paidTotalEurCents: 18000, remainingEurCents: 0, cardBrand: "visa", cardLast4: "4242", paidAt: new Date().toISOString(), paymentRef: "pi_3QxYzAbCdEf12345" });

@@ -19,7 +19,9 @@ const SEVEN_CLIENT = "Il professionista riceve i soldi solo quando confermi che 
 describe("email dei pagamenti online", () => {
   it("38: al professionista, acconto e saldo pagati dicono anche i 7 giorni", () => {
     for (const type of ["JOB_DEPOSIT_PAID", "JOB_BALANCE_PAID"]) {
-      expect(body(type, { amountEurCents: 2400 })).toContain(`Lo ricevi in banca quando il cliente conferma che il lavoro è terminato, ${SEVEN_PRO}`);
+      // 58: "si sblocca", non "lo ricevi in banca": dopo servono i giorni del bonifico.
+      expect(body(type, { amountEurCents: 2400 })).toContain(`Si sblocca quando il cliente conferma che il lavoro è terminato, ${SEVEN_PRO} Poi il bonifico arriva sulla tua banca in 1-4 giorni lavorativi.`);
+      expect(body(type, { amountEurCents: 2400 })).not.toMatch(/Lo ricevi in banca quando/);
     }
   });
 
@@ -66,5 +68,38 @@ describe("email dei pagamenti online", () => {
   it("43: se le righe non tornano al centesimo resta solo il bonifico", () => {
     expect(email("JOB_PAYOUT_SENT", { amountEurCents: 8146, collectedEurCents: 10000, feeEurCents: 800 }).details!.map((row) => row.label)).toEqual(["Bonifico"]);
     expect(email("JOB_PAYOUT_SENT", { amountEurCents: 8146 }).details!.map((row) => row.label)).toEqual(["Bonifico"]);
+  });
+
+  // Scelte 58-62 di Luca del 20/12/2026 (docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
+  it("59: acconto e saldo pagati mostrano la riga \"Ti arrivano\" con il netto", () => {
+    const rows = (type: string) => email(type, { amountEurCents: 20000 }).details!.filter((row) => /Acconto|Saldo|trattenuta|arrivano/.test(row.label)).map((row) => `${row.label}: ${row.value.replace(/\s/g, " ")}`);
+    expect(rows("JOB_DEPOSIT_PAID")).toEqual(["Acconto: €200", "Nostra trattenuta (7% + IVA): − €17,08", "Ti arrivano: €182,92"]);
+    expect(rows("JOB_BALANCE_PAID")).toEqual(["Saldo: €200", "Nostra trattenuta (7% + IVA): − €17,08", "Ti arrivano: €182,92"]);
+  });
+
+  it("60: \"Paga il saldo\" dice di quanto è salito il prezzo", () => {
+    const mail = email("JOB_BALANCE_DUE", { amountEurCents: 14400, aboveQuote: true, finalAmountEurCents: 18000, paidEurCents: 3600, quoteMinEurCents: 12000, quoteMaxEurCents: 16000 });
+    expect(mail.details!.map((row) => `${row.label}: ${row.value.replace(/\s/g, " ")}`)).toEqual(["Preventivo accettato: da €120 a €160", "Prezzo finale: €180", "Già pagato online: − €36", "Saldo da pagare: €144"]);
+    // E lo dice anche la frase: di quanto supera il massimo.
+    expect(mail.paragraphs.join(" ")).toContain("Il prezzo finale supera di **€20** il massimo del preventivo che hai accettato: per questo non lo addebitiamo noi sulla tua carta.");
+    // Prezzo unico nel preventivo: una cifra sola.
+    expect(email("JOB_BALANCE_DUE", { amountEurCents: 6400, finalAmountEurCents: 10000, paidEurCents: 3600, quoteMinEurCents: 8000, quoteMaxEurCents: 8000 }).details![0]).toEqual({ label: "Preventivo accettato", value: expect.stringMatching(/^€80$/) });
+    // Se le cifre non tornano al centesimo, o mancano, resta solo il saldo: mai un conto sbagliato.
+    expect(email("JOB_BALANCE_DUE", { amountEurCents: 14400, finalAmountEurCents: 18000, paidEurCents: 3000 }).details!.map((row) => row.label)).toEqual(["Saldo da pagare"]);
+    expect(email("JOB_BALANCE_DUE", { amountEurCents: 14400 }).details!.map((row) => row.label)).toEqual(["Saldo da pagare"]);
+  });
+
+  it("61: lavoro annullato, \"scrivere a <nome> in chat\"", () => {
+    const text = body("BOOKING_CANCELED_BY_PROFESSIONAL", {});
+    expect(text).toContain("o scrivere a Idraulica Rossi in chat.");
+    expect(text).not.toMatch(/scrivere a questo/);
+  });
+
+  it("62: avviso di trattenuta e cassetto fiscale spiegati", () => {
+    for (const type of ["JOB_DEPOSIT_PAID", "JOB_BALANCE_PAID"]) {
+      const text = body(type, { amountEurCents: 2400 });
+      expect(text).toContain("l'avviso di trattenuta in PDF: è il conto di quanto abbiamo trattenuto su questo lavoro, non è una fattura.");
+      expect(text).toContain("nel tuo cassetto fiscale, la tua area sul sito dell'Agenzia delle Entrate.");
+    }
   });
 });

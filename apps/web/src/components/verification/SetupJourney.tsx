@@ -25,11 +25,19 @@ export type JourneyStep = {
   action?: { href: string; label: string };
   /** Pagina che spiega il passo, accanto al pulsante (pagamenti online: costi e tempi, Luca 20/12/2026). */
   more?: { href: string; label: string; ariaLabel: string };
+  /** Riga piccola sotto il pulsante: cosa viene chiesto dopo averlo premuto. */
+  after?: string;
 };
 
 // "Come funziona" accanto ad "Attiva": costo e tempi stanno nella pagina "Come vieni pagato", non nella riga di Oggi
 // (docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
 const PAYMENTS_MORE = { href: "/per-professionisti/pagamenti", label: "Come funziona", ariaLabel: "Come funzionano i pagamenti online" };
+
+// Cosa chiede il passo dopo "Attiva": prima si premeva senza sapere che servono i dati e il conto bancario
+// (prova alla cieca e Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
+// Mai il costo qui accanto: sta dietro "Come funziona" (scelta di Luca del 20/12).
+// Comincia con il nome del pulsante: nel riquadro corto di Oggi, da telefono, la riga sta sopra il pulsante.
+export const PAYMENTS_AFTER = 'Con "Attiva", Stripe (la società dei pagamenti con carta) ti chiede i tuoi dati e il conto bancario su cui ricevere i bonifici.';
 
 // Scheda "Pagamenti online" dell'area Fisco e pagamenti (docs/changelog/2026-10-28-fisco-e-pagamenti-schede.md):
 // prima un'ancora in fondo a Dati fiscali, che resta e rimanda qui.
@@ -147,7 +155,7 @@ export function setupJourney(status: MyVerificationStatus, stripeVerified: boole
     steps.push({ ...base, state: "locked", text: !planReady ? "Dopo il piano." : identityStep ? "Dopo la verifica dell'identità." : "Dopo i dati fiscali." });
   else steps.push({ ...base, state: "current", // Mai "acconto prima del lavoro": si leggeva "lo incassi prima" (docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
     // "A lavoro terminato" da solo si leggeva "appena finisco" (docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
-    text: "Il cliente paga l'acconto con la carta quando accetta. Tu lo ricevi quando conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.", action: { href: PAYMENTS_ANCHOR, label: "Attiva i pagamenti online" }, more: PAYMENTS_MORE });
+    text: "Il cliente paga l'acconto con la carta quando accetta. Tu lo ricevi quando conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.", action: { href: PAYMENTS_ANCHOR, label: "Attiva i pagamenti online" }, more: PAYMENTS_MORE, after: PAYMENTS_AFTER });
 
   return steps;
 }
@@ -262,6 +270,11 @@ export function SetupJourneyView({ steps, title = "Completa il profilo" }: { ste
                     </Link>
                     {step.more ? <StepMoreLink more={step.more} /> : null}
                   </XStack>
+                ) : null}
+                {active && step.action && step.after ? (
+                  <Text fontSize={13} color={brand.grafite70} data-testid="passo-dopo">
+                    {step.after}
+                  </Text>
                 ) : null}
               </YStack>
             </li>
@@ -502,6 +515,11 @@ function SetupJourneyCompact({ steps, step }: { steps: JourneyStep[]; step: Jour
               </>
             ) : null}
           </Text>
+          {step.action && step.after ? (
+            <Text fontSize={13} color={brand.grafite70} data-testid="passo-dopo">
+              {step.after}
+            </Text>
+          ) : null}
         </YStack>
       </XStack>
       {step.action ? (
