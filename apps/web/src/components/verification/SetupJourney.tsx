@@ -23,7 +23,13 @@ export type JourneyStep = {
   optional?: boolean;
   /** Solo sul passo da fare adesso: una cosa alla volta. */
   action?: { href: string; label: string };
+  /** Pagina che spiega il passo, accanto al pulsante (pagamenti online: costi e tempi, Luca 20/12/2026). */
+  more?: { href: string; label: string; ariaLabel: string };
 };
+
+// "Come funziona" accanto ad "Attiva": costo e tempi stanno nella pagina "Come vieni pagato", non nella riga di Oggi
+// (docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
+const PAYMENTS_MORE = { href: "/per-professionisti/pagamenti", label: "Come funziona", ariaLabel: "Come funzionano i pagamenti online" };
 
 // Scheda "Pagamenti online" dell'area Fisco e pagamenti (docs/changelog/2026-10-28-fisco-e-pagamenti-schede.md):
 // prima un'ancora in fondo a Dati fiscali, che resta e rimanda qui.
@@ -141,7 +147,7 @@ export function setupJourney(status: MyVerificationStatus, stripeVerified: boole
     steps.push({ ...base, state: "locked", text: !planReady ? "Dopo il piano." : identityStep ? "Dopo la verifica dell'identità." : "Dopo i dati fiscali." });
   else steps.push({ ...base, state: "current", // Mai "acconto prima del lavoro": si leggeva "lo incassi prima" (docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
     // "A lavoro terminato" da solo si leggeva "appena finisco" (docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
-    text: "Il cliente paga l'acconto con la carta quando accetta. Tu lo ricevi quando conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.", action: { href: PAYMENTS_ANCHOR, label: "Attiva i pagamenti online" } });
+    text: "Il cliente paga l'acconto con la carta quando accetta. Tu lo ricevi quando conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.", action: { href: PAYMENTS_ANCHOR, label: "Attiva i pagamenti online" }, more: PAYMENTS_MORE });
 
   return steps;
 }
@@ -198,6 +204,15 @@ function StepMarker({ step, index, size = 36 }: { step: JourneyStep; index: numb
   );
 }
 
+function StepMoreLink({ more }: { more: NonNullable<JourneyStep["more"]> }) {
+  return (
+    // Comincia con la scritta che si vede (axe label-content-name-mismatch).
+    <Link href={more.href} aria-label={more.ariaLabel} data-testid="passo-come-funziona" style={{ color: brand.cianografiaScuro, fontWeight: 700, whiteSpace: "nowrap" }}>
+      {more.label}
+    </Link>
+  );
+}
+
 const STATE_LABEL: Record<JourneyStepState, string> = { done: "Fatto", waiting: "In verifica", current: "Da fare", locked: "Dopo" };
 
 /** Il percorso completo, con l'unico pulsante sul passo da fare adesso (Oggi). */
@@ -241,9 +256,12 @@ export function SetupJourneyView({ steps, title = "Completa il profilo" }: { ste
                   {step.text}
                 </Text>
                 {active && step.action ? (
-                  <Link href={step.action.href} style={{ textDecoration: "none", alignSelf: "flex-start", marginTop: 8 }}>
-                    <Button tabIndex={-1} variant="primary">{step.action.label}</Button>
-                  </Link>
+                  <XStack gap="4" alignItems="center" flexWrap="wrap" marginTop={8}>
+                    <Link href={step.action.href} style={{ textDecoration: "none" }}>
+                      <Button tabIndex={-1} variant="primary">{step.action.label}</Button>
+                    </Link>
+                    {step.more ? <StepMoreLink more={step.more} /> : null}
+                  </XStack>
                 ) : null}
               </YStack>
             </li>
@@ -477,6 +495,12 @@ function SetupJourneyCompact({ steps, step }: { steps: JourneyStep[]; step: Jour
           </XStack>
           <Text fontSize={16} color={brand.grafite70}>
             {step.text}
+            {step.more ? (
+              <>
+                {" "}
+                <StepMoreLink more={step.more} />
+              </>
+            ) : null}
           </Text>
         </YStack>
       </XStack>

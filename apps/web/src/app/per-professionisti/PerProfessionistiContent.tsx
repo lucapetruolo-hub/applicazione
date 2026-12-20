@@ -352,7 +352,9 @@ function ProOnlinePayment() {
             letterSpacing={-0.5}
             color={brand.inchiostro}
           >
-            Il cliente paga l&apos;acconto quando accetta. Tu lo ricevi a lavoro terminato.
+            {/* "A lavoro terminato" era letto "appena finisco" da due lettori su due (Luca, 20/12/2026,
+                docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md). */}
+            Il cliente paga l&apos;acconto quando accetta. Tu lo ricevi quando conferma che è terminato.
           </Text>
           <Text color={brand.grafite70} fontSize="5" lineHeight="26px">
             Se chiedi l&apos;acconto online, il lavoro è fissato solo dopo che il cliente ha pagato. I soldi non ti arrivano prima di cominciare e nemmeno appena finisci: li ricevi quando il cliente conferma che è terminato, o 7 giorni dopo che l&apos;hai segnato come terminato.

@@ -53,6 +53,10 @@ export default function ProblemiERimborsiPage() {
                   rows: [
                     ["Quando paghi", "Quello che paghi con la carta il professionista non lo può incassare subito: lo riceve quando confermi che il lavoro è terminato."],
                     ["Se non confermi", `${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato i soldi passano a lui, se nel frattempo non hai segnalato un problema.`],
+                    // Sopra il massimo niente addebito automatico (`autoChargeBalance` in BookingsService):
+                    // Luca, 20/12/2026, lo vuole qui dentro e non nella finestra "Accetta", già lunga
+                    // (docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
+                    ["Se il prezzo finale supera il preventivo", "Sopra il prezzo massimo del preventivo che hai accettato non addebitiamo nulla da soli sulla tua carta: ti scriviamo e decidi tu se pagare la differenza."],
                     [
                       "Se qualcosa va storto",
                       `Hai ${ONLINE_RELEASE_DAYS} giorni dalla fine del lavoro, o dalla fine dell'appuntamento se il professionista non si è presentato, per aprire la scheda del lavoro, in Le mie richieste, e scegliere "Segnala un problema". I soldi restano fermi finché la segnalazione non è chiusa. Se non vi accordate decide il nostro team dopo aver sentito entrambi e, se hai ragione, ti torna tutto o una parte di quello che hai pagato online.`,

@@ -1,9 +1,9 @@
 "use client";
 
 import { useMinuteClock } from "@/lib/useMinuteClock";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ClientGuidedRequest } from "@professionisti/api-client";
-import { cancellationPhase, cancellationTerms, formatEurRange, paymentChoiceIsOnline, ONLINE_PAYMENT_NOTE, quoteComparisonHighlights, quotePriceTotals, type JobPaymentChoice } from "@professionisti/shared";
+import { cancellationPhase, cancellationTerms, formatEurRange, paymentChoiceIsOnline, ONLINE_PAYMENT_NOTE, quoteComparisonHighlights, quotePaymentShortLine, quotePriceTotals, type JobPaymentChoice } from "@professionisti/shared";
 import { Avatar, Badge, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { COMPARE_PAYMENT_TITLE, selectablePaymentChoices } from "@/components/PaymentChoice";
@@ -35,6 +35,20 @@ function onlineHowLink(choice: JobPaymentChoice) {
   ) : null;
 }
 
+/**
+ * Sotto i modi con la carta, quanto si paga subito in euro, come nella scheda
+ * del preventivo: nel confronto mancava proprio la cifra da confrontare (prova
+ * alla cieca e Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
+ */
+function payNowLine(choice: JobPaymentChoice, quote: Quote) {
+  const line = quotePaymentShortLine(choice, quotePriceTotals(quote.items), quote.depositPercent);
+  return line ? (
+    <span className="quote-compare-note" data-testid="confronto-acconto">
+      {line}
+    </span>
+  ) : null;
+}
+
 export function QuoteCompareModal({
   quotes,
   sentTo,
@@ -51,7 +65,30 @@ export function QuoteCompareModal({
   // Ora aggiornata ogni minuto: le frasi su annullare cambiano da sole (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
   const now = useMinuteClock();
   const closeRef = useRef<HTMLButtonElement>(null);
+  // La tabella è più larga della finestra (da telefono già con due preventivi): la riga "Scorri di lato"
+  // e una sfumatura sul bordo destro lo dicono, finché resta qualcosa da vedere. Prima la riga c'era solo
+  // con tre preventivi e la seconda colonna tagliata sembrava un errore (prova alla cieca e Luca, 20/12/2026).
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [scroll, setScroll] = useState({ wide: false, more: false });
   const { cheapestId, soonestId } = quoteComparisonHighlights(quotes);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => {
+      const wide = el.scrollWidth - el.clientWidth > 8;
+      const more = el.scrollWidth - el.clientWidth - el.scrollLeft > 8;
+      setScroll((prev) => (prev.wide === wide && prev.more === more ? prev : { wide, more }));
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, [quotes.length]);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -83,14 +120,15 @@ export function QuoteCompareModal({
           </button>
         </XStack>
 
-        {quotes.length > 2 ? (
+        {scroll.wide ? (
           <p className="quote-compare-swipe">
             Scorri di lato per vederli tutti
           </p>
         ) : null}
-        {/* Si scorre di lato con tre preventivi o più: raggiungibile col Tab per scorrerla con le frecce (WCAG 2.1.1, axe scrollable-region-focusable). */}
+        <div className={scroll.more ? "quote-compare-wrap has-more" : "quote-compare-wrap"}>
+        {/* Si scorre di lato quando la tabella è più larga della finestra: raggiungibile col Tab per scorrerla con le frecce (WCAG 2.1.1, axe scrollable-region-focusable). */}
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-        <div className="quote-compare-scroll" role="region" aria-label="Tabella dei preventivi" tabIndex={0}>
+        <div ref={scrollRef} className="quote-compare-scroll" role="region" aria-label="Tabella dei preventivi" tabIndex={0}>
           <table className="quote-compare">
             <thead>
               <tr>
@@ -139,6 +177,7 @@ export function QuoteCompareModal({
                       ) : choices.length === 1 ? (
                         <>
                           {COMPARE_PAYMENT_TITLE[choices[0]!]}
+                          {payNowLine(choices[0]!, q)}
                           {onlineHowLink(choices[0]!)}
                         </>
                       ) : (
@@ -146,6 +185,7 @@ export function QuoteCompareModal({
                           {choices.map((c) => (
                             <li key={c}>
                               {COMPARE_PAYMENT_TITLE[c]}
+                              {payNowLine(c, q)}
                               {onlineHowLink(c)}
                             </li>
                           ))}
@@ -233,6 +273,7 @@ export function QuoteCompareModal({
               </tr>
             </tbody>
           </table>
+        </div>
         </div>
         <YStack paddingTop="$3">
           <Text fontSize={13} color={brand.grafite70}>

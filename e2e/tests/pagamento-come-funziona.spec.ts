@@ -45,8 +45,8 @@ const quoteOffersOnline = (page: Page, quoteId: string) =>
 for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
   test(`preventivi: "Come funziona" solo accanto ai modi con la carta, e porta alla spiegazione (${device})`, async ({ browser }, testInfo) => {
     const client = await createClient(prisma);
-    const online = await createProfessional(prisma, `Carta Idraulica ${device}`);
-    const direct = await createProfessional(prisma, `Contanti Idraulica ${device}`);
+    const online = await createProfessional(prisma, `Idraulica Rossi ${device}`);
+    const direct = await createProfessional(prisma, `Idraulica Bianchi ${device}`);
     const { request, quotes } = await createRequestWithQuotes(prisma, client.id, [online.id, direct.id], { start: wallDay(4, "10:00") });
     await prisma.quote.update({ where: { id: quotes[0]!.id }, data: { paymentOptions: ["ONLINE", "DIRECT"], depositPercent: 30 } });
     const page = await pageAsClient(browser, client.id, size);
@@ -93,13 +93,32 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const headers = await proHeaders.allInnerTexts();
     const column = (name: string) => headers.findIndex((h) => h.includes(name));
     const payRow = dialog.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Pagamento" }) });
-    const onlineCell = payRow.getByRole("cell").nth(column("Carta Idraulica"));
+    const onlineCell = payRow.getByRole("cell").nth(column("Idraulica Rossi"));
     // Dentro la voce "Con la carta, sul sito" (lo stesso nome della scheda, prima "Online con carta"), non dopo l'elenco.
     await expect(onlineCell.getByRole("listitem").filter({ hasText: "Con la carta, sul sito" }).getByTestId("pagamento-come-funziona")).toBeVisible();
     await expect(dialog.getByText("Online con carta", { exact: false })).toHaveCount(0);
+    // Sotto il nome, quanto si paga subito in euro, come nella scheda.
+    await expect(onlineCell.getByRole("listitem").filter({ hasText: "Con la carta, sul sito" }).getByTestId("confronto-acconto")).toHaveText(/^\d+,\d{2}\s€ subito, il resto a lavoro finito$/);
+    await expect(payRow.getByRole("cell").nth(column("Idraulica Bianchi")).getByTestId("confronto-acconto")).toHaveCount(0);
+    // Da telefono la seconda colonna è tagliata: lo dicono la riga "Scorri di lato" e la sfumatura a destra, finché resta da scorrere.
+    const scroller = dialog.getByRole("region", { name: "Tabella dei preventivi" });
+    const wide = await scroller.evaluate((el) => el.scrollWidth - el.clientWidth > 8);
+    const wrap = dialog.locator(".quote-compare-wrap");
+    if (wide) {
+      await expect(dialog.getByText("Scorri di lato per vederli tutti", { exact: true })).toBeVisible();
+      await expect(wrap).toHaveClass(/has-more/);
+      await scroller.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+      await expect(wrap).not.toHaveClass(/has-more/);
+      await scroller.evaluate((el) => el.scrollTo({ left: 0 }));
+      await expect(wrap).toHaveClass(/has-more/);
+    } else {
+      await expect(dialog.getByText("Scorri di lato per vederli tutti", { exact: true })).toHaveCount(0);
+      await expect(wrap).not.toHaveClass(/has-more/);
+    }
+    if (device === "telefono") expect(wide).toBe(true);
     await expect(onlineCell.getByRole("listitem").filter({ hasText: "Diretto" }).getByTestId("pagamento-come-funziona")).toHaveCount(0);
     await expect(onlineCell.getByTestId("pagamento-come-funziona")).toHaveCount(1);
-    await expect(payRow.getByRole("cell").nth(column("Contanti Idraulica")).getByTestId("pagamento-come-funziona")).toHaveCount(0);
+    await expect(payRow.getByRole("cell").nth(column("Idraulica Bianchi")).getByTestId("pagamento-come-funziona")).toHaveCount(0);
     await expect(dialog.getByTestId("confronto-pagamento-online-riga")).toHaveText("Con la carta: il professionista riceve quello che paghi online solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo che l'ha segnato come terminato, se non segnali problemi.");
     await payRow.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`come-funziona-confronto-${device}.png`) });
@@ -126,6 +145,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(section.getByText("Il sito non paga danni e non ti rimborsa più di quello che hai pagato online.", { exact: false })).toBeVisible();
     await expect(section.getByText("vale solo per l'acconto", { exact: false })).toBeVisible();
     await section.scrollIntoViewIfNeeded();
+    // Sopra il massimo del preventivo niente addebito automatico: sta qui dentro, non nella finestra "Accetta" (Luca, 20/12/2026).
+    await expect(section).toContainText("Se il prezzo finale supera il preventivo: Sopra il prezzo massimo del preventivo che hai accettato non addebitiamo nulla da soli sulla tua carta: ti scriviamo e decidi tu se pagare la differenza.");
     await explain.screenshot({ path: testInfo.outputPath(`come-funziona-spiegazione-${device}.png`) });
     await page.context().close();
   });
@@ -240,15 +261,27 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(group).toBeVisible();
     const settings = group.getByTestId("quote-online-settings");
     const note = settings.getByTestId("pagamento-online-pro");
-    const onlineBox = group.getByLabel("Acconto online e saldo online");
-    const mixedBox = group.getByLabel("Acconto online e saldo diretto");
-    const directBox = group.getByLabel("Tutto diretto", { exact: false });
+    const onlineBox = group.getByLabel("Con la carta, sul sito", { exact: true });
+    const mixedBox = group.getByLabel("Acconto con la carta, il resto direttamente a te", { exact: true });
+    const directBox = group.getByLabel("Direttamente a te, in contanti o con bonifico", { exact: true });
     await onlineBox.setChecked(true);
     await mixedBox.setChecked(false);
     await directBox.setChecked(true);
     await expect(note).toHaveText("Al cliente lo diciamo prima che paghi: ricevi i soldi, anche l'acconto, solo quando conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.");
     // Il blocco dice a quali modi si riferisce: sotto la seconda casella sembrava solo suo.
-    await expect(settings.getByText("Per i modi online qui sopra", { exact: true })).toBeVisible();
+    await expect(settings.getByText("Per i modi con la carta qui sopra", { exact: true })).toBeVisible();
+    // La "i" della riga si tocca come le altre: dice dove stanno i soldi e in quanto arriva il bonifico (Luca, 20/12/2026).
+    const tip = note.getByRole("button", { name: "Più informazioni: come arrivano i soldi sulla tua banca" });
+    await tip.click();
+    const bubble = page.getByRole("dialog", { name: "Dal pagamento alla tua banca" });
+    await expect(bubble).toContainText("Quello che il cliente paga con la carta va su un conto a tuo nome presso Stripe, la società che gestisce i pagamenti con carta, e resta in attesa. Quando si sblocca parte il bonifico: arriva sulla tua banca in 1-4 giorni lavorativi.");
+    // Nel modulo niente link che cambia pagina: la bozza del preventivo non si perde ("Come vieni pagato" è lì sotto, in un'altra scheda).
+    await expect(bubble.getByRole("link")).toHaveCount(0);
+    await bubble.getByRole("button", { name: "Chiudi" }).click();
+    await expect(bubble).toHaveCount(0);
+    // "Proponi questi modi" staccata dalle caselle dei modi: sembrava un quarto modo.
+    const remember = group.getByTestId("quote-remember-payment");
+    await expect(remember).toHaveCSS("border-top-style", "solid");
     // Sta nel blocco dei modi online, sotto le due caselle online e sopra "Tutto diretto": sotto l'elenco sembrava del diretto.
     // Le posizioni lette nello stesso istante, e riprovate finché la pagina non ha finito di scorrere.
     await expect(async () => {
@@ -282,6 +315,17 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(page.getByText("garanzia", { exact: false })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await note.scrollIntoViewIfNeeded();
+    // La "i" si apre con la tastiera e porta a "Come vieni pagato".
+    const tip = note.getByRole("button", { name: "Più informazioni: come arrivano i soldi sulla tua banca" });
+    await tip.focus();
+    await page.keyboard.press("Enter");
+    const bubble = page.getByRole("dialog", { name: "Dal pagamento alla tua banca" });
+    await expect(bubble).toContainText("arriva sulla tua banca in 1-4 giorni lavorativi");
+    await expect(bubble.getByRole("link", { name: "Come vieni pagato" })).toHaveAttribute("href", "/per-professionisti/pagamenti");
+    // Foto a comparsa finita: a metà dissolvenza il fumetto sembrava trasparente.
+    await page.screenshot({ path: testInfo.outputPath(`come-funziona-i-professionista-${device}.png`), animations: "disabled" });
+    await page.keyboard.press("Escape");
+    await expect(bubble).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath(`come-funziona-per-professionisti-${device}.png`) });
     // La stessa riga nella pagina "Come vieni pagato".
     await page.goto("/per-professionisti/pagamenti");
@@ -291,6 +335,12 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // "Arriva subito sul tuo conto Stripe" sembrava smentire "ricevi i soldi solo quando conferma".
     await expect(page.getByText("va sul conto Stripe a tuo nome, non lo teniamo noi, ma resta in attesa: non puoi ancora spostarlo sulla tua banca.", { exact: false })).toBeVisible();
     await expect(page.getByText("arriva subito sul tuo conto Stripe", { exact: false })).toHaveCount(0);
+    // Stripe spiegato la prima volta che compare.
+    await expect(page.getByText("su un conto a tuo nome presso Stripe, la società che gestisce i pagamenti con carta.", { exact: false })).toBeVisible();
+    // I tre modi con i nomi del modulo del preventivo, non "online con carta, direttamente a te, o tutti e due".
+    await expect(page.getByText("con la carta sul sito, con un acconto con la carta e il resto direttamente a te, oppure direttamente a te.", { exact: false })).toBeVisible();
+    await expect(page.getByText("o tutti e due", { exact: false })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath(`come-funziona-come-vieni-pagato-inizio-${device}.png`) });
     await payNote.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`come-funziona-come-vieni-pagato-${device}.png`) });
     // In home: solo "Pagamento online", con i 7 giorni.

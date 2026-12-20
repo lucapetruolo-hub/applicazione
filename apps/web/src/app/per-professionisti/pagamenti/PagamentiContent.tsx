@@ -78,8 +78,10 @@ const STRIPE_FEES = ["Commissione Stripe per il pagamento: la paghiamo noi", "Co
 // La prima riga di prima ("scegli tu i modi") è ora nell'introduzione, che
 // diceva il contrario: "il cliente sceglie come pagarti"
 // (docs/changelog/2026-11-12-pagina-per-professionisti.md).
+// Stripe spiegato la prima volta che compare: chi non lo conosce non capiva di chi fosse il conto
+// (prova alla cieca e Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
 const SUMMARY = [
-  "Online il cliente paga un acconto quando accetta e il saldo a lavoro chiuso, sul tuo conto Stripe.",
+  "Online il cliente paga un acconto quando accetta e il saldo a lavoro chiuso, su un conto a tuo nome presso Stripe, la società che gestisce i pagamenti con carta.",
   `Online tratteniamo il ${ONLINE_APP_FEE_PERCENT}% + IVA (${onlineFeeWithVatPercentLabel()} in tutto), commissioni Stripe comprese.`,
   "Il pagamento diretto non ha commissioni né limiti.",
 ];
@@ -126,9 +128,11 @@ export function PagamentiContent() {
           <Text render="h1" fontFamily="heading" fontWeight="800" fontSize="9" color={brand.inchiostro}>
             Come vieni pagato
           </Text>
+          {/* I tre modi con i nomi del modulo del preventivo: prima "online con carta, direttamente a te, o tutti e due"
+              sembravano due modi con altri nomi (prova alla cieca, docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md). */}
           <P>
-            Nel preventivo scegli tu come farti pagare: online con carta, direttamente a te, o tutti e due. Il cliente sceglie tra i
-            modi che offri quando accetta.
+            Nel preventivo scegli tu come farti pagare: con la carta sul sito, con un acconto con la carta e il resto direttamente a
+            te, oppure direttamente a te. Puoi offrirne più di uno: il cliente sceglie tra quelli quando accetta.
           </P>
           {!onlinePayments ? (
             <XStack gap="3" padding="4" borderRadius="4" backgroundColor={brand.cianografiaVelo} alignItems="flex-start">
@@ -175,7 +179,7 @@ export function PagamentiContent() {
             attesa finché non si chiude.
           </Point>
           {/* La stessa riga della fascia in /per-professionisti (Luca, 17/12/2026, docs/changelog/2026-12-17-pagamento-protetto-limiti.md). */}
-          {onlinePayments ? <OnlinePaymentProNote fontSize={16} /> : null}
+          {onlinePayments ? <OnlinePaymentProNote fontSize={16} more={false} /> : null}
           <Point n={4} title="Costi" list={STRIPE_FEES}>
             Da quanto il cliente paga online tratteniamo il {ONLINE_APP_FEE_PERCENT}% più l&apos;IVA, cioè {onlineFeeWithVatPercentLabel()} in tutto: dentro ci sono anche i costi della carta e del bonifico. Ogni mese ti mandiamo la
             fattura delle trattenute. Il cliente non paga costi in più.

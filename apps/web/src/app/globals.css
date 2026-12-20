@@ -12259,6 +12259,30 @@ textarea[id^="contatti-"][aria-invalid="true"] {
 .quote-compare-close:hover {
   background: #f1ebe3;
 }
+.quote-compare-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+/* Sfumatura sul bordo destro finché resta una colonna da vedere
+   (docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md). */
+.quote-compare-wrap::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 40px;
+  z-index: 4;
+  border-radius: 0 10px 10px 0;
+  background: linear-gradient(to right, rgba(254, 253, 251, 0), #fefdfb);
+  opacity: 0;
+  pointer-events: none;
+}
+.quote-compare-wrap.has-more::after {
+  opacity: 1;
+}
 .quote-compare-scroll {
   overflow: auto;
   min-height: 0;
@@ -12310,7 +12334,6 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   z-index: 3;
 }
 .quote-compare-swipe {
-  display: none;
   margin: 0 0 8px;
   font-size: 13px;
   color: #56514b;
@@ -12416,9 +12439,6 @@ textarea[id^="contatti-"][aria-invalid="true"] {
     max-height: 100dvh;
     border-radius: 0;
     padding: 16px;
-  }
-  .quote-compare-swipe {
-    display: block;
   }
   .quote-compare th,
   .quote-compare td {

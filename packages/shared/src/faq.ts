@@ -14,7 +14,7 @@
  */
 import { BAD_WORK_REPORT_DAYS, JOB_ISSUE_EVIDENCE_HOURS, JOB_ISSUE_PRO_REPLY_HOURS } from "./jobIssues";
 import { MAX_CHOSEN_PROFESSIONALS, MAX_PROFESSIONAL_CATEGORIES } from "./limits";
-import { ONLINE_APP_FEE_PERCENT, ONLINE_DEPOSIT_PERCENT, ONLINE_RELEASE_DAYS, onlineFeeWithVatPercentLabel } from "./onlinePayments";
+import { ONLINE_APP_FEE_PERCENT, ONLINE_DEPOSIT_PERCENT, ONLINE_RELEASE_DAYS, PAYOUT_BANK_DAYS, onlineFeeWithVatPercentLabel } from "./onlinePayments";
 import { MAX_AWAY_DAYS } from "./away";
 import { PAST_DUE_GRACE_DAYS, SUBSCRIPTION_TIERS } from "./plans";
 import { FAQ_CLIENT_INVOICE, FAQ_HOME, type FaqAudience, type FaqItem } from "./faqHome";
@@ -106,7 +106,7 @@ export const FAQ: readonly FaqItem[] = [
     topic: "Pagamenti",
     question: "Come pago il lavoro?",
     answer:
-      "Nel preventivo il professionista indica come accetta di essere pagato: online con carta o direttamente a lui. Scegli tu quando accetti il preventivo.",
+      "Nel preventivo il professionista indica come accetta di essere pagato: con la carta sul sito o direttamente a lui. Scegli tu quando accetti il preventivo.",
     answerWithoutOnline: "Paghi direttamente il professionista, nel modo che concordate. Il sito non trattiene nulla dal tuo pagamento.",
   },
   {
@@ -480,7 +480,7 @@ export const FAQ: readonly FaqItem[] = [
     audience: "professionista",
     topic: "Pagamenti e documenti",
     question: "Come vengo pagato dai clienti?",
-    answer: "Il cliente sceglie se pagarti online con carta o direttamente a te, tra i modi che indichi nel preventivo.",
+    answer: "Il cliente sceglie se pagarti con la carta sul sito o direttamente a te, tra i modi che indichi nel preventivo.",
     answerWithoutOnline: "Ti paga direttamente il cliente, nel modo che concordate.",
     more: "/per-professionisti/pagamenti",
   },
@@ -498,7 +498,7 @@ export const FAQ: readonly FaqItem[] = [
     audience: "professionista",
     topic: "Pagamenti e documenti",
     question: "Quando arriva il bonifico?",
-    answer: `Quando il cliente conferma che il lavoro è terminato, oppure ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi. Da lì il bonifico arriva sulla tua banca in 1-4 giorni lavorativi.`,
+    answer: `Quando il cliente conferma che il lavoro è terminato, oppure ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi. Da lì il bonifico arriva sulla tua banca in ${PAYOUT_BANK_DAYS}.`,
     onlineOnly: true,
   },
   {
