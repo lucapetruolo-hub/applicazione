@@ -9,7 +9,7 @@ import {
   type ProblemMatchResult,
   type ProfessionalCategorySlug,
 } from "@professionisti/shared";
-import { Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
+import { Button, Icon, InfoTip, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { setRequestHints, type ChosenPro, type ProblemRequestHints } from "./ChosenProsBar";
 import { ChosenProsStrip } from "./ChosenProsStrip";
 import { ReportAiAnswer } from "./ReportAiAnswer";
@@ -759,14 +759,18 @@ function WaitingRequestCard({
           No grazie
         </Button>
       </XStack>
-      <details className="waiting-request-more">
-        <summary>Scopri di più</summary>
-        <ul>
-          <li>Non sappiamo dirti quando arriva qualcuno: ti scriviamo noi appena succede.</li>
-          <li>La richiesta resta valida 60 giorni. Dopo 30 giorni ti chiediamo se ti serve ancora, e puoi ritirarla quando vuoi.</li>
-          <li>Il professionista vede la città, la descrizione e le foto. Telefono e indirizzo solo dopo che accetti il suo preventivo.</li>
-        </ul>
-      </details>
+      {/* Tempi e dati sempre scritti, il resto nella "i" (scelta di Luca del 20/12/2026,
+          docs/changelog/2026-12-20-spiegazioni-nella-i-gruppo-2.md): prima tutto dietro "Scopri di più". */}
+      <Text fontSize={16} color={brand.grafite70} data-riga-breve>
+        Resta valida 60 giorni. Telefono e indirizzo solo dopo che accetti un preventivo.{" "}
+        <InfoTip label="come funziona la richiesta in attesa" title="Richiesta in attesa" testId="info-richiesta-in-attesa">
+          <ul className="info-tip-list">
+            <li>Non sappiamo dirti quando arriva qualcuno: ti scriviamo noi appena succede.</li>
+            <li>A metà, dopo 30 giorni, ti chiediamo se ti serve ancora: se non rispondi, resta valida. Puoi ritirarla quando vuoi.</li>
+            <li>Il professionista vede la città, la descrizione e le foto. Telefono e indirizzo solo dopo che accetti il suo preventivo.</li>
+          </ul>
+        </InfoTip>
+      </Text>
     </YStack>
   );
 }

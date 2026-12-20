@@ -2,10 +2,9 @@
 
 import { useState, useRef } from "react";
 import { useDialogFocus } from "@/lib/useDialogFocus";
-import { Button, Text, XStack, YStack, brand } from "@professionisti/ui";
+import { Button, InfoTip, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { ButtonWaitBar } from "@/components/WaitBar";
-import { LearnMore } from "@/components/LearnMore";
 
 /**
  * Conferma del cliente che il lavoro è davvero terminato dal suo lato
@@ -85,20 +84,25 @@ export function ClientCompleteModal({
             {interrupted ? "Il lavoro interrotto va bene così?" : "Il lavoro è finito e va bene?"}
           </Text>
           {/* Poche parole e in positivo (docs/changelog/2026-11-19-conferma-lavoro-terminato-semplice.md):
-              "C'è un problema" sta già accanto a "Lavoro terminato" sulla scheda. */}
-          <LearnMore
-            fontSize={16}
-            summary={
-              directPayment
-                ? "Confermando dici anche di aver pagato il professionista. Poi puoi lasciare una recensione."
-                : "Subito dopo puoi lasciare una recensione, anche con foto."
-            }
-          >
-            <Text fontSize={15} color={brand.grafite70}>
-              Confermando accetti il lavoro. Dopo, per un problema puoi scrivere in chat al professionista, ma il sito non
-              può più rimborsare. Se qualcosa non va, premi Annulla e usa “C’è un problema” sulla scheda.
-            </Text>
-          </LearnMore>
+              "C'è un problema" sta già accanto a "Lavoro terminato" sulla scheda. Dal 20/12/2026 (scelta di Luca,
+              docs/changelog/2026-12-20-spiegazioni-nella-i-gruppo-2.md) il rimborso che non c'è più è sempre scritto:
+              sono soldi, non va dietro "Scopri di più" né nella "i". */}
+          <Text fontSize={16} color={brand.grafite70}>
+            {directPayment
+              ? "Confermando dici anche di aver pagato il professionista. Poi puoi lasciare una recensione."
+              : "Subito dopo puoi lasciare una recensione, anche con foto."}
+          </Text>
+          <Text fontSize={16} color={brand.grafite} data-riga-breve>
+            {/* Con il pagamento diretto il sito non ha mai i soldi: "non può più rimborsare" faceva pensare il
+                contrario (prova alla cieca del 20/12/2026). */}
+            {directPayment
+              ? "Confermando accetti il lavoro. Se qualcosa non va, non confermare."
+              : "Confermando accetti il lavoro: dopo, il sito non può più rimborsare. Se qualcosa non va, non confermare."}{" "}
+            <InfoTip label="cosa fare se qualcosa non va" title="Se qualcosa non va" testId="info-conferma-lavoro">
+              Chiudi questa finestra con Annulla, che non cancella il lavoro, e scrivi al professionista in chat. Dopo l’orario del
+              lavoro sulla scheda trovi anche “C’è un problema”. Dopo la conferma, per un problema puoi scrivergli in chat.
+            </InfoTip>
+          </Text>
         </YStack>
 
         {error ? (

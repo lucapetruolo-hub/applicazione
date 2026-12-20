@@ -128,10 +128,23 @@ for (const [name, device] of [
     await expect(page.getByText(/ce ne occupiamo noi/i)).toHaveCount(0);
     const leave = page.getByRole("link", { name: "Lascia la richiesta" });
     await expect(leave).toHaveAttribute("href", /attesaChiave=spurghi/);
+    // Tempi e dati sempre scritti, il resto nella "i" (docs/changelog/2026-12-20-spiegazioni-nella-i-gruppo-2.md).
+    const line = page.locator("[data-riga-breve]", { hasText: "Resta valida 60 giorni. Telefono e indirizzo solo dopo che accetti un preventivo." });
+    await expect(line).toBeVisible();
+    await expect(page.getByText("Scopri di più", { exact: true })).toHaveCount(0);
     if (SHOTS) {
-      await page.getByText("Nessuno fa ancora questo lavoro vicino a te").scrollIntoViewIfNeeded();
+      await line.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await page.screenshot({ path: `${SHOTS}/1-ricerca-${name}.png` });
     }
+    await page.getByRole("button", { name: "Più informazioni: come funziona la richiesta in attesa" }).click();
+    const info = page.getByRole("dialog", { name: "Richiesta in attesa" });
+    await expect(info).toContainText("A metà, dopo 30 giorni, ti chiediamo se ti serve ancora: se non rispondi, resta valida.");
+    if (SHOTS) {
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${SHOTS}/1-ricerca-${name}-aperta.png` });
+    }
+    await page.keyboard.press("Escape");
+    await expect(info).toHaveCount(0);
     await page.context().close();
   });
 

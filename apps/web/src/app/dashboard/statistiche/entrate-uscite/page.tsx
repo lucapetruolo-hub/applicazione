@@ -483,12 +483,15 @@ function TaxCard({ data, onOpenSettings }: { data: CashbookOverview; onOpenSetti
         <strong>{eur(t.taxEurCents)}</strong>
       </div>
       <p className="cb-card-text">
-        Da mettere da parte. Stima, da confermare con il tuo commercialista: incassato × {t.coefficientPercent}%
-        {t.socialSecurityPaidEurCents > 0 ? ` meno i contributi INPS segnati (${eur(t.socialSecurityPaidEurCents)})` : ""}, al {t.ratePercent}%. Non comprende i
+        {/* "Circa 13 € ogni 100 € incassati" al posto della formula (scelta di Luca del 20/12/2026). */}
+        Da mettere da parte. Stima, da confermare con il tuo commercialista: circa {Math.round((t.coefficientPercent * t.ratePercent) / 100)} € ogni 100 €
+        incassati.{t.socialSecurityPaidEurCents > 0 ? ` I contributi INPS che hai già pagato (${eur(t.socialSecurityPaidEurCents)}) la abbassano.` : ""} Non comprende i
         contributi INPS da pagare.{" "}
         {/* I contributi INPS esclusi sono soldi: restano in vista (prova alla cieca del 20/12/2026).
             Prima "Scopri di più" che apriva il testo sotto (docs/changelog/2026-12-20-spiegazioni-nella-i-gruppo-2.md). */}
         <InfoTip label="come è calcolata la stima" title="Come è calcolata la stima" testId="info-stima-imposta">
+          Il conto: incassato × {t.coefficientPercent}% (coefficiente), meno i contributi INPS già pagati, poi × {t.ratePercent}% (aliquota).
+          <br />
           Nel forfettario le spese non abbassano le tasse: le conta già il coefficiente. Contano solo i contributi INPS pagati, che puoi segnare come spesa
           &quot;Contributi INPS&quot;. Coefficiente e aliquota (5% o 15%) li cambi in Impostazioni.
         </InfoTip>

@@ -181,6 +181,8 @@ test("entrate e uscite, forfettario: come è calcolata la stima è nella i", asy
   await expect(page.getByText("Nel forfettario le spese non abbassano le tasse", { exact: false })).toHaveCount(0);
   // Soldi: i contributi da pagare esclusi dalla stima restano scritti, non nella "i".
   await expect(page.getByText("Non comprende i contributi INPS da pagare.", { exact: false })).toBeVisible();
+  // Al posto della formula, quanto mettere da parte ogni 100 € (86% × 15% = 12,90 €, circa 13 €).
+  await expect(page.getByText("circa 13 € ogni 100 € incassati.", { exact: false })).toBeVisible();
   const trigger = page.getByRole("button", { name: "Più informazioni: come è calcolata la stima" });
   await trigger.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("stima-imposta.png") });

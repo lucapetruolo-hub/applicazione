@@ -27,3 +27,49 @@ formula, il fumetto che da computer copre la riga.
 **Verifica.** `e2e/tests/spiegazioni-dietro-la-i.spec.ts` (forfettario con la
 stima attiva: riga dell'INPS visibile, "i" che apre e si chiude con Esc), lint e
 typecheck.
+
+## Le cinque scelte di Luca del 20/12/2026 ("si")
+
+**Richiesta.** Luca ha detto sì alle cinque proposte del thread:
+1. "Il lavoro è finito e va bene?": "il sito non può più rimborsare" resta
+   scritto (va contro "poche parole" del 19/11, sono soldi).
+2. Richiesta in attesa di un mestiere che nessuno fa: 60 giorni e chi vede
+   telefono e indirizzo scritti, il resto nella "i".
+3. Stima delle tasse: "circa 13 € ogni 100 € incassati" al posto della formula.
+4. Messaggio d'invito: niente doppio punto dopo "S.r.l.".
+5. IBAN: "Lo conserviamo cifrato, solo per la comunicazione al fisco." scritto.
+
+**Decisione.**
+- `ClientCompleteModal`: la riga cambia con il modo di pagamento. Online:
+  "Confermando accetti il lavoro: dopo, il sito non può più rimborsare. Se
+  qualcosa non va, non confermare."; diretto (il sito non ha i soldi):
+  "Confermando accetti il lavoro. Se qualcosa non va, non confermare.". Nella
+  "i": Annulla chiude la finestra e non cancella il lavoro, si scrive in chat,
+  "C'è un problema" c'è solo dopo l'orario del lavoro (come nel codice:
+  `onReportProblem` è null prima).
+- `ProblemBand`: "Resta valida 60 giorni. Telefono e indirizzo solo dopo che
+  accetti un preventivo." + "i" (quando arriva qualcuno, domanda a metà dopo 30
+  giorni e se non rispondi resta valida, cosa vede il professionista). Tolto il
+  "Scopri di più".
+- Entrate e uscite: "circa {coefficiente × aliquota} € ogni 100 € incassati";
+  i contributi già pagati "la abbassano" (non "meno": la cifra tolta è
+  contributi × aliquota). La formula resta nella "i".
+- `personalLink.ts`: `nameBeforeDot` toglie i punti finali dal nome prima del
+  punto della frase.
+- `PayoutIbanCard`: frase della cifratura nella riga visibile.
+
+**Prova alla cieca.** Giro 1 (pensionata 68 anni; giardiniere 57 anni): errori
+"il sito non può più rimborsare" anche col pagamento diretto (il sito non ha i
+soldi) e 30/60 giorni confusi; corretti. Giro 2 (cliente 70 anni; dogsitter 50
+anni): soldi e giorni capiti; errori "Telefono e indirizzo solo a chi accetti"
+letto "a chi accetta la mia richiesta" e "premi Annulla" letto come annullare
+il lavoro, più "C'è un problema" che prima dell'orario non c'è; corretti. Giro 3
+(cliente 45 anni; babysitter 58 anni): tutti e due capiscono giusto soldi, dati
+e tempi. Dubbi fuori da questa PR: importo pagato con la carta non scritto
+nella finestra, "Privato" senza spiegazione (aspetta A71), nomi e mappa della
+copia di prova.
+
+**Verifica.** e2e `richiesta-in-attesa.spec.ts`, `sposta-e-terminato-in-anticipo.spec.ts`
+(diretto senza "non può più rimborsare"; nuova prova con pagamento online che
+lo vuole scritto), `spiegazioni-dietro-la-i.spec.ts` ("circa 13 €"),
+`personalLink.test.ts`; lint e typecheck.
