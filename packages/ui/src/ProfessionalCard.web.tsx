@@ -7,7 +7,7 @@ import { Icon } from "./Icon";
 import { Rating } from "./Rating";
 import { PriceLine } from "./PriceLine";
 import { brand } from "./tokens";
-import { formatDistanceKm } from "./cardText";
+import { cardPlaceLine } from "./cardText";
 import {
   SERVICE_PRICE_NOTE,
   AGENDA_VISIBLE_DAYS_PHONE,
@@ -66,6 +66,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
   const {
     businessName,
     city,
+    cityArea,
     distanceKm,
     distanceFrom,
     rating,
@@ -90,9 +91,6 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
     specialties,
     showAllServices,
     setShowAllServices,
-    showAllBadges,
-    setShowAllBadges,
-    extraBadges,
     expanded,
     setExpanded,
     activeMode,
@@ -117,7 +115,6 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
     collapsedPrice,
   } = useProfessionalCardModel(props, useIsPhone());
   // Sul telefono "Da poco sul sito" e "Assicurazione RC" dietro un "+N" (vedi professionalCardModel.ts).
-  const extraBadgeClass = showAllBadges ? styles.extraBadgeShown : styles.extraBadge;
 
   // Freccia per scorrere i giorni della mini-agenda.
   const dayArrow = (direction: "back" | "forward") => {
@@ -224,7 +221,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
                 </BadgeInfo>
               ) : null}
               {isNewProfile ? (
-                <div className={cx("is_View", styles.row, extraBadgeClass, styles.fullWidthMax)}>
+                <div className={cx("is_View", styles.row, styles.fullWidthMax)}>
                   <BadgeInfo info="newProfile">
                     <div className={cx("is_View", styles.badge, styles.badgeGreen)}>
                       <Icon name="sprout" size={13} color={brand.cianografiaScuro} strokeWidth={2} />
@@ -234,7 +231,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
                 </div>
               ) : null}
               {hasLiabilityInsurance ? (
-                <div className={cx("is_View", styles.row, extraBadgeClass, styles.fullWidthMax)}>
+                <div className={cx("is_View", styles.row, styles.fullWidthMax)}>
                   <BadgeInfo info="liabilityInsurance">
                     <div className={cx("is_View", styles.badgeInsurance)}>
                       <Icon name="shield-check" size={13} color={brand.grafite} strokeWidth={2} />
@@ -242,21 +239,6 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
                       <span className={cx("is_Text font_body", styles.badgeNote)}>dichiarata</span>
                     </div>
                   </BadgeInfo>
-                </div>
-              ) : null}
-              {extraBadges > 0 && !showAllBadges ? (
-                <div
-                  className={cx("is_View", styles.moreBadges)}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={extraBadges === 1 ? "Mostra un altro bollino" : `Mostra altri ${extraBadges} bollini`}
-                  onClick={(e) => {
-                    stop(e);
-                    e.preventDefault();
-                    setShowAllBadges(true);
-                  }}
-                >
-                  <span className={cx("is_Text font_body", styles.badgeText, styles.textGrafite)}>+{extraBadges}</span>
                 </div>
               ) : null}
             </div>
@@ -278,7 +260,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
           <div className={cx("is_View", styles.iconLine)}>
             <Icon name="map-pin" size={13} color={brand.grafite70} strokeWidth={1.5} />
             <span className={cx("is_Text", styles.city)}>
-              {distanceKm !== undefined ? `${city} · ${formatDistanceKm(distanceKm)}${distanceFrom ? ` ${distanceFrom}` : ""}` : city}
+              {cardPlaceLine({ city, cityArea, distanceKm, distanceFrom })}
             </span>
           </div>
           {/* In grigio (docs/CHANGELOG.md §349): è un dato, non un'azione. */}

@@ -238,33 +238,6 @@
   max-width: 100%;
 }
 
-.extraBadge,
-.extraBadgeShown {
-  display: flex;
-}
-
-.moreBadges {
-  position: relative;
-  flex-direction: row;
-  align-items: center;
-  cursor: pointer;
-  display: none;
-  padding-inline: var(--t-space-2);
-  padding-block: 2px;
-  border-radius: var(--t-radius-10);
-  background-color: var(--c-gesso);
-}
-
-@media (max-width: 660px) {
-  .extraBadge {
-    display: none;
-  }
-
-  .moreBadges {
-    display: flex;
-  }
-}
-
 .categories {
   font-size: 16px;
   line-height: 22px;

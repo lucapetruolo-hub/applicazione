@@ -301,6 +301,8 @@ export type ProfessionalSearchResult = {
    */
   categories: { slug: ProfessionalCategorySlug; label: string }[];
   city: string;
+  /** Quartiere o frazione della posizione pubblica, se Google lo conosce (docs/changelog/2026-12-20-quartiere-sulle-schede.md). */
+  cityArea?: string;
   verified: boolean;
   /** Identità verificata da Stripe (KYC/KYB), badge distinto da `verified` (docs/CHANGELOG.md §241). */
   stripeVerified: boolean;

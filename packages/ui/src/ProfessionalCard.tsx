@@ -8,7 +8,7 @@ import { Rating } from "./Rating";
 import { Surface } from "./Surface";
 import { PriceLine } from "./PriceLine";
 import { brand, radiusDoc } from "./tokens";
-import { formatDistanceKm } from "./cardText";
+import { cardPlaceLine } from "./cardText";
 import {
   SERVICE_PRICE_NOTE,
   AGENDA_VISIBLE_DAYS_PHONE,
@@ -44,6 +44,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
   const {
     businessName,
     city,
+    cityArea,
     distanceKm,
     distanceFrom,
     rating,
@@ -69,9 +70,6 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
     specialties,
     showAllServices,
     setShowAllServices,
-    showAllBadges,
-    setShowAllBadges,
-    extraBadges,
     expanded,
     setExpanded,
     activeMode,
@@ -95,7 +93,6 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
     detailsLabel,
     collapsedPrice,
   } = useProfessionalCardModel(props, media.xs);
-  const extraBadgeDisplay = showAllBadges ? "flex" : "flex xs:none";
 
   // Freccia per scorrere i giorni della mini-agenda.
   const dayArrow = (direction: "back" | "forward") => {
@@ -258,7 +255,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
                 </BadgeInfo>
               ) : null}
               {isNewProfile ? (
-                <XStack display={extraBadgeDisplay} maxWidth="100%">
+                <XStack maxWidth="100%">
                 <BadgeInfo info="newProfile">
                   <XStack alignItems="center" gap={4} paddingHorizontal="2" paddingVertical={2} borderRadius="10" backgroundColor={brand.cianografiaVelo}>
                     <Icon name="sprout" size={13} color={brand.cianografiaScuro} strokeWidth={2} />
@@ -270,7 +267,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
                 </XStack>
               ) : null}
               {hasLiabilityInsurance ? (
-                <XStack display={extraBadgeDisplay} maxWidth="100%">
+                <XStack maxWidth="100%">
                 <BadgeInfo info="liabilityInsurance">
                   <XStack alignItems="center" columnGap={4} flexWrap="wrap" flexShrink={1} minWidth={0} paddingHorizontal="2" paddingVertical={2} borderRadius="10" backgroundColor={brand.gesso}>
                     <Icon name="shield-check" size={13} color={brand.grafite} strokeWidth={2} />
@@ -282,30 +279,6 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
                     </Text>
                   </XStack>
                 </BadgeInfo>
-                </XStack>
-              ) : null}
-              {extraBadges > 0 && !showAllBadges ? (
-                <XStack
-                  // Bersaglio di 44×44 senza ingrandire il bollino (collaudo dell'8/11, E6-19; .hit-44 in globals.css del sito).
-                  className="hit-44"
-                  display="none xs:flex"
-                  alignItems="center"
-                  paddingHorizontal="2"
-                  paddingVertical={2}
-                  borderRadius="10"
-                  backgroundColor={brand.gesso}
-                  cursor="pointer"
-                  role="button"
-                  aria-label={extraBadges === 1 ? "Mostra un altro bollino" : `Mostra altri ${extraBadges} bollini`}
-                  onPress={(e: unknown) => {
-                    stop(e);
-                    (e as { preventDefault?: () => void } | undefined)?.preventDefault?.();
-                    setShowAllBadges(true);
-                  }}
-                >
-                  <Text fontFamily="body" fontSize={13} fontWeight="700" color={brand.grafite}>
-                    +{extraBadges}
-                  </Text>
                 </XStack>
               ) : null}
             </XStack>
@@ -331,7 +304,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
           <XStack gap="1" alignItems="center">
             <Icon name="map-pin" size={13} color={brand.grafite70} strokeWidth={1.5} />
             <Text fontSize={16} color={brand.grafite70}>
-              {distanceKm !== undefined ? `${city} · ${formatDistanceKm(distanceKm)}${distanceFrom ? ` ${distanceFrom}` : ""}` : city}
+              {cardPlaceLine({ city, cityArea, distanceKm, distanceFrom })}
             </Text>
           </XStack>
           {/* In grigio (docs/CHANGELOG.md §349): è un dato, non un'azione, e

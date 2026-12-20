@@ -124,6 +124,8 @@ export type ProfessionalCardProps = {
   /** Le altre categorie del professionista (fino a 2), mostrate dopo `categoryLabel`. */
   otherCategoryLabels?: string[];
   city: string;
+  /** Quartiere o frazione ("Lido di Ostia"), scritto prima del comune: "Lido di Ostia (Roma)". */
+  cityArea?: string;
   /** Distanza in km dal luogo cercato (ricerca per luogo): mostrata accanto alla città. */
   distanceKm?: number;
   /** Da dove si misura la distanza: "dal centro di Roma" (prova alla cieca del 17/12, docs/changelog/2026-12-20-mappa-come-airbnb.md). */
@@ -279,13 +281,11 @@ export function useProfessionalCardModel(props: ProfessionalCardProps, isPhone: 
   // Richiesta esplicita dell'utente: "dai la possibilità tramite freccetta
   // di far vedere tutte le prestazioni... ora se ne vedono solo 3".
   const [showAllServices, setShowAllServices] = useState(false);
-  // Sul telefono (sotto i 660px) "Nuovo profilo" e "Assicurazione RC" stanno
-  // dietro un "+N": con tutti i bollini la scheda ne metteva 6 in colonna.
-  // Restano sempre in vista Verificato, Privato/Partita IVA, Pagamenti online
-  // e Sponsorizzato, che la legge vuole riconoscibile (Luca,
-  // docs/changelog/2026-11-06-filtro-pagamenti-online.md).
-  const [showAllBadges, setShowAllBadges] = useState(false);
-  const extraBadges = (isNewProfile ? 1 : 0) + (hasLiabilityInsurance ? 1 : 0);
+  // "Da poco sul sito" e "Assicurazione RC" sempre in vista, anche da
+  // telefono: prima lì stavano dietro un "+1" che nella prova alla cieca del
+  // 20/12 nessuno capiva, e nemmeno "+1 altro" (Luca: "togliere o spiegare",
+  // docs/changelog/2026-12-20-quartiere-sulle-schede.md). I bollini vanno a
+  // capo nella stessa riga, non in colonna.
   // Orari e prezzi sotto il blocco del nome, a tutta larghezza, chiusi tranne
   // che nella prima scheda della lista (docs/CHANGELOG.md §349): prima la
   // mini-agenda stava a destra e schiacciava nome, mestiere e voto in una
@@ -406,9 +406,6 @@ export function useProfessionalCardModel(props: ProfessionalCardProps, isPhone: 
     specialties,
     showAllServices,
     setShowAllServices,
-    showAllBadges,
-    setShowAllBadges,
-    extraBadges,
     expanded,
     setExpanded,
     activeMode,

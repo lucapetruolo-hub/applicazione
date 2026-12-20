@@ -3,12 +3,11 @@ import bcrypt from "bcryptjs";
 import { PrismaClient } from "@professionisti/database";
 
 /**
- * Bollini delle schede della ricerca sul telefono
- * (docs/changelog/2026-11-06-filtro-pagamenti-online.md): sotto i 660px
- * "Da poco sul sito" e "Assicurazione RC" stanno dietro un "+N", che li mostra
- * al tocco senza aprire il profilo; "Sponsorizzato" resta sempre in vista.
- * Su un telefono stretto come l'iPhone SE (320px) nome e bollini non escono
- * dalla scheda. Sul computer nessun "+N".
+ * Bollini delle schede della ricerca sul telefono: dal 20/12 tutti in vista,
+ * anche "Da poco sul sito" e "Assicurazione RC", che prima stavano dietro un
+ * "+N" che nella prova alla cieca nessuno capiva
+ * (docs/changelog/2026-12-20-quartiere-sulle-schede.md). Su un telefono
+ * stretto come l'iPhone SE (320px) nome e bollini non escono dalla scheda.
  */
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -52,8 +51,8 @@ test.afterAll(async () => {
 
 const SEARCH = "/cerca?categoria=idraulico&citta=Latina";
 
-test("sul telefono i bollini secondari stanno dietro il +N e niente esce dalla scheda", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === "computer-tokyo", "Il +N c'è solo sul telefono.");
+test("sul telefono tutti i bollini sono in vista, senza +N, e niente esce dalla scheda", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "computer-tokyo", "Prova del telefono.");
   // iPhone SE: il telefono più stretto ancora in uso.
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto(SEARCH);
@@ -61,31 +60,22 @@ test("sul telefono i bollini secondari stanno dietro il +N e niente esce dalla s
   await expect(name).toBeVisible();
   // La scheda (il primo contenitore del nome con il suo "Sponsorizzato").
   const card = name.locator("xpath=ancestor::*[.//button[starts-with(normalize-space(.), 'Sponsorizzato')]][1]");
-  const more = card.getByRole("button", { name: "Mostra altri 2 bollini" });
-  await expect(more).toBeVisible();
   await expect(card.getByRole("button", { name: "Sponsorizzato", exact: true })).toBeVisible();
-  await expect(card.getByRole("button", { name: "Assicurazione RC dichiarata", exact: true })).toBeHidden();
-  await expect(card.getByRole("button", { name: "Da poco sul sito", exact: true })).toBeHidden();
-
-  // Niente sporge oltre il bordo destro della scheda, né la pagina scorre di lato.
-  const overflow = () =>
-    name.evaluate((el) => {
-      let box: Element = el;
-      while (box.parentElement && box.getBoundingClientRect().width < window.innerWidth * 0.8) box = box.parentElement;
-      const right = box.getBoundingClientRect().right + 1;
-      const out = [...box.querySelectorAll("*")]
-        .filter((child) => child.getClientRects().length > 0 && child.getBoundingClientRect().right > right)
-        .map((child) => (child.textContent ?? "").slice(0, 40));
-      return { out, pageScroll: document.documentElement.scrollWidth > window.innerWidth };
-    });
-  expect(await overflow()).toEqual({ out: [], pageScroll: false });
-
-  await more.tap();
-  await expect(page).toHaveURL(/\/cerca/);
   await expect(card.getByRole("button", { name: "Assicurazione RC dichiarata", exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: "Da poco sul sito", exact: true })).toBeVisible();
-  await expect(more).toHaveCount(0);
-  expect(await overflow()).toEqual({ out: [], pageScroll: false });
+  await expect(card.getByRole("button", { name: /Mostra (altri|un altro)/ })).toHaveCount(0);
+
+  // Niente sporge oltre il bordo destro della scheda, né la pagina scorre di lato.
+  const overflow = await name.evaluate((el) => {
+    let box: Element = el;
+    while (box.parentElement && box.getBoundingClientRect().width < window.innerWidth * 0.8) box = box.parentElement;
+    const right = box.getBoundingClientRect().right + 1;
+    const out = [...box.querySelectorAll("*")]
+      .filter((child) => child.getClientRects().length > 0 && child.getBoundingClientRect().right > right)
+      .map((child) => (child.textContent ?? "").slice(0, 40));
+    return { out, pageScroll: document.documentElement.scrollWidth > window.innerWidth };
+  });
+  expect(overflow).toEqual({ out: [], pageScroll: false });
 });
 
 test("sul computer tutti i bollini sono in vista, senza +N", async ({ page }, testInfo) => {

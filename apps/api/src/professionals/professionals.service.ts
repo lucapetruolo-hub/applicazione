@@ -117,6 +117,7 @@ import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWher
 import { quoteResendWindow } from "../quotes/quote-resend";
 import { NOT_ACCEPTING_REQUESTS, NOT_BOOKABLE_ONLINE } from "../subscriptions/subscription-rules";
 import { GeocodingService } from "../geocoding/geocoding.service";
+import { CityAreaService } from "../geocoding/city-area.service";
 import { coveredComuni, searchAreaBox, selectSearchArea } from "./search-area";
 import { acceptedQuoteStats, declaredServiceStats, quoteMidpointEurCents } from "./category-prices";
 import { buildServicePriceIndex } from "./service-price-index";
@@ -450,6 +451,8 @@ export class ProfessionalsService {
     // Lavori fatti di Babysitter e Dogsitter: in pubblico solo le foto già guardate
     // (docs/changelog/2026-12-17-mestieri-di-cura-migliorie.md). Facoltativo per le prove.
     @Optional() private readonly carePortfolioCheck?: CarePortfolioCheckService,
+    // Quartiere sulle schede (docs/changelog/2026-12-20-quartiere-sulle-schede.md). Facoltativo per le prove.
+    @Optional() private readonly cityAreaService?: CityAreaService,
   ) {}
 
   private readonly logger = new Logger(ProfessionalsService.name);
@@ -1023,6 +1026,7 @@ export class ProfessionalsService {
         categoryLabel: row.categoryLabel,
         categories: row.categories,
         city: profile.city,
+        ...(profile.cityArea ? { cityArea: profile.cityArea } : {}),
         verified: row.verified,
         stripeVerified: row.stripeVerified,
         professionalKind: publicProfessionalKindOf(profile.fiscalProfile?.entityType, profile.businessName),
@@ -1794,6 +1798,8 @@ export class ProfessionalsService {
       },
       include: { category: true, extraCategories: true },
     });
+    // Quartiere della posizione pubblica, se è cambiata: dopo il salvataggio, senza farlo aspettare.
+    void this.cityAreaService?.refresh(profile);
 
     // Lista prestazioni sostituita per intero ad ogni salvataggio (nessun
     // editing granulare per singola voce): coerente con la scala attesa
