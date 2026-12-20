@@ -352,3 +352,27 @@ test("frasi d'esempio della home già calcolate: uguali al dizionario", () => {
   // docs/changelog/2026-12-10-dizionario-al-primo-tocco.md: se cambia il dizionario o l'elenco, rigenerare la costante.
   assert.deepEqual(DEFAULT_PROBLEM_EXAMPLES_RESPONSE, orderProblemExamples(DEFAULT_PROBLEM_EXAMPLES, []));
 });
+
+/**
+ * Tabella dei confini tra mestieri vicini (docs/mestieri/confini-tra-mestieri.md,
+ * docs/changelog/2026-12-20-confini-tra-mestieri.md): una prova per riga. Il
+ * dizionario dà il mestiere della riga o ha un dubbio (decide l'IA), mai sicuro
+ * sul mestiere sbagliato; "—" vuol dire nessun mestiere del sito.
+ */
+test("confini tra mestieri vicini: il dizionario non è mai sicuro sul mestiere sbagliato", () => {
+  const file = new URL("../../../docs/mestieri/confini-tra-mestieri.md", import.meta.url);
+  const rows = readFileSync(file, "utf8")
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith("| ") && !line.startsWith("| Frase di prova"))
+    .map((line) => line.split("|").slice(1, 4).map((cell) => cell.trim()));
+  assert.ok(rows.length >= 30, `la tabella ha ${rows.length} righe`);
+  for (const [sentence, trade, notTrade] of rows) {
+    const match = matchProblem(sentence!);
+    const first = match.categories[0]?.slug;
+    if (trade === "—") {
+      assert.ok(!match.confident || match.categories.length === 0, `${sentence}: nessun mestiere, il dizionario dice ${first}`);
+      continue;
+    }
+    assert.ok(!match.confident || first === trade, `${sentence}: sicuro su ${first} invece di ${trade} (non è ${notTrade})`);
+  }
+});
