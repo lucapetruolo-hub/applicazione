@@ -54,22 +54,26 @@ export function ProfileChoiceStrip({ search, pro, onToggle }: { search: ChosenSe
             {limitShown ? chosenLimitText() : `${search.chosen.length === 1 ? "1 scelto" : `${search.chosen.length} scelti`} su ${MAX_CHOSEN_PROFESSIONALS}`}
           </Text>
         ) : null}
-        <button
-          type="button"
-          className="choose-toggle"
-          data-selected={selected ? "true" : undefined}
-          aria-pressed={selected}
-          aria-disabled={blocked || undefined}
-          aria-label={selected ? `Scelto: ${pro.businessName}` : `Scegli ${pro.businessName}`}
-          title={blocked ? `Puoi sceglierne al massimo ${MAX_CHOSEN_PROFESSIONALS}` : undefined}
-          onClick={() => {
-            if (blocked) setLimitShown(true);
-            else onToggle();
-          }}
-        >
-          {selected ? <Check size={16} strokeWidth={2.5} aria-hidden /> : <Plus size={16} strokeWidth={2.5} aria-hidden />}
-          {selected ? "Scelto" : "Scegli"}
-        </button>
+        <span className="choose-wrap">
+          <button
+            type="button"
+            className="choose-toggle"
+            data-selected={selected ? "true" : undefined}
+            aria-pressed={selected}
+            aria-disabled={blocked || undefined}
+            aria-label={selected ? `Scelto: ${pro.businessName}` : `Scegli ${pro.businessName}`}
+            title={blocked ? `Puoi sceglierne al massimo ${MAX_CHOSEN_PROFESSIONALS}` : undefined}
+            onClick={() => {
+              if (blocked) setLimitShown(true);
+              else onToggle();
+            }}
+          >
+            {selected ? <Check size={16} strokeWidth={2.5} aria-hidden /> : <Plus size={16} strokeWidth={2.5} aria-hidden />}
+            {selected ? "Scelto" : "Scegli"}
+          </button>
+          {/* Come sulle schede (docs/changelog/2026-12-20-mappa-migliorie.md). */}
+          <span className="choose-hint">{selected ? "Nella tua richiesta" : "Aggiungi alla richiesta"}</span>
+        </span>
       </XStack>
     </XStack>
   );

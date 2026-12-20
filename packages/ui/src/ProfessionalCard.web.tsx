@@ -67,6 +67,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
     businessName,
     city,
     distanceKm,
+    distanceFrom,
     rating,
     reviewCount,
     completedThisMonth,
@@ -277,7 +278,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
           <div className={cx("is_View", styles.iconLine)}>
             <Icon name="map-pin" size={13} color={brand.grafite70} strokeWidth={1.5} />
             <span className={cx("is_Text", styles.city)}>
-              {distanceKm !== undefined ? `${city} · ${formatDistanceKm(distanceKm)}` : city}
+              {distanceKm !== undefined ? `${city} · ${formatDistanceKm(distanceKm)}${distanceFrom ? ` ${distanceFrom}` : ""}` : city}
             </span>
           </div>
           {/* In grigio (docs/CHANGELOG.md §349): è un dato, non un'azione. */}

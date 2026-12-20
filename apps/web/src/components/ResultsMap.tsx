@@ -4,7 +4,7 @@ import { formatRating, professionalPath } from "@professionisti/shared";
 import { useEffect, useState, type CSSProperties, type ReactNode, type TouchEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AdvancedMarker, Map as GoogleMap } from "@vis.gl/react-google-maps";
-import { BadgeCheck, CalendarDays, ChevronLeft, ChevronRight, Star, X } from "lucide-react";
+import { BadgeCheck, CalendarDays, ChevronLeft, ChevronRight, Star, UserRound, X } from "lucide-react";
 import type { ProfessionalAvailabilityPreviewDay, ProfessionalPin, ProfessionalSearchResult } from "@professionisti/shared";
 import { BadgeInfo, brand, formatDistanceKm } from "@professionisti/ui";
 import { ProfessionalAvatar } from "@/components/ProfessionalAvatar";
@@ -329,7 +329,14 @@ export function ResultsMap({
                 }}
               >
                 <div className={`outside-pin${members.length > 1 ? " group" : ""}${isSelected ? " selected" : ""}`}>
-                  {members.length > 1 ? members.length : null}
+                  {/* L'omino dice che il numero è di persone: nella prova alla
+                      cieca "83" sembrava i km (docs/changelog/2026-12-20-mappa-migliorie.md). */}
+                  {members.length > 1 ? (
+                    <>
+                      <UserRound size={11} strokeWidth={3} aria-hidden />
+                      {members.length}
+                    </>
+                  ) : null}
                 </div>
               </AdvancedMarker>
             );
@@ -355,6 +362,7 @@ export function ResultsMap({
                   <ProfessionalAvatar imageUrl={shown.imageUrl} categorySlug={shown.categorySlug} size={36} />
                   {members.length > 1 ? (
                     <span className="advanced-pin-count" aria-hidden="true">
+                      <UserRound size={11} strokeWidth={3} aria-hidden />
                       {members.length}
                     </span>
                   ) : null}
@@ -456,6 +464,10 @@ export function ResultsMap({
           cursor: pointer;
         }
         .results-map-container :global(.outside-pin.group) {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
           width: auto;
           min-width: 24px;
           height: 24px;
@@ -471,6 +483,10 @@ export function ResultsMap({
           transform: scale(1.3);
         }
         .results-map-container :global(.advanced-pin-count) {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
           position: absolute;
           top: -8px;
           right: -10px;

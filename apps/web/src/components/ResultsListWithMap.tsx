@@ -660,6 +660,10 @@ export function ResultsListWithMap({
       </IconActionButton>
     ) : null;
 
+  // Da dove si misura la distanza sulle schede: "a 24 km" da solo non diceva
+  // da dove (prova alla cieca del 17/12, docs/changelog/2026-12-20-mappa-migliorie.md).
+  // Dal quartiere scritto se l'API l'ha trovato (page.center), se no dal centro del comune.
+  const distanceFrom = city ? (placeName && page.center ? `da ${placeName}` : `dal centro di ${city}`) : undefined;
   // Una scheda dei risultati: la stessa per la sezione "Potrebbero fare
   // anche questo lavoro" (scelta di Luca), lì senza "Scegli", perché le
   // richieste a più professionisti restano del mestiere cercato.
@@ -677,6 +681,7 @@ export function ResultsListWithMap({
       otherCategoryLabels={pro.categories?.filter((category) => category.slug !== pro.categorySlug).map((category) => category.label)}
       city={pro.city}
       distanceKm={pro.distanceKm}
+      distanceFrom={distanceFrom}
       subTags={pro.subTags.map(subTagLabel)}
       rating={pro.rating ?? undefined}
       reviewCount={pro.reviewCount}
@@ -1910,7 +1915,7 @@ function ChooseToggle({
   const blocked = !selected && !selection.canAdd;
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-    <span onClick={(e) => e.stopPropagation()} style={{ display: "inline-flex", flexShrink: 0 }}>
+    <span onClick={(e) => e.stopPropagation()} className="choose-wrap">
       <button
         type="button"
         className="choose-toggle"
@@ -1927,6 +1932,11 @@ function ChooseToggle({
         {selected ? <Check size={16} strokeWidth={2.5} aria-hidden /> : <Plus size={16} strokeWidth={2.5} aria-hidden />}
         {selected ? "Scelto" : "Scegli"}
       </button>
+      {/* "Scegli" da solo non diceva a cosa serve (prova alla cieca del 17/12,
+          docs/changelog/2026-12-20-mappa-migliorie.md). */}
+      <span className="choose-hint">
+        {selected ? "Nella tua richiesta" : "Aggiungi alla richiesta"}
+      </span>
     </span>
   );
 }
