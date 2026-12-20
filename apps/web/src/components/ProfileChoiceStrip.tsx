@@ -71,7 +71,7 @@ export function ProfileChoiceStrip({ search, pro, onToggle }: { search: ChosenSe
             {selected ? <Check size={16} strokeWidth={2.5} aria-hidden /> : <Plus size={16} strokeWidth={2.5} aria-hidden />}
             {selected ? "Scelto" : "Scegli"}
           </button>
-          {/* Come sulle schede (docs/changelog/2026-12-20-mappa-migliorie.md). */}
+          {/* Come sulle schede (docs/changelog/2026-12-20-mappa-come-airbnb.md). */}
           <span className="choose-hint">{selected ? "Nella tua richiesta" : "Aggiungi alla richiesta"}</span>
         </span>
       </XStack>

@@ -382,7 +382,7 @@ body:has(.empty-search-results) .site-header-cta-link {
   cursor: not-allowed;
   background: #ffffff;
 }
-/* Riga sotto "Scegli": a cosa serve (docs/changelog/2026-12-20-mappa-migliorie.md). */
+/* Riga sotto "Scegli": a cosa serve (docs/changelog/2026-12-20-mappa-come-airbnb.md). */
 .choose-wrap {
   display: inline-flex;
   flex-direction: column;

@@ -126,7 +126,7 @@ export type ProfessionalCardProps = {
   city: string;
   /** Distanza in km dal luogo cercato (ricerca per luogo): mostrata accanto alla città. */
   distanceKm?: number;
-  /** Da dove si misura la distanza: "dal centro di Roma" (prova alla cieca del 17/12, docs/changelog/2026-12-20-mappa-migliorie.md). */
+  /** Da dove si misura la distanza: "dal centro di Roma" (prova alla cieca del 17/12, docs/changelog/2026-12-20-mappa-come-airbnb.md). */
   distanceFrom?: string;
   /** Sotto-tag di specializzazione (es. "impianti civili"), mostrati accanto alla categoria — fino a 3. */
   subTags?: string[];

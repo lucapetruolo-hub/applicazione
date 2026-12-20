@@ -581,7 +581,7 @@ export class ProfessionalsService {
     const { rows: main, outsideArea } = await this.rankedSearchWithArea(params);
     let candidates = main;
     if (options.bounds) {
-      // Con una città, "Cerca in quest'area" guarda entro SEARCH_FALLBACK_MAX_KM
+      // Con una città, la zona della mappa guarda entro SEARCH_FALLBACK_MAX_KM
       // e, se la mappa è stata allargata, anche più in là dentro l'inquadratura,
       // come i puntini (scelta di Luca del 18/12,
       // docs/changelog/2026-12-18-mappa-allargata.md); ogni scheda ha la sua
@@ -664,7 +664,7 @@ export class ProfessionalsService {
   /**
    * Chi è entro SEARCH_FALLBACK_MAX_KM dal comune cercato (la distanza più
    * lunga a cui la ricerca per luogo si allarga), con la distanza dalla
-   * posizione pubblica: i puntini della mappa e "Cerca in quest'area". Prima
+   * posizione pubblica: i puntini della mappa e la zona della mappa. Prima
    * erano tutta Italia e cercando a Roma usciva anche Milano
    * (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md). null = la città
    * non è un comune riconosciuto.
