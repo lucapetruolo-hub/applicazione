@@ -41,3 +41,21 @@ capiva.
   nel database: la chiave Google della prova locale non vale per il Geocoding).
 - Non verificato: la risposta vera di Google sui quartieri italiani. Si vede
   in produzione dopo il primo giro orario.
+
+## Bollini in vista anche da telefono (20/12, Luca "1si")
+
+**Richiesta**: togliere o spiegare il "+1" sulle schede da telefono, che nella
+prova alla cieca nessun lettore capiva.
+
+**Decisione**: "Da poco sul sito" e "Assicurazione RC dichiarata" sempre in
+vista anche sotto i 660 px; tolto il "+N" (web e app). I bollini vanno a capo
+nella stessa riga: al massimo una riga in più. Supera la scelta del 6/11
+(docs/changelog/2026-11-06-filtro-pagamenti-online.md) di nasconderli.
+
+**Prova alla cieca**: giro 1 con "+1 altro" (primo bollino in vista, gli altri
+dietro): cliente e babysitter non capiscono "altro di cosa". Giro 2 con tutti i
+bollini in vista (cliente, elettricista): entrambi leggono giusto "Da poco sul
+sito" e "Assicurazione RC dichiarata" ("l'ha detto lui", che è vero).
+
+**Verifica**: `e2e/tests/bollini-telefono.spec.ts` riscritta (iPhone SE 320 px:
+tutti i bollini in vista, niente esce dalla scheda), passata in locale.
