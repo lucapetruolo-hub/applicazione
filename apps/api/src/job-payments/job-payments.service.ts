@@ -339,12 +339,14 @@ export class JobPaymentsService {
 
   /**
    * Annullamento di un lavoro pagato online (dal cliente o dal
-   * professionista): l'acconto torna al cliente per intero.
+   * professionista): l'acconto torna al cliente per intero. Restituisce quanto
+   * torna, 0 se non c'era nulla di pagato online.
    */
-  async refundOnCancel(bookingId: string, byUserId: string): Promise<void> {
+  async refundOnCancel(bookingId: string, byUserId: string): Promise<number> {
     await this.cancelOpenStages(bookingId);
     const jp = await this.prisma.jobPayment.findUnique({ where: { bookingId } });
-    if (!jp || jp.paymentMethod !== "MANOVIA" || jp.paidEurCents - jp.refundedEurCents <= 0) return;
+    if (!jp || jp.paymentMethod !== "MANOVIA" || jp.paidEurCents - jp.refundedEurCents <= 0) return 0;
+    const toRefund = jp.paidEurCents - jp.refundedEurCents;
     try {
       await this.onlineMoneyService.refundOnline(jp.id, "ALL", "Lavoro annullato: acconto rimborsato al cliente.", byUserId);
     } catch {
@@ -360,6 +362,8 @@ export class JobPaymentsService {
         },
       });
     }
+    // Quanto torna al cliente: l'email "Lavoro annullato" lo scrive con la cifra (docs/changelog/2026-12-20-email-pagamenti.md).
+    return toRefund;
   }
 
   /** Annullamento dentro il preavviso con l'acconto trattenuto (docs/CHANGELOG.md §348): quanto resta al professionista, 0 se nulla. */

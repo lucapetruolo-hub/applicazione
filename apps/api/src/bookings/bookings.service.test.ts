@@ -596,11 +596,12 @@ describe("BookingsService.cancelFutureJobsOfClosedAccount — account chiuso (§
   it("annulla i lavori futuri, rimborsa l'acconto e avvisa il cliente", async () => {
     const { service, prisma, notificationsService, jobPaymentsService } = buildService();
     prisma.booking.findMany.mockResolvedValue([{ id: "b-1", clientId: "client-1", quote: { guidedRequestId: "gr-1" } }]);
+    jobPaymentsService.refundOnCancel.mockResolvedValue(2400);
     await expect(service.cancelFutureJobsOfClosedAccount("pro-1", "pro-user-1")).resolves.toBe(1);
     expect(prisma.booking.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ professionalProfileId: "pro-1", status: { in: ["PENDING", "CONFIRMED"] } }) }));
     expect(prisma.booking.update).toHaveBeenCalledWith({ where: { id: "b-1" }, data: expect.objectContaining({ status: "CANCELED", canceledBy: "PROFESSIONAL" }) });
     expect(jobPaymentsService.refundOnCancel).toHaveBeenCalledWith("b-1", "pro-user-1");
-    expect(notificationsService.notify).toHaveBeenCalledWith("client-1", "BOOKING_CANCELED_BY_PROFESSIONAL", expect.objectContaining({ accountClosed: true }));
+    expect(notificationsService.notify).toHaveBeenCalledWith("client-1", "BOOKING_CANCELED_BY_PROFESSIONAL", expect.objectContaining({ accountClosed: true, onlineRefundEurCents: 2400 }));
   });
 });
 

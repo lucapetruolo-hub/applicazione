@@ -74,7 +74,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(needs.getByText("Lo fotografi con il telefono, circa 2 minuti. Serve prima di mandare il primo preventivo.")).toBeVisible();
     await expect(needs.getByText(/19\s€ \+ IVA al mese\.$/)).toBeVisible();
     // Sta sopra il pulsante per iscriversi dell'ultima fascia.
-    const cta = page.getByRole("link", { name: "Iscriviti gratis" }).last();
+    const cta = page.getByRole("link", { name: "Prova gratis" }).last();
     expect((await needs.boundingBox())!.y).toBeLessThan((await cta.boundingBox())!.y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`cosa-ti-serve-${device}.png`) });

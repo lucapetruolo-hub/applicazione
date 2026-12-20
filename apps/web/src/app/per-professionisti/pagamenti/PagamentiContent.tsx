@@ -229,7 +229,7 @@ export function PagamentiContent() {
         <XStack gap="3" flexWrap="wrap" alignItems="center">
           <Link href={user?.isProfessional ? "/dashboard/fiscale" : "/registrati?ruolo=professionista"} style={{ textDecoration: "none" }}>
             <Button tabIndex={-1} variant="primary">
-              {user?.isProfessional ? "Vai a Fisco e pagamenti" : "Iscriviti gratis"}
+              {user?.isProfessional ? "Vai a Fisco e pagamenti" : "Prova gratis"}
             </Button>
           </Link>
           <Link href="/per-professionisti" style={{ color: brand.cianografiaScuro, fontWeight: 700, textDecoration: "none", minHeight: 44, display: "inline-flex", alignItems: "center" }}>
