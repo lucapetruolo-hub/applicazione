@@ -214,6 +214,15 @@ describe("nextClientAppointment", () => {
     const other = clientToDos({ requests: [request("r1"), request("r2")], jobs: new Map([["r1", done], ["r2", booking("r2", { professionalProfileId: "p2" })]]), now: NOW }).find((t) => t.kind === "REVIEW");
     assert.equal(other?.text, alone?.text);
   });
+  // Quarta prova alla cieca, Luca sì il 20/12 (docs/changelog/2026-12-20-meno-di-48-ore-e-recensione.md).
+  it("recensione di un lavoro interrotto: si può lasciare anche più avanti", () => {
+    const done = booking("r1", { status: "COMPLETED", canReview: true, interruptedAt: "2026-11-24T10:00:00.000Z", clientConfirmedCompletedAt: "2026-11-25T12:00:00.000Z", scheduledAt: "2026-11-24T09:00:00.000Z", scheduledEndAt: "2026-11-24T11:00:00.000Z" });
+    const todo = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", done]]), now: NOW }).find((t) => t.kind === "REVIEW");
+    assert.equal(todo?.text, "Com'è andata? La tua recensione aiuta gli altri a scegliere. Se il lavoro riprenderà, puoi lasciarla anche più avanti.");
+    // Con un altro lavoro della stessa ditta (foto del 20/12: la frase spariva).
+    const both = clientToDos({ requests: [request("r1"), request("r2")], jobs: new Map([["r1", done], ["r2", booking("r2")]]), now: NOW }).find((t) => t.kind === "REVIEW");
+    assert.equal(both?.text, "Com'è andato il lavoro di martedì 24 novembre? La tua recensione aiuta gli altri a scegliere. Se il lavoro riprenderà, puoi lasciarla anche più avanti.");
+  });
   // Seconda prova alla cieca, Luca sì il 18/12 (docs/changelog/2026-12-18-migliorie-prova-alla-cieca.md).
   it("nome del lavoro nelle voci: l'inizio della descrizione", () => {
     assert.equal(jobName({ categoryLabel: "Imbianchino", description: null }), "Imbianchino");

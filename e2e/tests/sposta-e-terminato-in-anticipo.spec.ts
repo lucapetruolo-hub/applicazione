@@ -40,6 +40,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await page.getByText(description, { exact: false }).first().click();
     await page.getByRole("button", { name: "Proponi un'altra data" }).first().click();
     await expect(page.getByText(/fino ad allora resta l'appuntamento di adesso/)).toBeVisible();
+    // Avviso in vista prima di inviare (Luca sì il 20/12, docs/changelog/2026-12-20-meno-di-48-ore-e-recensione.md).
+    await expect(page.getByTestId("pro-reschedule-warning")).toContainText("Prima di inviare: se al cliente non va bene nessuna delle due date, finché non risponde può annullare");
     if (await page.getByText("Inserisci data e orario manualmente").count()) await page.getByText("Inserisci data e orario manualmente").click();
     const day = wallDay(6, "15:00").toISOString().slice(0, 10);
     await page.getByLabel("Nuova data").fill(`${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`);

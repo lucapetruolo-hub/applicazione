@@ -149,6 +149,9 @@ export const CLIENT_TO_DO_WORDS = {
  * pulsante dell'email porta allo stesso punto. `problem`: la segnalazione di
  * "Com'è andata?".
  */
+/** Sotto la richiesta di recensione di un lavoro interrotto (Luca sì il 20/12). */
+export const INTERRUPTED_REVIEW_LATER = "Se il lavoro riprenderà, puoi lasciarla anche più avanti.";
+
 export function clientToDoPath(todo: Pick<ClientToDo, "guidedRequestId" | "bookingId" | "professionalProfileId" | "action">, problem = false, fromEmail?: ClientToDoKind): string {
   const params = new URLSearchParams({ open: todo.guidedRequestId });
   // Dall'email: la pagina conta il tocco (solo il tipo di voce, mai chi) e toglie i due parametri.
@@ -389,8 +392,10 @@ export function clientBookingToDos(request: ClientToDoRequest, booking: ClientTo
     const problemLabel = (booking.issueTypesAllowed?.length ?? 0) > 0 ? CLIENT_TO_DO_WORDS.problem : undefined;
     list.push({ ...base, kind: "CONFIRM_DONE", tag: booking.interruptedAt ? "Lavoro interrotto" : "Lavoro da confermare", tone: "plain", text, action: "complete", actionLabel: CLIENT_TO_DO_WORDS.allGood, problemLabel });
   }
+  // Lavoro interrotto: la recensione non ha scadenza, si può aspettare che riprenda
+  // (quarta prova alla cieca, Luca sì il 20/12, docs/changelog/2026-12-20-meno-di-48-ore-e-recensione.md).
   if (live && booking.canReview && !booking.hasReview) {
-    list.push({ ...base, kind: "REVIEW", tag: "Recensione", tone: "plain", text: `${CLIENT_TO_DO_WORDS.question} La tua recensione aiuta gli altri a scegliere.`, action: "review", actionLabel: CLIENT_TO_DO_WORDS.review });
+    list.push({ ...base, kind: "REVIEW", tag: "Recensione", tone: "plain", text: `${CLIENT_TO_DO_WORDS.question} La tua recensione aiuta gli altri a scegliere.${booking.interruptedAt ? ` ${INTERRUPTED_REVIEW_LATER}` : ""}`, action: "review", actionLabel: CLIENT_TO_DO_WORDS.review });
   }
   if (live && booking.hasReview && booking.canUpdateReview && booking.reviewCorrectionRequested) {
     list.push({ ...base, kind: "REVIEW_UPDATE", tag: "Recensione da correggere", tone: "warn", text: "Ti abbiamo chiesto di correggere la recensione: puoi cambiarla una volta.", action: "open", actionLabel: "Correggi la recensione" });
@@ -495,7 +500,7 @@ export function clientToDos(input: {
     const done = jobs.find((job) => job.id === todo.bookingId);
     if (!done) continue;
     const another = jobs.some((job) => job.id !== done.id && job.professionalProfileId === done.professionalProfileId && (job.status === "CONFIRMED" || job.status === "PENDING"));
-    if (another) todo.text = `Com'è andato il lavoro ${reviewJobDay(done)}? La tua recensione aiuta gli altri a scegliere.`;
+    if (another) todo.text = `Com'è andato il lavoro ${reviewJobDay(done)}? La tua recensione aiuta gli altri a scegliere.${done.interruptedAt ? ` ${INTERRUPTED_REVIEW_LATER}` : ""}`;
   }
   return list.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }
