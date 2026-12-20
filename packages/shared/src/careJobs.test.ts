@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { requestPhotosAllowed, BABYSITTER_NOT_VERIFIED_NOTE, BABYSITTER_VERIFIED_NOTE, babysitterVerifiedNote, isCareCategory, LIBRETTO_FAMIGLIA, timeSlotLabel, careTimeDiffersNote, careMeetingMode, careMeetingLine, emergencyInfoAsked, vetInfoAsked, emergencySavedNote, emergencyContactProLabel, PET_DECLARATION_ERROR } from "./careJobs";
+import { requestPhotosAllowed, BABYSITTER_NOT_VERIFIED_NOTE, BABYSITTER_VERIFIED_NOTE, babysitterVerifiedNote, isCareCategory, LIBRETTO_FAMIGLIA, timeSlotLabel, careTimeDiffersNote, careMeetingMode, careMeetingLine, emergencyInfoAsked, vetInfoAsked, emergencySavedNote, emergencyContactProLabel, emergency112First, EMERGENCY_PRO_EMPTY, PET_DECLARATION_ERROR } from "./careJobs";
 import { certificationsExample, tradeCertificationTexts, tradeCertificationsFor, validInstallerQualifications } from "./installerQualifications";
 import { professionalJobProblemReasonsFor } from "./jobIssues";
 import { guidedRequestSchema, updateBookingEmergencySchema } from "./schemas";
@@ -168,5 +168,8 @@ describe("dichiarazione del proprietario e contatto di emergenza (proposte 17 e 
     assert.equal(emergencySavedNote("babysitter", true), "Salvato: la babysitter vede questi numeri con i tuoi contatti.");
     assert.equal(emergencySavedNote("dogsitter", false), "Il dogsitter vede questi numeri con i tuoi contatti.");
     assert.equal(emergencyContactProLabel("babysitter"), "Se la famiglia non risponde, chiama");
+    assert.equal(emergency112First("babysitter"), true);
+    assert.equal(emergency112First("dogsitter"), false);
+    assert.match(EMERGENCY_PRO_EMPTY, /Chiediglielo in chat prima del lavoro\.$/);
   });
 });

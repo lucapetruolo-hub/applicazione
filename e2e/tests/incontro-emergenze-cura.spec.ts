@@ -156,6 +156,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(proEmergency).toContainText("Se il proprietario non risponde, chiama: Marta");
     await expect(proEmergency).toContainText("puoi portarlo dal veterinario");
     await expect(proEmergency).toContainText("se le anticipi tu, te le restituisce");
+    await expect(proEmergency).toContainText("tieni la ricevuta. Prima di spese grosse, prova a chiamare anche il contatto di emergenza, se c'è.");
+    await expect(proEmergency.getByTestId("emergency-112")).toHaveCount(0);
     await proEmergency.scrollIntoViewIfNeeded();
     await proPage.waitForTimeout(300);
     await proPage.screenshot({ path: testInfo.outputPath(`pro-emergenze-${device}.png`) });
@@ -237,6 +239,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await proPage.getByText(description, { exact: false }).first().click();
     const proEmergency = proPage.getByTestId("emergency-pro");
     await expect(proEmergency).toContainText("Se la famiglia non risponde, chiama: Nonna Rita");
+    await expect(proEmergency.getByTestId("emergency-112")).toContainText("Se qualcuno è in pericolo, chiama subito il 112.");
     await expect(proEmergency).not.toContainText("veterinario");
     await proEmergency.scrollIntoViewIfNeeded();
     await proPage.waitForTimeout(300);

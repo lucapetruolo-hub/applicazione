@@ -240,9 +240,16 @@ export const VET_CONSENT_TEXT =
   "Se l'animale sta male e il dogsitter non riesce a sentirti, può portarlo dal veterinario. Le spese le paghi tu: se le anticipa il dogsitter, gliele restituisci.";
 /** Il permesso qui sopra, letto dal professionista (chi anticipa: Luca 20/12/2026). */
 export const VET_CONSENT_PRO =
-  "Se l'animale sta male e non riesci a sentire il proprietario, puoi portarlo dal veterinario. Le spese le paga il proprietario: se le anticipi tu, te le restituisce.";
+  "Se l'animale sta male e non riesci a sentire il proprietario, puoi portarlo dal veterinario. Le spese le paga il proprietario: se le anticipi tu, te le restituisce: tieni la ricevuta. Prima di spese grosse, prova a chiamare anche il contatto di emergenza, se c'è.";
 /** Per il professionista, quando il cliente non l'ha ancora scritto. */
-export const EMERGENCY_PRO_EMPTY = "Il cliente non ha ancora scritto un contatto di emergenza.";
+export const EMERGENCY_PRO_EMPTY = "Il cliente non ha ancora scritto un contatto di emergenza. Chiediglielo in chat prima del lavoro.";
+/** In cima a "Per le emergenze" per la babysitter (Luca 20/12/2026). */
+/** "Se qualcuno è in pericolo," + link "chiama subito il 112" + ".". */
+export const EMERGENCY_112_FIRST = "Se qualcuno è in pericolo,";
+export const EMERGENCY_112_LINK = "chiama subito il 112";
+export function emergency112First(categorySlug: string | null | undefined): boolean {
+  return categorySlug === "babysitter";
+}
 
 /** Contatto di emergenza e veterinario servono solo per il lavoro: si cancellano 30 giorni dopo la fine (o dopo l'annullamento). */
 export const EMERGENCY_INFO_RETENTION_DAYS = 30;

@@ -83,6 +83,9 @@ import {
   emergencyContactProLabel,
   EMERGENCY_VET_LABEL,
   EMERGENCY_PRO_EMPTY,
+  EMERGENCY_112_FIRST,
+  EMERGENCY_112_LINK,
+  emergency112First,
   VET_CONSENT_PRO,
   careStartChoices,
   careEndChoices,
@@ -1602,6 +1605,15 @@ export function RequestCard({
                       <Text fontSize={13} fontWeight="800" color={brand.grafite70} textTransform="uppercase">
                         {EMERGENCY_TITLE}
                       </Text>
+                      {emergency112First(gr.categorySlug) ? (
+                        <Text fontSize={15} fontWeight="700" color={brand.grafite} data-testid="emergency-112">
+                          {EMERGENCY_112_FIRST}{" "}
+                          <a href="tel:112" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
+                            {EMERGENCY_112_LINK}
+                          </a>
+                          .
+                        </Text>
+                      ) : null}
                       {booking.emergencyContactPhone || booking.vetPhone || booking.vetConsent ? (
                         <>
                           {booking.emergencyContactPhone ? (
@@ -1628,7 +1640,7 @@ export function RequestCard({
                         </>
                       ) : (
                         <Text fontSize={13} color={brand.grafite70}>
-                          {EMERGENCY_PRO_EMPTY} Chiedilo prima del lavoro.
+                          {EMERGENCY_PRO_EMPTY}
                         </Text>
                       )}
                     </YStack>

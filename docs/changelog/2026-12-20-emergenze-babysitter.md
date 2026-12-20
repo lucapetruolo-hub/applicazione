@@ -25,6 +25,13 @@
   questi numeri solo per questo lavoro"; la babysitter legge "Se la famiglia non
   risponde, chiama". Stessa cancellazione di prima (30 giorni dalla fine o
   dall'annullamento, subito alla chiusura dell'account).
+- **Tre frasi in più per il professionista** (dubbi della prova alla cieca,
+  Luca 20/12/2026 "si"): nel Dogsitter "tieni la ricevuta. Prima di spese grosse,
+  prova a chiamare anche il contatto di emergenza, se c'è" (in `VET_CONSENT_PRO`); se il
+  cliente non ha scritto nessuno, "Chiediglielo in chat prima del lavoro"
+  (`EMERGENCY_PRO_EMPTY`); per la babysitter, in cima a "Per le emergenze",
+  "Se qualcuno è in pericolo, chiama subito il 112." con il link per chiamare
+  (`EMERGENCY_112_FIRST`, solo Babysitter come consigliato).
 - Privacy (punto 2 e tabella dei tempi), registro dei trattamenti §4 e
   Termini punto 14 aggiornati; nuova versione dei Termini del 20/12/2026
   (`TERMS_CHANGES`, prima del lancio, senza avviso).
