@@ -149,7 +149,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(clientPage.locator("[data-riga-breve]", { hasText: "Confermando accetti il lavoro. Se qualcosa non va, non confermare." })).toBeVisible();
     await expect(clientPage.getByText("non può più rimborsare", { exact: false })).toHaveCount(0);
     await clientPage.getByRole("button", { name: "Più informazioni: cosa fare se qualcosa non va" }).click();
-    await expect(clientPage.getByRole("dialog", { name: "Se qualcosa non va" })).toContainText("Annulla, che non cancella il lavoro");
+    await expect(clientPage.getByRole("dialog", { name: "Se qualcosa non va" })).toContainText("premi “C’è un problema” sulla scheda, entro 7 giorni dall’orario di fine");
     await clientPage.waitForTimeout(400); // la foto dopo la breve comparsa del fumetto
     await clientPage.screenshot({ path: `test-results/conferma-lavoro-aperta-${device}.png` });
     await clientPage.keyboard.press("Escape");
@@ -262,7 +262,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
   test(`pagamento online: "il sito non può più rimborsare" resta scritto prima di confermare (${device})`, async ({ browser }) => {
     const description = `Cambio delle guarnizioni del lavello (${device}).`;
     const { owner, client, booking } = await bookedJob(`Conferma Online ${device}`, description);
-    await prisma.jobPayment.update({ where: { bookingId: booking.id }, data: { paymentMethod: "MANOVIA" } });
+    await prisma.jobPayment.update({ where: { bookingId: booking.id }, data: { paymentMethod: "MANOVIA", paidEurCents: 3000, depositEurCents: 3000, status: "CONFIRMED" } });
 
     const page = await pageAsClient(browser, owner.userId, size);
     await page.goto("/dashboard/richieste");
@@ -277,6 +277,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
     await clientPage.getByRole("button", { name: "Lavoro terminato" }).first().click();
     await expect(clientPage.locator("[data-riga-breve]", { hasText: "Confermando accetti il lavoro: dopo, il sito non può più rimborsare. Se qualcosa non va, non confermare." })).toBeVisible();
+    // Quanto ha pagato finora con la carta (scelta di Luca del 20/12/2026).
+    await expect(clientPage.getByRole("dialog", { name: "Lavoro terminato" })).toContainText("Con la carta finora hai pagato 30,00 €.");
     await clientPage.waitForTimeout(400);
     await clientPage.screenshot({ path: `test-results/conferma-lavoro-online-${device}.png` });
     await clientPage.context().close();

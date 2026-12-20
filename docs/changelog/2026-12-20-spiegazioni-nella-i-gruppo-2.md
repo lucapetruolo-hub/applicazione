@@ -73,3 +73,33 @@ copia di prova.
 (diretto senza "non può più rimborsare"; nuova prova con pagamento online che
 lo vuole scritto), `spiegazioni-dietro-la-i.spec.ts` ("circa 13 €"),
 `personalLink.test.ts`; lint e typecheck.
+
+## Le tre migliorie del 20/12/2026 ("si") e la "i" della conferma
+
+**Richiesta.** Luca, sì a: 1) "i" del privato con la prima risposta ad A71; 2) quanto
+si è pagato con la carta nella finestra di conferma; 3) dire di chi sono telefono
+e indirizzo nella richiesta in attesa.
+
+**Decisione.**
+- `TRADER_STATUS_COPY.PRIVATE.note` (profilo, PDF, condizioni accettate) e il
+  fumetto del bollino "Privato": "ripensarci (recesso) entro 14 giorni", mai "per
+  esempio" (prima risposta ad A71, da far confermare all'avvocato); nella "i"
+  anche che lo ha dichiarato all'iscrizione e che valgono le regole del Codice
+  civile. Da telefono l'ultima parola resta attaccata alla "i".
+- `ClientCompleteModal`: "Con la carta finora hai pagato X €." (pagato meno
+  rimborsato). Nella "i": la chat NON ferma i 7 giorni dopo cui il lavoro conta
+  come terminato (`COMPLETION_AUTO_CLOSE_DAYS`); serve "C'è un problema", entro 7
+  giorni dall'orario di fine o da quando il professionista lo segna come
+  terminato, se dopo (`jobIssueRefundDeadline`). Prima dell'orario il pulsante
+  non c'è: chat.
+- `ProblemBand`: "Il professionista vede telefono e indirizzo solo se accetti il
+  suo preventivo." (stessa frase della home).
+- `personalLink.ts`: ciclo al posto di `/\.+$/` (avviso CodeQL "polynomial
+  regular expression"), con prova di velocità.
+
+**Prova alla cieca.** Giro 4 (cliente 62; dogsitter 35): 7 giorni, 30 €, privato
+capiti; dubbi su da quando contano i giorni e su "a chi" vede i dati → frasi
+precisate. Giro 5 (cliente 74; babysitter 45): capito giusto da quando contano i
+7 giorni, cosa succede se non si fa nulla, chi vede i dati e quando. Restano
+proposte per Luca: frase del rimborso in positivo e "C'è un problema" nella
+finestra; "finora" fa chiedere quanto manca; cosa resta al cliente con un privato.

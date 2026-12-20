@@ -15,7 +15,7 @@ const prisma = new PrismaClient();
 const ids = { verified: "", demo: "", unverified: "" };
 const client = { id: "" };
 const VERIFIED_TEXT = "Ha confermato la sua identità. Non è una garanzia sulla qualità del lavoro.";
-const PRIVATE_TEXT = "Lavora in modo occasionale, senza partita IVA. I diritti del consumatore, come il recesso, non si applicano.";
+const PRIVATE_TEXT = "Lavora in modo occasionale, senza partita IVA. Non valgono i diritti del consumatore, come quello di ripensarci (recesso) entro 14 giorni.";
 
 test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name === "telefono-new-york", "Il fuso non cambia i badge: bastano un telefono e un computer.");

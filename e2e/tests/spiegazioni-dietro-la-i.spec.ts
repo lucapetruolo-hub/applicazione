@@ -15,7 +15,7 @@ import { testToken } from "../fixtures/preventivi";
 const RIGA_BREVE_MAX_PAROLE = 20;
 const prisma = new PrismaClient();
 const ids = { privato: "", privatoUtente: "" };
-const PRIVATE_NOTE = "Lavora come privato, non come professionista: i diritti del consumatore (per esempio il recesso) non si applicano ai lavori fatti con questa persona.";
+const PRIVATE_NOTE = "Lavora come privato, non come professionista: lo ha dichiarato al momento dell'iscrizione. Per i lavori con questa persona non valgono i diritti del consumatore, come quello di ripensarci (recesso) entro 14 giorni: valgono le regole del Codice civile.";
 
 test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name === "telefono-new-york", "Il fuso non cambia le spiegazioni: bastano un telefono e un computer.");
@@ -78,6 +78,10 @@ test("profilo di un privato: riga breve sempre scritta, il resto nella i", async
   const pop = page.getByRole("dialog", { name: "Privato" });
   await expect(pop).toContainText(PRIVATE_NOTE);
   await expect(pop).toBeFocused();
+  if (process.env.E2E_SHOTS_DIR) {
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${process.env.E2E_SHOTS_DIR}/privato-aperta-${testInfo.project.name}.png` });
+  }
   await expect(info).toHaveAttribute("aria-expanded", "true");
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual([]);

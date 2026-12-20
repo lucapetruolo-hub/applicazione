@@ -1129,6 +1129,7 @@ export function BookingSection({
       {showClientCompleteModal ? (
         <ClientCompleteModal
           directPayment={booking.payment?.method === "DIRECT"}
+          paidOnlineEurCents={booking.payment?.method === "ONLINE" ? Math.max(0, booking.payment.paidEurCents - booking.payment.refundedEurCents) : 0}
           interrupted={interrupted}
           onClose={() => setShowClientCompleteModal(false)}
           onConfirm={handleClientConfirmComplete}

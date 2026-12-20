@@ -129,7 +129,7 @@ for (const [name, device] of [
     const leave = page.getByRole("link", { name: "Lascia la richiesta" });
     await expect(leave).toHaveAttribute("href", /attesaChiave=spurghi/);
     // Tempi e dati sempre scritti, il resto nella "i" (docs/changelog/2026-12-20-spiegazioni-nella-i-gruppo-2.md).
-    const line = page.locator("[data-riga-breve]", { hasText: "Resta valida 60 giorni. Telefono e indirizzo solo dopo che accetti un preventivo." });
+    const line = page.locator("[data-riga-breve]", { hasText: "Resta valida 60 giorni. Il professionista vede telefono e indirizzo solo se accetti il suo preventivo." });
     await expect(line).toBeVisible();
     await expect(page.getByText("Scopri di più", { exact: true })).toHaveCount(0);
     if (SHOTS) {

@@ -57,7 +57,7 @@ export const BADGE_INFO: Record<BadgeInfoKey, { title: string; text: string; not
   kindPrivate: {
     title: "Privato",
     text: "Lavora in modo occasionale, senza partita IVA.",
-    note: "I diritti del consumatore, come il recesso, non si applicano.",
+    note: "Non valgono i diritti del consumatore, come quello di ripensarci (recesso) entro 14 giorni.",
   },
   kindVat: {
     title: "Partita IVA",

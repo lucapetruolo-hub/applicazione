@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 import { Button, InfoTip, Text, XStack, YStack, brand } from "@professionisti/ui";
+import { formatEurCents } from "@professionisti/shared";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { ButtonWaitBar } from "@/components/WaitBar";
 
@@ -17,11 +18,14 @@ import { ButtonWaitBar } from "@/components/WaitBar";
  */
 export function ClientCompleteModal({
   directPayment,
+  paidOnlineEurCents = 0,
   interrupted = false,
   onClose,
   onConfirm,
 }: {
   directPayment: boolean;
+  /** Pagato finora con la carta, già tolti i rimborsi (scelta di Luca del 20/12/2026: chi conferma vede quanto ha pagato). */
+  paidOnlineEurCents?: number;
   /** Chiuso con "Interrompi il lavoro": non diciamo "finito" (giro delle novità del 17/12/2026). */
   interrupted?: boolean;
   onClose: () => void;
@@ -90,7 +94,9 @@ export function ClientCompleteModal({
           <Text fontSize={16} color={brand.grafite70}>
             {directPayment
               ? "Confermando dici anche di aver pagato il professionista. Poi puoi lasciare una recensione."
-              : "Subito dopo puoi lasciare una recensione, anche con foto."}
+              : paidOnlineEurCents > 0
+                ? `Con la carta finora hai pagato ${formatEurCents(paidOnlineEurCents)}. Subito dopo puoi lasciare una recensione.`
+                : "Subito dopo puoi lasciare una recensione, anche con foto."}
           </Text>
           <Text fontSize={16} color={brand.grafite} data-riga-breve>
             {/* Con il pagamento diretto il sito non ha mai i soldi: "non può più rimborsare" faceva pensare il
@@ -99,8 +105,11 @@ export function ClientCompleteModal({
               ? "Confermando accetti il lavoro. Se qualcosa non va, non confermare."
               : "Confermando accetti il lavoro: dopo, il sito non può più rimborsare. Se qualcosa non va, non confermare."}{" "}
             <InfoTip label="cosa fare se qualcosa non va" title="Se qualcosa non va" testId="info-conferma-lavoro">
-              Chiudi questa finestra con Annulla, che non cancella il lavoro, e scrivi al professionista in chat. Dopo l’orario del
-              lavoro sulla scheda trovi anche “C’è un problema”. Dopo la conferma, per un problema puoi scrivergli in chat.
+              {/* La chat non ferma i 7 giorni dopo cui il lavoro conta come terminato: li ferma solo "C'è un problema"
+                  (COMPLETION_AUTO_CLOSE_DAYS = BAD_WORK_REPORT_DAYS, completion-deadline.service.ts). */}
+              Chiudi con Annulla: il lavoro non si cancella. Poi premi “C’è un problema” sulla scheda, entro 7 giorni dall’orario di fine
+              del lavoro (o da quando il professionista lo segna come terminato, se succede dopo): se non confermi e non segnali nulla, dopo il lavoro conta come terminato. Prima dell’orario del lavoro quel
+              pulsante non c’è: scrivi al professionista in chat.
             </InfoTip>
           </Text>
         </YStack>

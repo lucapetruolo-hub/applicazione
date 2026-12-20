@@ -762,7 +762,7 @@ function WaitingRequestCard({
       {/* Tempi e dati sempre scritti, il resto nella "i" (scelta di Luca del 20/12/2026,
           docs/changelog/2026-12-20-spiegazioni-nella-i-gruppo-2.md): prima tutto dietro "Scopri di più". */}
       <Text fontSize={16} color={brand.grafite70} data-riga-breve>
-        Resta valida 60 giorni. Telefono e indirizzo solo dopo che accetti un preventivo.{" "}
+        Resta valida 60 giorni. Il professionista vede telefono e indirizzo solo se accetti il suo preventivo.{" "}
         <InfoTip label="come funziona la richiesta in attesa" title="Richiesta in attesa" testId="info-richiesta-in-attesa">
           <ul className="info-tip-list">
             <li>Non sappiamo dirti quando arriva qualcuno: ti scriviamo noi appena succede.</li>

@@ -126,7 +126,7 @@ export const TRADER_STATUS_COPY: Record<ProfessionalTraderStatus, { label: strin
     short: "Lavora da privato: i diritti del consumatore non valgono.",
     // Sotto "Da" nel PDF del preventivo (Luca, 01/12/2026); la frase intera resta nelle note in fondo.
     pdfLabel: "Lavora come privato",
-    note: "Lavora come privato, non come professionista: i diritti del consumatore (per esempio il recesso) non si applicano ai lavori fatti con questa persona.",
+    note: "Lavora come privato, non come professionista: lo ha dichiarato al momento dell'iscrizione. Per i lavori con questa persona non valgono i diritti del consumatore, come quello di ripensarci (recesso) entro 14 giorni: valgono le regole del Codice civile.",
   },
   TRADER: {
     label: "Professionista con partita IVA",
