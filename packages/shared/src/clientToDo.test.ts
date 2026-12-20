@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clientHeldEmailKind, clientReminderKind, clientToDoKey, clientToDos, nextClientAppointment, refundDeadlineDay, type ClientToDoBooking, type ClientToDoRequest } from "./clientToDo";
+import { clientHeldEmailKind, jobName, clientReminderKind, clientToDoKey, clientToDos, nextClientAppointment, refundDeadlineDay, type ClientToDoBooking, type ClientToDoRequest } from "./clientToDo";
 
 const NOW = new Date("2026-12-01T10:00:00Z"); // 11:00 a Roma
 
@@ -213,5 +213,17 @@ describe("nextClientAppointment", () => {
     assert.equal(both?.text, "Com'è andato il lavoro di martedì 24 novembre? La tua recensione aiuta gli altri a scegliere.");
     const other = clientToDos({ requests: [request("r1"), request("r2")], jobs: new Map([["r1", done], ["r2", booking("r2", { professionalProfileId: "p2" })]]), now: NOW }).find((t) => t.kind === "REVIEW");
     assert.equal(other?.text, alone?.text);
+  });
+  // Seconda prova alla cieca, Luca sì il 18/12 (docs/changelog/2026-12-18-migliorie-prova-alla-cieca.md).
+  it("nome del lavoro nelle voci: l'inizio della descrizione", () => {
+    assert.equal(jobName({ categoryLabel: "Imbianchino", description: null }), "Imbianchino");
+    assert.equal(jobName({ categoryLabel: "Imbianchino", description: "Tinteggiatura del soggiorno. Colore bianco." }), "Tinteggiatura del soggiorno");
+    assert.equal(
+      jobName({ categoryLabel: "Imbianchino", description: "Imbiancare tutto l'appartamento (tre stanze, cucina, bagno e corridoio), circa 85 mq." }),
+      "Imbiancare tutto l'appartamento",
+    );
+    assert.equal(jobName({ categoryLabel: "Idraulico", description: "Sostituire la caldaia murale a condensazione della cucina con una nuova" }), "Sostituire la caldaia murale a…");
+    const [todo] = clientToDos({ requests: [request("r1", { description: "Perdita sotto il lavello." })], jobs: new Map([["r1", booking("r1", { dateChange: { proposedBy: "PROFESSIONAL", start: "2026-12-04T09:00:00.000Z", end: "2026-12-04T11:00:00.000Z" } })]]), now: NOW });
+    assert.equal(todo?.title, "Mario Rossi · Perdita sotto il lavello");
   });
 });

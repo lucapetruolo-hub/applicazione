@@ -43,7 +43,7 @@ import {
 } from "@professionisti/shared";
 import { PaymentChoice, PaymentOffer, paymentSplit, selectablePaymentChoices } from "@/components/PaymentChoice";
 import { useOnlinePayments } from "@/lib/onlinePayments";
-import { Avatar, Badge, BadgeInfo, Icon, ProfessionalKindBadge, Text, XStack, YStack, brand } from "@professionisti/ui";
+import { Avatar, Badge, BadgeInfo, Icon, InfoTip, ProfessionalKindBadge, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { ModalDialog } from "@/components/ModalDialog";
 import { ApiError } from "@professionisti/api-client";
 import { apiClient } from "@/lib/apiClient";
@@ -58,6 +58,11 @@ import { QuoteDateChooser } from "./QuoteDateChooser";
 import { QuoteAcceptSummary } from "./QuoteAcceptSummary";
 import { CancellationTermsLines } from "@/components/CancellationTermsLines";
 import { InvoiceRequestFields, InvoiceRequestToggle, emptyInvoiceDraft, invoiceDraftFromView, type InvoiceDraft } from "@/components/ClientInvoiceRequestForm";
+
+// Riga della detrazione divisa prima dell'ultima parola, che resta sulla stessa riga della "i".
+const taxBonusWords = TAX_BONUS_PAYMENT_NOTE.short.split(" ");
+const taxBonusLast = taxBonusWords.pop() ?? "";
+const taxBonusLead = taxBonusWords.join(" ");
 
 export function formatQuoteDate(iso: string): string {
   const date = new Date(iso);
@@ -174,7 +179,6 @@ export function QuoteCard({
   const [invoiceWanted, setInvoiceWanted] = useState(!!quote.invoiceRequest);
   const [invoiceDraft, setInvoiceDraft] = useState<InvoiceDraft>(() => (quote.invoiceRequest ? invoiceDraftFromView(quote.invoiceRequest) : emptyInvoiceDraft(invoiceDefaults)));
   const [invoiceErrors, setInvoiceErrors] = useState<Partial<Record<keyof InvoiceDraft, string>>>({});
-  const [taxBonusOpen, setTaxBonusOpen] = useState(false);
   const [effectiveUnreadCount, dismissUnread] = useDismissableUnreadCount(unreadCount);
   const autoOpenedTimelineRef = useRef(false);
   useEffect(() => {
@@ -670,15 +674,16 @@ export function QuoteCard({
                     />
                     {/* Detrazioni per i lavori in casa (domanda 28 al commercialista): accanto alla scelta, dove serve (§378). */}
                     {categoryMayHaveTaxBonus(categorySlug) && selectablePayments.some((choice) => !paymentChoiceIsOnline(choice)) ? (
-                      <Text fontSize={13} color={brand.grafite70}>
-                        {TAX_BONUS_PAYMENT_NOTE.short}{" "}
-                        {taxBonusOpen ? (
-                          TAX_BONUS_PAYMENT_NOTE.more
-                        ) : (
-                          <Text fontSize={13} fontWeight="700" color={brand.cianografiaScuro} textDecorationLine="underline" cursor="pointer" role="button" onPress={() => setTaxBonusOpen(true)}>
-                            Scopri di più
-                          </Text>
-                        )}
+                      <Text fontSize={13} color={brand.grafite70} data-riga-breve>
+                        {taxBonusLead}{" "}
+                        {/* L'ultima parola resta attaccata alla "i": da telefono la "i" da sola a capo
+                            non sembrava da toccare (prova alla cieca del 18/12/2026). */}
+                        <span style={{ whiteSpace: "nowrap" }}>
+                          {taxBonusLast}{" "}
+                          <InfoTip label="detrazione fiscale e pagamento" title="Detrazione fiscale" testId="info-detrazione">
+                            {TAX_BONUS_PAYMENT_NOTE.more}
+                          </InfoTip>
+                        </span>
                       </Text>
                     ) : null}
                   </YStack>

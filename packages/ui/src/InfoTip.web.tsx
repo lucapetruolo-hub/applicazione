@@ -31,6 +31,7 @@ const CSS = `${BUBBLE_CSS}
 .info-tip-pop{padding-right:44px}
 .info-tip-close{all:unset;position:absolute;top:6px;right:6px;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:999px;color:${brand.grafite70};font:400 22px/1 system-ui,sans-serif;cursor:pointer}
 .info-tip-close:focus-visible{outline:2px solid ${brand.cianografiaScuro};outline-offset:1px}
+.info-tip-list{margin:4px 0 0;padding-left:18px}.info-tip-list li{margin-top:4px}
 .info-tip-more{display:inline-block;margin-top:8px;color:${brand.cianografiaScuro};font-weight:700;text-decoration:underline;text-underline-offset:2px}
 `;
 

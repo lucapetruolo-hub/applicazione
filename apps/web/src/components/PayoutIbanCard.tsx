@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import type { PayoutIbanView } from "@professionisti/api-client";
 import { checkIban, formatIban } from "@professionisti/shared";
-import { Badge, Button, Field, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { LearnMore } from "@/components/LearnMore";
+import { Badge, Button, Field, InfoTip, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { WaitBarSignal } from "@/components/WaitBar";
 
@@ -121,15 +120,15 @@ export function PayoutIbanCard({
         <Text fontSize={16} fontWeight="700">
           {isStep ? "Il conto su cui ricevi i pagamenti" : "IBAN dei pagamenti online"}
         </Text>
-        <LearnMore summary={isStep ? "Poi completi l'attivazione su Stripe, con lo stesso conto." : "Lo stesso conto che hai indicato a Stripe."}>
-          <Text fontSize={16} color={brand.grafite70}>
+        <Text fontSize={13} color={brand.grafite70} data-riga-breve>
+          {isStep ? "Poi completi l'attivazione su Stripe, con lo stesso conto." : "Lo stesso conto che hai indicato a Stripe."}{" "}
+          <InfoTip label="perché ti chiediamo l'IBAN" title="Perché l'IBAN" testId="info-iban">
             Per legge (DAC7) comunichiamo ogni anno al fisco i pagamenti online che ricevi e il conto su cui arrivano.
             Stripe non ci mostra l&apos;IBAN, per questo te lo chiediamo.
-          </Text>
-          <Text fontSize={16} color={brand.grafite70}>
+            <br />
             Lo conserviamo cifrato e lo usiamo solo per questa comunicazione. Dopo il salvataggio vedi solo le ultime 4 cifre.
-          </Text>
-        </LearnMore>
+          </InfoTip>
+        </Text>
       </YStack>
 
       {saved === undefined && !isStep ? (

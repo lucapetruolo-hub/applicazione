@@ -302,6 +302,14 @@ export function rescheduleCancellationLine(input: {
  * (giro delle novità del 17/12/2026,
  * docs/changelog/2026-12-17-errori-giro-novita.md).
  */
+/**
+ * Le parole che nel sito portano alle regole per annullare (seconda prova alla
+ * cieca del 17/12/2026, Luca sì il 18/12: "non so quali sono le regole di
+ * sempre", docs/changelog/2026-12-18-migliorie-prova-alla-cieca.md).
+ */
+export const CANCEL_RULES_WORDS = "regole di sempre per annullare";
+export const CANCEL_RULES_HREF = "/problemi-e-rimborsi#prima-del-lavoro";
+
 export function rescheduleFreeCancelText(
   audience: "client" | "professional",
   onlineDeposit: boolean,
@@ -311,7 +319,7 @@ export function rescheduleFreeCancelText(
   // "Dopo, valgono le regole di sempre" e le ore vere al posto di "dentro il
   // preavviso": prova alla cieca del 17/12 (Luca sì,
   // docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
-  const after = "Dopo, valgono le regole di sempre per annullare.";
+  const after = `Dopo, valgono le ${CANCEL_RULES_WORDS}.`;
   const late = `anche se mancano meno di ${cancellationNoticeLabel(noticeHours)}`;
   if (audience === "professional") {
     return onlineDeposit

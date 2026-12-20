@@ -63,6 +63,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
     await expect(clientPage.getByText("Il professionista propone un'altra data")).toBeVisible();
     await expect(clientPage.getByTestId("reschedule-free-cancel")).toBeVisible();
+    // "regole di sempre per annullare" porta alle regole (Luca sì il 18/12, docs/changelog/2026-12-18-migliorie-prova-alla-cieca.md).
+    await expect(clientPage.getByTestId("reschedule-free-cancel").getByRole("link", { name: "regole di sempre per annullare" })).toHaveAttribute("href", "/problemi-e-rimborsi#prima-del-lavoro");
     // Lettura a freddo del 17/12: cosa fa "Rifiuta", e un solo "Proponi un'altra data".
     await expect(clientPage.getByTestId("reject-keeps-date")).toContainText("Se rifiuti resta");
     await expect(clientPage.getByRole("button", { name: "Proponi un'altra data" })).toHaveCount(1);

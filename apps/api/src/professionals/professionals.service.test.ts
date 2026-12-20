@@ -517,18 +517,36 @@ describe("ricerca a pagine e puntini della mappa (docs/changelog/2026-11-16-pagi
     expect(page.results.map((item) => item.id)).toEqual(["dentro", "vicino"]);
   });
 
-  // Cercando a Roma usciva anche Milano (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md).
-  it("\"Cerca in quest'area\" con una città resta entro 100 km e dà la distanza dalla città", async () => {
+  // Prima (1/12) restava entro 100 km anche con la mappa allargata: Luca il
+  // 18/12 ha scelto di vedere tutti quelli della mappa visibile
+  // (docs/changelog/2026-12-18-mappa-allargata.md).
+  it("\"Cerca in quest'area\" con una città e la mappa allargata trova anche oltre i 100 km, con la distanza dalla città", async () => {
     const milano = pro("milano", { latitude: 45.47, longitude: 9.18, city: "Milano", distanceKm: undefined });
     const aprilia = pro("aprilia", { latitude: 41.6, longitude: 12.7, city: "Aprilia", distanceKm: undefined });
-    const { service } = build([], [milano, aprilia]);
+    const torino = pro("torino", { latitude: 45.07, longitude: 7.69, city: "Torino", distanceKm: undefined });
+    const { service } = build([], [milano, aprilia, torino]);
     const page = await service.searchPage(
       { category: "idraulico", city: "Latina" },
       { page: 1, pageSize: 20, filters: {}, bounds: { north: 46, south: 41, east: 13.5, west: 9 }, now },
     );
-    expect(page.results.map((item) => item.id)).toEqual(["aprilia"]);
-    expect(page.results[0]!.distanceKm).toBeGreaterThan(15);
-    expect(page.results[0]!.distanceKm).toBeLessThan(30);
+    // Torino è fuori dalla mappa: non c'è.
+    expect(page.results.map((item) => item.id).sort()).toEqual(["aprilia", "milano"]);
+    const byId = new Map(page.results.map((item) => [item.id, item.distanceKm!]));
+    expect(byId.get("aprilia")).toBeGreaterThan(15);
+    expect(byId.get("aprilia")).toBeLessThan(30);
+    expect(byId.get("milano")).toBeGreaterThan(450);
+  });
+
+  it("i puntini con la mappa allargata sono tutti quelli dentro, anche oltre i 100 km, e fuori dall'elenco", async () => {
+    const latina = pro("latina");
+    const milano = pro("milano", { latitude: 45.47, longitude: 9.18, city: "Milano", distanceKm: undefined });
+    const torino = pro("torino", { latitude: 45.07, longitude: 7.69, city: "Torino", distanceKm: undefined });
+    const { service } = build([latina], [latina, milano, torino]);
+    const pins = await service.pins({ category: "idraulico", city: "Latina" }, {}, now, { north: 46, south: 41, east: 13.5, west: 9 });
+    expect(pins.map((item) => [item.id, item.outsideList ?? false])).toEqual([
+      ["latina", false],
+      ["milano", true],
+    ]);
   });
 
   it("i puntini con una città sono quelli entro 100 km, con la distanza", async () => {
