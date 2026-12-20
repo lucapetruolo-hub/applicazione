@@ -31,4 +31,10 @@ describe("acconto nelle email sullo spostamento", () => {
     expect(text("BOOKING_DATE_CHANGE_UNANSWERED", base)).not.toMatch(/acconto/);
     expect(text("BOOKING_DATE_CHANGE_UNANSWERED", { ...base, onlineDeposit: true })).toMatch(/l'acconto ti torna sulla carta/);
   });
+  it("terza prova alla cieca: quanto è l'acconto che torna (Luca sì il 20/12)", () => {
+    const body = text("QUOTE_DATE_CHANGED", { booked: true, fromProfessional: true, onlineDeposit: true, depositPaidEurCents: 30000, bookingId: "b1", from: slot, to: slot }).replace(/\u00a0/g, " ");
+    expect(body).toMatch(/l'acconto di 300 € ti torna sulla carta\./);
+    const last = text("BOOKING_DATE_CHANGE_UNANSWERED", { audience: "client", proposedBy: "PROFESSIONAL", clientCancelsFree: true, onlineDeposit: true, depositPaidEurCents: 30000, bookingId: "b1", from: slot, to: slot }).replace(/\u00a0/g, " ");
+    expect(last).toMatch(/l'acconto di 300 € ti torna sulla carta/);
+  });
 });

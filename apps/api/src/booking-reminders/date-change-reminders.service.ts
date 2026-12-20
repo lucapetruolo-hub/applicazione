@@ -87,7 +87,7 @@ export class DateChangeRemindersService {
         rescheduleRequestedAt: true,
         clientCantComeAt: true,
         cancellationNoticeHours: true,
-        jobPayment: { select: { paymentMethod: true } },
+        jobPayment: { select: { paymentMethod: true, paidEurCents: true, refundedEurCents: true } },
         professionalProfile: { select: { userId: true } },
         quote: { select: PROPOSAL_FIELDS },
         recurringJob: { select: { quote: { select: PROPOSAL_FIELDS } } },
@@ -116,7 +116,7 @@ export class DateChangeRemindersService {
         ...base,
         audience: "client",
         ...(proposedByProfessionalFirst(booking) ? { clientCancelsFree: true } : {}),
-        ...(booking.jobPayment?.paymentMethod === "MANOVIA" ? { onlineDeposit: true } : {}),
+        ...(booking.jobPayment?.paymentMethod === "MANOVIA" ? { onlineDeposit: true, depositPaidEurCents: booking.jobPayment.paidEurCents - booking.jobPayment.refundedEurCents } : {}),
         noticeHours: booking.cancellationNoticeHours,
       });
       await this.notificationsService.notify(booking.professionalProfile.userId, "BOOKING_DATE_CHANGE_UNANSWERED", { ...base, audience: "professional" });
@@ -197,7 +197,7 @@ export class DateChangeRemindersService {
         rescheduleProposedBy: true,
         professionalProfileId: true,
         cancellationNoticeHours: true,
-        jobPayment: { select: { paymentMethod: true } },
+        jobPayment: { select: { paymentMethod: true, paidEurCents: true, refundedEurCents: true } },
         professionalProfile: { select: { userId: true } },
         quote: { select: PROPOSAL_FIELDS },
         recurringJob: { select: { quote: { select: PROPOSAL_FIELDS } } },
@@ -227,7 +227,7 @@ export class DateChangeRemindersService {
           bookingId: booking.id,
           booked: true,
           reminder: true,
-          ...(booking.jobPayment?.paymentMethod === "MANOVIA" ? { onlineDeposit: true } : {}),
+          ...(booking.jobPayment?.paymentMethod === "MANOVIA" ? { onlineDeposit: true, depositPaidEurCents: booking.jobPayment.paidEurCents - booking.jobPayment.refundedEurCents } : {}),
           noticeHours: booking.cancellationNoticeHours,
           from: {
             start: booking.scheduledAt.toISOString(),

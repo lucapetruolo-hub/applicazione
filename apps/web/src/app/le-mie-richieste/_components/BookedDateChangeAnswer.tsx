@@ -77,6 +77,7 @@ export function BookedDateChangeAnswer({
           afterLabel={extraDays > 1 ? "Con i giorni in più" : "Con il giorno in più"}
           afterText={formatQuoteDateRange(dateChange.start, dateChange.end, dateChange.skippedDays)}
           note={dateChange.note}
+          struck={false}
         />
       ) : (
         <ScheduleChangeBox
@@ -86,6 +87,7 @@ export function BookedDateChangeAnswer({
           afterLabel="Nuova data proposta"
           afterText={formatQuoteDateRange(dateChange.start, dateChange.end, dateChange.skippedDays)}
           note={dateChange.note}
+          struck={false}
         />
       )}
       {dateChange.extraDay ? (
@@ -101,7 +103,7 @@ export function BookedDateChangeAnswer({
       {dateChange.clientCancelsFree ? (
         // Lo spostamento l'ha chiesto il professionista (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
         <Text fontSize={13} color={brand.grafite70} data-testid="reschedule-free-cancel">
-          <CancelRulesText text={rescheduleFreeCancelText("client", booking.payment?.method === "ONLINE", booking.cancellationNoticeHours)} />
+          <CancelRulesText text={rescheduleFreeCancelText("client", booking.payment?.method === "ONLINE", booking.cancellationNoticeHours, booking.payment ? booking.payment.paidEurCents - booking.payment.refundedEurCents : null)} />
         </Text>
       ) : null}
       {cancelLine && !dateChange.extraDay ? (

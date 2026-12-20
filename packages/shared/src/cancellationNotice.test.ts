@@ -21,3 +21,11 @@ test("annullare dopo un'altra data del professionista: ore vere e cosa vale dopo
     assert.match(freeCancel(audience, false, null), /anche se mancano meno di 24 ore/);
   }
 });
+
+// Terza prova alla cieca del 18/12/2026: "quanto è l'acconto che mi torna?"
+// (docs/changelog/2026-12-20-lavoro-interrotto-pagamento.md).
+test("annullare dopo un'altra data: si dice quanto è l'acconto pagato", () => {
+  assert.match(freeCancel("client", true, 24, 30000).replace(/\u00a0/g, " "), /puoi annullare il lavoro: l'acconto di 300 € ti torna sulla carta\./);
+  assert.match(freeCancel("professional", true, 24, 30000).replace(/\u00a0/g, " "), /può annullare: l'acconto di 300 € gli torna sulla carta\./);
+  assert.match(freeCancel("client", true, 24, null), /puoi annullare il lavoro: l'acconto ti torna sulla carta\./);
+});

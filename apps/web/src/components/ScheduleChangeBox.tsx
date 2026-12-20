@@ -9,6 +9,9 @@ import { Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
  * esplicita dell'utente, docs/CHANGELOG.md §186. Senza `beforeText` data e
  * orario non sono cambiati (è stata aggiunta solo una nota): niente "prima"
  * sbarrato né freccia, solo l'appuntamento com'è (docs/CHANGELOG.md §196).
+ * `struck={false}` per un appuntamento già fissato: la data di adesso vale
+ * finché l'altro non accetta, quindi non si barra (terza prova alla cieca,
+ * Luca sì il 20/12, docs/changelog/2026-12-20-lavoro-interrotto-pagamento.md).
  */
 export function ScheduleChangeBox({
   title,
@@ -18,6 +21,7 @@ export function ScheduleChangeBox({
   afterText,
   note,
   marginTop,
+  struck = true,
 }: {
   title: string;
   beforeLabel?: string;
@@ -26,6 +30,7 @@ export function ScheduleChangeBox({
   afterText: string;
   note?: string | null;
   marginTop?: "3";
+  struck?: boolean;
 }) {
   return (
     <YStack
@@ -48,7 +53,7 @@ export function ScheduleChangeBox({
               <Text fontSize={10.5} fontWeight="700" color={brand.grafite70} textTransform="uppercase">
                 {beforeLabel}
               </Text>
-              <Text fontSize={16} color={brand.grafite70} textDecorationLine="line-through">
+              <Text fontSize={16} color={struck ? brand.grafite70 : brand.grafite} textDecorationLine={struck ? "line-through" : "none"} data-testid="schedule-before">
                 {beforeText}
               </Text>
             </YStack>

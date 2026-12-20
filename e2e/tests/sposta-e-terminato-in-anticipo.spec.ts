@@ -67,6 +67,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(clientPage.getByTestId("reschedule-free-cancel").getByRole("link", { name: "regole di sempre per annullare" })).toHaveAttribute("href", "/problemi-e-rimborsi#prima-del-lavoro");
     // Lettura a freddo del 17/12: cosa fa "Rifiuta", e un solo "Proponi un'altra data".
     await expect(clientPage.getByTestId("reject-keeps-date")).toContainText("Se rifiuti resta");
+    // La data di adesso vale finché non rispondi: non barrata (Luca sì il 20/12, docs/changelog/2026-12-20-lavoro-interrotto-pagamento.md).
+    await expect(clientPage.getByTestId("schedule-before")).toHaveCSS("text-decoration-line", "none");
     await expect(clientPage.getByRole("button", { name: "Proponi un'altra data" })).toHaveCount(1);
     await clientPage.getByText("Il professionista propone un'altra data").scrollIntoViewIfNeeded();
     await clientPage.screenshot({ path: `test-results/sposta-cliente-${device}.png` });

@@ -1418,6 +1418,7 @@ export function RequestCard({
                 afterLabel="Nuova data richiesta"
                 afterText={formatSlotRange(lead.quote.clientProposedDate, lead.quote.clientProposedEndDate)}
                 note={lead.quote.clientProposedNote}
+                struck={!bookedDateChange}
               />
             ) : (
               // Stessa data e stesso orario: il cliente ha solo aggiunto una
@@ -1451,6 +1452,7 @@ export function RequestCard({
               afterLabel={myBookedDateChange.extraDay ? "Con il giorno in più" : "Nuova data proposta"}
               afterText={formatSlotRange(myBookedDateChange.start, myBookedDateChange.end)}
               note={myBookedDateChange.note}
+              struck={false}
             />
           ) : null}
           {dateChangeBooking?.dateChange ? <DateRoundsHint rounds={dateChangeBooking.dateChange.rounds} onMessage={myProfileId ? openTimeline : null} /> : null}
@@ -2842,7 +2844,7 @@ export function RequestCard({
               <BusyTimeNotice bookings={counterBusy.bookings} roomLeft={counterBusy.roomLeft} />
               {canProposeBookedDate || movingVisit ? (
                 <Text fontSize={13} color={brand.grafite70}>
-                  Il cliente accetta o rifiuta: fino ad allora resta l&apos;appuntamento di adesso. <CancelRulesText text={rescheduleFreeCancelText("professional", booking?.payment?.method === "ONLINE", lead.quote?.cancellationNoticeHours)} />
+                  Il cliente accetta o rifiuta: fino ad allora resta l&apos;appuntamento di adesso. <CancelRulesText text={rescheduleFreeCancelText("professional", booking?.payment?.method === "ONLINE", lead.quote?.cancellationNoticeHours, booking?.payment ? booking.payment.paidEurCents - booking.payment.refundedEurCents : null)} />
                 </Text>
               ) : null}
               <textarea aria-label="Nota per il cliente" value={counterNote} onChange={(e) => setCounterNote(e.target.value)} placeholder="Nota per il cliente (facoltativa)" rows={2} style={{ ...smallInputStyle, resize: "vertical" }} />
