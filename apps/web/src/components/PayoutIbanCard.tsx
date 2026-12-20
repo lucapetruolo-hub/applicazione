@@ -121,12 +121,14 @@ export function PayoutIbanCard({
           {isStep ? "Il conto su cui ricevi i pagamenti" : "IBAN dei pagamenti online"}
         </Text>
         <Text fontSize={13} color={brand.grafite70} data-riga-breve>
-          {isStep ? "Poi completi l'attivazione su Stripe, con lo stesso conto." : "Lo stesso conto che hai indicato a Stripe."}{" "}
+          {/* Dati: dove finisce l'IBAN resta scritto (scelta di Luca del 20/12/2026). */}
+          {isStep ? "Poi completi l'attivazione su Stripe, con lo stesso conto." : "Lo stesso conto che hai indicato a Stripe."} Lo conserviamo cifrato, solo
+          per la comunicazione al fisco.{" "}
           <InfoTip label="perché ti chiediamo l'IBAN" title="Perché l'IBAN" testId="info-iban">
             Per legge (DAC7) comunichiamo ogni anno al fisco i pagamenti online che ricevi e il conto su cui arrivano.
             Stripe non ci mostra l&apos;IBAN, per questo te lo chiediamo.
             <br />
-            Lo conserviamo cifrato e lo usiamo solo per questa comunicazione. Dopo il salvataggio vedi solo le ultime 4 cifre.
+            Dopo il salvataggio vedi solo le ultime 4 cifre.
           </InfoTip>
         </Text>
       </YStack>

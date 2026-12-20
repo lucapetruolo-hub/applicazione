@@ -578,10 +578,14 @@ export function ProfessionalDetailContent({
                       il sito (docs/changelog/2026-12-17-spiegazioni-dietro-la-i.md). */}
                   {professional.traderStatus === "PRIVATE" ? (
                     <span className={`is_Text ${styles.small}`} data-riga-breve="">
-                      {TRADER_STATUS_COPY.PRIVATE.short}{" "}
-                      <InfoTip label="cosa vuol dire lavorare da privato" title="Privato" moreHref="/termini#recesso" testId="info-privato">
-                        {TRADER_STATUS_COPY.PRIVATE.note}
-                      </InfoTip>
+                      {/* L'ultima parola resta attaccata alla "i": da telefono la "i" non va a capo da sola. */}
+                      {TRADER_STATUS_COPY.PRIVATE.short.split(" ").slice(0, -1).join(" ")}{" "}
+                      <span style={{ whiteSpace: "nowrap" }}>
+                        {TRADER_STATUS_COPY.PRIVATE.short.split(" ").at(-1)}{" "}
+                        <InfoTip label="cosa vuol dire lavorare da privato" title="Privato" moreHref="/termini#recesso" testId="info-privato">
+                          {TRADER_STATUS_COPY.PRIVATE.note}
+                        </InfoTip>
+                      </span>
                     </span>
                   ) : null}
                   {/* Privato in un mestiere di impianti: cosa può fare, in una riga (DM 37/2008 art. 8,

@@ -34,11 +34,22 @@ export function personalLinkStorageKey(professionalProfileId: string): string {
   return `link-personale:${professionalProfileId}`;
 }
 
+/**
+ * Nome dell'attività dentro una frase che finisce con il punto: "S.r.l." non
+ * diventa "S.r.l.." (prova alla cieca del 18/12/2026).
+ */
+function nameBeforeDot(businessName: string): string {
+  // Un ciclo e non /\.+$/: con tanti punti di fila quell'espressione rallenta (avviso CodeQL sulla PR 724).
+  let name = businessName.trim();
+  while (name.endsWith(".")) name = name.slice(0, -1);
+  return name;
+}
+
 /** Messaggio già pronto di "Invita un tuo cliente", che il professionista può cambiare. */
 export function personalInviteMessage(input: { clientName?: string | null; businessName: string; siteName: string; url: string }): string {
   const name = input.clientName?.trim();
   const hello = name ? `Ciao ${name},` : "Ciao,";
-  return `${hello} sono ${input.businessName}. Per preventivi e appuntamenti adesso uso ${input.siteName}: da qui mi scrivi, scegli l'orario e ricevi il promemoria. ${input.url}`;
+  return `${hello} sono ${nameBeforeDot(input.businessName)}. Per preventivi e appuntamenti adesso uso ${input.siteName}: da qui mi scrivi, scegli l'orario e ricevi il promemoria. ${input.url}`;
 }
 
 /**
@@ -134,7 +145,7 @@ export type InviteSender = { kind: "PROFESSIONAL" | "PARTNER"; name: string };
  * sono già i mesi gratis, detti sulla pagina).
  */
 export function colleagueInviteMessage(input: { businessName: string; siteName: string; url: string }): string {
-  return `Ciao, sono ${input.businessName}. Per preventivi, agenda e promemoria ai clienti uso ${input.siteName}, mi trovo bene. Se ti interessa, da qui vedi come funziona e ti iscrivi: ${input.url}`;
+  return `Ciao, sono ${nameBeforeDot(input.businessName)}. Per preventivi, agenda e promemoria ai clienti uso ${input.siteName}, mi trovo bene. Se ti interessa, da qui vedi come funziona e ti iscrivi: ${input.url}`;
 }
 
 /** Bollino con le stelle per il sito del professionista: immagine del nostro sito, sotto il suo link. */

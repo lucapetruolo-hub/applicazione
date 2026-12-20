@@ -15,7 +15,7 @@ import { testToken } from "../fixtures/preventivi";
 const RIGA_BREVE_MAX_PAROLE = 20;
 const prisma = new PrismaClient();
 const ids = { privato: "", privatoUtente: "" };
-const PRIVATE_NOTE = "Lavora come privato, non come professionista: i diritti del consumatore (per esempio il recesso) non si applicano ai lavori fatti con questa persona.";
+const PRIVATE_NOTE = "Lavora come privato, non come professionista: lo ha dichiarato al momento dell'iscrizione. Per i lavori con questa persona non valgono i diritti del consumatore, come quello di ripensarci (recesso) entro 14 giorni: valgono le regole del Codice civile.";
 
 test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name === "telefono-new-york", "Il fuso non cambia le spiegazioni: bastano un telefono e un computer.");
@@ -78,6 +78,10 @@ test("profilo di un privato: riga breve sempre scritta, il resto nella i", async
   const pop = page.getByRole("dialog", { name: "Privato" });
   await expect(pop).toContainText(PRIVATE_NOTE);
   await expect(pop).toBeFocused();
+  if (process.env.E2E_SHOTS_DIR) {
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${process.env.E2E_SHOTS_DIR}/privato-aperta-${testInfo.project.name}.png` });
+  }
   await expect(info).toHaveAttribute("aria-expanded", "true");
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual([]);
@@ -151,3 +155,46 @@ for (const caso of [
     await expect(trigger).toBeFocused();
   });
 }
+
+// Secondo gruppo (docs/changelog/2026-12-20-spiegazioni-nella-i-gruppo-2.md): la stima dell'imposta del forfettario.
+test("entrate e uscite, forfettario: come è calcolata la stima è nella i", async ({ page }, testInfo) => {
+  const stamp = Date.now();
+  const passwordHash = await bcrypt.hash("Password123!", 10);
+  const category = await prisma.category.findFirstOrThrow({ where: { slug: "idraulico" } });
+  const user = await prisma.user.create({
+    data: { role: "PROFESSIONAL", email: `info-forfettario-${stamp}@test.it`, passwordHash, name: "Bruno Neri", emailVerifiedAt: new Date(), legalConsentAt: new Date() },
+  });
+  await prisma.professionalProfile.create({
+    data: {
+      userId: user.id,
+      categoryId: category.id,
+      businessName: "Bruno Neri Idraulica",
+      city: "Latina",
+      latitude: 41.4677,
+      longitude: 12.9036,
+      fiscalProfile: { create: { entityType: "SOLE_PROPRIETOR", chargesVat: false, fiscalFirstName: "Bruno", fiscalLastName: "Neri", fiscalDataCompleteAt: new Date() } },
+      cashbookSettings: { create: { taxCoefficient: "COSTRUZIONI", taxRatePercent: 15 } },
+    },
+  });
+  await page.addInitScript((value) => {
+    localStorage.setItem("professionisti_token", value);
+    localStorage.setItem("cookie-consent-v1", "denied");
+  }, testToken(user.id));
+  await page.goto("/dashboard/statistiche/entrate-uscite");
+  await expect(page.getByRole("heading", { name: /Imposta stimata/ })).toBeVisible();
+  await expect(page.getByText("Nel forfettario le spese non abbassano le tasse", { exact: false })).toHaveCount(0);
+  // Soldi: i contributi da pagare esclusi dalla stima restano scritti, non nella "i".
+  await expect(page.getByText("Non comprende i contributi INPS da pagare.", { exact: false })).toBeVisible();
+  // Al posto della formula, quanto mettere da parte ogni 100 € (86% × 15% = 12,90 €, circa 13 €).
+  await expect(page.getByText("circa 13 € ogni 100 € incassati.", { exact: false })).toBeVisible();
+  const trigger = page.getByRole("button", { name: "Più informazioni: come è calcolata la stima" });
+  await trigger.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("stima-imposta.png") });
+  await trigger.click();
+  const pop = page.getByRole("dialog", { name: "Come è calcolata la stima" });
+  await expect(pop).toContainText("li cambi in Impostazioni");
+  await page.waitForTimeout(400); // la foto dopo la breve comparsa del fumetto
+  await page.screenshot({ path: testInfo.outputPath("stima-imposta-aperta.png") });
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});

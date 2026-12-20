@@ -13334,27 +13334,6 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   }
 }
 
-/* "Scopri di più" della richiesta in attesa (docs/changelog/2026-11-17-richieste-in-attesa.md). */
-.waiting-request-more summary {
-  cursor: pointer;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  color: #1e6b6e;
-  font-weight: 600;
-  font-size: 16px;
-}
-.waiting-request-more ul {
-  margin: 4px 0 0;
-  padding-left: 20px;
-  color: #6f665d;
-  font-size: 15px;
-  line-height: 1.45;
-}
-.waiting-request-more li + li {
-  margin-top: 4px;
-}
-
 /* Admin › Richieste in attesa: chi cercare (docs/changelog/2026-11-17-richieste-in-attesa.md). */
 .waiting-groups {
   display: grid;

@@ -789,7 +789,8 @@ export function GuidedRequestCard({
           </YStack>
           {request.serviceMode === "ONLINE" ? (
             <Text fontSize={13} color={brand.grafite70}>
-              Per una consulenza online non è obbligatorio indicare la città.
+              {/* Stessa frase della richiesta nuova (docs/changelog/2026-12-20-spiegazioni-nella-i-gruppo-2.md). */}
+              Per una consulenza online la città non è obbligatoria.
             </Text>
           ) : null}
             </YStack>

@@ -160,7 +160,7 @@ describe("PDF del preventivo: privato e modi di pagamento", () => {
     const parties = model.blocks.find((b) => b.type === "parties");
     expect(parties && parties.type === "parties" && parties.parties[0]!.lines).toContain("Lavora come privato");
     const last = model.blocks.at(-1);
-    expect(last?.type === "text" && last.muted && last.lines.join(" ")).toContain("i diritti del consumatore (per esempio il recesso) non si applicano");
+    expect(last?.type === "text" && last.muted && last.lines.join(" ")).toContain("non valgono i diritti del consumatore, come quello di ripensarci (recesso) entro 14 giorni");
   });
 
   it("prima di accettare: un pallino vuoto per modo, nessuno scelto", async () => {

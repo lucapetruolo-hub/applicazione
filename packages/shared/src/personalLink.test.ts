@@ -12,6 +12,7 @@ import {
   personalLinkBadgeTheme,
   personalLinkButtonHtml,
   personalLinkNudgeDue,
+  personalInviteMessage,
 } from "./personalLink";
 import { inviteCodeSchema } from "./schemas";
 
@@ -98,5 +99,21 @@ describe("passaparola (docs/changelog/2026-11-09-passaparola.md)", () => {
     assert.ok(html.startsWith('<a href="https://x.it/p/k7m2qa"'));
     assert.ok(html.includes('<img src="https://x.it/p/k7m2qa/bollino.svg" alt="4,7 su 5"'));
     assert.doesNotMatch(html, /<script/i);
+  });
+});
+
+describe("messaggi d'invito con un nome che finisce con il punto", () => {
+  it("\"S.r.l.\" non diventa \"S.r.l..\"", () => {
+    const input = { businessName: "Ricci Decorazioni S.r.l.", siteName: "Professionisti", url: "https://esempio.it/p/abc123" };
+    assert.match(personalInviteMessage(input), /sono Ricci Decorazioni S\.r\.l\. Per preventivi/);
+    assert.match(colleagueInviteMessage(input), /sono Ricci Decorazioni S\.r\.l\. Per preventivi/);
+    assert.doesNotMatch(personalInviteMessage(input), /\.\./);
+  });
+
+  it("un nome con moltissimi punti di fila non rallenta (avviso CodeQL)", () => {
+    const input = { businessName: `a${".".repeat(50000)}b`, siteName: "Professionisti", url: "https://esempio.it/p/abc123" };
+    const start = Date.now();
+    personalInviteMessage(input);
+    assert.ok(Date.now() - start < 200);
   });
 });
