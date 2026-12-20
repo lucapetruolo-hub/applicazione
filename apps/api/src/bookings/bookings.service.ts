@@ -352,11 +352,12 @@ export class BookingsService implements OnModuleInit {
         where: { id: job.id },
         data: { status: "CANCELED", canceledBy: "PROFESSIONAL", canceledAt: new Date(), cancellationNote: ACCOUNT_CLOSED_NOTE },
       });
-      await this.jobPaymentsService.refundOnCancel(job.id, professionalUserId);
+      const onlineRefundEurCents = (await this.jobPaymentsService.refundOnCancel(job.id, professionalUserId)) || 0;
       await this.notificationsService.notify(job.clientId, "BOOKING_CANCELED_BY_PROFESSIONAL", {
         bookingId: job.id,
         cancellationNote: ACCOUNT_CLOSED_NOTE,
         accountClosed: true,
+        ...(onlineRefundEurCents > 0 ? { onlineRefundEurCents } : {}),
         guidedRequestId: job.quote?.guidedRequestId,
       });
       if (job.quote) {
@@ -939,12 +940,13 @@ export class BookingsService implements OnModuleInit {
       },
     });
     if (status === "CANCELED") {
-      await this.jobPaymentsService.refundOnCancel(bookingId, professionalUserId);
+      const onlineRefundEurCents = (await this.jobPaymentsService.refundOnCancel(bookingId, professionalUserId)) || 0;
       // Annullata dall'agenda: il cliente va avvisato come da
       // cancelByProfessional, e l'evento tolto dal suo calendario (docs/CHANGELOG.md §235).
       await this.notificationsService.notify(booking.clientId, "BOOKING_CANCELED_BY_PROFESSIONAL", {
         bookingId,
         cancellationNote: null,
+        ...(onlineRefundEurCents > 0 ? { onlineRefundEurCents } : {}),
         guidedRequestId: booking.quote?.guidedRequestId,
       });
     }
@@ -1750,7 +1752,12 @@ export class BookingsService implements OnModuleInit {
         audience: "CLIENT",
         ...(online.autoChargeAt
           ? { autoChargeAt: online.autoChargeAt.toISOString(), finalAmountEurCents, ...(booking.clientConfirmedCompletedAt ? { clientConfirmed: true } : {}) }
-          : {}),
+          : // Perché il saldo non parte da solo dalla carta: l'email "Paga il saldo" lo dice (Luca, 20/12/2026).
+            deviation?.direction === "ABOVE"
+            ? { aboveQuote: true }
+            : deviation && deviation.addedItemNames.length > 0
+              ? { newItems: true }
+              : {}),
       });
     }
 
@@ -1928,11 +1935,13 @@ export class BookingsService implements OnModuleInit {
       data: { status: "CANCELED", cancellationNote, canceledBy: "PROFESSIONAL", canceledAt: new Date(), ...(recurringSkip ? { skippedAt: new Date() } : {}) },
     });
     // Lavoro pagato online (§168): l'acconto torna al cliente.
-    await this.jobPaymentsService.refundOnCancel(bookingId, professionalUserId);
+    const onlineRefundEurCents = (await this.jobPaymentsService.refundOnCancel(bookingId, professionalUserId)) || 0;
 
     await this.notificationsService.notify(booking.clientId, "BOOKING_CANCELED_BY_PROFESSIONAL", {
       bookingId,
       cancellationNote,
+      // L'email dice che l'acconto pagato online torna, con la cifra (Luca, 20/12/2026).
+      ...(onlineRefundEurCents > 0 ? { onlineRefundEurCents } : {}),
       guidedRequestId: booking.quote?.guidedRequestId,
       ...(recurringSkip ? { recurringSkip: true, scheduledAt: booking.scheduledAt.toISOString() } : {}),
     });

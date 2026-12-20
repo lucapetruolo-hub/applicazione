@@ -941,6 +941,9 @@ export class OnlineMoneyService {
       bookingId: jp.bookingId,
       guidedRequestId: jp.booking.quote?.guidedRequestId ?? null,
       amountEurCents: payout,
+      // Il conto nell'email: pagato dal cliente, trattenuta, bonifico (Luca, 20/12/2026).
+      collectedEurCents: amount,
+      feeEurCents: amount - payout,
     });
     if (charge.destination) await this.sendPayout(jp.id).catch((err) => this.logger.warn(`Bonifico rimandato per ${jp.id}: ${(err as Error).message}`));
   }
@@ -1791,6 +1794,13 @@ export class OnlineMoneyService {
         amountEurCents: netPayout,
         balanceUnpaid,
         debtRecoveredEurCents: debtRecovered,
+        // Il conto nell'email: pagato dal cliente, trattenuta, bonifico (Luca, 20/12/2026,
+        // docs/changelog/2026-12-20-email-pagamenti.md). La trattenuta è tutto quello che non è
+        // né bonifico né una delle altre righe.
+        collectedEurCents: after.paidEurCents - after.refundedEurCents,
+        feeEurCents: Math.max(0, after.paidEurCents - after.refundedEurCents - netPayout - debtRecovered - takenByStripe - disputeFee),
+        ...(disputeFee > 0 ? { disputeFeeEurCents: disputeFee } : {}),
+        ...(takenByStripe > 0 ? { takenByStripeEurCents: takenByStripe } : {}),
       });
       if (balanceUnpaid) await this.reportUnpaidBalance(booking.id, booking.clientId, booking.quote?.guidedRequestId ?? null);
       if (destinationModel) await this.sendPayout(jp.id, now).catch((err) => this.logger.warn(`Bonifico rimandato per ${jp.id}: ${(err as Error).message}`));

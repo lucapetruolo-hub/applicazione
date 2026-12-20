@@ -184,20 +184,20 @@ add("promemoria-cliente", "Lavori e appuntamenti", "Cliente", bookingReminderCli
 add("promemoria-professionista", "Lavori e appuntamenti", "Professionista", bookingReminderProfessionalEmail({ name: "Marco", clientName: "Giulia Bianchi", clientPhone: "+39 333 1234567", clientEmail: "giulia@example.it", address: "Via Roma 10 — 20100 Milano (MI)", scheduledAt: appointment, category: "Idraulico", city: "Milano", calendarUrl: "https://calendar.google.com/calendar/render?action=TEMPLATE" }));
 notification("JOB_COMPLETED", "Cliente", "Lavori e appuntamenti", { finalAmountEurCents: 18000 });
 notification("NEW_REVIEW", "Professionista", "Lavori e appuntamenti", {});
-notification("BOOKING_CANCELED_BY_PROFESSIONAL", "Cliente", "Lavori e appuntamenti", { cancellationNote: "Imprevisto in cantiere, mi scuso." });
+notification("BOOKING_CANCELED_BY_PROFESSIONAL", "Cliente", "Lavori e appuntamenti", { cancellationNote: "Imprevisto in cantiere, mi scuso.", onlineRefundEurCents: 3600 });
 notification("BOOKING_CANCELED_BY_CLIENT", "Professionista", "Lavori e appuntamenti");
 notification("BOOKING_REOPENED_BY_PROFESSIONAL", "Cliente", "Lavori e appuntamenti");
 notification("BOOKING_REOPENED_BY_CLIENT", "Professionista", "Lavori e appuntamenti");
 
 // Pagamenti
 notification("JOB_DEPOSIT_PAID", "Professionista", "Pagamenti dei lavori", { amountEurCents: 3600 });
-notification("JOB_BALANCE_DUE", "Cliente", "Pagamenti dei lavori", { amountEurCents: 14400 });
+notification("JOB_BALANCE_DUE", "Cliente", "Pagamenti dei lavori", { amountEurCents: 14400, aboveQuote: true });
 notification("JOB_PAYMENT_CONFIRMED", "Cliente", "Pagamenti dei lavori", { part: "deposit", amountEurCents: 3600, paidTotalEurCents: 3600, remainingEurCents: null, balanceDirect: false, cardBrand: "visa", cardLast4: "4242", paidAt: new Date().toISOString(), paymentRef: "pi_3QxYzAbCdEf12345" });
 notification("JOB_PAYMENT_CONFIRMED", "Cliente", "Pagamenti dei lavori", { part: "balance", amountEurCents: 14400, paidTotalEurCents: 18000, remainingEurCents: 0, cardBrand: "visa", cardLast4: "4242", paidAt: new Date().toISOString(), paymentRef: "pi_3QxYzAbCdEf12345" });
 notification("JOB_BALANCE_AUTO_CHARGED", "Cliente", "Pagamenti dei lavori", { part: "balance", amountEurCents: 14400, paidTotalEurCents: 18000, remainingEurCents: 0, cardBrand: "visa", cardLast4: "4242", paidAt: new Date().toISOString(), paymentRef: "pi_3QxYzAbCdEf12345" });
 notification("JOB_BALANCE_PAID", "Professionista", "Pagamenti dei lavori", { amountEurCents: 14400 });
 notification("JOB_BALANCE_UNPAID", "Cliente", "Pagamenti dei lavori");
-notification("JOB_PAYOUT_SENT", "Professionista", "Pagamenti dei lavori", { amountEurCents: 16380 });
+notification("JOB_PAYOUT_SENT", "Professionista", "Pagamenti dei lavori", { amountEurCents: 16463, collectedEurCents: 18000, feeEurCents: 1537 });
 notification("JOB_PAYOUT_ACCOUNT_NEEDED", "Professionista", "Pagamenti dei lavori");
 notification("JOB_PAYOUT_FAILED", "Professionista", "Pagamenti dei lavori", { amountEurCents: 16380 });
 notification("ADMIN_JOB_BALANCE_UNPAID", "Admin", "Pagamenti dei lavori");

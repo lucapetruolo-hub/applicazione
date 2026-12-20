@@ -61,7 +61,7 @@ export function ProCtaSection() {
           <div className={`is_View ${styles.buttons}`}>
             <Link href="/registrati?ruolo=professionista" data-glow-boost style={{ textDecoration: "none" }}>
               <div className={`is_View ${styles.button} ${styles.buttonSolid}`}>
-                <span className={`is_Text ${styles.buttonSolidLabel}`}>Iscriviti gratis</span>
+                <span className={`is_Text ${styles.buttonSolidLabel}`}>Prova gratis</span>
               </div>
             </Link>
             <Link href="/per-professionisti" style={{ textDecoration: "none" }}>

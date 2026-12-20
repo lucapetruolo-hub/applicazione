@@ -208,7 +208,7 @@ export function SiteHeader() {
           {showProSignup ? (
             <Link href="/registrati?ruolo=professionista" className="site-header-cta-link" style={{ textDecoration: "none" }}>
               <Button tabIndex={-1} className="site-header-cta" variant="primary" size="3" height={40} paddingHorizontal="4 xs:3">
-                <span className={`is_Text site-header-cta-long ${styles.ctaText} ${styles.ctaText16}`}>Iscriviti gratis</span>
+                <span className={`is_Text site-header-cta-long ${styles.ctaText} ${styles.ctaText16}`}>Prova gratis</span>
                 <span className={`is_Text site-header-cta-short ${styles.ctaText} ${styles.ctaText16}`}>Iscriviti</span>
               </Button>
             </Link>

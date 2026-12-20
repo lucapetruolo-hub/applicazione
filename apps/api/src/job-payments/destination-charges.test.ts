@@ -351,6 +351,10 @@ describe("OnlineMoneyService.releaseIfDue con i soldi sul conto del professionis
       expect.objectContaining({ data: expect.objectContaining({ payoutPendingEurCents: 9146 - 1000, platformFeeEurCents: 854 }) }),
     );
     expect(notificationsService.notify).toHaveBeenCalledWith("pro-user-1", "JOB_PAYOUT_SENT", expect.objectContaining({ debtRecoveredEurCents: 1000 }));
+    // Il conto dell'email: pagato dal cliente meno trattenuta meno debito = bonifico.
+    const sent = notificationsService.notify.mock.calls.find((call: unknown[]) => call[1] === "JOB_PAYOUT_SENT")![2] as { collectedEurCents: number; feeEurCents: number; debtRecoveredEurCents: number; amountEurCents: number };
+    expect(sent.collectedEurCents - sent.feeEurCents - sent.debtRecoveredEurCents).toBe(sent.amountEurCents);
+    expect(sent.feeEurCents).toBe(854);
   });
 
   it("dopo una segnalazione accolta con rimborso parziale sblocca il resto", async () => {

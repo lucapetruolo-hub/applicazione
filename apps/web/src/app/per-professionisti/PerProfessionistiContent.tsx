@@ -58,7 +58,7 @@ const MAX_WIDTH = 1160;
 export function PerProfessionistiContent({ founders = null }: { founders?: LaunchOffer | null }) {
   const { user } = useAuth();
   const ctaHref = user?.isProfessional ? "/dashboard/abbonamento" : "/registrati?ruolo=professionista";
-  const ctaLabel = user?.isProfessional ? "Vai al tuo abbonamento" : "Iscriviti gratis";
+  const ctaLabel = user?.isProfessional ? "Vai al tuo abbonamento" : "Prova gratis";
 
   return (
     <YStack width="100%" alignItems="center" backgroundColor="transparent">

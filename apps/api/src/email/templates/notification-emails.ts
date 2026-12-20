@@ -12,6 +12,7 @@ import {
   ONLINE_LONG_HOLD_ALERT_DAYS,
   ONLINE_APP_FEE_PERCENT,
   ONLINE_RELEASE_DAYS,
+  ONLINE_RELEASE_RULE,
   PAYOUT_BANK_DAYS,
   ONLINE_MAX_HOLD_DAYS,
   SEARCH_DEMAND_ALERT_DAYS,
@@ -199,6 +200,43 @@ const proFeeNoticeLink = (payload: Payload) => ({
   label: "Scarica l'avviso di trattenuta",
   url: `${frontendUrl()}/dashboard/richieste${str(payload.guidedRequestId) ? `?open=${encodeURIComponent(str(payload.guidedRequestId)!)}&documenti=1` : ""}`,
 });
+/**
+ * Quando il professionista riceve i soldi pagati online, con la regola intera: "quando il cliente conferma"
+ * da solo lasciava la domanda "e se non conferma mai?" (prova alla cieca e Luca, 20/12/2026,
+ * docs/changelog/2026-12-20-email-pagamenti.md).
+ */
+const PRO_RELEASE_LINE = `Lo ricevi in banca quando il cliente conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi.`;
+/** Al cliente, perché il saldo non parte da solo dalla carta (`autoChargeBalance` in BookingsService). */
+function balanceDueReason(payload: Payload): string[] {
+  // Un solo pulsante, che apre il lavoro: da lì si paga o si segnala (alla prova alla cieca "dalla pagina del lavoro" non si sapeva dov'era).
+  const choice = 'Il pulsante qui sotto apre il lavoro: se sei d\'accordo paghi il saldo, se non lo sei scegli "Segnala un problema".';
+  if (payload.aboveQuote === true) return [`Il prezzo finale supera il preventivo che hai accettato: per questo non lo addebitiamo noi sulla tua carta. ${choice}`];
+  if (payload.newItems === true) return [`Nel prezzo finale ci sono voci che nel preventivo non c'erano: per questo non lo addebitiamo noi sulla tua carta. ${choice}`];
+  if (payload.autoChargeFailed === true) return ["L'addebito sulla carta dell'acconto non è riuscito: per questo ti chiediamo di pagare il saldo con il pulsante qui sotto."];
+  return ["Paga il saldo online per completare il pagamento."];
+}
+/**
+ * Il conto del pagamento sbloccato: quanto ha pagato il cliente, quanto abbiamo trattenuto, quanto parte in
+ * bonifico. Solo se le righe tornano al centesimo; altrimenti resta la sola riga del bonifico.
+ */
+function payoutDetails(payload: Payload): { label: string; value: string }[] | undefined {
+  if (typeof payload.amountEurCents !== "number") return undefined;
+  const bonifico = { label: "Bonifico", value: formatEur(payload.amountEurCents) };
+  const num = (value: unknown) => (typeof value === "number" && value > 0 ? value : 0);
+  if (typeof payload.collectedEurCents !== "number" || typeof payload.feeEurCents !== "number") return [bonifico];
+  const debt = num(payload.debtRecoveredEurCents);
+  const disputeFee = num(payload.disputeFeeEurCents);
+  const taken = num(payload.takenByStripeEurCents);
+  if (payload.collectedEurCents - payload.feeEurCents - debt - disputeFee - taken !== payload.amountEurCents) return [bonifico];
+  return [
+    { label: "Pagato online dal cliente", value: formatEur(payload.collectedEurCents) },
+    { label: "Nostra trattenuta", value: `− ${formatEur(payload.feeEurCents)}` },
+    ...(debt > 0 ? [{ label: "Restituito per un lavoro precedente", value: `− ${formatEur(debt)}` }] : []),
+    ...(disputeFee > 0 ? [{ label: "Commissione di Stripe per una contestazione", value: `− ${formatEur(disputeFee)}` }] : []),
+    ...(taken > 0 ? [{ label: "Già preso da Stripe per rimborsi o contestazioni", value: `− ${formatEur(taken)}` }] : []),
+    bonifico,
+  ];
+}
 function feeDetail(amountEurCents: number): { label: string; value: string } {
   return { label: `Nostra trattenuta (${ONLINE_APP_FEE_PERCENT}% + IVA)`, value: formatEur(onlineFeeWithVatEurCents(amountEurCents)) };
 }
@@ -1027,9 +1065,14 @@ const BUILDERS: Record<string, Builder> = {
       details: jobDetails(ctx, note ? [{ label: "Motivo", value: note }] : []),
       cta: { label: "Chiedi un nuovo preventivo", url: `${frontendUrl()}/preventivo` },
       // Account chiuso (docs/CHANGELOG.md §348): non c'è più nessuno a cui scrivere.
+      // L'acconto pagato online torna sempre (`refundOnCancel`): detto qui, con la cifra, e non solo
+      // nell'email del rimborso che arriva dopo (Luca, 20/12/2026, docs/changelog/2026-12-20-email-pagamenti.md).
       after: [
+        ...(typeof payload.onlineRefundEurCents === "number" && payload.onlineRefundEurCents > 0
+          ? [`L'acconto di **${formatEur(payload.onlineRefundEurCents)}** che avevi pagato online ti torna per intero sulla carta. Non devi fare nulla: ti scriviamo quando il rimborso parte, poi lo rivedi sulla carta in pochi giorni.`]
+          : []),
         payload.accountClosed
-          ? "Se avevi pagato un acconto online ti torna tutto. Puoi chiedere un preventivo ad altri professionisti della zona."
+          ? `${typeof payload.onlineRefundEurCents === "number" && payload.onlineRefundEurCents > 0 ? "" : "Se avevi pagato un acconto online ti torna tutto. "}Puoi chiedere un preventivo ad altri professionisti della zona.`
           : "Puoi chiedere un preventivo ad altri professionisti della zona, o scrivere a questo in chat dalla richiesta.",
       ],
     };
@@ -1486,7 +1529,7 @@ const BUILDERS: Record<string, Builder> = {
     title: "Acconto pagato",
     paragraphs: [
       `Il cliente ha pagato online l'acconto per il lavoro **${job(ctx)}**.`,
-      "Lo ricevi in banca quando il cliente conferma che il lavoro è terminato.",
+      PRO_RELEASE_LINE,
       FEE_NOTICE_LINE,
     ],
     details: proJobDetails(ctx, typeof payload.amountEurCents === "number" ? [{ label: "Acconto", value: formatEur(payload.amountEurCents) }, feeDetail(payload.amountEurCents)] : []),
@@ -1500,7 +1543,7 @@ const BUILDERS: Record<string, Builder> = {
     title: "Saldo pagato",
     paragraphs: [
       `Il cliente ha pagato online il saldo per il lavoro **${job(ctx)}**.`,
-      "Lo ricevi in banca quando il cliente conferma che il lavoro è terminato.",
+      PRO_RELEASE_LINE,
       FEE_NOTICE_LINE,
     ],
     details: typeof payload.amountEurCents === "number" ? [{ label: "Saldo", value: formatEur(payload.amountEurCents) }, feeDetail(payload.amountEurCents)] : undefined,
@@ -1533,11 +1576,13 @@ const BUILDERS: Record<string, Builder> = {
     greeting: ctx.name,
     title: "Paga il saldo",
     paragraphs: [
-      `**${pro(ctx)}** ha chiuso il lavoro per **${job(ctx)}**. Paga il saldo online per completare il pagamento.`,
-      "Il professionista riceve i soldi quando confermi che il lavoro è terminato.",
+      `**${pro(ctx)}** ha chiuso il lavoro per **${job(ctx)}**.`,
+      ...balanceDueReason(payload),
+      ONLINE_RELEASE_RULE,
     ],
     details: typeof payload.amountEurCents === "number" ? [{ label: "Saldo da pagare", value: formatEur(payload.amountEurCents) }] : undefined,
-    cta: { label: "Paga il saldo", url: `${frontendUrl()}/le-mie-richieste` },
+    // Apre il lavoro, non l'elenco: lì ci sono sia il pagamento sia "Segnala un problema".
+    cta: { label: "Paga il saldo", url: clientJobUrl(payload) },
         },
   // Al cliente: acconto o saldo pagato online, con il riepilogo
   // (docs/changelog/2026-11-03-conferme-pagamento-e-abbonamento.md).
@@ -1569,7 +1614,7 @@ const BUILDERS: Record<string, Builder> = {
     title: "Saldo pagato",
     paragraphs: [
       `**${pro(ctx)}** ha chiuso il lavoro per **${job(ctx)}**: abbiamo addebitato il saldo sulla carta usata per l'acconto.`,
-      "Il professionista riceve i soldi quando confermi che il lavoro è terminato. Se c'è un problema, segnalalo dalla richiesta.",
+      `${ONLINE_RELEASE_RULE} Se qualcosa non va, prima di confermare apri il lavoro e scegli "Segnala un problema".`,
     ],
     detailsTitle: "Il tuo pagamento",
     details: paymentDetails(payload, ctx, "Saldo pagato"),
@@ -1595,13 +1640,14 @@ const BUILDERS: Record<string, Builder> = {
     greeting: ctx.name,
     title: "Pagamento sbloccato",
     paragraphs: [
-      `Abbiamo sbloccato il pagamento del lavoro per **${job(ctx)}**, già al netto della nostra trattenuta (commissioni Stripe comprese). La trovi nella fattura del mese.`,
+      `Abbiamo sbloccato il pagamento del lavoro per **${job(ctx)}**. La nostra trattenuta è già tolta dal bonifico: non devi pagare altro. La trovi, già pagata, nella fattura del mese.`,
       ...(typeof payload.debtRecoveredEurCents === "number" && payload.debtRecoveredEurCents > 0
         ? [`Abbiamo trattenuto ${formatEur(payload.debtRecoveredEurCents)} che dovevi restituire per un lavoro precedente.`]
         : []),
       `Il bonifico arriva in banca in ${PAYOUT_BANK_DAYS}.`,
     ],
-    details: typeof payload.amountEurCents === "number" ? [{ label: "Bonifico", value: formatEur(payload.amountEurCents) }] : undefined,
+    detailsTitle: "Il conto",
+    details: payoutDetails(payload),
     cta: proRequests("Apri il lavoro"),
   }),
   JOB_PAYOUT_FAILED: (payload, ctx) => ({
