@@ -24,6 +24,10 @@ describe("email capite giuste alla prova alla cieca", () => {
     expect(mail.title).not.toMatch(/^Cambia/);
   });
 
+  it("preventivo con un orario nuovo: dice anche cosa fare se va bene (migliorie del 20/12)", () => {
+    expect(renderEmail(email("QUOTE_DATE_CHANGED", { change: "time" })).text).toContain("Se ti va bene, accetta il preventivo");
+  });
+
   it("data accettata dal professionista: dice che l'appuntamento non è ancora fissato", () => {
     expect(email("QUOTE_DATE_CONFIRMED").paragraphs.join(" ")).toContain("L'appuntamento non è ancora fissato");
   });

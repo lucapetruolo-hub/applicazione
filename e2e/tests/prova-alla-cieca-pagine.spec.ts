@@ -47,7 +47,40 @@ test("professionista: in Statistiche il voto medio non sembra un numero di recen
   const pro = await createProfessional(prisma, `Idraulica Voto Medio ${Date.now()}`);
   const page = await pageAsClient(browser, pro.userId, COMPUTER);
   await page.goto("/dashboard/statistiche");
-  await expect(page.getByText("Voto medio delle recensioni")).toBeVisible();
+  await expect(page.getByText("Voto medio nel periodo")).toBeVisible();
+  // Il totale di sempre accanto a quelle del periodo (migliorie del 20/12).
+  await expect(page.getByText("0 recensioni nel periodo, 0 in tutto")).toBeVisible();
   await expect(page.getByText("Recensioni ricevute", { exact: true })).toHaveCount(0);
+  await page.context().close();
+});
+
+test("Fisco: fatti i passi obbligatori, il percorso lo dice e nomina quello facoltativo", async ({ browser }) => {
+  const pro = await createProfessional(prisma, `Idraulica Passi Fatti ${Date.now()}`);
+  await prisma.professionalProfile.update({
+    where: { id: pro.id },
+    data: {
+      verified: true,
+      verifiedAt: new Date(),
+      fiscalProfile: {
+        create: {
+          entityType: "PRIVATE_INDIVIDUAL",
+          fiscalFirstName: "Paolo",
+          fiscalLastName: "Prova",
+          fiscalCodiceFiscale: "PRVPLA80A01E472X",
+          dateOfBirth: new Date("1980-01-01"),
+          registeredStreet: "Via Roma 1",
+          registeredCity: "Latina",
+          registeredPostalCode: "04100",
+          fiscalDeclarationAcceptedAt: new Date(),
+          fiscalDataCompleteAt: new Date(),
+        },
+      },
+    },
+  });
+  const page = await pageAsClient(browser, pro.userId, COMPUTER);
+  await page.goto("/dashboard/fiscale");
+  const journey = page.getByRole("navigation", { name: "Percorso per completare il profilo" });
+  await expect(journey).toContainText("Passi obbligatori fatti. Pagamenti online: facoltativo");
+  await expect(journey).not.toContainText(/Passo \d di \d/);
   await page.context().close();
 });

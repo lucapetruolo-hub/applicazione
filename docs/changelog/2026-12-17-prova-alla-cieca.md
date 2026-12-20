@@ -33,7 +33,7 @@ modelli WhatsApp (approvazione di Meta):
   facoltativo" al posto di "Passo 4 di 4".
 - Notifiche: "Scegli avviso per avviso · tutti accesi" al posto di "Singoli
   avvisi · tutti e 2 attivi"; i "Promemoria che imposti tu" nominano il pulsante.
-- Statistiche: "Voto medio delle recensioni" (5 ★ si leggeva come 5 recensioni).
+- Statistiche: "Voto medio nel periodo" (5 ★ si leggeva come 5 recensioni; il 20/12 anche "N in tutto").
 - Foto della richiesta: "Le vedono i professionisti a cui arriva la richiesta:
   non fotografare ..." (prima si leggeva in due modi).
 - Le mie richieste: orologio su "In attesa di preventivo" (il fulmine sembrava
