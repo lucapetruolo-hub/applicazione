@@ -47,3 +47,24 @@ totale in `booked-date-change.test.ts`), e2e `prova-alla-cieca-pagine.spec.ts`
 (4 verdi). Prova alla cieca con due lettori nuovi: entrambi capiscono che
 "Non ricevere più" ferma solo WhatsApp, il totale di 180 € e il voto di sempre
 4,6 ★ su 12. Foto in `anteprime/migliorie-prova-alla-cieca-20-12-b/`.
+
+## Terzo giro (Luca "si" alle migliorie della #735, 20/12/2026 17:11)
+
+1. Email "Nuovo orario nel preventivo": "Totale indicativo: 180 € (non cambia)"
+   solo quando è sicuro (`totalUnchanged`): nella controproposta di data e nella
+   modifica di un preventivo già inviato con lo stesso totale, mai in un nuovo
+   invio dopo un rifiuto.
+2. Statistiche, "Come stai lavorando": al posto del trattino "—" (sembrava un
+   errore o un caricamento) cosa manca detto per nome: "Nessuna richiesta",
+   "Nessun preventivo", "Nessun lavoro terminato", "Nessun voto", in grigio e
+   più piccolo; "Nessun dato" nella tabella "Rispetto alla tua zona".
+3. Il voto di sempre su una riga sua, in neretto: "Da sempre: 4,6 ★ su 12
+   recensioni", così non sembra il voto del periodo.
+
+**Verifica**: vitest email e preventivi (150 verdi), e2e
+`prova-alla-cieca-pagine.spec.ts` (4 verdi, controlla anche che nel riquadro
+non resti nessun "—"). Prova alla cieca in due giri con quattro lettori nuovi:
+"(non cambia)" capito; "Nessun dato" ripetuto sembrava ancora una pagina rotta,
+quindi diventato il nome di cosa manca; al secondo giro entrambi leggono
+"nessuna attività nel periodo" e il voto giusto; due chiedevano il voto di
+sempre su una riga a parte (fatto).

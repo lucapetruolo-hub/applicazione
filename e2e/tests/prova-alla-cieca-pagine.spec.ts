@@ -51,8 +51,13 @@ test("professionista: in Statistiche il voto medio non sembra un numero di recen
   await page.goto("/dashboard/statistiche");
   await expect(page.getByText("Voto medio nel periodo")).toBeVisible();
   // Il totale di sempre accanto a quelle del periodo (migliorie del 20/12).
-  await expect(page.getByText("0 recensioni nel periodo. In tutto: 12 recensioni, voto medio 4,6 ★")).toBeVisible();
+  await expect(page.getByText("0 recensioni nel periodo", { exact: true })).toBeVisible();
+  await expect(page.getByText("Da sempre: 4,6 ★ su 12 recensioni", { exact: true })).toBeVisible();
   await expect(page.getByText("Recensioni ricevute", { exact: true })).toHaveCount(0);
+  // Niente trattino "—" che sembra un errore: si dice che manca il voto (Luca sì il 20/12).
+  const voto = page.locator(".pstats-ratio").filter({ hasText: "Voto medio nel periodo" });
+  await expect(voto.locator(".pstats-ratio-value")).toHaveText("Nessun voto");
+  await expect(page.locator(".pstats-ratios")).not.toContainText("—");
   await page.context().close();
 });
 

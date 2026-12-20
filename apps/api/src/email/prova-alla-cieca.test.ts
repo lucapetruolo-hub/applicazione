@@ -32,6 +32,8 @@ describe("email capite giuste alla prova alla cieca", () => {
     const text = renderEmail(email("QUOTE_DATE_CHANGED", { change: "time", total: "120\u00A0€" })).text;
     expect(text).toContain("Totale indicativo");
     expect(text).toContain("120\u00A0€");
+    expect(text).not.toContain("(non cambia)");
+    expect(renderEmail(email("QUOTE_DATE_CHANGED", { change: "time", total: "120\u00A0€", totalUnchanged: true })).text).toContain("120\u00A0€ (non cambia)");
   });
 
   it("data accettata dal professionista: dice che l'appuntamento non è ancora fissato", () => {

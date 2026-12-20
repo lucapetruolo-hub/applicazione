@@ -4977,9 +4977,18 @@ a.admin-kpi:hover {
   font-weight: 800;
   color: #1b1a18;
 }
+.pstats-ratio-value-empty {
+  font-size: 18px;
+  font-weight: 700;
+  color: #5e5a54;
+}
 .pstats-ratio-detail {
   font-size: 13px;
   color: #5e5a54;
+}
+.pstats-ratio-alltime {
+  font-weight: 700;
+  color: #1b1a18;
 }
 @media (max-width: 799px) {
   .pstats-ratios {

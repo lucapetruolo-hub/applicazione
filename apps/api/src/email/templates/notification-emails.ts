@@ -233,7 +233,7 @@ function quoteFigureRows(payload: Payload): { label: string; value: string }[] {
     ...(typeof payload.priceAfter === "string"
       ? [{ label: "Totale indicativo", value: payload.priceAfter }]
       : typeof payload.total === "string"
-        ? [{ label: "Totale indicativo", value: payload.total }]
+        ? [{ label: "Totale indicativo", value: payload.totalUnchanged === true ? `${payload.total} (non cambia)` : payload.total }]
         : []),
   ];
 }

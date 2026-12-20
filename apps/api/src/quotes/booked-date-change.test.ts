@@ -315,6 +315,6 @@ describe("Nuovo orario in un preventivo non ancora accettato", () => {
     prisma.quote.findUnique.mockImplementation((async () => ({ ...quote, booking: null })) as unknown as typeof prisma.quote.findUnique);
     Object.assign(prisma, { quoteItem: { findMany: vi.fn(async () => [{ priceMinEurCents: 8000, priceMaxEurCents: 8000 }, { priceMinEurCents: 4000, priceMaxEurCents: 6000 }]) } });
     await service.counterProposeDate("pro1", "q1", PROPOSAL);
-    expect(notify).toHaveBeenCalledWith("c1", "QUOTE_DATE_CHANGED", expect.objectContaining({ total: "120–140\u00A0€" }));
+    expect(notify).toHaveBeenCalledWith("c1", "QUOTE_DATE_CHANGED", expect.objectContaining({ total: "120–140\u00A0€", totalUnchanged: true }));
   });
 });
