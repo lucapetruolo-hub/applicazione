@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
-import { bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
+import { bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, INTERRUPTED_REVIEW_LATER, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
 import { AppointmentWhen, useAppointmentMoment } from "./AppointmentWhen";
 import { AddToCalendar } from "./AddToCalendar";
 import { WhatsAppReminderLink } from "@/components/WhatsAppReminderLink";
@@ -788,7 +788,7 @@ export function BookingSection({
                   ? "Quando ha finito, confermalo qui."
                   : canConfirmDone
                   ? "Se è tutto a posto confermalo; se qualcosa non va, segnalalo."
-                  : "Una recensione aiuta altri clienti a scegliere."}
+                  : `Una recensione aiuta altri clienti a scegliere.${interrupted ? ` ${INTERRUPTED_REVIEW_LATER}` : ""}`}
             </Text>
           </YStack>
           <XStack gap="2" flexWrap="wrap">

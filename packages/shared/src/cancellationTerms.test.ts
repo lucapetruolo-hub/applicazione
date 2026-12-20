@@ -181,8 +181,12 @@ test("spostare l'appuntamento: avviso prima di accettare una data dentro il prea
   assert.deepEqual(clean(line(KEPT, "client", "free")?.text), "Con questa data puoi annullare gratis fino a giovedì 19 novembre alle 08:00.");
   assert.equal(line(BACK, "client", "free"), null);
   assert.equal(line(NONE, "client", "free"), null);
-  assert.deepEqual(clean(line(BACK, "client", "late")?.text), "Con questa data mancano meno di 24 ore all'appuntamento.");
-  assert.deepEqual(clean(line(NONE, "client", "started")?.text), "Con questa data mancano meno di 24 ore all'appuntamento.");
+  // Quarta prova alla cieca (Luca sì il 20/12): "mancano meno di 48 ore, e quindi?"
+  // si dice cosa cambia se poi si annulla (docs/changelog/2026-12-20-meno-di-48-ore-e-recensione.md).
+  assert.deepEqual(clean(line(BACK, "client", "late")?.text), "Con questa data mancano meno di 24 ore all'appuntamento: se poi annulli, l'acconto ti torna comunque sulla carta, ma il professionista vede che hai annullato all'ultimo.");
+  assert.deepEqual(clean(line(NONE, "client", "started")?.text), "Con questa data mancano meno di 24 ore all'appuntamento: se poi annulli non paghi niente, ma il professionista vede che hai annullato all'ultimo.");
+  assert.deepEqual(clean(line(BACK, "professional", "late")?.text), "Con questa data mancano meno di 24 ore all'appuntamento: se il cliente annulla, i 24,00 € che ha pagato online gli tornano, ma vedi che ha annullato all'ultimo.");
+  assert.deepEqual(clean(line(NONE, "professional", "late")?.text), "Con questa data mancano meno di 24 ore all'appuntamento: se il cliente annulla non ti deve nulla, ma vedi che ha annullato all'ultimo.");
   assert.deepEqual(clean(line(KEPT, "professional", "late")?.text), "Con questa data il preavviso è già iniziato: se il cliente annulla, l'acconto di 24,00 € resta a te.");
   assert.deepEqual(clean(line(KEPT_FULL, "professional", "late")?.text), "Con questa data il preavviso è già iniziato: se il cliente annulla, quello che ha pagato online (1.150,00 €) resta a te.");
   assert.deepEqual(clean(line(KEPT, "professional", "free")?.text), "Con questa data il cliente può annullare gratis fino a giovedì 19 novembre alle 08:00.");

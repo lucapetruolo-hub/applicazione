@@ -284,14 +284,23 @@ export function rescheduleCancellationLine(input: {
       ? { text: `Con questa data puoi annullare gratis fino a ${freeCancellationUntilLabel(input.start, input.hours)}.`, tone: "muted" }
       : { text: `Con questa data il cliente può annullare gratis fino a ${freeCancellationUntilLabel(input.start, input.hours)}.`, tone: "muted" };
   }
-  // Dentro il preavviso o già iniziata.
+  // Dentro il preavviso o già iniziata. Senza acconto trattenuto si dice cosa
+  // cambia se poi si annulla, come nella finestra "Annulla il lavoro" (quarta
+  // prova alla cieca, Luca sì il 20/12: "mancano meno di 48 ore, e quindi?",
+  // docs/changelog/2026-12-20-meno-di-48-ore-e-recensione.md).
+  // Lato cliente l'acconto senza cifra: la cifra c'è già nella riga sopra e
+  // ripeterla si leggeva "30 € più altri 30 €" (quarta prova alla cieca).
+  const refunded = input.money.kind === "refunded" && input.money.eurCents ? format(input.money.eurCents) : null;
   if (input.audience === "professional") {
-    return kept
-      ? { text: `Con questa data il preavviso è già iniziato: se il cliente annulla, ${what?.replace("quello che hai pagato online", "quello che ha pagato online")} resta a te.`, tone: "muted" }
-      : { text: `Con questa data mancano meno di ${notice} all'appuntamento.`, tone: "muted" };
+    if (kept) return { text: `Con questa data il preavviso è già iniziato: se il cliente annulla, ${what?.replace("quello che hai pagato online", "quello che ha pagato online")} resta a te.`, tone: "muted" };
+    return refunded
+      ? { text: `Con questa data mancano meno di ${notice} all'appuntamento: se il cliente annulla, i ${refunded} che ha pagato online gli tornano, ma vedi che ha annullato all'ultimo.`, tone: "muted" }
+      : { text: `Con questa data mancano meno di ${notice} all'appuntamento: se il cliente annulla non ti deve nulla, ma vedi che ha annullato all'ultimo.`, tone: "muted" };
   }
   if (kept) return { text: `Con questa data mancano meno di ${notice}: ${what} non sarà più rimborsabile, anche se annulli.`, tone: "warning" };
-  return { text: `Con questa data mancano meno di ${notice} all'appuntamento.`, tone: "muted" };
+  return refunded
+    ? { text: `Con questa data mancano meno di ${notice} all'appuntamento: se poi annulli, ${input.money.kind === "refunded" && input.money.full ? "quello che hai pagato online" : "l'acconto"} ti torna comunque sulla carta, ma il professionista vede che hai annullato all'ultimo.`, tone: "muted" }
+    : { text: `Con questa data mancano meno di ${notice} all'appuntamento: se poi annulli non paghi niente, ma il professionista vede che hai annullato all'ultimo.`, tone: "muted" };
 }
 
 /**

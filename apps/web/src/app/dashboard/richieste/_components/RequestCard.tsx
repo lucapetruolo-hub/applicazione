@@ -135,6 +135,9 @@ import { JobLimitModal } from "@/components/JobLimitModal";
 import { CanceledInfo } from "@/components/CanceledInfo";
 import { canceledInfoForProfessional } from "@/lib/canceledInfo";
 
+/** "Prima di inviare: se al cliente…" con la minuscola dopo i due punti. */
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
 /** Orari liberi mostrati subito nel modulo del preventivo, gli altri con "Altri orari". */
 /** Durate a pillola; oltre resta un menu (docs/CHANGELOG.md §349). */
 const JOB_DAY_PILLS = [1, 2, 3, 4, 5];
@@ -2859,12 +2862,20 @@ export function RequestCard({
                 </YStack>
               )}
               <BusyTimeNotice bookings={counterBusy.bookings} roomLeft={counterBusy.roomLeft} />
-              {canProposeBookedDate || movingVisit ? (
-                <Text fontSize={13} color={brand.grafite70}>
-                  Il cliente accetta o rifiuta: fino ad allora resta l&apos;appuntamento di adesso. <CancelRulesText text={rescheduleFreeCancelText("professional", booking?.payment?.method === "ONLINE", lead.quote?.cancellationNoticeHours, booking?.payment ? booking.payment.paidEurCents - booking.payment.refundedEurCents : null)} />
-                </Text>
-              ) : null}
               <textarea aria-label="Nota per il cliente" value={counterNote} onChange={(e) => setCounterNote(e.target.value)} placeholder="Nota per il cliente (facoltativa)" rows={2} style={{ ...smallInputStyle, resize: "vertical" }} />
+              {canProposeBookedDate || movingVisit ? (
+                // Prima di "Invia nuova proposta", in vista: finché il cliente non risponde può
+                // annullare senza costi (quarta prova alla cieca, Luca sì il 20/12,
+                // docs/changelog/2026-12-20-meno-di-48-ore-e-recensione.md).
+                <YStack gap="1" backgroundColor={brand.ottoneVelo} borderRadius={radiusDoc} padding="3" data-testid="pro-reschedule-warning">
+                  <Text fontSize={16} fontWeight="600" color={brand.ottoneScuro}>
+                    Prima di inviare: <CancelRulesText text={lowerFirst(rescheduleFreeCancelText("professional", booking?.payment?.method === "ONLINE", lead.quote?.cancellationNoticeHours, booking?.payment ? booking.payment.paidEurCents - booking.payment.refundedEurCents : null))} />
+                  </Text>
+                  <Text fontSize={13} color={brand.grafite70}>
+                    Il cliente accetta o rifiuta: fino ad allora resta l&apos;appuntamento di adesso.
+                  </Text>
+                </YStack>
+              ) : null}
               {counterError ? (
                 <Text color={brand.urgenza} fontSize={16}>
                   {counterError}
