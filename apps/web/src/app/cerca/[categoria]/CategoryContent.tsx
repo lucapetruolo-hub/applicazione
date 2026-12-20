@@ -124,6 +124,7 @@ export function CategoryContent({
           city={city}
           cityCenter={cityCenter}
           header={header}
+          areaTitle={`${category.label} nella zona della mappa`}
           defaultMode={online ? "ONLINE" : "HOME"}
           footer={footer}
           selection={selection}
