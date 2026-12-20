@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
-import { bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
+import { bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
 import { AppointmentWhen, useAppointmentMoment } from "./AppointmentWhen";
 import { AddToCalendar } from "./AddToCalendar";
 import { WhatsAppReminderLink } from "@/components/WhatsAppReminderLink";
@@ -401,6 +401,7 @@ export function BookingSection({
   const onTheWay = live && moment?.kind === "onTheWay" && !canConfirmDone ? moment : null;
   const phone = booking.professionalAccountDeleted ? null : booking.professionalPhone;
   const totals = quotePriceTotals(booking.quoteItems);
+  const interruptedMoney = interrupted ? interruptedPaymentText(booking.payment, booking.businessName, Boolean(booking.clientConfirmedCompletedAt)) : null;
   const priceText = totals.totalMinEurCents > 0 || totals.totalMaxEurCents > 0 ? formatServicePriceRange(totals.totalMinEurCents, totals.totalMaxEurCents) : null;
   // Un solo pulsante pieno per momento: quando tocca al cliente confermare o recensire, la videochiamata passa in secondo piano.
   const stripAction = canConfirmDone || canWriteReview;
@@ -408,18 +409,44 @@ export function BookingSection({
   return (
     <YStack gap="3" paddingTop="3">
       {interrupted && booking.interruptedAt ? (
-        // Chi, quando, perché e quanto (Luca sì il 18/12, docs/changelog/2026-12-18-migliorie-prova-alla-cieca.md).
-        <Text fontSize={15} color={brand.grafite} data-testid="interrupted-info">
-          {interruptedJobText({
-            businessName: booking.businessName,
-            interruptedAt: booking.interruptedAt,
-            askedByClient: Boolean(booking.interruptRequestedAt),
-            reason: booking.completionChangeReason,
-            finalAmountEurCents: booking.finalAmountEurCents,
-            quoteMinEurCents: totals.totalMinEurCents,
-            quoteMaxEurCents: totals.totalMaxEurCents,
-          })}
-        </Text>
+        // Chi, quando, perché e quanto (Luca sì il 18/12, docs/changelog/2026-12-18-migliorie-prova-alla-cieca.md),
+        // poi come si paga e se l'acconto è compreso, e "Non sei d'accordo?" (Luca sì il 20/12,
+        // docs/changelog/2026-12-20-lavoro-interrotto-pagamento.md).
+        <YStack gap="1" data-testid="interrupted-info">
+          <Text fontSize={15} color={brand.grafite}>
+            {interruptedJobText({
+              businessName: booking.businessName,
+              interruptedAt: booking.interruptedAt,
+              askedByClient: Boolean(booking.interruptRequestedAt),
+              reason: booking.completionChangeReason,
+              finalAmountEurCents: booking.finalAmountEurCents,
+              quoteMinEurCents: totals.totalMinEurCents,
+              quoteMaxEurCents: totals.totalMaxEurCents,
+            })}
+          </Text>
+          {interruptedMoney ? (
+            <Text fontSize={15} color={brand.grafite} data-testid="interrupted-payment">
+              {interruptedMoney}
+            </Text>
+          ) : null}
+          {onReportProblem ? (
+            <Text
+              fontSize={15}
+              fontWeight="600"
+              color={brand.cianografiaScuro}
+              textDecorationLine="underline"
+              cursor="pointer"
+              role="button"
+              alignSelf="flex-start"
+              onPress={onReportProblem}
+              data-testid="interrupted-disagree"
+            >
+              {booking.payment?.balanceAutoChargeAt
+                ? "Non sei d'accordo? Segnala un problema: non addebitiamo nulla finché non è chiarito."
+                : "Non sei d'accordo? Segnala un problema."}
+            </Text>
+          ) : null}
+        </YStack>
       ) : null}
       {onTheWay ? (
         <XStack gap="3" alignItems="center" backgroundColor={brand.cianografiaVelo} borderRadius={radiusDoc} padding="3">

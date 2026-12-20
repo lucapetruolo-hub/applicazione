@@ -112,6 +112,12 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(info).toContainText("come avevi chiesto");
     await expect(info).toContainText('Motivo: "D\'accordo con il cliente, fatta una stanza su tre"');
     await expect(info).toContainText("Per il lavoro fatto chiede");
+    // Come si paga e "Non sei d'accordo?" (Luca sì il 20/12, docs/changelog/2026-12-20-lavoro-interrotto-pagamento.md).
+    await expect(clientPage.getByTestId("interrupted-payment")).toContainText("lo paghi direttamente a");
+    await clientPage.getByTestId("interrupted-disagree").click();
+    await expect(clientPage.getByRole("dialog", { name: "Segnala un problema" })).toBeVisible();
+    await clientPage.keyboard.press("Escape");
+    await expect(clientPage.getByRole("dialog", { name: "Segnala un problema" })).toHaveCount(0);
     const pill = clientPage.getByText("Interrotto", { exact: true }).last();
     await expect(pill).toHaveCSS("color", "rgb(94, 90, 84)");
     await expect(pill.locator("xpath=..").locator("svg")).toHaveCount(0);

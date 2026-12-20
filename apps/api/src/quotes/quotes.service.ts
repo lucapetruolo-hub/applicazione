@@ -1224,8 +1224,10 @@ export class QuotesService {
       }),
     ]);
     // L'acconto si nomina nell'email solo se c'è un acconto online (giro delle novità del 17/12/2026).
-    const payment = await this.prisma.booking.findUnique({ where: { id: booking.id }, select: { jobPayment: { select: { paymentMethod: true } } } });
+    const payment = await this.prisma.booking.findUnique({ where: { id: booking.id }, select: { jobPayment: { select: { paymentMethod: true, paidEurCents: true, refundedEurCents: true } } } });
     const onlineDeposit = payment?.jobPayment?.paymentMethod === "MANOVIA";
+    // Quanto è l'acconto pagato (Luca sì il 20/12, docs/changelog/2026-12-20-lavoro-interrotto-pagamento.md).
+    const depositPaidEurCents = onlineDeposit && payment?.jobPayment ? payment.jobPayment.paidEurCents - payment.jobPayment.refundedEurCents : 0;
     await this.notificationsService.notify(quote.guidedRequest.clientId, "QUOTE_DATE_CHANGED", {
       guidedRequestId: quote.guidedRequestId,
       quoteId: quote.id,
@@ -1234,6 +1236,7 @@ export class QuotesService {
       change,
       ...(quote.clientProposedDate ? {} : { fromProfessional: true }),
       ...(onlineDeposit ? { onlineDeposit: true } : {}),
+      ...(depositPaidEurCents > 0 ? { depositPaidEurCents } : {}),
       noticeHours: booking.cancellationNoticeHours,
       ...(note ? { note } : {}),
       from: slotPayload(booking.scheduledAt, booking.scheduledEndAt),
