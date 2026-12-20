@@ -80,9 +80,12 @@ import {
   PET_DECLARATION_PRO_NOTE,
   emergencyInfoAsked,
   EMERGENCY_TITLE,
-  EMERGENCY_CONTACT_PRO_LABEL,
+  emergencyContactProLabel,
   EMERGENCY_VET_LABEL,
   EMERGENCY_PRO_EMPTY,
+  EMERGENCY_112_FIRST,
+  EMERGENCY_112_LINK,
+  emergency112First,
   VET_CONSENT_PRO,
   careStartChoices,
   careEndChoices,
@@ -1597,18 +1600,27 @@ export function RequestCard({
                       ) : null}
                     </YStack>
                   ) : null}
-                  {/* Dogsitter: contatto di emergenza e veterinario scritti dal cliente, con gli altri contatti
+                  {/* Babysitter e Dogsitter: contatto di emergenza (e veterinario, solo Dogsitter) scritti dal cliente, con gli altri contatti
                       (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md). */}
                   {booking && booking.status !== "CANCELED" && emergencyInfoAsked(gr.categorySlug) ? (
                     <YStack gap={2} paddingTop="1" data-testid="emergency-pro">
                       <Text fontSize={13} fontWeight="800" color={brand.grafite70} textTransform="uppercase">
                         {EMERGENCY_TITLE}
                       </Text>
+                      {emergency112First(gr.categorySlug) ? (
+                        <Text fontSize={15} fontWeight="700" color={brand.grafite} data-testid="emergency-112">
+                          {EMERGENCY_112_FIRST}{" "}
+                          <a href="tel:112" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
+                            {EMERGENCY_112_LINK}
+                          </a>
+                          .
+                        </Text>
+                      ) : null}
                       {booking.emergencyContactPhone || booking.vetPhone || booking.vetConsent ? (
                         <>
                           {booking.emergencyContactPhone ? (
                             <Text fontSize={15} color={brand.grafite} style={{ overflowWrap: "anywhere", userSelect: "text" }}>
-                              {EMERGENCY_CONTACT_PRO_LABEL}: {[booking.emergencyContactName, formatPhoneForDisplay(booking.emergencyContactPhone)].filter(Boolean).join(" · ")}{" "}
+                              {emergencyContactProLabel(gr.categorySlug)}: {[booking.emergencyContactName, formatPhoneForDisplay(booking.emergencyContactPhone)].filter(Boolean).join(" · ")}{" "}
                               <a href={`tel:${booking.emergencyContactPhone}`} style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
                                 Chiama
                               </a>
@@ -1630,7 +1642,7 @@ export function RequestCard({
                         </>
                       ) : (
                         <Text fontSize={13} color={brand.grafite70}>
-                          {EMERGENCY_PRO_EMPTY} Chiedilo prima del lavoro.
+                          {EMERGENCY_PRO_EMPTY}
                         </Text>
                       )}
                     </YStack>

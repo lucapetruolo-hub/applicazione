@@ -124,12 +124,14 @@
   strutturato, voci di preventivo e importo finale, foto/video del lavoro
   svolto (caricate da entrambe le parti), note private del professionista
   (mai visibili al cliente), eventuale segnalazione di mancata
-  presentazione. Solo per Dogsitter (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md):
+  presentazione. Solo per Babysitter e Dogsitter
+  (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md; la
+  babysitter dal 20/12/2026, docs/changelog/2026-12-20-emergenze-babysitter.md):
   nome e telefono di una persona da chiamare in emergenza (dato di un terzo,
-  scritto dal cliente, facoltativo), nome e telefono del veterinario e data
-  del permesso di portare l'animale dal veterinario in urgenza. Li vede solo
-  il dogsitter del lavoro, con gli altri contatti (spariscono se il lavoro è
-  annullato).
+  scritto dal cliente, facoltativo); solo per Dogsitter anche nome e telefono
+  del veterinario e data del permesso di portare l'animale dal veterinario in
+  urgenza. Li vede solo il professionista del lavoro, con gli altri contatti
+  (spariscono se il lavoro è annullato).
 - **Destinatari esterni**: **Cloudinary** per le foto/video del lavoro
   completato.
 - **Conservazione**: nessuna cancellazione automatica — lo storico resta

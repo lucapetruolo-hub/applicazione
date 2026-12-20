@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { requestPhotosAllowed, BABYSITTER_NOT_VERIFIED_NOTE, BABYSITTER_VERIFIED_NOTE, babysitterVerifiedNote, isCareCategory, LIBRETTO_FAMIGLIA, timeSlotLabel, careTimeDiffersNote, careMeetingMode, careMeetingLine, emergencyInfoAsked, PET_DECLARATION_ERROR } from "./careJobs";
+import { requestPhotosAllowed, BABYSITTER_NOT_VERIFIED_NOTE, BABYSITTER_VERIFIED_NOTE, babysitterVerifiedNote, isCareCategory, LIBRETTO_FAMIGLIA, timeSlotLabel, careTimeDiffersNote, careMeetingMode, careMeetingLine, emergencyInfoAsked, vetInfoAsked, emergencySavedNote, emergencyContactProLabel, emergency112First, EMERGENCY_PRO_EMPTY, PET_DECLARATION_ERROR } from "./careJobs";
 import { certificationsExample, tradeCertificationTexts, tradeCertificationsFor, validInstallerQualifications } from "./installerQualifications";
 import { professionalJobProblemReasonsFor } from "./jobIssues";
 import { guidedRequestSchema, updateBookingEmergencySchema } from "./schemas";
@@ -161,6 +161,15 @@ describe("dichiarazione del proprietario e contatto di emergenza (proposte 17 e 
     assert.equal(ok.emergencyContactName, "Anna");
     assert.match(ok.emergencyContactPhone, /^\+39/);
     assert.equal(emergencyInfoAsked("dogsitter"), true);
-    assert.equal(emergencyInfoAsked("babysitter"), false);
+    assert.equal(emergencyInfoAsked("babysitter"), true);
+    assert.equal(emergencyInfoAsked("idraulico"), false);
+    assert.equal(vetInfoAsked("dogsitter"), true);
+    assert.equal(vetInfoAsked("babysitter"), false);
+    assert.equal(emergencySavedNote("babysitter", true), "Salvato: la babysitter vede questi numeri con i tuoi contatti.");
+    assert.equal(emergencySavedNote("dogsitter", false), "Il dogsitter vede questi numeri con i tuoi contatti.");
+    assert.equal(emergencyContactProLabel("babysitter"), "Se la famiglia non risponde, chiama");
+    assert.equal(emergency112First("babysitter"), true);
+    assert.equal(emergency112First("dogsitter"), false);
+    assert.match(EMERGENCY_PRO_EMPTY, /Chiediglielo in chat prima del lavoro\.$/);
   });
 });

@@ -20,7 +20,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updatedAt="17 dicembre 2026"
+      updatedAt="20 dicembre 2026"
       intro={
         <LegalSummary
           points={[
@@ -41,7 +41,7 @@ export default function PrivacyPage() {
         },
         {
           heading: "2. Dati che raccogliamo",
-          body: "Raccogliamo i dati che ci fornisci direttamente: nome, indirizzo email, numero di telefono (se lo inserisci), città e indirizzo del lavoro, descrizione del lavoro richiesto, eventuali foto o video caricati, i messaggi della chat, e — per i professionisti — i dati del profilo pubblico (nome attività, categoria, zona, servizi e prezzi) e i dati fiscali (codice fiscale, partita IVA, indirizzo, IBAN per la DAC7). Nella descrizione del lavoro e nelle foto scrivi e mostra solo quello che serve: in particolare, per le richieste di Babysitter, non caricare foto di bambini e non scrivere dati sulla loro salute. Il certificato del casellario giudiziale non lo raccogliamo mai: la babysitter può solo dichiarare sul profilo di averlo, e il cliente lo guarda di persona. Per un lavoro di Dogsitter, dopo che hai accettato il preventivo, puoi scrivere, se vuoi, il nome e il telefono di una persona da chiamare in emergenza e del veterinario, e dare il permesso di portare l'animale dal veterinario: li vede solo il dogsitter di quel lavoro. Scrivi il numero di un'altra persona solo se lei è d'accordo. Se un nostro operatore crea il profilo di un professionista al telefono, inserisce i dati che il professionista gli detta; il professionista li controlla e li conferma dal link che riceve per email, insieme a questa informativa. Raccogliamo inoltre dati tecnici di navigazione (log, indirizzo IP, tipo di browser) necessari al funzionamento e alla sicurezza del servizio.",
+          body: "Raccogliamo i dati che ci fornisci direttamente: nome, indirizzo email, numero di telefono (se lo inserisci), città e indirizzo del lavoro, descrizione del lavoro richiesto, eventuali foto o video caricati, i messaggi della chat, e — per i professionisti — i dati del profilo pubblico (nome attività, categoria, zona, servizi e prezzi) e i dati fiscali (codice fiscale, partita IVA, indirizzo, IBAN per la DAC7). Nella descrizione del lavoro e nelle foto scrivi e mostra solo quello che serve: in particolare, per le richieste di Babysitter, non caricare foto di bambini e non scrivere dati sulla loro salute. Il certificato del casellario giudiziale non lo raccogliamo mai: la babysitter può solo dichiarare sul profilo di averlo, e il cliente lo guarda di persona. Per un lavoro di Babysitter o Dogsitter, dopo che hai accettato il preventivo, puoi scrivere, se vuoi, il nome e il telefono di una persona da chiamare in emergenza; per il Dogsitter anche quelli del veterinario, e il permesso di portare l'animale dal veterinario: li vede solo chi fa quel lavoro. Scrivi il numero di un'altra persona solo se lei è d'accordo. Se un nostro operatore crea il profilo di un professionista al telefono, inserisce i dati che il professionista gli detta; il professionista li controlla e li conferma dal link che riceve per email, insieme a questa informativa. Raccogliamo inoltre dati tecnici di navigazione (log, indirizzo IP, tipo di browser) necessari al funzionamento e alla sicurezza del servizio.",
         },
         {
           heading: "3. Perché trattiamo i tuoi dati (finalità e base giuridica)",
@@ -105,8 +105,8 @@ export default function PrivacyPage() {
                   ],
                 },
                 {
-                  // docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md: AccountClosuresService.clearOldClientContacts
-                  title: "Contatto di emergenza e veterinario di un lavoro di Dogsitter",
+                  // docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md e 2026-12-20-emergenze-babysitter.md: AccountClosuresService.clearOldClientContacts
+                  title: "Contatto di emergenza di un lavoro di Babysitter o Dogsitter (e veterinario per il Dogsitter)",
                   rows: [["Per quanto", `${EMERGENCY_INFO_RETENTION_DAYS} giorni dalla fine del lavoro o dall'annullamento, poi si cancellano`]],
                 },
                 { title: "Messaggi del modulo \"Contatti\"", rows: [["Per quanto", `${CONTACT_MESSAGE_RETENTION_MONTHS} mesi dall'invio`]] },

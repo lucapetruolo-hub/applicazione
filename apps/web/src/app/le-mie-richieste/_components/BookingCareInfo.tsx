@@ -4,7 +4,8 @@
  * Babysitter e Dogsitter sul lavoro accettato, lato cliente
  * (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md):
  * l'incontro di conoscenza chiesto nella richiesta (proposta 10) e, per il
- * dogsitter, chi chiamare in emergenza e il veterinario (proposta 17).
+ * babysitter e il dogsitter, chi chiamare in emergenza e, solo per il
+ * dogsitter, il veterinario (proposta 17; la babysitter dal 20/12/2026).
  */
 import { useState } from "react";
 import type { BookingEmergency, ClientBooking } from "@professionisti/api-client";
@@ -12,13 +13,15 @@ import { ApiError } from "@professionisti/api-client";
 import {
   CARE_MEETING_BOOKING_NOTE,
   CARE_MEETING_CANCEL_NOTE,
-  EMERGENCY_CLIENT_HINT,
   EMERGENCY_CONTACT_LABEL,
   EMERGENCY_TITLE,
   EMERGENCY_VET_LABEL,
   VET_CONSENT_TEXT,
   careMeetingLine,
+  emergencyClientHint,
   emergencyInfoAsked,
+  emergencySavedNote,
+  vetInfoAsked,
   formatPhoneForDisplay,
 } from "@professionisti/shared";
 import { Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
@@ -45,12 +48,13 @@ export function BookingCareInfo({ booking, token }: { booking: ClientBooking; to
           </Text>
         </YStack>
       ) : null}
-      {showEmergency ? <EmergencyBox bookingId={booking.id} token={token} initial={booking.emergency ?? EMPTY} /> : null}
+      {showEmergency ? <EmergencyBox bookingId={booking.id} token={token} categorySlug={booking.categorySlug} initial={booking.emergency ?? EMPTY} /> : null}
     </YStack>
   );
 }
 
-function EmergencyBox({ bookingId, token, initial }: { bookingId: string; token: string; initial: BookingEmergency }) {
+function EmergencyBox({ bookingId, token, categorySlug, initial }: { bookingId: string; token: string; categorySlug: string | null | undefined; initial: BookingEmergency }) {
+  const withVet = vetInfoAsked(categorySlug);
   const [saved, setSaved] = useState(initial);
   const filled = Boolean(saved.contactPhone || saved.vetPhone || saved.vetConsent);
   const [editing, setEditing] = useState(!filled);
@@ -70,9 +74,9 @@ function EmergencyBox({ bookingId, token, initial }: { bookingId: string; token:
       const result = await apiClient.updateBookingEmergency(token, bookingId, {
         emergencyContactName: contactName,
         emergencyContactPhone: contactPhone,
-        vetName,
-        vetPhone,
-        vetConsent,
+        vetName: withVet ? vetName : "",
+        vetPhone: withVet ? vetPhone : "",
+        vetConsent: withVet && vetConsent,
       });
       setSaved(result.emergency);
       setEditing(false);
@@ -92,7 +96,7 @@ function EmergencyBox({ bookingId, token, initial }: { bookingId: string; token:
       {editing ? (
         <YStack gap="2" role="group" aria-labelledby={`emergency-${bookingId}`}>
           <Text fontSize={13} color={brand.grafite70}>
-            {EMERGENCY_CLIENT_HINT}
+            {emergencyClientHint(categorySlug)}
           </Text>
           <Text fontSize={13} fontWeight="700" color={brand.grafite70}>
             {EMERGENCY_CONTACT_LABEL}
@@ -103,19 +107,23 @@ function EmergencyBox({ bookingId, token, initial }: { bookingId: string; token:
               <PhoneNumberInput value={contactPhone} onChange={setContactPhone} style={textareaStyle} placeholder="Telefono" />
             </div>
           </XStack>
-          <Text fontSize={13} fontWeight="700" color={brand.grafite70}>
-            {EMERGENCY_VET_LABEL}
-          </Text>
-          <XStack gap="2" flexWrap="wrap">
-            <input aria-label={`${EMERGENCY_VET_LABEL}: nome`} value={vetName} onChange={(e) => setVetName(e.target.value)} placeholder="Nome o ambulatorio" maxLength={120} style={{ ...textareaStyle, flex: 1, minWidth: 140 }} />
-            <div style={{ flex: 1, minWidth: 180 }}>
-              <PhoneNumberInput value={vetPhone} onChange={setVetPhone} style={textareaStyle} placeholder="Telefono" />
-            </div>
-          </XStack>
-          <label style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 15, lineHeight: 1.45, color: brand.grafite, cursor: "pointer" }}>
-            <input type="checkbox" checked={vetConsent} onChange={(e) => setVetConsent(e.target.checked)} style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0 }} data-testid="vet-consent" />
-            <span>{VET_CONSENT_TEXT}</span>
-          </label>
+          {withVet ? (
+            <>
+              <Text fontSize={13} fontWeight="700" color={brand.grafite70}>
+                {EMERGENCY_VET_LABEL}
+              </Text>
+              <XStack gap="2" flexWrap="wrap">
+                <input aria-label={`${EMERGENCY_VET_LABEL}: nome`} value={vetName} onChange={(e) => setVetName(e.target.value)} placeholder="Nome o ambulatorio" maxLength={120} style={{ ...textareaStyle, flex: 1, minWidth: 140 }} />
+                <div style={{ flex: 1, minWidth: 180 }}>
+                  <PhoneNumberInput value={vetPhone} onChange={setVetPhone} style={textareaStyle} placeholder="Telefono" />
+                </div>
+              </XStack>
+              <label style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 15, lineHeight: 1.45, color: brand.grafite, cursor: "pointer" }}>
+                <input type="checkbox" checked={vetConsent} onChange={(e) => setVetConsent(e.target.checked)} style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0 }} data-testid="vet-consent" />
+                <span>{VET_CONSENT_TEXT}</span>
+              </label>
+            </>
+          ) : null}
           {error ? (
             <Text role="alert" fontSize={14} color={brand.urgenza}>
               {error}
@@ -150,7 +158,7 @@ function EmergencyBox({ bookingId, token, initial }: { bookingId: string; token:
             </Text>
           ) : null}
           <Text fontSize={13} color={brand.grafite70} role="status">
-            {done ? "Salvato: il dogsitter lo vede con i tuoi contatti." : "Il dogsitter lo vede con i tuoi contatti."}
+            {emergencySavedNote(categorySlug, done)}
           </Text>
           <XStack>
             <CardButton tone="outline" onPress={() => { setEditing(true); setDone(false); }}>

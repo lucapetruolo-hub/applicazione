@@ -1121,7 +1121,7 @@ export class AuthService {
             canceledBy: true,
             canceledAt: true,
             meetingLink: true,
-            // Dogsitter: contatto di emergenza e veterinario (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md).
+            // Babysitter e Dogsitter: contatto di emergenza, veterinario solo Dogsitter (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md).
             emergencyContactName: true,
             emergencyContactPhone: true,
             vetName: true,

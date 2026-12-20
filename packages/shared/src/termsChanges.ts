@@ -199,6 +199,18 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,
   },
+  {
+    // Contatto di emergenza anche per la babysitter, spese del veterinario (docs/changelog/2026-12-20-emergenze-babysitter.md).
+    version: "2026-12-20",
+    publishedAt: "2026-12-20",
+    effectiveAt: "2026-12-20",
+    summary: [
+      "Babysitter e Dogsitter: dopo l'accettazione il cliente può scrivere chi chiamare in emergenza se lui non risponde (prima solo nel Dogsitter).",
+      "Dogsitter: se il professionista anticipa le spese del veterinario, il proprietario gliele restituisce.",
+    ],
+    // Prima del lancio: nessun avviso agli account di prova.
+    notify: false,
+  },
 ];
 
 export function findTermsChange(version: string): TermsChange | undefined {

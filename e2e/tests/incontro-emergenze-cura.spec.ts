@@ -7,6 +7,8 @@ import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, pageAsC
  * Babysitter e Dogsitter, PR 5 (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md):
  * incontro di conoscenza, dichiarazione del proprietario, contatto di emergenza
  * e veterinario, "Quanti giorni?" e "Orario diverso da quello che hai chiesto".
+ * Dal 20/12/2026 il contatto di emergenza anche per la babysitter, senza
+ * veterinario (docs/changelog/2026-12-20-emergenze-babysitter.md).
  */
 const prisma = new PrismaClient();
 
@@ -122,7 +124,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const facts = clientPage.getByTestId("quote-facts").first();
     await expect(facts.getByTestId("care-time-differs")).toHaveText("Orario diverso da quello che hai chiesto (08:00–12:00)");
     await expect(facts.getByTestId("care-meeting-quote")).toHaveText("Incontro di conoscenza di persona");
-    await expect(facts).toContainText("Se dopo l'incontro non vuoi andare avanti, annulli e non paghi nulla.");
+    await expect(facts).toContainText("Prima accetti il preventivo, così vi scambiate i contatti; se l'incontro non va, annulli e non paghi nulla.");
     await facts.scrollIntoViewIfNeeded();
     await clientPage.waitForTimeout(300);
     await clientPage.screenshot({ path: testInfo.outputPath(`cliente-preventivo-incontro-${device}.png`) });
@@ -141,7 +143,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.screenshot({ path: testInfo.outputPath(`cliente-emergenze-${device}.png`) });
     expect(seriousOnly((await new AxeBuilder({ page: clientPage }).include("[data-testid=emergency-client]").analyze()).violations)).toEqual([]);
     await emergency.getByRole("button", { name: "Salva" }).click();
-    await expect(emergency).toContainText("Salvato: il dogsitter lo vede con i tuoi contatti.");
+    await expect(emergency).toContainText("Salvato: il dogsitter vede questi numeri con i tuoi contatti.");
     const savedBooking = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
     expect(savedBooking.emergencyContactName).toBe("Marta");
     expect(savedBooking.emergencyContactPhone).toMatch(/3337654321$/);
@@ -153,6 +155,9 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const proEmergency = proPage.getByTestId("emergency-pro");
     await expect(proEmergency).toContainText("Se il proprietario non risponde, chiama: Marta");
     await expect(proEmergency).toContainText("puoi portarlo dal veterinario");
+    await expect(proEmergency).toContainText("se le anticipi tu, te le restituisce");
+    await expect(proEmergency).toContainText("tieni la ricevuta. Prima di spese grosse, prova a chiamare anche il contatto di emergenza, se c'è.");
+    await expect(proEmergency.getByTestId("emergency-112")).toHaveCount(0);
     await proEmergency.scrollIntoViewIfNeeded();
     await proPage.waitForTimeout(300);
     await proPage.screenshot({ path: testInfo.outputPath(`pro-emergenze-${device}.png`) });
@@ -162,6 +167,83 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await proPage.reload();
     await proPage.getByText(description, { exact: false }).first().click();
     await expect(proPage.getByText("Marta", { exact: false })).toHaveCount(0);
+    await clientPage.context().close();
+    await proPage.context().close();
+  });
+}
+
+for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
+  test(`babysitter: contatto di emergenza senza veterinario (${device})`, async ({ browser }, testInfo) => {
+    const pro = await createProfessional(prisma, `Tata Serena ${device}`, "babysitter");
+    const owner = await prisma.professionalProfile.findUniqueOrThrow({ where: { id: pro.id } });
+    const client = await createClient(prisma);
+    const category = await prisma.category.findFirstOrThrow({ where: { slug: "babysitter" } });
+    const day = wallDay(5, "00:00");
+    const description = `Babysitter per due bambini il pomeriggio (${device} ${Date.now()}).`;
+    const request = await prisma.guidedRequest.create({
+      data: {
+        clientId: client.id,
+        categoryId: category.id,
+        description,
+        city: "Latina",
+        serviceMode: "HOME",
+        address: "Via Emanuele Filiberto",
+        houseNumber: "12",
+        postalCode: "04100",
+        province: "LT",
+        recipientName: "Giulia",
+        recipientSurname: "Bianchi",
+        recipientPhone: "+393334445555",
+        preferredDate: day,
+        professionalProfileId: pro.id,
+      },
+    });
+    await prisma.lead.create({ data: { guidedRequestId: request.id, professionalProfileId: pro.id, priceEurCents: 0 } });
+    const start = new Date(day.getTime() + 15 * 3_600_000);
+    const quote = await prisma.quote.create({
+      data: {
+        guidedRequestId: request.id,
+        professionalProfileId: pro.id,
+        estimatedStartDate: start,
+        estimatedEndDate: new Date(start.getTime() + 3 * 3_600_000),
+        status: "SENT",
+        paymentOptions: ["DIRECT"],
+        items: { create: [{ name: "Pomeriggio con i bambini", priceMinEurCents: 3000, priceMaxEurCents: 3000 }] },
+      },
+    });
+    expect((await acceptQuote(client.id, quote.id)).ok).toBe(true);
+    const booking = await prisma.booking.findFirstOrThrow({ where: { quoteId: quote.id } });
+
+    const clientPage = await pageAsClient(browser, client.id, size);
+    await clientPage.goto(`/le-mie-richieste?open=${request.id}`);
+    const emergency = clientPage.getByTestId("emergency-client");
+    await expect(emergency).toContainText("Per le emergenze");
+    await expect(emergency).toContainText("La babysitter vede questi numeri solo per questo lavoro.");
+    await expect(emergency).not.toContainText("Veterinario");
+    await expect(emergency.getByTestId("vet-consent")).toHaveCount(0);
+    await emergency.getByRole("textbox", { name: "Chi chiamare se tu non rispondi: nome" }).fill("Nonna Rita");
+    await emergency.locator('input[type="tel"]').first().fill("333 765 4321");
+    await emergency.scrollIntoViewIfNeeded();
+    await clientPage.waitForTimeout(300);
+    await clientPage.screenshot({ path: testInfo.outputPath(`babysitter-cliente-emergenze-${device}.png`) });
+    expect(seriousOnly((await new AxeBuilder({ page: clientPage }).include("[data-testid=emergency-client]").analyze()).violations)).toEqual([]);
+    await emergency.getByRole("button", { name: "Salva" }).click();
+    await expect(emergency).toContainText("Salvato: la babysitter vede questi numeri con i tuoi contatti.");
+    const saved = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
+    expect(saved.emergencyContactName).toBe("Nonna Rita");
+    expect(saved.vetName).toBeNull();
+    expect(saved.vetConsentAt).toBeNull();
+
+    const proPage = await pageAsClient(browser, owner.userId, size);
+    await proPage.goto("/dashboard/richieste");
+    await proPage.getByText(description, { exact: false }).first().click();
+    const proEmergency = proPage.getByTestId("emergency-pro");
+    await expect(proEmergency).toContainText("Se la famiglia non risponde, chiama: Nonna Rita");
+    await expect(proEmergency.getByTestId("emergency-112")).toContainText("Se qualcuno è in pericolo, chiama subito il 112.");
+    await expect(proEmergency).not.toContainText("veterinario");
+    await proEmergency.scrollIntoViewIfNeeded();
+    await proPage.waitForTimeout(300);
+    await proPage.screenshot({ path: testInfo.outputPath(`babysitter-pro-emergenze-${device}.png`) });
     await clientPage.context().close();
     await proPage.context().close();
   });

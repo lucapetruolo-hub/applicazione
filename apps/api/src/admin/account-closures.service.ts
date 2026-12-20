@@ -96,7 +96,7 @@ export class AccountClosuresService {
       },
       data: { address: null, houseNumber: null, addressExtra: null, recipientName: null, recipientSurname: null, recipientPhone: null },
     });
-    // Dogsitter: contatto di emergenza e veterinario servono solo per il lavoro, si cancellano
+    // Babysitter e Dogsitter: contatto di emergenza (e veterinario) servono solo per il lavoro, si cancellano
     // EMERGENCY_INFO_RETENTION_DAYS giorni dopo la fine o l'annullamento
     // (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md).
     const emergencyCutoff = new Date(now.getTime() - EMERGENCY_INFO_RETENTION_DAYS * 24 * 60 * 60 * 1000);

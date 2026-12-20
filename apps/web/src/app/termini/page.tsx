@@ -14,7 +14,7 @@ export default function TerminiPage() {
   return (
     <LegalPage
       title="Termini di Servizio"
-      updatedAt="17 dicembre 2026"
+      updatedAt="20 dicembre 2026"
       historyHref="#versioni"
       intro={
         <LegalSummary
@@ -127,8 +127,10 @@ export default function TerminiPage() {
               <Link href={BABYSITTER_PAY_GUIDE_PATH}>{BABYSITTER_PAY_GUIDE_LINK.toLowerCase()}</Link>). Il proprietario di un animale
               garantisce che è identificato con il microchip e vaccinato come chiede la legge e avvisa se è aggressivo o ha bisogno di cure
               particolari; non si possono affidare animali pericolosi, esotici o selvatici. Nella richiesta di Dogsitter il proprietario lo dichiara spuntando la
-              casella; dopo l&apos;accettazione può scrivere chi chiamare in emergenza e il veterinario e dare il permesso di portarci
-              l&apos;animale se sta male e non si riesce a sentirlo, con le spese a suo carico. Se il proprietario non torna a riprendere
+              casella; dopo l&apos;accettazione può scrivere il veterinario e dare il permesso di portarci
+              l&apos;animale se sta male e non si riesce a sentirlo, con le spese a suo carico (se le anticipa il professionista, il proprietario
+              gliele restituisce). In tutti e due i mestieri, dopo l&apos;accettazione il cliente può scrivere chi chiamare in emergenza se lui non
+              risponde. Se il proprietario non torna a riprendere
               l&apos;animale all&apos;orario concordato e non risponde, il professionista tiene l&apos;animale al sicuro e ci scrive subito: dopo 24
               ore possiamo rivolgerci alle autorità, e le spese della custodia in più le paga il proprietario. Chi offre la pensione per cani a
               casa propria deve avere le autorizzazioni richieste dal suo Comune e dall&apos;ASL (per sapere quali servono si chiede
