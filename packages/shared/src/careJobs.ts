@@ -168,7 +168,7 @@ export const CARE_MEETING_QUESTION = "Vuoi conoscervi prima del lavoro?";
 export const CARE_MEETING_NO = "Non serve";
 /** Sotto la scelta, per il cliente. */
 export const CARE_MEETING_CLIENT_HINT =
-  "È gratis. Giorno e ora li decidete insieme dopo che hai accettato il preventivo. Se dopo l'incontro non vuoi andare avanti, annulli e non paghi nulla; se hai già pagato qualcosa online, ti torna tutto.";
+  "È gratis. Prima accetti il preventivo, così vi scambiate i contatti e decidete giorno e ora. Se l'incontro non va, annulli e non paghi nulla; se hai già pagato qualcosa online, ti torna tutto.";
 
 /** "Incontro di conoscenza in videochiamata": la riga per il professionista e per il cliente. */
 export function careMeetingLine(mode: CareMeetingMode): string {
@@ -177,11 +177,12 @@ export function careMeetingLine(mode: CareMeetingMode): string {
 
 /** Per il professionista, sulla richiesta e sopra "Invia preventivo". */
 export const CARE_MEETING_PRO_NOTE =
-  "Il cliente vuole conoscerti prima del lavoro. L'incontro non si paga. Giorno e ora li decidete insieme dopo che il cliente ha accettato il tuo preventivo. Se dopo l'incontro non vuole andare avanti, può annullare senza pagare nulla.";
+  "Il cliente vuole conoscerti prima del lavoro. Il cliente non paga l'incontro. Giorno e ora li decidete insieme dopo che il cliente ha accettato il tuo preventivo. Se dopo l'incontro non vuole andare avanti, può annullare senza pagare nulla.";
 
 /** Per il cliente, nel preventivo. */
-export const CARE_MEETING_CANCEL_NOTE = "Se dopo l'incontro non vuoi andare avanti, annulli e non paghi nulla.";
-export const CARE_MEETING_QUOTE_NOTE = `Gratis, prima del lavoro. ${CARE_MEETING_CANCEL_NOTE}`;
+export const CARE_MEETING_CANCEL_NOTE = "Se l'incontro non va, annulli e non paghi nulla.";
+/** Perché si accetta prima di conoscersi (Luca 20/12/2026, dalla prova alla cieca della PR 718). */
+export const CARE_MEETING_QUOTE_NOTE = `Gratis, prima del lavoro. Prima accetti il preventivo, così vi scambiate i contatti; ${CARE_MEETING_CANCEL_NOTE.charAt(0).toLowerCase()}${CARE_MEETING_CANCEL_NOTE.slice(1)}`;
 
 /** Per tutti e due, sul lavoro accettato. */
 export const CARE_MEETING_BOOKING_NOTE = "Accordatevi su giorno e ora in chat o al telefono, prima del lavoro.";
@@ -204,26 +205,42 @@ export const PET_DECLARATION_PRO_NOTE =
   "Il proprietario dichiara: microchip e vaccini in regola, nessun animale pericoloso, esotico o selvatico. Se l'animale è aggressivo o ha bisogno di cure deve scriverlo nella descrizione: se non c'è scritto, chiediglielo in chat.";
 
 /**
- * Contatto di emergenza e veterinario (proposta 17): li scrive il cliente
- * dopo l'accettazione di un lavoro di Dogsitter, il professionista li vede con
- * gli altri contatti.
+ * Contatto di emergenza (proposta 17): lo scrive il cliente dopo
+ * l'accettazione di un lavoro di Babysitter o Dogsitter (la babysitter dal
+ * 20/12/2026, scelta di Luca), il professionista lo vede con gli altri
+ * contatti. Veterinario e permesso solo per il Dogsitter.
  */
-export const EMERGENCY_CATEGORY_SLUG = "dogsitter";
-
 export function emergencyInfoAsked(categorySlug: string | null | undefined): boolean {
-  return categorySlug === EMERGENCY_CATEGORY_SLUG;
+  return isCareCategory(categorySlug);
+}
+
+export function vetInfoAsked(categorySlug: string | null | undefined): boolean {
+  return categorySlug === "dogsitter";
+}
+
+/** "La babysitter" o "Il dogsitter", per le frasi del cliente. */
+export function careWorkerName(categorySlug: string | null | undefined): string {
+  return categorySlug === "babysitter" ? "La babysitter" : "Il dogsitter";
 }
 
 export const EMERGENCY_TITLE = "Per le emergenze";
-export const EMERGENCY_CLIENT_HINT = "Il dogsitter li vede solo per questo lavoro. Tutto facoltativo.";
+export function emergencyClientHint(categorySlug: string | null | undefined): string {
+  return `${careWorkerName(categorySlug)} vede questi numeri solo per questo lavoro. Tutto facoltativo.`;
+}
+export function emergencySavedNote(categorySlug: string | null | undefined, justSaved: boolean): string {
+  return `${justSaved ? "Salvato: " : ""}${justSaved ? careWorkerName(categorySlug).toLowerCase() : careWorkerName(categorySlug)} vede questi numeri con i tuoi contatti.`;
+}
 export const EMERGENCY_CONTACT_LABEL = "Chi chiamare se tu non rispondi";
 export const EMERGENCY_VET_LABEL = "Veterinario di fiducia";
-/** La stessa riga, letta dal dogsitter. */
-export const EMERGENCY_CONTACT_PRO_LABEL = "Se il proprietario non risponde, chiama";
+/** La stessa riga, letta dal professionista. */
+export function emergencyContactProLabel(categorySlug: string | null | undefined): string {
+  return categorySlug === "babysitter" ? "Se la famiglia non risponde, chiama" : "Se il proprietario non risponde, chiama";
+}
 export const VET_CONSENT_TEXT =
-  "Se l'animale sta male e il dogsitter non riesce a sentirti, può portarlo dal veterinario. Le spese le paghi tu.";
-/** Il permesso qui sopra, letto dal professionista. */
-export const VET_CONSENT_PRO = "Se l'animale sta male e non riesci a sentire il proprietario, puoi portarlo dal veterinario. Le spese del veterinario le paga il proprietario.";
+  "Se l'animale sta male e il dogsitter non riesce a sentirti, può portarlo dal veterinario. Le spese le paghi tu: se le anticipa il dogsitter, gliele restituisci.";
+/** Il permesso qui sopra, letto dal professionista (chi anticipa: Luca 20/12/2026). */
+export const VET_CONSENT_PRO =
+  "Se l'animale sta male e non riesci a sentire il proprietario, puoi portarlo dal veterinario. Le spese le paga il proprietario: se le anticipi tu, te le restituisce.";
 /** Per il professionista, quando il cliente non l'ha ancora scritto. */
 export const EMERGENCY_PRO_EMPTY = "Il cliente non ha ancora scritto un contatto di emergenza.";
 

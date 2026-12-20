@@ -5,6 +5,7 @@ import type Stripe from "stripe";
 import {
   careMeetingMode,
   emergencyInfoAsked,
+  vetInfoAsked,
   type UpdateBookingEmergencyInput,
   balanceChargeWaitsForClient,
   JOB_ISSUE_LABEL,
@@ -1494,9 +1495,10 @@ export class BookingsService implements OnModuleInit {
   }
 
   /**
-   * Dogsitter: il cliente scrive chi chiamare in emergenza, il veterinario e il
-   * permesso di portarci l'animale (proposta 17,
-   * docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md). Solo sul
+   * Babysitter e Dogsitter: il cliente scrive chi chiamare in emergenza; nel
+   * Dogsitter anche il veterinario e il permesso di portarci l'animale
+   * (proposta 17, docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md;
+   * la babysitter dal 20/12/2026, docs/changelog/2026-12-20-emergenze-babysitter.md). Solo sul
    * suo lavoro non annullato e non terminato; il professionista li vede con gli
    * altri contatti.
    */
@@ -1506,13 +1508,17 @@ export class BookingsService implements OnModuleInit {
       select: { clientId: true, status: true, vetConsentAt: true, quote: { select: { guidedRequest: { select: { category: { select: { slug: true } } } } } } },
     });
     if (!booking || booking.clientId !== clientId) throw new ForbiddenException("Questo lavoro non è tuo.");
-    if (!emergencyInfoAsked(booking.quote?.guidedRequest.category.slug)) throw new BadRequestException("Il contatto di emergenza si scrive solo nei lavori di dogsitter.");
+    const slug = booking.quote?.guidedRequest.category.slug;
+    if (!emergencyInfoAsked(slug)) throw new BadRequestException("Il contatto di emergenza si scrive solo nei lavori di babysitter e dogsitter.");
+    // Veterinario e permesso valgono solo per un animale: per la babysitter non si salvano mai.
+    const withVet = vetInfoAsked(slug);
+    const vetConsent = withVet && input.vetConsent;
     if (booking.status !== "PENDING" && booking.status !== "CONFIRMED") throw new BadRequestException("Questo lavoro è chiuso o annullato.");
     const emergency = {
       contactName: input.emergencyContactName.trim() || null,
       contactPhone: input.emergencyContactPhone || null,
-      vetName: input.vetName.trim() || null,
-      vetPhone: input.vetPhone || null,
+      vetName: withVet ? input.vetName.trim() || null : null,
+      vetPhone: withVet ? input.vetPhone || null : null,
     };
     await this.prisma.booking.update({
       where: { id: bookingId },
@@ -1521,10 +1527,10 @@ export class BookingsService implements OnModuleInit {
         emergencyContactPhone: emergency.contactPhone,
         vetName: emergency.vetName,
         vetPhone: emergency.vetPhone,
-        vetConsentAt: input.vetConsent ? (booking.vetConsentAt ?? new Date()) : null,
+        vetConsentAt: vetConsent ? (booking.vetConsentAt ?? new Date()) : null,
       },
     });
-    return { bookingId, emergency: { ...emergency, vetConsent: input.vetConsent } };
+    return { bookingId, emergency: { ...emergency, vetConsent } };
   }
 
   async updateMeetingLink(professionalUserId: string, bookingId: string, meetingLink: string) {

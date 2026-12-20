@@ -80,7 +80,7 @@ import {
   PET_DECLARATION_PRO_NOTE,
   emergencyInfoAsked,
   EMERGENCY_TITLE,
-  EMERGENCY_CONTACT_PRO_LABEL,
+  emergencyContactProLabel,
   EMERGENCY_VET_LABEL,
   EMERGENCY_PRO_EMPTY,
   VET_CONSENT_PRO,
@@ -1595,7 +1595,7 @@ export function RequestCard({
                       ) : null}
                     </YStack>
                   ) : null}
-                  {/* Dogsitter: contatto di emergenza e veterinario scritti dal cliente, con gli altri contatti
+                  {/* Babysitter e Dogsitter: contatto di emergenza (e veterinario, solo Dogsitter) scritti dal cliente, con gli altri contatti
                       (docs/changelog/2026-12-17-mestieri-di-cura-incontro-emergenze.md). */}
                   {booking && booking.status !== "CANCELED" && emergencyInfoAsked(gr.categorySlug) ? (
                     <YStack gap={2} paddingTop="1" data-testid="emergency-pro">
@@ -1606,7 +1606,7 @@ export function RequestCard({
                         <>
                           {booking.emergencyContactPhone ? (
                             <Text fontSize={15} color={brand.grafite} style={{ overflowWrap: "anywhere", userSelect: "text" }}>
-                              {EMERGENCY_CONTACT_PRO_LABEL}: {[booking.emergencyContactName, formatPhoneForDisplay(booking.emergencyContactPhone)].filter(Boolean).join(" · ")}{" "}
+                              {emergencyContactProLabel(gr.categorySlug)}: {[booking.emergencyContactName, formatPhoneForDisplay(booking.emergencyContactPhone)].filter(Boolean).join(" · ")}{" "}
                               <a href={`tel:${booking.emergencyContactPhone}`} style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
                                 Chiama
                               </a>
