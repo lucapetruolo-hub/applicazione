@@ -247,7 +247,7 @@ test("suggerimento nel dubbio (l'IA non risponde): pillole con la categoria già
   const description = page.getByLabel("Descrivi il lavoro");
   await description.fill("Si è staccata una piastrella");
   await description.blur();
-  await expect(page.getByText("Forse ti serve Muratore e ristrutturazioni: l'abbiamo già scelta")).toBeVisible();
+  await expect(page.getByText("Mestiere suggerito: Muratore e ristrutturazioni. È già scelto qui sotto: controlla o scegline un altro.")).toBeVisible();
   await expect(page.getByRole("group", { name: "Chi ti serve" }).getByRole("button", { name: "Muratore e ristrutturazioni", pressed: true })).toBeVisible();
   await expect(chosenCard(page)).toHaveCount(0);
 });
@@ -267,7 +267,6 @@ test("mentre l'IA pensa: \"Sto capendo chi ti serve…\" e poi la scheda, senza 
   // Anche senza uscire dal campo: l'IA parte dopo una pausa di scrittura.
   const wait = page.getByRole("status").filter({ hasText: "Sto capendo chi ti serve…" });
   await expect(wait).toBeVisible();
-  await expect(page.locator(".guided-chosen-hint")).toHaveText("Sto capendo chi ti serve…");
   await expect(page.locator(".cat-tile")).toHaveCount(0);
   answer();
   await expect(chosenCard(page).getByText("Muratore e ristrutturazioni", { exact: true })).toBeVisible();
@@ -283,20 +282,20 @@ test("\"Scegli tu\" mentre l'IA pensa mostra subito tutte le categorie", async (
   await expect(page.getByRole("group", { name: "Chi ti serve" }).getByRole("button", { name: "Tuttofare" })).toBeVisible();
 });
 
-test("sotto la descrizione si legge chi ti serve, e un tocco porta alla scelta", async ({ page }) => {
+test("sotto la descrizione niente doppione di \"Chi ti serve\": il mestiere si legge solo nella scheda", async ({ page }) => {
+  // Prima "Ti serve: Idraulico" anche sotto la descrizione: sembrava un doppione
+  // (prova alla cieca del 18/12, scelta di Luca del 20/12).
   await page.goto("/preventivo");
   await page.getByLabel("Descrivi il lavoro").fill("Il rubinetto del bagno gocciola");
-  const hint = page.getByRole("button", { name: "Ti serve: Idraulico" });
-  await expect(hint).toBeVisible();
-  await hint.click();
-  await expect(chosenCard(page)).toBeInViewport();
+  await expect(chosenCard(page).getByText("Idraulico", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Ti serve:/)).toHaveCount(0);
+  await expect(page.getByText("Sto capendo chi ti serve…")).toHaveCount(0);
 });
 
 test("+ mestiere proposto: si dice prima che è una richiesta in più", async ({ page }) => {
   await page.goto("/preventivo?categoria=imbianchino");
   await page.getByLabel("Descrivi il lavoro").fill("Il rubinetto del bagno gocciola");
   await expect(page.getByText("Ogni mestiere aggiunto riceve una richiesta a parte.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Ti serve: Imbianchino · forse anche Idraulico" })).toBeVisible();
   await page.getByRole("button", { name: "Aggiungi Idraulico" }).click();
   await expect(chosenCard(page).getByText("Idraulico", { exact: true })).toBeVisible();
   await expect(page.getByText("Partono 2 richieste, una per mestiere.")).toBeVisible();

@@ -8399,35 +8399,6 @@ body:has([aria-modal="true"]) .toast-stack {
 @media (prefers-reduced-motion: reduce) {
   .cat-choice-wait-dot { animation: none; opacity: 0.6; }
 }
-/* "Ti serve: Idraulico ↓" sotto la descrizione. */
-.guided-chosen-hint {
-  min-height: 28px;
-  font-size: 14px;
-}
-.guided-chosen-wait {
-  color: #6f665d;
-}
-.guided-chosen-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  color: #1e6b6e;
-  cursor: pointer;
-  text-align: left;
-}
-.guided-chosen-link:focus-visible {
-  outline: 2px solid #1e6b6e;
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-
 .cat-choice-card {
   border: 2px solid #1e6b6e;
   border-radius: 20px;

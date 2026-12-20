@@ -1743,29 +1743,10 @@ export function GuidedRequestForm({
               {MATERIAL_HINT}
             </p>
           ) : null}
-          {/* Cosa ha capito il sito, subito sotto la descrizione: chi scrive da
-              telefono non vede la scelta più in basso (test con 5 persone,
-              docs/changelog/2026-11-16-scelta-categoria-attesa-ia.md). */}
-          {suggestionsOn && typedDescription.length >= 4 && (waitingForAi || categorySlugs.length > 0) ? (
-            <div className="guided-chosen-hint" aria-live="polite">
-              {waitingForAi ? (
-                <span className="guided-chosen-wait">Sto capendo chi ti serve…</span>
-              ) : (
-                <button
-                  type="button"
-                  className="guided-chosen-link"
-                  onClick={() => {
-                    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-                    document.getElementById("guided-field-categorie")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
-                  }}
-                >
-                  Ti serve: {categorySlugs.map(categoryLabelOf).join(", ")}
-                  {alsoSuggested.length > 0 && categorySlugs.length < MAX_REQUEST_CATEGORIES ? ` · forse anche ${alsoSuggested.map(categoryLabelOf).join(", ")}` : null}
-                  <Icon name="chevron-down" size={16} color="#1E6B6E" strokeWidth={2.4} />
-                </button>
-              )}
-            </div>
-          ) : null}
+          {/* Niente più "Ti serve: Idraulico" sotto la descrizione: sembrava un doppione di
+              "Chi ti serve" (prova alla cieca del 18/12, scelta di Luca del 20/12,
+              docs/changelog/2026-12-20-ti-serve-doppione.md). L'attesa dell'IA e il
+              "forse anche" restano nella scheda di "Chi ti serve". */}
           {showExamples ? (
             // Due esempi da toccare, come in home (scelta di Luca): riconosciuti
             // con sicurezza dal dizionario, mostrano subito la categoria.
@@ -1983,7 +1964,7 @@ export function GuidedRequestForm({
             </Text>
           ) : categoryFromPhoto && categorySlugs.includes(categoryFromPhoto) ? (
             <Text color={brand.grafite70} fontSize={13} role="status">
-              Dalla foto ti suggeriamo {categoryLabelOf(categoryFromPhoto)}: l&apos;abbiamo scelta qui sotto, puoi cambiarla.
+              Dalla foto ti suggeriamo: {categoryLabelOf(categoryFromPhoto)}. È già scelto qui sotto, puoi cambiarlo.
             </Text>
           ) : null}
           {textNotUnderstoodByAi && firstPhotoUrl ? (
@@ -2032,7 +2013,8 @@ export function GuidedRequestForm({
                 categoria suggerita lo dice la scheda stessa (`CategoryChoice`). */}
             {!waitingForAi && suggestionsOn && autoApplied && !suggestionSure && categorySlugs.length === 1 && categorySlugs[0] === autoApplied ? (
               <Text fontSize={13} color={brand.grafite70} aria-live="polite">
-                {`Forse ti serve ${categoryLabelOf(autoApplied)}: l'abbiamo già scelta, controlla qui sotto o scegline un'altra.`}
+                {/* Al maschile, come "mestiere": "l'abbiamo già scelta" accanto a "Idraulico" suonava sbagliato (prova alla cieca del 20/12). */}
+                {`Mestiere suggerito: ${categoryLabelOf(autoApplied)}. È già scelto qui sotto: controlla o scegline un altro.`}
               </Text>
             ) : null}
             {!waitingForAi && suggestionsOn && categorySlugs.length === 0 ? (
