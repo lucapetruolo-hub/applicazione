@@ -239,8 +239,8 @@ export async function CategoryResults({
 
   // Puntini sulla mappa: tutti quelli della categoria entro 100 km dalla città
   // (stesso filtro online e stessi filtri), anche oltre il raggio della lista;
-  // la lista cambia solo con "Cerca in quest'area"
-  // (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md). Li chiede il
+  // spostata la mappa la lista segue la zona
+  // (docs/changelog/2026-12-20-mappa-come-airbnb.md). Li chiede il
   // browser quando apre la mappa; senza città la ricerca è già quella.
   const mapPool: MapPoolQuery | undefined = city ? { category: category.slug, remote: isOnline, city, place } : undefined;
 

@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { placeParam } from "@/lib/searchPlace";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Check, ChevronDown, ChevronUp, CreditCard, Info, Map as MapIcon, Maximize2, Minimize2, Plus, RotateCw, ShieldCheck, SlidersHorizontal, X, Zap } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, CreditCard, Info, Map as MapIcon, Maximize2, Minimize2, Plus, ShieldCheck, SlidersHorizontal, X, Zap } from "lucide-react";
 import {
   PROFILE_REQUEST_SOURCE_PARAM,
   PUBLIC_AGENDA_DAYS,
@@ -13,10 +13,7 @@ import {
   SEARCH_FALLBACK_MAX_KM,
   activeResultFilterCount,
   areaBeyondKm,
-  areaButtonLabel,
   areaContains,
-  countInArea,
-  pinInList,
   professionalsCount,
   widenArea,
   agendaToPreviewDays,
@@ -239,14 +236,13 @@ export function ResultsListWithMap({
   const [mapSelectedId, setMapSelectedId] = useState<string | null>(null);
   // Da telefono la mappa si apre a schermo intero (richiesta di Luca,
   // riferimento miodottore.it, docs/changelog/2026-11-04-mappa-schermo-intero.md):
-  // spostandola la lista non cambia finché non si tocca "Cerca in quest'area".
-  // `startBounds` è l'inquadratura con cui si apre, `areaBounds` l'ultima
-  // zona cercata: chiudendo la mappa la lista mostra solo chi c'è dentro.
+  // spostandola, quando si ferma la lista mostra chi c'è dentro (dal 20/12,
+  // docs/changelog/2026-12-20-mappa-come-airbnb.md). `startBounds` è
+  // l'inquadratura con cui si apre, `areaBounds` l'ultima zona della mappa.
   const [startBounds, setStartBounds] = useState<MapBounds | null>(null);
   const [areaBounds, setAreaBounds] = useState<MapBounds | null>(null);
-  // Una passata della barra di attesa in cima alla mappa a ogni "Cerca in
-  // quest'area" (docs/changelog/2026-11-05-barra-di-attesa.md): la lista si
-  // aggiorna subito, la barra dice che la ricerca è partita.
+  // Una passata della barra di attesa in cima alla mappa a ogni nuova zona
+  // (docs/changelog/2026-11-05-barra-di-attesa.md): dice che la ricerca è partita.
   const [areaSweep, setAreaSweep] = useState(0);
   // Da mobile la mappa parte chiusa: si apre solo toccando il bottone nella
   // barra in alto. Da desktop resta sempre visibile a fianco della lista,
@@ -368,16 +364,29 @@ export function ResultsListWithMap({
     if (!(bounds.north > bounds.south) || !(bounds.east > bounds.west)) return;
     setLiveBounds(bounds);
     setStartBounds((prev) => prev ?? bounds);
+    // Come Airbnb (scelta di Luca del 20/12, docs/changelog/2026-12-20-mappa-come-airbnb.md):
+    // spostata o allargata la mappa, quando si ferma l'elenco mostra chi c'è
+    // dentro, senza pulsante. L'inquadratura d'apertura non conta.
+    if (startBounds && !sameBounds(bounds, areaBounds ?? startBounds)) {
+      setAreaBounds(bounds);
+      setAreaSweep((n) => n + 1);
+    }
   }
 
-  // La lista cambia solo con "Cerca in quest'area", da telefono e da
-  // computer: prima da computer seguiva la mappa a ogni spostamento e sotto
-  // "Idraulico a Roma" finiva anche chi lavora a Milano
-  // (docs/changelog/2026-12-01-mappa-cerca-in-quest-area.md).
+  // "Torna a Roma": elenco della città e mappa di nuovo inquadrata come all'apertura.
+  const [mapResetKey, setMapResetKey] = useState(0);
+  function backToCity() {
+    setAreaBounds(null);
+    setStartBounds(null);
+    setLiveBounds(null);
+    setMapResetKey((n) => n + 1);
+  }
+
+  // Zona della mappa dopo uno spostamento: dal 20/12 l'elenco la segue da
+  // solo (prima solo con "Cerca in quest'area", decisione del 1/12 superata,
+  // docs/changelog/2026-12-20-mappa-come-airbnb.md).
   const bounds = areaBounds;
   const phoneMapOpen = mobileMapOpen && !wideScreen;
-  // "Cerca in quest'area" compare solo dopo aver spostato o zoomato la mappa.
-  const areaMoved = liveBounds !== null && !sameBounds(liveBounds, areaBounds ?? startBounds);
 
   // Pagina della zona della mappa, chiesta all'API con l'inquadratura: prima
   // chi è nella ricerca per luogo, poi gli altri visibili (come prima nel browser).
@@ -588,32 +597,12 @@ export function ResultsListWithMap({
   // Puntini: tutti i trovati quando sono arrivati, altrimenti le schede della pagina.
   // Le schede della pagina hanno già l'agenda per l'anteprima.
   const shownById = new Map(shown.results.map((pro) => [pro.id, pro]));
-  const mapProfessionals: MapProfessional[] = allPins ? allPins.map((pin) => shownById.get(pin.id) ?? pin) : shown.results;
-  // Mappa ed elenco dicono la stessa cosa (scelta di Luca del 17/12,
-  // docs/changelog/2026-12-17-mappa-ed-elenco-allineati.md): puntini pieni per
-  // chi è nell'elenco, grigi per gli altri. Le schede della pagina hanno perso
-  // il segno "fuori" dei puntini: si guarda il puntino.
-  const pinById = new Map((allPins ?? []).map((pin) => [pin.id, pin]));
-  const isInList = (pro: MapProfessional) => pinInList(pinById.get(pro.id) ?? pro, areaBounds);
-  // Quanti ne mostrerà l'elenco cercando nell'inquadratura: gli stessi
-  // puntini che l'API mette nella zona (finché non arrivano, senza numero).
-  // Con la mappa allargata il numero aspetta i puntini della zona.
-  const areaCount = allPins && liveBounds && (!wantsWide || wideCovered) ? countInArea(allPins, liveBounds) : null;
-  // Riga sotto il pulsante, finché non lo si preme: cosa mostra ora l'elenco.
-  const listStillShows = areaBounds
-    ? "L'elenco mostra ancora la zona cercata prima"
-    : city
-      ? `L'elenco mostra ancora la zona di ${city}`
-      : "L'elenco mostra ancora la ricerca di prima";
-  // Perché un puntino è grigio, detto con il luogo: nella prova alla cieca un
-  // puntino grigio senza spiegazione faceva pensare "devo pagare per
-  // diventare grande" (docs/changelog/2026-12-17-mappa-ed-elenco-allineati.md).
-  const someOutside = mapProfessionals.some((pro) => !isInList(pro));
-  const greyMeaning = areaBounds
-    ? "In grigio chi è fuori dalla zona cercata"
-    : city
-      ? `In grigio chi non lavora nella zona di ${city}`
-      : "In grigio chi non è nell'elenco";
+  // Come Airbnb (docs/changelog/2026-12-20-mappa-come-airbnb.md): la mappa
+  // mostra chi è nell'elenco. All'apertura l'elenco della città (gli altri
+  // puntini entro 100 km non si vedono); spostata la mappa, tutti quelli della
+  // zona, che sono anche nell'elenco. Niente più puntini grigi (17/12).
+  const visiblePins = allPins && !areaBounds ? allPins.filter((pin) => !pin.outsideList) : allPins;
+  const mapProfessionals: MapProfessional[] = visiblePins ? visiblePins.map((pin) => shownById.get(pin.id) ?? pin) : shown.results;
   // La zona cercata va oltre i 100 km dalla città: l'elenco ha anche chi non
   // ci va a lavorare, e va detto (prova alla cieca del 18/12).
   const areaFarFromCity =
@@ -660,6 +649,10 @@ export function ResultsListWithMap({
       </IconActionButton>
     ) : null;
 
+  // Da dove si misura la distanza sulle schede: "a 24 km" da solo non diceva
+  // da dove (prova alla cieca del 17/12, docs/changelog/2026-12-20-mappa-come-airbnb.md).
+  // Dal quartiere scritto se l'API l'ha trovato (page.center), se no dal centro del comune.
+  const distanceFrom = city ? (placeName && page.center ? `da ${placeName}` : `dal centro di ${city}`) : undefined;
   // Una scheda dei risultati: la stessa per la sezione "Potrebbero fare
   // anche questo lavoro" (scelta di Luca), lì senza "Scegli", perché le
   // richieste a più professionisti restano del mestiere cercato.
@@ -677,6 +670,7 @@ export function ResultsListWithMap({
       otherCategoryLabels={pro.categories?.filter((category) => category.slug !== pro.categorySlug).map((category) => category.label)}
       city={pro.city}
       distanceKm={pro.distanceKm}
+      distanceFrom={distanceFrom}
       subTags={pro.subTags.map(subTagLabel)}
       rating={pro.rating ?? undefined}
       reviewCount={pro.reviewCount}
@@ -1088,45 +1082,6 @@ export function ResultsListWithMap({
           {...(phoneMapOpen ? { role: "dialog", "aria-modal": true, "aria-label": "Mappa dei professionisti" } : {})}
         >
           <div className="results-map-sticky">
-            {phoneMapOpen || wideScreen ? (
-              <div className="map-top-bar">
-                {areaMoved ? (
-                  <div className="map-area-ask">
-                    {areaCount === 0 ? (
-                      <span className="map-search-area map-area-count" role="status">
-                        Nessun professionista in quest&apos;area
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="map-search-area"
-                        onClick={() => {
-                          setAreaBounds(liveBounds);
-                          setAreaSweep((n) => n + 1);
-                        }}
-                      >
-                        <RotateCw size={16} strokeWidth={2} aria-hidden />
-                        {areaButtonLabel(areaCount)}
-                      </button>
-                    )}
-                    <span className="map-area-hint">{listStillShows}</span>
-                  </div>
-                ) : areaBounds ? (
-                  <div className="map-area-ask">
-                    <span className="map-search-area map-area-count" role="status">
-                      {areaLoading
-                        ? "Cerco in quest'area…"
-                        : shown.total === 0
-                          ? "Nessun professionista qui"
-                          : `${shown.total} professionist${shown.total === 1 ? "a" : "i"} qui`}
-                    </span>
-                    {someOutside ? <span className="map-area-hint">{greyMeaning}</span> : null}
-                  </div>
-                ) : someOutside ? (
-                  <span className="map-area-hint">{greyMeaning}</span>
-                ) : null}
-              </div>
-            ) : null}
             {areaSweep > 0 ? <div key={areaSweep} className="flow-bar flow-bar-once map-area-sweep" aria-hidden="true" /> : null}
             {phoneMapOpen ? (
               <>
@@ -1149,6 +1104,7 @@ export function ResultsListWithMap({
             >
               {shouldMountMap ? (
                 <ResultsMap
+                  key={mapResetKey}
                   professionals={mapProfessionals}
                   initialProfessionals={page.results}
                   loadAvailability={loadMapAvailability}
@@ -1160,14 +1116,13 @@ export function ResultsListWithMap({
                   profileHref={mapProfileHref}
                   renderSave={renderMapSave}
                   onSelectedChange={setMapSelectedId}
-                  inList={isInList}
                   bottomInset={listBarShown ? LIST_BAR_SPACE_PX : 0}
                 />
               ) : null}
             </YStack>
             {listBarShown ? (
               <button type="button" className="map-list-bar" onClick={showListFromMap}>
-                <span>{`${professionalsCount(shown.total)} in elenco`}</span>
+                <span>{areaLoading ? "Cerco nella zona…" : `${professionalsCount(shown.total)} in elenco`}</span>
                 <span aria-hidden="true">·</span>
                 <strong>Vedi elenco</strong>
               </button>
@@ -1246,7 +1201,7 @@ export function ResultsListWithMap({
               </Text>
             </YStack>
           ) : null}
-          {/* Dopo "Cerca in quest'area" l'elenco non è più quello della città:
+          {/* Con la zona della mappa l'elenco non è più quello della città:
               la frase "nessuno lavora fino a" contraddiceva il numero della zona
               (prova alla cieca del 18/12, docs/changelog/2026-12-18-mappa-allargata.md). */}
           {page.nearestOutsideKm !== null && !nearestInHeader && !(showMap && areaBounds) ? (
@@ -1258,7 +1213,7 @@ export function ResultsListWithMap({
               </Text>
             </YStack>
           ) : null}
-          {/* Dopo "Cerca in quest'area": la lista mostra solo la zona
+          {/* Spostata la mappa: la lista mostra solo la zona
               cercata, e si torna a tutti i risultati con un tocco. */}
           {showMap && areaBounds ? (
             <div className="map-area-notice">
@@ -1269,12 +1224,12 @@ export function ResultsListWithMap({
                 {areaLoading
                   ? "Cerco nella zona della mappa…"
                   : shown.total === 0
-                    ? "Nessuno nella zona cercata sulla mappa."
+                    ? "Nessuno nella zona della mappa."
                     : areaFarFromCity
-                      ? `${professionalsCount(shown.total)} nella zona cercata sulla mappa, anche lontano da ${city}: su ogni scheda c'è la distanza da ${city}.`
-                      : `${professionalsCount(shown.total)} nella zona cercata sulla mappa.`}
+                      ? `${professionalsCount(shown.total)} nella zona della mappa. Non tutti lavorano fino a ${city}: su ogni scheda c'è la distanza dal centro.`
+                      : `${professionalsCount(shown.total)} nella zona della mappa.`}
               </span>
-              <button type="button" className="map-area-reset" onClick={() => setAreaBounds(null)}>
+              <button type="button" className="map-area-reset" onClick={backToCity}>
                 {city ? `Torna a ${city}` : "Mostra tutti"}
               </button>
             </div>
@@ -1660,20 +1615,6 @@ export function ResultsListWithMap({
           height: 100dvh;
           position: relative;
         }
-        /* Al centro, lasciando a destra lo spazio della X (e altrettanto a
-           sinistra, perché resti centrato come su miodottore.it). */
-        /* Da telefono sotto la X, a tutta larghezza: "Mostra 12 professionisti
-           in quest'area" non sta tra la X e il bordo. */
-        .map-top-bar {
-          position: absolute;
-          top: calc(env(safe-area-inset-top, 0px) + 68px);
-          left: 12px;
-          right: 12px;
-          z-index: 600;
-          display: flex;
-          justify-content: center;
-          pointer-events: none;
-        }
         .map-area-sweep {
           position: absolute;
           top: env(safe-area-inset-top, 0px);
@@ -1683,43 +1624,6 @@ export function ResultsListWithMap({
           height: 3px;
           border-radius: 0;
           pointer-events: none;
-        }
-        .map-search-area {
-          pointer-events: auto;
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          min-height: 44px;
-          padding: 10px 20px;
-          border-radius: 999px;
-          border: none;
-          background: ${brand.cianografiaPieno};
-          color: #ffffff;
-          font-size: 15px;
-          font-weight: 700;
-          white-space: nowrap;
-          box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
-          cursor: pointer;
-        }
-        .map-area-ask {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 6px;
-          max-width: 100%;
-        }
-        /* Cosa mostra ora l'elenco, finché non si preme il pulsante. */
-        .map-area-hint {
-          max-width: 100%;
-          padding: 4px 12px;
-          border-radius: 999px;
-          background: ${brand.calce};
-          color: ${brand.grafite};
-          font-size: 13px;
-          font-weight: 600;
-          line-height: 1.35;
-          text-align: center;
-          box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
         }
         /* Da telefono, in fondo alla mappa: quanti sono nell'elenco e come tornarci. */
         .map-list-bar {
@@ -1747,13 +1651,6 @@ export function ResultsListWithMap({
           outline: 3px solid ${brand.cianografiaPieno};
           outline-offset: 2px;
         }
-        .map-search-area.map-area-count {
-          background: ${brand.calce};
-          color: ${brand.grafite};
-          font-weight: 600;
-          cursor: default;
-        }
-        .map-search-area:focus-visible,
         .map-fullscreen-close:focus-visible,
         .map-area-reset:focus-visible {
           outline: 2px solid ${brand.cianografiaScuro};
@@ -1861,12 +1758,6 @@ export function ResultsListWithMap({
             height: calc(100dvh - 96px);
             min-height: 420px;
           }
-          /* Sotto "Espandi mappa", al centro: con la mappa stretta non si sovrappongono. */
-          .map-top-bar {
-            top: 60px;
-            left: 12px;
-            right: 12px;
-          }
           .map-expand-toggle {
             display: flex;
             align-items: center;
@@ -1910,7 +1801,7 @@ function ChooseToggle({
   const blocked = !selected && !selection.canAdd;
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-    <span onClick={(e) => e.stopPropagation()} style={{ display: "inline-flex", flexShrink: 0 }}>
+    <span onClick={(e) => e.stopPropagation()} className="choose-wrap">
       <button
         type="button"
         className="choose-toggle"
@@ -1927,6 +1818,11 @@ function ChooseToggle({
         {selected ? <Check size={16} strokeWidth={2.5} aria-hidden /> : <Plus size={16} strokeWidth={2.5} aria-hidden />}
         {selected ? "Scelto" : "Scegli"}
       </button>
+      {/* "Scegli" da solo non diceva a cosa serve (prova alla cieca del 17/12,
+          docs/changelog/2026-12-20-mappa-come-airbnb.md). */}
+      <span className="choose-hint">
+        {selected ? "Nella tua richiesta" : "Aggiungi alla richiesta"}
+      </span>
     </span>
   );
 }
