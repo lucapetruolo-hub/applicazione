@@ -24,3 +24,12 @@ prova della tabella fallisce sulla riga dell'eternit. Istruzioni dell'IA non
 toccate (impronta del banco `26c70fe4d5e3` invariata); il cambio del
 dizionario tocca solo le frasi con amianto o eternit, che ora decide l'IA come
 già faceva sul banco (M028, 17/12).
+
+## Prova del percorso completo di Infissi e Antennista
+
+Punto 7 della versione profonda: `e2e/tests/percorso-infissi-antennista.spec.ts`.
+Per ciascun mestiere il cliente scrive il problema ("Cambiare le finestre in
+PVC" ad Ancona da telefono, "Installare l'antifurto in casa" a Pesaro da
+computer), vede il professionista del mestiere, manda la richiesta a domicilio,
+e il professionista la trova in "Richieste e lavori". 2 su 2 in locale; foto
+nella cartella del progetto `collaudo/2026-12-20-percorso-infissi-antennista/`.
