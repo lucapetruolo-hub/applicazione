@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { NewProfileSummary } from "@/lib/newProfiles";
 import { Avatar, BADGE_INFO, BadgeInfo, Icon, Rating, Section, brand } from "@professionisti/ui";
 import { BleedRail } from "./BleedRail";
-import { BRAND, professionalPath } from "@professionisti/shared";
+import { BRAND, coverPresetById, professionalPath } from "@professionisti/shared";
 import { CategoryIcon, CATEGORY_ACCENT } from "./icons/CategoryIcons";
 import { useRevealOnScroll } from "./useRevealOnScroll";
 import text from "./NewProfilesCarousel.module.css";
@@ -22,6 +22,27 @@ const MAX_STAGGER_MS = 480;
 const CARD_GAP = 16;
 
 const FALLBACK_ACCENT = { bg: "#E4E2DE", fg: "#45423D" };
+const CLOUDINARY_MARKER = "/image/upload/";
+
+/**
+ * Copertina scelta dal professionista per la fascia in alto della scheda
+ * (richiesta di Luca del 20/12/2026,
+ * docs/changelog/2026-12-20-copertina-appena-arrivati.md): la foto caricata
+ * ritagliata da Cloudinary alla misura della fascia, oppure la copia piccola
+ * della copertina pronta (480 px, non quella da 1536 del profilo). Senza,
+ * resta il colore del mestiere. Solo in "Appena arrivati": le schede dei
+ * risultati di ricerca restano senza copertina (PR #363).
+ */
+export function newProfileCoverSrc(pro: Pick<NewProfileSummary, "coverImageUrl" | "coverPreset">): string | null {
+  const uploaded = pro.coverImageUrl;
+  if (uploaded) {
+    if (uploaded.startsWith("https://res.cloudinary.com/") && uploaded.includes(CLOUDINARY_MARKER)) {
+      return uploaded.replace(CLOUDINARY_MARKER, `${CLOUDINARY_MARKER}c_fill,g_auto,w_640,h_200,f_auto,q_auto/`);
+    }
+    return uploaded;
+  }
+  return coverPresetById(pro.coverPreset)?.thumb ?? null;
+}
 
 /**
  * "Nuovi profili su Professionisti" — elenco degli ultimi 21 professionisti
@@ -112,23 +133,41 @@ export function NewProfilesCarousel({
           height: 88px;
           flex-shrink: 0;
         }
-        .npc-root :global(.npc-chip) {
+        /* Copertina del professionista: riempie la fascia, il bollino del
+           mestiere e "Da poco sul sito" restano sopra con il loro fondo pieno. */
+        .npc-root :global(.npc-cover) {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+        /* Mestiere e "Da poco sul sito" in una riga: il mestiere si accorcia
+           con i puntini invece di finire sotto il bollino (prima un margine
+           fisso di 90 px, più stretto del bollino: "Falegname e pa…" ci
+           passava sotto, prova alla cieca del 20/12/2026). */
+        .npc-root :global(.npc-top) {
           position: absolute;
           top: 12px;
           left: 12px;
+          right: 12px;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 6px;
+        }
+        .npc-root :global(.npc-chip) {
           display: flex;
           align-items: center;
           gap: 5px;
-          max-width: calc(100% - 90px);
+          min-width: 0;
           padding: 4px 10px 4px 7px;
           border-radius: 999px;
           background: ${brand.calce};
         }
         .npc-root :global(.npc-new) {
-          position: absolute;
-          top: 12px;
-          right: 12px;
           display: flex;
+          flex-shrink: 0;
           padding: 4px 10px;
           border-radius: 999px;
           background: ${brand.cianografiaPieno};
@@ -177,24 +216,32 @@ export function NewProfilesCarousel({
 function NewProfileCard({ pro, delayMs }: { pro: NewProfileSummary; delayMs: number }) {
   const { ref, style } = useRevealOnScroll(delayMs);
   const accent = CATEGORY_ACCENT[pro.categorySlug] ?? FALLBACK_ACCENT;
+  const coverSrc = newProfileCoverSrc(pro);
 
   return (
     <div ref={ref} data-new-profile-card className="npc-card" style={style}>
       <Link href={professionalPath(pro)} className="npc-link">
-        <div className="npc-band" style={{ backgroundColor: accent.bg }}>
-          <span className="npc-chip">
-            <CategoryIcon slug={pro.categorySlug} size={14} color={accent.fg} />
-            <span className={`is_Text ${text.chipLabel} ${text.oneLine}`} style={{ color: accent.fg }}>
-              {pro.categoryLabel}
-            </span>
-          </span>
-          {isNewProfile(pro.createdAt) ? (
-            <span className="npc-new">
-              {/* Stesso nome del bollino del profilo (scelta 5 di Luca, docs/changelog/2026-12-17-scelte-pagine-chiare.md). */}
-              <span className={`is_Text ${text.newLabel}`}>{BADGE_INFO.newProfile.title}</span>
-            </span>
+        <div className="npc-band" data-cover={coverSrc ? "true" : undefined} style={{ backgroundColor: accent.bg }}>
+          {coverSrc ? (
+            // Decorativa (alt vuoto): nome e mestiere sono già scritti nella scheda.
+            // eslint-disable-next-line @next/next/no-img-element -- copertina già ridotta (Cloudinary 640×200 o copia da 480 in /public)
+            <img className="npc-cover" src={coverSrc} alt="" loading="lazy" decoding="async" />
           ) : null}
-          <span className="npc-photo" style={{ boxShadow: `0 0 0 3px ${accent.bg}` }}>
+          <span className="npc-top">
+            <span className="npc-chip">
+              <CategoryIcon slug={pro.categorySlug} size={14} color={accent.fg} />
+              <span className={`is_Text ${text.chipLabel} ${text.oneLine}`} style={{ color: accent.fg }}>
+                {pro.categoryLabel}
+              </span>
+            </span>
+            {isNewProfile(pro.createdAt) ? (
+              <span className="npc-new">
+                {/* Stesso nome del bollino del profilo (scelta 5 di Luca, docs/changelog/2026-12-17-scelte-pagine-chiare.md). */}
+                <span className={`is_Text ${text.newLabel}`}>{BADGE_INFO.newProfile.title}</span>
+              </span>
+            ) : null}
+          </span>
+          <span className="npc-photo" style={coverSrc ? undefined : { boxShadow: `0 0 0 3px ${accent.bg}` }}>
             {pro.imageUrl ? (
               <Avatar name={pro.businessName} imageUrl={pro.imageUrl} size={80} />
             ) : (

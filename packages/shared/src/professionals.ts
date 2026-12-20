@@ -271,7 +271,17 @@ export type ProfessionalAvailabilityPreviewDay = {
 export type ProfessionalNewestResult = Pick<
   ProfessionalSearchResult,
   "id" | "businessName" | "categorySlug" | "categoryLabel" | "city" | "createdAt" | "imageUrl" | "rating" | "verified"
->;
+> & {
+  /**
+   * Copertina scelta dal professionista, in alto nella scheda di "Appena
+   * arrivati" al posto del colore del mestiere (richiesta di Luca del
+   * 20/12/2026, docs/changelog/2026-12-20-copertina-appena-arrivati.md).
+   * Solo qui: le schede dei risultati di ricerca restano senza (PR #363).
+   * Facoltativi: un'API non ancora aggiornata non li manda.
+   */
+  coverImageUrl?: string | null;
+  coverPreset?: string | null;
+};
 
 /** Elenco leggero per la sitemap: GET /professionals/directory. */
 export type ProfessionalDirectoryEntry = Pick<ProfessionalSearchResult, "id" | "businessName" | "city" | "categories" | "subTags"> & {
