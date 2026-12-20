@@ -43,8 +43,8 @@ export const BADGE_INFO: Record<BadgeInfoKey, { title: string; text: string; not
   newProfile: {
     // Prima "Nuovo profilo": accanto a "3 lavori terminati" non tornava (punto 13,
     // docs/changelog/2026-11-08-prova-persone-simulate.md).
-    title: "Iscritto da poco",
-    text: "Iscritto da meno di 30 giorni.",
+    title: "Da poco sul sito",
+    text: "Sul sito da meno di 30 giorni.",
   },
   liabilityInsurance: {
     title: "Assicurazione RC dichiarata",

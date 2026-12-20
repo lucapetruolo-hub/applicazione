@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 import {
   CATEGORY_DESCRIPTION_EXAMPLES,
   MATERIAL_HINT,
+  chosenTradesText,
   CATEGORY_URGENT_DESCRIPTION_EXAMPLES,
   MAX_CHOSEN_PROFESSIONALS,
   MAX_REQUEST_CATEGORIES,
@@ -2020,13 +2021,11 @@ export function GuidedRequestForm({
                   docs/changelog/2026-11-15-scelta-categoria-suggerita.md). */}
               <FieldLabel>Chi ti serve</FieldLabel>
               <Text fontSize={13} color={brand.grafite70} aria-live="polite">
-                {/* "Scegli fino a 3", poi "1 di 3" (docs/CHANGELOG.md §349): "Fino a 3"
-                    da solo non diceva che si possono scegliere più categorie. */}
-                {categorySlugs.length > 1
-                  ? `${categorySlugs.length} di ${MAX_REQUEST_CATEGORIES} · ${categorySlugs.length} richieste`
-                  : categorySlugs.length > 0
-                    ? `${categorySlugs.length} di ${MAX_REQUEST_CATEGORIES}`
-                    : `Scegli fino a ${MAX_REQUEST_CATEGORIES}`}
+                {/* "Scegli fino a 3", poi "1 mestiere scelto, massimo 3" (docs/CHANGELOG.md §349;
+                    prima "1 di 3", letto come un passo o una foto nella prova alla cieca,
+                    docs/changelog/2026-12-18-quattro-dubbi-dei-lettori.md). Con più mestieri
+                    lo dice la riga "Partono N richieste" sotto la scheda. */}
+                {chosenTradesText(categorySlugs.length, MAX_REQUEST_CATEGORIES)}
               </Text>
             </XStack>
             {/* Senza una categoria scelta, una riga che dice cosa fare. Con la

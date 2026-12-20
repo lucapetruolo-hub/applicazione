@@ -113,6 +113,12 @@ test("senza copertina niente pulsante con la freccia", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Vedi la foto di copertina" })).toHaveCount(0);
 });
 
+test("senza foto del profilo: iniziali sotto l'icona del mestiere, come nelle schede", async ({ page }) => {
+  // Prima solo l'icona, grande, letta come un pulsante "modifica" (prova alla cieca del 18/12/2026).
+  await openAndMeasure(page, ids.withoutCover, "Luisa Neri Idraulica");
+  await expect(page.getByText("LI", { exact: true }).first()).toBeVisible();
+});
+
 test("con un # nel link non scorre sotto la copertina", async ({ page }) => {
   const opened = await openAndMeasure(page, ids.withCover, "Marco Bianchi Idraulica", "#prestazioni-che-non-esiste");
   expect(opened.scrollY).toBe(0);

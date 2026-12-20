@@ -5,7 +5,7 @@ import { COMPUTER, acceptQuote, createClient, createProfessional, createRequestW
 /**
  * Scelte di Luca dopo il controllo della comprensione delle pagine
  * (docs/changelog/2026-12-17-scelte-pagine-chiare.md):
- * - in home il profilo nuovo ha lo stesso bollino del profilo, "Iscritto da poco", non "Nuovo";
+ * - in home il profilo nuovo ha lo stesso bollino del profilo, "Da poco sul sito", non "Nuovo";
  * - le recensioni della pagina città sono "dei professionisti di <città>", non "a <città>";
  * - "Come funziona" sotto il mestiere suggerito dall'IA porta a un riassunto breve nella Privacy;
  * - in cima alla chat resta l'avviso di sempre, anche dopo l'accettazione, e dice che la chat resta salvata.
@@ -67,7 +67,7 @@ test("profilo nuovo e recensioni della città con le parole giuste", async ({ pa
   await page.goto("/");
   const card = page.locator("[data-new-profile-card]", { hasText: businessName });
   await card.scrollIntoViewIfNeeded();
-  await expect(card).toContainText("Iscritto da poco");
+  await expect(card).toContainText("Da poco sul sito");
   await expect(card).not.toContainText(/\bNuovo\b/);
 
   // Pagina città: le recensioni sono dei professionisti di quella città (il lavoro era ad Alatri).

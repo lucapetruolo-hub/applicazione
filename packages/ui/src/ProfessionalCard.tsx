@@ -262,7 +262,7 @@ export function ProfessionalCard(props: ProfessionalCardProps) {
                   <XStack alignItems="center" gap={4} paddingHorizontal="2" paddingVertical={2} borderRadius="10" backgroundColor={brand.cianografiaVelo}>
                     <Icon name="sprout" size={13} color={brand.cianografiaScuro} strokeWidth={2} />
                     <Text fontFamily="body" fontSize={13} fontWeight="700" color={brand.cianografiaScuro}>
-                      Iscritto da poco
+                      Da poco sul sito
                     </Text>
                   </XStack>
                 </BadgeInfo>
