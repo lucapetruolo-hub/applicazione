@@ -1070,6 +1070,8 @@ export class ProfessionalsService {
         city: true,
         createdAt: true,
         imageUrl: true,
+        coverImageUrl: true,
+        coverPreset: true,
         verified: true,
         isDemo: true,
         categoryOrder: true,
@@ -1088,6 +1090,10 @@ export class ProfessionalsService {
         city: profile.city,
         createdAt: profile.createdAt.toISOString(),
         imageUrl: profile.imageUrl,
+        // Copertina in alto nella scheda di "Appena arrivati"
+        // (docs/changelog/2026-12-20-copertina-appena-arrivati.md).
+        coverImageUrl: profile.coverImageUrl,
+        coverPreset: profile.coverPreset,
         rating: stats.get(profile.id)?.rating ?? null,
         verified: publicVerified(profile),
       };
