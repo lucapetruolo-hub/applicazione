@@ -9027,6 +9027,15 @@ body:has([aria-modal="true"]) .toast-stack {
   content: "\2212";
 }
 
+/* Domande della home quando sopra non ci sono i prezzi: la sezione non ha titolo, quindi niente spazio sopra
+   oltre a quello della sezione prima (docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md). */
+.home-faq-alone {
+  width: 100%;
+}
+.home-faq-alone > .is_View {
+  padding-top: 0;
+}
+
 /* "Vedi tutti" accanto al titolo di una sezione della home
    (docs/changelog/2026-11-08-trasparenza-chiara-prezzi-in-arrivo.md). */
 .home-section-action {

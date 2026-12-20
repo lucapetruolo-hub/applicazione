@@ -1752,12 +1752,15 @@ export class BookingsService implements OnModuleInit {
         audience: "CLIENT",
         ...(online.autoChargeAt
           ? { autoChargeAt: online.autoChargeAt.toISOString(), finalAmountEurCents, ...(booking.clientConfirmedCompletedAt ? { clientConfirmed: true } : {}) }
-          : // Perché il saldo non parte da solo dalla carta: l'email "Paga il saldo" lo dice (Luca, 20/12/2026).
-            deviation?.direction === "ABOVE"
-            ? { aboveQuote: true }
-            : deviation && deviation.addedItemNames.length > 0
-              ? { newItems: true }
-              : {}),
+          : {
+              // Il conto nell'email "Paga il saldo": preventivo accettato, prezzo finale, già pagato
+              // (Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
+              finalAmountEurCents,
+              ...(typeof online.paidEurCents === "number" ? { paidEurCents: online.paidEurCents } : {}),
+              ...(deviation && deviation.quoteMaxEurCents !== null ? { quoteMinEurCents: deviation.quoteMinEurCents, quoteMaxEurCents: deviation.quoteMaxEurCents } : {}),
+              // Perché il saldo non parte da solo dalla carta: l'email "Paga il saldo" lo dice (Luca, 20/12/2026).
+              ...(deviation?.direction === "ABOVE" ? { aboveQuote: true } : deviation && deviation.addedItemNames.length > 0 ? { newItems: true } : {}),
+            }),
       });
     }
 

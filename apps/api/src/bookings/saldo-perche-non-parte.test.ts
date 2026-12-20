@@ -38,7 +38,7 @@ function buildService(refunded?: number) {
     $transaction: vi.fn().mockResolvedValue([]),
   };
   const notify = vi.fn();
-  const createOnCompletion = vi.fn().mockResolvedValue({ balanceDueEurCents: 12600, autoChargeAt: null });
+  const createOnCompletion = vi.fn().mockResolvedValue({ balanceDueEurCents: 12600, autoChargeAt: null, paidEurCents: 2400 });
   const refundOnCancel = vi.fn().mockResolvedValue(refunded);
   const service = new BookingsService(
     prisma as never,
@@ -66,6 +66,8 @@ describe("saldo che non parte da solo: il motivo arriva all'email", () => {
     await service.completeWithFinalAmount("pro-user-1", "bk-1", { items: [{ name: "Sostituzione sifone", priceEurCents: 15000 }], photoUrls: [], declarationVersion, changeReason: "Il tubo era da cambiare tutto" });
     expect(createOnCompletion).toHaveBeenCalledWith(expect.objectContaining({ autoChargeBalance: false }));
     expect(notify).toHaveBeenCalledWith("client-1", "JOB_BALANCE_DUE", expect.objectContaining({ amountEurCents: 12600, aboveQuote: true }));
+    // Il conto dell'email (scelta 60 di Luca del 20/12/2026): preventivo accettato, prezzo finale, già pagato.
+    expect(notify).toHaveBeenCalledWith("client-1", "JOB_BALANCE_DUE", expect.objectContaining({ finalAmountEurCents: 15000, paidEurCents: 2400, quoteMinEurCents: 8000, quoteMaxEurCents: 12000 }));
   });
 
   it("voce nuova dentro il massimo: newItems", async () => {

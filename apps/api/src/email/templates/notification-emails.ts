@@ -194,7 +194,10 @@ function quoteTotalDetail(payload: Record<string, unknown>): { label: string; va
  * docs/changelog/2026-11-26-avviso-trattenuta.md): la stessa cifra che Stripe
  * trattiene al pagamento (onlineApplicationFeeHoldEurCents).
  */
-const FEE_NOTICE_LINE = "Con il pulsante qui sotto apri l'avviso di trattenuta in PDF. La fattura delle trattenute arriva a inizio mese nel tuo cassetto fiscale.";
+// Cosa sono "avviso di trattenuta" e "cassetto fiscale", in mezza riga: alla prova alla cieca nessuno dei due
+// lettori sapeva dirlo (Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
+const FEE_NOTICE_LINE =
+  "Con il pulsante qui sotto apri l'avviso di trattenuta in PDF: è il conto di quanto abbiamo trattenuto su questo lavoro, non è una fattura. La fattura delle trattenute arriva a inizio mese nel tuo cassetto fiscale, la tua area sul sito dell'Agenzia delle Entrate.";
 /** Apre il lavoro con i documenti già aperti, dove c'è "Avviso di trattenuta" (docs/changelog/2026-11-26-avviso-trattenuta.md). */
 const proFeeNoticeLink = (payload: Payload) => ({
   label: "Scarica l'avviso di trattenuta",
@@ -205,12 +208,17 @@ const proFeeNoticeLink = (payload: Payload) => ({
  * da solo lasciava la domanda "e se non conferma mai?" (prova alla cieca e Luca, 20/12/2026,
  * docs/changelog/2026-12-20-email-pagamenti.md).
  */
-const PRO_RELEASE_LINE = `Lo ricevi in banca quando il cliente conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi.`;
+// "Lo ricevi in banca quando conferma" non era esatto: alla conferma si sblocca, poi il bonifico ci mette
+// `PAYOUT_BANK_DAYS` (Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
+const PRO_RELEASE_LINE = `Si sblocca quando il cliente conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi. Poi il bonifico arriva sulla tua banca in ${PAYOUT_BANK_DAYS}.`;
 /** Al cliente, perché il saldo non parte da solo dalla carta (`autoChargeBalance` in BookingsService). */
 function balanceDueReason(payload: Payload): string[] {
   // Un solo pulsante, che apre il lavoro: da lì si paga o si segnala (alla prova alla cieca "dalla pagina del lavoro" non si sapeva dov'era).
   const choice = 'Il pulsante qui sotto apre il lavoro: se sei d\'accordo paghi il saldo, se non lo sei scegli "Segnala un problema".';
-  if (payload.aboveQuote === true) return [`Il prezzo finale supera il preventivo che hai accettato: per questo non lo addebitiamo noi sulla tua carta. ${choice}`];
+  // Di quanto è salito, quando le cifre ci sono: alla prova alla cieca il conto "180 meno 160" si faceva a mano (scelta 60 di Luca del 20/12/2026).
+  const over = typeof payload.finalAmountEurCents === "number" && typeof payload.quoteMaxEurCents === "number" ? payload.finalAmountEurCents - payload.quoteMaxEurCents : 0;
+  if (payload.aboveQuote === true)
+    return [`Il prezzo finale supera ${over > 0 && payload.quoteMaxEurCents ? `di **${formatEur(over)}** il massimo del` : "il"} preventivo che hai accettato: per questo non lo addebitiamo noi sulla tua carta. ${choice}`];
   if (payload.newItems === true) return [`Nel prezzo finale ci sono voci che nel preventivo non c'erano: per questo non lo addebitiamo noi sulla tua carta. ${choice}`];
   if (payload.autoChargeFailed === true) return ["L'addebito sulla carta dell'acconto non è riuscito: per questo ti chiediamo di pagare il saldo con il pulsante qui sotto."];
   return ["Paga il saldo online per completare il pagamento."];
@@ -238,7 +246,31 @@ function payoutDetails(payload: Payload): { label: string; value: string }[] | u
   ];
 }
 function feeDetail(amountEurCents: number): { label: string; value: string } {
-  return { label: `Nostra trattenuta (${ONLINE_APP_FEE_PERCENT}% + IVA)`, value: formatEur(onlineFeeWithVatEurCents(amountEurCents)) };
+  return { label: `Nostra trattenuta (${ONLINE_APP_FEE_PERCENT}% + IVA)`, value: `− ${formatEur(onlineFeeWithVatEurCents(amountEurCents))}` };
+}
+/** Trattenuta e netto sotto la cifra pagata: prima il conto "acconto meno trattenuta" andava fatto a mano (Luca, 20/12/2026). */
+function paidNetDetails(label: string, amountEurCents: number): { label: string; value: string }[] {
+  return [
+    { label, value: formatEur(amountEurCents) },
+    feeDetail(amountEurCents),
+    { label: "Ti arrivano", value: formatEur(amountEurCents - onlineFeeWithVatEurCents(amountEurCents)) },
+  ];
+}
+/**
+ * Il conto di "Paga il saldo": preventivo accettato, prezzo finale, già pagato online e saldo. Prima c'era solo
+ * la cifra da pagare e non si vedeva di quanto era salito il prezzo (Luca, 20/12/2026). Le righe in più solo se
+ * tornano al centesimo con il saldo.
+ */
+function balanceDueDetails(payload: Payload): { label: string; value: string }[] | undefined {
+  if (typeof payload.amountEurCents !== "number") return undefined;
+  const due = { label: "Saldo da pagare", value: formatEur(payload.amountEurCents) };
+  const final = payload.finalAmountEurCents;
+  const paid = payload.paidEurCents;
+  if (typeof final !== "number" || typeof paid !== "number" || paid < 0 || final - paid !== payload.amountEurCents) return [due];
+  const min = payload.quoteMinEurCents;
+  const max = payload.quoteMaxEurCents;
+  const quoted = typeof min === "number" && typeof max === "number" && max > 0 ? [{ label: "Preventivo accettato", value: min < max ? `da ${formatEur(min)} a ${formatEur(max)}` : formatEur(max) }] : [];
+  return [...quoted, { label: "Prezzo finale", value: formatEur(final) }, ...(paid > 0 ? [{ label: "Già pagato online", value: `− ${formatEur(paid)}` }] : []), due];
 }
 
 function proJobDetails(ctx: NotificationEmailContext, extra: { label: string; value: string }[] = []) {
@@ -1078,7 +1110,8 @@ const BUILDERS: Record<string, Builder> = {
           : []),
         payload.accountClosed
           ? `${typeof payload.onlineRefundEurCents === "number" && payload.onlineRefundEurCents > 0 ? "" : "Se avevi pagato un acconto online ti torna tutto. "}Puoi chiedere un preventivo ad altri professionisti della zona.`
-          : "Puoi chiedere un preventivo ad altri professionisti della zona, o scrivere a questo in chat dalla richiesta.",
+          : // "Scrivere a questo in chat dalla richiesta" non si capiva a chi né da dove (Luca, 20/12/2026).
+            `Puoi chiedere un preventivo ad altri professionisti della zona, o scrivere a ${pro(ctx)} in chat.`,
       ],
     };
   },
@@ -1537,7 +1570,7 @@ const BUILDERS: Record<string, Builder> = {
       PRO_RELEASE_LINE,
       FEE_NOTICE_LINE,
     ],
-    details: proJobDetails(ctx, typeof payload.amountEurCents === "number" ? [{ label: "Acconto", value: formatEur(payload.amountEurCents) }, feeDetail(payload.amountEurCents)] : []),
+    details: proJobDetails(ctx, typeof payload.amountEurCents === "number" ? paidNetDetails("Acconto", payload.amountEurCents) : []),
     cta: proFeeNoticeLink(payload),
     secondaryLink: proRequests("Apri il lavoro"),
   }),
@@ -1551,7 +1584,7 @@ const BUILDERS: Record<string, Builder> = {
       PRO_RELEASE_LINE,
       FEE_NOTICE_LINE,
     ],
-    details: typeof payload.amountEurCents === "number" ? [{ label: "Saldo", value: formatEur(payload.amountEurCents) }, feeDetail(payload.amountEurCents)] : undefined,
+    details: typeof payload.amountEurCents === "number" ? paidNetDetails("Saldo", payload.amountEurCents) : undefined,
     cta: proFeeNoticeLink(payload),
     secondaryLink: proRequests("Apri il lavoro"),
   }),
@@ -1585,7 +1618,7 @@ const BUILDERS: Record<string, Builder> = {
       ...balanceDueReason(payload),
       ONLINE_RELEASE_RULE,
     ],
-    details: typeof payload.amountEurCents === "number" ? [{ label: "Saldo da pagare", value: formatEur(payload.amountEurCents) }] : undefined,
+    details: balanceDueDetails(payload),
     // Apre il lavoro, non l'elenco: lì ci sono sia il pagamento sia "Segnala un problema".
     cta: { label: "Paga il saldo", url: clientJobUrl(payload) },
         },

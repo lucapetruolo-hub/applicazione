@@ -4,7 +4,7 @@ import { useMinuteClock } from "@/lib/useMinuteClock";
 import { useEffect, useRef, useState } from "react";
 import type { ClientGuidedRequest } from "@professionisti/api-client";
 import { cancellationPhase, cancellationTerms, formatEurRange, paymentChoiceIsOnline, ONLINE_PAYMENT_NOTE, quoteComparisonHighlights, quotePaymentShortLine, quotePriceTotals, type JobPaymentChoice } from "@professionisti/shared";
-import { Avatar, Badge, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
+import { Avatar, Badge, BADGE_INFO, Icon, InfoTip, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { COMPARE_PAYMENT_TITLE, selectablePaymentChoices } from "@/components/PaymentChoice";
 import { OnlinePaymentHowLink } from "@/components/OnlinePaymentHow";
@@ -48,6 +48,12 @@ function payNowLine(choice: JobPaymentChoice, quote: Quote) {
     </span>
   ) : null;
 }
+
+/**
+ * La "i" della riga "Verificato": le stesse parole del fumetto del bollino
+ * (`BADGE_INFO.verified`), più cosa vuol dire "Non ancora".
+ */
+const VERIFIED_ROW_INFO = `"Verificato": ${BADGE_INFO.verified.text.charAt(0).toLowerCase()}${BADGE_INFO.verified.text.slice(1)} "Non ancora": non l'ha ancora fatto. ${BADGE_INFO.verified.note ?? ""}`.trim();
 
 export function QuoteCompareModal({
   quotes,
@@ -94,7 +100,8 @@ export function QuoteCompareModal({
     const previous = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      // Con la "i" di "Verificato" aperta, Esc chiude solo il fumetto: il confronto resta aperto.
+      if (e.key === "Escape" && !document.querySelector(".info-tip-pop")) onClose();
     }
     document.addEventListener("keydown", handleKeyDown);
     const overflow = document.body.style.overflow;
@@ -121,8 +128,10 @@ export function QuoteCompareModal({
         </XStack>
 
         {scroll.wide ? (
-          <p className="quote-compare-swipe">
-            Scorri di lato per vederli tutti
+          // Con il numero: "tutti" non diceva quanti ce ne sono oltre il bordo (Luca, 20/12/2026,
+          // docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
+          <p className="quote-compare-swipe" data-testid="confronto-scorri">
+            Scorri di lato per vederli tutti e {quotes.length}
           </p>
         ) : null}
         <div className={scroll.more ? "quote-compare-wrap has-more" : "quote-compare-wrap"}>
@@ -240,7 +249,14 @@ export function QuoteCompareModal({
                 ))}
               </tr>
               <tr>
-                <th scope="row">Verificato</th>
+                {/* Cosa vuol dire il bollino, con le parole del bollino stesso: "Non ancora" da solo sembrava un
+                    giudizio sul professionista (prova alla cieca e Luca, 20/12/2026). */}
+                <th scope="row">
+                  Verificato{" "}
+                  <InfoTip label="cosa vuol dire Verificato" title={BADGE_INFO.verified.title} testId="info-verificato">
+                    {VERIFIED_ROW_INFO}
+                  </InfoTip>
+                </th>
                 {quotes.map((q) => (
                   <td key={q.id}>{verified(q) ? <Badge variant="verificato">Verificato</Badge> : "Non ancora"}</td>
                 ))}

@@ -50,8 +50,14 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // Il titolo di prima faceva credere di incassare l'acconto prima di cominciare.
     await expect(page.getByText("Tu lavori tranquillo", { exact: false })).toHaveCount(0);
     await expect(page.getByText("Il bonifico parte alla conferma", { exact: false })).toHaveCount(0);
-    await expect(page.getByText("I soldi non ti arrivano prima di cominciare e nemmeno appena finisci: li ricevi quando il cliente conferma che è terminato, o 7 giorni dopo che l'hai segnato come terminato.", { exact: false })).toBeVisible();
-    await expect(page.getByText("Ricevi i soldi a lavoro terminato", { exact: true })).toBeVisible();
+    // La regola dei 7 giorni non è più scritta due volte di fila: il paragrafo si ferma qui, la regola la dice la nota sotto
+    // (Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
+    await expect(page.getByText("Se chiedi l'acconto online, il lavoro è fissato solo dopo che il cliente ha pagato. I soldi non ti arrivano prima di cominciare e nemmeno appena finisci.", { exact: true })).toBeVisible();
+    await expect(page.getByText("nemmeno appena finisci: li ricevi quando", { exact: false })).toHaveCount(0);
+    await expect(page.getByTestId("pagamento-online-pro")).toContainText("o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.");
+    // Il passo 3 aveva lo stesso difetto del titolo: "a lavoro terminato" si leggeva "appena finisco".
+    await expect(page.getByText("Ricevi i soldi quando il cliente conferma", { exact: true })).toBeVisible();
+    await expect(page.getByText("Ricevi i soldi a lavoro terminato", { exact: true })).toHaveCount(0);
     await expect(
       page.getByText("Il bonifico parte quando il cliente conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.", { exact: true }),
     ).toBeVisible();
@@ -172,6 +178,11 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(how).toHaveText("Come funziona");
     await expect(how).toHaveAttribute("href", "/per-professionisti/pagamenti");
     expect((await how.boundingBox())!.height).toBeGreaterThanOrEqual(18);
+    // Cosa chiede dopo "Attiva": dati e conto bancario, mai il costo (Luca, 20/12/2026).
+    const after = step.getByTestId("passo-dopo");
+    await expect(after).toHaveText('Con "Attiva", Stripe (la società dei pagamenti con carta) ti chiede i tuoi dati e il conto bancario su cui ricevere i bonifici.');
+    await expect(after).not.toContainText("%");
+    await expect(after).toBeVisible();
     await step.scrollIntoViewIfNeeded();
     await step.screenshot({ path: testInfo.outputPath(`scritte-pagamenti-oggi-${device}.png`) });
     await page.context().close();

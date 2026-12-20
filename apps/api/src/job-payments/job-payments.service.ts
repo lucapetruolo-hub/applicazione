@@ -146,7 +146,7 @@ export class JobPaymentsService {
     autoChargeBalance?: boolean;
     /** Prezzo finale sopra il minimo: il saldo aspetta 48 ore la risposta del cliente. */
     waitForClient?: boolean;
-  }): Promise<{ balanceDueEurCents: number; autoChargedEurCents: number; autoChargeAt?: Date } | null> {
+  }): Promise<{ balanceDueEurCents: number; autoChargedEurCents: number; autoChargeAt?: Date; paidEurCents?: number } | null> {
     const existing = await this.prisma.jobPayment.findUnique({ where: { bookingId: params.bookingId }, include: { booking: true } });
 
     if (existing?.paymentMethod === "MANOVIA") {

@@ -1,7 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalList, LegalPage, LegalSummary } from "@/components/LegalPage";
-import { BAD_WORK_REPORT_DAYS, BRAND, JOB_ISSUE_PRO_REPLY_HOURS, NO_SHOW_REPORT_DAYS, ONLINE_RELEASE_DAYS, ONLINE_RELEASE_RULE } from "@professionisti/shared";
+import {
+  BAD_WORK_REPORT_DAYS,
+  BALANCE_AUTO_CHARGE_WAIT_HOURS,
+  BRAND,
+  JOB_ISSUE_PRO_REPLY_HOURS,
+  NO_SHOW_REPORT_DAYS,
+  ONLINE_RELEASE_DAYS,
+  ONLINE_RELEASE_RULE,
+  PAYMENT_MODE_NAME,
+} from "@professionisti/shared";
 
 export const metadata: Metadata = {
   title: "Problemi e rimborsi",
@@ -19,7 +28,7 @@ export default function ProblemiERimborsiPage() {
   return (
     <LegalPage
       title="Problemi e rimborsi"
-      updatedAt="17 dicembre 2026"
+      updatedAt="20 dicembre 2026"
       intro={
         <LegalSummary
           points={[
@@ -53,13 +62,25 @@ export default function ProblemiERimborsiPage() {
                   rows: [
                     ["Quando paghi", "Quello che paghi con la carta il professionista non lo può incassare subito: lo riceve quando confermi che il lavoro è terminato."],
                     ["Se non confermi", `${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato i soldi passano a lui, se nel frattempo non hai segnalato un problema.`],
+                    // Il resto che parte da solo sulla stessa carta: prima lo diceva solo la finestra "Accetta", e chi
+                    // apriva "Come funziona" non lo trovava (prova alla cieca e Luca, 20/12/2026,
+                    // docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md). Stesse regole di `autoChargeBalance`
+                    // e `balanceChargeWaitsForClient`. Dopo la prova alla cieca: "il resto" di che cosa (l'acconto), 48 ore
+                    // da quando e cosa succede stando zitti, con le parole di `quoteAutoBalanceHint`.
+                    [
+                      "Il resto, a lavoro finito",
+                      `Se hai scelto "${PAYMENT_MODE_NAME.ONLINE}", quando accetti paghi l'acconto scritto nel preventivo. A lavoro finito il resto si addebita da solo sulla stessa carta, se il prezzo finale non supera il massimo del preventivo che hai accettato e non ci sono voci che nel preventivo non c'erano. Se il prezzo finale è sopra il minimo del preventivo, prima ti avvisiamo e da quel momento hai ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore: se va bene non devi fare nulla e l'addebito parte, se segnali un problema non parte.`,
+                    ],
                     // Sopra il massimo niente addebito automatico (`autoChargeBalance` in BookingsService):
                     // Luca, 20/12/2026, lo vuole qui dentro e non nella finestra "Accetta", già lunga
                     // (docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
                     ["Se il prezzo finale supera il preventivo", "Sopra il prezzo massimo del preventivo che hai accettato non addebitiamo nulla da soli sulla tua carta: ti scriviamo e decidi tu se pagare la differenza."],
                     [
                       "Se qualcosa va storto",
-                      `Hai ${ONLINE_RELEASE_DAYS} giorni dalla fine del lavoro, o dalla fine dell'appuntamento se il professionista non si è presentato, per aprire la scheda del lavoro, in Le mie richieste, e scegliere "Segnala un problema". I soldi restano fermi finché la segnalazione non è chiusa. Se non vi accordate decide il nostro team dopo aver sentito entrambi e, se hai ragione, ti torna tutto o una parte di quello che hai pagato online.`,
+                      // Gli stessi 7 giorni di "Se non confermi", con le stesse parole: "dalla fine del lavoro" sembrava
+                      // un altro termine (`jobIssueTypesAllowed`: 7 giorni da `professionalCompletedAt`, finché il cliente
+                      // non conferma; Luca, 20/12/2026).
+                      `Finché non hai confermato, hai gli stessi ${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato, o dalla fine dell'appuntamento se non si è presentato, per aprire la scheda del lavoro, in Le mie richieste, e scegliere "Segnala un problema". I soldi restano fermi finché la segnalazione non è chiusa. Se non vi accordate decide il nostro team dopo aver sentito entrambi e, se hai ragione, ti torna tutto o una parte di quello che hai pagato online.`,
                     ],
                   ],
                 },

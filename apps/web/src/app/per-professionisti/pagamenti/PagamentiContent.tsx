@@ -5,12 +5,13 @@ import type { ReactNode } from "react";
 import {
   formatEurCents,
   ONLINE_APP_FEE_PERCENT,
+  ONLINE_RELEASE_DAYS,
+  PAYOUT_BANK_DAYS,
   onlineFeeExample,
   onlineFeeWithVatPercentLabel,
   faqByIds,
 } from "@professionisti/shared";
 import { Button, Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { OnlinePaymentProNote } from "@/components/OnlinePaymentHow";
 import { useAuth } from "@/lib/AuthContext";
 import { useOnlinePayments } from "@/lib/onlinePayments";
 
@@ -72,8 +73,15 @@ function Point({ n, title, children, list, id }: { n: number; title: string; chi
   );
 }
 
-/** Le commissioni Stripe una per una, già dentro la trattenuta (richiesta di Luca, docs/CHANGELOG.md §378). */
-const STRIPE_FEES = ["Commissione Stripe per il pagamento: la paghiamo noi", "Commissione Stripe per i bonifici verso la tua banca: la paghiamo noi"];
+/**
+ * Le commissioni Stripe una per una, già dentro la trattenuta (richiesta di Luca, docs/CHANGELOG.md §378).
+ * "La paghiamo noi" accanto a "tratteniamo il 7%" sembrava un secondo costo o un regalo: ora dice che è
+ * dentro il 7% (Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
+ */
+const STRIPE_FEES = [
+  `Commissione Stripe per il pagamento: compresa nel ${ONLINE_APP_FEE_PERCENT}%, non la paghi a parte`,
+  `Commissione Stripe per i bonifici verso la tua banca: compresa nel ${ONLINE_APP_FEE_PERCENT}%, non la paghi a parte`,
+];
 
 // La prima riga di prima ("scegli tu i modi") è ora nell'introduzione, che
 // diceva il contrario: "il cliente sceglie come pagarti"
@@ -83,7 +91,8 @@ const STRIPE_FEES = ["Commissione Stripe per il pagamento: la paghiamo noi", "Co
 const SUMMARY = [
   "Online il cliente paga un acconto quando accetta e il saldo a lavoro chiuso, su un conto a tuo nome presso Stripe, la società che gestisce i pagamenti con carta.",
   `Online tratteniamo il ${ONLINE_APP_FEE_PERCENT}% + IVA (${onlineFeeWithVatPercentLabel()} in tutto), commissioni Stripe comprese.`,
-  "Il pagamento diretto non ha commissioni né limiti.",
+  // Senza "né limiti": dal 3/12 nemmeno il pagamento online ha un limite, e la riga faceva pensare di sì.
+  "Il pagamento diretto non ha commissioni.",
 ];
 
 /** Il conto di un lavoro d'esempio in tre righe, al posto dei numeri dentro il testo. */
@@ -173,22 +182,30 @@ export function PagamentiContent() {
           {/* "Arriva subito" sembrava smentire "ricevi i soldi solo quando conferma", e "non lo teniamo noi. Lo
               sblocchiamo" si contraddiceva (lettura a freddo, docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md). */}
           <Point n={3} title="In attesa, poi il bonifico">
-            Quello che il cliente paga online va sul conto Stripe a tuo nome, non lo teniamo noi, ma resta in attesa: non puoi ancora
-            spostarlo sulla tua banca. Si sblocca quando il cliente conferma che il lavoro è terminato, oppure 7 giorni dopo che l&apos;hai
-            segnato come terminato, se non segnala problemi, e parte il bonifico verso la tua banca. Con una segnalazione aperta resta in
-            attesa finché non si chiude.
+            Quello che il cliente paga online, anche l&apos;acconto, va sul conto Stripe a tuo nome, non lo teniamo noi, ma resta in attesa:
+            non puoi ancora spostarlo sulla tua banca. Si sblocca quando il cliente conferma che il lavoro è terminato, oppure{" "}
+            {ONLINE_RELEASE_DAYS} giorni dopo che l&apos;hai segnato come terminato, se non segnala problemi: allora parte il bonifico, che
+            arriva sulla tua banca in {PAYOUT_BANK_DAYS}. Il cliente lo legge prima di pagare. Con una segnalazione aperta resta in attesa
+            finché non si chiude.
           </Point>
-          {/* La stessa riga della fascia in /per-professionisti (Luca, 17/12/2026, docs/changelog/2026-12-17-pagamento-protetto-limiti.md). */}
-          {onlinePayments ? <OnlinePaymentProNote fontSize={16} more={false} /> : null}
+          {/* La regola dei 7 giorni una volta sola: prima qui sotto c'era anche la nota della fascia di /per-professionisti,
+              con le stesse parole (Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md). */}
           <Point n={4} title="Costi" list={STRIPE_FEES}>
             Da quanto il cliente paga online tratteniamo il {ONLINE_APP_FEE_PERCENT}% più l&apos;IVA, cioè {onlineFeeWithVatPercentLabel()} in tutto: dentro ci sono anche i costi della carta e del bonifico. Ogni mese ti mandiamo la
-            fattura delle trattenute. Il cliente non paga costi in più.
+            fattura delle trattenute: sono già tolte da quello che ricevi, non devi pagare nulla. Il cliente non paga costi in più.
           </Point>
           <FeeExample />
           {/* Il limite per i primi lavori non c'è più (docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md). */}
           <Point n={5} id="limite" title="Nessun limite di importo">
             Online puoi chiedere qualsiasi importo, anche dai primi lavori, come con il pagamento diretto. Stripe controlla i
             pagamenti e il tuo conto e, se serve, ti chiede direttamente qualche documento in più.
+          </Point>
+          {/* Cosa succede all'acconto se il lavoro salta: prima la pagina non lo diceva (Luca, 20/12/2026). Stesse regole di
+              `refundOnCancel` e `keepDepositOnLateCancel` (apps/api/src/job-payments/job-payments.service.ts). */}
+          <Point n={6} id="annullato" title="Se il lavoro viene annullato">
+            Se annulla il cliente, quello che ha pagato online gli torna per intero. L&apos;acconto resta a te in un solo caso: nel
+            preventivo hai scelto di tenerlo e il cliente annulla con meno preavviso di quello scritto lì. Il cliente lo legge prima di
+            accettare. Se annulli tu, gli torna sempre tutto.
           </Point>
           <P>
             Per offrire l&apos;acconto online attiva i pagamenti in Fisco e pagamenti, nella tua area: Stripe ti chiede i dati e
@@ -198,7 +215,7 @@ export function PagamentiContent() {
 
         <Block title="Pagamento diretto">
           <P>
-            Il cliente ti paga in contanti, con bonifico o come vi accordate. Nessuna commissione e nessun limite.
+            Il cliente ti paga in contanti, con bonifico o come vi accordate. Nessuna commissione.
           </P>
         </Block>
 

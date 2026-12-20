@@ -320,7 +320,9 @@ const PAYMENT_STEPS: { title: string; text: string }[] = [
   { title: "Con l'acconto, il lavoro si fissa quando paga", text: "Il cliente paga con carta quando accetta il preventivo." },
   // Mai "alla conferma" da solo: chi non conosce il sito lo leggeva "quando il cliente accetta"
   // (lettura a freddo del 17/12/2026, docs/changelog/2026-12-17-scritte-pagamenti-chiare.md).
-  { title: "Ricevi i soldi a lavoro terminato", text: `Il bonifico parte quando il cliente conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi.` },
+  // "A lavoro terminato" era letto "appena finisco", come il titolo della fascia (Luca, 20/12/2026,
+  // docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
+  { title: "Ricevi i soldi quando il cliente conferma", text: `Il bonifico parte quando il cliente conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi.` },
 ];
 
 /**
@@ -357,8 +359,10 @@ function ProOnlinePayment() {
             Il cliente paga l&apos;acconto quando accetta. Tu lo ricevi quando conferma che è terminato.
           </Text>
           <Text color={brand.grafite70} fontSize="5" lineHeight="26px">
-            Se chiedi l&apos;acconto online, il lavoro è fissato solo dopo che il cliente ha pagato. I soldi non ti arrivano prima di cominciare e nemmeno appena finisci: li ricevi quando il cliente conferma che è terminato, o 7 giorni dopo che l&apos;hai segnato come terminato.
+            Se chiedi l&apos;acconto online, il lavoro è fissato solo dopo che il cliente ha pagato. I soldi non ti arrivano prima di cominciare e nemmeno appena finisci.
           </Text>
+          {/* La regola dei 7 giorni una volta sola, nella nota qui sotto: prima era scritta due volte di fila
+              (Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md). */}
           {/* docs/changelog/2026-12-17-pagamento-protetto.md */}
           <OnlinePaymentProNote fontSize={16} />
           <Text color={brand.grafite70} fontSize={15} lineHeight="22px">

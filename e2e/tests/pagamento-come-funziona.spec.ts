@@ -105,14 +105,16 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const wide = await scroller.evaluate((el) => el.scrollWidth - el.clientWidth > 8);
     const wrap = dialog.locator(".quote-compare-wrap");
     if (wide) {
-      await expect(dialog.getByText("Scorri di lato per vederli tutti", { exact: true })).toBeVisible();
+      // Con il numero dei preventivi (Luca, 20/12/2026): "tutti" non diceva quanti ce ne sono oltre il bordo.
+      await expect(dialog.getByTestId("confronto-scorri")).toHaveText("Scorri di lato per vederli tutti e 2");
+      await expect(dialog.getByTestId("confronto-scorri")).toBeVisible();
       await expect(wrap).toHaveClass(/has-more/);
       await scroller.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
       await expect(wrap).not.toHaveClass(/has-more/);
       await scroller.evaluate((el) => el.scrollTo({ left: 0 }));
       await expect(wrap).toHaveClass(/has-more/);
     } else {
-      await expect(dialog.getByText("Scorri di lato per vederli tutti", { exact: true })).toHaveCount(0);
+      await expect(dialog.getByTestId("confronto-scorri")).toHaveCount(0);
       await expect(wrap).not.toHaveClass(/has-more/);
     }
     if (device === "telefono") expect(wide).toBe(true);
@@ -268,6 +270,24 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await mixedBox.setChecked(false);
     await directBox.setChecked(true);
     await expect(note).toHaveText("Al cliente lo diciamo prima che paghi: ricevi i soldi, anche l'acconto, solo quando conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.");
+    // Sotto "Con la carta, sul sito" una riga dice cosa vuol dire, e la percentuale dice di che cosa è (Luca, 20/12/2026).
+    const hint = group.getByTestId("quote-online-hint");
+    await expect(hint).toHaveText("Acconto quando accetta, il resto a lavoro finito con la stessa carta.");
+    await expect(settings.getByTestId("quote-deposit-basis")).toHaveText("% del prezzo minimo");
+    const percentInput = settings.getByLabel("Percentuale dell'acconto online");
+    // Le posizioni lette nello stesso istante, e riprovate finché la pagina non ha finito di scorrere.
+    await expect(async () => {
+      const [hintBox, onlineRect, mixedRect, inputBox, basisBox] = await Promise.all([hint.boundingBox(), onlineBox.boundingBox(), mixedBox.boundingBox(), percentInput.boundingBox(), settings.getByTestId("quote-deposit-basis").boundingBox()]);
+      expect(hintBox!.y, "la riga sta sotto la sua casella").toBeGreaterThan(onlineRect!.y);
+      expect(hintBox!.y, "e sopra la casella dopo").toBeLessThan(mixedRect!.y);
+      // "%" non resta mai solo su una riga: sta accanto al suo campo.
+      expect(Math.abs(inputBox!.y + inputBox!.height / 2 - (basisBox!.y + basisBox!.height / 2))).toBeLessThan(12);
+    }).toPass({ timeout: 5000 });
+    // Al 100% il cliente paga tutto subito: la riga "acconto… il resto" non c'è più.
+    await percentInput.fill("100");
+    await expect(hint).toHaveCount(0);
+    await percentInput.fill("20");
+    await expect(hint).toBeVisible();
     // Il blocco dice a quali modi si riferisce: sotto la seconda casella sembrava solo suo.
     await expect(settings.getByText("Per i modi con la carta qui sopra", { exact: true })).toBeVisible();
     // La "i" della riga si tocca come le altre: dice dove stanno i soldi e in quanto arriva il bonifico (Luca, 20/12/2026).
@@ -327,13 +347,32 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await page.keyboard.press("Escape");
     await expect(bubble).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath(`come-funziona-per-professionisti-${device}.png`) });
-    // La stessa riga nella pagina "Come vieni pagato".
+    // In "Come vieni pagato" la regola dei 7 giorni è scritta una volta sola, nel punto 3: prima sotto c'era anche
+    // la nota, con le stesse parole (Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
     await page.goto("/per-professionisti/pagamenti");
-    const payNote = page.getByTestId("pagamento-online-pro");
-    await expect(payNote).toHaveText("Al cliente lo diciamo prima che paghi: ricevi i soldi, anche l'acconto, solo quando conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.");
+    await expect(page.getByRole("heading", { name: "Come vieni pagato" })).toBeVisible();
+    await expect(page.getByTestId("pagamento-online-pro")).toHaveCount(0);
+    // Tra le scritte in vista: la stessa regola resta dentro una domanda frequente, chiusa finché non la si apre.
+    const waitPoint = page.getByText("7 giorni dopo che l'hai segnato come terminato", { exact: false }).filter({ visible: true });
+    await expect(waitPoint).toHaveCount(1);
+    await expect(waitPoint).toContainText("Quello che il cliente paga online, anche l'acconto, va sul conto Stripe a tuo nome");
+    await expect(waitPoint).toContainText("se non segnala problemi: allora parte il bonifico, che arriva sulla tua banca in 1-4 giorni lavorativi. Il cliente lo legge prima di pagare.");
     await expect(page.getByText(/protett/i)).toHaveCount(0);
     // "Arriva subito sul tuo conto Stripe" sembrava smentire "ricevi i soldi solo quando conferma".
     await expect(page.getByText("va sul conto Stripe a tuo nome, non lo teniamo noi, ma resta in attesa: non puoi ancora spostarlo sulla tua banca.", { exact: false })).toBeVisible();
+    // Senza "né limiti": dal 3/12 nemmeno l'online ne ha.
+    await expect(page.getByText("Il pagamento diretto non ha commissioni.", { exact: true })).toBeVisible();
+    await expect(page.getByText(/né limiti|nessun limite\./)).toHaveCount(0);
+    // "La paghiamo noi" accanto a "tratteniamo il 7%" sembrava un altro costo.
+    await expect(page.getByText("Commissione Stripe per il pagamento: compresa nel 7%, non la paghi a parte", { exact: true })).toBeVisible();
+    await expect(page.getByText("Commissione Stripe per i bonifici verso la tua banca: compresa nel 7%, non la paghi a parte", { exact: true })).toBeVisible();
+    await expect(page.getByText("la paghiamo noi", { exact: false })).toHaveCount(0);
+    // La fattura delle trattenute non è da pagare.
+    await expect(page.getByText("Ogni mese ti mandiamo la fattura delle trattenute: sono già tolte da quello che ricevi, non devi pagare nulla.", { exact: false })).toBeVisible();
+    // Cosa succede all'acconto se il lavoro salta.
+    const canceled = page.locator("#annullato");
+    await expect(canceled).toContainText("6. Se il lavoro viene annullato");
+    await expect(canceled).toContainText("Se annulla il cliente, quello che ha pagato online gli torna per intero. L'acconto resta a te in un solo caso: nel preventivo hai scelto di tenerlo e il cliente annulla con meno preavviso di quello scritto lì. Il cliente lo legge prima di accettare. Se annulli tu, gli torna sempre tutto.");
     await expect(page.getByText("arriva subito sul tuo conto Stripe", { exact: false })).toHaveCount(0);
     // Stripe spiegato la prima volta che compare.
     await expect(page.getByText("su un conto a tuo nome presso Stripe, la società che gestisce i pagamenti con carta.", { exact: false })).toBeVisible();
@@ -341,8 +380,10 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(page.getByText("con la carta sul sito, con un acconto con la carta e il resto direttamente a te, oppure direttamente a te.", { exact: false })).toBeVisible();
     await expect(page.getByText("o tutti e due", { exact: false })).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath(`come-funziona-come-vieni-pagato-inizio-${device}.png`) });
-    await payNote.scrollIntoViewIfNeeded();
+    await waitPoint.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`come-funziona-come-vieni-pagato-${device}.png`) });
+    await canceled.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath(`come-funziona-come-vieni-pagato-annullato-${device}.png`) });
     // In home: solo "Pagamento online", con i 7 giorni.
     await page.goto("/");
     const quality = page.getByText("Il professionista riceve i soldi solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo che l'ha segnato come terminato, se non segnali problemi.").first();

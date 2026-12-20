@@ -25,9 +25,11 @@ import {
   MAX_JOB_STAGES,
   stageAmountsEurCents,
   stagePercentsError,
+  QUOTE_ONLINE_OPTION_HINT,
   QUOTE_PAYMENT_OPTION_LABEL,
   jobPaymentChoices,
   onlineDepositTooLowProblem,
+  depositPercentIsFull,
   depositPreviewLine,
   paymentChoiceIsOnline,
   ONLINE_FEE_QUOTE_NOTE,
@@ -2559,6 +2561,14 @@ export function RequestCard({
                         />
                         {QUOTE_PAYMENT_OPTION_LABEL[choice]}
                       </label>
+                      {/* Cosa vuol dire "con la carta, sul sito": chi compila non capiva che c'è un acconto e poi il resto
+                          (prova alla cieca e Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
+                          Al 100% il cliente paga tutto subito: lo dice la riga sotto la percentuale. */}
+                      {choice === "ONLINE" && !depositPercentIsFull(Number(depositPercentDraft)) ? (
+                        <Text fontSize={13} color={brand.grafite70} paddingLeft={QUOTE_CHECKBOX_INDENT} data-testid="quote-online-hint">
+                          {QUOTE_ONLINE_OPTION_HINT}
+                        </Text>
+                      ) : null}
                       </YStack>
                     ))}
                     {onlineGroup && paymentOptions.some(paymentChoiceIsOnline) ? (
@@ -2573,21 +2583,24 @@ export function RequestCard({
                         <Text fontSize={16} color={brand.grafite}>
                           Acconto online
                         </Text>
-                        <input
-                          aria-label="Percentuale dell'acconto online"
-                          type="number"
-                          inputMode="numeric"
-                          min={MIN_DEPOSIT_PERCENT}
-                          max={MAX_DEPOSIT_PERCENT}
-                          step={1}
-                          value={depositPercentDraft}
-                          onChange={(e) => setDepositPercentDraft(e.target.value)}
-                          style={{ ...smallInputStyle, width: 72 }}
-                        />
-                        {/* Solo "%": la spiegazione la dà la riga sotto, così da telefono non va a capo da sola. */}
-                        <Text fontSize={16} color={brand.grafite}>
-                          %
-                        </Text>
+                        {/* "% del prezzo minimo": "20 %" da solo non diceva di che cosa (Luca, 20/12/2026). Campo e scritta
+                            vanno a capo insieme, così da telefono "%" non resta mai solo su una riga. */}
+                        <XStack gap="2" alignItems="center" flexWrap="nowrap">
+                          <input
+                            aria-label="Percentuale dell'acconto online"
+                            type="number"
+                            inputMode="numeric"
+                            min={MIN_DEPOSIT_PERCENT}
+                            max={MAX_DEPOSIT_PERCENT}
+                            step={1}
+                            value={depositPercentDraft}
+                            onChange={(e) => setDepositPercentDraft(e.target.value)}
+                            style={{ ...smallInputStyle, width: 72 }}
+                          />
+                          <Text fontSize={16} color={brand.grafite} data-testid="quote-deposit-basis">
+                            {draftTotals.totalMaxEurCents > 0 && draftTotals.totalMinEurCents >= draftTotals.totalMaxEurCents ? "% del prezzo" : "% del prezzo minimo"}
+                          </Text>
+                        </XStack>
                       </XStack>
                     ) : null}
                     {/* L'importo in euro mentre scrive (docs/changelog/2026-11-18-importo-acconto.md). */}
