@@ -38,13 +38,15 @@ const quoteOffers = (page: Page, quoteId: string, paymentOptions: string[]) =>
   });
 
 for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
-  test(`per i professionisti: l'acconto si riceve a lavoro terminato, non prima (${device})`, async ({ browser }, testInfo) => {
+  test(`per i professionisti: l'acconto si riceve quando il cliente conferma, non prima (${device})`, async ({ browser }, testInfo) => {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, ...size });
     const page = await context.newPage();
     await onlineOn(page);
     await page.goto("/per-professionisti");
-    const title = page.getByRole("heading", { name: "Il cliente paga l'acconto quando accetta. Tu lo ricevi a lavoro terminato." });
+    // "Tu lo ricevi a lavoro terminato" era letto "appena finisco" (Luca, 20/12/2026).
+    const title = page.getByRole("heading", { name: "Il cliente paga l'acconto quando accetta. Tu lo ricevi quando conferma che è terminato." });
     await expect(title).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Tu lo ricevi a lavoro terminato/ })).toHaveCount(0);
     // Il titolo di prima faceva credere di incassare l'acconto prima di cominciare.
     await expect(page.getByText("Tu lavori tranquillo", { exact: false })).toHaveCount(0);
     await expect(page.getByText("Il bonifico parte alla conferma", { exact: false })).toHaveCount(0);
@@ -70,7 +72,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(point).toBeVisible();
     await expect(page.getByText("Assistenza e rimborso", { exact: false })).toHaveCount(0);
     await expect(
-      page.getByText("Assistenza se qualcosa va storto. Con il pagamento online segnali il problema: se la segnalazione è accolta ti torna tutto o una parte di quello che hai pagato.", { exact: true }),
+      page.getByText("Assistenza se qualcosa va storto. Con il pagamento online segnali il problema: se la segnalazione è accolta ti torna tutto o una parte di quello che hai pagato online.", { exact: true }),
     ).toBeVisible();
     // "Contatti privati" non diceva di chi sono i contatti.
     await expect(page.getByText("Contatti privati. Il professionista vede telefono e indirizzo solo se accetti il suo preventivo.", { exact: true })).toBeVisible();
@@ -165,12 +167,17 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // Prima: "Per farti pagare un acconto online prima del lavoro", che si leggeva "lo incassi prima".
     await expect(step).not.toContainText("prima del lavoro");
     await expect(step.getByRole("link", { name: "Attiva" })).toBeVisible();
+    // Costi e tempi stanno in "Come vieni pagato": il link sta accanto ad "Attiva" (Luca, 20/12/2026).
+    const how = step.getByRole("link", { name: "Come funzionano i pagamenti online" });
+    await expect(how).toHaveText("Come funziona");
+    await expect(how).toHaveAttribute("href", "/per-professionisti/pagamenti");
+    expect((await how.boundingBox())!.height).toBeGreaterThanOrEqual(18);
     await step.scrollIntoViewIfNeeded();
     await step.screenshot({ path: testInfo.outputPath(`scritte-pagamenti-oggi-${device}.png`) });
     await page.context().close();
   });
 
-  test(`professionista: acconto e costo stanno sotto i modi online, prima di "Tutto diretto" (${device})`, async ({ browser }, testInfo) => {
+  test(`professionista: acconto e costo stanno sotto i modi con la carta, prima del diretto (${device})`, async ({ browser }, testInfo) => {
     const pro = await createProfessional(prisma, `Costo Idraulica ${device}`);
     const client = await createClient(prisma);
     const category = await prisma.category.findFirstOrThrow({ where: { slug: "idraulico" } });
@@ -191,9 +198,11 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await page.getByRole("button", { name: "Prepara il preventivo" }).first().click();
     const group = page.getByRole("group", { name: "Come vuoi essere pagato" });
     await expect(group).toBeVisible();
-    const onlineBox = group.getByLabel("Acconto online e saldo online");
-    const mixedBox = group.getByLabel("Acconto online e saldo diretto");
-    const directBox = group.getByLabel("Tutto diretto (contanti, bonifico...)");
+    // Gli stessi nomi che legge il cliente, detti al professionista (prima "Acconto online e saldo online").
+    const onlineBox = group.getByLabel("Con la carta, sul sito", { exact: true });
+    const mixedBox = group.getByLabel("Acconto con la carta, il resto direttamente a te", { exact: true });
+    const directBox = group.getByLabel("Direttamente a te, in contanti o con bonifico", { exact: true });
+    await expect(group.getByText(/Acconto online e saldo|Tutto diretto/)).toHaveCount(0);
     await onlineBox.setChecked(true);
     await directBox.setChecked(true);
     const settings = group.getByTestId("quote-online-settings");

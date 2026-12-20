@@ -308,7 +308,7 @@ export class QuotesService {
     // con la carta salvata o diretto. Acconto online con saldo diretto no:
     // ogni visita chiederebbe un nuovo acconto.
     if (repeatEvery && offer.paymentOptions.includes("MIXED")) {
-      throw new BadRequestException("Per un lavoro ricorrente offri il pagamento diretto o tutto online, senza \"acconto online e saldo diretto\".");
+      throw new BadRequestException("Per un lavoro ricorrente offri il pagamento diretto o tutto con la carta sul sito, senza \"acconto con la carta, il resto direttamente a te\".");
     }
 
     // Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md):

@@ -1,7 +1,7 @@
 "use client";
 
-import { ONLINE_PAYMENT_HOW_HREF, ONLINE_PAYMENT_HOW_LABEL, ONLINE_PAYMENT_PRO_NOTE } from "@professionisti/shared";
-import { Icon, Text, XStack, brand } from "@professionisti/ui";
+import { ONLINE_PAYMENT_HOW_HREF, ONLINE_PAYMENT_HOW_LABEL, ONLINE_PAYMENT_PRO_HOW, ONLINE_PAYMENT_PRO_NOTE } from "@professionisti/shared";
+import { Icon, InfoTip, Text, brand } from "@professionisti/ui";
 
 /**
  * Simbolo con "Come funziona" accanto ai modi di pagare con la carta dei
@@ -37,16 +37,26 @@ export function OnlinePaymentHowLink({ className }: { className?: string }) {
  * La stessa cosa detta al professionista, dove attiva i pagamenti online, dove
  * sceglie come farsi pagare nel preventivo e in "Per i professionisti": un
  * fatto (quando riceve i soldi, acconto compreso), senza promettere più lavori.
+ * La "i" in fondo si tocca come tutte le altre del sito (prima era un disegno
+ * fermo, mentre accanto ai modi di pagare apriva "Come funziona"): dice dove
+ * stanno i soldi nel frattempo e in quanto arriva il bonifico, e porta a "Come
+ * vieni pagato" (Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
+ * `more={false}` dove quella pagina è già aperta o il link è lì accanto (nel
+ * modulo del preventivo si apre in un'altra scheda, per non perdere la bozza).
  */
-export function OnlinePaymentProNote({ fontSize = 14 }: { fontSize?: number }) {
+export function OnlinePaymentProNote({ fontSize = 14, more = true }: { fontSize?: number; more?: boolean }) {
   return (
-    <XStack gap={6} alignItems="flex-start" data-testid="pagamento-online-pro">
-      <span style={{ display: "inline-flex", marginTop: 3, flexShrink: 0 }}>
-        <Icon name="info" size={14} color={brand.verificato} strokeWidth={2.4} />
-      </span>
-      <Text fontSize={fontSize} color={brand.grafite70} flex={1} minWidth={0}>
-        {ONLINE_PAYMENT_PRO_NOTE}
-      </Text>
-    </XStack>
+    <Text fontSize={fontSize} color={brand.grafite70} data-testid="pagamento-online-pro">
+      {ONLINE_PAYMENT_PRO_NOTE}{" "}
+      <InfoTip
+        label="come arrivano i soldi sulla tua banca"
+        title="Dal pagamento alla tua banca"
+        testId="info-pagamento-pro"
+        moreHref={more ? "/per-professionisti/pagamenti" : undefined}
+        moreLabel="Come vieni pagato"
+      >
+        {ONLINE_PAYMENT_PRO_HOW}
+      </InfoTip>
+    </Text>
   );
 }

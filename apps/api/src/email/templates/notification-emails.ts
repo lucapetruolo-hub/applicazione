@@ -12,6 +12,7 @@ import {
   ONLINE_LONG_HOLD_ALERT_DAYS,
   ONLINE_APP_FEE_PERCENT,
   ONLINE_RELEASE_DAYS,
+  PAYOUT_BANK_DAYS,
   ONLINE_MAX_HOLD_DAYS,
   SEARCH_DEMAND_ALERT_DAYS,
   SITE_ADVICE_LEVEL_LABEL,
@@ -1597,7 +1598,7 @@ const BUILDERS: Record<string, Builder> = {
       ...(typeof payload.debtRecoveredEurCents === "number" && payload.debtRecoveredEurCents > 0
         ? [`Abbiamo trattenuto ${formatEur(payload.debtRecoveredEurCents)} che dovevi restituire per un lavoro precedente.`]
         : []),
-      "Il bonifico arriva in banca in pochi giorni lavorativi.",
+      `Il bonifico arriva in banca in ${PAYOUT_BANK_DAYS}.`,
     ],
     details: typeof payload.amountEurCents === "number" ? [{ label: "Bonifico", value: formatEur(payload.amountEurCents) }] : undefined,
     cta: proRequests("Apri il lavoro"),

@@ -2549,7 +2549,7 @@ export function RequestCard({
                         {/* Il blocco vale per tutti e due i modi online: sotto la seconda casella sembrava solo suo
                             (lettura a freddo e Luca, 17/12/2026, docs/changelog/2026-12-17-percentuali-e-sette-giorni.md). */}
                         <Text fontSize={13} fontWeight="600" color={brand.grafite70}>
-                          Per i modi online qui sopra
+                          Per i modi con la carta qui sopra
                         </Text>
                     {paymentOptions.some(paymentChoiceIsOnline) ? (
                       <XStack gap="2" alignItems="center" flexWrap="wrap">
@@ -2600,7 +2600,7 @@ export function RequestCard({
                         {/* Quando riceve i soldi, acconto compreso: "Acconto online" faceva pensare di incassarlo prima
                             di cominciare. Sotto l'elenco dei modi sembrava di "Tutto diretto" (Luca, 17/12/2026,
                             docs/changelog/2026-12-17-pagamento-protetto-limiti.md): qui sta nel blocco dei modi online. */}
-                        <OnlinePaymentProNote />
+                        <OnlinePaymentProNote more={false} />
                         <Text fontSize={13} color={brand.grafite70} data-testid="quote-online-fee">
                           {ONLINE_FEE_QUOTE_NOTE}{" "}
                           <Link href="/per-professionisti/pagamenti" target="_blank" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
@@ -2685,7 +2685,12 @@ export function RequestCard({
                   </Text>
                 )}
                 {onlinePayments ? (
-                  <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontSize: 16, color: brand.grafite70 }}>
+                  // Staccata con una riga: subito sotto le caselle dei modi sembrava un quarto modo di pagare
+                  // (prova alla cieca e Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
+                  <label
+                    data-testid="quote-remember-payment"
+                    style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontSize: 16, color: brand.grafite70, marginTop: 8, paddingTop: 12, borderTop: `1px solid ${brand.filetto}` }}
+                  >
                     <input type="checkbox" checked={rememberPaymentOffer} onChange={(e) => setRememberPaymentOffer(e.target.checked)} style={QUOTE_CHECKBOX_STYLE} />
                     Proponi questi modi anche nei prossimi preventivi
                   </label>

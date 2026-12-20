@@ -36,6 +36,8 @@ test("le righe del riquadro si leggono per intero e la cifra resta dentro il riq
 
   const amounts = dialog.getByTestId("quote-accept-amounts");
   await expect(amounts.getByText("Paghi ora, con la carta")).toBeVisible();
+  // Un nome solo per il modo: mai più "Online con carta" (docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
+  await expect(dialog.getByText("Online con carta", { exact: false })).toHaveCount(0);
   await expect(amounts.getByText("A lavoro finito", { exact: true })).toBeVisible();
   // Chi fissa la cifra e quando parte l'addebito (docs/changelog/2026-12-17-scritte-pagamenti-chiare.md):
   // prima solo "In automatico, sulla stessa carta".

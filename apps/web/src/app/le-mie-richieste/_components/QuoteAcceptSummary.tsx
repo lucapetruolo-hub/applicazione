@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { paymentSplit } from "@/components/PaymentChoice";
+import { COMPARE_PAYMENT_TITLE, paymentSplit } from "@/components/PaymentChoice";
 import { CancellationTermsLines } from "@/components/CancellationTermsLines";
 import { OnlinePaymentHowLink } from "@/components/OnlinePaymentHow";
 import type { ClientGuidedRequest } from "@professionisti/api-client";
@@ -13,7 +13,6 @@ import {
   CLIENT_NO_EXTRA_COST_NOTE,
   formatEurCents,
   formatServicePriceRange,
-  jobPaymentChoiceCopy,
   quotePaymentRestText,
   quoteAutoBalanceHint,
   paymentChoiceIsOnline,
@@ -185,7 +184,7 @@ export function QuoteAcceptSummary({
         </YStack>
       ) : (
         <Text fontSize={16} fontWeight="700" color={brand.grafite}>
-          {jobPaymentChoiceCopy(payment, quote.depositPercent, true).title}
+          {COMPARE_PAYMENT_TITLE[payment]}
         </Text>
       )}
       {/* Le righe da sapere prima dell'impegno, una per argomento. Preavviso e

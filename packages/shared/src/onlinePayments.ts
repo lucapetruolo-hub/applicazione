@@ -92,9 +92,14 @@ export function clientPaymentOffer(
   return direct.length ? { ...offer, paymentOptions: direct } : offer;
 }
 
-/** Modi di pagamento offerti in una riga, per cronologia ed email (es. "tutto diretto; acconto online e saldo diretto, acconto 30%"). */
+/**
+ * Modi di pagamento offerti in una riga, per cronologia ed email al cliente
+ * (es. "direttamente al professionista; acconto con la carta, il resto
+ * direttamente al professionista (acconto online 30%)"). Gli stessi nomi di
+ * scheda, confronto e "Accetta" (docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
+ */
 export function describePaymentOffer(offer: { paymentOptions: JobPaymentChoice[]; depositPercent: number }): string {
-  const list = offer.paymentOptions.map((choice) => QUOTE_PAYMENT_OPTION_LABEL[choice].toLowerCase()).join("; ");
+  const list = offer.paymentOptions.map((choice) => PAYMENT_MODE_NAME[choice].toLowerCase()).join("; ");
   return offer.paymentOptions.some(paymentChoiceIsOnline) ? `${list} (acconto online ${offer.depositPercent}%)` : list;
 }
 
@@ -174,6 +179,22 @@ export const ONLINE_PAYMENT_HOW_HREF = "/problemi-e-rimborsi#pagamento-online";
  * docs/changelog/2026-12-17-percentuali-e-sette-giorni.md). Mai "a lavoro
  * confermato": si leggeva "a lavoro prenotato".
  */
+/**
+ * In quanto arriva in banca il bonifico al professionista, una volta partito:
+ * una sola fonte per pagine, domande frequenti, stato del lavoro ed email
+ * (prima "1-4 giorni lavorativi" nel sito e "pochi giorni lavorativi" nell'email).
+ */
+export const PAYOUT_BANK_DAYS = "1-4 giorni lavorativi";
+
+/**
+ * Dietro la "i" accanto alla riga qui sotto: dove stanno i soldi nel
+ * frattempo e in quanto arriva il bonifico. Luca, 20/12/2026: la "i" della
+ * nota deve aprirsi come le altre, e i giorni del bonifico vanno detti "da
+ * qualche parte" ma non nella riga in vista
+ * (docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
+ */
+export const ONLINE_PAYMENT_PRO_HOW = `Quello che il cliente paga con la carta va su un conto a tuo nome presso Stripe, la società che gestisce i pagamenti con carta, e resta in attesa. Quando si sblocca parte il bonifico: arriva sulla tua banca in ${PAYOUT_BANK_DAYS}.`;
+
 export const ONLINE_PAYMENT_PRO_NOTE = `Al cliente lo diciamo prima che paghi: ricevi i soldi, anche l'acconto, solo quando conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi.`;
 
 /**
@@ -309,6 +330,20 @@ export type JobPayoutStatus = "BLOCKED" | "WAITING_FUNDS" | "SENT" | "PAID" | "F
 
 export type JobPaymentOnlineStage = "AWAITING_DEPOSIT" | "DEPOSIT_PAID" | "AWAITING_BALANCE" | "PAID" | "RELEASED" | "REFUNDED";
 
+/**
+ * Il nome di ogni modo di pagare, uno solo in tutto il sito: scheda del
+ * preventivo, confronto, "Accetta", PDF, email e cronologia. Prima lo stesso
+ * modo si chiamava "Con la carta, sul sito", "Online con carta", "Paga online
+ * con carta" e "Acconto online e saldo online" secondo la pagina (prova alla
+ * cieca e Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
+ * Nelle schede del cliente il misto dice "a lui" (`OFFER_TITLE` nel sito).
+ */
+export const PAYMENT_MODE_NAME: Record<JobPaymentChoice, string> = {
+  ONLINE: "Con la carta, sul sito",
+  MIXED: "Acconto con la carta, il resto direttamente al professionista",
+  DIRECT: "Direttamente al professionista",
+};
+
 /** Testi per il cliente; la percentuale dell'acconto è quella scelta dal professionista nel preventivo. */
 export function jobPaymentChoiceCopy(
   choice: JobPaymentChoice,
@@ -317,9 +352,8 @@ export function jobPaymentChoiceCopy(
   only = false,
 ): { title: string; body?: string } {
   if (choice === "ONLINE") {
-    const full = depositPercent >= 100;
     return {
-      title: only ? (full ? "Tutto online con carta" : "Online con carta") : full ? "Tutto online con carta (consigliato)" : "Paga online con carta (consigliato)",
+      title: PAYMENT_MODE_NAME.ONLINE,
       body:
         depositPercent >= 100
           ? // Con una forbice di prezzo si paga il minimo (docs/changelog/2026-11-13-tutto-online-forbice.md).
@@ -329,7 +363,7 @@ export function jobPaymentChoiceCopy(
   }
   if (choice === "MIXED") {
     return {
-      title: "Acconto online, saldo diretto al professionista",
+      title: PAYMENT_MODE_NAME.MIXED,
       body:
         depositPercent >= 100
           ? // Al 100% con la forbice: il minimo con la carta, il resto solo se serve (Luca, 18/11/2026, docs/changelog/2026-11-18-importo-acconto.md).
@@ -338,14 +372,14 @@ export function jobPaymentChoiceCopy(
     };
   }
   // Una riga sola, senza spiegazioni (richiesta esplicita dell'utente, §228).
-  return { title: only ? "Direttamente al professionista" : "Diretto al professionista" };
+  return { title: only ? PAYMENT_MODE_NAME.DIRECT : "Diretto al professionista" };
 }
 
 /** Testi per il professionista nel modulo del preventivo. */
 export const QUOTE_PAYMENT_OPTION_LABEL: Record<JobPaymentChoice, string> = {
-  DIRECT: "Tutto diretto (contanti, bonifico...)",
-  ONLINE: "Acconto online e saldo online",
-  MIXED: "Acconto online e saldo diretto",
+  DIRECT: "Direttamente a te, in contanti o con bonifico",
+  ONLINE: PAYMENT_MODE_NAME.ONLINE,
+  MIXED: "Acconto con la carta, il resto direttamente a te",
 };
 
 export const JOB_PAYMENT_STAGE_LABEL: Record<JobPaymentOnlineStage, string> = {

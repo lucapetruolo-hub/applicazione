@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   BRAND,
   ONLINE_APP_FEE_PERCENT,
+  PAYOUT_BANK_DAYS,
   type JobPaymentSummary,
   formatEurCents,
   formatServicePriceRange,
@@ -183,7 +184,7 @@ function professionalView(payment: JobPaymentSummary): View {
     case "PAID":
       return { tone: "done", icon: "check", title: "Bonifico arrivato", body: `È sul tuo conto bancario.${unpaid}`, step: 4 };
     default:
-      return { tone: "done", icon: "landmark", title: "Bonifico partito", body: `Arriva in banca in 1-4 giorni lavorativi.${unpaid}`, step: 3 };
+      return { tone: "done", icon: "landmark", title: "Bonifico partito", body: `Arriva in banca in ${PAYOUT_BANK_DAYS}.${unpaid}`, step: 3 };
   }
 }
 

@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  describePaymentOffer,
   jobPaymentChoiceCopy,
+  ONLINE_PAYMENT_PRO_HOW,
+  PAYMENT_MODE_NAME,
+  PAYOUT_BANK_DAYS,
+  QUOTE_PAYMENT_OPTION_LABEL,
   ONLINE_APP_FEE_PERCENT,
   ONLINE_FEE_QUOTE_NOTE,
   onlineApplicationFeeHoldEurCents,
@@ -18,6 +23,7 @@ import {
   ONLINE_PAYMENT_PRO_NOTE,
 } from "./onlinePayments";
 import { categoryMayHaveTaxBonus } from "./accounting";
+import { FAQ } from "./faq";
 
 // docs/changelog/2026-12-17-pagamento-protetto.md, docs/changelog/2026-12-17-pagamento-protetto-limiti.md
 // e docs/changelog/2026-12-17-percentuali-e-sette-giorni.md: il nome "Pagamento protetto" è stato tolto,
@@ -107,4 +113,39 @@ test("l'avviso della detrazione vale anche per Infissi e serramenti", () => {
   assert.equal(categoryMayHaveTaxBonus("infissi"), true);
   assert.equal(categoryMayHaveTaxBonus("idraulico"), true);
   assert.equal(categoryMayHaveTaxBonus("pulizie"), false);
+});
+
+// docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md: un nome solo per ogni modo di pagare.
+test("ogni modo di pagare ha lo stesso nome in scheda, \"Accetta\", PDF, email e modulo del professionista", () => {
+  assert.equal(PAYMENT_MODE_NAME.ONLINE, "Con la carta, sul sito");
+  for (const percent of [20, 100]) {
+    for (const only of [true, false]) {
+      assert.equal(jobPaymentChoiceCopy("ONLINE", percent, only).title, "Con la carta, sul sito");
+      assert.equal(jobPaymentChoiceCopy("MIXED", percent, only).title, "Acconto con la carta, il resto direttamente al professionista");
+    }
+  }
+  assert.equal(jobPaymentChoiceCopy("DIRECT", 20, true).title, "Direttamente al professionista");
+  // Al professionista gli stessi nomi, con "a te".
+  assert.deepEqual(QUOTE_PAYMENT_OPTION_LABEL, {
+    ONLINE: "Con la carta, sul sito",
+    MIXED: "Acconto con la carta, il resto direttamente a te",
+    DIRECT: "Direttamente a te, in contanti o con bonifico",
+  });
+  // Nell'email e nella cronologia che legge il cliente, mai "a te" né i nomi di prima.
+  const line = describePaymentOffer({ paymentOptions: ["DIRECT", "ONLINE", "MIXED"], depositPercent: 30 });
+  assert.equal(line, "direttamente al professionista; con la carta, sul sito; acconto con la carta, il resto direttamente al professionista (acconto online 30%)");
+  for (const text of [line, ...Object.values(QUOTE_PAYMENT_OPTION_LABEL), ...Object.values(PAYMENT_MODE_NAME)]) {
+    assert.doesNotMatch(text, /online con carta|saldo online|saldo diretto|tutto diretto|consigliato/i);
+  }
+});
+
+test("i giorni del bonifico sono gli stessi dietro la \"i\" del professionista e nelle domande frequenti", () => {
+  assert.equal(PAYOUT_BANK_DAYS, "1-4 giorni lavorativi");
+  assert.ok(ONLINE_PAYMENT_PRO_HOW.includes(`arriva sulla tua banca in ${PAYOUT_BANK_DAYS}`));
+  assert.ok(FAQ.find((item) => item.id === "quando-arriva-bonifico")!.answer.includes(`in ${PAYOUT_BANK_DAYS}`));
+  assert.doesNotMatch(ONLINE_PAYMENT_PRO_HOW, /protett|garanzia/i);
+  // Stripe spiegato anche qui: chi apre solo la "i" non sa di chi è il conto.
+  assert.ok(ONLINE_PAYMENT_PRO_HOW.includes("un conto a tuo nome presso Stripe, la società che gestisce i pagamenti con carta"));
+  // Le domande frequenti usano i nomi dei modi, non "online con carta".
+  assert.equal(FAQ.filter((item) => /online con carta/i.test(item.answer)).length, 0);
 });
