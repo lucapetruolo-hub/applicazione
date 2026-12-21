@@ -948,6 +948,8 @@ export class BookingsService implements OnModuleInit {
         cancellationNote: null,
         ...(onlineRefundEurCents > 0 ? { onlineRefundEurCents } : {}),
         guidedRequestId: booking.quote?.guidedRequestId,
+        // Per il pulsante "Scrivi in chat" dell'email (Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
+        chatProfessionalProfileId: booking.professionalProfileId,
       });
     }
 
@@ -1946,6 +1948,8 @@ export class BookingsService implements OnModuleInit {
       // L'email dice che l'acconto pagato online torna, con la cifra (Luca, 20/12/2026).
       ...(onlineRefundEurCents > 0 ? { onlineRefundEurCents } : {}),
       guidedRequestId: booking.quote?.guidedRequestId,
+      // Per il pulsante "Scrivi in chat" dell'email (Luca, 21/12/2026).
+      chatProfessionalProfileId: professionalProfile.id,
       ...(recurringSkip ? { recurringSkip: true, scheduledAt: booking.scheduledAt.toISOString() } : {}),
     });
 

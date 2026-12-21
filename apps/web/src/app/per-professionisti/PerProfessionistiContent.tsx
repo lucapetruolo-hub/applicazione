@@ -322,7 +322,10 @@ const PAYMENT_STEPS: { title: string; text: string }[] = [
   // (lettura a freddo del 17/12/2026, docs/changelog/2026-12-17-scritte-pagamenti-chiare.md).
   // "A lavoro terminato" era letto "appena finisco", come il titolo della fascia (Luca, 20/12/2026,
   // docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
-  { title: "Ricevi i soldi quando il cliente conferma", text: `Il bonifico parte quando il cliente conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi.` },
+  // La regola intera dei 7 giorni sta già nella nota della stessa fascia: qui era riscritta parola per parola. Resta in
+  // breve, senza rimandi ("in questo riquadro" si leggeva come il riquadro del passo) (prova alla cieca e
+  // Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
+  { title: "Ricevi i soldi quando il cliente conferma", text: `Se non conferma, li ricevi dopo ${ONLINE_RELEASE_DAYS} giorni, se non segnala problemi.` },
 ];
 
 /**

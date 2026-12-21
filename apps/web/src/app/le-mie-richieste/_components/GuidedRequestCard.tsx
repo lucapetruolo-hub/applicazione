@@ -1145,6 +1145,7 @@ export function GuidedRequestCard({
         rebookReminder={{ guidedRequestId: request.id, remindAt: request.myState.rebookRemindAt ?? null, categorySlug: request.categorySlug }}
         careJob={isCareCategory(request.categorySlug)}
         onSeriousIncident={seriousIncidentOpen ? () => setShowSeriousModal(true) : null}
+        autoOpenChat={autoOpenChatProfessionalId === booking.professionalProfileId}
         unreadCount={combineUnreadCounts(
           bookingUnreadCounts?.get(booking.id),
           threadUnreadCounts?.get(`${request.id}:${booking.professionalProfileId}`),

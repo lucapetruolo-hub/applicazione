@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   BRAND,
   ONLINE_APP_FEE_PERCENT,
+  ONLINE_RELEASE_DAYS,
   PAYOUT_BANK_DAYS,
   type JobPaymentSummary,
   formatEurCents,
@@ -19,6 +20,9 @@ import { formatIssueDeadline } from "@/lib/leadDeadline";
 function eur(cents: number): string {
   return formatEurCents(cents);
 }
+
+/** Dopo lo sblocco: i giorni del bonifico, con le parole delle email "Acconto pagato" e "Saldo pagato". */
+const BANK_AFTER = `Poi il bonifico arriva sulla tua banca in ${PAYOUT_BANK_DAYS}.`;
 
 type Tone = "action" | "blocked" | "done" | "danger" | "neutral";
 
@@ -133,7 +137,11 @@ function professionalView(payment: JobPaymentSummary): View {
       tone: "blocked",
       icon: "lock",
       title: "Acconto ricevuto",
-      body: payment.balanceDirect ? "Lo ricevi in banca quando il cliente conferma che il lavoro è terminato." : "Lo ricevi in banca col saldo, quando il cliente conferma che il lavoro è terminato.",
+      // "Lo ricevi in banca quando conferma" non era esatto: alla conferma si sblocca, poi il bonifico ci mette
+      // `PAYOUT_BANK_DAYS`, come nelle email (Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
+      // Con la regola dei 7 giorni, come nell'email "Acconto pagato": senza, alla prova alla cieca sembrava
+      // bloccato per sempre se il cliente non conferma, e "col saldo" sembrava una condizione in più.
+      body: `Si sblocca quando il cliente conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi. ${BANK_AFTER}`,
       step: 1,
     };
   }
@@ -154,7 +162,7 @@ function professionalView(payment: JobPaymentSummary): View {
       tone: "blocked",
       icon: "lock",
       title: "Acconto trattenuto",
-      body: `Il cliente ha annullato dentro il preavviso: l'acconto resta a te. Lo ricevi in banca${until ? ` il ${until}` : " dopo i giorni di blocco"}.`,
+      body: `Il cliente ha annullato dentro il preavviso: l'acconto resta a te. Si sblocca${until ? ` il ${until}` : " dopo i giorni di blocco"}. ${BANK_AFTER}`,
       step: 1,
     };
   }
@@ -163,7 +171,7 @@ function professionalView(payment: JobPaymentSummary): View {
       tone: "blocked",
       icon: "lock",
       title: "Pagato dal cliente",
-      body: `Lo ricevi in banca quando il cliente conferma che il lavoro è terminato${until ? `, o da solo il ${until}` : ""}.`,
+      body: `Si sblocca quando il cliente conferma che il lavoro è terminato${until ? `, o da solo il ${until}` : ""}. ${BANK_AFTER}`,
       step: 1,
     };
   }

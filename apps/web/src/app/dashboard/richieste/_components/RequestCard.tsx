@@ -2579,8 +2579,10 @@ export function RequestCard({
                           Acconto online
                         </Text>
                         {/* "% del prezzo minimo": "20 %" da solo non diceva di che cosa (Luca, 20/12/2026). Campo e scritta
-                            vanno a capo insieme, così da telefono "%" non resta mai solo su una riga. */}
-                        <XStack gap="2" alignItems="center" flexWrap="nowrap">
+                            vanno a capo insieme, così da telefono "%" non resta mai solo su una riga.
+                            "Del prezzo minimo": minimo di cosa? Ora "del prezzo più basso del preventivo" (prova alla cieca e
+                            Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md). */}
+                        <XStack gap="2" alignItems="center" flexWrap="nowrap" maxWidth="100%">
                           <input
                             aria-label="Percentuale dell'acconto online"
                             type="number"
@@ -2592,8 +2594,8 @@ export function RequestCard({
                             onChange={(e) => setDepositPercentDraft(e.target.value)}
                             style={{ ...smallInputStyle, width: 72 }}
                           />
-                          <Text fontSize={16} color={brand.grafite} data-testid="quote-deposit-basis">
-                            {draftTotals.totalMaxEurCents > 0 && draftTotals.totalMinEurCents >= draftTotals.totalMaxEurCents ? "% del prezzo" : "% del prezzo minimo"}
+                          <Text fontSize={16} color={brand.grafite} flexShrink={1} minWidth={0} data-testid="quote-deposit-basis">
+                            {draftTotals.totalMaxEurCents > 0 && draftTotals.totalMinEurCents >= draftTotals.totalMaxEurCents ? "% del prezzo" : "% del prezzo più basso del preventivo"}
                           </Text>
                         </XStack>
                       </XStack>

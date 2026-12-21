@@ -196,8 +196,10 @@ function quoteTotalDetail(payload: Record<string, unknown>): { label: string; va
  */
 // Cosa sono "avviso di trattenuta" e "cassetto fiscale", in mezza riga: alla prova alla cieca nessuno dei due
 // lettori sapeva dirlo (Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
+// "Non devi pagare nulla": una fattura in arrivo sembrava un conto da pagare, come in "Come vieni pagato"
+// (Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
 const FEE_NOTICE_LINE =
-  "Con il pulsante qui sotto apri l'avviso di trattenuta in PDF: è il conto di quanto abbiamo trattenuto su questo lavoro, non è una fattura. La fattura delle trattenute arriva a inizio mese nel tuo cassetto fiscale, la tua area sul sito dell'Agenzia delle Entrate.";
+  "Con il pulsante qui sotto apri l'avviso di trattenuta in PDF: è il conto di quanto abbiamo trattenuto su questo lavoro, non è una fattura. La fattura delle trattenute arriva a inizio mese nel tuo cassetto fiscale, la tua area sul sito dell'Agenzia delle Entrate: le trattenute sono già tolte da quello che ricevi, non devi pagare nulla.";
 /** Apre il lavoro con i documenti già aperti, dove c'è "Avviso di trattenuta" (docs/changelog/2026-11-26-avviso-trattenuta.md). */
 const proFeeNoticeLink = (payload: Payload) => ({
   label: "Scarica l'avviso di trattenuta",
@@ -214,7 +216,9 @@ const PRO_RELEASE_LINE = `Si sblocca quando il cliente conferma che il lavoro è
 /** Al cliente, perché il saldo non parte da solo dalla carta (`autoChargeBalance` in BookingsService). */
 function balanceDueReason(payload: Payload): string[] {
   // Un solo pulsante, che apre il lavoro: da lì si paga o si segnala (alla prova alla cieca "dalla pagina del lavoro" non si sapeva dov'era).
-  const choice = 'Il pulsante qui sotto apre il lavoro: se sei d\'accordo paghi il saldo, se non lo sei scegli "Segnala un problema".';
+  // E se non faccio nulla? Niente parte dalla carta e il saldo resta da pagare (`balanceUnpaidAt`): prima non era
+  // scritto (prova alla cieca e Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
+  const choice = 'Il pulsante qui sotto apre il lavoro: se sei d\'accordo paghi il saldo, se non lo sei scegli "Segnala un problema". Se non fai nulla non addebitiamo niente da soli: il saldo resta da pagare e te lo ricordiamo.';
   // Di quanto è salito, quando le cifre ci sono: alla prova alla cieca il conto "180 meno 160" si faceva a mano (scelta 60 di Luca del 20/12/2026).
   const over = typeof payload.finalAmountEurCents === "number" && typeof payload.quoteMaxEurCents === "number" ? payload.finalAmountEurCents - payload.quoteMaxEurCents : 0;
   if (payload.aboveQuote === true)
@@ -1101,6 +1105,16 @@ const BUILDERS: Record<string, Builder> = {
       paragraphs: [`Ci dispiace: **${pro(ctx)}** ha annullato il lavoro per **${job(ctx)}**.`],
       details: jobDetails(ctx, note ? [{ label: "Motivo", value: note }] : []),
       cta: { label: "Chiedi un nuovo preventivo", url: `${frontendUrl()}/preventivo` },
+      // "Scrivere in chat" senza un pulsante: non si sapeva da dove (prova alla cieca e Luca, 21/12/2026,
+      // docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md). Stesso indirizzo delle email dei messaggi.
+      ...(!payload.accountClosed && str(payload.guidedRequestId) && str(payload.chatProfessionalProfileId)
+        ? {
+            secondaryLink: {
+              label: `Scrivi a ${pro(ctx)} in chat`,
+              url: `${frontendUrl()}/le-mie-richieste?tab=richieste&open=${encodeURIComponent(str(payload.guidedRequestId)!)}&chat=${encodeURIComponent(str(payload.chatProfessionalProfileId)!)}`,
+            },
+          }
+        : {}),
       // Account chiuso (docs/CHANGELOG.md §348): non c'è più nessuno a cui scrivere.
       // L'acconto pagato online torna sempre (`refundOnCancel`): detto qui, con la cifra, e non solo
       // nell'email del rimborso che arriva dopo (Luca, 20/12/2026, docs/changelog/2026-12-20-email-pagamenti.md).
@@ -1619,8 +1633,10 @@ const BUILDERS: Record<string, Builder> = {
       ONLINE_RELEASE_RULE,
     ],
     details: balanceDueDetails(payload),
-    // Apre il lavoro, non l'elenco: lì ci sono sia il pagamento sia "Segnala un problema".
-    cta: { label: "Paga il saldo", url: clientJobUrl(payload) },
+    // Apre il lavoro, non l'elenco: lì ci sono sia il pagamento sia "Segnala un problema". Con il prezzo sopra il
+    // preventivo o con voci nuove il pulsante si chiama "Apri il lavoro": "Paga il saldo" come unica strada anche
+    // per segnalare faceva paura (prova alla cieca e Luca, 21/12/2026).
+    cta: { label: payload.aboveQuote === true || payload.newItems === true ? "Apri il lavoro" : "Paga il saldo", url: clientJobUrl(payload) },
         },
   // Al cliente: acconto o saldo pagato online, con il riepilogo
   // (docs/changelog/2026-11-03-conferme-pagamento-e-abbonamento.md).

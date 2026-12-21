@@ -58,9 +58,11 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // Il passo 3 aveva lo stesso difetto del titolo: "a lavoro terminato" si leggeva "appena finisco".
     await expect(page.getByText("Ricevi i soldi quando il cliente conferma", { exact: true })).toBeVisible();
     await expect(page.getByText("Ricevi i soldi a lavoro terminato", { exact: true })).toHaveCount(0);
-    await expect(
-      page.getByText("Il bonifico parte quando il cliente conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.", { exact: true }),
-    ).toBeVisible();
+    // La regola intera dei 7 giorni non si legge più due volte nella stessa fascia: il passo 3 la dice in breve
+    // (Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
+    await expect(page.getByText("Se non conferma, li ricevi dopo 7 giorni, se non segnala problemi.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Il bonifico parte quando il cliente conferma", { exact: false })).toHaveCount(0);
+    await expect(page.getByText("7 giorni dopo che l'hai segnato come terminato", { exact: false }).filter({ visible: true })).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     // Foto di tutta la fascia (titolo e i tre passi), senza l'avviso dei cookie davanti.
     await page.getByRole("button", { name: "Solo necessari", exact: true }).click();

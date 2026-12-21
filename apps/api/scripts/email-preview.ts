@@ -184,7 +184,7 @@ add("promemoria-cliente", "Lavori e appuntamenti", "Cliente", bookingReminderCli
 add("promemoria-professionista", "Lavori e appuntamenti", "Professionista", bookingReminderProfessionalEmail({ name: "Marco", clientName: "Giulia Bianchi", clientPhone: "+39 333 1234567", clientEmail: "giulia@example.it", address: "Via Roma 10 — 20100 Milano (MI)", scheduledAt: appointment, category: "Idraulico", city: "Milano", calendarUrl: "https://calendar.google.com/calendar/render?action=TEMPLATE" }));
 notification("JOB_COMPLETED", "Cliente", "Lavori e appuntamenti", { finalAmountEurCents: 18000 });
 notification("NEW_REVIEW", "Professionista", "Lavori e appuntamenti", {});
-notification("BOOKING_CANCELED_BY_PROFESSIONAL", "Cliente", "Lavori e appuntamenti", { cancellationNote: "Imprevisto in cantiere, mi scuso.", onlineRefundEurCents: 3600 });
+notification("BOOKING_CANCELED_BY_PROFESSIONAL", "Cliente", "Lavori e appuntamenti", { cancellationNote: "Imprevisto in cantiere, mi scuso.", onlineRefundEurCents: 3600, guidedRequestId: "richiesta-di-esempio", chatProfessionalProfileId: "professionista-di-esempio" });
 notification("BOOKING_CANCELED_BY_CLIENT", "Professionista", "Lavori e appuntamenti");
 notification("BOOKING_REOPENED_BY_PROFESSIONAL", "Cliente", "Lavori e appuntamenti");
 notification("BOOKING_REOPENED_BY_CLIENT", "Professionista", "Lavori e appuntamenti");

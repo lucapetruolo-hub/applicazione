@@ -386,8 +386,11 @@ export const QUOTE_PAYMENT_OPTION_LABEL: Record<JobPaymentChoice, string> = {
  * Riga piccola sotto "Con la carta, sul sito" nel modulo del preventivo: il
  * nome da solo non diceva che c'è un acconto e poi il resto (prova alla cieca
  * e Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
+ * "Si addebita da solo": "il resto a lavoro finito con la stessa carta" lasciava il dubbio su chi lo fa partire.
+ * Solo dentro il preventivo (`autoChargeBalance` in BookingsService): sopra il massimo o con voci nuove decide
+ * il cliente (Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
  */
-export const QUOTE_ONLINE_OPTION_HINT = "Acconto quando accetta, il resto a lavoro finito con la stessa carta.";
+export const QUOTE_ONLINE_OPTION_HINT = "Acconto quando accetta; a lavoro finito il resto si addebita da solo sulla stessa carta, se resti dentro il preventivo.";
 
 export const JOB_PAYMENT_STAGE_LABEL: Record<JobPaymentOnlineStage, string> = {
   AWAITING_DEPOSIT: "Acconto da pagare",

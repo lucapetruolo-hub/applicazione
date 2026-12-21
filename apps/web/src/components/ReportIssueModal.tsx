@@ -15,7 +15,9 @@ const MAX_PHOTOS = 5;
 
 const HINT: Record<JobIssueType, string> = {
   NO_SHOW: `Dalla fine dell'appuntamento, entro ${NO_SHOW_REPORT_DAYS} giorni.`,
-  BAD_WORK: `Entro ${BAD_WORK_REPORT_DAYS} giorni dalla fine del lavoro, finché non confermi che è terminato.`,
+  // Stesse parole della spiegazione del pagamento online: "dalla fine del lavoro" sembrava un altro termine
+  // (`jobIssueTypesAllowed`; Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
+  BAD_WORK: `Entro ${BAD_WORK_REPORT_DAYS} giorni dopo che il professionista l'ha segnato come terminato, finché non confermi anche tu che è terminato.`,
 };
 
 /**
