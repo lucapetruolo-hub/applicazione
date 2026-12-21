@@ -56,7 +56,7 @@ export function OnlinePaymentsCard({
               {started ? "Completa l'attivazione dei pagamenti online" : "Attiva i pagamenti online"}
             </Text>
             <Text fontSize={16} color={brand.grafite70}>
-              {started && requirements ? `Stripe ti chiede ancora: ${requirements}` : "Fatti pagare un acconto online prima ancora di iniziare il lavoro."}{" "}
+              {started && requirements ? `Stripe ti chiede ancora: ${requirements}` : "Il cliente paga l'acconto con la carta quando accetta il preventivo."}{" "}
               <Link href="/per-professionisti/pagamenti" style={{ color: brand.cianografiaScuro, fontWeight: 600, whiteSpace: "nowrap" }}>
                 Scopri di più
               </Link>

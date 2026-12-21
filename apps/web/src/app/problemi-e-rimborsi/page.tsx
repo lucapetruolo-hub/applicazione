@@ -28,7 +28,7 @@ export default function ProblemiERimborsiPage() {
   return (
     <LegalPage
       title="Problemi e rimborsi"
-      updatedAt="20 dicembre 2026"
+      updatedAt="21 dicembre 2026"
       intro={
         <LegalSummary
           points={[
@@ -74,7 +74,15 @@ export default function ProblemiERimborsiPage() {
                     // Sopra il massimo niente addebito automatico (`autoChargeBalance` in BookingsService):
                     // Luca, 20/12/2026, lo vuole qui dentro e non nella finestra "Accetta", già lunga
                     // (docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
-                    ["Se il prezzo finale supera il preventivo", "Sopra il prezzo massimo del preventivo che hai accettato non addebitiamo nulla da soli sulla tua carta: ti scriviamo e decidi tu se pagare la differenza."],
+                    // "Decidi tu se pagare la differenza": quale differenza, e se dico no? (prova alla cieca e Luca, 21/12/2026,
+                    // docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md). Resta da pagare il prezzo finale meno il già
+                    // pagato (`balanceDueEurCents`), non solo la parte sopra il massimo; con una segnalazione aperta i soldi
+                    // restano fermi (`releaseDueAt` sospeso); senza pagamento né segnalazione, allo sblocco il professionista riceve
+                    // il già pagato e il saldo resta dovuto (`balanceUnpaidAt`, Termini punto 5).
+                    [
+                      "Se il prezzo finale supera il preventivo",
+                      `Sopra il prezzo massimo del preventivo che hai accettato, o con voci che nel preventivo non c'erano, non addebitiamo nulla da soli sulla tua carta. Ti scriviamo il conto: il prezzo finale meno quello che hai già pagato. Se sei d'accordo, paghi tu il resto dalla scheda del lavoro. Se non lo sei, scegli "Segnala un problema": non parte nessun addebito e i soldi già pagati restano fermi finché non si chiarisce. Se non paghi e non segnali nulla, ${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai già pagato passano a lui, e il resto rimane da pagare.`,
+                    ],
                     [
                       "Se qualcosa va storto",
                       // Gli stessi 7 giorni di "Se non confermi", con le stesse parole: "dalla fine del lavoro" sembrava
@@ -124,12 +132,12 @@ export default function ProblemiERimborsiPage() {
         {
           id: "lavoro-fatto-male",
           heading: `Nei ${BAD_WORK_REPORT_DAYS} giorni: il lavoro non va bene`,
-          body: `Hai ${BAD_WORK_REPORT_DAYS} giorni dalla fine del lavoro per segnalarlo, con almeno una foto, finché non confermi che è terminato: la conferma vale come accettazione del lavoro. Il professionista ha ${JOB_ISSUE_PRO_REPLY_HOURS} ore per risponderti in chat e proporti una soluzione, per esempio tornare a sistemare o restituirti una parte del prezzo: se te la propone online, la accetti con un tocco e il rimborso parte subito. Se hai pagato online e non vi accordate, o se lui non risponde, decide il nostro team dopo aver sentito entrambi, entro 2 giorni lavorativi da quando ha tutte le versioni: se ti serve qualche foto o informazione in più te la chiediamo, e hai 72 ore per rispondere. Se hai ragione ti rimborsiamo tutto, metà o una parte di quanto pagato, secondo la gravità. In questi giorni i soldi pagati online restano fermi e il professionista non li riceve.`,
+          body: `Hai ${BAD_WORK_REPORT_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato per segnalarlo, con almeno una foto, finché non confermi anche tu che è terminato: la conferma vale come accettazione del lavoro. Il professionista ha ${JOB_ISSUE_PRO_REPLY_HOURS} ore per risponderti in chat e proporti una soluzione, per esempio tornare a sistemare o restituirti una parte del prezzo: se te la propone online, la accetti con un tocco e il rimborso parte subito. Se hai pagato online e non vi accordate, o se lui non risponde, decide il nostro team dopo aver sentito entrambi, entro 2 giorni lavorativi da quando ha tutte le versioni: se ti serve qualche foto o informazione in più te la chiediamo, e hai 72 ore per rispondere. Se hai ragione ti rimborsiamo tutto, metà o una parte di quanto pagato, secondo la gravità. In questi giorni i soldi pagati online restano fermi e il professionista non li riceve.`,
         },
         {
           id: "dopo-i-7-giorni",
           heading: `Dopo i ${BAD_WORK_REPORT_DAYS} giorni o dopo la conferma`,
-          body: `I soldi pagati online arrivano al professionista ${BAD_WORK_REPORT_DAYS} giorni dopo il lavoro, o prima se confermi che è terminato: da quel momento non possiamo più rimborsarti né decidere noi. Puoi però ancora segnalare un difetto, per 2 anni, da "Segnala un problema": descrivi il problema con le foto e il professionista lo riceve in chat. Per legge il professionista risponde comunque dei difetti del suo lavoro, e conviene segnalarli appena li scopri perché la legge fissa termini brevi: il messaggio in chat resta scritto, con la data. Se non vi accordate chiudi la segnalazione dalla scheda del lavoro: puoi lasciare la recensione o, se l'avevi già lasciata, aggiornarla una volta. Resta sempre possibile rivolgersi a un organismo di mediazione, a un'associazione dei consumatori o al giudice.`,
+          body: `I soldi pagati online passano al professionista ${BAD_WORK_REPORT_DAYS} giorni dopo che ha segnato il lavoro come terminato, o prima se confermi che è terminato: da quel momento non possiamo più rimborsarti né decidere noi. Puoi però ancora segnalare un difetto, per 2 anni, da "Segnala un problema": descrivi il problema con le foto e il professionista lo riceve in chat. Per legge il professionista risponde comunque dei difetti del suo lavoro, e conviene segnalarli appena li scopri perché la legge fissa termini brevi: il messaggio in chat resta scritto, con la data. Se non vi accordate chiudi la segnalazione dalla scheda del lavoro: puoi lasciare la recensione o, se l'avevi già lasciata, aggiornarla una volta. Resta sempre possibile rivolgersi a un organismo di mediazione, a un'associazione dei consumatori o al giudice.`,
         },
         {
           id: "pagamento-diretto",

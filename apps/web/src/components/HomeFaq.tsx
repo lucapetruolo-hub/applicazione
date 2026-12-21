@@ -18,7 +18,9 @@ export function HomeFaq() {
   // Fuori da React Compiler: usa `<style jsx>` (docs/CHANGELOG.md §345).
   "use no memo";
   return (
-    <Section maxWidth={1080}>
+    // Con il titolo: senza, le domande chiuse sembravano un buco tra due sezioni (prova alla cieca e Luca, 21/12/2026,
+    // docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
+    <Section title="Domande frequenti" maxWidth={1080}>
       <div className="home-faq">
         {HOME_FAQ.map((item) => (
           <details key={item.question} className="home-faq-item">

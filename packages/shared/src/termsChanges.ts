@@ -211,6 +211,17 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,
   },
+  {
+    // Da quando partono i 7 giorni per segnalare, con le parole delle altre pagine (docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
+    version: "2026-12-21",
+    publishedAt: "2026-12-21",
+    effectiveAt: "2026-12-21",
+    summary: [
+      "Punto 6, scritto più chiaro: i 7 giorni per segnalare un lavoro non andato bene partono da quando il professionista lo ha segnato come terminato, o dalla fine dell'appuntamento se viene dopo. La regola non cambia.",
+    ],
+    // Prima del lancio: nessun avviso agli account di prova.
+    notify: false,
+  },
 ];
 
 export function findTermsChange(version: string): TermsChange | undefined {

@@ -2,7 +2,7 @@
 
 import { TimelineModal, CancelBookingModal } from "./lazyParts";
 import { useMinuteClock } from "@/lib/useMinuteClock";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -90,6 +90,7 @@ export function BookingSection({
   rebookReminder,
   careJob = false,
   onSeriousIncident = null,
+  autoOpenChat = false,
 }: {
   booking: ClientBooking;
   token: string;
@@ -107,6 +108,12 @@ export function BookingSection({
   careJob?: boolean;
   /** "Segnala un fatto grave": in vista nella scheda per Babysitter e Dogsitter, per gli altri nel menu. */
   onSeriousIncident?: (() => void) | null;
+  /**
+   * Arrivo da un link `?chat=<professionista>` (email dei messaggi, "Scrivi in chat" dell'email "Lavoro annullato"):
+   * con un lavoro fissato o annullato il preventivo accettato è richiuso e la chat non si apriva
+   * (Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
+   */
+  autoOpenChat?: boolean;
 }) {
   const [showClientCompleteModal, setShowClientCompleteModal] = useState(false);
   // Da "Le mie recensioni" si arriva con ?recensione=<id>: la finestra si apre
@@ -123,6 +130,14 @@ export function BookingSection({
   const [issueBusy, setIssueBusy] = useState(false);
   const [issueError, setIssueError] = useState<string | null>(null);
   const [effectiveUnreadCount, dismissUnread] = useDismissableUnreadCount(unreadCount);
+  // Una volta sola, come `autoOpenTimeline` di QuoteCard. Mai con l'account del professionista chiuso: non c'è più nessuno a cui scrivere.
+  const autoOpenedChatRef = useRef(false);
+  useEffect(() => {
+    if (autoOpenChat && !autoOpenedChatRef.current && booking.guidedRequestId && !booking.professionalAccountDeleted) {
+      autoOpenedChatRef.current = true;
+      setShowTimeline(true);
+    }
+  }, [autoOpenChat, booking.guidedRequestId, booking.professionalAccountDeleted]);
 
   async function handleReopenBooking() {
     setReopenError(null);

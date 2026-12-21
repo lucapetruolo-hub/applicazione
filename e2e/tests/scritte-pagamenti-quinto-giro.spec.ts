@@ -104,17 +104,23 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const firstQuestion = page.locator(".home-faq-item").first();
     await expect(firstQuestion).toBeVisible();
     await more.scrollIntoViewIfNeeded();
-    // 57: senza i prezzi le domande non hanno titolo. Prima tra il link e la prima domanda c'erano 112 px da telefono
-    // e 128 da computer (due spazi di sezione sommati): ora uno solo.
+    // 57: prima tra il link e le domande c'erano 112 px da telefono e 128 da computer (due spazi di sezione sommati):
+    // ora uno solo. Dal 21/12/2026 le domande hanno il titolo "Domande frequenti" (scelta 65 di Luca,
+    // docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md): lo spazio si misura fino al titolo.
+    const faqTitle = page.getByRole("heading", { name: "Domande frequenti", exact: true });
+    await expect(faqTitle).toBeVisible();
     const gap = await page.evaluate(() => {
       const link = document.querySelector('a.home-section-action[href="/problemi-e-rimborsi"]')!.getBoundingClientRect();
+      const title = [...document.querySelectorAll("h2, h3")].find((el) => el.textContent?.trim() === "Domande frequenti")!.getBoundingClientRect();
       const question = document.querySelector(".home-faq-item")!.getBoundingClientRect();
-      return Math.round(question.top - link.bottom);
+      // Il titolo sta sopra la prima domanda.
+      if (title.bottom > question.top) return -1;
+      return Math.round(title.top - link.bottom);
     });
     // Solo quando i prezzi non ci sono (in locale è così): con i prezzi sopra, le domande stanno dentro quella sezione.
     if ((await page.locator(".home-faq-alone").count()) > 0) {
-      expect(gap, "spazio tra Scopri di più e la prima domanda").toBeGreaterThanOrEqual(40);
-      expect(gap, "spazio tra Scopri di più e la prima domanda").toBeLessThanOrEqual(72);
+      expect(gap, "spazio tra Scopri di più e il titolo delle domande").toBeGreaterThanOrEqual(40);
+      expect(gap, "spazio tra Scopri di più e il titolo delle domande").toBeLessThanOrEqual(72);
     }
     // La sezione compare con una dissolvenza: si aspetta che sia finita prima della foto.
     await page.waitForTimeout(1200);

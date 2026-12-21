@@ -106,4 +106,11 @@ describe("lavoro annullato dal professionista: l'email sa quanto torna al client
     const payload = notify.mock.calls.find((call) => call[1] === "BOOKING_CANCELED_BY_PROFESSIONAL")![2] as Record<string, unknown>;
     expect("onlineRefundEurCents" in payload).toBe(false);
   });
+
+  // Scelta 69 di Luca del 21/12/2026: l'email ha il pulsante che apre la chat con quel professionista.
+  it("passa la richiesta e il professionista, per il pulsante \"Scrivi in chat\"", async () => {
+    const { service, notify } = buildService(0);
+    await service.cancelByProfessional("pro-user-1", "bk-1", {});
+    expect(notify).toHaveBeenCalledWith("client-1", "BOOKING_CANCELED_BY_PROFESSIONAL", expect.objectContaining({ guidedRequestId: "gr-1", chatProfessionalProfileId: "pro-1" }));
+  });
 });

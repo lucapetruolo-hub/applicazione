@@ -31,7 +31,7 @@ describe("email dei pagamenti online", () => {
   });
 
   it("40: \"Paga il saldo\" dice perché il saldo non parte da solo", () => {
-    expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, aboveQuote: true })).toContain('Il prezzo finale supera il preventivo che hai accettato: per questo non lo addebitiamo noi sulla tua carta. Il pulsante qui sotto apre il lavoro: se sei d\'accordo paghi il saldo, se non lo sei scegli "Segnala un problema".');
+    expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, aboveQuote: true })).toContain('Il prezzo finale supera il preventivo che hai accettato: per questo non lo addebitiamo noi sulla tua carta. Il pulsante qui sotto apre il lavoro: se sei d\'accordo paghi il saldo, se non lo sei scegli "Segnala un problema". Se non fai nulla');
     expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, newItems: true })).toContain("ci sono voci che nel preventivo non c'erano: per questo non lo addebitiamo noi");
     expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, autoChargeFailed: true })).toContain("L'addebito sulla carta dell'acconto non è riuscito");
     // Il pulsante apre proprio quel lavoro, dove si paga o si segnala.
@@ -99,7 +99,35 @@ describe("email dei pagamenti online", () => {
     for (const type of ["JOB_DEPOSIT_PAID", "JOB_BALANCE_PAID"]) {
       const text = body(type, { amountEurCents: 2400 });
       expect(text).toContain("l'avviso di trattenuta in PDF: è il conto di quanto abbiamo trattenuto su questo lavoro, non è una fattura.");
-      expect(text).toContain("nel tuo cassetto fiscale, la tua area sul sito dell'Agenzia delle Entrate.");
+      expect(text).toContain("nel tuo cassetto fiscale, la tua area sul sito dell'Agenzia delle Entrate");
     }
+  });
+
+  // Scelte 64, 68, 69 di Luca del 21/12/2026 (docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
+  it("64: \"Paga il saldo\" sopra il preventivo: pulsante \"Apri il lavoro\" e cosa succede se non si fa nulla", () => {
+    for (const reason of [{ aboveQuote: true }, { newItems: true }]) {
+      const mail = email("JOB_BALANCE_DUE", { amountEurCents: 5000, guidedRequestId: "gr-1", ...reason });
+      expect(mail.cta).toEqual({ label: "Apri il lavoro", url: expect.stringContaining("open=gr-1") });
+      expect(mail.paragraphs.join(" ")).toContain("Se non fai nulla non addebitiamo niente da soli: il saldo resta da pagare e te lo ricordiamo.");
+    }
+    // Quando c'è solo da pagare, il pulsante dice ancora cosa fa.
+    expect(email("JOB_BALANCE_DUE", { amountEurCents: 5000 }).cta!.label).toBe("Paga il saldo");
+    expect(email("JOB_BALANCE_DUE", { amountEurCents: 5000, autoChargeFailed: true }).cta!.label).toBe("Paga il saldo");
+  });
+
+  it("68: la fattura delle trattenute non è da pagare", () => {
+    for (const type of ["JOB_DEPOSIT_PAID", "JOB_BALANCE_PAID"]) {
+      expect(body(type, { amountEurCents: 2400 })).toContain("le trattenute sono già tolte da quello che ricevi, non devi pagare nulla.");
+    }
+  });
+
+  it("69: lavoro annullato, un pulsante apre la chat con quel professionista", () => {
+    const mail = email("BOOKING_CANCELED_BY_PROFESSIONAL", { guidedRequestId: "gr-1", chatProfessionalProfileId: "pro-9" });
+    expect(mail.secondaryLink).toEqual({ label: "Scrivi a Idraulica Rossi in chat", url: expect.stringMatching(/\/le-mie-richieste\?tab=richieste&open=gr-1&chat=pro-9$/) });
+    // Account chiuso: non c'è più nessuno a cui scrivere. Senza gli id: nessun pulsante rotto.
+    expect(email("BOOKING_CANCELED_BY_PROFESSIONAL", { guidedRequestId: "gr-1", chatProfessionalProfileId: "pro-9", accountClosed: true }).secondaryLink).toBeUndefined();
+    expect(email("BOOKING_CANCELED_BY_PROFESSIONAL", { guidedRequestId: "gr-1" }).secondaryLink).toBeUndefined();
+    // Visita saltata di un lavoro ricorrente: resta il suo pulsante, niente chat in più.
+    expect(email("BOOKING_CANCELED_BY_PROFESSIONAL", { guidedRequestId: "gr-1", chatProfessionalProfileId: "pro-9", recurringSkip: true }).secondaryLink).toBeUndefined();
   });
 });
