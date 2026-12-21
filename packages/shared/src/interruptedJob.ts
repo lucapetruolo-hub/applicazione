@@ -21,7 +21,10 @@ export function interruptedJobText(input: {
   quoteMaxEurCents: number;
 }): string {
   const who = `${input.businessName} ha interrotto il lavoro ${ROME_DAY.format(new Date(input.interruptedAt))}${input.askedByClient ? ", come avevi chiesto" : ""}.`;
-  const reason = input.reason?.trim() ? ` Motivo: "${trimEndChars(input.reason.trim(), ". ")}".` : "";
+  // "con le sue parole": il motivo lo scrive il professionista, e il cliente si leggeva
+  // in terza persona ("La cliente deve…", quinta prova alla cieca, Luca sì il 21/12,
+  // docs/changelog/2026-12-21-annulla-date-prezzo-motivo.md).
+  const reason = input.reason?.trim() ? ` Il motivo, con le sue parole: "${trimEndChars(input.reason.trim(), ". ")}".` : "";
   const quote = input.quoteMinEurCents > 0 || input.quoteMaxEurCents > 0 ? formatEurRange(input.quoteMinEurCents, input.quoteMaxEurCents) : null;
   const money =
     input.finalAmountEurCents != null

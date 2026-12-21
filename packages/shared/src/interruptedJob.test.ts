@@ -9,7 +9,7 @@ test("Interrotto: chi, quando, perché e quanto chiede", () => {
   // Gli importi hanno lo spazio che non va a capo prima di "€".
   assert.equal(
     interruptedJobText(base).replace(/\u00a0/g, " "),
-    'Ricci Decorazioni ha interrotto il lavoro giovedì 17 dicembre. Motivo: "Manca la vernice scelta". Per il lavoro fatto chiede 450 €, al posto di 800–950 € del preventivo.',
+    'Ricci Decorazioni ha interrotto il lavoro giovedì 17 dicembre. Il motivo, con le sue parole: "Manca la vernice scelta". Per il lavoro fatto chiede 450 €, al posto di 800–950 € del preventivo.',
   );
   assert.match(interruptedJobText({ ...base, askedByClient: true }), /giovedì 17 dicembre, come avevi chiesto\./);
   assert.equal(interruptedJobText({ ...base, reason: null, finalAmountEurCents: null }), "Ricci Decorazioni ha interrotto il lavoro giovedì 17 dicembre.");

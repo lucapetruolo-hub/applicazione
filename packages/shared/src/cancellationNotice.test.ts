@@ -29,3 +29,10 @@ test("annullare dopo un'altra data: si dice quanto è l'acconto pagato", () => {
   assert.match(freeCancel("professional", true, 24, 30000).replace(/\u00a0/g, " "), /può annullare: l'acconto di 300 € gli torna sulla carta\./);
   assert.match(freeCancel("client", true, 24, null), /puoi annullare il lavoro: l'acconto ti torna sulla carta\./);
 });
+
+// Quinta prova alla cieca: "nessuna delle due date: quali?" (Luca sì il 21/12,
+// docs/changelog/2026-12-21-annulla-date-prezzo-motivo.md).
+test("annullare dopo un'altra data: si dice quali sono le due date", () => {
+  assert.match(freeCancel("client", true, 24), /^Se non ti va bene né la data di adesso né la nuova, finché non rispondi/);
+  assert.match(freeCancel("professional", false, 24), /^Se al cliente non va bene né la data di adesso né la nuova, finché non risponde/);
+});

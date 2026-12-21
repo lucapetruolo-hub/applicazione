@@ -328,7 +328,8 @@ export function rescheduleFreeCancelText(
   // Quanto è l'acconto pagato (terza prova alla cieca, Luca sì il 20/12,
   // docs/changelog/2026-12-20-lavoro-interrotto-pagamento.md).
   const deposit = depositPaidEurCents && depositPaidEurCents > 0 ? `l'acconto di ${formatEur(depositPaidEurCents)}` : "l'acconto";
-  // "nessuna delle due date" e "ti torna sulla carta": lettura a freddo del 17/12 (Luca sì).
+  // "ti torna sulla carta": lettura a freddo del 17/12 (Luca sì). "né la data di adesso né la nuova" al posto di
+  // "nessuna delle due date" (quinta prova alla cieca, Luca sì il 21/12, docs/changelog/2026-12-21-annulla-date-prezzo-motivo.md).
   // "Dopo, valgono le regole di sempre" e le ore vere al posto di "dentro il
   // preavviso": prova alla cieca del 17/12 (Luca sì,
   // docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
@@ -336,10 +337,10 @@ export function rescheduleFreeCancelText(
   const late = `anche se mancano meno di ${cancellationNoticeLabel(noticeHours)}`;
   if (audience === "professional") {
     return onlineDeposit
-      ? `Se al cliente non va bene nessuna delle due date, finché non risponde può annullare: ${deposit} gli torna sulla carta. ${after}`
-      : `Se al cliente non va bene nessuna delle due date, finché non risponde può annullare il lavoro, ${late}. ${after}`;
+      ? `Se al cliente non va bene né la data di adesso né la nuova, finché non risponde può annullare: ${deposit} gli torna sulla carta. ${after}`
+      : `Se al cliente non va bene né la data di adesso né la nuova, finché non risponde può annullare il lavoro, ${late}. ${after}`;
   }
   return onlineDeposit
-    ? `Se non ti va bene nessuna delle due date, finché non rispondi puoi annullare il lavoro: ${deposit} ti torna sulla carta. ${after}`
-    : `Se non ti va bene nessuna delle due date, finché non rispondi puoi annullare il lavoro, ${late}. ${after}`;
+    ? `Se non ti va bene né la data di adesso né la nuova, finché non rispondi puoi annullare il lavoro: ${deposit} ti torna sulla carta. ${after}`
+    : `Se non ti va bene né la data di adesso né la nuova, finché non rispondi puoi annullare il lavoro, ${late}. ${after}`;
 }
