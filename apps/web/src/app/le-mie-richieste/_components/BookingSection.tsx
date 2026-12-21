@@ -1028,18 +1028,6 @@ export function BookingSection({
               </Text>
             </XStack>
           ))}
-          {/* Il "da… a…" del preventivo sopra il totale, come nella scheda del professionista
-              (docs/changelog/2026-12-01-riquadro-pagamenti.md). */}
-          {priceText && (totals.totalMinEurCents !== booking.finalAmountEurCents || totals.totalMaxEurCents !== booking.finalAmountEurCents) ? (
-            <XStack justifyContent="space-between" gap="2">
-              <Text fontSize={16} color={brand.grafite70}>
-                Prezzo del preventivo
-              </Text>
-              <Text fontSize={16} color={brand.grafite70} style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
-                {priceText}
-              </Text>
-            </XStack>
-          ) : null}
           <XStack justifyContent="space-between" gap="2">
             <Text fontSize={16} fontWeight="700" color={brand.grafite}>
               Totale
@@ -1048,6 +1036,13 @@ export function BookingSection({
               {formatEurCents(booking.finalAmountEurCents)}
             </Text>
           </XStack>
+          {/* Il preventivo sotto il totale, solo per confronto: tra le voci sembrava una spesa
+              in più (quinta prova alla cieca, Luca sì il 21/12, docs/changelog/2026-12-21-annulla-date-prezzo-motivo.md). */}
+          {priceText && (totals.totalMinEurCents !== booking.finalAmountEurCents || totals.totalMaxEurCents !== booking.finalAmountEurCents) ? (
+            <Text fontSize={13} color={brand.grafite70} data-testid="quote-price-compare">
+              Per confronto, il preventivo era {priceText}.
+            </Text>
+          ) : null}
           {booking.completionChangeReason ? (
             <Text fontSize={13} color={brand.grafite70}>
               Perché è diverso dal preventivo: {booking.completionChangeReason}

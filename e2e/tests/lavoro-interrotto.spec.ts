@@ -110,10 +110,13 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const info = clientPage.getByTestId("interrupted-info");
     await expect(info).toContainText("ha interrotto il lavoro");
     await expect(info).toContainText("come avevi chiesto");
-    await expect(info).toContainText('Motivo: "D\'accordo con il cliente, fatta una stanza su tre"');
+    await expect(info).toContainText('Il motivo, con le sue parole: "D\'accordo con il cliente, fatta una stanza su tre"');
     await expect(info).toContainText("Per il lavoro fatto chiede");
     // Come si paga e "Non sei d'accordo?" (Luca sì il 20/12, docs/changelog/2026-12-20-lavoro-interrotto-pagamento.md).
     await expect(clientPage.getByTestId("interrupted-payment")).toContainText("lo paghi direttamente a");
+    // Il preventivo sotto il totale, solo per confronto (Luca sì il 21/12, docs/changelog/2026-12-21-annulla-date-prezzo-motivo.md).
+    await expect(clientPage.getByTestId("quote-price-compare")).toContainText("Per confronto, il preventivo era");
+    await expect(clientPage.getByText("Prezzo del preventivo", { exact: true })).toHaveCount(0);
     await clientPage.getByTestId("interrupted-disagree").click();
     await expect(clientPage.getByRole("dialog", { name: "Segnala un problema" })).toBeVisible();
     await clientPage.keyboard.press("Escape");

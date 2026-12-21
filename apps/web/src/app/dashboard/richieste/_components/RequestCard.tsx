@@ -1706,18 +1706,6 @@ export function RequestCard({
               ))}
               {stage === "completata" && booking?.finalAmountEurCents != null ? (
                 <YStack borderTopWidth={1} borderTopColor={brand.filetto} paddingTop={6} marginTop={2} gap={2}>
-                {/* Il "da… a…" del preventivo sopra l'importo finale: così le voci a forbice
-                    tornano con il prezzo chiuso (docs/changelog/2026-12-01-riquadro-pagamenti.md). */}
-                {priceRange && priceRange.totalMaxEurCents > 0 && (priceRange.totalMinEurCents !== booking.finalAmountEurCents || priceRange.totalMaxEurCents !== booking.finalAmountEurCents) ? (
-                  <XStack justifyContent="space-between" gap="3">
-                    <Text fontSize={16} color={brand.grafite70}>
-                      Prezzo del preventivo
-                    </Text>
-                    <Text fontSize={16} color={brand.grafite70} style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
-                      {formatEurRange(priceRange.totalMinEurCents, priceRange.totalMaxEurCents)}
-                    </Text>
-                  </XStack>
-                ) : null}
                 <XStack justifyContent="space-between">
                   <Text fontSize={16} fontWeight="800" color={brand.grafite}>
                     Importo finale
@@ -1726,6 +1714,13 @@ export function RequestCard({
                     {formatEurCents(booking.finalAmountEurCents)}
                   </Text>
                 </XStack>
+                {/* Il preventivo sotto l'importo finale, solo per confronto (Luca sì il 21/12,
+                    docs/changelog/2026-12-21-annulla-date-prezzo-motivo.md). */}
+                {priceRange && priceRange.totalMaxEurCents > 0 && (priceRange.totalMinEurCents !== booking.finalAmountEurCents || priceRange.totalMaxEurCents !== booking.finalAmountEurCents) ? (
+                  <Text fontSize={13} color={brand.grafite70} data-testid="quote-price-compare">
+                    Per confronto, il preventivo era {formatEurRange(priceRange.totalMinEurCents, priceRange.totalMaxEurCents)}.
+                  </Text>
+                ) : null}
                 </YStack>
               ) : priceRange && (priceRange.totalMinEurCents > 0 || priceRange.totalMaxEurCents > 0) ? (
                 <XStack justifyContent="space-between" borderTopWidth={1} borderTopColor={brand.filetto} paddingTop={6} marginTop={2}>
@@ -2904,7 +2899,9 @@ export function RequestCard({
                     setMoveVisitId(null);
                   }}
                 >
-                  Annulla
+                  {/* Non "Annulla": sembrava annullare il lavoro (quinta prova alla cieca, Luca sì il 21/12,
+                      docs/changelog/2026-12-21-annulla-date-prezzo-motivo.md). */}
+                  Chiudi senza inviare
                 </CardButton>
               </XStack>
             </YStack>
