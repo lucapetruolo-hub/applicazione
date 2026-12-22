@@ -367,12 +367,22 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.keyboard.press("Escape");
 
     // Prezzo sopra il minimo, saldo in attesa delle 48 ore: confermando parte dalla stessa carta.
-    await prisma.jobPayment.update({ where: { bookingId: booking.id }, data: { balanceAutoChargeAt: new Date(Date.now() + 40 * 60 * 60 * 1000) } });
+    // Come lo fissa l'API (`endOfItalianDayFrom`): le 23 italiane di dopodomani, qui scritte a mano (22:00 UTC d'inverno, 21:00 d'estate).
+    const in48 = new Date(Date.now() + 48 * 60 * 60 * 1000);
+    const summer = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", timeZoneName: "short" }).format(in48).includes("+2");
+    const at23 = new Date(Date.UTC(in48.getUTCFullYear(), in48.getUTCMonth(), in48.getUTCDate(), summer ? 21 : 22));
+    await prisma.jobPayment.update({ where: { bookingId: booking.id }, data: { balanceAutoChargeAt: at23 } });
     await clientPage.reload();
     await clientPage.getByRole("button", { name: "Tutto bene" }).first().click();
-    await expect(dialog).toContainText(/Con la carta finora hai pagato 30,00\s€ su 100,00\s€\. Il resto, 70,00\s€, parte dalla stessa carta: subito se confermi, se no \S+ \d+ \S+, se non segnali un problema\./);
+    await expect(dialog).toContainText(/Con la carta finora hai pagato 30,00\s€ su 100,00\s€\. Il resto, 70,00\s€, parte dalla stessa carta: subito se confermi, se no \S+ \d+ \S+ alle 23, se non segnali un problema\./);
     await clientPage.waitForTimeout(400);
     await clientPage.screenshot({ path: `test-results/conferma-resto-carta-${device}.png` });
+    // Sulla scheda il giorno e un'ora tonda: l'addebito parte alle 23 (Luca 22/12/2026,
+    // docs/changelog/2026-12-22-addebito-a-fine-giornata.md).
+    await clientPage.keyboard.press("Escape");
+    await expect(clientPage.getByText(/Se va bene non devi fare nulla: \S+ \d+ \S+ alle 23 prendiamo 70,00\s€ dalla carta dell'acconto/)).toBeVisible();
+    await clientPage.getByText(/Se va bene non devi fare nulla/).scrollIntoViewIfNeeded();
+    await clientPage.screenshot({ path: `test-results/scheda-addebito-giorno-${device}.png` });
     await clientPage.context().close();
   });
 }

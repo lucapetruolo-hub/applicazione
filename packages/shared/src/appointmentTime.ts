@@ -178,3 +178,38 @@ export function bookingMoment(
   if (booking.status === "COMPLETED") return { kind: "over" };
   return appointmentMoment(booking.scheduledAt, booking.scheduledEndAt, booking.onTheWayAt, now);
 }
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Le 23:00 italiane del giorno di `from`, o del giorno dopo se `from` è già più tardi: un momento vero (non
+ * un'ora di parete). Per gli addebiti da soli sulla carta (Luca 22/12/2026,
+ * docs/changelog/2026-12-22-addebito-a-fine-giornata.md): le email e la scheda scrivono solo il giorno, quindi
+ * l'addebito non deve partire prima che quel giorno sia finito. Prima partiva all'ora esatta dopo le 48 ore
+ * ("giovedì alle 07:01", che ai lettori sembrava strano).
+ */
+export function endOfItalianDayFrom(from: Date, endHour = 23): Date {
+  const offsetAt = (instant: number): number => Math.round((wallClockNow(new Date(instant)).getTime() - instant) / 60000) * 60000;
+  const wall = from.getTime() + offsetAt(from.getTime());
+  const day = new Date(wall);
+  let end = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), endHour, 0, 0);
+  if (wall > end) end += 24 * HOUR_MS;
+  // L'ora legale può cambiare tra `from` e la fine del giorno: lo scarto si riprende in quel momento.
+  return new Date(end - offsetAt(end - offsetAt(end)));
+}
+
+/** "giovedì 24 dicembre" in ora italiana, per un momento vero (non un'ora di parete). */
+export function formatItalianDay(value: DateLike): string {
+  return toDate(value).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
+}
+
+/**
+ * "giovedì 24 dicembre alle 23": quando parte un addebito da solo (`endOfItalianDayFrom`). Il solo giorno, e poi
+ * "a fine giornata", lasciavano il dubbio se quel giorno fosse compreso e fino a che ora (due giri di prova alla
+ * cieca del 22/12/2026); un'ora tonda non sembra strana come "alle 07:01".
+ */
+export function formatAutoChargeDay(value: DateLike): string {
+  const date = toDate(value);
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Rome" }).format(date));
+  return `${formatItalianDay(date)} alle ${hour}`;
+}

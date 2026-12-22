@@ -1,6 +1,6 @@
 import { formatEur, formatEurCents, quotePriceTotals } from "./professionals";
 import { formatPaymentCard } from "./paymentCard";
-import { formatAppointmentDate } from "./appointmentTime";
+import { formatAutoChargeDay } from "./appointmentTime";
 import { BANK_DISPUTE_OPEN_STATUSES, BANK_DISPUTE_REVIEW_STATUSES, type ProfessionalBankDispute } from "./bankDisputes";
 
 /**
@@ -1008,7 +1008,7 @@ export function confirmJobMoneyLine(
   const due = payment.balanceDueEurCents;
   if (due > 0 && payment.balanceAutoChargeAt) {
     // Il giorno in cui parte da solo: "Non ora" non lo ferma, solo "C'è un problema" (prova alla cieca del 22/12/2026).
-    const day = formatAppointmentDate(new Date(payment.balanceAutoChargeAt), { weekday: "long", day: "numeric", month: "long" });
+    const day = formatAutoChargeDay(payment.balanceAutoChargeAt);
     return `Con la carta finora hai pagato ${paidOf}. Il resto, ${formatEurCents(due)}, parte dalla stessa carta: subito se confermi, se no ${day}, se non segnali un problema.`;
   }
   if (due > 0) {

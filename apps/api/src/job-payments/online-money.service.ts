@@ -13,6 +13,7 @@ import {
   onlineApplicationFeeHoldEurCents,
   onlineFeeWithVatEurCents,
   BALANCE_AUTO_CHARGE_WAIT_HOURS,
+  endOfItalianDayFrom,
   onlineBalanceDueEurCents,
   onlineTargetEurCents,
   onlineCanRelease,
@@ -1147,7 +1148,9 @@ export class OnlineMoneyService {
     // Prezzo finale sopra il minimo (decisione di Luca del 13/11): prima 48 ore
     // al cliente per dire "Va bene" o "Non sono d'accordo", poi la carta.
     if (due > 0 && opts.autoCharge && opts.waitForClient && jp.savedPaymentMethodId && !jp.balanceDirect) {
-      const autoChargeAt = new Date((opts.now ?? new Date()).getTime() + BALANCE_AUTO_CHARGE_WAIT_HOURS * 60 * 60 * 1000);
+      // Almeno 48 ore, fino alla fine di quel giorno: si scrive solo il giorno (Luca 22/12/2026,
+      // docs/changelog/2026-12-22-addebito-a-fine-giornata.md).
+      const autoChargeAt = endOfItalianDayFrom(new Date((opts.now ?? new Date()).getTime() + BALANCE_AUTO_CHARGE_WAIT_HOURS * 60 * 60 * 1000));
       await this.prisma.jobPayment.update({ where: { id: jp.id }, data: { balanceAutoChargeAt: autoChargeAt } });
       return { balanceDueEurCents: due, autoChargedEurCents: 0, autoChargeAt };
     }
@@ -1213,7 +1216,8 @@ export class OnlineMoneyService {
     if (!jp.savedPaymentMethodId || jp.balanceDirect || jp.booking.finalAmountEurCents === null || !balanceChargeableAfterIssue(jp.booking.issue)) return null;
     const due = onlineBalanceDueEurCents(onlineTargetEurCents(jp.booking.finalAmountEurCents, jp), jp.paidEurCents);
     if (due <= 0) return null;
-    const autoChargeAt = new Date(now.getTime() + BALANCE_AFTER_ISSUE_HOURS * 60 * 60 * 1000);
+    // Come sopra: almeno 24 ore, fino alla fine di quel giorno.
+    const autoChargeAt = endOfItalianDayFrom(new Date(now.getTime() + BALANCE_AFTER_ISSUE_HOURS * 60 * 60 * 1000));
     const releaseAfter = new Date(autoChargeAt.getTime() + 2 * 60 * 60 * 1000);
     await this.prisma.jobPayment.update({
       where: { id: jp.id },
