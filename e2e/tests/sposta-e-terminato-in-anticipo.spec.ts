@@ -385,4 +385,28 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.screenshot({ path: `test-results/scheda-addebito-giorno-${device}.png` });
     await clientPage.context().close();
   });
+
+  // Pagamento diretto: la conferma vale come "ho pagato", quindi la cifra si scrive (Luca 22/12/2026,
+  // docs/changelog/2026-12-22-dopo-la-conferma-quattro-migliorie.md).
+  test(`pagamento diretto: la finestra di conferma dice quanto hai pagato (${device})`, async ({ browser }) => {
+    const { client, booking } = await bookedJob(`Diretto Cifra ${device}`, `Cambio del rubinetto (${device}).`);
+    const yesterday = new Date(Date.now() - 26 * 60 * 60 * 1000);
+    await prisma.booking.update({
+      where: { id: booking.id },
+      data: { scheduledAt: yesterday, scheduledEndAt: new Date(yesterday.getTime() + 2 * 60 * 60 * 1000), status: "COMPLETED", professionalCompletedAt: new Date(), finalAmountEurCents: 12000 },
+    });
+    await prisma.jobPayment.update({ where: { bookingId: booking.id }, data: { paymentMethod: "DIRECT" } });
+    const clientPage = await pageAsClient(browser, client.id, size);
+    await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
+    await clientPage.getByRole("button", { name: "Tutto bene" }).first().click();
+    const dialog = clientPage.getByRole("dialog", { name: "Lavoro terminato" });
+    await expect(dialog).toContainText(/Confermando dici anche di aver pagato 120,00\s€ al professionista\. Se non l'hai ancora pagato, premi “Non ora”\./);
+    await clientPage.waitForTimeout(400);
+    await clientPage.screenshot({ path: `test-results/conferma-diretto-cifra-${device}.png` });
+    await clientPage.goto("/problemi-e-rimborsi#se-non-sei-d-accordo");
+    await expect(clientPage.getByRole("heading", { name: "Se non sei d'accordo con la nostra decisione" })).toBeVisible();
+    await clientPage.waitForTimeout(400);
+    await clientPage.screenshot({ path: `test-results/problemi-non-d-accordo-${device}.png` });
+    await clientPage.context().close();
+  });
 }

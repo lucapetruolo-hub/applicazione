@@ -495,6 +495,20 @@
   font-weight: 700;
   white-space: normal;
 }
+/* Lavoro annullato: in grassetto sembrava un prezzo da incassare o da pagare. */
+.table td.priceCanceled,
+span.priceCanceled {
+  font-weight: 400;
+  color: var(--c-grafite70, #5e5a54);
+}
+/* Lo stato si legge intero: se la colonna è stretta va a capo dentro la pillola
+   (docs/changelog/2026-12-22-annullato-prezzo-non-finito-stato.md). */
+.table .tag {
+  white-space: normal;
+  overflow: visible;
+  border-radius: 12px;
+  line-height: 1.25;
+}
 .table td.cardCell {
   padding: 10px 12px 14px;
   background: #fcf8f3;

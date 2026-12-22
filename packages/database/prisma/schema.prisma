@@ -2703,6 +2703,9 @@ model JobPayment {
   // Saldo non pagato entro 7 giorni: il professionista riceve l'acconto e il
   // caso arriva al nostro team.
   balanceUnpaidAt          DateTime?
+  // Promemoria al cliente del saldo da pagare, a metà dei 7 giorni: una volta sola
+  // (docs/changelog/2026-12-22-dopo-la-conferma-quattro-migliorie.md).
+  balanceReminderSentAt    DateTime?
   // Contestazione aperta dal cliente presso la sua banca (chargeback,
   // docs/CHANGELOG.md §236): finché è aperta i soldi non passano al
   // professionista. Stato Stripe: needs_response, under_review, won, lost, ...

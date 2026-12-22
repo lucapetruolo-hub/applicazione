@@ -70,6 +70,13 @@ for (const [device, size] of [
       await expect(fixedRow.locator("td").last()).toContainText("1.250–1.480");
       expect(await cut()).toBe(false);
       await fixedRow.locator("td").last().evaluate((cell) => { cell.textContent = (cell.textContent ?? "").replace("1.250–1.480", "80–120"); });
+      // Lo stato si legge intero, anche quello più lungo
+      // (docs/changelog/2026-12-22-annullato-prezzo-non-finito-stato.md).
+      for (const label of ["Preventivo ricevuto", "In attesa di preventivo"]) {
+        const pill = page.locator("td").getByText(label, { exact: true });
+        await expect(pill).toBeVisible();
+        expect(await pill.evaluate((node) => node.scrollWidth <= node.clientWidth + 1 && node.getBoundingClientRect().right <= node.closest("td")!.getBoundingClientRect().right)).toBe(true);
+      }
       // "Ultimo aggiornamento": l'accettazione del preventivo, con data e ora.
       await expect(page.locator(`#request-${fixed.request.id}`)).toContainText(/accettato/);
       // "Documenti": il preventivo del lavoro fissato si scarica dalla riga.

@@ -410,6 +410,11 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   if (type === "JOB_ISSUE_ESCALATED" && data.accountClosed === true) {
     return { icon: "⚖️", message: "Il cliente ha chiuso l'account: la segnalazione è passata al nostro team. Invia la tua versione entro 72 ore." };
   }
+  // Promemoria a metà dei 7 giorni (docs/changelog/2026-12-22-dopo-la-conferma-quattro-migliorie.md).
+  if (type === "JOB_BALANCE_DUE" && data.reminder === true) {
+    const day = typeof data.releaseDueAt === "string" ? formatAutoChargeDay(data.releaseDueAt) : null;
+    return { icon: "💳", message: `Promemoria: resta da pagare il saldo del lavoro${day ? `. Pagalo entro ${day}` : ""}, dalla scheda del lavoro.` };
+  }
   if (type === "JOB_BALANCE_DUE" && typeof data.autoChargeAt === "string" && data.afterIssue === true) {
     return { icon: "💳", message: `La segnalazione è chiusa${jobSuffix}: ${formatAutoChargeDay(data.autoChargeAt)} prendiamo il saldo dalla carta che hai usato per l'acconto.` };
   }

@@ -172,6 +172,15 @@ describe("prove minime ed esito standard (§167)", () => {
     expect(client).not.toContain("rivedere la decisione");
     expect(client).toContain("giudice");
   });
+  it("segnalazione respinta: il cliente legge le strade che restano fuori dal sito (Luca 22/12/2026)", () => {
+    const client = jobIssueOutcomeText({ type: "BAD_WORK", decision: "REJECTED", note: "Lavoro come da preventivo.", audience: "client" });
+    expect(client).toContain("Non sei d'accordo? La nostra decisione non toglie nessun tuo diritto");
+    expect(client).toContain("accordo con il professionista");
+    expect(client).toContain("organismo di mediazione o a un'associazione dei consumatori");
+    expect(client).not.toContain("rivedere la decisione");
+    const pro = jobIssueOutcomeText({ type: "BAD_WORK", decision: "REJECTED", note: "Lavoro come da preventivo.", audience: "professional" });
+    expect(pro).not.toContain("Non sei d'accordo?");
+  });
   it("pagato sul sito con Stripe: il cliente legge del rimborso", () => {
     const online = jobIssueOutcomeText({ type: "BAD_WORK", decision: "UPHELD", note: "Difetti.", audience: "client", paidOnline: true });
     const direct = jobIssueOutcomeText({ type: "BAD_WORK", decision: "UPHELD", note: "Difetti.", audience: "client" });

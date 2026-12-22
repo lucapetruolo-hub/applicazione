@@ -136,6 +136,14 @@ export default function ProblemiERimborsiPage() {
           body: `Hai ${BAD_WORK_REPORT_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato per segnalarlo, con almeno una foto, finché non confermi anche tu che è terminato: la conferma vale come accettazione del lavoro. Il professionista ha ${JOB_ISSUE_PRO_REPLY_HOURS} ore per risponderti in chat e proporti una soluzione, per esempio tornare a sistemare o restituirti una parte del prezzo: se te la propone online, la accetti con un tocco e il rimborso parte subito. Se hai pagato online e non vi accordate, o se lui non risponde, decide il nostro team dopo aver sentito entrambi, entro 2 giorni lavorativi da quando ha tutte le versioni: se ti serve qualche foto o informazione in più te la chiediamo, e hai 72 ore per rispondere. Se hai ragione ti rimborsiamo tutto, metà o una parte di quanto pagato, secondo la gravità. In questi giorni i soldi pagati online restano fermi e il professionista non li riceve.`,
         },
         {
+          // Dopo una segnalazione respinta il cliente non ha un ricorso sul sito (c'è solo per il professionista):
+          // le strade che restano, fuori dal sito (Luca, 22/12/2026,
+          // docs/changelog/2026-12-22-dopo-la-conferma-quattro-migliorie.md). L'email della decisione porta qui.
+          id: "se-non-sei-d-accordo",
+          heading: "Se non sei d'accordo con la nostra decisione",
+          body: "Sul sito la segnalazione è chiusa, ma la nostra decisione non toglie nessun tuo diritto. Fuori dal sito puoi cercare un accordo con il professionista, chiedere una mediazione (un mediatore vi aiuta ad accordarvi), farti aiutare da un'associazione dei consumatori o andare dal giudice. Foto e chat restano nella scheda del lavoro: servono come prova.",
+        },
+        {
           id: "dopo-i-7-giorni",
           heading: `Dopo i ${BAD_WORK_REPORT_DAYS} giorni o dopo la conferma`,
           body: `I soldi pagati online passano al professionista ${BAD_WORK_REPORT_DAYS} giorni dopo che ha segnato il lavoro come terminato, o prima se confermi che è terminato: da quel momento non possiamo più rimborsarti né decidere noi. Puoi però ancora segnalare un difetto, per 2 anni, da "Segnala un problema", nel menu della scheda del lavoro: descrivi il problema con le foto e il professionista lo riceve in chat. Per legge il professionista risponde comunque dei difetti del suo lavoro, e conviene segnalarli appena li scopri perché la legge fissa termini brevi: il messaggio in chat resta scritto, con la data. Se non vi accordate chiudi la segnalazione dalla scheda del lavoro: puoi lasciare la recensione o, se l'avevi già lasciata, aggiornarla una volta. Resta sempre possibile rivolgersi a un organismo di mediazione, a un'associazione dei consumatori o al giudice.`,

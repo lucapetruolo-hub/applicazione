@@ -2107,6 +2107,8 @@ export class ProfessionalsService {
       areaLabel: `${profileCategories(me)
         .map((category) => category.label)
         .join(", ")} a ${me.city}`,
+      areaCategories: profileCategories(me).map((category) => category.label),
+      areaCity: me.city,
       areaProfessionals: peers.length,
       avgResponseTimeMinutes: me.metrics?.avgResponseTimeMinutes != null ? round(me.metrics.avgResponseTimeMinutes) : null,
       areaAvgResponseTimeMinutes:

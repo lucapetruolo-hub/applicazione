@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
-import { confirmJobCardRestDue, confirmJobMoneyLine, refundDeadlineDay, bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, INTERRUPTED_REVIEW_LATER, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
+import { confirmJobCardRestDue, confirmJobDirectLine, confirmJobMoneyLine, refundDeadlineDay, bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, INTERRUPTED_REVIEW_LATER, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
 import { AppointmentWhen, useAppointmentMoment } from "./AppointmentWhen";
 import { AddToCalendar } from "./AddToCalendar";
 import { WhatsAppReminderLink } from "@/components/WhatsAppReminderLink";
@@ -1181,6 +1181,7 @@ export function BookingSection({
       {showClientCompleteModal ? (
         <ClientCompleteModal
           directPayment={booking.payment?.method === "DIRECT"}
+          directLine={confirmJobDirectLine(booking.payment)}
           moneyLine={confirmJobMoneyLine(booking.payment)}
           cardRestDue={confirmJobCardRestDue(booking.payment)}
           interrupted={interrupted}

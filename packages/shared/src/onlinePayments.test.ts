@@ -133,3 +133,10 @@ test("finestra di conferma: quanto hai pagato con la carta e quanto resta, come 
   assert.equal(confirmJobCardRestDue({ ...base, balanceDirect: true }), false);
   assert.equal(confirmJobCardRestDue({ ...base, finalAmountEurCents: null }), false);
 });
+
+test("finestra di conferma, pagamento diretto: la cifra pagata quando il professionista l'ha scritta", async () => {
+  const { confirmJobDirectLine } = await import("./onlinePayments");
+  assert.equal(confirmJobDirectLine({ method: "DIRECT", finalAmountEurCents: 12000 }).replace(/\u00a0/g, " "), "Confermando dici anche di aver pagato 120,00 € al professionista. Se non l'hai ancora pagato, premi “Non ora”.");
+  assert.equal(confirmJobDirectLine({ method: "DIRECT", finalAmountEurCents: null }), "Confermando dici anche di aver pagato il professionista. Se non l'hai ancora pagato, premi “Non ora”.");
+  assert.equal(confirmJobDirectLine(null), "Confermando dici anche di aver pagato il professionista. Se non l'hai ancora pagato, premi “Non ora”.");
+});

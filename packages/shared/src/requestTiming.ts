@@ -10,7 +10,7 @@ export const REQUEST_TIMINGS = ["TODAY", "WEEK", "CALM"] as const;
 export type RequestTiming = (typeof REQUEST_TIMINGS)[number];
 export const REQUEST_TIMING_LABEL: Record<RequestTiming, string> = {
   TODAY: "Oggi",
-  WEEK: "In settimana",
+  WEEK: "Entro 7 giorni",
   CALM: "Con calma",
 };
 
@@ -38,7 +38,7 @@ export function timingForPreferredDate(date: string, now: Date = new Date()): Re
  */
 export function requestTimingNote(timing: RequestTiming | null | undefined, request: { open: boolean; preferredDate: string | null }): string | null {
   if (!request.open || request.preferredDate) return null;
-  if (timing === "WEEK") return "Serve in settimana";
+  if (timing === "WEEK") return "Serve entro 7 giorni";
   if (timing === "CALM") return "Serve con calma";
   return null;
 }

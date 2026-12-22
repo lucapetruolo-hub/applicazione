@@ -7,7 +7,7 @@ import { COMPUTER, acceptQuote, createClient, createProfessional, createRequestW
  * - la data proposta dal cliente: "Altra data dal cliente" per il professionista,
  *   "Hai proposto un'altra data" per il cliente, tra le richieste "In attesa"
  *   (tocca al professionista), non tra quelle "Da rispondere";
- * - "Serve in settimana" solo finché la richiesta aspetta, mai su un lavoro terminato;
+ * - "Serve entro 7 giorni" solo finché la richiesta aspetta, mai su un lavoro terminato;
  * - un lavoro terminato il mese scorso e modificato oggi non conta "in questo mese".
  */
 const prisma = new PrismaClient();
@@ -55,11 +55,11 @@ test("etichette delle richieste: a chi tocca, quando serve, lavori del mese", as
   await expect(group(clientPage, "Da rispondere")).toHaveCount(0);
   await clientPage.getByRole("button", { name: "Schede", exact: true }).click();
   const changedCard = clientPage.locator(`#request-${changed.request.id}`);
-  await expect(changedCard).toContainText("Serve in settimana");
+  await expect(changedCard).toContainText("Serve entro 7 giorni");
   const doneCard = clientPage.locator(`#request-${done.request.id}`);
   await expect(doneCard).toContainText("Terminato");
-  await expect(doneCard).not.toContainText("In settimana");
-  await expect(doneCard).not.toContainText("Serve in settimana");
+  await expect(doneCard).not.toContainText("Entro 7 giorni");
+  await expect(doneCard).not.toContainText("Serve entro 7 giorni");
 
   // Professionista: stato detto con le sue parole, niente "Modifica richiesta".
   const owner = await prisma.professionalProfile.findUniqueOrThrow({ where: { id: pro.id } });

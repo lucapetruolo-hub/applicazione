@@ -612,7 +612,7 @@ const BUILDERS: Record<string, Builder> = {
         ...(urgent ? ["**È una richiesta urgente:** il cliente cerca qualcuno disponibile subito."] : []),
         ...(home ? [`**Dove:** a casa del cliente${city ? `, a ${city}` : ""}.`] : online ? ["**Dove:** online, a distanza: non devi andare dal cliente."] : []),
         // Quando serve, scelto dal cliente (docs/CHANGELOG.md §344).
-        ...(payload.timing === "WEEK" ? ["**Quando:** in settimana."] : payload.timing === "CALM" ? ["**Quando:** con calma, il cliente non ha fretta."] : []),
+        ...(payload.timing === "WEEK" ? ["**Quando:** entro 7 giorni."] : payload.timing === "CALM" ? ["**Quando:** con calma, il cliente non ha fretta."] : []),
         ...(respondUntil ? [`**Puoi rispondere fino ${formatItalianUntil(respondUntil)}.**`] : []),
         // Nessuna gara se la richiesta è solo tua: niente "chi risponde per primo".
         direct
@@ -1578,6 +1578,9 @@ const BUILDERS: Record<string, Builder> = {
       title: "Decisione sulla segnalazione",
       paragraphs: [str(payload.text) ?? `Il nostro team ha deciso sulla segnalazione del lavoro per ${job(ctx)}. ${NOT_BINDING}`],
       cta: client ? clientRequests() : proRequests(),
+      // Respinta: come muoversi ancora, fuori dal sito (Luca, 22/12/2026,
+      // docs/changelog/2026-12-22-dopo-la-conferma-quattro-migliorie.md).
+      ...(client && payload.decision === "REJECTED" ? { secondaryLink: { label: "Cosa puoi fare se non sei d'accordo", url: `${frontendUrl()}/problemi-e-rimborsi#se-non-sei-d-accordo` } } : {}),
     };
   },
   JOB_ISSUE_APPEAL_DECIDED: (payload, ctx) => {
@@ -1662,8 +1665,24 @@ const BUILDERS: Record<string, Builder> = {
     secondaryLink: proRequests("Apri il lavoro"),
   }),
   JOB_BALANCE_DUE: (payload, ctx) =>
-    // Prezzo finale sopra il minimo (docs/changelog/2026-11-13-tutto-online-forbice.md): 48 ore per dire di no.
-    typeof payload.autoChargeAt === "string"
+    // Promemoria a metà dei 7 giorni, una volta sola e mai di notte (`remindUnpaidBalances`, Luca 22/12/2026,
+    // docs/changelog/2026-12-22-dopo-la-conferma-quattro-migliorie.md).
+    payload.reminder === true
+      ? {
+          kind: "notification",
+          subject: "Promemoria: resta da pagare il saldo del lavoro",
+          greeting: ctx.name,
+          title: "Resta da pagare il saldo",
+          paragraphs: [
+            `Per il lavoro **${job(ctx)}** con **${pro(ctx)}** restano da pagare **${formatEur(payload.amountEurCents)}**.`,
+            "Questo resto non lo prendiamo noi dalla carta: lo paghi tu.",
+            paidGoesIfUnpaid(payload),
+            `Paghi con il pulsante **Paga il saldo** qui sotto. Se non sei d'accordo con il conto, prima di pagare apri il lavoro e tocca **${CLIENT_TO_DO_WORDS.problem}**.`,
+          ],
+          details: balanceDueDetails(payload),
+          cta: { label: "Paga il saldo", url: clientJobUrl(payload) },
+        }
+      : typeof payload.autoChargeAt === "string"
       ? {
           kind: "notification",
           // Dopo una segnalazione chiusa: "Il saldo riparte" non diceva né cosa succede né com'è finita la segnalazione
@@ -1675,11 +1694,11 @@ const BUILDERS: Record<string, Builder> = {
             ...(payload.afterIssue === true
               ? [
                   issueClosedLine(payload, ctx),
-                  `Per questo il resto del prezzo finale torna da pagare: **${formatAutoChargeDay(payload.autoChargeAt)}** lo prendiamo dalla carta che hai usato per l'acconto. Se confermi "Lavoro terminato" lo prendiamo subito.`,
+                  `Per questo il resto del prezzo finale torna da pagare: **${formatAutoChargeDay(payload.autoChargeAt)}** lo prendiamo dalla carta che hai usato per l'acconto. Se tocchi **${CLIENT_TO_DO_WORDS.allGood}** nella scheda del lavoro, lo prendiamo subito.`,
                 ]
               : [
                   `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**${typeof payload.finalAmountEurCents === "number" ? `, con un prezzo finale di **${formatEur(payload.finalAmountEurCents)}**` : ""}: è dentro il preventivo che hai accettato.`,
-                  `Se il prezzo va bene non devi fare nulla: ${formatAutoChargeDay(payload.autoChargeAt)} prendiamo il resto dalla carta dell'acconto.${payload.clientConfirmed === true ? "" : ' Se confermi "Lavoro terminato" lo prendiamo subito.'}`,
+                  `Se il prezzo va bene non devi fare nulla: ${formatAutoChargeDay(payload.autoChargeAt)} prendiamo il resto dalla carta dell'acconto.${payload.clientConfirmed === true ? "" : ` Se tocchi **${CLIENT_TO_DO_WORDS.allGood}** nella scheda del lavoro, lo prendiamo subito.`}`,
                   "Se non sei d'accordo, segnala un problema dalla pagina del lavoro: non prendiamo nulla dalla carta finché la segnalazione è aperta.",
                 ]),
           ],
@@ -1749,12 +1768,12 @@ const BUILDERS: Record<string, Builder> = {
       // La data, come nell'email del conto finale: "7 giorni dopo che l'ha segnato" lasciava da indovinare il giorno
       // (prova alla cieca e Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md).
       str(payload.releaseDueAt)
-        ? `Il professionista riceve i soldi quando confermi che il lavoro è terminato, oppure **${formatDayTime(str(payload.releaseDueAt)!)}** se prima non segnali problemi. Se qualcosa non va, entro quel momento tocca **${CLIENT_TO_DO_WORDS.problem}** qui sotto, invece di confermare.`
+        ? `Il professionista riceve i soldi quando confermi che il lavoro è terminato, oppure **${formatDayTime(str(payload.releaseDueAt)!)}** se prima non segnali problemi. Se è tutto a posto tocca **${CLIENT_TO_DO_WORDS.allGood}**: confermi sul sito, l'email da sola non conferma nulla. Se qualcosa non va, entro quel momento tocca **${CLIENT_TO_DO_WORDS.problem}** qui sotto, invece di confermare.`
         : `${ONLINE_RELEASE_RULE} Se qualcosa non va, prima di confermare apri il lavoro e scegli "${CLIENT_TO_DO_WORDS.problem}".`,
     ],
     detailsTitle: "Il tuo pagamento",
     details: paymentDetails(payload, ctx, "Saldo pagato"),
-    cta: { label: "Conferma che è terminato", url: clientJobUrl(payload) },
+    cta: toDoLink(payload, "CONFIRM_DONE", "complete", CLIENT_TO_DO_WORDS.allGood),
     // Il secondo pulsante, come in "Com'è andata?": senza, per segnalare c'era solo il pulsante di conferma
     // (prova alla cieca e Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md).
     // Solo finché il cliente può ancora segnalare (stessa condizione della data).

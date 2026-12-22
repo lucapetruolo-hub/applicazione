@@ -29,7 +29,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const page = await pageAsClient(browser, client.id, size);
     const description = `Passeggiata per un labrador di 3 anni, la mattina (${device} ${Date.now()}).`;
     await page.goto(`/preventivo?categoria=dogsitter&citta=Latina&modalita=ONLINE&descrizione=${encodeURIComponent(description)}`);
-    await page.getByRole("radio", { name: "In settimana" }).click();
+    await page.getByRole("radio", { name: "Entro 7 giorni" }).click();
     await page.getByText("Avanti", { exact: true }).click();
     await page.getByText("Avanti", { exact: true }).click();
 

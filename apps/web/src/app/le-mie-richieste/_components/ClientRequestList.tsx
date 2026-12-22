@@ -180,9 +180,9 @@ const COLUMNS: { key: "richiesta" | "chi" | "dove" | "quando" | "stato" | "aggio
   { key: "chi", label: "Professionista", weight: 18, sort: null },
   { key: "dove", label: "Dove", weight: 13, sort: null },
   { key: "quando", label: "Quando", weight: 18, sort: "quando" },
-  { key: "stato", label: "Stato", weight: 19, sort: "stato" },
-  { key: "aggiornato", label: "Ultimo aggiornamento", weight: 21, sort: "aggiornato" },
-  { key: "documenti", label: "Documenti", weight: 16, sort: null },
+  { key: "stato", label: "Stato", weight: 21, sort: "stato" },
+  { key: "aggiornato", label: "Ultimo aggiornamento", weight: 20, sort: "aggiornato" },
+  { key: "documenti", label: "Documenti", weight: 15, sort: null },
   { key: "prezzo", label: "Prezzo", weight: 15, sort: "prezzo", right: true },
 ];
 
@@ -309,7 +309,7 @@ function RowsList({
                     <span className={styles.rowNameText}>{row.title}</span>
                     <NewMark row={row} isNew={isNewOf(row.request)} />
                   </span>
-                  {row.price ? <span className={styles.rowPrice}>{row.price}</span> : null}
+                  {row.price ? <span className={`${styles.rowPrice}${row.stage === "annullata" ? ` ${styles.priceCanceled}` : ""}`}>{row.price}</span> : null}
                 </span>
                 <span className={styles.rowMeta} style={{ display: "block" }}>
                   {row.tag.plain ? null : (
@@ -438,7 +438,7 @@ function RowsTable({
               <td>
                 <DocumentsMenu bookingId={row.bookingId} quotes={row.documentQuotes} fresh={row.newDocument} />
               </td>
-              <td className={styles.cellPrice}>{row.price ?? "—"}</td>
+              <td className={`${styles.cellPrice}${row.stage === "annullata" ? ` ${styles.priceCanceled}` : ""}`}>{row.price ?? "—"}</td>
             </tr>,
             isOpen ? (
               <tr key={`${row.request.id}-scheda`}>

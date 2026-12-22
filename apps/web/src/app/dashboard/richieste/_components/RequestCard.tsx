@@ -609,6 +609,15 @@ export function RequestCard({
   const jobCanceled = stage === "annullata";
   // Già passato e non ancora chiuso: stessa regola del riquadro Fissati, di Elenco e di Oggi.
   const toClose = stage === "accettata" && !!booking && bookingToClose(booking, wallClockNow(now));
+  // L'orario è passato ma il lavoro non è finito: la data non si cambia più da
+  // qui, ci si accorda in chat (docs/changelog/2026-12-22-annullato-prezzo-non-finito-stato.md).
+  // Se il cliente ha già confermato che è finito, la riga lo contraddirebbe.
+  const notFinishedLine =
+    toClose && !booking.clientConfirmedCompletedAt ? (
+      <Text fontSize={16} color={brand.grafite70}>
+        Non hai ancora finito? Non premere &quot;Lavoro terminato&quot;: apri &quot;Messaggi&quot; e accordati con il cliente.
+      </Text>
+    ) : null;
   const collapsedDateTime = booking?.scheduledAt
     ? { label: jobCanceled ? "Era fissato" : "Appuntamento", text: formatSlotRange(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays) }
     : lead.quote?.estimatedStartDate
@@ -1278,7 +1287,8 @@ export function RequestCard({
                 {formatEur(booking.finalAmountEurCents)}
               </Text>
             ) : priceRange && (priceRange.totalMinEurCents > 0 || priceRange.totalMaxEurCents > 0) ? (
-              <Text fontFamily="body" fontWeight="800" fontSize={18} color={brand.grafite}>
+              // Su un lavoro annullato il prezzo in grassetto sembrava da incassare (docs/changelog/2026-12-22-annullato-prezzo-non-finito-stato.md).
+              <Text fontFamily="body" fontWeight={jobCanceled ? "400" : "800"} fontSize={jobCanceled ? 16 : 18} color={jobCanceled ? brand.grafite70 : brand.grafite}>
                 {formatEurRange(priceRange.totalMinEurCents, priceRange.totalMaxEurCents)}
               </Text>
             ) : null}
@@ -1309,7 +1319,7 @@ export function RequestCard({
             Ricevuta {formatDateTime(lead.createdAt)}
           </Text>
           {headerAmount ? (
-            <Text fontFamily="body" fontWeight="800" fontSize={18} color={brand.grafite}>
+            <Text fontFamily="body" fontWeight={jobCanceled ? "400" : "800"} fontSize={jobCanceled ? 16 : 18} color={jobCanceled ? brand.grafite70 : brand.grafite}>
               {headerAmount}
             </Text>
           ) : null}
@@ -1360,9 +1370,12 @@ export function RequestCard({
         ) : null}
         {/* "Da chiudere" da solo non diceva come (prova alla cieca del 22/12/2026). */}
         {toClose && !isOpen ? (
-          <Text fontSize={16} color={TO_CLOSE_STYLE.fg}>
-            L&apos;orario è passato. Hai finito? Apri la scheda e premi &quot;Lavoro terminato&quot;.
-          </Text>
+          <YStack gap={2}>
+            <Text fontSize={16} color={TO_CLOSE_STYLE.fg}>
+              L&apos;orario è passato. Hai finito? Apri la scheda e premi &quot;Lavoro terminato&quot;.
+            </Text>
+            {notFinishedLine}
+          </YStack>
         ) : null}
         <XStack alignItems="center" gap="1">
           <Icon name="wrench" size={15} color={brand.grafite70} />
@@ -1708,7 +1721,7 @@ export function RequestCard({
                       (docs/changelog/2026-11-24-chi-ha-annullato-e-quando.md). */}
                   {severalItems ? (
                     <>
-                      <YStack flex={1} minWidth={16} alignSelf="flex-end" marginBottom={5} borderBottomWidth={1} borderStyle="dotted" borderColor={brand.grafite70} opacity={0.45} aria-hidden />
+                      <YStack className="price-leader" data-testid="price-leader" flex={1} minWidth={16} alignSelf="flex-end" marginBottom={5} borderBottomWidth={1} borderStyle="dotted" borderColor={brand.grafite70} opacity={0.45} aria-hidden />
                       <Text fontSize={16} color={brand.grafite} flexShrink={0} style={{ fontVariantNumeric: "tabular-nums" }}>
                         {formatEurRange(item.priceMinEurCents, item.priceMaxEurCents)}
                       </Text>
@@ -2123,6 +2136,8 @@ export function RequestCard({
                 ) : null}
               </YStack>
             ) : null}
+            {/* A scheda aperta "Lavoro terminato" e "Messaggi" sono qui sopra. */}
+            {toClose ? notFinishedLine : null}
             {/* Chi deve fare ancora cosa (collaudo A-17). */}
             {booking?.status === "CONFIRMED" && booking.clientConfirmedCompletedAt ? (
               <Text fontSize={16} fontWeight="600" color={brand.grafite}>

@@ -182,7 +182,7 @@ describe("email dei pagamenti online", () => {
     expect(rejected.title).toBe("Prendiamo il resto dalla carta");
     expect(rejected.subject).toBe("Segnalazione chiusa: prendiamo il resto dalla carta");
     expect(rejected.paragraphs[0]).toBe("La tua segnalazione sul lavoro per **Idraulico a Milano** con **Idraulica Rossi** non è stata accolta: il motivo è nell'email \"Decisione sulla segnalazione\" che ti abbiamo mandato.");
-    expect(rejected.paragraphs[1]).toBe('Per questo il resto del prezzo finale torna da pagare: **venerdì 16 ottobre alle 11** lo prendiamo dalla carta che hai usato per l\'acconto. Se confermi "Lavoro terminato" lo prendiamo subito.');
+    expect(rejected.paragraphs[1]).toBe('Per questo il resto del prezzo finale torna da pagare: **venerdì 16 ottobre alle 11** lo prendiamo dalla carta che hai usato per l\'acconto. Se tocchi **Tutto bene** nella scheda del lavoro, lo prendiamo subito.');
     // Chiusa dal cliente con "abbiamo risolto": nessuno l'ha respinta.
     expect(email("JOB_BALANCE_DUE", { ...base, issueOutcome: "RESOLVED" }).paragraphs[0]).toBe("Hai chiuso la segnalazione sul lavoro per **Idraulico a Milano** con **Idraulica Rossi**: ci hai detto che avete risolto.");
     // Notifiche vecchie, senza l'esito: non se ne inventa uno.
@@ -203,7 +203,7 @@ describe("email dei pagamenti online", () => {
 
   it("87: \"Saldo pagato\" dice il giorno entro cui segnalare, non \"7 giorni dopo\"", () => {
     const text = body("JOB_BALANCE_AUTO_CHARGED", { amountEurCents: 5000, releaseDueAt: "2026-10-21T09:00:00.000Z" });
-    expect(text).toContain("Il professionista riceve i soldi quando confermi che il lavoro è terminato, oppure **mercoledì 21 ottobre alle 11:00** se prima non segnali problemi. Se qualcosa non va, entro quel momento tocca **C'è un problema** qui sotto, invece di confermare.");
+    expect(text).toContain("Il professionista riceve i soldi quando confermi che il lavoro è terminato, oppure **mercoledì 21 ottobre alle 11:00** se prima non segnali problemi. Se è tutto a posto tocca **Tutto bene**: confermi sul sito, l'email da sola non conferma nulla. Se qualcosa non va, entro quel momento tocca **C'è un problema** qui sotto, invece di confermare.");
     expect(text).not.toContain("7 giorni dopo");
     // Senza la data (notifiche vecchie, o segnalazione già chiusa) resta la regola di sempre.
     expect(body("JOB_BALANCE_AUTO_CHARGED", { amountEurCents: 5000 })).toContain(SEVEN_CLIENT);
@@ -253,7 +253,9 @@ describe("email dei pagamenti online", () => {
 
   it("93: \"Saldo pagato\" ha un secondo pulsante per segnalare, con il nome che ha sulla scheda", () => {
     const paid = email("JOB_BALANCE_AUTO_CHARGED", { guidedRequestId: "gr-1", bookingId: "bk-1", amountEurCents: 5000, releaseDueAt: "2026-10-21T09:00:00.000Z" });
-    expect(paid.cta?.label).toBe("Conferma che è terminato");
+    expect(paid.cta?.label).toBe("Tutto bene");
+    // Stesso nome e stessa finestra di "Com'è andata?" sul sito (Luca 22/12/2026): prima "Conferma che è terminato".
+    expect(paid.cta?.url).toContain("bk-1");
     expect(paid.secondaryLink?.label).toBe("C'è un problema");
     // Apre la finestra della segnalazione, non solo l'elenco dei lavori.
     expect(paid.secondaryLink?.url).toContain("problema=bk-1");
@@ -323,3 +325,30 @@ describe("email dei pagamenti online", () => {
     expect(text).not.toContain("ti contatta");
   });
 });
+
+describe("dopo la conferma, quattro migliorie (Luca 22/12/2026, docs/changelog/2026-12-22-dopo-la-conferma-quattro-migliorie.md)", () => {
+  it("il pulsante di conferma ha nelle email lo stesso nome che sul sito, mai \"Lavoro terminato\"", () => {
+    const due = body("JOB_BALANCE_DUE", { amountEurCents: 7000, autoChargeAt: "2026-12-24T22:00:00.000Z", finalAmountEurCents: 10000 });
+    expect(due).toContain("Se tocchi **Tutto bene** nella scheda del lavoro, lo prendiamo subito.");
+    expect(due).not.toContain("Lavoro terminato");
+  });
+
+  it("promemoria del saldo: quanto, entro quando, cosa succede e come dire di no", () => {
+    const mail = email("JOB_BALANCE_DUE", { reminder: true, amountEurCents: 7000, finalAmountEurCents: 10000, paidEurCents: 3000, releaseDueAt: "2026-12-28T09:00:00.000Z", bookingId: "bk-1", guidedRequestId: "gr-1" });
+    const text = mail.paragraphs.join(" ").replace(/\u00a0/g, " ");
+    expect(mail.subject).toBe("Promemoria: resta da pagare il saldo del lavoro");
+    expect(text).toContain("restano da pagare **€70**");
+    expect(text).toContain("Pagalo entro **lunedì 28 dicembre alle 10:00**");
+    expect(text).toContain("i **€30** che hai già pagato passano al professionista");
+    expect(text).toContain("tocca **C'è un problema**");
+    expect(mail.cta?.label).toBe("Paga il saldo");
+  });
+
+  it("segnalazione respinta: al cliente il link a cosa può fare, al professionista no", () => {
+    const client = email("JOB_ISSUE_RESOLVED", { audience: "CLIENT", decision: "REJECTED", text: "x" });
+    expect(client.secondaryLink?.url).toContain("/problemi-e-rimborsi#se-non-sei-d-accordo");
+    expect(email("JOB_ISSUE_RESOLVED", { audience: "PROFESSIONAL", decision: "REJECTED", text: "x" }).secondaryLink).toBeUndefined();
+    expect(email("JOB_ISSUE_RESOLVED", { audience: "CLIENT", decision: "UPHELD", text: "x" }).secondaryLink).toBeUndefined();
+  });
+});
+

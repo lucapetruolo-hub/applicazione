@@ -387,3 +387,55 @@ describe("parole di prova di Stripe", () => {
     expect(stripeTestKeyword("Winning evidence prova da telefono", "sk_live_123")).toBeNull();
   });
 });
+
+describe("promemoria del saldo da pagare a metà dei 7 giorni (docs/changelog/2026-12-22-dopo-la-conferma-quattro-migliorie.md)", () => {
+  // Terminato lunedì 21/12 alle 10 italiane, sblocco lunedì 28/12 alle 10: metà = giovedì 24/12 alle 22, di notte → venerdì 25 alle 9.
+  const DONE = new Date("2026-12-21T09:00:00Z");
+  const RELEASE = new Date("2026-12-28T09:00:00Z");
+  const row = {
+    id: "jp-9",
+    paidEurCents: 3000,
+    balanceDirect: false,
+    depositEurCents: 3000,
+    releaseDueAt: RELEASE,
+    booking: { id: "bk-9", clientId: "client-9", finalAmountEurCents: 10000, professionalCompletedAt: DONE, quote: { guidedRequestId: "gr-9" } },
+  };
+  function setupReminder(claimed = 1) {
+    const prisma = { jobPayment: { findMany: vi.fn().mockResolvedValue([row]), updateMany: vi.fn().mockResolvedValue({ count: claimed }) } };
+    const notificationsService = { notify: vi.fn() };
+    const service = new OnlineMoneyService(prisma as never, { record: vi.fn() } as never, notificationsService as never);
+    return { prisma, notificationsService, service };
+  }
+
+  it("il momento: a metà, mai di notte, e niente se mancano meno di 24 ore", async () => {
+    const { balanceReminderAt } = await import("@professionisti/shared");
+    expect(balanceReminderAt(DONE, RELEASE)?.toISOString()).toBe("2026-12-25T08:00:00.000Z");
+    expect(balanceReminderAt(new Date("2026-12-21T09:00:00Z"), new Date("2026-12-25T09:00:00Z"))?.toISOString()).toBe("2026-12-23T09:00:00.000Z");
+    expect(balanceReminderAt(new Date("2026-12-21T09:00:00Z"), new Date("2026-12-22T09:00:00Z"))).toBeNull();
+  });
+
+  it("parte una volta sola, di giorno, col giorno entro cui pagare", async () => {
+    const { service, prisma, notificationsService } = setupReminder();
+    const at = new Date("2026-12-25T08:30:00Z");
+    expect(await service.remindUnpaidBalances(at)).toBe(1);
+    expect(prisma.jobPayment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ onlineStage: "AWAITING_BALANCE", balanceDirect: false, balanceAutoChargeAt: null, balanceReminderSentAt: null, booking: expect.objectContaining({ issue: null }) }),
+      }),
+    );
+    expect(prisma.jobPayment.updateMany).toHaveBeenCalledWith({ where: { id: "jp-9", balanceReminderSentAt: null }, data: { balanceReminderSentAt: at } });
+    expect(notificationsService.notify).toHaveBeenCalledWith("client-9", "JOB_BALANCE_DUE", expect.objectContaining({ reminder: true, amountEurCents: 7000, releaseDueAt: RELEASE.toISOString(), audience: "CLIENT" }));
+  });
+
+  it("non parte prima di metà, di notte o se è già partito", async () => {
+    const early = setupReminder();
+    expect(await early.service.remindUnpaidBalances(new Date("2026-12-24T10:00:00Z"))).toBe(0);
+    const night = setupReminder();
+    expect(await night.service.remindUnpaidBalances(new Date("2026-12-25T22:30:00Z"))).toBe(0);
+    expect(night.prisma.jobPayment.findMany).not.toHaveBeenCalled();
+    const twice = setupReminder(0);
+    expect(await twice.service.remindUnpaidBalances(new Date("2026-12-25T08:30:00Z"))).toBe(0);
+    expect(twice.notificationsService.notify).not.toHaveBeenCalled();
+  });
+});
+
