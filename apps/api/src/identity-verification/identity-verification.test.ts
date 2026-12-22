@@ -939,4 +939,13 @@ describe("link del legale rappresentante dopo un ricaricamento (docs/changelog/2
     (profile.fiscalProfile.representative as Record<string, unknown>).linkExpiresAt = new Date(Date.now() - 1000);
     expect((await service.myStatus("u-1")).representativeLink).toBeNull();
   });
+
+  // 22/12: bollino tolto dopo la verifica fatta con quel link, restava "Link creato il 15 dicembre".
+  it("un link già usato per una verifica approvata non si rimostra dopo il bollino tolto", async () => {
+    const { service, prisma } = build();
+    await service.representativeLink("u-1");
+    expect((await service.myStatus("u-1")).representativeLink).not.toBeNull();
+    prisma.identityVerification.findFirst.mockResolvedValue({ id: "v-1", status: "APPROVED", createdAt: new Date(Date.now() + 1000), updatedAt: new Date(Date.now() + 1000), sandbox: false, providerSessionId: "s-1" });
+    expect((await service.myStatus("u-1")).representativeLink).toBeNull();
+  });
 });
