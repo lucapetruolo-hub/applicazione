@@ -222,6 +222,18 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,
   },
+  {
+    // Le stesse parole delle altre pagine, la regola non cambia (docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md).
+    version: "2026-12-22",
+    publishedAt: "2026-12-22",
+    effectiveAt: "2026-12-22",
+    summary: [
+      "Punto 5, solo parole più chiare: \"prezzo più basso del preventivo\" al posto di \"prezzo minimo\" e \"segna il lavoro come terminato\" al posto di \"chiude il lavoro\", come nelle altre pagine. La regola non cambia.",
+      "Punto 6: dopo una segnalazione chiusa il saldo rimasto si addebita sulla carta solo se l'importo finale non supera il massimo del preventivo, come al punto 5; sopra il massimo lo paga il cliente.",
+    ],
+    // Prima del lancio: nessun avviso agli account di prova.
+    notify: false,
+  },
 ];
 
 export function findTermsChange(version: string): TermsChange | undefined {

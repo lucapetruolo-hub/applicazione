@@ -176,9 +176,23 @@ const CANCELED_BUTTON = {
  * docs/changelog/2026-12-22-scritte-pagamenti-settimo-giro.md).
  */
 export const BOOKING_CANCELED_TEMPLATES: Record<
-  "standard" | "refund",
+  "standard" | "refund" | "skip",
   WhatsAppTemplateDefinition
 > = {
+  // Visita saltata di un lavoro ricorrente: "il lavoro è stato annullato" faceva credere annullate anche le altre
+  // visite. Stesso tipo e stesso invio, un modello in più da far approvare a Meta, con le parole dell'email
+  // "Questa volta la visita salta" (Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md).
+  // {{2}} è sempre chi l'ha saltata: l'avviso parte solo verso l'altro (prova alla cieca: "chi ha deciso?";
+  // "l'ha saltata" da solo sembrava "non si è presentata", da qui "ha avvisato che la salta").
+  skip: {
+    name: "visita_saltata",
+    category: "utility",
+    body: "Questa volta la visita di {{1}} non si fa: {{2}} ha avvisato che la salta. Le altre visite restano in programma, non devi fare nulla. Trovi i dettagli sul sito.",
+    example: ["giovedì 5 novembre alle 10:30", "Rossi Idraulica"],
+    urlButton: CANCELED_BUTTON,
+    stopButton: true,
+    footer: WHATSAPP_FOOTER,
+  },
   standard: {
     name: "appuntamento_annullato",
     category: "utility",

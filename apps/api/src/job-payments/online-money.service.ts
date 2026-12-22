@@ -13,6 +13,9 @@ import {
   onlineApplicationFeeHoldEurCents,
   onlineFeeWithVatEurCents,
   BALANCE_AUTO_CHARGE_WAIT_HOURS,
+  balanceAutoChargeAllowed,
+  completionDeviation,
+  quotedWithAcceptedExtras,
   endOfItalianDayFrom,
   onlineBalanceDueEurCents,
   onlineTargetEurCents,
@@ -1202,23 +1205,63 @@ export class OnlineMoneyService {
    * dell'acconto dopo 24 ore, con l'avviso al cliente. Prima restava fermo per
    * sempre e il professionista riceveva solo l'acconto: segnalare bastava per
    * non pagare. Lo sblocco aspetta l'addebito.
+   *
+   * Solo dentro il preventivo accettato, come alla chiusura del lavoro
+   * (`balanceAutoChargeAllowed`): con il prezzo finale sopra il massimo o con
+   * voci nuove non prendiamo nulla da soli nemmeno dopo una segnalazione
+   * respinta. Il cliente riceve "Il resto rimane da pagare" e paga lui dalla
+   * scheda del lavoro (Luca, 22/12/2026,
+   * docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md: prima ripartiva
+   * da solo, contro quello che dicono la pagina e i Termini).
    */
   async resumeHeldBalanceAfterIssue(bookingId: string, now: Date = new Date()): Promise<Date | null> {
     const jp = await this.prisma.jobPayment.findUnique({
       where: { bookingId },
       include: {
         booking: {
-          select: { clientId: true, finalAmountEurCents: true, issue: { select: { status: true, agreedRefundEurCents: true } }, quote: { select: { guidedRequestId: true } } },
+          select: {
+            clientId: true,
+            finalAmountEurCents: true,
+            issue: { select: { status: true, agreedRefundEurCents: true } },
+            finalItems: { select: { name: true, priceEurCents: true } },
+            extraItems: { select: { name: true, priceEurCents: true, status: true } },
+            quote: { select: { guidedRequestId: true, items: { select: { name: true, priceMinEurCents: true, priceMaxEurCents: true } } } },
+          },
         },
       },
     });
     if (!jp || jp.paymentMethod !== "MANOVIA" || jp.onlineStage !== "AWAITING_BALANCE" || jp.releasedAt || jp.balanceAutoChargeAt) return null;
-    if (!jp.savedPaymentMethodId || jp.balanceDirect || jp.booking.finalAmountEurCents === null || !balanceChargeableAfterIssue(jp.booking.issue)) return null;
+    if (jp.balanceDirect || jp.booking.finalAmountEurCents === null || !balanceChargeableAfterIssue(jp.booking.issue)) return null;
     const due = onlineBalanceDueEurCents(onlineTargetEurCents(jp.booking.finalAmountEurCents, jp), jp.paidEurCents);
     if (due <= 0) return null;
     // Come sopra: almeno 24 ore, fino alla fine di quel giorno.
     const autoChargeAt = endOfItalianDayFrom(new Date(now.getTime() + BALANCE_AFTER_ISSUE_HOURS * 60 * 60 * 1000));
     const releaseAfter = new Date(autoChargeAt.getTime() + 2 * 60 * 60 * 1000);
+    const deviation = completionDeviation(quotedWithAcceptedExtras(jp.booking.quote?.items ?? [], jp.booking.extraItems ?? []), jp.booking.finalItems ?? []);
+    // Il totale salvato vale anche se le voci finali mancassero: sopra il massimo non si prende nulla da soli.
+    const overMax = !!deviation && deviation.quoteMaxEurCents !== null && jp.booking.finalAmountEurCents > deviation.quoteMaxEurCents;
+    if (!balanceAutoChargeAllowed(deviation) || overMax) {
+      // Sopra il massimo o con voci nuove: nessun addebito da soli. Lo sblocco aspetta lo stesso giorno
+      // dell'addebito automatico (almeno 24 ore, fino alle 23 italiane), così il cliente ha il tempo di pagare
+      // prima che il già pagato passi al professionista. Qui non c'è un addebito da far passare prima.
+      const releaseDueAt = !jp.releaseDueAt || jp.releaseDueAt < autoChargeAt ? autoChargeAt : jp.releaseDueAt;
+      if (releaseDueAt !== jp.releaseDueAt) await this.prisma.jobPayment.update({ where: { id: jp.id }, data: { releaseDueAt } });
+      await this.notificationsService.notify(jp.booking.clientId, "JOB_BALANCE_DUE", {
+        bookingId,
+        guidedRequestId: jp.booking.quote?.guidedRequestId ?? null,
+        amountEurCents: due,
+        audience: "CLIENT",
+        finalAmountEurCents: jp.booking.finalAmountEurCents,
+        paidEurCents: jp.paidEurCents,
+        releaseDueAt: releaseDueAt.toISOString(),
+        afterIssue: true,
+        ...(jp.booking.issue ? { issueOutcome: jp.booking.issue.status } : {}),
+        ...(deviation && deviation.quoteMaxEurCents !== null ? { quoteMinEurCents: deviation.quoteMinEurCents, quoteMaxEurCents: deviation.quoteMaxEurCents } : {}),
+        ...(deviation?.direction === "ABOVE" || overMax ? { aboveQuote: true } : deviation && deviation.addedItemNames.length > 0 ? { newItems: true } : {}),
+      });
+      return null;
+    }
+    if (!jp.savedPaymentMethodId) return null;
     await this.prisma.jobPayment.update({
       where: { id: jp.id },
       data: { balanceAutoChargeAt: autoChargeAt, ...(!jp.releaseDueAt || jp.releaseDueAt < releaseAfter ? { releaseDueAt: releaseAfter } : {}) },

@@ -199,7 +199,14 @@ describe("saldo e rimborsi dopo una segnalazione", () => {
         balanceDirect: false,
         balanceAutoChargeAt: null,
         savedPaymentMethodId: "pm_1",
-        booking: { clientId: "client-1", finalAmountEurCents: 40000, issue: { status: "REJECTED", agreedRefundEurCents: null }, quote: { guidedRequestId: "gr-1" } },
+        booking: {
+          clientId: "client-1",
+          finalAmountEurCents: 40000,
+          issue: { status: "REJECTED", agreedRefundEurCents: null },
+          finalItems: [{ name: "Posa del pavimento", priceEurCents: 40000 }],
+          extraItems: [],
+          quote: { guidedRequestId: "gr-1", items: [{ name: "Posa del pavimento", priceMinEurCents: 35000, priceMaxEurCents: 45000 }] },
+        },
       }),
     );
     const at = await service.resumeHeldBalanceAfterIssue("bk-1", now);
@@ -208,6 +215,65 @@ describe("saldo e rimborsi dopo una segnalazione", () => {
     expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { balanceAutoChargeAt: at, releaseDueAt: new Date("2026-12-12T00:00:00Z") } });
     // L'email dice com'è finita la segnalazione e il conto intero (docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md).
     expect(notificationsService.notify).toHaveBeenCalledWith("client-1", "JOB_BALANCE_DUE", expect.objectContaining({ amountEurCents: 30000, afterIssue: true, issueOutcome: "REJECTED", paidEurCents: 10000, finalAmountEurCents: 40000 }));
+  });
+  // Scelta 92 di Luca del 22/12/2026 (docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md): la pagina dice
+  // "sopra il prezzo massimo non prendiamo nulla da soli", e dopo una segnalazione respinta il saldo ripartiva da solo.
+  it.each([
+    ["sopra il massimo", [{ name: "Posa del pavimento", priceEurCents: 50000 }], [], 50000, { aboveQuote: true }],
+    ["con una voce che nel preventivo non c'era", [{ name: "Posa del pavimento", priceEurCents: 36000 }, { name: "Battiscopa", priceEurCents: 4000 }], [], 40000, { newItems: true }],
+    ["con una voce aggiunta ma non accettata dal cliente", [{ name: "Posa del pavimento", priceEurCents: 36000 }, { name: "Battiscopa", priceEurCents: 4000 }], [{ name: "Battiscopa", priceEurCents: 4000, status: "PENDING" }], 40000, { newItems: true }],
+  ])("segnalazione respinta, prezzo finale %s: nessun addebito da soli, il cliente sa che il resto rimane da pagare", async (_label, finalItems, extraItems, finalAmountEurCents, flag) => {
+    const { service, prisma, notificationsService } = buildService();
+    const now = new Date("2026-12-10T10:00:00Z");
+    prisma.jobPayment.findUnique.mockResolvedValue(
+      paidJob({
+        onlineStage: "AWAITING_BALANCE",
+        paidEurCents: 10000,
+        depositEurCents: 10000,
+        balanceDirect: false,
+        balanceAutoChargeAt: null,
+        savedPaymentMethodId: "pm_1",
+        releaseDueAt: new Date("2026-12-10T08:00:00Z"),
+        booking: {
+          clientId: "client-1",
+          finalAmountEurCents,
+          issue: { status: "REJECTED", agreedRefundEurCents: null },
+          finalItems,
+          extraItems,
+          quote: { guidedRequestId: "gr-1", items: [{ name: "Posa del pavimento", priceMinEurCents: 35000, priceMaxEurCents: 45000 }] },
+        },
+      }),
+    );
+    expect(await service.resumeHeldBalanceAfterIssue("bk-1", now)).toBeNull();
+    // Nessun addebito programmato; solo un giorno in più (fino alle 23 italiane) prima che il già pagato passi al professionista.
+    expect(prisma.jobPayment.update).toHaveBeenCalledTimes(1);
+    expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { releaseDueAt: new Date("2026-12-11T22:00:00Z") } });
+    const [, type, payload] = notificationsService.notify.mock.calls[0] ?? [];
+    expect(type).toBe("JOB_BALANCE_DUE");
+    expect(payload).toMatchObject({ amountEurCents: finalAmountEurCents - 10000, afterIssue: true, issueOutcome: "REJECTED", paidEurCents: 10000, releaseDueAt: "2026-12-11T22:00:00.000Z", quoteMaxEurCents: 45000, ...flag });
+    expect(payload).not.toHaveProperty("autoChargeAt");
+  });
+  it("una voce aggiunta durante il lavoro e accettata dal cliente vale come preventivata: il saldo riparte", async () => {
+    const { service, prisma } = buildService();
+    prisma.jobPayment.findUnique.mockResolvedValue(
+      paidJob({
+        onlineStage: "AWAITING_BALANCE",
+        paidEurCents: 10000,
+        depositEurCents: 10000,
+        balanceDirect: false,
+        balanceAutoChargeAt: null,
+        savedPaymentMethodId: "pm_1",
+        booking: {
+          clientId: "client-1",
+          finalAmountEurCents: 49000,
+          issue: { status: "REJECTED", agreedRefundEurCents: null },
+          finalItems: [{ name: "Posa del pavimento", priceEurCents: 45000 }, { name: "Battiscopa", priceEurCents: 4000 }],
+          extraItems: [{ name: "Battiscopa", priceEurCents: 4000, status: "ACCEPTED" }],
+          quote: { guidedRequestId: "gr-1", items: [{ name: "Posa del pavimento", priceMinEurCents: 35000, priceMaxEurCents: 45000 }] },
+        },
+      }),
+    );
+    expect(await service.resumeHeldBalanceAfterIssue("bk-1", new Date("2026-12-10T10:00:00Z"))).toEqual(new Date("2026-12-11T22:00:00Z"));
   });
   it("segnalazione ancora aperta o accolta: il saldo resta fermo", async () => {
     const { service, prisma } = buildService();

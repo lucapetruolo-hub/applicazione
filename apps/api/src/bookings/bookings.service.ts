@@ -9,6 +9,7 @@ import {
   type UpdateBookingEmergencyInput,
   balanceChargeWaitsForClient,
   JOB_ISSUE_LABEL,
+  balanceAutoChargeAllowed,
   completionDeviation,
   completionDeviationText,
   finalItemsWithAdded,
@@ -1739,8 +1740,7 @@ export class BookingsService implements OnModuleInit {
       reportedByUserId: professionalUserId,
       alreadyConfirmedByClient: booking.clientConfirmedCompletedAt !== null,
       // Saldo sulla carta dell'acconto solo dentro il preventivo accettato: niente voci nuove né totale sopra il massimo (§267).
-      autoChargeBalance:
-        !!deviation && deviation.addedItemNames.length === 0 && deviation.direction !== "ABOVE" && deviation.quoteMaxEurCents !== null,
+      autoChargeBalance: balanceAutoChargeAllowed(deviation),
       // Sopra il minimo del preventivo: 48 ore al cliente prima della carta (decisione di Luca del 13/11).
       // Anche se il cliente aveva già confermato "Lavoro terminato": il prezzo lo vede ora.
       // Interrotto a metà: il cliente ha sempre 48 ore per dire se l'importo va bene.

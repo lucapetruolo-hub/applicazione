@@ -142,7 +142,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await page.goto("/termini");
     await expect(page.locator("main")).toContainText("entro 7 giorni da quando il professionista lo ha segnato come terminato, o dalla fine dell'appuntamento se viene dopo, con almeno una foto");
     await expect(page.locator("main")).not.toContainText("entro 7 giorni dalla sua conclusione");
-    await expect(page.locator("main")).toContainText("21 dicembre 2026");
+    await expect(page.locator("main")).toContainText("22 dicembre 2026");
     await page.context().close();
   });
 }

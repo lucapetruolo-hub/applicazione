@@ -688,6 +688,9 @@ export class WhatsAppService {
       this.fireAndForget(
         this.bookingCanceled(userId, bookingId, new Date(), {
           refundEurCents,
+          // Visita saltata di un lavoro ricorrente: le altre restano, e il messaggio lo dice.
+          recurringSkip:
+            (payload as Record<string, unknown>).recurringSkip === true,
         }),
         type,
       );
@@ -742,7 +745,7 @@ export class WhatsAppService {
     userId: string,
     bookingId: string,
     now: Date = new Date(),
-    opts: { refundEurCents?: number } = {},
+    opts: { refundEurCents?: number; recurringSkip?: boolean } = {},
   ): Promise<void> {
     const booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
@@ -770,12 +773,20 @@ export class WhatsAppService {
           .filter(Boolean)
           .join(" ") || "il cliente";
     const appointment = wallClockToInstant(booking.scheduledAt, now);
-    const refunded = toClient && (opts.refundEurCents ?? 0) > 0;
+    // La cifra entra solo nel modello che la contiene: una variabile in più e Meta rifiuta l'invio.
+    const refunded =
+      toClient && !opts.recurringSkip && (opts.refundEurCents ?? 0) > 0;
     await this.enqueue({
       userId,
       type: "BOOKING_CANCELED",
-      // Solo al cliente: al professionista i soldi non tornano.
-      ...(refunded ? { template: BOOKING_CANCELED_TEMPLATES.refund } : {}),
+      // Una visita saltata non è un lavoro annullato: le altre restano, come dice l'email
+      // (docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md). Il rimborso solo al cliente:
+      // al professionista i soldi non tornano.
+      ...(opts.recurringSkip
+        ? { template: BOOKING_CANCELED_TEMPLATES.skip }
+        : refunded
+          ? { template: BOOKING_CANCELED_TEMPLATES.refund }
+          : {}),
       params: {
         bodyParams: [
           whatsappDayTime(booking.scheduledAt),

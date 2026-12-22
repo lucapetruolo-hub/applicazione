@@ -52,6 +52,17 @@ export function completionDeviation(quotedItems: QuotedItemRange[], finalItems: 
 }
 
 /**
+ * Il saldo si può prendere da soli dalla carta dell'acconto solo dentro il
+ * preventivo accettato: niente voci nuove, totale non sopra il massimo, e un
+ * massimo che esiste (docs/CHANGELOG.md §267). Stessa regola alla chiusura del
+ * lavoro e quando una segnalazione respinta fa ripartire il saldo (Luca,
+ * 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md).
+ */
+export function balanceAutoChargeAllowed(deviation: CompletionDeviation | null): boolean {
+  return !!deviation && deviation.addedItemNames.length === 0 && deviation.direction !== "ABOVE" && deviation.quoteMaxEurCents !== null;
+}
+
+/**
  * Importo finale molto sotto il preventivo (meno della metà del minimo): prima
  * di inviare si chiede "Sei sicuro?", per un numero scritto male (sesta prova
  * alla cieca, Luca sì il 22/12, docs/changelog/2026-12-22-motivo-voce-aggiunta-importo.md).
