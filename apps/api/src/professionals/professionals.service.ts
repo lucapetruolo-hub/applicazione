@@ -118,7 +118,7 @@ import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWher
 import { quoteResendWindow } from "../quotes/quote-resend";
 import { NOT_ACCEPTING_REQUESTS, NOT_BOOKABLE_ONLINE } from "../subscriptions/subscription-rules";
 import { GeocodingService } from "../geocoding/geocoding.service";
-import { CityAreaService } from "../geocoding/city-area.service";
+import { CityAreaService, cleanCityAreaName } from "../geocoding/city-area.service";
 import { coveredComuni, searchAreaBox, selectSearchArea } from "./search-area";
 import { acceptedQuoteStats, declaredServiceStats, quoteMidpointEurCents } from "./category-prices";
 import { buildServicePriceIndex } from "./service-price-index";
@@ -1027,7 +1027,7 @@ export class ProfessionalsService {
         categoryLabel: row.categoryLabel,
         categories: row.categories,
         city: profile.city,
-        ...(profile.cityArea ? { cityArea: profile.cityArea } : {}),
+        ...(profile.cityArea ? { cityArea: cleanCityAreaName(profile.cityArea) } : {}),
         verified: row.verified,
         stripeVerified: row.stripeVerified,
         professionalKind: publicProfessionalKindOf(profile.fiscalProfile?.entityType, profile.businessName),
