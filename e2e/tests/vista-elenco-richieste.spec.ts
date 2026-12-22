@@ -336,6 +336,14 @@ for (const [device, size] of [
     await expect(canceled.getByText(/^Era fissato: /)).toBeVisible();
     await expect(canceled.getByText(/^Era fissato: /)).toHaveCSS("font-weight", "400");
     await expect(canceled.getByText(/^Appuntamento:/)).toHaveCount(0);
+    // Il prezzo di un annullato non sembra da incassare; quello di un fissato resta in grassetto
+    // (docs/changelog/2026-12-22-annullato-prezzo-non-finito-stato.md).
+    const price = /^\d+–\d+\s€$/;
+    await expect(canceled.getByText(price).filter({ visible: true })).toHaveCSS("font-weight", "400");
+    await expect(toClose.getByText(price).filter({ visible: true })).toHaveCSS("font-weight", "800");
+    const notFinished = /Non hai ancora finito\? Non premere "Lavoro terminato": apri "Messaggi"/;
+    await expect(toClose.getByText(notFinished)).toBeVisible();
+    await expect(page.getByText(notFinished)).toHaveCount(1);
     await canceled.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `test-results/da-chiudere-${device}-annullato.png` });
     await tile(page, /Fissati/).click();
@@ -345,6 +353,16 @@ for (const [device, size] of [
     // Quello che la frase promette: aperta la scheda, il pulsante c'è.
     await toClose.getByRole("button", { name: "Apri la richiesta" }).click();
     await expect(toClose.getByRole("button", { name: "Lavoro terminato", exact: true })).toBeVisible();
+    // E chi non ha finito trova la riga e "Messaggi" accanto.
+    await expect(toClose.getByText(notFinished)).toBeVisible();
+    await expect(toClose.getByRole("button", { name: /^Messaggi/ })).toBeVisible();
+    await toClose.getByText(notFinished).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `test-results/da-chiudere-${device}-aperta.png` });
+
+    await page.goto("/dashboard/richieste?vista=elenco");
+    const closedGroup = page.locator(`#request-${goneLead.id}`);
+    if ((await closedGroup.count()) === 0) await page.getByRole("button", { name: /Annullat|chius/i }).last().click();
+    await expect(closedGroup.getByText(price).filter({ visible: true })).toHaveCSS("font-weight", "400");
     await page.context().close();
   });
 }
