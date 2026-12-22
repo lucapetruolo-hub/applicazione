@@ -79,7 +79,7 @@ export class EmailService {
           : {}),
       });
       if (result.error) {
-        resendProblemAlert(result.error.name);
+        resendProblemAlert(result.error.name, result.error.statusCode);
         this.logger.error(`Invio email fallito a ${recipientForLog(params.to)}: ${result.error.message}`);
         return false;
       }
@@ -96,14 +96,17 @@ export class EmailService {
  * suo guasto (docs/changelog/2026-11-08-infrastruttura-lancio.md): sul piano
  * gratuito dopo 100 email al giorno non parte più nulla, nemmeno la conferma
  * dell'email, e prima lo diceva solo il log. Al massimo un avviso l'ora per
- * tipo (`opsAlert`); un indirizzo sbagliato non avvisa.
+ * tipo (`opsAlert`); un indirizzo sbagliato non avvisa. Una chiave sbagliata
+ * arriva come `validation_error` con stato 401: la riconosce lo stato, non il
+ * nome (docs/changelog/2026-12-22-resend-e-domutils.md).
  */
-export function resendProblemAlert(errorName: string | undefined): boolean {
+export function resendProblemAlert(errorName: string | undefined, statusCode?: number | null): boolean {
   const name = errorName ?? "";
   if (/quota|rate_limit/.test(name)) {
     return opsAlert("resend-limite", `Resend rifiuta le email per un limite (${name}): controlla il piano e la quota su resend.com.`);
   }
-  if (name === "application_error" || name === "internal_server_error" || name === "missing_api_key" || name === "invalid_api_Key") {
+  const keyRefused = statusCode === 401 || name === "missing_api_key" || name === "invalid_api_key";
+  if (keyRefused || name === "application_error" || name === "internal_server_error") {
     return opsAlert("resend-guasto", `Resend non manda le email (${name}): controlla la chiave RESEND_API_KEY e lo stato di Resend.`);
   }
   return false;
