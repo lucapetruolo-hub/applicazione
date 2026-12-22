@@ -161,7 +161,7 @@ test("da partita IVA a privato: fermo con un lavoro aperto, poi con la conferma"
   const job = await pro.job("CONFIRMED", 3);
   let page = await open(browser, pro.token);
   await page.getByRole("button", { name: "Privato, senza Partita IVA" }).click();
-  await expect(page.getByText("c'è ancora: 1 lavoro accettato da finire.")).toBeVisible();
+  await expect(page.getByText("hai ancora 1 lavoro accettato da finire.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Vai a Richieste e lavori" })).toBeVisible();
   await photo(page, "partita-iva-a-privato-fermo");
   await noAxeErrors(page);

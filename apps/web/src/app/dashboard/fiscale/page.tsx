@@ -198,7 +198,9 @@ const addressInputStyle = {
 function TypeRefusal({ text, stripe }: { text: string; stripe: boolean }) {
   return (
     <XStack gap="2" padding="3" borderRadius={20} backgroundColor={brand.gesso} alignItems="flex-start" role="alert">
-      <Icon name="info" size={18} strokeWidth={2} color={brand.grafite70} />
+      <XStack flexShrink={0} paddingTop="1">
+        <Icon name="info" size={18} strokeWidth={2} color={brand.grafite70} />
+      </XStack>
       <YStack flex={1} gap="2" minWidth={0}>
         <Text fontSize={16} color={brand.grafite}>
           {text}
@@ -1049,7 +1051,7 @@ function DashboardFiscaleContent() {
                         Legale rappresentante
                       </Text>
                       <Text fontSize={16} color={brand.grafite70}>
-                        Sarà lui a fare la verifica dell&apos;identità.
+                        Questa persona farà la verifica dell&apos;identità.
                       </Text>
                     </YStack>
                     <XStack gap="3" flexWrap="wrap">

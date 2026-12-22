@@ -35,10 +35,10 @@ export const VAT_CLOSED_REQUIRED_MESSAGE = "Per passare a privato conferma di av
 export const STRIPE_COMPANY_CHANGE_MESSAGE =
   "Hai già collegato i pagamenti online, e il conto di una persona non può diventare quello di un'azienda, né il contrario. Scrivici: lo facciamo insieme. Intanto lavori e incassi come adesso.";
 
-/** "Per ora non puoi cambiare, c'è ancora: 2 lavori accettati da finire e 1 segnalazione di un cliente. …" */
+/** "Per ora non puoi cambiare: hai ancora 2 lavori accettati da finire e 1 segnalazione di un cliente. …" */
 export function entityTypeChangeBlockedMessage(blockers: readonly string[]): string {
   const list = blockers.length <= 1 ? (blockers[0] ?? "") : `${blockers.slice(0, -1).join(", ")} e ${blockers[blockers.length - 1]}`;
-  return `Per ora non puoi cambiare, c'è ancora: ${list}. Un lavoro si chiude con i dati con cui è stato accettato.`;
+  return `Per ora non puoi cambiare: hai ancora ${list}. Un lavoro si chiude con i dati con cui è stato accettato.`;
 }
 
 /** Quello che è aperto, in parole (`entityTypeChangeBlockedMessage`). */
@@ -64,7 +64,11 @@ export function entityTypeChangeNotice(from: EntityType, to: EntityType, charges
     changes.push(isCompany(to) ? "Per i lavori che finisci da ora la fattura la fa l'azienda." : "Per i lavori che finisci da ora fai la fattura al cliente.");
     if (from === "PRIVATE_INDIVIDUAL") {
       changes.push("I lavori già finiti restano con la ricevuta.");
-      if (isCompany(to) || chargesVat) changes.push("I prezzi già accettati dai clienti non aumentano: l'IVA è compresa e la versi tu.");
+      changes.push(
+        isCompany(to) || chargesVat
+          ? "I prezzi già accettati dai clienti non aumentano: l'IVA è compresa e la versi tu. Per esempio, su 122 € ne versi 22."
+          : "I prezzi già accettati dai clienti restano uguali.",
+      );
     }
   }
   if (isCompany(from) !== isCompany(to)) changes.push("Documento e selfie si rifanno, se la persona verificata non è la stessa.");

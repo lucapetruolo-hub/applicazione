@@ -58,9 +58,9 @@ function build(existing: Partial<typeof person> & { entityType: string }, open: 
 describe("cambio del tipo e Stripe", () => {
   it("con Stripe collegato un'azienda non diventa una persona, né il contrario", async () => {
     const toCompany = build({ entityType: "SOLE_PROPRIETOR", vatNumber: VAT, stripeConnectAccountId: "acct_1" });
-    await expect(toCompany.save({ entityType: "BUSINESS" })).rejects.toThrow("conto Stripe");
+    await expect(toCompany.save({ entityType: "BUSINESS" })).rejects.toThrow("il conto di una persona non può diventare");
     const toPerson = build({ entityType: "BUSINESS", vatNumber: VAT, stripeConnectAccountId: "acct_1" });
-    await expect(toPerson.save({ entityType: "PRIVATE_INDIVIDUAL", vatClosedConfirmed: true })).rejects.toThrow("conto Stripe");
+    await expect(toPerson.save({ entityType: "PRIVATE_INDIVIDUAL", vatClosedConfirmed: true })).rejects.toThrow("il conto di una persona non può diventare");
     expect(toCompany.prisma.professionalFiscalProfile.update).not.toHaveBeenCalled();
     expect(toPerson.prisma.professionalFiscalProfile.update).not.toHaveBeenCalled();
   });
