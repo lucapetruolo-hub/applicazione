@@ -89,12 +89,12 @@ test("\"A lavoro finito\": dice chi scrive il prezzo finale e quando parte l'add
     quoteAutoBalanceHint(range, { totalMinEurCents: 8000 }),
     // Mai "l'addebito parte subito" (si leggeva "adesso"), e dice cosa succede se non sei d'accordo
     // (docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
-    "Il prezzo finale lo scrive il professionista a lavoro finito. Solo allora, se non supera 80,00\u00a0€ (il minimo del preventivo), il resto lo prendiamo dalla stessa carta. Se lo supera ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e dopo le 48 ore lo prendiamo, se non sei d'accordo segnali un problema e non prendiamo nulla finché la segnalazione è aperta.",
+    "Il prezzo finale lo scrive il professionista a lavoro finito. Solo allora, se non supera 80,00\u00a0€ (il prezzo più basso del preventivo), il resto lo prendiamo dalla stessa carta. Se lo supera ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e dopo le 48 ore lo prendiamo, se non sei d'accordo segnali un problema e non prendiamo nulla finché la segnalazione è aperta.",
   );
   // Tutto online con la forbice: adesso il minimo, il resto solo se il prezzo finale è più alto.
   const minimumNow = quotePaymentSplit("ONLINE", { totalMinEurCents: 8000, totalMaxEurCents: 12000 }, 100)!;
   assert.equal(minimumNow.nowIsMinimum, true);
-  assert.match(quoteAutoBalanceHint(minimumNow, { totalMinEurCents: 8000 }), /^Solo se il prezzo finale, scritto dal professionista a lavoro finito, supera 80,00\s€ \(il minimo del preventivo\)\. In quel caso ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e dopo le 48 ore prendiamo la differenza dalla stessa carta, se non sei d'accordo segnali un problema e non prendiamo nulla finché la segnalazione è aperta\.$/);
+  assert.match(quoteAutoBalanceHint(minimumNow, { totalMinEurCents: 8000 }), /^Solo se il prezzo finale, scritto dal professionista a lavoro finito, supera 80,00\s€ \(il prezzo più basso del preventivo\)\. In quel caso ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e dopo le 48 ore prendiamo la differenza dalla stessa carta, se non sei d'accordo segnali un problema e non prendiamo nulla finché la segnalazione è aperta\.$/);
 });
 
 test("il modulo del preventivo dice quanto costa farsi pagare online", () => {

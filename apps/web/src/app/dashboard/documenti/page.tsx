@@ -281,7 +281,7 @@ function ClientDocuments({ token, documents }: { token: string; documents: Court
                       </Text>
                     ) : doc.totalEurCents === null ? (
                       <Text fontSize={13} fontWeight="700" color={brand.ottoneScuro}>
-                        Senza importo: chiudi il lavoro con il prezzo finale
+                        Senza importo: apri il lavoro da Richieste, tocca &quot;Lavoro terminato&quot; e scrivi il prezzo finale
                       </Text>
                     ) : null}
                   </YStack>

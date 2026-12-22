@@ -140,7 +140,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(dialog).toBeVisible();
     await dialog.getByText("Con la carta, sul sito", { exact: true }).click();
     const amounts = dialog.getByTestId("quote-accept-amounts");
-    await expect(amounts.getByText(/^Il prezzo finale lo scrive il professionista a lavoro finito\. Solo allora, se non supera 80,00\s€ \(il minimo del preventivo\), il resto lo prendiamo dalla stessa carta\. Se lo supera ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e dopo le 48 ore lo prendiamo, se non sei d'accordo segnali un problema e non prendiamo nulla finché la segnalazione è aperta\.$/)).toBeVisible();
+    await expect(amounts.getByText(/^Il prezzo finale lo scrive il professionista a lavoro finito\. Solo allora, se non supera 80,00\s€ \(il prezzo più basso del preventivo\), il resto lo prendiamo dalla stessa carta\. Se lo supera ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e dopo le 48 ore lo prendiamo, se non sei d'accordo segnali un problema e non prendiamo nulla finché la segnalazione è aperta\.$/)).toBeVisible();
     await expect(amounts.getByText("In automatico, sulla stessa carta", { exact: true })).toHaveCount(0);
     await amounts.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`scritte-pagamenti-accetta-${device}.png`) });

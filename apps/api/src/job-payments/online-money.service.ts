@@ -100,10 +100,10 @@ function saveCardForBalance(enabled: boolean, recurring = false, withStages = fa
       custom_text: {
         submit: {
           message: withStages
-            ? "Le tappe e il resto del prezzo li paghi con questa carta, in automatico: ogni tappa quando la confermi o dopo 48 ore da \"Tappa finita\", il resto quando il professionista chiude il lavoro. Mai più del prezzo massimo del preventivo."
+            ? "Le tappe e il resto del prezzo li paghi con questa carta, in automatico: ogni tappa quando la confermi o dopo 48 ore da \"Tappa finita\", il resto quando il professionista segna il lavoro come terminato. Mai più del prezzo massimo del preventivo."
             : recurring
             ? "Il resto del prezzo e ogni visita dopo la prima li paghi con questa carta, in automatico, quando il professionista chiude la visita. Mai più del prezzo massimo del preventivo a visita."
-            : "Il resto del prezzo lo paghi con questa carta, in automatico, quando il professionista chiude il lavoro. Mai più del prezzo massimo del preventivo; se il prezzo finale è sopra il minimo hai 48 ore per segnalare un problema prima dell'addebito.",
+            : "Il resto del prezzo lo paghi con questa carta, in automatico, quando il professionista segna il lavoro come terminato. Mai più del prezzo massimo del preventivo; se il prezzo finale è sopra il prezzo più basso hai 48 ore per segnalare un problema prima dell'addebito.",
         },
       },
     },
@@ -277,7 +277,7 @@ export class OnlineMoneyService {
       if (jp.onlineStage !== "AWAITING_DEPOSIT" || !jp.depositEurCents) throw new BadRequestException("L'acconto risulta già pagato.");
       amount = jp.depositEurCents;
     } else {
-      if (booking.finalAmountEurCents === null) throw new BadRequestException("Il saldo si paga quando il professionista chiude il lavoro con l'importo finale.");
+      if (booking.finalAmountEurCents === null) throw new BadRequestException("Il saldo si paga quando il professionista segna il lavoro come terminato e scrive il prezzo finale.");
       // Col saldo diretto (§237) online si paga al massimo l'acconto: il resto va al professionista.
       amount = onlineBalanceDueEurCents(onlineTargetEurCents(booking.finalAmountEurCents, jp), jp.paidEurCents);
       // Dopo l'accredito il saldo si può ancora pagare se era rimasto scoperto (§168).
@@ -1018,7 +1018,8 @@ export class OnlineMoneyService {
         balanceDirect: true,
         depositEurCents: true,
         bookingId: true,
-        booking: { select: { clientId: true, finalAmountEurCents: true, quote: { select: { guidedRequestId: true } } } },
+        releaseDueAt: true,
+        booking: { select: { clientId: true, finalAmountEurCents: true, clientConfirmedCompletedAt: true, issue: { select: { id: true } }, quote: { select: { guidedRequestId: true } } } },
       },
     });
     if (!jp) return;
@@ -1039,6 +1040,11 @@ export class OnlineMoneyService {
       paidAt: new Date().toISOString(),
       paymentRef: paymentIntentId,
       audience: "CLIENT",
+      // Saldo preso da solo: il giorno in cui i soldi passano al professionista se il cliente non segnala nulla.
+      // Solo se può ancora segnalare (nessuna segnalazione, lavoro non ancora confermato da lui).
+      ...(autoCharged && jp.releaseDueAt && jp.releaseDueAt.getTime() > Date.now() && !jp.booking.clientConfirmedCompletedAt && !jp.booking.issue
+        ? { releaseDueAt: jp.releaseDueAt.toISOString() }
+        : {}),
     });
   }
 
@@ -1221,6 +1227,9 @@ export class OnlineMoneyService {
       autoChargeAt: autoChargeAt.toISOString(),
       finalAmountEurCents: jp.booking.finalAmountEurCents,
       afterIssue: true,
+      // Per l'email: il conto intero e com'è finita la segnalazione (respinta, o chiusa in chat).
+      paidEurCents: jp.paidEurCents,
+      ...(jp.booking.issue ? { issueOutcome: jp.booking.issue.status } : {}),
     });
     return autoChargeAt;
   }

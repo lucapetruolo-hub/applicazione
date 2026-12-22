@@ -123,7 +123,7 @@ export const FAQ: readonly FaqItem[] = [
     audience: "cliente",
     topic: "Pagamenti",
     question: "Cos'è l'acconto?",
-    answer: `È la parte che paghi online quando accetti il preventivo: è una percentuale del prezzo minimo del preventivo, scelta dal professionista (${ONLINE_DEPOSIT_PERCENT}% se non la indica). Il lavoro è confermato quando l'acconto è pagato; il resto, il saldo, si paga a lavoro finito.`,
+    answer: `È la parte che paghi online quando accetti il preventivo: è una percentuale del prezzo più basso del preventivo, scelta dal professionista (${ONLINE_DEPOSIT_PERCENT}% se non la indica). Il lavoro è confermato quando l'acconto è pagato; il resto, il saldo, si paga a lavoro finito.`,
     onlineOnly: true,
   },
   {
@@ -150,7 +150,7 @@ export const FAQ: readonly FaqItem[] = [
     id: "annullare",
     audience: "cliente",
     topic: "Annullare e problemi",
-    question: "Posso annullare un appuntamento?",
+    question: "Posso annullare un lavoro?",
     answer:
       "Sì, dalla scheda del lavoro fino all'orario d'inizio. Un acconto pagato online ti torna per intero, salvo che annulli dentro il preavviso scritto nel preventivo e il professionista abbia scelto di trattenerlo: lo vedi prima di accettare.",
     answerWithoutOnline: "Sì, dalla scheda del lavoro fino all'orario d'inizio. Il professionista riceve subito l'avviso.",

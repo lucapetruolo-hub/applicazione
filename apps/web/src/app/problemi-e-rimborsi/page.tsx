@@ -53,7 +53,7 @@ export default function ProblemiERimborsiPage() {
           // capiva cosa succede al settimo giorno, né cosa NON è compreso.
           // La stessa frase di tutto il sito: "solo quando confermi" da solo era smentito due righe sotto
           // (lettura a freddo, docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
-          body: `In una riga: paghi con la carta sul sito. ${ONLINE_RELEASE_RULE} Al sito non paghi nulla.`,
+          body: `In una riga: paghi con la carta sul sito. ${ONLINE_RELEASE_RULE} Il sito a te non costa nulla.`,
           after: (
             <LegalList
               items={[
@@ -69,7 +69,7 @@ export default function ProblemiERimborsiPage() {
                     // da quando e cosa succede stando zitti, con le parole di `quoteAutoBalanceHint`.
                     [
                       "Il resto, a lavoro finito",
-                      `Se hai scelto "${PAYMENT_MODE_NAME.ONLINE}", quando accetti paghi l'acconto scritto nel preventivo. A lavoro finito il resto lo prendiamo dalla stessa carta, se il prezzo finale non supera il massimo del preventivo che hai accettato e non ci sono voci che nel preventivo non c'erano. Se il prezzo finale è sopra il minimo del preventivo, prima ti avvisiamo e da quel momento hai ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore: se va bene non devi fare nulla e dopo le ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore lo prendiamo, se segnali un problema non prendiamo nulla.`,
+                      `Se hai scelto "${PAYMENT_MODE_NAME.ONLINE}", quando accetti paghi l'acconto scritto nel preventivo. A lavoro finito il resto lo prendiamo dalla stessa carta, se il prezzo finale non supera il massimo del preventivo che hai accettato e non ci sono voci che nel preventivo non c'erano. Un esempio, con un preventivo da 120 a 160 €: se il prezzo finale è 120 €, prendiamo subito il resto; se è più alto, per esempio 150 €, prima ti scriviamo il prezzo e aspettiamo ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore. Se ti va bene non devi fare nulla e dopo le ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore prendiamo il resto; se non ti va bene, entro le ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore scegli "Segnala un problema" e non prendiamo nulla finché la segnalazione è aperta.`,
                     ],
                     // Sopra il massimo niente addebito automatico (`autoChargeBalance` in BookingsService):
                     // Luca, 20/12/2026, lo vuole qui dentro e non nella finestra "Accetta", già lunga
@@ -81,7 +81,7 @@ export default function ProblemiERimborsiPage() {
                     // il già pagato e il saldo resta dovuto (`balanceUnpaidAt`, Termini punto 5).
                     [
                       "Se il prezzo finale supera il preventivo",
-                      `Sopra il prezzo massimo del preventivo che hai accettato, o con voci che nel preventivo non c'erano, non prendiamo nulla da soli dalla tua carta. Ti scriviamo il conto: il prezzo finale meno quello che hai già pagato. Se sei d'accordo, paghi tu il resto dalla scheda del lavoro. Se non lo sei, scegli "Segnala un problema": non prendiamo nulla e i soldi già pagati restano fermi finché non si chiarisce. Se non paghi e non segnali nulla, ${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai già pagato passano a lui, e il resto rimane da pagare: te lo ricordiamo per email e ti contatta il nostro team.`,
+                      `Sopra il prezzo massimo del preventivo che hai accettato, o con voci che nel preventivo non c'erano, non prendiamo nulla da soli dalla tua carta. Ti scriviamo il conto: il prezzo finale meno quello che hai già pagato. Se sei d'accordo, paghi tu il resto dalla scheda del lavoro. Se non lo sei, scegli "Segnala un problema": non prendiamo nulla e i soldi già pagati restano fermi finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi. Se non paghi e non segnali nulla, ${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai già pagato passano a lui, e il resto rimane da pagare: te lo ricordiamo per email e ti contatta il nostro team.`,
                     ],
                     [
                       "Se qualcosa va storto",
@@ -110,10 +110,10 @@ export default function ProblemiERimborsiPage() {
           heading: "Prima del lavoro: annullare",
           body: (
             <>
-              Puoi annullare l&apos;appuntamento dalla scheda del lavoro fino all&apos;orario d&apos;inizio. Se hai pagato un acconto online ti torna per
+              Puoi annullare il lavoro dalla sua scheda fino all&apos;orario d&apos;inizio. Se hai pagato un acconto online ti torna per
               intero sulla carta, ripreso dal conto del professionista. Solo se annulli dentro il preavviso scritto nel preventivo (per esempio 24 o 48
               ore prima) e il professionista ha scelto di trattenerlo, l&apos;acconto resta a lui: lo vedi prima di accettare. Se annulla il
-              professionista, l&apos;acconto ti torna sempre. Un appuntamento annullato si riapre solo se siete d&apos;accordo entrambi. Se sei un
+              professionista, l&apos;acconto ti torna sempre. Un lavoro annullato si riapre solo se siete d&apos;accordo entrambi. Se sei un
               consumatore hai anche il diritto di recesso (<Link href="/termini#recesso">Termini, punto 11</Link>).
             </>
           ),

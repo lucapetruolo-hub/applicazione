@@ -205,7 +205,8 @@ describe("saldo e rimborsi dopo una segnalazione", () => {
     const at = await service.resumeHeldBalanceAfterIssue("bk-1", now);
     expect(at).toEqual(new Date("2026-12-11T10:00:00Z"));
     expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { balanceAutoChargeAt: at, releaseDueAt: new Date("2026-12-11T12:00:00Z") } });
-    expect(notificationsService.notify).toHaveBeenCalledWith("client-1", "JOB_BALANCE_DUE", expect.objectContaining({ amountEurCents: 30000, afterIssue: true }));
+    // L'email dice com'è finita la segnalazione e il conto intero (docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md).
+    expect(notificationsService.notify).toHaveBeenCalledWith("client-1", "JOB_BALANCE_DUE", expect.objectContaining({ amountEurCents: 30000, afterIssue: true, issueOutcome: "REJECTED", paidEurCents: 10000, finalAmountEurCents: 40000 }));
   });
   it("segnalazione ancora aperta o accolta: il saldo resta fermo", async () => {
     const { service, prisma } = buildService();

@@ -2054,7 +2054,7 @@ export class BookingsService implements OnModuleInit {
     const booking = await this.prisma.booking.findUnique({ where: { id: bookingId }, include: BOOKING_CALENDAR_INCLUDE });
     if (!booking) throw new NotFoundException("Lavoro non trovato.");
     if (booking.clientId !== clientUserId) throw new ForbiddenException("Questo lavoro non è tuo.");
-    if (booking.status === "CANCELED") throw new BadRequestException("Questo appuntamento è stato annullato.");
+    if (booking.status === "CANCELED") throw new BadRequestException("Questo lavoro è stato annullato.");
     const calendar = bookingCalendar(booking, "client");
     // Link vero al file per iPhone (docs/changelog/2026-11-10-calendario-iphone.md).
     return { googleUrl: calendar.calendarUrl, icsUrl: calendar.icsUrl };
@@ -2088,7 +2088,7 @@ export class BookingsService implements OnModuleInit {
       scheduledAt: booking.scheduledAt.toISOString(),
     });
     if (booking.quote) {
-      await this.timelineService.log(booking.quote.guidedRequestId, booking.professionalProfileId, requester, `${byClient ? "Il cliente" : "Il professionista"} ha chiesto di riaprire l'appuntamento annullato.`);
+      await this.timelineService.log(booking.quote.guidedRequestId, booking.professionalProfileId, requester, `${byClient ? "Il cliente" : "Il professionista"} ha chiesto di riaprire il lavoro annullato.`);
     }
     return { bookingId, status: "REOPEN_REQUESTED" as const };
   }
@@ -2108,7 +2108,7 @@ export class BookingsService implements OnModuleInit {
         audience: requester,
       });
       if (booking.quote) {
-        await this.timelineService.log(booking.quote.guidedRequestId, booking.professionalProfileId, answerer, `${byClient ? "Il professionista" : "Il cliente"} non ha accettato di riaprire l'appuntamento.`);
+        await this.timelineService.log(booking.quote.guidedRequestId, booking.professionalProfileId, answerer, `${byClient ? "Il professionista" : "Il cliente"} non ha accettato di riaprire il lavoro.`);
       }
       return { bookingId, status: "CANCELED" as const };
     }

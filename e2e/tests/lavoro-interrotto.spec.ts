@@ -41,6 +41,9 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
     await expect(clientPage.getByTestId("client-mid-job")).toContainText("giorno 2 di 4");
     await clientPage.getByTestId("client-interrupt-open").click();
+    // "Chiude il lavoro" non è il nome di nessun pulsante: il professionista lo "interrompe" (Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md).
+    await expect(clientPage.getByTestId("client-interrupt-form")).toContainText("se è d'accordo, lo interrompe e scrive quanto vale il lavoro fatto finora.");
+    await expect(clientPage.getByTestId("client-interrupt-form")).not.toContainText("chiude il lavoro");
     await clientPage.getByLabel("Perché vuoi interrompere il lavoro").fill("Le altre due stanze le faremo più avanti");
     await clientPage.getByTestId("client-mid-job").scrollIntoViewIfNeeded();
     await clientPage.waitForTimeout(600); // finestre e schede finiscono di comparire

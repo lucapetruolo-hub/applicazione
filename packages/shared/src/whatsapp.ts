@@ -28,11 +28,11 @@ export const WHATSAPP_MESSAGES_FOR: Record<
   client: [
     "Il promemoria prima dell'appuntamento, per dire se ci sarai",
     "L'avviso quando il professionista sta arrivando",
-    "L'avviso se il professionista annulla l'appuntamento",
+    "L'avviso se il professionista annulla il lavoro",
   ],
   professional: [
     "La sera prima, il riepilogo dei lavori del giorno dopo",
-    "L'avviso se il cliente annulla l'appuntamento",
+    "L'avviso se il cliente annulla il lavoro",
   ],
 };
 
