@@ -352,7 +352,7 @@ Una riga corta per voce; dettaglio completo (endpoint, file, bug corretti) in
 - [x] Profilo creato da un operatore al telefono (`/admin/professionisti` → link `/completa-profilo`; fuori dalla ricerca finché non è confermato, `invitePendingAt`)
 - [x] Dal problema scritto ai professionisti adatti: dizionario + IA nei dubbi, avviso di sicurezza, admin "Mestieri richiesti" (§392-§393)
 - [x] Il sito impara: ricerche senza risultato e mestieri cambiati → proposte per il dizionario, banco di prova con gli errori veri dell'IA, regole nuove per l'IA dell'Admin provate sul banco, sempre con "Approva" (docs/changelog/2026-11-27-il-sito-impara.md)
-- [x] Verifica dei professionisti: CF e P.IVA con Openapi, documento + selfie Didit prima del primo preventivo, badge "Verificato" (§253-§255); una persona decide in Admin solo il controllo a mano e il documento già su un altro account (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md)
+- [x] Verifica dei professionisti: CF e P.IVA con Openapi, documento + selfie Didit prima del primo preventivo, badge "Verificato" (§253-§255); una persona decide in Admin solo il controllo a mano e il documento già su un altro account (docs/changelog/2026-12-15-controllo-a-mano-dati-documento.md); il bollino resta passando tra privato e partita IVA se la persona è la stessa (docs/changelog/2026-12-22-cambio-tipo-privato-partita-iva.md)
 
 ---
 

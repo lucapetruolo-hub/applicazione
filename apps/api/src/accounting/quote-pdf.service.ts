@@ -25,6 +25,7 @@ import {
   TRADER_STATUS_COPY,
   UPFRONT_PAYMENT_NOTE,
 } from "@professionisti/shared";
+import { chargesVatAt, entityTypeAt, issuerSnapshotAt } from "../professional-fiscal/entity-history";
 import { PRISMA } from "../prisma/prisma.module";
 import { stripeVerified } from "../professional-fiscal/public-visibility";
 import { quoteExecutor } from "../guided-requests/guided-requests.service";
@@ -73,12 +74,31 @@ export const QUOTE_PDF_INCLUDE = {
             vatNumber: true,
             registeredCity: true,
             registeredProvince: true,
+            entityPeriods: { select: { entityType: true, chargesVat: true, issuer: true, endedAt: true } },
           },
         },
       },
     },
     booking: { select: { id: true, createdAt: true, jobPayment: { select: { paymentMethod: true, balanceDirect: true } } } },
 } as const;
+
+type QuoteFiscal = QuoteForPdf["professionalProfile"]["fiscalProfile"];
+
+function fiscalWhenAccepted(fiscal: QuoteFiscal, acceptedAt: Date | null): QuoteFiscal {
+  const then = issuerSnapshotAt(fiscal, acceptedAt);
+  if (!fiscal || !then) return fiscal;
+  return {
+    ...fiscal,
+    entityType: entityTypeAt(fiscal, acceptedAt),
+    chargesVat: chargesVatAt(fiscal, acceptedAt),
+    businessName: then.companyName,
+    fiscalFirstName: then.firstName,
+    fiscalLastName: then.lastName,
+    vatNumber: then.vatNumber,
+    registeredCity: then.city,
+    registeredProvince: then.province,
+  };
+}
 
 export type QuoteForPdf = Prisma.QuoteGetPayload<{ include: typeof QUOTE_PDF_INCLUDE }>;
 
@@ -90,7 +110,8 @@ export type QuoteForPdf = Prisma.QuoteGetPayload<{ include: typeof QUOTE_PDF_INC
  */
 export function quotePdfModel(quote: QuoteForPdf): PdfDocumentModel {
   const pro = quote.professionalProfile;
-  const fiscal = pro.fiscalProfile;
+  // Accettato: chi era e come lavorava quel giorno, anche se poi ha aperto o chiuso la partita IVA.
+  const fiscal = fiscalWhenAccepted(pro.fiscalProfile, quote.booking?.createdAt ?? null);
   const totals = quotePriceTotals(quote.items);
   const hasPrice = totals.totalMinEurCents > 0 || totals.totalMaxEurCents > 0;
   const offer = clientPaymentOffer(quote, stripeVerified(fiscal), totals.totalMinEurCents);

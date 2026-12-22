@@ -316,7 +316,10 @@
   comunicazione annuale DAC7 all'Agenzia delle Entrate.
 - **Base giuridica**: obbligo di legge (D.P.R. 633/1972, D.Lgs. 32/2023).
 - **Dati**: nome o ragione sociale, codice fiscale (cifrato), partita IVA,
-  indirizzo, IBAN, importi incassati tramite la piattaforma.
+  indirizzo, IBAN, importi incassati tramite la piattaforma. Chi passa tra
+  privato, partita IVA e azienda: anche tipo e intestazione di prima
+  (`fiscal_entity_periods`, codice fiscale cifrato), per le ricevute e gli
+  estratti dei lavori già fatti; stessa conservazione dei dati DAC7.
 - **Destinatari esterni**: Openapi (invio allo SdI), Agenzia delle Entrate.
 - **Conservazione**: fatture 10 anni (art. 2220 c.c.); dati DAC7 10 anni
   dalla fine dell'anno a cui si riferiscono.

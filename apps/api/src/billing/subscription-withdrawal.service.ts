@@ -8,6 +8,7 @@ import {
   type AdminSubscriptionWithdrawal,
   type SubscriptionWithdrawalOption,
 } from "@professionisti/shared";
+import { ENTITY_TYPE_HISTORY_SELECT, everWorkedAsPrivate, workedAsPrivateAt } from "../professional-fiscal/entity-history";
 import { PRISMA } from "../prisma/prisma.module";
 import { NotificationsService } from "../notifications/notifications.service";
 import { InvoicesService } from "../accounting/invoices.service";
@@ -71,7 +72,7 @@ export class SubscriptionWithdrawalService {
   private async profileOf(userId: string) {
     const profile = await this.prisma.professionalProfile.findUnique({
       where: { userId },
-      select: { id: true, businessName: true, fiscalProfile: { select: { entityType: true } } },
+      select: { id: true, businessName: true, fiscalProfile: { select: ENTITY_TYPE_HISTORY_SELECT } },
     });
     if (!profile) throw new NotFoundException("Profilo professionista non trovato.");
     return profile;
@@ -122,7 +123,7 @@ export class SubscriptionWithdrawalService {
   /** Per la pagina Abbonamento: si può chiedere il recesso? */
   async myOption(userId: string, now = new Date()): Promise<SubscriptionWithdrawalOption | null> {
     const profile = await this.profileOf(userId);
-    if (profile.fiscalProfile?.entityType !== "PRIVATE_INDIVIDUAL") return null;
+    if (!everWorkedAsPrivate(profile.fiscalProfile)) return null;
     const pending = await this.prisma.subscriptionWithdrawal.findFirst({ where: { professionalProfileId: profile.id, status: "PENDING" }, orderBy: { createdAt: "desc" } });
     if (pending) return { state: "REQUESTED", requestedAt: pending.createdAt.toISOString() };
     const sub = await this.prisma.subscription.findUnique({ where: { professionalProfileId: profile.id }, select: { stripeSubscriptionId: true, status: true } });
@@ -131,7 +132,8 @@ export class SubscriptionWithdrawalService {
       this.logger.warn(`Pagamenti dell'abbonamento non letti per il recesso: ${error instanceof Error ? error.message : String(error)}`);
       return null;
     });
-    if (!payment) return null;
+    // È consumatore chi era privato quando ha pagato: aprire o chiudere la partita IVA dopo non cambia quel pagamento.
+    if (!payment || !workedAsPrivateAt(profile.fiscalProfile, payment.paidAt)) return null;
     // Già chiesto e deciso per questo stesso pagamento: niente seconda richiesta.
     if (await this.prisma.subscriptionWithdrawal.findFirst({ where: { stripeInvoiceId: payment.stripeInvoiceId }, select: { id: true } })) return null;
     const { proposedRefundEurCents } = await this.usage(profile.id, payment, now);
@@ -147,9 +149,8 @@ export class SubscriptionWithdrawalService {
   /** Il professionista chiede il recesso: si salva col rimborso calcolato e lo vede la Finanza. */
   async request(userId: string, reason: string | undefined, now = new Date()): Promise<SubscriptionWithdrawalOption> {
     const profile = await this.profileOf(userId);
-    if (profile.fiscalProfile?.entityType !== "PRIVATE_INDIVIDUAL") {
-      throw new BadRequestException("Il recesso entro 14 giorni vale per chi lavora senza partita IVA. Puoi annullare il rinnovo quando vuoi.");
-    }
+    const forPrivateOnly = () => new BadRequestException("Il recesso entro 14 giorni vale per chi lavora senza partita IVA. Puoi annullare il rinnovo quando vuoi.");
+    if (!everWorkedAsPrivate(profile.fiscalProfile)) throw forPrivateOnly();
     if (await this.prisma.subscriptionWithdrawal.findFirst({ where: { professionalProfileId: profile.id, status: "PENDING" }, select: { id: true } })) {
       throw new ConflictException("Hai già receduto dall'abbonamento: il rimborso arriva entro 14 giorni.");
     }
@@ -158,6 +159,7 @@ export class SubscriptionWithdrawalService {
     if (!payment || (await this.prisma.subscriptionWithdrawal.findFirst({ where: { stripeInvoiceId: payment.stripeInvoiceId }, select: { id: true } }))) {
       throw new BadRequestException(`Il recesso si chiede entro ${SUBSCRIPTION_WITHDRAWAL_DAYS} giorni dal primo pagamento di un livello. Puoi annullare il rinnovo quando vuoi.`);
     }
+    if (!workedAsPrivateAt(profile.fiscalProfile, payment.paidAt)) throw forPrivateOnly();
     const use = await this.usage(profile.id, payment, now);
     const row = await this.prisma.subscriptionWithdrawal.create({
       data: {

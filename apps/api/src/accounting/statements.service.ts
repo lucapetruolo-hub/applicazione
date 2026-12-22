@@ -26,6 +26,7 @@ import {
   type MonthlyStatementRow,
   type StatementCsvRow,
 } from "@professionisti/shared";
+import { ENTITY_TYPE_HISTORY_SELECT, entityTypeAt, jobDoneAt, workedAsPrivateAt } from "../professional-fiscal/entity-history";
 import { PRISMA } from "../prisma/prisma.module";
 import { EmailService } from "../email/email.service";
 import { renderEmail, type EmailContent } from "../email/email-layout";
@@ -50,7 +51,9 @@ export function stripeRefOfEntry(dedupeKey: string | null, paymentIntentId: stri
 
 const BOOKING_SELECT = {
   id: true,
+  status: true,
   scheduledAt: true,
+  professionalCompletedAt: true,
   recipientName: true,
   recipientSurname: true,
   client: { select: { name: true, surname: true } },
@@ -60,7 +63,9 @@ const BOOKING_SELECT = {
 
 type BookingInfo = {
   id: string;
+  status: string;
   scheduledAt: Date;
+  professionalCompletedAt: Date | null;
   recipientName: string | null;
   recipientSurname: string | null;
   client: { name: string | null; surname: string | null };
@@ -253,17 +258,18 @@ export class StatementsService {
         orderBy: { issuedAt: "asc" },
       }),
       month ? this.prisma.invoice.findFirst({ where: { professionalProfileId, source: "JOB_FEES", periodMonth: month, status: "ISSUED" } }) : Promise.resolve(null),
-      this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId }, select: { entityType: true } }),
+      this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId }, select: ENTITY_TYPE_HISTORY_SELECT }),
       // Tutti i pagamenti online: stato dei soldi come in "Pagamenti online" (G-14), rimborsi (G-12) e contestazioni (G-15).
       this.prisma.jobPayment.findMany({
         where: { booking: { professionalProfileId }, paymentMethod: "MANOVIA" },
-        include: { booking: { select: { finalAmountEurCents: true, professionalCompletedAt: true, ...BOOKING_SELECT } } },
+        include: { booking: { select: { finalAmountEurCents: true, ...BOOKING_SELECT } } },
       }),
       // Le nostre fatture partono con l'apertura del sito: finché non partono l'estratto non le promette (G-16).
       this.invoicesService.activeIssuer(new Date(end.getTime() - 1)),
     ]);
     const feeInvoiceExpected = !!issuer;
-    const receipts = fiscal?.entityType === "PRIVATE_INDIVIDUAL";
+    // Ricevuta o fattura: conta come lavorava quando ha finito il lavoro (docs/changelog/2026-12-22-cambio-tipo-privato-partita-iva.md).
+    const documentOf = (booking: BookingInfo | null | undefined) => clientDocumentOf(booking, workedAsPrivateAt(fiscal, jobDoneAt(booking)));
     // Rimborsi al cliente con la loro data: il registro delle modifiche li
     // scrive tutti (rimborsi.service, annullamenti, segnalazioni), collaudo G-12.
     const refundLogs = online.some((jp) => jp.refundedEurCents > 0)
@@ -321,8 +327,8 @@ export class StatementsService {
       const stripeRef = stripeRefOfEntry(e.dedupeKey, e.jobPayment?.stripePaymentIntentId);
       if (e.kind === "HOLD" && e.paymentEurCents > 0) {
         row.onlineEurCents += e.paymentEurCents;
-        csvRows.push({ date, kind: "Pagamento online del cliente", job: row.job, jobCode: row.jobCode ?? "", client: row.client ?? "", amountEurCents: e.paymentEurCents, taxableEurCents: null, vatEurCents: null, document: clientDocumentOf(booking, receipts), stripeRef });
-        cash.push({ date, source: "ONLINE", label: "Pagamento online del cliente", detail: row.job, amountEurCents: e.paymentEurCents, vatEurCents: null, document: clientDocumentOf(booking, receipts), bookingId: booking?.id, jobPaymentId: e.jobPaymentId ?? undefined });
+        csvRows.push({ date, kind: "Pagamento online del cliente", job: row.job, jobCode: row.jobCode ?? "", client: row.client ?? "", amountEurCents: e.paymentEurCents, taxableEurCents: null, vatEurCents: null, document: documentOf(booking), stripeRef });
+        cash.push({ date, source: "ONLINE", label: "Pagamento online del cliente", detail: row.job, amountEurCents: e.paymentEurCents, vatEurCents: null, document: documentOf(booking), bookingId: booking?.id, jobPaymentId: e.jobPaymentId ?? undefined });
       }
       if (e.grossEurCents !== 0) {
         cash.push({ date, source: "FEE", label: e.kind === "HOLD" ? "Nostra trattenuta" : e.description, detail: row.job, amountEurCents: -e.grossEurCents, vatEurCents: -e.vatEurCents, document: feeDocument(e.invoice, e.occurredAt), bookingId: booking?.id });
@@ -343,8 +349,8 @@ export class StatementsService {
       const row = rowFor(jp.id, jp.booking, jp.directReportedAt ?? start);
       row.directEurCents += jp.grossAmountEurCents;
       row.payoutNote = payoutNoteOf(jp, null, null);
-      csvRows.push({ date: romeDayIso(jp.directReportedAt ?? start), kind: "Pagamento diretto del cliente", job: row.job, jobCode: row.jobCode ?? "", client: row.client ?? "", amountEurCents: jp.grossAmountEurCents, taxableEurCents: null, vatEurCents: null, document: clientDocumentOf(jp.booking, receipts) });
-      cash.push({ date: romeDayIso(jp.directReportedAt ?? start), source: "DIRECT", label: "Pagamento diretto del cliente", detail: row.job, amountEurCents: jp.grossAmountEurCents, vatEurCents: null, document: clientDocumentOf(jp.booking, receipts), bookingId: jp.booking.id });
+      csvRows.push({ date: romeDayIso(jp.directReportedAt ?? start), kind: "Pagamento diretto del cliente", job: row.job, jobCode: row.jobCode ?? "", client: row.client ?? "", amountEurCents: jp.grossAmountEurCents, taxableEurCents: null, vatEurCents: null, document: documentOf(jp.booking) });
+      cash.push({ date: romeDayIso(jp.directReportedAt ?? start), source: "DIRECT", label: "Pagamento diretto del cliente", detail: row.job, amountEurCents: jp.grossAmountEurCents, vatEurCents: null, document: documentOf(jp.booking), bookingId: jp.booking.id });
     }
     // Acconto online e saldo pagato direttamente (MIXED, §237): il saldo il
     // cliente lo dà al professionista a lavoro finito, nel giorno di "Lavoro
@@ -357,8 +363,8 @@ export class StatementsService {
       if (balance <= 0) continue;
       const row = rowFor(jp.id, jp.booking, at);
       row.directEurCents += balance;
-      csvRows.push({ date: romeDayIso(at), kind: "Saldo pagato direttamente dal cliente", job: row.job, jobCode: row.jobCode ?? "", client: row.client ?? "", amountEurCents: balance, taxableEurCents: null, vatEurCents: null, document: clientDocumentOf(jp.booking, receipts) });
-      cash.push({ date: romeDayIso(at), source: "DIRECT", label: "Saldo pagato direttamente dal cliente", detail: row.job, amountEurCents: balance, vatEurCents: null, document: clientDocumentOf(jp.booking, receipts), bookingId: jp.booking.id });
+      csvRows.push({ date: romeDayIso(at), kind: "Saldo pagato direttamente dal cliente", job: row.job, jobCode: row.jobCode ?? "", client: row.client ?? "", amountEurCents: balance, taxableEurCents: null, vatEurCents: null, document: documentOf(jp.booking) });
+      cash.push({ date: romeDayIso(at), source: "DIRECT", label: "Saldo pagato direttamente dal cliente", detail: row.job, amountEurCents: balance, vatEurCents: null, document: documentOf(jp.booking), bookingId: jp.booking.id });
     }
     for (const jp of payouts) {
       const row = rowFor(jp.id, jp.booking, jp.payoutPaidAt ?? start);
@@ -373,8 +379,8 @@ export class StatementsService {
         if (amountEurCents <= 0) return;
         const row = rowFor(jp.id, jp.booking, at);
         row.refundsEurCents += amountEurCents;
-        csvRows.push({ date: romeDayIso(at), kind, job: row.job, jobCode: row.jobCode ?? "", client: row.client ?? "", amountEurCents: -amountEurCents, taxableEurCents: null, vatEurCents: null, document: clientDocumentOf(jp.booking, receipts), stripeRef: jp.stripePaymentIntentId ?? "" });
-        cash.push({ date: romeDayIso(at), source: "REFUND", label: kind, detail: row.job, amountEurCents: -amountEurCents, vatEurCents: null, document: clientDocumentOf(jp.booking, receipts), bookingId: jp.booking.id, jobPaymentId: jp.id });
+        csvRows.push({ date: romeDayIso(at), kind, job: row.job, jobCode: row.jobCode ?? "", client: row.client ?? "", amountEurCents: -amountEurCents, taxableEurCents: null, vatEurCents: null, document: documentOf(jp.booking), stripeRef: jp.stripePaymentIntentId ?? "" });
+        cash.push({ date: romeDayIso(at), source: "REFUND", label: kind, detail: row.job, amountEurCents: -amountEurCents, vatEurCents: null, document: documentOf(jp.booking), bookingId: jp.booking.id, jobPaymentId: jp.id });
       };
       let logged = 0;
       for (const log of refundLogs) {
@@ -470,7 +476,7 @@ export class StatementsService {
         blockedMonths,
         feeInvoice: feeInvoice ? { id: feeInvoice.id, number: invoiceNumberLabel(feeInvoice.series, feeInvoice.year, feeInvoice.number) } : null,
         feeInvoiceExpected,
-        documentHint: clientDocumentHint(fiscal?.entityType),
+        documentHint: clientDocumentHint(entityTypeAt(fiscal, new Date(end.getTime() - 1))),
       },
       csvRows,
       movements: csvRows.length,

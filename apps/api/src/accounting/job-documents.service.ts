@@ -12,6 +12,7 @@ import {
 import { PRISMA } from "../prisma/prisma.module";
 import { romeMonthOf, romeMonthRange } from "./accounting-dates";
 import { InvoicesService } from "./invoices.service";
+import { ENTITY_TYPE_HISTORY_SELECT, jobDoneAt, workedAsPrivateAt } from "../professional-fiscal/entity-history";
 
 /**
  * I documenti contabili di un lavoro, dalla voce "Documenti" del menu della
@@ -52,7 +53,9 @@ export class JobDocumentsService {
         id: true,
         clientId: true,
         status: true,
-        professionalProfile: { select: { userId: true, fiscalProfile: { select: { entityType: true } } } },
+        scheduledAt: true,
+        professionalCompletedAt: true,
+        professionalProfile: { select: { userId: true, fiscalProfile: { select: ENTITY_TYPE_HISTORY_SELECT } } },
         courtesyDocument: { select: { kind: true, receiptNumber: true, pdfDownloadedAt: true, pdfTotalEurCents: true } },
         quote: { select: { invoiceRequest: { select: { id: true } } } },
         jobPayment: {
@@ -81,7 +84,7 @@ export class JobDocumentsService {
     const audience = booking?.professionalProfile.userId === userId ? "PROFESSIONAL" : booking?.clientId === userId ? "CLIENT" : null;
     if (!booking || !audience) throw new NotFoundException("Lavoro non trovato.");
     const pro = audience === "PROFESSIONAL";
-    const ownInvoice = booking.professionalProfile.fiscalProfile?.entityType !== "PRIVATE_INDIVIDUAL";
+    const ownInvoice = !workedAsPrivateAt(booking.professionalProfile.fiscalProfile, jobDoneAt(booking));
     const invoiceRequested = !!booking.quote?.invoiceRequest;
 
     // La ricevuta: al cliente solo se il professionista l'ha scaricata e

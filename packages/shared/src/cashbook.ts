@@ -254,6 +254,11 @@ export type CashbookToCollect = {
 export type CashbookOverview = {
   year: number;
   regime: CashbookRegime;
+  /** Giorno dell'ultimo passaggio tra privato, partita IVA e azienda, se è in quest'anno. */
+  regimeChangedOn: string | null;
+  /** Entrate e mesi con entrate nel regime `regime`: quelle di prima del passaggio non contano per stima, soglia e avvisi. */
+  regimeIncomeEurCents: number;
+  regimeMonthsWithIncome: number;
   settings: CashbookSettings;
   months: CashbookMonth[];
   totals: CashbookTotals;

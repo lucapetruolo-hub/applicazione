@@ -2466,8 +2466,30 @@ model ProfessionalFiscalProfile {
   // Registro Imprese (Openapi, docs/CHANGELOG.md §253).
   taxIdChecks         TaxIdCheck[]
   payoutAccount       ProfessionalPayoutAccount?
+  entityPeriods       FiscalEntityPeriod[]
 
   @@map("professional_fiscal_profiles")
+}
+
+// Come lavorava prima di cambiare tipo (privato, partita IVA, azienda):
+// ricevute, estratti e conti di un lavoro restano quelli del tipo che aveva
+// quando l'ha finito, anche se poi cambia
+// (docs/changelog/2026-12-22-cambio-tipo-privato-partita-iva.md). Una riga
+// per ogni cambio: valeva fino a `endedAt`; il tipo di oggi sta nel profilo
+// fiscale. `issuer` è l'intestazione di allora (`RecipientSnapshot`, codice
+// fiscale cifrato come nelle fatture).
+model FiscalEntityPeriod {
+  id              String                 @id @default(uuid())
+  fiscalProfileId String
+  entityType      ProfessionalEntityType
+  chargesVat      Boolean?
+  issuer          Json
+  endedAt         DateTime               @default(now())
+
+  fiscalProfile ProfessionalFiscalProfile @relation(fields: [fiscalProfileId], references: [id], onDelete: Cascade)
+
+  @@index([fiscalProfileId, endedAt])
+  @@map("fiscal_entity_periods")
 }
 
 // Legale rappresentante di un'impresa/società — sub-entità separata

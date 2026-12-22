@@ -68,6 +68,7 @@ describe("Cambia tipo dall'admin (migliorie del collaudo, gruppo 8)", () => {
     Object.assign(prisma, {
       user: { findUnique: vi.fn().mockResolvedValue({ signupEntityType: "PRIVATE_INDIVIDUAL" }), update: vi.fn().mockReturnValue("user-update") },
       professionalFiscalProfile: { findUnique: vi.fn().mockResolvedValue(fiscal), update: vi.fn().mockReturnValue("fiscal-update") },
+      fiscalEntityPeriod: { create: vi.fn().mockReturnValue("period") },
       $transaction: vi.fn().mockResolvedValue([]),
     });
     return built;
@@ -79,6 +80,9 @@ describe("Cambia tipo dall'admin (migliorie del collaudo, gruppo 8)", () => {
     const p = prisma as unknown as { professionalFiscalProfile: { update: ReturnType<typeof vi.fn> }; user: { update: ReturnType<typeof vi.fn> } };
     expect(p.professionalFiscalProfile.update).toHaveBeenCalledWith({ where: { id: "f-1" }, data: { entityType: "BUSINESS", fiscalDeclarationAcceptedAt: null } });
     expect(p.user.update).toHaveBeenCalledWith({ where: { id: "u-1" }, data: { signupEntityType: "BUSINESS" } });
+    // Il tipo di prima resta per i lavori già fatti (docs/changelog/2026-12-22-cambio-tipo-privato-partita-iva.md).
+    const history = prisma as unknown as { fiscalEntityPeriod: { create: ReturnType<typeof vi.fn> } };
+    expect(history.fiscalEntityPeriod.create).toHaveBeenCalledWith({ data: expect.objectContaining({ fiscalProfileId: "f-1", entityType: "PRIVATE_INDIVIDUAL" }) });
     expect(auditLogService.record).toHaveBeenCalledWith(expect.objectContaining({ fieldName: "entityType", oldValue: "PRIVATE_INDIVIDUAL", newValue: "BUSINESS", reason: "È una S.R.L." }));
     expect(notificationsService.notify).toHaveBeenCalledWith("u-1", "FISCAL_ENTITY_TYPE_CHANGED", expect.objectContaining({ entityType: "BUSINESS", note: "È una S.R.L." }));
   });
@@ -89,7 +93,13 @@ describe("Cambia tipo dall'admin (migliorie del collaudo, gruppo 8)", () => {
     expect(prisma.professionalProfile.update).toHaveBeenCalledWith({ where: { id: "p-1" }, data: expect.objectContaining({ verified: false }) });
   });
 
-  it("stesso tipo o Stripe già collegato: non cambia nulla", async () => {
+  it("tra privato e partita IVA il badge resta, anche con Stripe collegato: è la stessa persona", async () => {
+    const { service, prisma } = withFiscal({ id: "f-1", entityType: "PRIVATE_INDIVIDUAL", stripeConnectAccountId: "acct_1" }, true);
+    await service.changeEntityType("admin-1", "p-1", "SOLE_PROPRIETOR", "Ha la partita IVA");
+    expect(prisma.professionalProfile.update).not.toHaveBeenCalled();
+  });
+
+  it("stesso tipo, o azienda con Stripe già collegato: non cambia nulla", async () => {
     const same = withFiscal({ id: "f-1", entityType: "BUSINESS", stripeConnectAccountId: null });
     await expect(same.service.changeEntityType("admin-1", "p-1", "BUSINESS", "motivo")).rejects.toThrow("È già");
     const stripe = withFiscal({ id: "f-1", entityType: "PRIVATE_INDIVIDUAL", stripeConnectAccountId: "acct_1" });
