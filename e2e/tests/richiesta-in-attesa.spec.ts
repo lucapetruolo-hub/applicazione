@@ -177,7 +177,7 @@ for (const [name, device] of [
     await expect(timing.getByRole("radio", { name: /Oggi/ })).toHaveCount(0);
     await expect(page.getByText(/Per oggi non c'è nessuno che fa questo lavoro vicino a te/)).toBeVisible();
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/2-modulo-${name}.png`, fullPage: true });
-    await timing.getByRole("radio", { name: "In settimana" }).check();
+    await timing.getByRole("radio", { name: "Entro 7 giorni" }).check();
     await page.getByText("Avanti", { exact: true }).click();
     await page.getByText("Avanti", { exact: true }).click();
     await expect(page.getByText(/la teniamo aperta 60 giorni e la mandiamo da sola a chi lo fa/)).toBeVisible();

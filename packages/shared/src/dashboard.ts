@@ -653,6 +653,9 @@ export type RealtimeEvent =
 export type ProfessionalInsights = {
   /** Es. "Idraulico a Latina": la zona con cui ci si confronta. */
   areaLabel: string;
+  /** Mestieri e città della zona, per scrivere "della categoria Idraulico a Latina" (facoltativi solo per un'API non ancora aggiornata). */
+  areaCategories?: string[];
+  areaCity?: string;
   /** Altri professionisti visibili della stessa categoria e città. */
   areaProfessionals: number;
   avgResponseTimeMinutes: number | null;

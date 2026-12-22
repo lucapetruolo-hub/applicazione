@@ -985,7 +985,7 @@ function leadWanted(request: ProfessionalLead["guidedRequest"]): string | null {
     const day = new Date(`${request.preferredDate}T00:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
     return `Per ${day}${request.preferredTimeSlot ? `, ${timeSlotLabel(request.preferredTimeSlot)}` : ""}`;
   }
-  if (request.timing === "WEEK") return "Per questa settimana";
+  if (request.timing === "WEEK") return "Entro 7 giorni";
   if (request.timing === "CALM") return "Con calma, senza fretta";
   return null;
 }

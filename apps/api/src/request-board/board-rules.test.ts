@@ -74,7 +74,7 @@ describe("bacheca: schede", () => {
     expect(boardCardOf(row({ quoteCount: BOARD_MAX_QUOTES - 1 }))?.quoteCount).toBe(BOARD_MAX_QUOTES - 1);
   });
   it("tempi in parole, mai 'Oggi'", () => {
-    expect(boardCardOf(row())?.timing).toBe("In settimana");
+    expect(boardCardOf(row())?.timing).toBe("Entro 7 giorni");
     expect(boardCardOf(row({ timing: "TODAY" }))?.timing).toBeNull();
     expect(boardCardOf(row())?.tradeLabel).toBe("Idraulico");
   });

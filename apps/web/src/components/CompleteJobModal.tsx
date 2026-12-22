@@ -632,11 +632,14 @@ export function CompleteJobModal({
               <Text fontSize={16} fontWeight="600" color={brand.grafite}>
                 {row.name}
               </Text>
-              <XStack alignItems="center" gap="2" flexWrap="wrap">
-                <Text fontSize={13} color={brand.grafite70} flex={1} minWidth={140}>
+              {/* Preventivo sopra e casella sotto, per tutte le voci: con "flexWrap" una scritta lunga
+                  mandava a capo solo alcune caselle e da telefono sembravano in disordine
+                  (Luca sì il 22/12, docs/changelog/2026-12-22-caselle-in-fila.md). */}
+              <YStack gap="1">
+                <Text fontSize={13} color={brand.grafite70}>
                   {row.hint}
                 </Text>
-                <XStack alignItems="center" gap="1">
+                <XStack alignItems="center" gap="1" data-testid="complete-price-row">
                   <Text fontSize={13} color={brand.grafite70}>
                     Ti paga (€) *
                   </Text>
@@ -649,7 +652,7 @@ export function CompleteJobModal({
                     style={fieldStyle(`complete-q-${index}`, { ...smallInputStyle, width: 90 })}
                   />
                 </XStack>
-              </XStack>
+              </YStack>
             </YStack>
           ))}
 

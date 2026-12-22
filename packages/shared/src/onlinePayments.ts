@@ -1,6 +1,7 @@
 import { formatEur, formatEurCents, quotePriceTotals } from "./professionals";
 import { formatPaymentCard } from "./paymentCard";
 import { formatAutoChargeDay } from "./appointmentTime";
+import { jobIssueDeadlineOutOfNight } from "./jobIssues";
 import { BANK_DISPUTE_OPEN_STATUSES, BANK_DISPUTE_REVIEW_STATUSES, type ProfessionalBankDispute } from "./bankDisputes";
 
 /**
@@ -1025,4 +1026,27 @@ export function confirmJobMoneyLine(
  */
 export function confirmJobCardRestDue(payment: Pick<JobPaymentSummary, "method" | "balanceDirect" | "finalAmountEurCents" | "balanceDueEurCents"> | null | undefined): boolean {
   return !!payment && payment.method === "ONLINE" && !payment.balanceDirect && payment.finalAmountEurCents !== null && payment.balanceDueEurCents > 0;
+}
+
+/**
+ * Pagamento diretto, finestra di conferma: la conferma vale come "ho pagato" (`JobPaymentsService.confirmDirect`),
+ * quindi la cifra si scrive (Luca, 22/12/2026, docs/changelog/2026-12-22-dopo-la-conferma-quattro-migliorie.md).
+ * Senza prezzo finale scritto dal professionista nessuna cifra: quella del preventivo potrebbe non essere quella pagata.
+ */
+export function confirmJobDirectLine(payment: Pick<JobPaymentSummary, "method" | "finalAmountEurCents"> | null | undefined): string {
+  const amount = payment?.method === "DIRECT" && payment.finalAmountEurCents !== null && payment.finalAmountEurCents > 0 ? payment.finalAmountEurCents : null;
+  return amount !== null
+    ? `Confermando dici anche di aver pagato ${formatEurCents(amount)} al professionista. Se non l'hai ancora pagato, premi “Non ora”.`
+    : "Confermando dici anche di aver pagato il professionista. Se non l'hai ancora pagato, premi “Non ora”.";
+}
+
+/**
+ * Promemoria del saldo da pagare (Luca, 22/12/2026, docs/changelog/2026-12-22-dopo-la-conferma-quattro-migliorie.md):
+ * a metà tra "Lavoro terminato" e lo sblocco, una volta sola e mai di notte (dalle 21 alle 8 si sposta alle 9).
+ * null se a quel punto mancano meno di 24 ore allo sblocco: l'email del saldo è appena arrivata, un altro avviso
+ * sarebbe solo rumore.
+ */
+export function balanceReminderAt(markedDoneAt: Date, releaseDueAt: Date): Date | null {
+  const at = jobIssueDeadlineOutOfNight(new Date(markedDoneAt.getTime() + (releaseDueAt.getTime() - markedDoneAt.getTime()) / 2));
+  return releaseDueAt.getTime() - at.getTime() >= 24 * 60 * 60 * 1000 ? at : null;
 }
