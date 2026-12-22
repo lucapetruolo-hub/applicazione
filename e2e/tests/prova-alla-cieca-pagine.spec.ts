@@ -46,7 +46,7 @@ test("cliente: richiesta in attesa con l'orologio, non il fulmine, e avvisi uno 
 test("professionista: in Statistiche il voto medio non sembra un numero di recensioni", async ({ browser }) => {
   const pro = await createProfessional(prisma, `Idraulica Voto Medio ${Date.now()}`);
   // Le stelle di sempre del profilo, quelle che vede il cliente (Luca sì il 20/12).
-  await prisma.professionalProfile.update({ where: { id: pro.id }, data: { reviewCount: 12, reviewRating: 4.6 } });
+  await prisma.professionalProfile.update({ where: { id: pro.id }, data: { reviewCount: 12, reviewRating: 4.6, city: "Ussita" } });
   const page = await pageAsClient(browser, pro.userId, COMPUTER);
   await page.goto("/dashboard/statistiche");
   await expect(page.getByText("Voto medio nel periodo")).toBeVisible();
@@ -64,6 +64,15 @@ test("professionista: in Statistiche il voto medio non sembra un numero di recen
   await expect(page.getByText("Periodo precedente: 0 chiesti da te", { exact: true })).toBeVisible();
   await expect(page.getByText("Chiesti dai clienti all'ultimo momento: 0", { exact: true })).toBeVisible();
   await expect(page.getByText("dentro il preavviso")).toHaveCount(0);
+  // Richieste "arrivate" e la "i" su spostare e annullare (Luca sì il 22/12).
+  await expect(page.locator(".pstats-ratio").filter({ hasText: "Risposte alle richieste" }).locator(".pstats-ratio-value")).toHaveText("Nessuna richiesta arrivata");
+  await expect(page.locator(".pstats-ratio").filter({ hasText: "Preventivi accettati" }).locator(".pstats-ratio-value")).toHaveText("Nessun preventivo mandato");
+  await expect(page.getByText(/professionist[ai] della categoria Idraulico a Ussita/)).toBeVisible();
+  await expect(page.getByText(/professionist[ai] di Idraulico/)).toHaveCount(0);
+  // Nessun collega nella zona: niente colonna "Media della zona" tutta vuota.
+  await expect(page.getByRole("columnheader", { name: "Media della zona" })).toHaveCount(0);
+  await page.getByTestId("info-spostamenti").click();
+  await expect(page.getByText(/Spostare vuol dire proporre un'altra data/)).toBeVisible();
   await page.context().close();
 });
 

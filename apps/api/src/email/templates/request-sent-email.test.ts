@@ -35,7 +35,7 @@ describe("requestSentEmail: riepilogo", () => {
     const description = `Perde il rubinetto della cucina.\n${"a".repeat(300)}`;
     const email = requestSentEmail({ ...base, requestId: "req-1", description, summary });
     expect(email.text).toContain("Servizio: Idraulico");
-    expect(email.text).toContain("Quando: In settimana");
+    expect(email.text).toContain("Quando: Entro 7 giorni");
     expect(email.text).toContain("Indirizzo: Via Appia 12, scala B, 00179 Roma (RM)");
     expect(email.text).toContain(description);
     expect(email.text).toContain("Foto (2): 2");

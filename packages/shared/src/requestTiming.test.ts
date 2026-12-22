@@ -17,7 +17,7 @@ test("oltre 7 giorni: Con calma", () => {
 });
 
 test("Serve in settimana / con calma solo su una richiesta aperta senza giorno scelto", () => {
-  assert.equal(requestTimingNote("WEEK", { open: true, preferredDate: null }), "Serve in settimana");
+  assert.equal(requestTimingNote("WEEK", { open: true, preferredDate: null }), "Serve entro 7 giorni");
   assert.equal(requestTimingNote("CALM", { open: true, preferredDate: null }), "Serve con calma");
   assert.equal(requestTimingNote("TODAY", { open: true, preferredDate: null }), null);
   // Lavoro fissato o terminato: niente riga.

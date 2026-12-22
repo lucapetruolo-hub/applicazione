@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { ProfessionalInsights, ProfessionalStats, ProfessionalStatsBucket, ProfessionalStatsTotals } from "@professionisti/shared";
-import { Button, Icon, Text, YStack, brand } from "@professionisti/ui";
+import { areaGroupText } from "@professionisti/shared";
+import { Button, Icon, InfoTip, Text, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { SkeletonRevenuePanel } from "@/components/Skeleton";
@@ -87,8 +88,10 @@ function percent(numerator: number, denominator: number, empty: string): string 
 }
 
 /** Cosa manca, detto per nome: "Nessun dato" ovunque sembrava una pagina rotta (seconda prova alla cieca del 20/12). */
-const NO_REQUESTS = "Nessuna richiesta";
-const NO_QUOTES = "Nessun preventivo";
+// "Nessuna richiesta" si leggeva anche "non hai risposto" (prova alla cieca, Luca sì il 22/12): sono le richieste arrivate.
+const NO_REQUESTS = "Nessuna richiesta arrivata";
+// "Nessun preventivo" si leggeva anche "nessuno accettato" (Luca sì il 22/12): sono quelli mandati.
+const NO_QUOTES = "Nessun preventivo mandato";
 const NO_COMPLETED = "Nessun lavoro terminato";
 const EMPTY_VALUES = new Set([NO_REQUESTS, NO_QUOTES, NO_COMPLETED, NO_RATING]);
 
@@ -382,7 +385,8 @@ function RatiosSection({
 }) {
   const ratios = [
     {
-      label: "Richieste a cui hai risposto",
+      // "Richieste a cui hai risposto" sopra "Nessuna richiesta arrivata" faceva pensare di non aver risposto (Luca sì il 22/12).
+      label: "Risposte alle richieste",
       value: percent(Math.min(totals.quotes, totals.requests), totals.requests, NO_REQUESTS),
       detail: `${totals.quotes === 1 ? "1 preventivo" : `${totals.quotes} preventivi`} su ${totals.requests === 1 ? "1 richiesta" : `${totals.requests} richieste`}`,
       before: percent(Math.min(previous.quotes, previous.requests), previous.requests, NO_REQUESTS),
@@ -423,6 +427,20 @@ function RatiosSection({
         ? `Quando mancava meno del preavviso per annullare scritto nel preventivo: di solito ${noticeHours === 1 ? "1 ora" : `${noticeHours} ore`}, come nel tuo profilo.`
         : "Quando mancava meno del preavviso per annullare scritto nel preventivo.",
       extra: `Chiesti dai clienti all'ultimo momento: ${totals.lateMovesByClients ?? 0}`,
+      // Spostare e annullare seguono lo stesso preavviso? (prova alla cieca, Luca sì il 22/12,
+      // docs/changelog/2026-12-22-statistiche-spostare-annullare.md). Regole come nei Termini.
+      info: (
+        <InfoTip label="differenza tra spostare e annullare" title="Spostare o annullare" testId="info-spostamenti">
+          Spostare vuol dire proporre un'altra data: finché il cliente non accetta resta quella fissata. Annullare vuol dire disdire il
+          lavoro.
+          <br />
+          Il preavviso è quello scritto nel preventivo, lo stesso per spostare e per annullare: qui contiamo le proposte di un'altra
+          data fatte quando mancava meno del preavviso.
+          <br />
+          Se l'altra data la chiedi tu, finché non risponde il cliente può annullare il lavoro senza perdere l'acconto pagato online,
+          anche se manca meno del preavviso.
+        </InfoTip>
+      ),
       before: `${previous.lateMovesByYou ?? 0} chiesti da te`,
     },
   ];
@@ -441,7 +459,10 @@ function RatiosSection({
       <div className="pstats-ratios">
         {ratios.map((r) => (
           <div key={r.label} className="pstats-ratio">
-            <span className="pstats-kpi-label">{r.label}</span>
+            <span className="pstats-kpi-label">
+              {r.label}
+              {"info" in r && r.info ? <> {r.info}</> : null}
+            </span>
             <span className={EMPTY_VALUES.has(r.value) ? "pstats-ratio-value pstats-ratio-value-empty" : "pstats-ratio-value"}>{r.value}</span>
             <span className="pstats-ratio-detail">{r.detail}</span>
             {/* In neretto solo il voto di sempre: i clienti in neretto sembravano il numero principale (prova alla cieca del 22/12). */}
@@ -493,6 +514,7 @@ function ZoneComparison({ token }: { token: string | null }) {
     };
   }, [token]);
   if (!insights) return null;
+  const hasPeers = insights.areaProfessionals > 0;
   const rows: { label: string; mine: string; area: string }[] = [
     {
       label: "Visite al profilo, ultimi 30 giorni",
@@ -517,8 +539,8 @@ function ZoneComparison({ token }: { token: string | null }) {
           <h2 id="pstats-zone-title">Rispetto alla tua zona</h2>
           <p>
             {insights.areaProfessionals > 0
-              ? `Media degli altri ${insights.areaProfessionals === 1 ? "professionista" : `${insights.areaProfessionals} professionisti`} di ${insights.areaLabel}.`
-              : `Per ora nessun altro professionista di ${insights.areaLabel}: il confronto compare quando ce ne sono.`}
+              ? `Media degli altri ${insights.areaProfessionals === 1 ? "professionista" : `${insights.areaProfessionals} professionisti`} ${areaGroupText(insights)}.`
+              : `Per ora nessun altro professionista ${areaGroupText(insights)}: il confronto compare quando ce ne saranno.`}
           </p>
         </div>
       </div>
@@ -528,7 +550,8 @@ function ZoneComparison({ token }: { token: string | null }) {
             <tr>
               <th scope="col">Dato</th>
               <th scope="col">Tu</th>
-              <th scope="col">Media della zona</th>
+              {/* Senza colleghi nella zona la colonna era tutta "Nessun dato" e contraddiceva la frase sopra (Luca sì il 22/12). */}
+              {hasPeers ? <th scope="col">Media della zona</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -536,7 +559,7 @@ function ZoneComparison({ token }: { token: string | null }) {
               <tr key={row.label}>
                 <th scope="row">{row.label}</th>
                 <td>{row.mine}</td>
-                <td>{row.area}</td>
+                {hasPeers ? <td>{row.area}</td> : null}
               </tr>
             ))}
           </tbody>

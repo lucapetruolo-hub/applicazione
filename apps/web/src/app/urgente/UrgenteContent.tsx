@@ -11,7 +11,7 @@ const SUBTITLE =
 // Se il cliente spegne "Urgente" nel modulo, la pagina smette di dire che
 // la richiesta è urgente: titolo e frase diventano quelli di /preventivo.
 const TITLE_NOT_URGENT = "Richiedi un preventivo gratuito";
-const SUBTITLE_NOT_URGENT = "Descrivi il lavoro: lo inviamo subito a tutti i professionisti della categoria che lavorano nella tua zona.";
+const SUBTITLE_NOT_URGENT = "Descrivi il lavoro: lo inviamo subito ai professionisti della categoria che lavorano nella tua zona.";
 
 export function UrgenteContent() {
   const [isUrgent, setIsUrgent] = useState(true);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ProfessionalInsights } from "./dashboard";
-import { insightsCompareSubtitle } from "./insightsCompare";
+import { areaGroupText, insightsCompareSubtitle } from "./insightsCompare";
 
 const base: ProfessionalInsights = {
   areaLabel: "Idraulico a Bari",
@@ -27,4 +27,14 @@ test("con almeno una media della zona il sottotitolo c'è", () => {
   assert.equal(insightsCompareSubtitle({ ...base, areaAvgProfileViews30d: 8 }), expected);
   assert.equal(insightsCompareSubtitle({ ...base, areaAvgResponseTimeMinutes: 45 }), expected);
   assert.equal(insightsCompareSubtitle({ ...base, chatReplyMinutes: 10, areaChatReplyMinutes: 20 }), expected);
+});
+
+test("la zona si legge \"della categoria Idraulico a Bari\", non \"di Idraulico\" (22/12)", () => {
+  assert.equal(areaGroupText({ areaLabel: "Idraulico a Bari", areaCategories: ["Idraulico"], areaCity: "Bari" }), "della categoria Idraulico a Bari");
+  assert.equal(
+    areaGroupText({ areaLabel: "x", areaCategories: ["Idraulico", "Imbianchino", "Elettricista"], areaCity: "Bari" }),
+    "delle categorie Idraulico, Imbianchino ed Elettricista a Bari",
+  );
+  // API vecchia: com'era.
+  assert.equal(areaGroupText({ areaLabel: "Idraulico a Bari" }), "di Idraulico a Bari");
 });
