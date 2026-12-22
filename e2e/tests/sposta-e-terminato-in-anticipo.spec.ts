@@ -103,11 +103,11 @@ test("annullare mentre aspetta una proposta del professionista non costa l'accon
   expect(row.status).toBe("CANCELED");
   expect(row.canceledLate).toBe(false);
 
-  // In Statistiche: "Spostati all'ultimo momento" conta la proposta dentro il preavviso.
+  // In Statistiche: "Spostamenti chiesti da te all'ultimo momento" conta la proposta dentro il preavviso.
   for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
     const page = await pageAsClient(browser, owner.userId, size);
     await page.goto("/dashboard/statistiche");
-    const tile = page.locator(".pstats-ratio", { hasText: "Spostati all'ultimo momento" });
+    const tile = page.locator(".pstats-ratio", { hasText: "Spostamenti chiesti da te all'ultimo momento" });
     await expect(tile.locator(".pstats-ratio-value")).toHaveText("1");
     await tile.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `test-results/statistiche-spostati-${device}.png` });

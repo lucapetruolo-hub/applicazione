@@ -58,6 +58,12 @@ test("professionista: in Statistiche il voto medio non sembra un numero di recen
   const voto = page.locator(".pstats-ratio").filter({ hasText: "Voto medio nel periodo" });
   await expect(voto.locator(".pstats-ratio-value")).toHaveText("Nessun voto");
   await expect(page.locator(".pstats-ratios")).not.toContainText("—");
+  // Il periodo nel riquadro e il preavviso detto in ore (Luca sì il 22/12).
+  await expect(page.locator(".pstats-ratios-period")).toContainText("confronto con il periodo precedente");
+  await expect(page.getByText("Quando mancava meno del preavviso per annullare scritto nel preventivo: di solito 24 ore, come nel tuo profilo.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Periodo precedente: 0 chiesti da te", { exact: true })).toBeVisible();
+  await expect(page.getByText("Chiesti dai clienti all'ultimo momento: 0", { exact: true })).toBeVisible();
+  await expect(page.getByText("dentro il preavviso")).toHaveCount(0);
   await page.context().close();
 });
 

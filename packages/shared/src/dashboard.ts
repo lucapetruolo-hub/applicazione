@@ -727,6 +727,8 @@ export type ProfessionalStats = {
   reviewsAllTime?: number;
   /** Voto medio di sempre, quello del profilo pubblico (stesse migliorie). */
   ratingAvgAllTime?: number | null;
+  /** Preavviso per annullare scelto oggi dal professionista, in ore. */
+  cancellationNoticeHours?: number | null;
 };
 
 /**

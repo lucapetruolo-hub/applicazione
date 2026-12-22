@@ -215,7 +215,7 @@ export class RevenueAnalyticsService {
       // e il voto del periodo si leggeva come quello di sempre (prova alla
       // cieca, docs/changelog/2026-12-20-migliorie-prova-alla-cieca.md): le
       // stelle del profilo, le stesse che vede il cliente.
-      this.prisma.professionalProfile.findUnique({ where: { id: professionalProfileId }, select: { reviewCount: true, reviewRating: true } }),
+      this.prisma.professionalProfile.findUnique({ where: { id: professionalProfileId }, select: { reviewCount: true, reviewRating: true, cancellationNoticeHours: true } }),
     ]);
     const granularity = spanDays <= MAX_DAILY_SPAN_DAYS ? "day" : "month";
     return {
@@ -229,6 +229,8 @@ export class RevenueAnalyticsService {
       previous: totalsOf(previousRows),
       reviewsAllTime: allTime?.reviewCount ?? 0,
       ratingAvgAllTime: allTime?.reviewRating ?? null,
+      // Per dire "il tuo preavviso (oggi 24 ore)" accanto agli spostamenti all'ultimo momento.
+      cancellationNoticeHours: allTime?.cancellationNoticeHours ?? null,
     };
   }
 
