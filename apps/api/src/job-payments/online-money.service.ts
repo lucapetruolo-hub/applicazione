@@ -14,6 +14,8 @@ import {
   onlineFeeWithVatEurCents,
   BALANCE_AUTO_CHARGE_WAIT_HOURS,
   balanceAutoChargeAllowed,
+  balanceReminderAt,
+  jobIssueDeadlineOutOfNight,
   completionDeviation,
   quotedWithAcceptedExtras,
   endOfItalianDayFrom,
@@ -2556,7 +2558,54 @@ export class OnlineMoneyService {
     await this.runPayouts(now);
     await this.alertLongHolds(now);
     await this.remindDisputeDeadlines(now).catch((err) => this.logger.error(`Avvisi sulle scadenze delle contestazioni non riusciti: ${(err as Error).message}`));
+    await this.remindUnpaidBalances(now).catch((err) => this.logger.error(`Promemoria dei saldi da pagare non riusciti: ${(err as Error).message}`));
     return released;
+  }
+
+  /**
+   * Promemoria al cliente del saldo da pagare (Luca, 22/12/2026,
+   * docs/changelog/2026-12-22-dopo-la-conferma-quattro-migliorie.md): prima arrivava solo l'email a lavoro
+   * terminato e poi, allo sblocco, "Saldo non pagato". A metà dei 7 giorni, una volta sola, mai di notte, con
+   * il giorno entro cui pagare. Niente promemoria con l'addebito automatico in corso (lo prendiamo noi), con il
+   * resto da pagare direttamente o con una segnalazione (lì l'email dopo la chiusura ha già la sua scadenza).
+   */
+  async remindUnpaidBalances(now: Date = new Date()): Promise<number> {
+    if (jobIssueDeadlineOutOfNight(now).getTime() !== now.getTime()) return 0;
+    const rows = await this.prisma.jobPayment.findMany({
+      where: {
+        paymentMethod: "MANOVIA",
+        onlineStage: "AWAITING_BALANCE",
+        balanceDirect: false,
+        releasedAt: null,
+        balanceAutoChargeAt: null,
+        balanceUnpaidAt: null,
+        balanceReminderSentAt: null,
+        releaseDueAt: { gt: now },
+        booking: { issue: null, professionalCompletedAt: { not: null }, finalAmountEurCents: { not: null } },
+      },
+      include: { booking: { select: { id: true, clientId: true, finalAmountEurCents: true, professionalCompletedAt: true, quote: { select: { guidedRequestId: true } } } } },
+    });
+    let sent = 0;
+    for (const jp of rows) {
+      const at = balanceReminderAt(jp.booking.professionalCompletedAt!, jp.releaseDueAt!);
+      if (!at || now < at) continue;
+      const due = onlineBalanceDueEurCents(onlineTargetEurCents(jp.booking.finalAmountEurCents!, jp), jp.paidEurCents);
+      if (due <= 0) continue;
+      const claimed = await this.prisma.jobPayment.updateMany({ where: { id: jp.id, balanceReminderSentAt: null }, data: { balanceReminderSentAt: now } });
+      if (claimed.count === 0) continue;
+      await this.notificationsService.notify(jp.booking.clientId, "JOB_BALANCE_DUE", {
+        bookingId: jp.booking.id,
+        guidedRequestId: jp.booking.quote?.guidedRequestId ?? null,
+        amountEurCents: due,
+        audience: "CLIENT",
+        reminder: true,
+        finalAmountEurCents: jp.booking.finalAmountEurCents,
+        paidEurCents: jp.paidEurCents,
+        releaseDueAt: jp.releaseDueAt!.toISOString(),
+      });
+      sent += 1;
+    }
+    return sent;
   }
 
   /**

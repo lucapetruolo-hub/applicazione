@@ -601,6 +601,14 @@ export const JOB_ISSUE_DECISION_TEMPLATES: Record<JobIssueType, { decision: "UPH
  * decisione non vincola nessuno: mediazione e giudice restano sempre
  * possibili).
  */
+/**
+ * Le strade del cliente dopo una segnalazione respinta, uguali nell'email, nella scheda e in "Problemi e rimborsi"
+ * (`#se-non-sei-d-accordo`). La nostra decisione non vincola nessuno: restano l'accordo diretto, la mediazione,
+ * un'associazione dei consumatori e il giudice.
+ */
+export const CLIENT_REJECTED_ISSUE_ROUTES =
+  "La nostra decisione non toglie nessun tuo diritto: fuori dal sito puoi cercare un accordo con il professionista, rivolgerti a un organismo di mediazione o a un'associazione dei consumatori, o andare dal giudice.";
+
 export function jobIssueOutcomeText(input: {
   type: JobIssueType;
   decision: "UPHELD" | "REJECTED";
@@ -626,7 +634,14 @@ export function jobIssueOutcomeText(input: {
     input.audience === "professional" && upheld && input.withAppealHint !== false
       ? ` Puoi chiedere di rivedere la decisione entro ${JOB_ISSUE_APPEAL_DAYS} giorni. La guarderà un'altra persona del nostro team.`
       : "";
-  return `La segnalazione "${JOB_ISSUE_LABEL[input.type].toLowerCase()}" è stata ${esito}. Motivazione: ${input.note}${rimborso}${rimedi} Anche dopo la nostra decisione puoi andare da un ente di mediazione o dal giudice.`;
+  // Al cliente con la segnalazione respinta: cosa può ancora fare, fuori dal sito. Il ricorso sul sito c'è solo per il
+  // professionista; Luca (22/12/2026) non vuole decidere di nuovo noi, ma dire le strade che restano
+  // (docs/changelog/2026-12-22-dopo-la-conferma-quattro-migliorie.md).
+  const vie =
+    input.audience === "client" && !upheld
+      ? ` Ha deciso una persona del nostro team e sul sito la segnalazione è chiusa. Non sei d'accordo? ${CLIENT_REJECTED_ISSUE_ROUTES}`
+      : " Anche dopo la nostra decisione puoi andare da un ente di mediazione o dal giudice.";
+  return `La segnalazione "${JOB_ISSUE_LABEL[input.type].toLowerCase()}" è stata ${esito}. Motivazione: ${input.note}${rimborso}${rimedi}${vie}`;
 }
 
 export type JobIssueSummary = {
