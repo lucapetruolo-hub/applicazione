@@ -58,6 +58,10 @@ overrides:
   "ws@>=7 <7.5.14": "7.5.14"
   "ws@>=8 <8.23.0": "8.23.0"
   multer: "^2.3.0"
+  # plist: GHSA-rwwr-mcmf-whxp (ricorsione senza limite, segnalato a osv il 22/12/2026)
+  # corretto dalla 5.0.1; 5.2.2 ha 7 giorni. Arriva solo da simple-plist negli
+  # strumenti di build dell'app (Expo, file Xcode scritti da noi), mai dati delle persone.
+  "plist@<5.0.1": "5.2.2"
   "postcss@<8.5.23": "^8.5.31"
   proxy-addr: "^2.0.8"
   react: "19.3.0"

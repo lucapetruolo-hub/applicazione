@@ -30,3 +30,10 @@ controllo su un importo molto basso e non sapeva se chiudendo perdeva la nota.
 **Verifica**: `completion-deviation.test.ts`, e2e `sposta-e-terminato-in-anticipo`
 e `lavoro-interrotto`; foto in `collaudo/2026-12-17-giro-novita/migliorie-22-12/`;
 prova alla cieca nella PR.
+
+## Fuori tema: plist (controllo di sicurezza)
+osv-scanner ha cominciato a segnalare il 22/12 GHSA-rwwr-mcmf-whxp su plist 3.1.1
+(ricorsione senza limite nel lettore dei file plist binari), rosso su ogni PR.
+Corretto dalla 5.0.1: `pnpm-workspace.yaml` porta plist alla 5.2.2 (7 giorni, rispetta
+minimumReleaseAge). Lo usa solo simple-plist negli strumenti di build dell'app (Expo,
+file Xcode scritti da noi). Verifica: `simple-plist` scrive e rilegge un plist con la 5.2.2.
