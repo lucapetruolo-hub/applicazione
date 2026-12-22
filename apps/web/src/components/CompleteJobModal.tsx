@@ -315,6 +315,9 @@ export function CompleteJobModal({
   // Riepilogo: le voci del preventivo e quelle aggiunte con un nome.
   const summaryRows = [...parsedQuoted, ...parsedExtra.filter((row) => row.name)];
   const totalEurCents = [...parsedQuoted, ...parsedExtra].reduce((sum, row) => sum + (row.cents ?? 0), 0);
+  // Caselle ancora vuote: il pulsante e la dichiarazione non mostrano una cifra a metà, che sembrava
+  // pronta da confermare (prova alla cieca del 22/12, docs/changelog/2026-12-22-importo-sbagliato.md).
+  const amountsMissing = parsedQuoted.some((row) => row.cents === null);
   // Voci aggiunte o totale fuori dal preventivo: motivo obbligatorio
   // (docs/CHANGELOG.md §163). Calcolato solo quando tutti gli importi del
   // preventivo sono compilati, per non chiederlo a metà inserimento.
@@ -642,7 +645,6 @@ export function CompleteJobModal({
                     aria-invalid={invalidField === `complete-q-${index}` || undefined}
                     value={row.price}
                     onChange={(e) => updateQuotedPrice(index, e.target.value)}
-                    placeholder="0"
                     inputMode="decimal"
                     style={fieldStyle(`complete-q-${index}`, { ...smallInputStyle, width: 90 })}
                   />
@@ -733,8 +735,8 @@ export function CompleteJobModal({
           <Text fontWeight="700" color={brand.grafite}>
             Totale
           </Text>
-          <Text fontWeight="800" fontSize="5" color={brand.cianografiaScuro}>
-            {formatEurCents(totalEurCents)}
+          <Text fontWeight="800" fontSize="5" color={amountsMissing ? brand.grafite70 : brand.cianografiaScuro} data-testid="complete-total">
+            {amountsMissing ? `${formatEurCents(totalEurCents)} finora` : formatEurCents(totalEurCents)}
           </Text>
         </XStack>
 
@@ -909,8 +911,8 @@ export function CompleteJobModal({
             con data e versione; il testo completo dietro "Scopri di più". */}
         <YStack gap="2">
           <Text fontSize={13} color={brand.grafite70}>
-            Confermando dichiari che il cliente paga {formatEurCents(totalEurCents)} per questo lavoro. Dopo non puoi più cambiarlo: se il cliente non è d&apos;accordo, può segnalare un problema.
-            {paidOnline && totalEurCents > 0
+            {amountsMissing ? "Scrivi tutti gli importi: confermando dichiari quanto ti paga il cliente per questo lavoro." : <>Confermando dichiari che il cliente paga {formatEurCents(totalEurCents)} per questo lavoro.</>} Dopo non puoi più cambiarlo: se il cliente non è d&apos;accordo, può segnalare un problema.
+            {paidOnline && totalEurCents > 0 && !amountsMissing
               ? ` Online ti arrivano ${formatEurCents(totalEurCents - onlineFeeWithVatEurCents(totalEurCents))}, tolta la trattenuta del ${ONLINE_APP_FEE_PERCENT}% + IVA.`
               : ""}{" "}
             <LearnMoreToggle open={declarationOpen} onToggle={() => setDeclarationOpen((v) => !v)} controls="completion-declaration" />
@@ -939,7 +941,7 @@ export function CompleteJobModal({
             onPress={handleSubmit}
             disabled={isSaving || isUploadingPhoto || !declaration}
           >
-            {lowAsked ? `Sì, conferma ${formatEurCents(totalEurCents)}` : totalEurCents > 0 ? `Conferma ${formatEurCents(totalEurCents)}` : "Conferma"}
+            {lowAsked ? `Sì, conferma ${formatEurCents(totalEurCents)}` : totalEurCents > 0 && !amountsMissing ? `Conferma ${formatEurCents(totalEurCents)}` : "Conferma"}
             {isSaving ? <ButtonWaitBar label="Salvataggio…" /> : null}
           </Button>
           <Button variant="ghost" size="3" height={44} onPress={onClose} disabled={isSaving}>

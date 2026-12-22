@@ -82,6 +82,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(dialog.getByRole("button", { name: "Annulla", exact: true })).toHaveCount(0);
     await expect(dialog).toContainText("Dopo non puoi più cambiarlo: se il cliente non è d'accordo, può segnalare un problema.");
     await expect(dialog.getByTestId("complete-deposit-included")).toHaveCount(0);
+    // Niente "0" grigio nelle caselle: sembrava un importo già scritto (Luca sì il 22/12, docs/changelog/2026-12-22-importo-sbagliato.md).
+    await expect(dialog.getByLabel(`Importo di ${items[0]!.name} in euro`)).not.toHaveAttribute("placeholder", /.+/);
     // Senza motivo non parte.
     await dialog.getByRole("button", { name: /^Conferma/ }).click();
     await expect(dialog.getByRole("alert")).toContainText("perché il lavoro si ferma");
@@ -107,6 +109,14 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await page.screenshot({ path: `test-results/interrompi-pro-agenda-${device}.png` });
     await page.goto("/dashboard/richieste");
     await expect(page.getByText("Interrotto", { exact: true }).first()).toBeVisible();
+    // Importo sbagliato dopo la conferma: la strada è scriverlo al cliente (Luca sì il 22/12, docs/changelog/2026-12-22-importo-sbagliato.md).
+    await page.getByText(`Tinteggiatura di tre stanze (${device}).`, { exact: false }).first().click();
+    const mistake = page.getByTestId("final-amount-mistake");
+    await expect(mistake).toHaveText("Hai sbagliato l'importo? Non si cambia più: scrivilo al cliente in Messaggi.");
+    await mistake.getByRole("button", { name: "scrivilo al cliente in Messaggi" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Cronologia della richiesta" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await page.context().close();
 
     // La scheda chiusa dice "Interrotto", non "Terminato" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).

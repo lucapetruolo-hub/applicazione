@@ -1721,6 +1721,21 @@ export function RequestCard({
                     Per confronto, il preventivo era {formatEurRange(priceRange.totalMinEurCents, priceRange.totalMaxEurCents)}.
                   </Text>
                 ) : null}
+                {/* L'importo confermato non si cambia più: se è sbagliato, la strada è dirlo al cliente
+                    (Luca sì il 22/12, docs/changelog/2026-12-22-importo-sbagliato.md). */}
+                {myProfileId ? (
+                  <Text fontSize={13} color={brand.grafite70} data-testid="final-amount-mistake">
+                    Hai sbagliato l&apos;importo? Non si cambia più:{" "}
+                    <button
+                      type="button"
+                      onClick={openTimeline}
+                      style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: brand.cianografiaScuro, fontWeight: 700, fontSize: "inherit", fontFamily: "inherit", textDecoration: "underline", textUnderlineOffset: 2 }}
+                    >
+                      scrivilo al cliente in Messaggi
+                    </button>
+                    .
+                  </Text>
+                ) : null}
                 </YStack>
               ) : priceRange && (priceRange.totalMinEurCents > 0 || priceRange.totalMaxEurCents > 0) ? (
                 <XStack justifyContent="space-between" borderTopWidth={1} borderTopColor={brand.filetto} paddingTop={6} marginTop={2}>
