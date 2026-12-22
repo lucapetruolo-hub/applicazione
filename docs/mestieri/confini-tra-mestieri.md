@@ -45,5 +45,16 @@ legge da sola. "—" = nessun mestiere del sito.
 | Portare a spasso il cane | dogsitter | babysitter | Dogsitter e petsitter. |
 | Rimuovere il tetto in eternit | — | — | Servono ditte iscritte all'Albo gestori ambientali: nessun mestiere del sito (Luca 17/12). Il dizionario non decide mai da solo. |
 | Rifoderare il divano | — | — | Tappezziere: nessun mestiere del sito (Luca 17/12). |
+| Serve qualcuno che tenga mio figlio stasera | babysitter | — | Bambini da tenere a casa = Babysitter, con l'ora esatta di inizio e fine (Luca 17/12). |
+| Aiuto con i compiti per mio figlio | babysitter | — | "Uscita da scuola e compiti" è una prestazione della Babysitter. |
+| Pulire casa e badare ai bambini | pulizie | babysitter | Due lavori diversi: il dizionario ha un dubbio e decide l'IA; la babysitter non fa le pulizie. |
+| Lezioni di nuoto per bambini | — | babysitter | Istruttore sportivo: nessun mestiere del sito; la babysitter accompagna, non insegna. |
+| Assistenza a mia madre anziana di notte | — | babysitter | Badante: fuori servizio (assistenza ad anziani), non Babysitter. |
+| Dar da mangiare al gatto mentre sono in vacanza | dogsitter | — | Gatti e altri animali = Dogsitter e petsitter (Luca 17/12). |
+| Pensione per il cane ad agosto | dogsitter | — | Pensione per cani = Dogsitter, con la dichiarazione facoltativa delle autorizzazioni (Luca 17/12). |
+| Educatore per il cane che tira al guinzaglio | dogsitter | — | Educazione del cane = Dogsitter e petsitter (Luca 17/12). |
+| Portare il cane dal veterinario | dogsitter | — | "Accompagnamento dal veterinario" è una prestazione del Dogsitter. |
+| Il cane sta male, serve il veterinario | — | dogsitter | Veterinario: nessun mestiere del sito; il dizionario non decide mai da solo. |
+| Toelettatura del cane | — | dogsitter | Toelettatore: nessun mestiere del sito; il dizionario non decide mai da solo. |
 
-Scritta il 20/12/2026 (punto 1 della versione profonda dei mestieri mancanti, "sì" di Luca del 15/12 e del 20/12), docs/changelog/2026-12-20-confini-tra-mestieri.md.
+Scritta il 20/12/2026, righe di Babysitter e Dogsitter aggiunte il 22/12 (punto 1 della versione profonda dei mestieri mancanti, "sì" di Luca del 15/12 e del 20/12), docs/changelog/2026-12-20-confini-tra-mestieri.md.

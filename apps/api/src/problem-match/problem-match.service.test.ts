@@ -117,6 +117,15 @@ describe("ProblemMatchService", () => {
     expect(result.categories.length).toBeGreaterThan(0);
   });
 
+  it("se l'IA dice il mestiere che manca (Veterinario), vale la sua risposta e non il dizionario", async () => {
+    // docs/changelog/2026-12-22-confini-mestieri-di-cura.md: prima il dizionario
+    // tornava al Dogsitter e "nessun mestiere" non arrivava mai al cliente.
+    vi.stubEnv("ANTHROPIC_API_KEY", "test");
+    const service = newService();
+    service.askAi = vi.fn().mockResolvedValue(aiAnswer({ categories: [], reason: "", missingTrade: "Veterinario" }));
+    expect(await service.match("Il cane sta male, serve il veterinario")).toMatchObject({ categories: [], missingTrade: "Veterinario", source: "ia" });
+  });
+
   it("con un fuori servizio dell'IA i mestieri restano vuoti", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "test");
     const service = newService();
