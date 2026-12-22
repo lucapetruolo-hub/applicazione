@@ -163,7 +163,7 @@ test("Problemi e rimborsi: il resto lo prendiamo dalla stessa carta, e cosa succ
     await expect(main).toContainText("non prendiamo nulla da soli dalla tua carta");
     await expect(main).not.toContainText(/addebit/i);
     // 78: non finisce più su "il resto rimane da pagare": dice cosa succede dopo, come nei Termini.
-    const rest = page.getByText("e il resto rimane da pagare: te lo ricordiamo per email e ti contatta il nostro team.", { exact: false }).first();
+    const rest = page.getByText("e il resto rimane da pagare: te lo ricordiamo per email e ti scrive il nostro team.", { exact: false }).first();
     await expect(rest).toBeVisible();
     await expect(main).toContainText("22 dicembre 2026");
     await rest.scrollIntoViewIfNeeded();

@@ -1137,7 +1137,9 @@ export function BookingSection({
         ) : null
       ) : null}
 
-      {rebookReminder && booking.status === "COMPLETED" && !booking.professionalAccountDeleted ? (
+      {/* Non con il saldo ancora da pagare: "Ti servirà di nuovo?" sotto un conto aperto (o una segnalazione
+          appena respinta) suonava fuori posto (Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-decimo-giro.md). */}
+      {rebookReminder && booking.status === "COMPLETED" && !booking.professionalAccountDeleted && !confirmJobCardRestDue(booking.payment) ? (
         <RebookReminderBox
           token={token}
           guidedRequestId={rebookReminder.guidedRequestId}

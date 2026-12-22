@@ -5,6 +5,7 @@ import {
   BAD_WORK_REPORT_DAYS,
   BALANCE_AUTO_CHARGE_WAIT_HOURS,
   BRAND,
+  CLIENT_TO_DO_WORDS,
   JOB_ISSUE_PRO_REPLY_HOURS,
   NO_SHOW_REPORT_DAYS,
   ONLINE_RELEASE_DAYS,
@@ -69,7 +70,7 @@ export default function ProblemiERimborsiPage() {
                     // da quando e cosa succede stando zitti, con le parole di `quoteAutoBalanceHint`.
                     [
                       "Il resto, a lavoro finito",
-                      `Se hai scelto "${PAYMENT_MODE_NAME.ONLINE}", quando accetti paghi l'acconto scritto nel preventivo. A lavoro finito il resto lo prendiamo dalla stessa carta, se il prezzo finale non supera il massimo del preventivo che hai accettato e non ci sono voci che nel preventivo non c'erano. Un esempio, con un preventivo da 120 a 160 €: se il prezzo finale è 120 €, prendiamo subito il resto; se è più alto, per esempio 150 €, prima ti scriviamo il prezzo e aspettiamo ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore. Se ti va bene non devi fare nulla e dopo le ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore prendiamo il resto; se non ti va bene, entro le ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore scegli "Segnala un problema" e non prendiamo nulla finché la segnalazione è aperta.`,
+                      `Se hai scelto "${PAYMENT_MODE_NAME.ONLINE}", quando accetti paghi l'acconto scritto nel preventivo. A lavoro finito il resto lo prendiamo dalla stessa carta, se il prezzo finale non supera il massimo del preventivo che hai accettato e non ci sono voci che nel preventivo non c'erano. Un esempio, con un preventivo da 120 a 160 €: se il prezzo finale è 120 €, prendiamo subito il resto; se è più alto, per esempio 150 €, prima ti scriviamo il prezzo e aspettiamo ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore. Se ti va bene non devi fare nulla e dopo le ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore prendiamo il resto; se non ti va bene, entro le ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore scegli "${CLIENT_TO_DO_WORDS.problem}" e non prendiamo nulla finché la segnalazione è aperta.`,
                     ],
                     // Sopra il massimo niente addebito automatico (`autoChargeBalance` in BookingsService):
                     // Luca, 20/12/2026, lo vuole qui dentro e non nella finestra "Accetta", già lunga
@@ -81,14 +82,14 @@ export default function ProblemiERimborsiPage() {
                     // il già pagato e il saldo resta dovuto (`balanceUnpaidAt`, Termini punto 5).
                     [
                       "Se il prezzo finale supera il preventivo",
-                      `Sopra il prezzo massimo del preventivo che hai accettato, o con voci che nel preventivo non c'erano, non prendiamo nulla da soli dalla tua carta. Ti scriviamo il conto: il prezzo finale meno quello che hai già pagato. Se sei d'accordo, paghi tu il resto dalla scheda del lavoro. Se non lo sei, scegli "Segnala un problema": non prendiamo nulla e i soldi già pagati restano fermi: il professionista non li riceve finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi. Se non paghi e non segnali nulla, ${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai già pagato passano a lui, e il resto rimane da pagare: te lo ricordiamo per email e ti contatta il nostro team.`,
+                      `Sopra il prezzo massimo del preventivo che hai accettato, o con voci che nel preventivo non c'erano, non prendiamo nulla da soli dalla tua carta. Ti scriviamo il conto: il prezzo finale meno quello che hai già pagato. Se sei d'accordo, paghi tu il resto dalla scheda del lavoro. Se non lo sei, scegli "${CLIENT_TO_DO_WORDS.problem}": non prendiamo nulla e i soldi già pagati restano fermi: il professionista non li riceve finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi. Se non paghi e non segnali nulla, ${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai già pagato passano a lui, e il resto rimane da pagare: te lo ricordiamo per email e ti scrive il nostro team.`,
                     ],
                     [
                       "Se qualcosa va storto",
                       // Gli stessi 7 giorni di "Se non confermi", con le stesse parole: "dalla fine del lavoro" sembrava
                       // un altro termine (`jobIssueTypesAllowed`: 7 giorni da `professionalCompletedAt`, finché il cliente
                       // non conferma; Luca, 20/12/2026).
-                      `Finché non hai confermato, hai gli stessi ${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato, o dalla fine dell'appuntamento se non si è presentato, per aprire la scheda del lavoro, in Le mie richieste, e scegliere "Segnala un problema". I soldi restano fermi finché la segnalazione non è chiusa. Se non vi accordate decide il nostro team dopo aver sentito entrambi e, se hai ragione, ti torna tutto o una parte di quello che hai pagato online.`,
+                      `Finché non hai confermato, hai gli stessi ${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato, o dalla fine dell'appuntamento se non si è presentato, per aprire la scheda del lavoro, in Le mie richieste, e scegliere "${CLIENT_TO_DO_WORDS.problem}". I soldi restano fermi finché la segnalazione non è chiusa. Se non vi accordate decide il nostro team dopo aver sentito entrambi e, se hai ragione, ti torna tutto o una parte di quello che hai pagato online.`,
                     ],
                   ],
                 },
@@ -127,7 +128,7 @@ export default function ProblemiERimborsiPage() {
         {
           id: "non-si-presenta",
           heading: "Il giorno dell'appuntamento: il professionista non si presenta",
-          body: `Dalla fine dell'appuntamento, entro ${NO_SHOW_REPORT_DAYS} giorni, apri la scheda del lavoro e scegli "Segnala un problema". Il professionista ha ${JOB_ISSUE_PRO_REPLY_HOURS} ore per risponderti; se hai pagato online e la segnalazione è accolta ti rimborsiamo quanto pagato. Con un tasto mandi la stessa richiesta ad altri professionisti della zona.`,
+          body: `Dalla fine dell'appuntamento, entro ${NO_SHOW_REPORT_DAYS} giorni, apri la scheda del lavoro e scegli "${CLIENT_TO_DO_WORDS.problem}". Il professionista ha ${JOB_ISSUE_PRO_REPLY_HOURS} ore per risponderti; se hai pagato online e la segnalazione è accolta ti rimborsiamo quanto pagato. Con un tasto mandi la stessa richiesta ad altri professionisti della zona.`,
         },
         {
           id: "lavoro-fatto-male",
@@ -145,7 +146,7 @@ export default function ProblemiERimborsiPage() {
         {
           id: "dopo-i-7-giorni",
           heading: `Dopo i ${BAD_WORK_REPORT_DAYS} giorni o dopo la conferma`,
-          body: `I soldi pagati online passano al professionista ${BAD_WORK_REPORT_DAYS} giorni dopo che ha segnato il lavoro come terminato, o prima se confermi che è terminato: da quel momento non possiamo più rimborsarti né decidere noi. Puoi però ancora segnalare un difetto, per 2 anni, da "Segnala un problema": descrivi il problema con le foto e il professionista lo riceve in chat. Per legge il professionista risponde comunque dei difetti del suo lavoro, e conviene segnalarli appena li scopri perché la legge fissa termini brevi: il messaggio in chat resta scritto, con la data. Se non vi accordate chiudi la segnalazione dalla scheda del lavoro: puoi lasciare la recensione o, se l'avevi già lasciata, aggiornarla una volta. Resta sempre possibile rivolgersi a un organismo di mediazione, a un'associazione dei consumatori o al giudice.`,
+          body: `I soldi pagati online passano al professionista ${BAD_WORK_REPORT_DAYS} giorni dopo che ha segnato il lavoro come terminato, o prima se confermi che è terminato: da quel momento non possiamo più rimborsarti né decidere noi. Puoi però ancora segnalare un difetto, per 2 anni, da "Segnala un problema", nel menu della scheda del lavoro: descrivi il problema con le foto e il professionista lo riceve in chat. Per legge il professionista risponde comunque dei difetti del suo lavoro, e conviene segnalarli appena li scopri perché la legge fissa termini brevi: il messaggio in chat resta scritto, con la data. Se non vi accordate chiudi la segnalazione dalla scheda del lavoro: puoi lasciare la recensione o, se l'avevi già lasciata, aggiornarla una volta. Resta sempre possibile rivolgersi a un organismo di mediazione, a un'associazione dei consumatori o al giudice.`,
         },
         {
           id: "pagamento-diretto",

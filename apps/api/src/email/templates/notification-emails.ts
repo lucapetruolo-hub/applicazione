@@ -254,7 +254,7 @@ function balanceLeftAfterIssue(payload: Payload): string {
 function paidGoesIfUnpaid(payload: Payload): string {
   const day = str(payload.releaseDueAt) ? formatDayTime(str(payload.releaseDueAt)!) : null;
   const paid = typeof payload.paidEurCents === "number" && payload.paidEurCents > 0 ? formatEur(payload.paidEurCents) : null;
-  const unpaid = "Se non lo paghi, te lo ricordiamo per email e ti contatta il nostro team.";
+  const unpaid = "Se non lo paghi, te lo ricordiamo per email e ti scrive il nostro team.";
   if (!day) return unpaid;
   return `Pagalo entro **${day}**. ${paid ? `Quel giorno i **${paid}** che hai già pagato passano al professionista, anche se il resto non è pagato. ` : ""}${unpaid}`;
 }
@@ -270,7 +270,7 @@ function balanceDueReason(payload: Payload): string[] {
   // Un solo pulsante, che apre il lavoro: da lì si paga o si segnala (alla prova alla cieca "dalla pagina del lavoro" non si sapeva dov'era).
   // E se non faccio nulla? Niente parte dalla carta e il saldo resta da pagare (`balanceUnpaidAt`): prima non era
   // scritto (prova alla cieca e Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
-  const choice = 'Il pulsante qui sotto apre il lavoro: se sei d\'accordo paghi il saldo, se non lo sei scegli "Segnala un problema". Se non fai nulla non prendiamo niente da soli dalla tua carta: il saldo resta da pagare e te lo ricordiamo.';
+  const choice = `Il pulsante qui sotto apre il lavoro: se sei d'accordo paghi il saldo, se non lo sei scegli "${CLIENT_TO_DO_WORDS.problem}". Se non fai nulla non prendiamo niente da soli dalla tua carta: il saldo resta da pagare e te lo ricordiamo.`;
   // Di quanto è salito, quando le cifre ci sono: alla prova alla cieca il conto "180 meno 160" si faceva a mano (scelta 60 di Luca del 20/12/2026).
   const over = typeof payload.finalAmountEurCents === "number" && typeof payload.quoteMaxEurCents === "number" ? payload.finalAmountEurCents - payload.quoteMaxEurCents : 0;
   if (payload.aboveQuote === true)
@@ -1146,6 +1146,13 @@ const BUILDERS: Record<string, Builder> = {
         paragraphs: [`**${pro(ctx)}** salta la visita per **${job(ctx)}**. Le altre visite restano in programma.`],
         details: jobDetails(ctx, note ? [{ label: "Motivo", value: note }] : []),
         cta: { label: "Vedi le visite", url: clientJobUrl(payload) },
+        // L'acconto della visita saltata torna (`refundOnCancel`), e prima non lo diceva nessuno
+        // (Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-decimo-giro.md). Con la sola
+        // frase del rimborso i lettori della prova alla cieca pensavano al lavoro annullato o a un acconto
+        // da ripagare: le visite dopo la prima non hanno acconto (`createForRecurringVisit`).
+        ...(typeof payload.onlineRefundEurCents === "number" && payload.onlineRefundEurCents > 0
+          ? { after: [`L'acconto di **${formatEur(payload.onlineRefundEurCents)}** ti torna per intero sulla carta: non devi fare nulla. Le prossime visite le paghi una alla volta, a visita terminata, senza un altro acconto.`] }
+          : {}),
       };
     }
     return {
@@ -1762,7 +1769,7 @@ const BUILDERS: Record<string, Builder> = {
       // (prova alla cieca e Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md).
       str(payload.releaseDueAt)
         ? `Il professionista riceve i soldi quando confermi che il lavoro è terminato, oppure **${formatDayTime(str(payload.releaseDueAt)!)}** se prima non segnali problemi. Se è tutto a posto tocca **${CLIENT_TO_DO_WORDS.allGood}**: confermi sul sito, l'email da sola non conferma nulla. Se qualcosa non va, entro quel momento tocca **${CLIENT_TO_DO_WORDS.problem}** qui sotto, invece di confermare.`
-        : `${ONLINE_RELEASE_RULE} Se qualcosa non va, prima di confermare apri il lavoro e scegli "Segnala un problema".`,
+        : `${ONLINE_RELEASE_RULE} Se qualcosa non va, prima di confermare apri il lavoro e scegli "${CLIENT_TO_DO_WORDS.problem}".`,
     ],
     detailsTitle: "Il tuo pagamento",
     details: paymentDetails(payload, ctx, "Saldo pagato"),

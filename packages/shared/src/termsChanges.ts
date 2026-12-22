@@ -230,6 +230,8 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     summary: [
       "Punto 5, solo parole più chiare: \"prezzo più basso del preventivo\" al posto di \"prezzo minimo\" e \"segna il lavoro come terminato\" al posto di \"chiude il lavoro\", come nelle altre pagine. La regola non cambia.",
       "Punto 6: dopo una segnalazione chiusa il saldo rimasto si addebita sulla carta solo se l'importo finale non supera il massimo del preventivo, come al punto 5; sopra il massimo lo paga il cliente.",
+      // Il sito lo faceva già, i Termini non lo dicevano (docs/changelog/2026-12-22-scritte-pagamenti-decimo-giro.md).
+      "Punto 5: scritto che, se l'importo finale supera il prezzo più basso del preventivo, il saldo si addebita non prima di 48 ore da quando il cliente lo riceve, e che in quel tempo può segnalare un problema e fermare l'addebito. Il sito lo faceva già.",
     ],
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,

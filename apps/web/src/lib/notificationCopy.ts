@@ -367,7 +367,9 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   // Visita di un lavoro ricorrente saltata: le altre restano.
   if ((type === "BOOKING_CANCELED_BY_CLIENT" || type === "BOOKING_CANCELED_BY_PROFESSIONAL") && data.recurringSkip === true) {
     const by = type === "BOOKING_CANCELED_BY_CLIENT" ? (who ?? "Il cliente") : (who ?? "Il professionista");
-    return { icon: "⏭️", message: `${by} salta una visita${jobSuffix}: le altre restano in programma.` };
+    // L'acconto della visita saltata torna: detto anche qui (docs/changelog/2026-12-22-scritte-pagamenti-decimo-giro.md).
+    const refund = type === "BOOKING_CANCELED_BY_PROFESSIONAL" && typeof data.onlineRefundEurCents === "number" && data.onlineRefundEurCents > 0 ? ` L'acconto di ${formatEur(data.onlineRefundEurCents)} ti torna sulla carta. Per le prossime visite non serve un altro acconto.` : "";
+    return { icon: "⏭️", message: `${by} salta una visita${jobSuffix}: le altre restano in programma.${refund}` };
   }
   if (type === "RECURRING_JOB_STOPPED") {
     return { icon: "⏹️", message: `${data.stoppedBy === "CLIENT" ? "Il cliente" : (who ?? "Il professionista")} ha interrotto il lavoro ricorrente${jobSuffix}: niente più visite.` };

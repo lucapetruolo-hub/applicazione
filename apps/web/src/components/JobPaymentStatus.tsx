@@ -456,7 +456,15 @@ export function JobPaymentStatus({
   // Saldo in attesa delle 48 ore: niente "Paga il saldo", la carta dell'acconto basta.
   const canPay = audience === "client" && onPay && (stage === "AWAITING_DEPOSIT" || (payment.balanceDueEurCents > 0 && !payment.balanceAutoChargeAt));
 
-  const clientSteps = held ? CLIENT_STEPS.map((label, i) => (i === 1 ? "Fermo per la segnalazione" : label)) : CLIENT_STEPS;
+  // Con il saldo ancora da pagare "In attesa della tua conferma" era falso (non c'è nulla da confermare, c'è da
+  // pagare) e "Pagato" accanto a "Saldo da pagare" confondeva: si dice cosa è pagato e cosa si aspetta
+  // (Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-decimo-giro.md).
+  const balanceDue = stage === "AWAITING_BALANCE" && payment.balanceDueEurCents > 0;
+  const clientSteps = held
+    ? CLIENT_STEPS.map((label, i) => (i === 1 ? "Fermo per la segnalazione" : label))
+    : balanceDue
+      ? [payment.paidEurCents > 0 ? "Acconto pagato" : CLIENT_STEPS[0]!, "In attesa del saldo", CLIENT_STEPS[2]!]
+      : CLIENT_STEPS;
   const steps = view.step !== null ? <Steps labels={audience === "client" ? clientSteps : PROFESSIONAL_STEPS} step={view.step} error={view.stepError} /> : null;
   const body = (
     <Text fontSize={13} color={brand.grafite70} lineHeight="20px">
