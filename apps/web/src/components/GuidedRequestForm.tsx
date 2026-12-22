@@ -2658,6 +2658,9 @@ function RequestSummary({
   const forwardZone = city.trim() ? "della tua zona" : `della zona di ${professionalName}`;
   const categoriesText = new Intl.ListFormat("it-IT", { type: "conjunction" }).format(categoryLabels);
   const multiple = categoryLabels.length > 1;
+  // "professionisti di Idraulico" suonava male alla prova alla cieca (Luca sì il 22/12,
+  // docs/changelog/2026-12-22-statistiche-spostare-annullare.md).
+  const categoryGroup = `${multiple ? "delle categorie" : "della categoria"} ${categoriesText}`;
   const urgentSuffix = isUrgent ? ", segnata come urgente" : "";
   // Numero vero dei destinatari (§344): per una richiesta diretta sono quelli dell'inoltro.
   const reachCount = reach ? (isUrgent ? reach.urgent : reach.standard) : null;
@@ -2714,11 +2717,11 @@ function RequestSummary({
               </li>
             ) : reachCount === null ? (
               <li>
-                La mandiamo subito a tutti i professionisti di {categoriesText} che lavorano nella tua zona{urgentSuffix}.
+                La mandiamo subito a tutti i professionisti {categoryGroup} che lavorano nella tua zona{urgentSuffix}.
               </li>
             ) : (
               <li>
-                Arriva subito a {professionalsText(reachCount)} di {categoriesText} della tua zona{urgentSuffix}.
+                Arriva subito a {professionalsText(reachCount)} {categoryGroup} nella tua zona{urgentSuffix}.
               </li>
             )}
             <li>Ti avvisiamo per email a ogni preventivo: li confronti e scegli tu.</li>

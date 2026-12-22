@@ -83,14 +83,14 @@ test("richiesta generale: a quanti arriva, annuncio al lettore di schermo, acces
   await page.goto(GENERAL);
   await timing(page, "In settimana").check();
   await goToSummary(page);
-  await expect(page.getByText("Arriva subito a 12 professionisti di Idraulico")).toBeVisible();
+  await expect(page.getByText("Arriva subito a 12 professionisti della categoria Idraulico nella tua zona")).toBeVisible();
 
   await backToFirstStep(page);
   await timing(page, "Oggi").check();
   await expect(page.getByRole("group", { name: "Quando ti serve?" })).toContainText("5 professionisti");
   await expect(page.getByRole("status").filter({ hasText: "Quando: Oggi, urgente." })).toContainText("Arriva a 5 professionisti");
   await goToSummary(page);
-  await expect(page.getByText("Arriva subito a 5 professionisti di Idraulico")).toBeVisible();
+  await expect(page.getByText("Arriva subito a 5 professionisti della categoria Idraulico nella tua zona")).toBeVisible();
 
   const results = await new AxeBuilder({ page }).include(".guided-options").include(".guided-next").analyze();
   expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);

@@ -514,6 +514,7 @@ function ZoneComparison({ token }: { token: string | null }) {
     };
   }, [token]);
   if (!insights) return null;
+  const hasPeers = insights.areaProfessionals > 0;
   const rows: { label: string; mine: string; area: string }[] = [
     {
       label: "Visite al profilo, ultimi 30 giorni",
@@ -549,7 +550,8 @@ function ZoneComparison({ token }: { token: string | null }) {
             <tr>
               <th scope="col">Dato</th>
               <th scope="col">Tu</th>
-              <th scope="col">Media della zona</th>
+              {/* Senza colleghi nella zona la colonna era tutta "Nessun dato" e contraddiceva la frase sopra (Luca sì il 22/12). */}
+              {hasPeers ? <th scope="col">Media della zona</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -557,7 +559,7 @@ function ZoneComparison({ token }: { token: string | null }) {
               <tr key={row.label}>
                 <th scope="row">{row.label}</th>
                 <td>{row.mine}</td>
-                <td>{row.area}</td>
+                {hasPeers ? <td>{row.area}</td> : null}
               </tr>
             ))}
           </tbody>

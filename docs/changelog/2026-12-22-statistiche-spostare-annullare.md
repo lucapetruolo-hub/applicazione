@@ -37,3 +37,16 @@ volte, riscritto "Se l'altra data la chiedi tu". Foto in
 e `oggi-meteo` verdi. Prova alla cieca con due lettori nuovi: capiscono che
 non sono arrivate richieste, che non sono stati mandati preventivi e con chi
 si confrontano; "quando ce ne sono" suonava male (corretto).
+
+## Ancora due (Luca "Effettua migliorie", 22/12 14:47)
+
+1. "Rispetto alla tua zona" senza colleghi nella zona: niente colonna "Media
+   della zona" tutta "Nessun dato" (contraddiceva la frase sopra).
+2. Richiesta: "Arriva subito a 12 professionisti della categoria Idraulico
+   nella tua zona" e "a tutti i professionisti della categoria Idraulico che
+   lavorano nella tua zona" (prima "professionisti di Idraulico").
+
+**Verifica**: e2e `prova-alla-cieca-pagine` e `richiesta-urgente` (8 verdi).
+Prova alla cieca con due lettori nuovi: capiscono a chi arriva la richiesta
+(12 idraulici della zona) e che nella zona non c'è nessun altro. Foto in
+`anteprime/zona-e-categoria/`.
