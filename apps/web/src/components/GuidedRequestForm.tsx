@@ -2407,6 +2407,7 @@ export function GuidedRequestForm({
             boardAllowed={boardAllowed}
             onToggleBoard={() => setBoardAllowed((v) => !v)}
             fromPersonalLink={viaPersonalLink}
+            signedIn={Boolean(user)}
             reach={reach}
             timing={timing}
             // Nel riepilogo non si richiede "Quando ti serve?": si legge nella riga del lavoro e si cambia con "Modifica".
@@ -2600,6 +2601,7 @@ function StepIndicator({ step, onGo }: { step: 1 | 2 | 3; onGo: (next: 1 | 2 | 3
  * professionisti, entro quando devono rispondere.
  */
 function RequestSummary({
+  signedIn,
   isUrgent,
   professionalName,
   chosen,
@@ -2644,6 +2646,8 @@ function RequestSummary({
   onToggleBoard: () => void;
   /** Dal link personale del professionista: quel cliente è suo, mai in "Lavori cercati". */
   fromPersonalLink?: boolean;
+  /** Senza accesso l'email si chiede all'invio: la riga lo dice (prova alla cieca, Luca sì il 22/12). */
+  signedIn: boolean;
   /** A quanti professionisti arriva (null finché non risponde l'API). */
   reach: GuidedRequestReach | null;
   timing: RequestTiming | null;
@@ -2658,6 +2662,9 @@ function RequestSummary({
   const forwardZone = city.trim() ? "della tua zona" : `della zona di ${professionalName}`;
   const categoriesText = new Intl.ListFormat("it-IT", { type: "conjunction" }).format(categoryLabels);
   const multiple = categoryLabels.length > 1;
+  const emailLine = signedIn
+    ? "Ti avvisiamo per email a ogni preventivo: li confronti e scegli tu."
+    : "Quando la invii ti chiediamo di accedere o di iscriverti: poi ti avvisiamo per email a ogni preventivo, li confronti e scegli tu.";
   // "professionisti di Idraulico" suonava male alla prova alla cieca (Luca sì il 22/12,
   // docs/changelog/2026-12-22-statistiche-spostare-annullare.md).
   const categoryGroup = `${multiple ? "delle categorie" : "della categoria"} ${categoriesText}`;
@@ -2689,7 +2696,7 @@ function RequestSummary({
                 Partono {chosen.trades.length} richieste: {new Intl.ListFormat("it-IT", { type: "conjunction" }).format(chosen.trades.map((slug) => `una ${toTrade(slug)}`))}.
               </li>
             ) : null}
-            <li>Ti avvisiamo per email a ogni preventivo: li confronti e scegli tu.</li>
+            <li>{emailLine}</li>
             {/* Iscritti e "Lavori cercati" vedono cose diverse: detto per nome (prova alla cieca, Luca sì il 22/12). Cognome ed email nascosti come in clientNameForProfessional e §5.9. */}
             <li>Finché non accetti un preventivo, i professionisti iscritti vedono solo il tuo nome, la città e il lavoro: cognome, email, telefono e via restano nascosti.</li>
           </ul>
@@ -2725,7 +2732,7 @@ function RequestSummary({
                 Arriva subito a {professionalsText(reachCount)} {categoryGroup} nella tua zona{urgentSuffix}.
               </li>
             )}
-            <li>Ti avvisiamo per email a ogni preventivo: li confronti e scegli tu.</li>
+            <li>{emailLine}</li>
             {/* Iscritti e "Lavori cercati" vedono cose diverse: detto per nome (prova alla cieca, Luca sì il 22/12). Cognome ed email nascosti come in clientNameForProfessional e §5.9. */}
             <li>Finché non accetti un preventivo, i professionisti iscritti vedono solo il tuo nome, la città e il lavoro: cognome, email, telefono e via restano nascosti.</li>
           </ul>
@@ -2752,7 +2759,7 @@ function RequestSummary({
             checked={boardAllowed}
             onToggle={onToggleBoard}
             title="Poi in Lavori cercati"
-            description="Se nessuno ti manda un preventivo neanche dopo l'inoltro, dopo 2 giorni la mostriamo anche ai professionisti non ancora iscritti, nella pagina Lavori cercati: lì senza nome, foto e indirizzo."
+            description="Se nessuno ti manda un preventivo neanche dopo l'inoltro, dopo 2 giorni la mostriamo anche nella pagina Lavori cercati, che vede chiunque, anche chi non è iscritto: lì c'è solo il lavoro, riscritto senza dati personali, e la città (per i paesi piccoli solo la provincia). Mai nome, foto, via, telefono o email."
           />
         ) : null}
         {!professionalName && !chosen && !isUrgent ? (
@@ -2763,8 +2770,8 @@ function RequestSummary({
             title="Mostra in Lavori cercati"
             description={
               waiting
-                ? "La mostriamo subito anche ai professionisti non ancora iscritti, nella pagina Lavori cercati, così chi fa questo lavoro ti trova prima: lì senza nome, foto e indirizzo."
-                : "Se in 2 giorni nessuno ti manda un preventivo, la mostriamo anche ai professionisti non ancora iscritti, nella pagina Lavori cercati: lì senza nome, foto e indirizzo."
+                ? "La mostriamo subito anche nella pagina Lavori cercati, così chi fa questo lavoro ti trova prima. La vede chiunque, anche chi non è iscritto: lì c'è solo il lavoro, riscritto senza dati personali, e la città (per i paesi piccoli solo la provincia). Mai nome, foto, via, telefono o email."
+                : "Se in 2 giorni nessuno ti manda un preventivo, la mostriamo anche nella pagina Lavori cercati, che vede chiunque, anche chi non è iscritto: lì c'è solo il lavoro, riscritto senza dati personali, e la città (per i paesi piccoli solo la provincia). Mai nome, foto, via, telefono o email."
             }
           />
         ) : null}

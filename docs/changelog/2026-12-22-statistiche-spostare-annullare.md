@@ -66,3 +66,24 @@ Prova alla cieca con due lettori nuovi: capiscono a chi arriva la richiesta
 Prova alla cieca con due lettori nuovi: capiscono a quanti arriva, che
 cognome, email, telefono e via restano nascosti e che in Lavori cercati non c'è
 il nome. Foto in `anteprime/richiesta-chi-vede-cosa/`.
+
+## Lavori cercati aperta a tutti, email chiesta all'invio (Luca "1 3 si", 22/12 15:43)
+
+1. "Mostra in Lavori cercati" dice com'è davvero la pagina: "che vede chiunque,
+   anche chi non è iscritto: lì c'è solo il lavoro, riscritto senza dati
+   personali, e la città (per i paesi piccoli solo la provincia). Mai nome,
+   foto, via, telefono o email." Verificato nel codice: `GET /request-board`
+   e `/map` senza accesso; titolo e riassunto scritti dall'IA da
+   `boardSourceText` (senza email, numeri, link e vie) e controllati da
+   `boardTextIsClean`; luogo da `boardPlaceOf` (comune da 5.000 abitanti,
+   altrimenti "Provincia di …"); delle foto solo quante sono.
+2. Senza accesso la riga dell'email dice "Quando la invii ti chiediamo di
+   accedere o di iscriverti: poi ti avvisiamo per email…" (l'accesso si chiede
+   all'invio, `InlineAuthGate`). Con l'accesso resta la riga di prima.
+3. "Puoi spegnerlo" accanto all'interruttore: NO (Luca 22/12).
+
+**Verifica**: e2e `richiesta-urgente` (4 verdi, controlla le due frasi nuove e
+che senza accesso la riga vecchia non ci sia). Prova alla cieca con due
+lettori nuovi: tutti e due capiscono che la pagina la vede chiunque, cosa c'è
+e cosa mai, e che l'accesso si chiede all'invio. Foto in
+`anteprime/richiesta-chi-vede-cosa/riepilogo-lavori-cercati-pubblica.png`.

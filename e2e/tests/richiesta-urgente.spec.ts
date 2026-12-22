@@ -86,7 +86,11 @@ test("richiesta generale: a quanti arriva, annuncio al lettore di schermo, acces
   await expect(page.getByText("Arriva subito a 12 professionisti della categoria Idraulico nella tua zona")).toBeVisible();
   // Iscritti e Lavori cercati vedono cose diverse, detto per nome (Luca sì il 22/12).
   await expect(page.getByText(/i professionisti iscritti vedono solo il tuo nome, la città e il lavoro: cognome, email, telefono e via restano nascosti/)).toBeVisible();
-  await expect(page.getByText(/nella pagina Lavori cercati: lì senza nome, foto e indirizzo/)).toBeVisible();
+  // Lavori cercati è aperta a tutti: lo dice, con cosa si vede (Luca sì il 22/12).
+  await expect(page.getByText(/nella pagina Lavori cercati, che vede chiunque, anche chi non è iscritto: lì c'è solo il lavoro, riscritto senza dati personali, e la città \(per i paesi piccoli solo la provincia\)\. Mai nome, foto, via, telefono o email/)).toBeVisible();
+  // Senza accesso l'email si chiede all'invio: la riga non dà per scontata un'email che non c'è ancora.
+  await expect(page.getByText("Quando la invii ti chiediamo di accedere o di iscriverti: poi ti avvisiamo per email a ogni preventivo, li confronti e scegli tu.")).toBeVisible();
+  await expect(page.getByText("Ti avvisiamo per email a ogni preventivo: li confronti e scegli tu.")).toHaveCount(0);
 
   await backToFirstStep(page);
   await timing(page, "Oggi").check();
