@@ -110,19 +110,19 @@ describe("email delle notifiche", () => {
   it("lavoro terminato pagato online: la data fino a cui chiedere un rimborso, come in Tocca a te", () => {
     const online = renderEmail(notificationEmail("JOB_COMPLETED", { finalAmountEurCents: 8000, refundDeadline: "2026-12-15T11:00:00.000Z" }, ctx)!);
     expect(online.text).toContain("puoi chiedere un rimborso fino a martedì 15 dicembre");
-    expect(online.text).toContain("C'è stato un problema");
+    expect(online.text).toContain("C'è un problema");
     const direct = renderEmail(notificationEmail("JOB_COMPLETED", { finalAmountEurCents: 8000 }, ctx)!);
     expect(direct.text).not.toContain("rimborso");
     expect(direct.text).toContain("entro 7 giorni");
   });
 
-  it("lavoro terminato da confermare: i pulsanti Tutto bene e C'è stato un problema di Tocca a te", () => {
+  it("lavoro terminato da confermare: i pulsanti Tutto bene e C'è un problema di Tocca a te", () => {
     const content = notificationEmail("JOB_COMPLETED", { finalAmountEurCents: 8000, bookingId: "b-1", guidedRequestId: "gr-1", confirmAsked: true, problemAllowed: true }, ctx)!;
     expect(content.cta?.label).toBe("Tutto bene");
     expect(content.cta?.url).toContain("open=gr-1");
     expect(content.cta?.url).toContain("voce=CONFIRM_DONE");
     expect(content.cta?.url).toContain("terminato=b-1");
-    expect(content.secondaryLink?.label).toBe("C'è stato un problema");
+    expect(content.secondaryLink?.label).toBe("C'è un problema");
     expect(content.secondaryLink?.url).toContain("problema=");
     const noProblem = notificationEmail("JOB_COMPLETED", { bookingId: "b-1", guidedRequestId: "gr-1", confirmAsked: true }, ctx)!;
     expect(noProblem.cta?.label).toBe("Tutto bene");

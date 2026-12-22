@@ -1,5 +1,6 @@
 import { formatEur, formatEurCents, quotePriceTotals } from "./professionals";
 import { formatPaymentCard } from "./paymentCard";
+import { formatAppointmentDate } from "./appointmentTime";
 import { BANK_DISPUTE_OPEN_STATUSES, BANK_DISPUTE_REVIEW_STATUSES, type ProfessionalBankDispute } from "./bankDisputes";
 
 /**
@@ -976,3 +977,52 @@ export function withholdingPaymentOffer(offer: { paymentOptions: JobPaymentChoic
 /** Riga per il cliente che trattiene la ritenuta, nella scelta del pagamento. */
 export const WITHHOLDING_PAYMENT_NOTE =
   "Come azienda trattieni il 20% di ritenuta d'acconto e lo versi allo Stato con l'F24 (codice 1040) entro il 16 del mese dopo. Online paghi al massimo l'80%, il resto lo gestite di persona.";
+
+/**
+ * Riga dei soldi nella finestra "Il lavoro è finito e va bene?" (cliente, pagamento con la carta):
+ * quanto ha già pagato e quanto resta, e come lo paga (Luca, 22/12/2026,
+ * docs/changelog/2026-12-22-conferma-lavoro-resto-e-chat.md). Il resto segue quello che fa davvero
+ * la conferma (`JobPaymentsService.confirmDirect`): col saldo in attesa delle 48 ore parte subito
+ * dalla carta salvata, altrimenti resta "Paga il saldo" sulla scheda; col saldo diretto lo riceve il
+ * professionista; senza prezzo finale il resto non si sa ancora. Null col pagamento diretto o se con la
+ * carta non è passato nulla.
+ */
+export function confirmJobMoneyLine(
+  payment: Pick<JobPaymentSummary, "method" | "balanceDirect" | "directBalanceEurCents" | "paidEurCents" | "refundedEurCents" | "finalAmountEurCents" | "balanceDueEurCents" | "balanceAutoChargeAt"> | null | undefined,
+): string | null {
+  if (!payment || payment.method !== "ONLINE") return null;
+  const paid = Math.max(0, payment.paidEurCents - payment.refundedEurCents);
+  if (paid <= 0) return null;
+  const paidText = formatEurCents(paid);
+  if (payment.finalAmountEurCents === null) {
+    return `Con la carta finora hai pagato ${paidText}. Il resto, se c'è, lo vedi quando il professionista scrive il prezzo finale.`;
+  }
+  // Il totale accanto al già pagato: i lettori lo volevano, senza fare la somma (prova alla cieca del 22/12/2026).
+  const paidOf = `${paidText} su ${formatEurCents(payment.finalAmountEurCents)}`;
+  if (payment.balanceDirect) {
+    const rest = payment.directBalanceEurCents ?? 0;
+    return rest > 0
+      ? `Con la carta hai pagato ${paidText} di acconto, su ${formatEurCents(payment.finalAmountEurCents)}. Il resto, ${formatEurCents(rest)}, lo paghi direttamente al professionista.`
+      : `Con la carta hai pagato ${paidText}: è tutto il prezzo finale.`;
+  }
+  const due = payment.balanceDueEurCents;
+  if (due > 0 && payment.balanceAutoChargeAt) {
+    // Il giorno in cui parte da solo: "Non ora" non lo ferma, solo "C'è un problema" (prova alla cieca del 22/12/2026).
+    const day = formatAppointmentDate(new Date(payment.balanceAutoChargeAt), { weekday: "long", day: "numeric", month: "long" });
+    return `Con la carta finora hai pagato ${paidOf}. Il resto, ${formatEurCents(due)}, parte dalla stessa carta: subito se confermi, se no ${day}, se non segnali un problema.`;
+  }
+  if (due > 0) {
+    // Dove sta il pulsante e che si può pagare anche dopo: i lettori non lo trovavano e non sapevano se prima o dopo.
+    return `Con la carta finora hai pagato ${paidOf}. Restano ${formatEurCents(due)}: li paghi tu con “Paga il saldo”, più in basso nella scheda, prima o dopo aver confermato.`;
+  }
+  return `Con la carta hai pagato ${paidText}: è tutto il prezzo finale.`;
+}
+
+/**
+ * C'è ancora da pagare con la carta: la riga della conferma dice "tutto quello che paghi", non "quello che hai
+ * pagato", perché i lettori non capivano se il professionista riceveva solo l'acconto (prova alla cieca del
+ * 22/12/2026). Anche il resto pagato dopo la conferma gli arriva (`onlineCanRelease`).
+ */
+export function confirmJobCardRestDue(payment: Pick<JobPaymentSummary, "method" | "balanceDirect" | "finalAmountEurCents" | "balanceDueEurCents"> | null | undefined): boolean {
+  return !!payment && payment.method === "ONLINE" && !payment.balanceDirect && payment.finalAmountEurCents !== null && payment.balanceDueEurCents > 0;
+}

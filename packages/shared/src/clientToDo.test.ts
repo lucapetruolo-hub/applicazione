@@ -76,11 +76,11 @@ describe("clientToDos", () => {
     assert.doesNotMatch(todo.text, /terminato/);
   });
 
-  it("Com'è andata?: Tutto bene, e C'è stato un problema solo se si può ancora segnalare", () => {
+  it("Com'è andata?: Tutto bene, e C'è un problema solo se si può ancora segnalare", () => {
     const past = { scheduledAt: "2026-11-30T09:00:00.000Z", scheduledEndAt: "2026-11-30T10:00:00.000Z" };
     const [withIssue] = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", { ...past, issueTypesAllowed: ["NOT_DONE_WELL"] })]]), now: NOW });
     assert.equal(withIssue?.actionLabel, "Tutto bene");
-    assert.equal(withIssue?.problemLabel, "C'è stato un problema");
+    assert.equal(withIssue?.problemLabel, "C'è un problema");
     assert.match(withIssue!.text, /Com'è andata\?/);
     const [noIssue] = clientToDos({ requests: [request("r1")], jobs: new Map([["r1", booking("r1", past)]]), now: NOW });
     assert.equal(noIssue?.problemLabel, undefined);

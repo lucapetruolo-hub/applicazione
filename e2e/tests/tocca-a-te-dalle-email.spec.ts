@@ -5,7 +5,7 @@ import { PHONE, acceptQuote, createClient, createProfessional, createRequestWith
 /**
  * I link delle email e della campanella aprono la stessa finestra di "Tocca a te"
  * (docs/changelog/2026-12-10-tralasciate-email.md): "Tutto bene" la conferma,
- * "C'è stato un problema" la segnalazione; il tocco dall'email si conta una volta
+ * "C'è un problema" la segnalazione; il tocco dall'email si conta una volta
  * sola, anche ricaricando la pagina, e il link si ripulisce.
  */
 const prisma = new PrismaClient();
@@ -51,7 +51,7 @@ test("cliente: dai pulsanti dell'email e dalla campanella a Com'è andata?", asy
   await page.waitForTimeout(500);
   expect(counted.filter((c) => c.endsWith(":EMAIL")).length).toBe(1);
 
-  // "C'è stato un problema" dall'email.
+  // "C'è un problema" dall'email.
   await page.goto(`/le-mie-richieste?open=${requestId}&da=email&voce=CONFIRM_DONE&problema=${booking.id}`);
   await expect(page.getByRole("dialog", { name: "Segnala un problema" })).toBeVisible();
   await expect.poll(() => counted.filter((c) => c === "CONFIRM_DONE:EMAIL_PROBLEMA").length).toBe(1);

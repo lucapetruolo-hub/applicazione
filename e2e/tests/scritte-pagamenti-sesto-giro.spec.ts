@@ -115,7 +115,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const page = await pageAsClient(browser, client.id, size);
     await onlineOn(page);
     await page.goto(`/le-mie-richieste?tab=lavori&open=${request.id}`);
-    await page.getByRole("button", { name: "C'è stato un problema" }).first().click();
+    await page.getByRole("button", { name: "C'è un problema" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Segnala un problema" });
     await expect(dialog.getByText("Entro 7 giorni dopo che il professionista l'ha segnato come terminato, finché non confermi anche tu che è terminato.", { exact: false })).toBeVisible();
     await expect(dialog).not.toContainText("dalla fine del lavoro");

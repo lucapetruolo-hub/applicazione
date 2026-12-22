@@ -202,9 +202,9 @@ describe("email Il lavoro è terminato con i pulsanti di Tocca a te (docs/change
   });
   afterEach(() => vi.useRealTimers());
 
-  it("con 'Com'è andata?' nel riquadro l'email chiede Tutto bene / C'è stato un problema", async () => {
+  it("con 'Com'è andata?' nel riquadro l'email chiede Tutto bene / C'è un problema", async () => {
     const { service, notify } = buildService();
-    vi.spyOn(service, "clientToDosOfBooking").mockResolvedValue([{ kind: "CONFIRM_DONE", problemLabel: "C'è stato un problema" }] as never);
+    vi.spyOn(service, "clientToDosOfBooking").mockResolvedValue([{ kind: "CONFIRM_DONE", problemLabel: "C'è un problema" }] as never);
     await service.completeWithFinalAmount("pro-user-1", "bk-1", input);
     expect(notify).toHaveBeenCalledWith("client-1", "JOB_COMPLETED", expect.objectContaining({ confirmAsked: true, problemAllowed: true }));
   });
