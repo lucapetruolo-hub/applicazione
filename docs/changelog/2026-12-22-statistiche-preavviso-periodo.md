@@ -21,3 +21,8 @@ cieca in tre giri con sei lettori: al primo "Chiesti" sotto "Spostati da te",
 "oggi 24 ore" e i clienti nella stessa frase confondevano; al terzo tutti
 capiscono periodo, chi ha chiesto, le ore e che i clienti sono a parte. Foto
 in `anteprime/statistiche-preavviso-periodo/`.
+
+**Nella stessa PR**: osv-scanner rosso per GHSA-rwwr-mcmf-whxp su plist 3.1.1
+(avviso aggiornato il 21/12, corretto dalla 5.0.1). Override `plist@<5.0.1`
+→ 5.0.1 in `pnpm-workspace.yaml`: arriva solo da simple-plist (strumenti di
+Expo per l'app, ferma); provato che simple-plist scrive e rilegge un plist.
