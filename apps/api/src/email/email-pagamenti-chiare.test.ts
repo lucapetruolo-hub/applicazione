@@ -31,7 +31,7 @@ describe("email dei pagamenti online", () => {
   });
 
   it("40: \"Paga il saldo\" dice perché il saldo non parte da solo", () => {
-    expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, aboveQuote: true })).toContain('Il prezzo finale supera il preventivo che hai accettato: per questo non lo prendiamo noi dalla tua carta. Il pulsante qui sotto apre il lavoro: se sei d\'accordo paghi il saldo, se non lo sei scegli "Segnala un problema". Se non fai nulla');
+    expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, aboveQuote: true })).toContain('Il prezzo finale supera il preventivo che hai accettato: per questo non lo prendiamo noi dalla tua carta. Il pulsante qui sotto apre il lavoro: se sei d\'accordo paghi il saldo, se non lo sei scegli "C\'è un problema". Se non fai nulla');
     expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, newItems: true })).toContain("ci sono voci che nel preventivo non c'erano: per questo non lo prendiamo noi");
     expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, autoChargeFailed: true })).toContain("Non siamo riusciti a prendere il saldo dalla carta che hai usato per l'acconto");
     // Il pulsante apre proprio quel lavoro, dove si paga o si segnala.
@@ -54,7 +54,7 @@ describe("email dei pagamenti online", () => {
   });
 
   it("42: saldo addebitato da solo, \"segnalalo prima di confermare\"", () => {
-    expect(body("JOB_BALANCE_AUTO_CHARGED", { amountEurCents: 5000 })).toContain('Se qualcosa non va, prima di confermare apri il lavoro e scegli "Segnala un problema".');
+    expect(body("JOB_BALANCE_AUTO_CHARGED", { amountEurCents: 5000 })).toContain('Se qualcosa non va, prima di confermare apri il lavoro e scegli "C\'è un problema".');
   });
 
   it("43: pagamento sbloccato, il conto riga per riga", () => {
@@ -230,7 +230,7 @@ describe("email dei pagamenti online", () => {
     expect(above.paragraphs).toEqual([
       "La tua segnalazione sul lavoro per **Idraulico a Milano** con **Idraulica Rossi** non è stata accolta: il motivo è nell'email \"Decisione sulla segnalazione\" che ti abbiamo mandato.",
       "Il prezzo finale supera il massimo del preventivo che hai accettato: per questo il resto non lo prendiamo noi dalla tua carta, lo paghi tu con il pulsante qui sotto.",
-      "Pagalo entro **mercoledì 21 ottobre alle 11:00**. Quel giorno i **€24** che hai già pagato passano al professionista, anche se il resto non è pagato. Se non lo paghi, te lo ricordiamo per email e ti contatta il nostro team.",
+      "Pagalo entro **mercoledì 21 ottobre alle 11:00**. Quel giorno i **€24** che hai già pagato passano al professionista, anche se il resto non è pagato. Se non lo paghi, te lo ricordiamo per email e ti scrive il nostro team.",
     ]);
     // Mai la promessa di un addebito: qui non c'è.
     expect(above.paragraphs.join(" ")).not.toMatch(/lo prendiamo dalla carta|prendiamo il resto/);
@@ -290,5 +290,36 @@ describe("email dei pagamenti online", () => {
       expect(text).toContain("di solito in 5-10 giorni lavorativi");
       expect(text).not.toContain("pochi giorni");
     }
+  });
+
+  // Decimo giro, scelte 99, 100 e 103 di Luca del 22/12/2026
+  // (docs/changelog/2026-12-22-scritte-pagamenti-decimo-giro.md).
+  it("99: visita saltata dal professionista con l'acconto pagato, l'email dice che l'acconto torna", () => {
+    const skipped = body("BOOKING_CANCELED_BY_PROFESSIONAL", { recurringSkip: true, onlineRefundEurCents: 3000 });
+    expect(skipped).toContain("Le altre visite restano in programma.");
+    expect(skipped).toContain("L'acconto di **€30** ti torna per intero sulla carta: non devi fare nulla.");
+    // Alla prova alla cieca: "se l'acconto torna tutto, il lavoro è annullato? Lo devo ripagare?".
+    expect(skipped).toContain("Le prossime visite le paghi una alla volta, a visita terminata, senza un altro acconto.");
+    // Senza un acconto pagato online non si parla di rimborsi.
+    expect(body("BOOKING_CANCELED_BY_PROFESSIONAL", { recurringSkip: true })).not.toMatch(/acconto|rimbors/i);
+    expect(body("BOOKING_CANCELED_BY_PROFESSIONAL", { recurringSkip: true, onlineRefundEurCents: 0 })).not.toMatch(/acconto|rimbors/i);
+  });
+
+  it("100: le email del saldo chiamano il pulsante con il suo nome, \"C'è un problema\"", () => {
+    const texts = [
+      body("JOB_BALANCE_DUE", { amountEurCents: 5000, aboveQuote: true }),
+      body("JOB_BALANCE_DUE", { amountEurCents: 5000, newItems: true }),
+      body("JOB_BALANCE_AUTO_CHARGED", { amountEurCents: 5000 }),
+    ];
+    for (const text of texts) {
+      expect(text).toContain('scegli "C\'è un problema"');
+      expect(text).not.toContain("Segnala un problema");
+    }
+  });
+
+  it("103: \"ti scrive il nostro team\", non \"ti contatta\" (letto come un recupero crediti)", () => {
+    const text = body("JOB_BALANCE_DUE", { amountEurCents: 5000, paidEurCents: 2400, afterIssue: true, issueOutcome: "REJECTED", aboveQuote: true, releaseDueAt: "2026-10-21T09:00:00.000Z" });
+    expect(text).toContain("te lo ricordiamo per email e ti scrive il nostro team.");
+    expect(text).not.toContain("ti contatta");
   });
 });

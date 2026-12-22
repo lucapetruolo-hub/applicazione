@@ -42,7 +42,7 @@ test("Problemi e rimborsi: le 48 ore con un esempio in euro, cosa costa il sito 
     // 84: "sopra il minimo del preventivo" non si capiva: ora un esempio con le cifre.
     const example = page.getByText("Un esempio, con un preventivo da 120 a 160 €: se il prezzo finale è 120 €, prendiamo subito il resto; se è più alto, per esempio 150 €, prima ti scriviamo il prezzo e aspettiamo 48 ore.", { exact: false }).first();
     await expect(example).toBeVisible();
-    await expect(main).toContainText('se non ti va bene, entro le 48 ore scegli "Segnala un problema" e non prendiamo nulla finché la segnalazione è aperta.');
+    await expect(main).toContainText('se non ti va bene, entro le 48 ore scegli "C\'è un problema" e non prendiamo nulla finché la segnalazione è aperta.');
     await expect(main).not.toContainText(/sopra il minimo|prezzo minimo/);
     // 85: accanto a "paghi con la carta sul sito", "Al sito non paghi nulla" sembrava una contraddizione.
     await expect(main).toContainText("Il sito a te non costa nulla.");

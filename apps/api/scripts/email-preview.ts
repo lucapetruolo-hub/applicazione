@@ -185,6 +185,8 @@ add("promemoria-professionista", "Lavori e appuntamenti", "Professionista", book
 notification("JOB_COMPLETED", "Cliente", "Lavori e appuntamenti", { finalAmountEurCents: 18000 });
 notification("NEW_REVIEW", "Professionista", "Lavori e appuntamenti", {});
 notification("BOOKING_CANCELED_BY_PROFESSIONAL", "Cliente", "Lavori e appuntamenti", { cancellationNote: "Imprevisto in cantiere, mi scuso.", onlineRefundEurCents: 3600, guidedRequestId: "richiesta-di-esempio", chatProfessionalProfileId: "professionista-di-esempio" });
+// Visita saltata di un lavoro ricorrente con l'acconto già pagato: l'acconto torna (docs/changelog/2026-12-22-scritte-pagamenti-decimo-giro.md).
+add("booking_canceled_by_professional-visita-saltata-con-acconto", "Lavori e appuntamenti", "Cliente", renderEmail(notificationEmail("BOOKING_CANCELED_BY_PROFESSIONAL", { recurringSkip: true, onlineRefundEurCents: 3600, guidedRequestId: "richiesta-di-esempio" }, forClient)!));
 notification("BOOKING_CANCELED_BY_CLIENT", "Professionista", "Lavori e appuntamenti");
 notification("BOOKING_REOPENED_BY_PROFESSIONAL", "Cliente", "Lavori e appuntamenti");
 notification("BOOKING_REOPENED_BY_CLIENT", "Professionista", "Lavori e appuntamenti");
