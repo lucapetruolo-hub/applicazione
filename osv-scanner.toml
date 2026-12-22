@@ -2,16 +2,15 @@
 
 # deepmerge non ha una versione corretta (GHSA-gcqx-w48m-w2h4, docs/CHANGELOG.md
 # §384, eccezione approvata da Luca il 27/10/2026). Il difetto scatta solo
-# unendo un oggetto scritto da chi attacca. Nell'API lo usa html-to-text (via
-# @react-email/render, testo semplice delle email) solo per unire le sue
-# opzioni fisse, mai il contenuto; il resto è in strumenti di sviluppo
-# (@expo/config, CLI di React Native, fork-ts-checker).
+# unendo un oggetto scritto da chi attacca. Lo usano solo strumenti di sviluppo
+# (@expo/config, CLI di React Native, fork-ts-checker): dal 22/12/2026 l'API non
+# lo usa più (docs/changelog/2026-12-22-resend-e-domutils.md).
 [[PackageOverrides]]
 name = "deepmerge"
 version = "4.3.1"
 ecosystem = "npm"
 vulnerability.ignore = true
-reason = "Nessuna versione corretta; unisce solo opzioni fisse (html-to-text) e strumenti di sviluppo, mai dati delle persone"
+reason = "Nessuna versione corretta; solo strumenti di sviluppo, mai dati delle persone"
 
 # minimatch 3 non ha una versione corretta di GHSA-g3hv-75wg-m249 (la prima è
 # la 11, con un'altra API). Lo usano solo strumenti di sviluppo: le regole di

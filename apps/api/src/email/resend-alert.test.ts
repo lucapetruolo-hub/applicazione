@@ -13,14 +13,15 @@ describe("Avviso quando Resend rifiuta le email", () => {
 
   it("chiave sbagliata o guasto di Resend: avviso", () => {
     opsAlert.mockClear();
-    expect(resendProblemAlert("invalid_api_Key")).toBe(true);
+    expect(resendProblemAlert("validation_error", 401)).toBe(true);
+    expect(resendProblemAlert("invalid_api_key", 403)).toBe(true);
     expect(resendProblemAlert("internal_server_error")).toBe(true);
-    expect(opsAlert.mock.calls.map((c) => c[0])).toEqual(["resend-guasto", "resend-guasto"]);
+    expect(opsAlert.mock.calls.map((c) => c[0])).toEqual(["resend-guasto", "resend-guasto", "resend-guasto"]);
   });
 
   it("un indirizzo sbagliato non disturba nessuno", () => {
     opsAlert.mockClear();
-    expect(resendProblemAlert("validation_error")).toBe(false);
+    expect(resendProblemAlert("validation_error", 422)).toBe(false);
     expect(resendProblemAlert(undefined)).toBe(false);
     expect(opsAlert).not.toHaveBeenCalled();
   });
