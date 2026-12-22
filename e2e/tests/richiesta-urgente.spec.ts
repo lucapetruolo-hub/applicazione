@@ -28,7 +28,7 @@ async function mockReach(page: Page) {
 }
 
 /** "Oggi" e gli altri: radio dentro il gruppo "Quando ti serve?" del primo passo. */
-const timing = (page: Page, name: "Oggi" | "In settimana" | "Con calma") =>
+const timing = (page: Page, name: "Oggi" | "Entro 7 giorni" | "Con calma") =>
   page.getByRole("group", { name: "Quando ti serve?" }).getByRole("radio", { name });
 
 async function goToSummary(page: Page) {
@@ -68,6 +68,8 @@ test("si sceglie al primo passo, il riepilogo segue la scelta senza richiederla"
   await backToFirstStep(page);
   await expect(timing(page, "Oggi")).toBeChecked();
   await timing(page, "Con calma").check();
+  // "Con calma" dice quanto: oltre i 7 giorni di "Entro 7 giorni" (prova alla cieca 22/12).
+  await expect(page.getByRole("group", { name: "Quando ti serve?" })).toContainText("Il professionista sa che non hai fretta: anche oltre 7 giorni.");
   // L'inoltro si spiega una volta sola, al riepilogo (E6-11): qui solo la scelta.
   await expect(page.getByRole("status").filter({ hasText: "Quando: Con calma." })).toBeVisible();
   await goToSummary(page);
@@ -81,9 +83,9 @@ test("si sceglie al primo passo, il riepilogo segue la scelta senza richiederla"
 test("richiesta generale: a quanti arriva, annuncio al lettore di schermo, accessibilità", async ({ page }) => {
   await mockReach(page);
   await page.goto(GENERAL);
-  await timing(page, "In settimana").check();
+  await timing(page, "Entro 7 giorni").check();
   await goToSummary(page);
-  await expect(page.getByText("Arriva subito a 12 professionisti della categoria Idraulico nella tua zona")).toBeVisible();
+  await expect(page.getByText("Appena accedi o ti iscrivi arriva a 12 professionisti della categoria Idraulico nella tua zona")).toBeVisible();
   // Tre livelli (Luca "accorcia", 22/12): in vista la riga corta sui dati, il dettaglio nella "i".
   await expect(page.getByText("Prima che accetti un preventivo vedono solo nome, città e lavoro: mai cognome, telefono, email o indirizzo.")).toBeVisible();
   await page.getByTestId("info-dati-nascosti").click();
@@ -101,15 +103,16 @@ test("richiesta generale: a quanti arriva, annuncio al lettore di schermo, acces
   await expect(board).toHaveAttribute("aria-checked", "false");
   await board.click();
   // Senza accesso l'email si chiede all'invio: la riga non dà per scontata un'email che non c'è ancora.
-  await expect(page.getByText("Accedi o iscriviti quando la invii: poi ti avvisiamo per email a ogni preventivo.")).toBeVisible();
-  await expect(page.getByText("Ti avvisiamo per email a ogni preventivo: li confronti e scegli tu.")).toHaveCount(0);
+  // Senza accesso la richiesta parte dopo l'accesso: lo dice la prima riga (prova alla cieca 22/12).
+  await expect(page.getByText("Appena la invii arriva a")).toHaveCount(0);
+  await expect(page.getByText("Ti avvisiamo per email a ogni preventivo: li confronti e scegli tu.")).toBeVisible();
 
   await backToFirstStep(page);
   await timing(page, "Oggi").check();
   await expect(page.getByRole("group", { name: "Quando ti serve?" })).toContainText("5 professionisti");
   await expect(page.getByRole("status").filter({ hasText: "Quando: Oggi, urgente." })).toContainText("Arriva a 5 professionisti");
   await goToSummary(page);
-  await expect(page.getByText("Arriva subito a 5 professionisti della categoria Idraulico nella tua zona")).toBeVisible();
+  await expect(page.getByText("Appena accedi o ti iscrivi arriva a 5 professionisti della categoria Idraulico nella tua zona")).toBeVisible();
 
   const results = await new AxeBuilder({ page }).include(".guided-options").include(".guided-next").analyze();
   expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);

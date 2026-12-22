@@ -52,7 +52,7 @@ test("il professionista trova il suo link, il cliente che lo apre arriva al prof
   await prisma.professionalProfile.update({ where: { id: profileId! }, data: { remoteAvailable: true } });
 
   await client.goto(`/preventivo?categoria=idraulico&professionista=${profileId}&nomeProfessionista=Marco%20Rossi%20Idraulica&modalita=ONLINE&descrizione=${encodeURIComponent("Perde il rubinetto della cucina da due giorni.")}`);
-  await client.getByRole("group", { name: "Quando ti serve?" }).getByRole("radio", { name: "In settimana" }).check();
+  await client.getByRole("group", { name: "Quando ti serve?" }).getByRole("radio", { name: "Entro 7 giorni" }).check();
   await client.getByText("Avanti", { exact: true }).click();
   await client.getByText("Avanti", { exact: true }).click();
   await expect(client.getByRole("switch", { name: "Inoltra se non risponde" })).toHaveAttribute("aria-checked", "false");

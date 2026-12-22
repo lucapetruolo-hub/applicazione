@@ -577,7 +577,7 @@ const BUILDERS: Record<string, Builder> = {
         ...(urgent ? ["**È una richiesta urgente:** il cliente cerca qualcuno disponibile subito."] : []),
         ...(home ? [`**Dove:** a casa del cliente${city ? `, a ${city}` : ""}.`] : online ? ["**Dove:** online, a distanza: non devi andare dal cliente."] : []),
         // Quando serve, scelto dal cliente (docs/CHANGELOG.md §344).
-        ...(payload.timing === "WEEK" ? ["**Quando:** in settimana."] : payload.timing === "CALM" ? ["**Quando:** con calma, il cliente non ha fretta."] : []),
+        ...(payload.timing === "WEEK" ? ["**Quando:** entro 7 giorni."] : payload.timing === "CALM" ? ["**Quando:** con calma, il cliente non ha fretta."] : []),
         ...(respondUntil ? [`**Puoi rispondere fino ${formatItalianUntil(respondUntil)}.**`] : []),
         // Nessuna gara se la richiesta è solo tua: niente "chi risponde per primo".
         direct

@@ -136,3 +136,24 @@ riga visibile. Al secondo giro, con altri due lettori nuovi, entrambi capiscono
 nome sì e cognome, telefono, email e indirizzo mai, e che la pagina la vede
 chiunque senza nome. Tutti e due trovano la lunghezza giusta. Foto in
 `anteprime/richiesta-chi-vede-cosa/riep-corto2*.png`.
+
+## "Entro 7 giorni" e quando parte la richiesta (Luca "si", 22/12 18:27)
+
+- "In settimana" diventa **Entro 7 giorni** ovunque (scelta, riepilogo,
+  schede "Serve entro 7 giorni", bacheca, email "Quando: entro 7 giorni",
+  ex "Per questa settimana" in Oggi, ex "entro pochi giorni"): è come conta il
+  codice (`timingForPreferredDate`, fino a 7 giorni). "Con calma" dice "anche
+  oltre 7 giorni". Glossario aggiornato.
+- Senza accesso la prima riga dice "Appena accedi o ti iscrivi arriva a 12
+  professionisti…" (la richiesta parte solo dopo l'accesso, `InlineAuthGate`);
+  con l'accesso "Appena la invii arriva a…". Tolto anche "tutti" dalla riga
+  senza numero.
+
+**Verifica**: shared `requestTiming` (3), API `request-sent-email` e
+`board-rules` (23), e2e `richiesta-urgente`, `incontro-emergenze-cura`,
+`canale-professionista`, `richiesta-in-attesa`, `pagine-che-si-capiscono`,
+`spiegazioni-dietro-la-i` (29 verdi). Prova alla cieca con 4 lettori nuovi in
+due giri: al primo giro "Appena la invii" accanto ad "accedi quando la invii"
+non diceva quando parte la richiesta, e la riga è stata cambiata. Al secondo
+giro tutti e due capiscono che parte dopo l'accesso, "Entro 7 giorni" in un
+modo solo e "Con calma" oltre i 7 giorni.

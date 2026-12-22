@@ -590,17 +590,17 @@ export function GuidedRequestForm({
       : "";
   const urgencyDescription = waitingTrade
     ? timing === "WEEK"
-      ? "Appena arriva, il professionista sa che ti serve entro pochi giorni."
+      ? "Appena arriva, il professionista sa che ti serve entro 7 giorni."
       : timing === "CALM"
-        ? "Appena arriva, il professionista sa che non hai fretta."
+        ? "Appena arriva, il professionista sa che non hai fretta: anche oltre 7 giorni."
         : // Decisione di Luca (17/11): per "Oggi" si dice subito che in giornata non c'è nessuno.
           "Per oggi non c'è nessuno che fa questo lavoro vicino a te: scegli quando ti va bene nei prossimi giorni."
     : timing === "TODAY"
       ? `Urgente: solo se serve entro 24 ore.${urgencyReachNote}`
       : timing === "WEEK"
-        ? "Il professionista sa che ti serve entro pochi giorni."
+        ? "Il professionista sa che ti serve entro 7 giorni."
         : timing === "CALM"
-          ? "Il professionista sa che non hai fretta."
+          ? "Il professionista sa che non hai fretta: anche oltre 7 giorni."
           : // Prima della scelta (test, §344): tutti cercavano cosa vuol dire "Oggi".
             "Oggi solo se serve entro 24 ore.";
   function urgencyChangeText(next: RequestTiming) {
@@ -2662,9 +2662,10 @@ function RequestSummary({
   const forwardZone = city.trim() ? "della tua zona" : `della zona di ${professionalName}`;
   const categoriesText = new Intl.ListFormat("it-IT", { type: "conjunction" }).format(categoryLabels);
   const multiple = categoryLabels.length > 1;
-  const emailLine = signedIn
-    ? "Ti avvisiamo per email a ogni preventivo: li confronti e scegli tu."
-    : "Accedi o iscriviti quando la invii: poi ti avvisiamo per email a ogni preventivo.";
+  // Senza accesso la richiesta parte solo dopo l'accesso (InlineAuthGate): lo dice la prima riga,
+  // "Appena la invii" accanto a "accedi quando la invii" non faceva capire quando parte (prova alla cieca 22/12).
+  const sendStart = signedIn ? "Appena la invii" : "Appena accedi o ti iscrivi";
+  const emailLine = "Ti avvisiamo per email a ogni preventivo: li confronti e scegli tu.";
   // Tre livelli (docs/changelog/2026-12-17-spiegazioni-dietro-la-i.md): in vista la riga corta sui dati, il dettaglio nella "i" (Luca "accorcia", 22/12).
   const hiddenInfo = (
     <InfoTip label="cosa resta nascosto" title="I tuoi dati" testId="info-dati-nascosti">
@@ -2736,11 +2737,11 @@ function RequestSummary({
               </li>
             ) : reachCount === null ? (
               <li>
-                La mandiamo subito a tutti i professionisti {categoryGroup} che lavorano nella tua zona{urgentSuffix}.
+                {sendStart} la mandiamo ai professionisti {categoryGroup} che lavorano nella tua zona{urgentSuffix}.
               </li>
             ) : (
               <li>
-                Arriva subito a {professionalsText(reachCount)} {categoryGroup} nella tua zona{urgentSuffix}.
+                {sendStart} arriva a {professionalsText(reachCount)} {categoryGroup} nella tua zona{urgentSuffix}.
               </li>
             )}
             <li>{emailLine}</li>
