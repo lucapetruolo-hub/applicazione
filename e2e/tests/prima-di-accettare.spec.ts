@@ -42,7 +42,7 @@ test("le righe del riquadro si leggono per intero e la cifra resta dentro il riq
   // Chi fissa la cifra e quando parte l'addebito (docs/changelog/2026-12-17-scritte-pagamenti-chiare.md):
   // prima solo "In automatico, sulla stessa carta".
   // \s: tra la cifra e "€" c'è uno spazio non separabile.
-  const REST_HINT = /^Il prezzo finale lo scrive il professionista a lavoro finito\. Solo allora, se non supera 80,00\s€ \(il minimo del preventivo\), il resto si addebita sulla stessa carta\. Se lo supera ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e l'addebito parte, se non sei d'accordo segnali un problema e l'addebito non parte finché la segnalazione è aperta\.$/;
+  const REST_HINT = /^Il prezzo finale lo scrive il professionista a lavoro finito\. Solo allora, se non supera 80,00\s€ \(il minimo del preventivo\), il resto lo prendiamo dalla stessa carta\. Se lo supera ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e dopo le 48 ore lo prendiamo, se non sei d'accordo segnali un problema e non prendiamo nulla finché la segnalazione è aperta\.$/;
   await expect(amounts.getByText(REST_HINT)).toBeVisible();
 
   // Foto del riquadro per guardarlo a occhio (in locale: FOTO_PRIMA_DI_ACCETTARE=percorso.png).

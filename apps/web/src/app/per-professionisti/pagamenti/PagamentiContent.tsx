@@ -89,8 +89,8 @@ const STRIPE_FEES = [
 // Stripe spiegato la prima volta che compare: chi non lo conosce non capiva di chi fosse il conto
 // (prova alla cieca e Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
 const SUMMARY = [
-  "Online il cliente paga un acconto quando accetta e il saldo a lavoro chiuso, su un conto a tuo nome presso Stripe, la società che gestisce i pagamenti con carta.",
-  `Online tratteniamo il ${ONLINE_APP_FEE_PERCENT}% + IVA (${onlineFeeWithVatPercentLabel()} in tutto), commissioni Stripe comprese.`,
+  "Online il cliente paga un acconto quando accetta e il saldo a lavoro terminato, su un conto a tuo nome presso Stripe, la società che gestisce i pagamenti con carta.",
+  `Online tratteniamo il ${ONLINE_APP_FEE_PERCENT}% + IVA (${onlineFeeWithVatPercentLabel()} in tutto), costi della carta e del bonifico compresi.`,
   // Senza "né limiti": dal 3/12 nemmeno il pagamento online ha un limite, e la riga faceva pensare di sì.
   "Il pagamento diretto non ha commissioni.",
 ];
@@ -172,11 +172,11 @@ export function PagamentiContent() {
 
         <Block title="Pagamento online">
           <Point n={1} title="Acconto">
-            Decidi tu quanto: da 1 a 100% del prezzo minimo del preventivo (20% se non lo cambi). Il cliente lo paga con carta
+            Decidi tu quanto: da 1 a 100% del prezzo più basso del preventivo (20% se non lo cambi). Il cliente lo paga con carta
             quando accetta. Il saldo può essere online o diretto.
           </Point>
           <Point n={2} title="Saldo">
-            Quando chiudi il lavoro indichi l&apos;importo finale e il cliente paga la differenza, online o direttamente a te secondo il
+            Quando segni il lavoro come terminato indichi l&apos;importo finale e il cliente paga la differenza, online o direttamente a te secondo il
             modo scelto. Se l&apos;acconto supera l&apos;importo finale, la parte in più torna al cliente.
           </Point>
           {/* "Arriva subito" sembrava smentire "ricevi i soldi solo quando conferma", e "non lo teniamo noi. Lo

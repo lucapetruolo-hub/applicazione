@@ -60,7 +60,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(page.getByText("Ricevi i soldi a lavoro terminato", { exact: true })).toHaveCount(0);
     // La regola intera dei 7 giorni non si legge più due volte nella stessa fascia: il passo 3 la dice in breve
     // (Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
-    await expect(page.getByText("Se non conferma, li ricevi dopo 7 giorni, se non segnala problemi.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Se non conferma, li ricevi 7 giorni dopo che hai segnato il lavoro come terminato, se non segnala problemi.", { exact: true })).toBeVisible();
     await expect(page.getByText("Il bonifico parte quando il cliente conferma", { exact: false })).toHaveCount(0);
     await expect(page.getByText("7 giorni dopo che l'hai segnato come terminato", { exact: false }).filter({ visible: true })).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
@@ -140,7 +140,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(dialog).toBeVisible();
     await dialog.getByText("Con la carta, sul sito", { exact: true }).click();
     const amounts = dialog.getByTestId("quote-accept-amounts");
-    await expect(amounts.getByText(/^Il prezzo finale lo scrive il professionista a lavoro finito\. Solo allora, se non supera 80,00\s€ \(il minimo del preventivo\), il resto si addebita sulla stessa carta\. Se lo supera ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e l'addebito parte, se non sei d'accordo segnali un problema e l'addebito non parte finché la segnalazione è aperta\.$/)).toBeVisible();
+    await expect(amounts.getByText(/^Il prezzo finale lo scrive il professionista a lavoro finito\. Solo allora, se non supera 80,00\s€ \(il minimo del preventivo\), il resto lo prendiamo dalla stessa carta\. Se lo supera ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e dopo le 48 ore lo prendiamo, se non sei d'accordo segnali un problema e non prendiamo nulla finché la segnalazione è aperta\.$/)).toBeVisible();
     await expect(amounts.getByText("In automatico, sulla stessa carta", { exact: true })).toHaveCount(0);
     await amounts.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`scritte-pagamenti-accetta-${device}.png`) });

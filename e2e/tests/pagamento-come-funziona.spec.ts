@@ -150,7 +150,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // Sopra il massimo del preventivo niente addebito automatico: sta qui dentro, non nella finestra "Accetta" (Luca, 20/12/2026).
     // Quale differenza, e cosa succede se dico no o se non faccio nulla (Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
     await expect(section).toContainText(
-      `Se il prezzo finale supera il preventivo: Sopra il prezzo massimo del preventivo che hai accettato, o con voci che nel preventivo non c'erano, non addebitiamo nulla da soli sulla tua carta. Ti scriviamo il conto: il prezzo finale meno quello che hai già pagato. Se sei d'accordo, paghi tu il resto dalla scheda del lavoro. Se non lo sei, scegli "Segnala un problema": non parte nessun addebito e i soldi già pagati restano fermi finché non si chiarisce. Se non paghi e non segnali nulla, 7 giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai già pagato passano a lui, e il resto rimane da pagare.`,
+      `Se il prezzo finale supera il preventivo: Sopra il prezzo massimo del preventivo che hai accettato, o con voci che nel preventivo non c'erano, non prendiamo nulla da soli dalla tua carta. Ti scriviamo il conto: il prezzo finale meno quello che hai già pagato. Se sei d'accordo, paghi tu il resto dalla scheda del lavoro. Se non lo sei, scegli "Segnala un problema": non prendiamo nulla e i soldi già pagati restano fermi finché non si chiarisce. Se non paghi e non segnali nulla, 7 giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai già pagato passano a lui, e il resto rimane da pagare: te lo ricordiamo per email e ti contatta il nostro team.`,
     );
     await expect(section).not.toContainText("decidi tu se pagare la differenza");
     await explain.screenshot({ path: testInfo.outputPath(`come-funziona-spiegazione-${device}.png`) });
@@ -277,7 +277,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // Sotto "Con la carta, sul sito" una riga dice cosa vuol dire, e la percentuale dice di che cosa è (Luca, 20/12/2026).
     const hint = group.getByTestId("quote-online-hint");
     // "Si addebita da solo" e "del prezzo più basso del preventivo" (Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
-    await expect(hint).toHaveText("Acconto quando accetta; a lavoro finito il resto si addebita da solo sulla stessa carta, se resti dentro il preventivo.");
+    await expect(hint).toHaveText("Acconto quando accetta; a lavoro finito il resto lo prendiamo dalla stessa carta del cliente, se resti dentro il preventivo.");
     await expect(settings.getByTestId("quote-deposit-basis")).toHaveText("% del prezzo più basso del preventivo");
     const percentInput = settings.getByLabel("Percentuale dell'acconto online");
     // Le posizioni lette nello stesso istante, e riprovate finché la pagina non ha finito di scorrere.

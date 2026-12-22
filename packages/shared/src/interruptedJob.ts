@@ -84,8 +84,8 @@ export function interruptedPaymentText(payment: InterruptedPayment | null, busin
   if (payment.balanceAutoChargeAt) {
     // Già confermato: la carta aspetta solo la scadenza (`chargeHeldBalance`).
     return clientConfirmed
-      ? `${included}. Il resto, ${rest}, lo addebitiamo sulla stessa carta ${romeDayTime(payment.balanceAutoChargeAt)}, se non segnali un problema prima.`
-      : `${included}. Il resto, ${rest}, lo addebitiamo sulla stessa carta quando confermi, o da solo ${romeDayTime(payment.balanceAutoChargeAt)} se non segnali un problema prima.`;
+      ? `${included}. Il resto, ${rest}, lo prendiamo dalla stessa carta ${romeDayTime(payment.balanceAutoChargeAt)}, se non segnali un problema prima.`
+      : `${included}. Il resto, ${rest}, lo prendiamo dalla stessa carta quando confermi, o da solo ${romeDayTime(payment.balanceAutoChargeAt)} se non segnali un problema prima.`;
   }
   return `${included}. Il resto, ${rest}, lo paghi online con il pulsante "Paga il saldo" qui sotto.`;
 }

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import Link from "next/link";
 import type { ClientBooking } from "@professionisti/api-client";
-import { formatEurCents, jobIssueOutcomeText } from "@professionisti/shared";
+import { REFUND_CARD_WHEN, formatEurCents, jobIssueOutcomeText } from "@professionisti/shared";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { CardButton } from "@/components/CardButton";
 import { formatIssueDeadline } from "@/lib/leadDeadline";
@@ -133,7 +133,7 @@ export function ClientIssueStatus({
         {confirm === "refund" && issue.refundOfferEurCents !== null ? (
           <CancelBookingModal
             title="Accettare il rimborso?"
-            description={`Ti rimborsiamo ${formatEurCents(issue.refundOfferEurCents)} sulla carta, li rivedi in pochi giorni. La segnalazione si chiude e il resto del pagamento va a ${pro}.`}
+            description={`Ti rimborsiamo ${formatEurCents(issue.refundOfferEurCents)} sulla carta: li rivedi ${REFUND_CARD_WHEN}. La segnalazione si chiude e il resto del pagamento va a ${pro}.`}
             confirmLabel="Accetta il rimborso"
             confirmingLabel="Rimborso..."
             confirmVariant="primary"
@@ -209,7 +209,7 @@ export function ClientIssueStatus({
     return (
       <Text fontSize={13} color={brand.grafite70}>
         {issue.agreedRefundEurCents !== null
-          ? `Hai accettato il rimborso di ${formatEurCents(issue.agreedRefundEurCents)} da ${pro}: lo rivedi sulla carta in pochi giorni.`
+          ? `Hai accettato il rimborso di ${formatEurCents(issue.agreedRefundEurCents)} da ${pro}: lo rivedi sulla carta ${REFUND_CARD_WHEN}.`
           : `Hai indicato che avete risolto il problema con ${pro}.`}
       </Text>
     );

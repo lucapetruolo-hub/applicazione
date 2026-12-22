@@ -315,7 +315,7 @@ function ProPhoto() {
 
 const PAYMENT_STEPS: { title: string; text: string }[] = [
   // "Del prezzo minimo": con un prezzo da-a l'acconto si calcola sul minimo (Termini, punto 5).
-  { title: "Scegli tu l'acconto", text: "Dall'1 al 100% del prezzo del preventivo (del minimo, se scrivi un prezzo da-a)." },
+  { title: "Scegli tu l'acconto", text: "Dall'1 al 100% del prezzo del preventivo (del prezzo più basso, se scrivi un prezzo da-a)." },
   // "Con l'acconto online": senza, con il pagamento diretto, il lavoro si fissa all'accettazione (docs/changelog/2026-11-08-prova-persone-simulate.md).
   { title: "Con l'acconto, il lavoro si fissa quando paga", text: "Il cliente paga con carta quando accetta il preventivo." },
   // Mai "alla conferma" da solo: chi non conosce il sito lo leggeva "quando il cliente accetta"
@@ -325,7 +325,7 @@ const PAYMENT_STEPS: { title: string; text: string }[] = [
   // La regola intera dei 7 giorni sta già nella nota della stessa fascia: qui era riscritta parola per parola. Resta in
   // breve, senza rimandi ("in questo riquadro" si leggeva come il riquadro del passo) (prova alla cieca e
   // Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
-  { title: "Ricevi i soldi quando il cliente conferma", text: `Se non conferma, li ricevi dopo ${ONLINE_RELEASE_DAYS} giorni, se non segnala problemi.` },
+  { title: "Ricevi i soldi quando il cliente conferma", text: `Se non conferma, li ricevi ${ONLINE_RELEASE_DAYS} giorni dopo che hai segnato il lavoro come terminato, se non segnala problemi.` },
 ];
 
 /**

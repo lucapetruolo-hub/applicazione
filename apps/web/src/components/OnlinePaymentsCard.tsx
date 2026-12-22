@@ -64,7 +64,7 @@ export function OnlinePaymentsCard({
             {/* Cosa ci guadagna, detto come un fatto (docs/changelog/2026-12-17-pagamento-protetto.md). */}
             <OnlinePaymentProNote fontSize={16} />
             <Text fontSize={13} color={brand.grafite70}>
-              Costo: {ONLINE_APP_FEE_PERCENT}% + IVA ({onlineFeeWithVatPercentLabel()} in tutto), commissioni Stripe comprese. Su {formatEurCents(EXAMPLE.amountEurCents)} ti arrivano{" "}
+              Costo: {ONLINE_APP_FEE_PERCENT}% + IVA ({onlineFeeWithVatPercentLabel()} in tutto), costi della carta e del bonifico compresi. Su {formatEurCents(EXAMPLE.amountEurCents)} ti arrivano{" "}
               {formatEurCents(EXAMPLE.netEurCents)}.
             </Text>
             {/* docs/changelog/2026-12-11-stripe-chiede-di-nuovo-il-documento.md */}

@@ -163,6 +163,44 @@ export const CLIENT_REMINDER_TEMPLATES = {
   },
 } satisfies Record<string, WhatsAppTemplateDefinition>;
 
+const CANCELED_BUTTON = {
+  text: "Vedi i dettagli",
+  exampleSuffix: "le-mie-richieste?open=esempio",
+};
+/**
+ * Appuntamento annullato. Al cliente che aveva pagato online, quando annulla
+ * il professionista, il messaggio dice subito che i soldi tornano (`refund`):
+ * prima c'era solo "Trovi i dettagli sul sito" e la prima domanda di chi
+ * legge è che fine fa l'acconto. Stesso tipo e stesso invio, un modello in
+ * più da far approvare a Meta (Luca, 22/12/2026,
+ * docs/changelog/2026-12-22-scritte-pagamenti-settimo-giro.md).
+ */
+export const BOOKING_CANCELED_TEMPLATES: Record<
+  "standard" | "refund",
+  WhatsAppTemplateDefinition
+> = {
+  standard: {
+    name: "appuntamento_annullato",
+    category: "utility",
+    body: "L'appuntamento di {{1}} con {{2}} è stato annullato. Trovi i dettagli sul sito.",
+    example: ["giovedì 5 novembre alle 10:30", "Rossi Idraulica"],
+    urlButton: CANCELED_BUTTON,
+    stopButton: true,
+    footer: WHATSAPP_FOOTER,
+  },
+  refund: {
+    name: "appuntamento_annullato_acconto",
+    category: "utility",
+    // Chi ha annullato e la cifra: senza, alla prova alla cieca "è stato annullato" lasciava il dubbio
+    // "da me per sbaglio?" e un messaggio sui soldi senza cifra sembrava una truffa.
+    body: "L'appuntamento di {{1}} è stato annullato da {{2}}. I {{3}} che avevi pagato online ti tornano per intero sulla carta: non devi fare nulla. Trovi i dettagli sul sito.",
+    example: ["giovedì 5 novembre alle 10:30", "Rossi Idraulica", "24 €"],
+    urlButton: CANCELED_BUTTON,
+    stopButton: true,
+    footer: WHATSAPP_FOOTER,
+  },
+};
+
 export const WHATSAPP_TEMPLATES: Record<
   WhatsAppMessageType,
   WhatsAppTemplateDefinition
@@ -181,18 +219,7 @@ export const WHATSAPP_TEMPLATES: Record<
     stopButton: true,
     footer: WHATSAPP_FOOTER,
   },
-  BOOKING_CANCELED: {
-    name: "appuntamento_annullato",
-    category: "utility",
-    body: "L'appuntamento di {{1}} con {{2}} è stato annullato. Trovi i dettagli sul sito.",
-    example: ["giovedì 5 novembre alle 10:30", "Rossi Idraulica"],
-    urlButton: {
-      text: "Vedi i dettagli",
-      exampleSuffix: "le-mie-richieste?open=esempio",
-    },
-    stopButton: true,
-    footer: WHATSAPP_FOOTER,
-  },
+  BOOKING_CANCELED: BOOKING_CANCELED_TEMPLATES.standard,
   // Modello di autenticazione: il testo lo scrive Meta ("<codice> è il tuo
   // codice di verifica.") con l'avviso di non condividerlo, la scadenza di
   // 10 minuti e il pulsante "Copia codice". Qui solo per l'anteprima.

@@ -1111,8 +1111,9 @@ export class OnlineMoneyService {
     finalAmountEurCents: number,
     appFeeEurCents: number,
     opts: { autoCharge?: boolean; waitForClient?: boolean; now?: Date } = {},
-  ): Promise<{ balanceDueEurCents: number; autoChargedEurCents: number; autoChargeAt?: Date; paidEurCents?: number }> {
+  ): Promise<{ balanceDueEurCents: number; autoChargedEurCents: number; autoChargeAt?: Date; paidEurCents?: number; releaseDueAt?: Date }> {
     const jp = await this.prisma.jobPayment.findUniqueOrThrow({ where: { id: jobPaymentId } });
+    const releaseDueAt = new Date(Date.now() + ONLINE_RELEASE_DAYS * DAY_MS);
     // Col saldo diretto (§237) da Stripe passa solo l'acconto: il saldo online è già a zero.
     const onlineTarget = onlineTargetEurCents(finalAmountEurCents, jp);
     const due = onlineBalanceDueEurCents(onlineTarget, jp.paidEurCents);
@@ -1123,7 +1124,7 @@ export class OnlineMoneyService {
         platformFeeEurCents: appFeeEurCents,
         netAmountEurCents: Math.max(0, onlineTarget - appFeeEurCents - jp.stripeFeeEurCents),
         onlineStage: due > 0 ? "AWAITING_BALANCE" : "PAID",
-        releaseDueAt: new Date(Date.now() + ONLINE_RELEASE_DAYS * DAY_MS),
+        releaseDueAt,
       },
     });
     // Pagato più dell'importo finale: la differenza torna subito al cliente,
@@ -1147,7 +1148,9 @@ export class OnlineMoneyService {
     if (due > 0 && opts.autoCharge && (await this.chargeSavedCard(jp.id, due))) return { balanceDueEurCents: 0, autoChargedEurCents: due };
     // Quanto è già pagato online: l'email "Paga il saldo" lo scrive accanto al prezzo finale
     // (docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md). Col saldo diretto non serve: nessun saldo online.
-    return { balanceDueEurCents: due, autoChargedEurCents: 0, ...(jp.balanceDirect ? {} : { paidEurCents: jp.paidEurCents }) };
+    // Il giorno in cui il già pagato passa al professionista: l'email del saldo sopra il preventivo lo scrive
+    // (docs/changelog/2026-12-22-scritte-pagamenti-settimo-giro.md).
+    return { balanceDueEurCents: due, autoChargedEurCents: 0, ...(jp.balanceDirect ? {} : { paidEurCents: jp.paidEurCents, releaseDueAt }) };
   }
 
   /**

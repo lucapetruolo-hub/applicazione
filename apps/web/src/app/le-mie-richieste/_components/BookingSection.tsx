@@ -457,7 +457,7 @@ export function BookingSection({
               data-testid="interrupted-disagree"
             >
               {booking.payment?.balanceAutoChargeAt
-                ? "Non sei d'accordo? Segnala un problema: non addebitiamo nulla finché non è chiarito."
+                ? "Non sei d'accordo? Segnala un problema: non prendiamo nulla dalla carta finché non è chiarito."
                 : "Non sei d'accordo? Segnala un problema."}
             </Text>
           ) : null}

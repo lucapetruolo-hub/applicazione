@@ -38,7 +38,7 @@ function buildService(refunded?: number) {
     $transaction: vi.fn().mockResolvedValue([]),
   };
   const notify = vi.fn();
-  const createOnCompletion = vi.fn().mockResolvedValue({ balanceDueEurCents: 12600, autoChargeAt: null, paidEurCents: 2400 });
+  const createOnCompletion = vi.fn().mockResolvedValue({ balanceDueEurCents: 12600, autoChargeAt: null, paidEurCents: 2400, releaseDueAt: new Date("2026-10-21T09:00:00.000Z") });
   const refundOnCancel = vi.fn().mockResolvedValue(refunded);
   const service = new BookingsService(
     prisma as never,
@@ -68,6 +68,8 @@ describe("saldo che non parte da solo: il motivo arriva all'email", () => {
     expect(notify).toHaveBeenCalledWith("client-1", "JOB_BALANCE_DUE", expect.objectContaining({ amountEurCents: 12600, aboveQuote: true }));
     // Il conto dell'email (scelta 60 di Luca del 20/12/2026): preventivo accettato, prezzo finale, già pagato.
     expect(notify).toHaveBeenCalledWith("client-1", "JOB_BALANCE_DUE", expect.objectContaining({ finalAmountEurCents: 15000, paidEurCents: 2400, quoteMinEurCents: 8000, quoteMaxEurCents: 12000 }));
+    // 76 (Luca, 22/12/2026): il giorno dello sblocco, così l'email dice entro quando decidere.
+    expect(notify).toHaveBeenCalledWith("client-1", "JOB_BALANCE_DUE", expect.objectContaining({ releaseDueAt: "2026-10-21T09:00:00.000Z" }));
   });
 
   it("voce nuova dentro il massimo: newItems", async () => {

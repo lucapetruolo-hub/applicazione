@@ -1760,6 +1760,8 @@ export class BookingsService implements OnModuleInit {
               // (Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
               finalAmountEurCents,
               ...(typeof online.paidEurCents === "number" ? { paidEurCents: online.paidEurCents } : {}),
+              // Fino a quando si può segnalare prima che il già pagato passi al professionista (Luca, 22/12/2026).
+              ...(online.releaseDueAt ? { releaseDueAt: online.releaseDueAt.toISOString() } : {}),
               ...(deviation && deviation.quoteMaxEurCents !== null ? { quoteMinEurCents: deviation.quoteMinEurCents, quoteMaxEurCents: deviation.quoteMaxEurCents } : {}),
               // Perché il saldo non parte da solo dalla carta: l'email "Paga il saldo" lo dice (Luca, 20/12/2026).
               ...(deviation?.direction === "ABOVE" ? { aboveQuote: true } : deviation && deviation.addedItemNames.length > 0 ? { newItems: true } : {}),
