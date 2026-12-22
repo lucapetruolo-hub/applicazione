@@ -40,15 +40,15 @@ test("Problemi e rimborsi: le 48 ore con un esempio in euro, cosa costa il sito 
     await page.goto("/problemi-e-rimborsi#pagamento-online");
     const main = page.locator("main");
     // 84: "sopra il minimo del preventivo" non si capiva: ora un esempio con le cifre.
-    const example = page.getByText("Un esempio, con un preventivo da 120 a 160 €: se il prezzo finale è 120 €, prendiamo subito il resto; se è più alto, per esempio 150 €, prima ti scriviamo il prezzo e aspettiamo 48 ore.", { exact: false }).first();
+    const example = page.getByText("Prezzo finale di 150 €, sotto il massimo: Prima ti scriviamo il prezzo e aspettiamo 48 ore.", { exact: false }).first();
     await expect(example).toBeVisible();
-    await expect(main).toContainText('se non ti va bene, entro le 48 ore scegli "C\'è un problema" e non prendiamo nulla finché la segnalazione è aperta.');
+    await expect(main).toContainText('Se non ti va bene, entro le 48 ore scegli "C\'è un problema" e non prendiamo nulla finché la segnalazione è aperta.');
     await expect(main).not.toContainText(/sopra il minimo|prezzo minimo/);
     // 85: accanto a "paghi con la carta sul sito", "Al sito non paghi nulla" sembrava una contraddizione.
     await expect(main).toContainText("Il sito a te non costa nulla.");
     await expect(main).not.toContainText("Al sito non paghi nulla");
     // 88: chi decide, non "finché non si chiarisce".
-    await expect(main).toContainText("i soldi già pagati restano fermi: il professionista non li riceve finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi.");
+    await expect(main).toContainText("Restano fermi: il professionista non li riceve finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi.");
     await expect(main).not.toContainText("non si chiarisce");
     // 91: una parola sola, quella del pulsante "Annulla il lavoro".
     await expect(main).toContainText("Un lavoro annullato si riapre solo se siete d'accordo entrambi.");

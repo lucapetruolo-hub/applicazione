@@ -63,34 +63,38 @@ export default function ProblemiERimborsiPage() {
                   rows: [
                     ["Quando paghi", "Quello che paghi con la carta il professionista non lo può incassare subito: lo riceve quando confermi che il lavoro è terminato."],
                     ["Se non confermi", `${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato i soldi passano a lui, se nel frattempo non hai segnalato un problema.`],
-                    // Il resto che parte da solo sulla stessa carta: prima lo diceva solo la finestra "Accetta", e chi
-                    // apriva "Come funziona" non lo trovava (prova alla cieca e Luca, 20/12/2026,
-                    // docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md). Stesse regole di `autoChargeBalance`
-                    // e `balanceChargeWaitsForClient`. Dopo la prova alla cieca: "il resto" di che cosa (l'acconto), 48 ore
-                    // da quando e cosa succede stando zitti, con le parole di `quoteAutoBalanceHint`.
+                  ],
+                },
+                // Tre casi staccati, una riga l'uno, con lo stesso esempio: in un paragrafo solo era "un muro senza a
+                // capo" e 48 ore e 7 giorni si confondevano (prova alla cieca e scelta 107 di Luca del 22/12/2026,
+                // docs/changelog/2026-12-22-scritte-pagamenti-meno-parole.md). Le regole sono quelle di prima
+                // (docs/changelog/2026-12-20-scritte-pagamenti-*.md, 2026-12-22-scritte-pagamenti-*-giro.md).
+                {
+                  title: "Il resto, a lavoro finito (esempio: preventivo da 120 a 160 €)",
+                  rows: [
+                    ["Come si paga", `Se hai scelto "${PAYMENT_MODE_NAME.ONLINE}", quando accetti paghi l'acconto scritto nel preventivo. A lavoro finito il resto lo prendiamo dalla stessa carta, in uno di questi tre modi.`],
+                    ["Prezzo finale di 120 €, il più basso", "Prendiamo subito il resto dalla carta."],
                     [
-                      "Il resto, a lavoro finito",
-                      `Se hai scelto "${PAYMENT_MODE_NAME.ONLINE}", quando accetti paghi l'acconto scritto nel preventivo. A lavoro finito il resto lo prendiamo dalla stessa carta, se il prezzo finale non supera il massimo del preventivo che hai accettato e non ci sono voci che nel preventivo non c'erano. Un esempio, con un preventivo da 120 a 160 €: se il prezzo finale è 120 €, prendiamo subito il resto; se è più alto, per esempio 150 €, prima ti scriviamo il prezzo e aspettiamo ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore. Se ti va bene non devi fare nulla e dopo le ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore prendiamo il resto; se non ti va bene, entro le ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore scegli "${CLIENT_TO_DO_WORDS.problem}" e non prendiamo nulla finché la segnalazione è aperta.`,
-                    ],
-                    // Sopra il massimo niente addebito automatico (`autoChargeBalance` in BookingsService):
-                    // Luca, 20/12/2026, lo vuole qui dentro e non nella finestra "Accetta", già lunga
-                    // (docs/changelog/2026-12-20-scritte-pagamenti-quarto-giro.md).
-                    // "Decidi tu se pagare la differenza": quale differenza, e se dico no? (prova alla cieca e Luca, 21/12/2026,
-                    // docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md). Resta da pagare il prezzo finale meno il già
-                    // pagato (`balanceDueEurCents`), non solo la parte sopra il massimo; con una segnalazione aperta i soldi
-                    // restano fermi (`releaseDueAt` sospeso); senza pagamento né segnalazione, allo sblocco il professionista riceve
-                    // il già pagato e il saldo resta dovuto (`balanceUnpaidAt`, Termini punto 5).
-                    [
-                      "Se il prezzo finale supera il preventivo",
-                      `Sopra il prezzo massimo del preventivo che hai accettato, o con voci che nel preventivo non c'erano, non prendiamo nulla da soli dalla tua carta. Ti scriviamo il conto: il prezzo finale meno quello che hai già pagato. Se sei d'accordo, paghi tu il resto dalla scheda del lavoro. Se non lo sei, scegli "${CLIENT_TO_DO_WORDS.problem}": non prendiamo nulla e i soldi già pagati restano fermi: il professionista non li riceve finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi. Se non paghi e non segnali nulla, ${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai già pagato passano a lui, e il resto rimane da pagare: te lo ricordiamo per email e ti scrive il nostro team.`,
+                      "Prezzo finale di 150 €, sotto il massimo",
+                      `Prima ti scriviamo il prezzo e aspettiamo ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore. Se ti va bene non devi fare nulla e dopo le ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore prendiamo il resto. Se non ti va bene, entro le ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore scegli "${CLIENT_TO_DO_WORDS.problem}" e non prendiamo nulla finché la segnalazione è aperta.`,
                     ],
                     [
-                      "Se qualcosa va storto",
-                      // Gli stessi 7 giorni di "Se non confermi", con le stesse parole: "dalla fine del lavoro" sembrava
-                      // un altro termine (`jobIssueTypesAllowed`: 7 giorni da `professionalCompletedAt`, finché il cliente
-                      // non conferma; Luca, 20/12/2026).
-                      `Finché non hai confermato, hai gli stessi ${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato, o dalla fine dell'appuntamento se non si è presentato, per aprire la scheda del lavoro, in Le mie richieste, e scegliere "${CLIENT_TO_DO_WORDS.problem}". I soldi restano fermi finché la segnalazione non è chiusa. Se non vi accordate decide il nostro team dopo aver sentito entrambi e, se hai ragione, ti torna tutto o una parte di quello che hai pagato online.`,
+                      "Prezzo finale di 200 €, sopra il massimo, o voci che nel preventivo non c'erano",
+                      `Non prendiamo nulla da soli dalla tua carta. Ti scriviamo il conto: il prezzo finale meno quello che hai già pagato. Se sei d'accordo, paghi tu il resto dalla scheda del lavoro. Se non lo sei, scegli "${CLIENT_TO_DO_WORDS.problem}".`,
                     ],
+                    [
+                      "Se non paghi e non segnali nulla",
+                      `${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai già pagato passano a lui, e il resto rimane da pagare: te lo ricordiamo per email e ti scrive il nostro team.`,
+                    ],
+                  ],
+                },
+                {
+                  title: "Se qualcosa va storto",
+                  rows: [
+                    ["Entro quando", `Finché non hai confermato, hai ${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato, o dalla fine dell'appuntamento se non si è presentato.`],
+                    ["Cosa fai", `Apri la scheda del lavoro, in Le mie richieste, e scegli "${CLIENT_TO_DO_WORDS.problem}".`],
+                    ["I soldi già pagati", "Restano fermi: il professionista non li riceve finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi."],
+                    ["Se hai ragione", "Ti torna tutto o una parte di quello che hai pagato online."],
                   ],
                 },
                 {
@@ -123,7 +127,21 @@ export default function ProblemiERimborsiPage() {
           // Regole del 18/11 (docs/changelog/2026-11-19-whatsapp-nelle-scritte.md, voce T5): stesse dei Termini.
           id: "cambiare-data",
           heading: "Prima del lavoro: cambiare data o finire prima",
-          body: `Dopo l'accettazione tu e il professionista potete proporre un'altra data dalla scheda del lavoro: finché l'altro non accetta resta la data fissata, e senza risposta prima dell'appuntamento la proposta scade. Se è il professionista a chiederti per primo di spostare, finché la sua proposta aspetta la tua risposta puoi annullare senza perdere l'acconto, anche dentro il preavviso. Se il professionista segna il lavoro come terminato prima del giorno fissato, ti chiediamo "Il lavoro è già finito?": si chiude solo dopo la tua conferma.`,
+          body: "Dopo l'accettazione tu e il professionista potete proporre un'altra data dalla scheda del lavoro.",
+          after: (
+            <LegalList
+              items={[
+                {
+                  title: "Come funziona",
+                  rows: [
+                    ["Finché l'altro non accetta", "Resta la data fissata. Senza risposta prima dell'appuntamento la proposta scade."],
+                    ["Se è il professionista a chiederti di spostare", "Finché la sua proposta aspetta la tua risposta puoi annullare senza perdere l'acconto, anche dentro il preavviso."],
+                    ["Se il professionista segna il lavoro come terminato prima del giorno fissato", 'Ti chiediamo "Il lavoro è già finito?": si chiude solo dopo la tua conferma.'],
+                  ],
+                },
+              ]}
+            />
+          ),
         },
         {
           id: "non-si-presenta",
@@ -133,7 +151,23 @@ export default function ProblemiERimborsiPage() {
         {
           id: "lavoro-fatto-male",
           heading: `Nei ${BAD_WORK_REPORT_DAYS} giorni: il lavoro non va bene`,
-          body: `Hai ${BAD_WORK_REPORT_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato per segnalarlo, con almeno una foto, finché non confermi anche tu che è terminato: la conferma vale come accettazione del lavoro. Il professionista ha ${JOB_ISSUE_PRO_REPLY_HOURS} ore per risponderti in chat e proporti una soluzione, per esempio tornare a sistemare o restituirti una parte del prezzo: se te la propone online, la accetti con un tocco e il rimborso parte subito. Se hai pagato online e non vi accordate, o se lui non risponde, decide il nostro team dopo aver sentito entrambi, entro 2 giorni lavorativi da quando ha tutte le versioni: se ti serve qualche foto o informazione in più te la chiediamo, e hai 72 ore per rispondere. Se hai ragione ti rimborsiamo tutto, metà o una parte di quanto pagato, secondo la gravità. In questi giorni i soldi pagati online restano fermi e il professionista non li riceve.`,
+          body: `Hai ${BAD_WORK_REPORT_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato per segnalarlo, con almeno una foto, finché non confermi anche tu che è terminato: la conferma vale come accettazione del lavoro.`,
+          after: (
+            <LegalList
+              items={[
+                {
+                  title: "Dopo la segnalazione",
+                  rows: [
+                    ["Il professionista", `Ha ${JOB_ISSUE_PRO_REPLY_HOURS} ore per risponderti in chat e proporti una soluzione, per esempio tornare a sistemare o restituirti una parte del prezzo. Se te la propone online, la accetti con un tocco e il rimborso parte subito.`],
+                    ["Se non vi accordate", "Se hai pagato online, o se lui non risponde, decide il nostro team dopo aver sentito entrambi, entro 2 giorni lavorativi da quando ha tutte le versioni."],
+                    ["Se ci serve altro", "Ti chiediamo qualche foto o informazione in più: hai 72 ore per rispondere."],
+                    ["Se hai ragione", "Ti rimborsiamo tutto, metà o una parte di quanto pagato, secondo la gravità."],
+                    ["I soldi, in questi giorni", "Quelli pagati online restano fermi e il professionista non li riceve."],
+                  ],
+                },
+              ]}
+            />
+          ),
         },
         {
           // Dopo una segnalazione respinta il cliente non ha un ricorso sul sito (c'è solo per il professionista):
@@ -146,7 +180,22 @@ export default function ProblemiERimborsiPage() {
         {
           id: "dopo-i-7-giorni",
           heading: `Dopo i ${BAD_WORK_REPORT_DAYS} giorni o dopo la conferma`,
-          body: `I soldi pagati online passano al professionista ${BAD_WORK_REPORT_DAYS} giorni dopo che ha segnato il lavoro come terminato, o prima se confermi che è terminato: da quel momento non possiamo più rimborsarti né decidere noi. Puoi però ancora segnalare un difetto, per 2 anni, da "Segnala un problema", nel menu della scheda del lavoro: descrivi il problema con le foto e il professionista lo riceve in chat. Per legge il professionista risponde comunque dei difetti del suo lavoro, e conviene segnalarli appena li scopri perché la legge fissa termini brevi: il messaggio in chat resta scritto, con la data. Se non vi accordate chiudi la segnalazione dalla scheda del lavoro: puoi lasciare la recensione o, se l'avevi già lasciata, aggiornarla una volta. Resta sempre possibile rivolgersi a un organismo di mediazione, a un'associazione dei consumatori o al giudice.`,
+          body: `I soldi pagati online passano al professionista ${BAD_WORK_REPORT_DAYS} giorni dopo che ha segnato il lavoro come terminato, o prima se confermi che è terminato: da quel momento non possiamo più rimborsarti né decidere noi.`,
+          after: (
+            <LegalList
+              items={[
+                {
+                  title: "Cosa puoi fare ancora",
+                  rows: [
+                    ["Segnalare un difetto", 'Per 2 anni, da "Segnala un problema", nel menu della scheda del lavoro: descrivi il problema con le foto e il professionista lo riceve in chat.'],
+                    ["Cosa dice la legge", "Il professionista risponde comunque dei difetti del suo lavoro. Conviene segnalarli appena li scopri, perché la legge fissa termini brevi: il messaggio in chat resta scritto, con la data."],
+                    ["Se non vi accordate", "Chiudi la segnalazione dalla scheda del lavoro: puoi lasciare la recensione o, se l'avevi già lasciata, aggiornarla una volta."],
+                    ["Fuori dal sito", "Resta sempre possibile rivolgersi a un organismo di mediazione, a un'associazione dei consumatori o al giudice."],
+                  ],
+                },
+              ]}
+            />
+          ),
         },
         {
           id: "pagamento-diretto",

@@ -32,7 +32,7 @@ test("Problemi e rimborsi e Termini: a chi non arrivano i soldi fermi, e le paro
     // 94: "restano fermi" da solo non diceva a chi non arrivano.
     await page.goto("/problemi-e-rimborsi#pagamento-online");
     const main = page.locator("main");
-    const held = page.getByText("i soldi già pagati restano fermi: il professionista non li riceve finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi.", { exact: false }).first();
+    const held = page.getByText("Restano fermi: il professionista non li riceve finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi.", { exact: false }).first();
     await expect(held).toBeVisible();
     await held.scrollIntoViewIfNeeded();
     expect(await noSideScroll(page)).toBe(true);

@@ -54,6 +54,11 @@ export type EmailContent = {
   /** Testo dopo il pulsante, più piccolo (scadenze del link, "se non sei stato tu"...). */
   after?: string[];
   /**
+   * Link alla spiegazione completa, in fondo: nelle email la "i" non esiste, il dettaglio sta nella pagina
+   * (Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-meno-parole.md).
+   */
+  helpLink?: { label: string; url: string };
+  /**
    * Perché arriva l'email: "notification" aggiunge il link alle preferenze di
    * notifica (si possono spegnere), "account" dice che è un messaggio di
    * servizio che arriva sempre, "external" è per chi non è iscritto (il
@@ -193,6 +198,9 @@ export function renderEmail(content: EmailContent): RenderedEmail {
     ctaHtml +
     backupCodeHtml +
     (content.after ?? []).map((text) => p(text, 14, c.muted)).join("") +
+    (content.helpLink
+      ? `<p style="margin:0 0 16px;font-family:${FONT};font-size:14px;line-height:1.5;"><a href="${escapeHtml(content.helpLink.url)}" style="color:${c.primaryDark};font-weight:700;">${escapeHtml(content.helpLink.label)}</a></p>`
+      : "") +
     p(EMAIL_BRAND.signature, 15, c.muted).replace("margin:0 0 16px", "margin:8px 0 0") +
     `</td></tr>` +
     // Piè di pagina.
@@ -221,6 +229,7 @@ export function renderEmail(content: EmailContent): RenderedEmail {
     ...(content.code?.backup ? [`${content.code.label} ${content.code.value}`] : []),
     ...(content.secondaryLink ? [`${content.secondaryLink.label}: ${content.secondaryLink.url}`] : []),
     ...(content.after ?? []).map(plain),
+    ...(content.helpLink ? [`${content.helpLink.label}: ${content.helpLink.url}`] : []),
     EMAIL_BRAND.signature,
     "—",
     ...(content.kind === "notification" && content.emailOff ? [`Non vuoi più email di «${content.emailOff.label}»? Non riceverle più: ${content.emailOff.url}`] : []),

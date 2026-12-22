@@ -41,14 +41,18 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await onlineOn(page);
     await page.goto(`/dashboard/richieste?open=${request.id}`);
     // 70: alla conferma i soldi si sbloccano, in banca arrivano dopo i giorni del bonifico.
-    // Con la regola dei 7 giorni, come nell'email: senza, sembrava bloccato per sempre se il cliente non conferma.
-    const body = page
-      .getByText(
-        "Si sblocca quando il cliente conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi. Poi il bonifico arriva sulla tua banca in 1-4 giorni lavorativi.",
-        { exact: false },
-      )
-      .last();
+    // In vista che si sblocca anche da solo (senza, sembrava bloccato per sempre se il cliente non conferma); da
+    // quando si contano i giorni e il bonifico stanno nella "i" (scelta 105 di Luca del 22/12/2026,
+    // docs/changelog/2026-12-22-scritte-pagamenti-meno-parole.md).
+    const body = page.getByText("Si sblocca quando il cliente conferma che il lavoro è terminato, o da solo dopo 7 giorni.", { exact: false }).last();
     await expect(body).toBeVisible();
+    await expect(page.getByText("Poi il bonifico arriva sulla tua banca", { exact: false })).toHaveCount(0);
+    await page.getByRole("button", { name: "Più informazioni: acconto pagato dal cliente" }).last().click();
+    const tip = page.getByRole("dialog", { name: "Acconto pagato dal cliente" });
+    await expect(tip).toContainText("I 7 giorni si contano da quando segni il lavoro come terminato, e valgono se il cliente non segnala problemi. Poi il bonifico arriva sulla tua banca in 1-4 giorni lavorativi.");
+    await expect(tip.getByRole("link", { name: "Scopri di più" })).toHaveAttribute("href", "/per-professionisti/pagamenti");
+    await page.keyboard.press("Escape");
+    await expect(tip).toHaveCount(0);
     await expect(page.getByText("col saldo", { exact: false })).toHaveCount(0);
     await expect(page.getByText("Lo ricevi in banca", { exact: false })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BRAND,
+  CLIENT_TO_DO_WORDS,
   ONLINE_APP_FEE_PERCENT,
   ONLINE_RELEASE_DAYS,
   PAYOUT_BANK_DAYS,
@@ -13,7 +14,7 @@ import {
   formatServicePriceRange,
   formatAutoChargeDay,
 } from "@professionisti/shared";
-import { Icon, Text, XStack, YStack, brand, type IconName } from "@professionisti/ui";
+import { Icon, InfoTip, Text, XStack, YStack, brand, type IconName } from "@professionisti/ui";
 import { CardButton } from "@/components/CardButton";
 import { formatIssueDeadline } from "@/lib/leadDeadline";
 
@@ -24,6 +25,9 @@ function eur(cents: number): string {
 
 /** Dopo lo sblocco: i giorni del bonifico, con le parole delle email "Acconto pagato" e "Saldo pagato". */
 const BANK_AFTER = `Poi il bonifico arriva sulla tua banca in ${PAYOUT_BANK_DAYS}.`;
+
+/** Dietro la "i" del cliente: la regola dei 7 giorni, con le parole di tutto il sito. */
+const CLIENT_RELEASE_INFO = `Se non confermi, i soldi passano al professionista ${ONLINE_RELEASE_DAYS} giorni dopo che ha segnato il lavoro come terminato, se non segnali problemi.`;
 
 type Tone = "action" | "blocked" | "done" | "danger" | "neutral";
 
@@ -40,7 +44,12 @@ type View = {
   tone: Tone;
   icon: IconName;
   title: string;
+  /** Riga in vista: al massimo 20 parole (Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-meno-parole.md). */
   body: string;
+  /** Seconda riga in vista, solo quando dice cosa fare se non si è d'accordo. */
+  body2?: string;
+  /** Il resto, dietro la "i". */
+  info?: string;
   /** Passo attuale nella barra (0 = nessuno completato), null per nasconderla. */
   step: number | null;
   /** Il passo attuale è in errore (bonifico non riuscito). */
@@ -71,6 +80,7 @@ function clientView(payment: JobPaymentSummary): View {
       title: "Acconto pagato",
       // Col saldo diretto il saldo ha il suo riquadro accanto: qui solo l'acconto.
       body: payment.balanceDirect ? "Arriva al professionista quando confermi che il lavoro è terminato." : `Arriva al professionista quando confermi che il lavoro è terminato.${savedCard}`,
+      info: CLIENT_RELEASE_INFO,
       step: 1,
     };
   }
@@ -80,7 +90,12 @@ function clientView(payment: JobPaymentSummary): View {
       tone: "action",
       icon: "credit-card",
       title: "Controlla il prezzo finale",
-      body: `Se va bene non devi fare nulla: ${formatAutoChargeDay(payment.balanceAutoChargeAt)} prendiamo ${eur(payment.balanceDueEurCents)} dalla carta dell'acconto${payment.autoChargeCard ? `: ${payment.autoChargeCard}` : ""}. Se non sei d'accordo, segnala un problema: non prendiamo nulla.`,
+      body: `Se va bene non devi fare nulla: ${formatAutoChargeDay(payment.balanceAutoChargeAt)} prendiamo ${eur(payment.balanceDueEurCents)} dalla carta dell'acconto.`,
+      // "Prima di allora": senza, un lettore non trovava entro quando (prova alla cieca del 22/12/2026).
+      body2: `Se non sei d'accordo, prima di allora tocca "${CLIENT_TO_DO_WORDS.problem}": non prendiamo nulla.`,
+      // "Sopra il prezzo più basso" si leggeva come un rimprovero o un prezzo troppo alto, e mancava il dopo
+      // (stessa prova). Niente ore: dopo una segnalazione chiusa l'attesa è più corta.
+      info: `${payment.autoChargeCard ? `La carta è ${payment.autoChargeCard}. ` : ""}Il prezzo finale è dentro il preventivo che hai accettato: prima di prendere il resto ti lasciamo il tempo di controllarlo. Se segnali un problema non prendiamo nulla finché la segnalazione è aperta: quando si chiude ti scriviamo com'è finita e cosa succede al resto.`,
       step: 1,
     };
   }
@@ -98,6 +113,7 @@ function clientView(payment: JobPaymentSummary): View {
       icon: "lock",
       title: "Pagato",
       body: `Arriva al professionista quando confermi che il lavoro è terminato${until ? `, o da solo il ${until}` : ""}.`,
+      info: CLIENT_RELEASE_INFO,
       step: 1,
     };
   }
@@ -144,7 +160,10 @@ function professionalView(payment: JobPaymentSummary): View {
       // `PAYOUT_BANK_DAYS`, come nelle email (Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
       // Con la regola dei 7 giorni, come nell'email "Acconto pagato": senza, alla prova alla cieca sembrava
       // bloccato per sempre se il cliente non conferma, e "col saldo" sembrava una condizione in più.
-      body: `Si sblocca quando il cliente conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi. ${BANK_AFTER}`,
+      // In vista che si sblocca anche da solo (senza, sembrava bloccato per sempre); da quando si contano i
+      // giorni e il bonifico stanno nella "i" (scelta 105 di Luca del 22/12/2026).
+      body: `Si sblocca quando il cliente conferma che il lavoro è terminato, o da solo dopo ${ONLINE_RELEASE_DAYS} giorni.`,
+      info: `I ${ONLINE_RELEASE_DAYS} giorni si contano da quando segni il lavoro come terminato, e valgono se il cliente non segnala problemi. ${BANK_AFTER}`,
       step: 1,
     };
   }
@@ -153,7 +172,8 @@ function professionalView(payment: JobPaymentSummary): View {
       tone: "blocked",
       icon: "clock",
       title: "In attesa del saldo",
-      body: `Il prezzo finale è sopra il prezzo più basso del preventivo: il cliente può controllarlo fino a ${formatAutoChargeDay(payment.balanceAutoChargeAt)}: se non segnala un problema, a quell'ora prendiamo il saldo dalla sua carta.`,
+      body: `Il cliente può controllare il prezzo fino a ${formatAutoChargeDay(payment.balanceAutoChargeAt)}: poi prendiamo il saldo dalla sua carta.`,
+      info: `Il prezzo finale è dentro il preventivo accettato: prima di prendere il saldo lasciamo al cliente il tempo di controllarlo. Se segnala un problema non prendiamo nulla finché la segnalazione è aperta: quando si chiude scriviamo a tutti e due com'è finita. Dopo lo sblocco il bonifico arriva sulla tua banca in ${PAYOUT_BANK_DAYS}.`,
       step: 1,
     };
   }
@@ -165,7 +185,8 @@ function professionalView(payment: JobPaymentSummary): View {
       tone: "blocked",
       icon: "lock",
       title: "Acconto trattenuto",
-      body: `Il cliente ha annullato dentro il preavviso: l'acconto resta a te. Si sblocca${until ? ` il ${until}` : " dopo i giorni di blocco"}. ${BANK_AFTER}`,
+      body: `Il cliente ha annullato dentro il preavviso: l'acconto resta a te. Si sblocca${until ? ` il ${until}` : " dopo i giorni di blocco"}.`,
+      info: BANK_AFTER,
       step: 1,
     };
   }
@@ -174,7 +195,8 @@ function professionalView(payment: JobPaymentSummary): View {
       tone: "blocked",
       icon: "lock",
       title: "Pagato dal cliente",
-      body: `Si sblocca quando il cliente conferma che il lavoro è terminato${until ? `, o da solo il ${until}` : ""}. ${BANK_AFTER}`,
+      body: `Si sblocca quando il cliente conferma che il lavoro è terminato${until ? `, o da solo il ${until}` : ""}.`,
+      info: `Da solo si sblocca se il cliente non segnala problemi. ${BANK_AFTER}`,
       step: 1,
     };
   }
@@ -466,16 +488,49 @@ export function JobPaymentStatus({
       ? [payment.paidEurCents > 0 ? "Acconto pagato" : CLIENT_STEPS[0]!, "In attesa del saldo", CLIENT_STEPS[2]!]
       : CLIENT_STEPS;
   const steps = view.step !== null ? <Steps labels={audience === "client" ? clientSteps : PROFESSIONAL_STEPS} step={view.step} error={view.stepError} /> : null;
+  const moreHref = audience === "client" ? "/termini#pagamenti" : "/per-professionisti/pagamenti";
+  // Una riga corta in vista; il resto dietro la "i", che porta anche a "Scopri di più" (scelta 105 di Luca del
+  // 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-meno-parole.md). Senza altro da dire resta il link.
+  const tip = view.info ? (
+    <InfoTip label={view.title.toLowerCase()} title={view.title} moreHref={moreHref} testId="info-pagamento">
+      {view.info}
+    </InfoTip>
+  ) : null;
+  // La "i" resta attaccata all'ultima parola: da sola a capo sembrava un pulsante di un'altra riga
+  // (foto da telefono del 22/12/2026). Il fumetto esce dalla pagina con un portale, il "nowrap" non lo tocca.
+  const withTip = (text: string) => {
+    const at = text.lastIndexOf(" ");
+    return (
+      <>
+        {text.slice(0, at + 1)}
+        <span style={{ whiteSpace: "nowrap" }}>
+          {text.slice(at + 1)} {tip}
+        </span>
+      </>
+    );
+  };
   const body = (
-    <Text fontSize={13} color={brand.grafite70} lineHeight="20px">
-      {view.body}{" "}
-      <Link
-        href={audience === "client" ? "/termini#pagamenti" : "/per-professionisti/pagamenti"}
-        style={{ color: brand.cianografiaScuro, fontWeight: 600, whiteSpace: "nowrap" }}
-      >
-        Scopri di più
-      </Link>
-    </Text>
+    <YStack gap={4}>
+      <Text fontSize={13} color={brand.grafite70} lineHeight="20px" data-riga-breve>
+        {tip && !view.body2 ? (
+          withTip(view.body)
+        ) : (
+          <>
+            {view.body}{" "}
+            {!tip ? (
+              <Link href={moreHref} style={{ color: brand.cianografiaScuro, fontWeight: 600, whiteSpace: "nowrap" }}>
+                Scopri di più
+              </Link>
+            ) : null}
+          </>
+        )}
+      </Text>
+      {view.body2 ? (
+        <Text fontSize={13} color={brand.grafite70} lineHeight="20px" data-riga-breve>
+          {tip ? withTip(view.body2) : view.body2}
+        </Text>
+      ) : null}
+    </YStack>
   );
 
   return (

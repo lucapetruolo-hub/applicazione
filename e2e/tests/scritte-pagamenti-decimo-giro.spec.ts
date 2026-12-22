@@ -30,11 +30,11 @@ test("Problemi e rimborsi e Termini: il nome del pulsante, \"ti scrive il nostro
     const main = page.locator("main");
     // 100: dove il pulsante è in vista sulla scheda, la pagina lo chiama con il suo nome.
     await expect(main).toContainText('entro le 48 ore scegli "C\'è un problema" e non prendiamo nulla finché la segnalazione è aperta.');
-    await expect(main).toContainText('Se non lo sei, scegli "C\'è un problema": non prendiamo nulla');
-    await expect(main).toContainText('per aprire la scheda del lavoro, in Le mie richieste, e scegliere "C\'è un problema".');
+    await expect(main).toContainText('Se non lo sei, scegli "C\'è un problema".');
+    await expect(main).toContainText('Apri la scheda del lavoro, in Le mie richieste, e scegli "C\'è un problema".');
     await expect(main).toContainText('apri la scheda del lavoro e scegli "C\'è un problema".');
     // Dopo la conferma resta solo la voce del menu, che si chiama ancora così: la pagina dice dov'è.
-    await expect(main).toContainText('per 2 anni, da "Segnala un problema", nel menu della scheda del lavoro');
+    await expect(main).toContainText('Per 2 anni, da "Segnala un problema", nel menu della scheda del lavoro');
     expect(await main.getByText('"Segnala un problema"', { exact: false }).count()).toBe(1);
     // 103: "ti contatta" era letto come un recupero crediti.
     const team = page.getByText("te lo ricordiamo per email e ti scrive il nostro team.", { exact: false }).first();
