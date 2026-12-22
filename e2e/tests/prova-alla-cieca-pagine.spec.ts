@@ -65,7 +65,10 @@ test("professionista: in Statistiche il voto medio non sembra un numero di recen
   await expect(page.getByText("Chiesti dai clienti all'ultimo momento: 0", { exact: true })).toBeVisible();
   await expect(page.getByText("dentro il preavviso")).toHaveCount(0);
   // Richieste "arrivate" e la "i" su spostare e annullare (Luca sì il 22/12).
-  await expect(page.locator(".pstats-ratio").filter({ hasText: "Richieste a cui hai risposto" }).locator(".pstats-ratio-value")).toHaveText("Nessuna richiesta arrivata");
+  await expect(page.locator(".pstats-ratio").filter({ hasText: "Risposte alle richieste" }).locator(".pstats-ratio-value")).toHaveText("Nessuna richiesta arrivata");
+  await expect(page.locator(".pstats-ratio").filter({ hasText: "Preventivi accettati" }).locator(".pstats-ratio-value")).toHaveText("Nessun preventivo mandato");
+  await expect(page.getByText(/professionist[ai] della categoria Idraulico a Latina/)).toBeVisible();
+  await expect(page.getByText(/professionist[ai] di Idraulico/)).toHaveCount(0);
   await page.getByTestId("info-spostamenti").click();
   await expect(page.getByText(/Spostare vuol dire proporre un'altra data/)).toBeVisible();
   await page.context().close();

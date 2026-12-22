@@ -21,3 +21,19 @@ nuovi: capiscono che le richieste non sono arrivate, la differenza tra spostare
 e annullare e cosa può fare il cliente; "Se la chiedi tu" si rileggeva due
 volte, riscritto "Se l'altra data la chiedi tu". Foto in
 `anteprime/statistiche-spostare-annullare/`.
+
+## Altre tre (Luca "Effettua le 3 migliorie", 22/12 14:41)
+
+1. Titolo "Risposte alle richieste" al posto di "Richieste a cui hai risposto".
+2. "Nessun preventivo mandato" al posto di "Nessun preventivo" (sono i
+   preventivi mandati nel periodo).
+3. Zona: "della categoria Pulizie a Latina" / "delle categorie Idraulico ed
+   Elettricista a Latina" al posto di "di Pulizie a Latina", con
+   `areaGroupText` in `packages/shared/src/insightsCompare.ts` (anche nel
+   sottotitolo di Oggi); l'API manda `areaCategories` e `areaCity`. In più
+   "quando ce ne saranno".
+
+**Verifica**: prova di `areaGroupText` (shared), e2e `prova-alla-cieca-pagine`
+e `oggi-meteo` verdi. Prova alla cieca con due lettori nuovi: capiscono che
+non sono arrivate richieste, che non sono stati mandati preventivi e con chi
+si confrontano; "quando ce ne sono" suonava male (corretto).

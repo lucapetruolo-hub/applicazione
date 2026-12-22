@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { ProfessionalInsights, ProfessionalStats, ProfessionalStatsBucket, ProfessionalStatsTotals } from "@professionisti/shared";
+import { areaGroupText } from "@professionisti/shared";
 import { Button, Icon, InfoTip, Text, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
@@ -89,7 +90,8 @@ function percent(numerator: number, denominator: number, empty: string): string 
 /** Cosa manca, detto per nome: "Nessun dato" ovunque sembrava una pagina rotta (seconda prova alla cieca del 20/12). */
 // "Nessuna richiesta" si leggeva anche "non hai risposto" (prova alla cieca, Luca sì il 22/12): sono le richieste arrivate.
 const NO_REQUESTS = "Nessuna richiesta arrivata";
-const NO_QUOTES = "Nessun preventivo";
+// "Nessun preventivo" si leggeva anche "nessuno accettato" (Luca sì il 22/12): sono quelli mandati.
+const NO_QUOTES = "Nessun preventivo mandato";
 const NO_COMPLETED = "Nessun lavoro terminato";
 const EMPTY_VALUES = new Set([NO_REQUESTS, NO_QUOTES, NO_COMPLETED, NO_RATING]);
 
@@ -383,7 +385,8 @@ function RatiosSection({
 }) {
   const ratios = [
     {
-      label: "Richieste a cui hai risposto",
+      // "Richieste a cui hai risposto" sopra "Nessuna richiesta arrivata" faceva pensare di non aver risposto (Luca sì il 22/12).
+      label: "Risposte alle richieste",
       value: percent(Math.min(totals.quotes, totals.requests), totals.requests, NO_REQUESTS),
       detail: `${totals.quotes === 1 ? "1 preventivo" : `${totals.quotes} preventivi`} su ${totals.requests === 1 ? "1 richiesta" : `${totals.requests} richieste`}`,
       before: percent(Math.min(previous.quotes, previous.requests), previous.requests, NO_REQUESTS),
@@ -535,8 +538,8 @@ function ZoneComparison({ token }: { token: string | null }) {
           <h2 id="pstats-zone-title">Rispetto alla tua zona</h2>
           <p>
             {insights.areaProfessionals > 0
-              ? `Media degli altri ${insights.areaProfessionals === 1 ? "professionista" : `${insights.areaProfessionals} professionisti`} di ${insights.areaLabel}.`
-              : `Per ora nessun altro professionista di ${insights.areaLabel}: il confronto compare quando ce ne sono.`}
+              ? `Media degli altri ${insights.areaProfessionals === 1 ? "professionista" : `${insights.areaProfessionals} professionisti`} ${areaGroupText(insights)}.`
+              : `Per ora nessun altro professionista ${areaGroupText(insights)}: il confronto compare quando ce ne saranno.`}
           </p>
         </div>
       </div>
