@@ -19,6 +19,22 @@ const AREA_TYPES = ["neighborhood", "sublocality_level_2", "sublocality_level_1"
 /** Nomi amministrativi che non dicono niente a chi legge: "Municipio X", "Zona 3", "Quartiere 12". */
 const ADMIN_NAME = /^(municipio|municipalità|circoscrizione|quartiere|zona|settore|rione)\s+[\divxlc]+$/iu;
 
+/** Prefisso amministrativo davanti al nome vero: "Quartiere XXXIII Lido di Ostia Ponente". */
+const ADMIN_PREFIX = /^(?:municipio|municipalità|circoscrizione|quartiere|zona|settore|rione)\s+(\S+)\s+(?=\S)/iu;
+
+/**
+ * Toglie il prefisso amministrativo ("Quartiere XXXIII ", "Zona 3 ") e lascia il
+ * nome che la gente usa: "Lido di Ostia Ponente". Il numero va scritto in cifre o
+ * in numeri romani MAIUSCOLI, così "Quartiere Il Borgo" resta com'è.
+ * Si usa al salvataggio e anche quando si mostrano i nomi già salvati.
+ */
+export function cleanCityAreaName(name: string): string {
+  const trimmed = name.trim();
+  const match = ADMIN_PREFIX.exec(trimmed);
+  if (!match || !/^(?:[IVXLC]+|\d+)$/u.test(match[1] ?? "")) return trimmed;
+  return trimmed.slice(match[0].length).trim();
+}
+
 type GoogleReverseResponse = {
   status: string;
   error_message?: string;
@@ -38,7 +54,8 @@ export function pickCityArea(results: GoogleReverseResponse["results"], city: st
     const comune = components.find((c) => c.types.includes("administrative_area_level_3"))?.long_name;
     if (!comune || normalizePlaceName(comune) !== cityKey) continue;
     for (const type of AREA_TYPES) {
-      const name = components.find((c) => c.types.includes(type))?.long_name?.trim();
+      const raw = components.find((c) => c.types.includes(type))?.long_name;
+      const name = raw ? cleanCityAreaName(raw) : undefined;
       if (!name || name.length > 40 || ADMIN_NAME.test(name) || /\d/.test(name)) continue;
       if (normalizePlaceName(name) === cityKey) continue;
       return name;

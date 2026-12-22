@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@professionisti/database";
-import { CityAreaService, cityAreaPositionKey, pickCityArea } from "./city-area.service";
+import { CityAreaService, cityAreaPositionKey, cleanCityAreaName, pickCityArea } from "./city-area.service";
 
 // docs/changelog/2026-12-20-quartiere-sulle-schede.md
 const comp = (long_name: string, ...types: string[]) => ({ long_name, types });
@@ -20,6 +20,23 @@ describe("pickCityArea", () => {
     expect(pickCityArea([{ address_components: [comp("Fregene", "locality"), comp("Fiumicino", "administrative_area_level_3")] }], "Roma")).toBeNull();
     expect(pickCityArea([{ address_components: [comp("Roma", "locality"), comp("Roma", "administrative_area_level_3")] }], "Roma")).toBeNull();
     expect(pickCityArea([{ address_components: [comp("Zona 3", "sublocality_level_1"), comp("Milano", "administrative_area_level_3")] }], "Milano")).toBeNull();
+  });
+});
+
+describe("cleanCityAreaName", () => {
+  // Risposta vera di Google per Ostia (prova di Luca del 22/12/2026)
+  it("toglie il prefisso amministrativo con il numero", () => {
+    expect(cleanCityAreaName("Quartiere XXXIII Lido di Ostia Ponente")).toBe("Lido di Ostia Ponente");
+    expect(cleanCityAreaName("Zona 3 Lorenteggio")).toBe("Lorenteggio");
+  });
+  it("lascia i nomi veri anche se iniziano con Quartiere o Rione", () => {
+    expect(cleanCityAreaName("Quartiere Il Borgo")).toBe("Quartiere Il Borgo");
+    expect(cleanCityAreaName("Rione Monti")).toBe("Rione Monti");
+    expect(cleanCityAreaName("Trastevere")).toBe("Trastevere");
+  });
+  it("pickCityArea usa il nome pulito", () => {
+    const results = [{ address_components: [comp("Quartiere XXXIII Lido di Ostia Ponente", "neighborhood"), comp("Roma", "administrative_area_level_3")] }];
+    expect(pickCityArea(results, "Roma")).toBe("Lido di Ostia Ponente");
   });
 });
 
