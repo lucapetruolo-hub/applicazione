@@ -64,6 +64,10 @@ test("professionista: in Statistiche il voto medio non sembra un numero di recen
   await expect(page.getByText("Periodo precedente: 0 chiesti da te", { exact: true })).toBeVisible();
   await expect(page.getByText("Chiesti dai clienti all'ultimo momento: 0", { exact: true })).toBeVisible();
   await expect(page.getByText("dentro il preavviso")).toHaveCount(0);
+  // Richieste "arrivate" e la "i" su spostare e annullare (Luca sì il 22/12).
+  await expect(page.locator(".pstats-ratio").filter({ hasText: "Richieste a cui hai risposto" }).locator(".pstats-ratio-value")).toHaveText("Nessuna richiesta arrivata");
+  await page.getByTestId("info-spostamenti").click();
+  await expect(page.getByText(/Spostare vuol dire proporre un'altra data/)).toBeVisible();
   await page.context().close();
 });
 

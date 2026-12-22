@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { ProfessionalInsights, ProfessionalStats, ProfessionalStatsBucket, ProfessionalStatsTotals } from "@professionisti/shared";
-import { Button, Icon, Text, YStack, brand } from "@professionisti/ui";
+import { Button, Icon, InfoTip, Text, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { SkeletonRevenuePanel } from "@/components/Skeleton";
@@ -87,7 +87,8 @@ function percent(numerator: number, denominator: number, empty: string): string 
 }
 
 /** Cosa manca, detto per nome: "Nessun dato" ovunque sembrava una pagina rotta (seconda prova alla cieca del 20/12). */
-const NO_REQUESTS = "Nessuna richiesta";
+// "Nessuna richiesta" si leggeva anche "non hai risposto" (prova alla cieca, Luca sì il 22/12): sono le richieste arrivate.
+const NO_REQUESTS = "Nessuna richiesta arrivata";
 const NO_QUOTES = "Nessun preventivo";
 const NO_COMPLETED = "Nessun lavoro terminato";
 const EMPTY_VALUES = new Set([NO_REQUESTS, NO_QUOTES, NO_COMPLETED, NO_RATING]);
@@ -423,6 +424,20 @@ function RatiosSection({
         ? `Quando mancava meno del preavviso per annullare scritto nel preventivo: di solito ${noticeHours === 1 ? "1 ora" : `${noticeHours} ore`}, come nel tuo profilo.`
         : "Quando mancava meno del preavviso per annullare scritto nel preventivo.",
       extra: `Chiesti dai clienti all'ultimo momento: ${totals.lateMovesByClients ?? 0}`,
+      // Spostare e annullare seguono lo stesso preavviso? (prova alla cieca, Luca sì il 22/12,
+      // docs/changelog/2026-12-22-statistiche-spostare-annullare.md). Regole come nei Termini.
+      info: (
+        <InfoTip label="differenza tra spostare e annullare" title="Spostare o annullare" testId="info-spostamenti">
+          Spostare vuol dire proporre un'altra data: finché il cliente non accetta resta quella fissata. Annullare vuol dire disdire il
+          lavoro.
+          <br />
+          Il preavviso è quello scritto nel preventivo, lo stesso per spostare e per annullare: qui contiamo le proposte di un'altra
+          data fatte quando mancava meno del preavviso.
+          <br />
+          Se l'altra data la chiedi tu, finché non risponde il cliente può annullare il lavoro senza perdere l'acconto pagato online,
+          anche se manca meno del preavviso.
+        </InfoTip>
+      ),
       before: `${previous.lateMovesByYou ?? 0} chiesti da te`,
     },
   ];
@@ -441,7 +456,10 @@ function RatiosSection({
       <div className="pstats-ratios">
         {ratios.map((r) => (
           <div key={r.label} className="pstats-ratio">
-            <span className="pstats-kpi-label">{r.label}</span>
+            <span className="pstats-kpi-label">
+              {r.label}
+              {"info" in r && r.info ? <> {r.info}</> : null}
+            </span>
             <span className={EMPTY_VALUES.has(r.value) ? "pstats-ratio-value pstats-ratio-value-empty" : "pstats-ratio-value"}>{r.value}</span>
             <span className="pstats-ratio-detail">{r.detail}</span>
             {/* In neretto solo il voto di sempre: i clienti in neretto sembravano il numero principale (prova alla cieca del 22/12). */}
