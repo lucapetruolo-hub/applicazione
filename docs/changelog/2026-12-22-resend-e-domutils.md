@@ -11,7 +11,7 @@ correzione per la 3.
 - `resend` da 4.8.0 a 6.45.0 (API): la 6 non porta più `@react-email/render`
   e `html-to-text`, che non usavamo (l'HTML e il testo delle email li
   scriviamo noi). Con loro escono `domutils`, `htmlparser2` e `deepmerge`
-  dall'API: 14 librerie in meno nel lockfile, contando tutto.
+  dall'API: 9 librerie in meno nel lockfile (da 1.586 a 1.577).
 - `css-select` 7.0.0 al posto della 5 con un override: la porta
   `react-native-svg`, che anche nell'ultima versione chiede la 5, solo nella
   parte `react-native-svg/css` che né il sito né l'app usano.
