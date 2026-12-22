@@ -157,3 +157,14 @@ due giri: al primo giro "Appena la invii" accanto ad "accedi quando la invii"
 non diceva quando parte la richiesta, e la riga è stata cambiata. Al secondo
 giro tutti e due capiscono che parte dopo l'accesso, "Entro 7 giorni" in un
 modo solo e "Con calma" oltre i 7 giorni.
+
+## Pulsante "Accedi e invia" (Luca "si", 22/12 18:39)
+
+Senza accesso il pulsante dell'ultimo passo dice **Accedi e invia** (apre
+l'accesso, `InlineAuthGate`, e la richiesta parte dopo); con l'accesso resta
+"Invia richiesta" / "Invia richiesta urgente".
+
+**Verifica**: e2e `richiesta-urgente` (senza accesso "Accedi e invia" e nessun
+"Invia richiesta") e le 21 prove della richiesta (151 verdi). Prova alla cieca
+con due lettori nuovi: tutti e due capiscono che la richiesta non parte
+subito, ma dopo l'accesso o l'iscrizione.

@@ -63,7 +63,9 @@ test("si sceglie al primo passo, il riepilogo segue la scelta senza richiederla"
   await expect(forward).toContainText(clock);
   const urgentText = await forward.textContent();
   await expect(forward).toContainText("altri 4 professionisti");
-  await expect(page.getByRole("button", { name: /Invia richiesta urgente/ })).toBeVisible();
+  // Senza accesso il pulsante dice che prima si accede (Luca sì il 22/12): mai "Invia" da solo.
+  await expect(page.getByRole("button", { name: "Accedi e invia" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Invia richiesta/ })).toHaveCount(0);
 
   await backToFirstStep(page);
   await expect(timing(page, "Oggi")).toBeChecked();
@@ -77,7 +79,7 @@ test("si sceglie al primo passo, il riepilogo segue la scelta senza richiederla"
   await expect(forward).not.toHaveText(urgentText ?? "");
   await expect(forward).toContainText("altri 8 professionisti");
   await expect(page.getByRole("button", { name: /Invia richiesta urgente/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Invia richiesta/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Accedi e invia" })).toBeVisible();
 });
 
 test("richiesta generale: a quanti arriva, annuncio al lettore di schermo, accessibilità", async ({ page }) => {

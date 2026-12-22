@@ -615,8 +615,15 @@ export function GuidedRequestForm({
     const count = nextUrgent ? reach.urgent : reach.standard;
     return `${head} ${count === 0 ? "Per ora nessun professionista in zona." : `Arriva a ${count} ${count === 1 ? "professionista" : "professionisti"}.`}`;
   }
-  const shownSubmitLabel =
-    isUrgent === isUrgentInitial ? submitLabel : isUrgent ? "Invia richiesta urgente" : "Invia richiesta";
+  // Senza accesso il pulsante apre l'accesso e la richiesta parte dopo (InlineAuthGate):
+  // "Invia richiesta" faceva pensare che partisse subito (prova alla cieca, Luca sì il 22/12).
+  const shownSubmitLabel = !user
+    ? "Accedi e invia"
+    : isUrgent === isUrgentInitial
+      ? submitLabel
+      : isUrgent
+        ? "Invia richiesta urgente"
+        : "Invia richiesta";
   const shownProfessionalImage = professional?.imageUrl ?? professionalImageUrl;
   // Esempio del campo "Descrivi il lavoro" specifico per la categoria scelta
   // (richiesta esplicita dell'utente) — prima di scegliere una categoria
