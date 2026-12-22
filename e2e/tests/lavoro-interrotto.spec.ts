@@ -76,6 +76,10 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(dialog.getByTestId("complete-freed-days")).toContainText("si ferma oggi");
     const items = await prisma.quoteItem.findMany({ where: { quoteId: booking.quoteId! }, orderBy: { position: "asc" } });
     for (const item of items) await dialog.getByLabel(`Importo di ${item.name} in euro`).fill("50");
+    // Tutte le caselle in fila, allo stesso margine (Luca sì il 22/12, docs/changelog/2026-12-22-caselle-in-fila.md).
+    const rowXs = await dialog.getByTestId("complete-price-row").evaluateAll((rows) => rows.map((r) => Math.round(r.getBoundingClientRect().left)));
+    expect(rowXs.length).toBe(items.length);
+    expect(new Set(rowXs).size).toBe(1);
     // "Torna indietro" (non "Annulla", sembrava annullare il lavoro) e "dopo non puoi più cambiarlo"
     // (Luca sì il 22/12, docs/changelog/2026-12-22-chiusura-lavoro-chiara.md). Senza acconto online, niente riga sull'acconto.
     await expect(dialog.getByRole("button", { name: "Torna indietro" })).toBeVisible();
@@ -112,6 +116,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // Importo sbagliato dopo la conferma: la strada è scriverlo al cliente (Luca sì il 22/12, docs/changelog/2026-12-22-importo-sbagliato.md).
     await page.getByText(`Tinteggiatura di tre stanze (${device}).`, { exact: false }).first().click();
     const mistake = page.getByTestId("final-amount-mistake");
+    // Puntini tra voce e importo: da telefono no, da computer sì (Luca sì il 22/12, docs/changelog/2026-12-22-caselle-in-fila.md).
+    if (items.length > 1) await expect(page.getByTestId("price-leader").first()).toBeVisible({ visible: device === "computer" });
     await expect(mistake).toHaveText("Hai sbagliato l'importo? Non si cambia più: scrivilo al cliente in Messaggi.");
     await mistake.getByRole("button", { name: "scrivilo al cliente in Messaggi" }).focus();
     await page.keyboard.press("Enter");
@@ -170,3 +176,28 @@ test("con l'acconto pagato online la chiusura dice di scrivere il prezzo intero"
   await expect(dialog.getByTestId("complete-deposit-included")).toHaveText("Scrivi il prezzo intero di ogni voce: i 30,00 € che il cliente ha già pagato online si tolgono da soli.");
   await page.context().close();
 });
+
+// Più voci, una con il nome lungo: caselle in fila e, da telefono, niente puntini schiacciati
+// (Luca sì il 22/12, docs/changelog/2026-12-22-caselle-in-fila.md).
+for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
+  test(`più voci: caselle in fila e puntini solo da computer (${device})`, async ({ browser }) => {
+    const { owner, booking } = await runningJob(`Voci in fila ${device}`, `Tinteggiatura con più voci (${device}).`);
+    await prisma.quoteItem.createMany({
+      data: [
+        { quoteId: booking.quoteId!, name: "Stuccatura crepe e preparazione delle pareti del soggiorno", priceMinEurCents: 25000, priceMaxEurCents: 35000, position: 1 },
+        { quoteId: booking.quoteId!, name: "Pittura", priceMinEurCents: 20000, priceMaxEurCents: 20000, position: 2 },
+      ],
+    });
+    const page = await pageAsClient(browser, owner.userId, size);
+    await page.goto(`/dashboard/richieste`);
+    await page.getByText(`Tinteggiatura con più voci (${device}).`, { exact: false }).first().click();
+    await expect(page.getByTestId("price-leader").first()).toBeVisible({ visible: device === "computer" });
+    await page.goto(`/dashboard/agenda?booking=${booking.id}`);
+    await page.getByRole("dialog", { name: /^Appuntamento con/ }).getByRole("button", { name: "Interrompi il lavoro" }).click();
+    const dialog = page.getByRole("dialog", { name: "Interrompi il lavoro" });
+    const rowXs = await dialog.getByTestId("complete-price-row").evaluateAll((rows) => rows.map((r) => Math.round(r.getBoundingClientRect().left)));
+    expect(rowXs.length).toBe(3);
+    expect(new Set(rowXs).size).toBe(1);
+    await page.context().close();
+  });
+}

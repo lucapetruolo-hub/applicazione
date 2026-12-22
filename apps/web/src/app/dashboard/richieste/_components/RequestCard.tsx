@@ -1708,7 +1708,7 @@ export function RequestCard({
                       (docs/changelog/2026-11-24-chi-ha-annullato-e-quando.md). */}
                   {severalItems ? (
                     <>
-                      <YStack flex={1} minWidth={16} alignSelf="flex-end" marginBottom={5} borderBottomWidth={1} borderStyle="dotted" borderColor={brand.grafite70} opacity={0.45} aria-hidden />
+                      <YStack className="price-leader" data-testid="price-leader" flex={1} minWidth={16} alignSelf="flex-end" marginBottom={5} borderBottomWidth={1} borderStyle="dotted" borderColor={brand.grafite70} opacity={0.45} aria-hidden />
                       <Text fontSize={16} color={brand.grafite} flexShrink={0} style={{ fontVariantNumeric: "tabular-nums" }}>
                         {formatEurRange(item.priceMinEurCents, item.priceMaxEurCents)}
                       </Text>

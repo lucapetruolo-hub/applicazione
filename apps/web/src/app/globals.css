@@ -13595,3 +13595,12 @@ textarea[id^="contatti-"][aria-invalid="true"] {
   outline: 2px solid #b42318;
   outline-offset: 2px;
 }
+
+/* Riga a puntini tra voce e importo nel preventivo del professionista: da telefono il nome va a
+   capo e i puntini restavano schiacciati accanto, come "▪.▪.▪" (sembravano un errore, prova alla
+   cieca del 22/12, Luca sì: docs/changelog/2026-12-22-caselle-in-fila.md). Lì l'importo è già vicino. */
+@media (max-width: 660px) {
+  .price-leader {
+    display: none !important;
+  }
+}
