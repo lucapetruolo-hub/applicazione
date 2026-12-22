@@ -61,6 +61,15 @@ for (const [device, size] of [
     await page.screenshot({ path: `test-results/elenco-cliente-${device}.png`, fullPage: true });
 
     if (device === "computer") {
+      // Prezzo e orario interi, anche a quattro cifre: vanno a capo, non si tagliano
+      // (docs/changelog/2026-12-22-da-chiudere-annullato-prezzo.md).
+      const fixedRow = page.locator(`#request-${fixed.request.id}`);
+      const cut = () => fixedRow.locator("td").evaluateAll((cells) => [cells.at(-1)!, cells[3]!].some((cell) => [cell, ...cell.querySelectorAll("*")].some((node) => node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1)));
+      expect(await cut()).toBe(false);
+      await fixedRow.locator("td").last().evaluate((cell) => { cell.textContent = (cell.textContent ?? "").replace(/80.120/, "1.250–1.480"); });
+      await expect(fixedRow.locator("td").last()).toContainText("1.250–1.480");
+      expect(await cut()).toBe(false);
+      await fixedRow.locator("td").last().evaluate((cell) => { cell.textContent = (cell.textContent ?? "").replace("1.250–1.480", "80–120"); });
       // "Ultimo aggiornamento": l'accettazione del preventivo, con data e ora.
       await expect(page.locator(`#request-${fixed.request.id}`)).toContainText(/accettato/);
       // "Documenti": il preventivo del lavoro fissato si scarica dalla riga.

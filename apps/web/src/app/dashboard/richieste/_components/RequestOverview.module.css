@@ -488,10 +488,12 @@
   white-space: normal;
   line-height: 1.3;
 }
+/* Il prezzo non si taglia mai: se la colonna è stretta va a capo dopo il trattino
+   (docs/changelog/2026-12-22-da-chiudere-annullato-prezzo.md). */
 .cellPrice {
   text-align: right;
   font-weight: 700;
-  white-space: nowrap;
+  white-space: normal;
 }
 .table td.cardCell {
   padding: 10px 12px 14px;

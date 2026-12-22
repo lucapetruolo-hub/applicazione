@@ -715,7 +715,7 @@ function Cell({
     case "quando":
       return (
         <td>
-          <span className={styles.cellWork} title={row.when}>
+          <span className={styles.cellClamp} title={row.when}>
             {row.when}
           </span>
           {row.deadline ? (
