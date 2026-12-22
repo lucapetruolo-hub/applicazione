@@ -70,6 +70,10 @@ describe("ProfessionalFiscalService.upsertMine — mesi gratis una volta per par
         update: vi.fn().mockResolvedValue(saved),
       },
       subscription: { findUnique: vi.fn().mockResolvedValue(mine) },
+      booking: { count: vi.fn().mockResolvedValue(0) },
+      jobIssue: { count: vi.fn().mockResolvedValue(0) },
+      dispute: { count: vi.fn().mockResolvedValue(0) },
+      jobPayment: { count: vi.fn().mockResolvedValue(0), findMany: vi.fn().mockResolvedValue([]), aggregate: vi.fn().mockResolvedValue({ _sum: {} }) },
       user: { findUnique: vi.fn().mockResolvedValue({ testAccountAt: null }) },
     };
     const subscriptions = { revokeUsedFreeMonths: vi.fn(), fiscalDataWaitsForCard: vi.fn().mockResolvedValue(false) };

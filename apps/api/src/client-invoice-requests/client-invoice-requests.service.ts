@@ -8,6 +8,7 @@ import {
   type ClientInvoiceRequestInput,
   type ClientInvoiceRequestView,
 } from "@professionisti/shared";
+import { ENTITY_TYPE_HISTORY_SELECT, jobDoneAt, workedAsPrivateAt } from "../professional-fiscal/entity-history";
 import { PRISMA } from "../prisma/prisma.module";
 import { NotificationsService } from "../notifications/notifications.service";
 
@@ -123,8 +124,8 @@ export class ClientInvoiceRequestsService {
       where: { id: quoteId },
       include: {
         guidedRequest: { select: { clientId: true, description: true, category: { select: { label: true } } } },
-        booking: { select: { id: true, status: true } },
-        professionalProfile: { select: { userId: true, fiscalProfile: { select: { entityType: true } } } },
+        booking: { select: { id: true, status: true, scheduledAt: true, professionalCompletedAt: true } },
+        professionalProfile: { select: { userId: true, fiscalProfile: { select: ENTITY_TYPE_HISTORY_SELECT } } },
         invoiceRequest: { select: { id: true } },
       },
     });
@@ -135,7 +136,7 @@ export class ClientInvoiceRequestsService {
     const row = await this.prisma.clientInvoiceRequest.upsert({ where: { quoteId }, create: { quoteId, clientId, ...data }, update: { ...data, professionalSeenAt: null } });
     const view = invoiceRequestView(row);
     // Chi lavora senza partita IVA fa una ricevuta, non una fattura (collaudo C-01).
-    const receipt = quote.professionalProfile.fiscalProfile?.entityType === "PRIVATE_INDIVIDUAL";
+    const receipt = workedAsPrivateAt(quote.professionalProfile.fiscalProfile, jobDoneAt(quote.booking));
     await this.notificationsService.notify(quote.professionalProfile.userId, "JOB_INVOICE_REQUESTED", {
       bookingId: quote.booking.id,
       guidedRequestId: quote.guidedRequestId,

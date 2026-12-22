@@ -1391,6 +1391,8 @@ export const FISCAL_DECLARATION_VERSION = "2026-09-16";
 export const professionalFiscalProfileSchema = z.object({
   entityType: z.enum(professionalEntityTypes).optional(),
   fiscalDeclarationAccepted: z.boolean().optional(),
+  /** Spunta "Ho chiuso la partita IVA": serve solo a chi torna privato (entityTypeChange.ts). */
+  vatClosedConfirmed: z.boolean().optional(),
   fiscalFirstName: z.string().max(80).optional(),
   fiscalLastName: z.string().max(80).optional(),
   fiscalCodiceFiscale: z.string().max(20).optional(),

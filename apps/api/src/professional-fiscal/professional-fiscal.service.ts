@@ -15,6 +15,12 @@ import {
   type SetFiscalVerificationInput,
   FISCAL_RESIDENCE_ABROAD_MESSAGE,
   fiscalResidenceAbroad,
+  STRIPE_COMPANY_CHANGE_MESSAGE,
+  VAT_CLOSED_REQUIRED_MESSAGE,
+  entityTypeChangeBlockedMessage,
+  entityTypeChangeClosesVat,
+  entityTypeChangeNeedsClosure,
+  entityTypeChangeNeedsNewStripeAccount,
 } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { AuditLogService } from "../audit-log/audit-log.service";
@@ -25,6 +31,9 @@ import { readStripeConnectStatus } from "./stripe-connect-status";
 import { stripeAccountPrefill } from "./stripe-account-prefill";
 import { identityVerificationNeeded } from "../identity-verification/identity-provider-env";
 import { PayoutAccountService } from "./payout-account.service";
+import { closedPeriod } from "./entity-history";
+import { typeChangeBlockers } from "./type-change-blockers";
+import { sameVerifiedPerson, verifiedPersonOf } from "./verified-person";
 import { GuidedRequestsService } from "../guided-requests/guided-requests.service";
 import { normalizeTaxId } from "../admin/user-signals";
 import { SubscriptionsService } from "../subscriptions/subscriptions.service";
@@ -116,10 +125,16 @@ export class ProfessionalFiscalService {
         this.logger.warn(`Stato Stripe non riletto per ${fiscalProfile.stripeConnectAccountId}: ${err instanceof Error ? err.message : String(err)}`);
       });
     }
-    return this.prisma.professionalFiscalProfile.findUnique({
-      where: { professionalProfileId },
-      include: { representative: true, taxIdChecks: true },
-    });
+    return this.withTypeChangeBlockers(professionalProfileId);
+  }
+
+  /** Il profilo per la pagina Dati fiscali, con quello che ferma il passaggio a privato o ad azienda. */
+  private async withTypeChangeBlockers(professionalProfileId: string) {
+    const [row, blockers] = await Promise.all([
+      this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId }, include: { representative: true, taxIdChecks: true } }),
+      typeChangeBlockers(this.prisma, professionalProfileId),
+    ]);
+    return row ? { ...row, typeChangeBlockers: blockers } : null;
   }
 
   async getForAdmin(professionalProfileId: string) {
@@ -244,10 +259,23 @@ export class ProfessionalFiscalService {
       : normalizedInput;
     const existingVat = becomesPrivate ? null : existing?.vatNumber;
 
-    // Il tipo lo cambia il professionista da Dati fiscali (docs/changelog/2026-11-05-registrazione-colonna-unica.md),
-    // ma non dopo aver collegato Stripe: il conto Stripe è legato al tipo (come "Cambia tipo" dell'admin).
-    if (existing?.stripeConnectAccountId && rawInput.entityType !== undefined && existing.entityType && rawInput.entityType !== existing.entityType) {
-      throw new BadRequestException("Hai già collegato i pagamenti online: su Stripe il tipo non si cambia. Scrivici dalla pagina Contatti.");
+    // Il tipo lo cambia il professionista da Dati fiscali, con le regole di
+    // `entityTypeChange.ts` (docs/changelog/2026-12-22-cambio-tipo-privato-partita-iva.md).
+    const typeBefore = existing?.entityType ?? null;
+    const typeAfter = rawInput.entityType ?? typeBefore;
+    const typeChanges = typeBefore !== null && typeAfter !== typeBefore;
+    if (typeChanges) {
+      // Privato e partita IVA per Stripe sono la stessa persona; un'azienda no.
+      if (existing?.stripeConnectAccountId && entityTypeChangeNeedsNewStripeAccount(typeBefore, typeAfter)) {
+        throw new BadRequestException(STRIPE_COMPANY_CHANGE_MESSAGE);
+      }
+      if (entityTypeChangeNeedsClosure(typeBefore, typeAfter)) {
+        const blockers = await typeChangeBlockers(this.prisma, professionalProfileId);
+        if (blockers.length > 0) throw new BadRequestException(entityTypeChangeBlockedMessage(blockers));
+      }
+      if (existing?.vatNumber && entityTypeChangeClosesVat(typeBefore, typeAfter) && !rawInput.vatClosedConfirmed) {
+        throw new BadRequestException(VAT_CLOSED_REQUIRED_MESSAGE);
+      }
     }
 
     // Stessi controlli del browser anche qui (docs/CHANGELOG.md §253): forma
@@ -323,6 +351,7 @@ export class ProfessionalFiscalService {
       data.pecEmail = recipient.pecEmail;
     }
 
+    if (existing && typeChanges) await this.closePeriod(existing, professionalProfileId);
     let fiscalProfile = existing
       ? await this.prisma.professionalFiscalProfile.update({ where: { professionalProfileId }, data })
       : await this.prisma.professionalFiscalProfile.create({ data: { professionalProfileId, ...data } });
@@ -353,27 +382,32 @@ export class ProfessionalFiscalService {
       });
     }
 
-    // Badge "Verificato": documento e selfie valgono per la persona dei dati
-    // fiscali di allora (docs/CHANGELOG.md §253). Se cambia la persona (nome,
-    // cognome, data di nascita, codice fiscale, tipo o legale rappresentante)
-    // la verifica va rifatta; la sola P.IVA la ricontrolla Openapi qui sotto.
+    // Badge "Verificato": documento e selfie valgono per una persona
+    // (docs/CHANGELOG.md §253). Se la persona cambia (nome, cognome, data di
+    // nascita, codice fiscale o legale rappresentante) la verifica va rifatta;
+    // il solo tipo no, se dietro c'è la stessa persona (Luca, 22/12/2026,
+    // docs/changelog/2026-12-22-cambio-tipo-privato-partita-iva.md). La P.IVA
+    // la ricontrolla Openapi qui sotto.
     const personChanged =
       !!existing &&
-      ((["entityType", "fiscalFirstName", "fiscalLastName", "fiscalCodiceFiscale"] as const).some(
-        (field) => input[field] !== undefined && (existing[field] ?? null) !== (fiscalProfile[field] ?? null),
-      ) ||
-        (input.dateOfBirth !== undefined && (existing.dateOfBirth?.getTime() ?? null) !== (fiscalProfile.dateOfBirth?.getTime() ?? null)) ||
-        (input.representative !== undefined &&
-          fiscalProfile.entityType === "BUSINESS" &&
-          (existing.representative?.firstName !== input.representative.firstName ||
-            existing.representative?.lastName !== input.representative.lastName ||
-            (existing.representative?.codiceFiscale ?? null) !== (input.representative.codiceFiscale || null))));
+      !sameVerifiedPerson(verifiedPersonOf(existing, existing.representative), verifiedPersonOf(fiscalProfile, input.representative ?? existing.representative));
     if (personChanged) {
       await this.professionalVerificationService.revokeAfterOwnChange(
         professionalProfileId,
         userId,
         "Hai cambiato i dati della persona nei dati fiscali: rifai la verifica dell'identità con documento e selfie.",
       );
+    }
+
+    if (typeChanges && existing?.vatNumber && rawInput.vatClosedConfirmed) {
+      await this.auditLogService.record({
+        entityType: "ProfessionalFiscalProfile",
+        entityId: fiscalProfile.id,
+        fieldName: "vatClosedConfirmed",
+        newValue: true,
+        changedByUserId: userId,
+        reason: "Ha confermato di aver chiuso la partita IVA passando a privato.",
+      });
     }
 
     if (input.fiscalDeclarationAccepted) {
@@ -432,7 +466,13 @@ export class ProfessionalFiscalService {
       vatNumber: fiscalProfile.vatNumber,
     });
 
-    return this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId }, include: { representative: true, taxIdChecks: true } });
+    return this.withTypeChangeBlockers(professionalProfileId);
+  }
+
+  /** Tiene il tipo e l'intestazione di prima: valgono per i lavori già fatti. */
+  private async closePeriod(existing: Parameters<typeof closedPeriod>[1], professionalProfileId: string): Promise<void> {
+    const profile = await this.prisma.professionalProfile.findUnique({ where: { id: professionalProfileId }, select: { businessName: true } });
+    await closedPeriod(this.prisma, existing, profile?.businessName ?? "");
   }
 
   async setVerification(professionalProfileId: string, input: SetFiscalVerificationInput, adminUserId: string) {

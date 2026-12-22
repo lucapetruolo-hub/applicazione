@@ -1,10 +1,11 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@professionisti/database";
-import { PROFESSIONAL_ENTITY_TYPE_LABEL, addItalianWorkingDays, jobIssueWorkingDeadline, type ProfessionalEntityTypeValue, type ProfessionalVerificationFilter, type ProfessionalVerificationRow } from "@professionisti/shared";
+import { PROFESSIONAL_ENTITY_TYPE_LABEL, entityTypeChangeNeedsNewStripeAccount, addItalianWorkingDays, jobIssueWorkingDeadline, type ProfessionalEntityTypeValue, type ProfessionalVerificationFilter, type ProfessionalVerificationRow } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { verificationValidUntil } from "../identity-verification/validity";
+import { closedPeriod } from "../professional-fiscal/entity-history";
 import { identityProviderFromEnv } from "../identity-verification/identity-provider-env";
 
 /**
@@ -175,12 +176,15 @@ export class ProfessionalVerificationService {
   }
 
   /**
-   * "Cambia tipo" dell'admin (migliorie del collaudo, gruppo 8): il
-   * professionista non può cambiarlo da sé dopo il primo salvataggio dei dati
-   * fiscali. Il tipo nuovo vale da subito; i dati che servono per quel tipo
-   * li completa lui (finché mancano il profilo esce dalla ricerca, come per
-   * chiunque, `publicVisibilityMissing`). Cambia la persona da verificare,
-   * quindi il badge "Verificato" si toglie e documento e selfie vanno rifatti.
+   * "Cambia tipo" dell'admin (migliorie del collaudo, gruppo 8), per chi si
+   * è iscritto col tipo sbagliato: da solo il professionista lo cambia in
+   * Dati fiscali, con i blocchi di `entityTypeChange.ts`. Il tipo nuovo vale
+   * da subito; i dati che servono per quel tipo li completa lui (finché
+   * mancano il profilo esce dalla ricerca, come per chiunque,
+   * `publicVisibilityMissing`). Tra privato e partita IVA la persona è la
+   * stessa e il badge "Verificato" resta; da o verso un'azienda si toglie, e
+   * documento e selfie vanno rifatti
+   * (docs/changelog/2026-12-22-cambio-tipo-privato-partita-iva.md).
    */
   async changeEntityType(adminUserId: string, professionalProfileId: string, entityType: ProfessionalEntityTypeValue, note: string) {
     const profile = await this.findActive(professionalProfileId);
@@ -188,18 +192,21 @@ export class ProfessionalVerificationService {
       this.prisma.user.findUnique({ where: { id: profile.userId }, select: { signupEntityType: true } }),
       this.prisma.professionalFiscalProfile.findUnique({
         where: { professionalProfileId: profile.id },
-        select: { id: true, entityType: true, stripeConnectAccountId: true },
       }),
     ]);
     const current = fiscal?.entityType ?? user?.signupEntityType ?? null;
     if (current === entityType) throw new BadRequestException(`È già "${PROFESSIONAL_ENTITY_TYPE_LABEL[entityType]}".`);
-    // Su Stripe il conto è aperto come persona o come società e non si cambia:
-    // va chiuso e riaperto, quindi qui non si tocca.
-    if (fiscal?.stripeConnectAccountId) {
-      throw new BadRequestException("Ha già collegato i pagamenti online: su Stripe il tipo non si cambia. Prima va chiuso il collegamento con Stripe.");
+    // Su Stripe il conto è di una persona o di una società: tra le due si
+    // passa solo a mano (docs/ops/cambio-tipo-azienda.md).
+    const companyChange = entityTypeChangeNeedsNewStripeAccount(current, entityType);
+    if (fiscal?.stripeConnectAccountId && companyChange) {
+      throw new BadRequestException("Ha già collegato i pagamenti online: il conto Stripe di una persona non può diventare quello di un'azienda, né il contrario. Si fa a mano: la procedura è in docs/ops/cambio-tipo-azienda.md.");
     }
+    // Il tipo di prima resta per i lavori già fatti (ricevute, estratti).
+    const period = fiscal ? closedPeriod(this.prisma, fiscal, profile.businessName) : null;
     await this.prisma.$transaction([
       this.prisma.user.update({ where: { id: profile.userId }, data: { signupEntityType: entityType } }),
+      ...(period ? [period] : []),
       ...(fiscal
         ? [
             this.prisma.professionalFiscalProfile.update({
@@ -219,7 +226,7 @@ export class ProfessionalVerificationService {
       changedByUserId: adminUserId,
       reason: note,
     });
-    if (profile.verified) await this.revokeAfterOwnChange(profile.id, adminUserId, `Tipo cambiato in "${PROFESSIONAL_ENTITY_TYPE_LABEL[entityType]}": ${note}`);
+    if (profile.verified && companyChange) await this.revokeAfterOwnChange(profile.id, adminUserId, `Tipo cambiato in "${PROFESSIONAL_ENTITY_TYPE_LABEL[entityType]}": ${note}`);
     await this.notificationsService.notify(profile.userId, "FISCAL_ENTITY_TYPE_CHANGED", { entityType, label: PROFESSIONAL_ENTITY_TYPE_LABEL[entityType], note });
     return { professionalProfileId: profile.id, entityType };
   }
@@ -293,7 +300,7 @@ export class ProfessionalVerificationService {
   private async findActive(professionalProfileId: string) {
     const profile = await this.prisma.professionalProfile.findUnique({
       where: { id: professionalProfileId },
-      select: { id: true, userId: true, verified: true, deletedAt: true, invitePendingAt: true },
+      select: { id: true, userId: true, businessName: true, verified: true, deletedAt: true, invitePendingAt: true },
     });
     if (!profile || profile.deletedAt) throw new NotFoundException("Profilo non trovato.");
     if (profile.invitePendingAt) throw new BadRequestException("Il professionista non ha ancora confermato il profilo.");

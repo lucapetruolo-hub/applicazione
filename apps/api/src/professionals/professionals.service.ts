@@ -108,6 +108,7 @@ import { searchableProfileConditions, searchableProfileWhere } from "./searchabl
 import { calculateDistanceKm } from "../common/geo.util";
 import { requestMatchPoint, workAreaMatch } from "../common/work-area";
 import { farRequestsHint, type ClosedLeadDistance, type FarRequestsHint } from "./far-requests-hint";
+import { ENTITY_TYPE_HISTORY_SELECT, jobDoneAt, workedAsPrivateAt } from "../professional-fiscal/entity-history";
 import { PRISMA } from "../prisma/prisma.module";
 import { invoiceRequestView } from "../client-invoice-requests/client-invoice-requests.service";
 import { COURTESY_DOCUMENT_FIELDS, courtesyDocumentSummary } from "../accounting/courtesy-documents";
@@ -2644,8 +2645,7 @@ export class ProfessionalsService {
 
   async getMyBookings(userId: string): Promise<ProfessionalBooking[]> {
     const professionalProfileId = await this.requireMyProfileId(userId);
-    const fiscal = await this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId }, select: { entityType: true } });
-    const clientDocumentKind = fiscal?.entityType === "PRIVATE_INDIVIDUAL" ? ("RECEIPT" as const) : ("INVOICE" as const);
+    const fiscal = await this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId }, select: ENTITY_TYPE_HISTORY_SELECT });
 
     // Ascendente (prossima prima): un'agenda operativa deve mostrare
     // l'appuntamento più vicino in cima, non il più lontano — bug reale,
@@ -2893,7 +2893,8 @@ export class ProfessionalsService {
         invoiceRequest: booking.quote?.invoiceRequest ? invoiceRequestView(booking.quote.invoiceRequest) : null,
         // Ricevuta o copia di cortesia già preparata: se l'importo cambia dopo il PDF va rifatta (§381).
         courtesyDocument: booking.courtesyDocument ? courtesyDocumentSummary(booking.courtesyDocument, booking) : null,
-        clientDocumentKind,
+        // Ricevuta o fattura secondo come lavorava quando l'ha finito (docs/changelog/2026-12-22-cambio-tipo-privato-partita-iva.md).
+        clientDocumentKind: workedAsPrivateAt(fiscal, jobDoneAt(booking)) ? ("RECEIPT" as const) : ("INVOICE" as const),
         recurring: recurringVisitInfo(booking),
       };
     });

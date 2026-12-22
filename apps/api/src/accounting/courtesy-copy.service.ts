@@ -22,7 +22,8 @@ import { AuditLogService } from "../audit-log/audit-log.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { invoiceRequestView } from "../client-invoice-requests/client-invoice-requests.service";
 import { InvoicesService } from "./invoices.service";
-import { professionalFiscalName, recipientFromFiscal, recipientParty } from "./invoice-documents";
+import { professionalFiscalName, recipientParty } from "./invoice-documents";
+import { ENTITY_TYPE_HISTORY_SELECT, EVER_PRIVATE_WHERE, everWorkedAsPrivate, issuerAt, jobDoneAt, workedAsPrivateAt } from "../professional-fiscal/entity-history";
 import { romeMonthOf, romeMonthRange } from "./accounting-dates";
 import { COURTESY_BOOKING_FIELDS, COURTESY_DOCUMENT_FIELDS, courtesyCustomerName, courtesyDocumentSummary } from "./courtesy-documents";
 import { ScheduledJob } from "../common/scheduled-job";
@@ -57,7 +58,8 @@ export class CourtesyCopyService {
     // Solo il professionista del lavoro, e solo dopo l'accettazione (CLAUDE.md §5 punto 9).
     if (!booking || booking.professionalProfileId !== professionalProfileId || booking.status === "CANCELED") throw new NotFoundException("Lavoro non trovato.");
     // Prima del lavoro niente documento: data, importo e "Pagato" sarebbero sbagliati (collaudo C-02, C-03, B-02).
-    if (booking.professionalProfile.fiscalProfile?.entityType !== "PRIVATE_INDIVIDUAL") throw new ConflictException(OWN_INVOICE_MESSAGE);
+    // Conta come lavorava quando ha finito il lavoro, non il tipo di oggi (docs/changelog/2026-12-22-cambio-tipo-privato-partita-iva.md).
+    if (!workedAsPrivateAt(booking.professionalProfile.fiscalProfile, jobDoneAt(booking))) throw new ConflictException(OWN_INVOICE_MESSAGE);
     if (booking.status !== "COMPLETED") throw new ConflictException(NOT_COMPLETED_MESSAGE);
     return this.build(booking);
   }
@@ -141,22 +143,25 @@ export class CourtesyCopyService {
     return documents.map((doc) => courtesyDocumentSummary(doc, doc.booking));
   }
 
-  /** Lavora senza partita IVA: le ricevute ai clienti le fa qui (docs/changelog/2026-10-30-documenti-snelli.md). */
+  /** Lavora o ha lavorato senza partita IVA: le ricevute ai clienti le fa qui (docs/changelog/2026-10-30-documenti-snelli.md). */
   async makesReceipts(userId: string): Promise<boolean> {
-    const professionalProfileId = await this.invoicesService.profileIdOf(userId);
-    const fiscal = await this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId }, select: { entityType: true } });
-    return fiscal?.entityType === "PRIVATE_INDIVIDUAL";
+    return everWorkedAsPrivate(await this.entityHistory(await this.invoicesService.profileIdOf(userId)));
+  }
+
+  private entityHistory(professionalProfileId: string) {
+    return this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId }, select: ENTITY_TYPE_HISTORY_SELECT });
   }
 
   /**
    * Lavori terminati pagati online e ancora senza ricevuta scaricata
-   * (docs/changelog/2026-10-30-documenti-migliorie.md). Solo per chi lavora
+   * (docs/changelog/2026-10-30-documenti-migliorie.md). Solo i lavori fatti
    * senza partita IVA: chi ce l'ha fa la fattura col suo programma e noi non
    * la vediamo (docs/changelog/2026-10-30-documenti-snelli.md).
    */
   async missingForProfessional(userId: string): Promise<MissingClientDocument[]> {
-    if (!(await this.makesReceipts(userId))) return [];
     const professionalProfileId = await this.invoicesService.profileIdOf(userId);
+    const history = await this.entityHistory(professionalProfileId);
+    if (!everWorkedAsPrivate(history)) return [];
     const bookings = await this.prisma.booking.findMany({
       where: {
         professionalProfileId,
@@ -165,10 +170,12 @@ export class CourtesyCopyService {
         OR: [{ courtesyDocument: { is: null } }, { courtesyDocument: { is: { pdfDownloadedAt: null } } }],
       },
       orderBy: [{ professionalCompletedAt: "desc" }, { scheduledAt: "desc" }],
-      take: 50,
-      select: { id: true, scheduledAt: true, professionalCompletedAt: true, ...COURTESY_BOOKING_FIELDS, courtesyDocument: { select: { customerName: true } } },
+      take: 500,
+      select: { id: true, status: true, scheduledAt: true, professionalCompletedAt: true, ...COURTESY_BOOKING_FIELDS, courtesyDocument: { select: { customerName: true } } },
     });
     return bookings
+      .filter((booking) => workedAsPrivateAt(history, jobDoneAt(booking)))
+      .slice(0, 50)
       .map((booking) => {
         const jp = booking.jobPayment;
         return {
@@ -291,13 +298,15 @@ export class CourtesyCopyService {
         where: {
           status: "COMPLETED",
           courtesyDocument: { is: null },
-          professionalProfile: { fiscalProfile: { is: { entityType: "PRIVATE_INDIVIDUAL" } } },
+          professionalProfile: { fiscalProfile: { is: EVER_PRIVATE_WHERE } },
           OR: [{ professionalCompletedAt: range }, { professionalCompletedAt: null, scheduledAt: range }],
         },
         select: {
           professionalProfileId: true,
+          status: true,
           professionalCompletedAt: true,
           scheduledAt: true,
+          professionalProfile: { select: { fiscalProfile: { select: ENTITY_TYPE_HISTORY_SELECT } } },
           jobPayment: { select: { balancePaidAt: true, directReportedAt: true } },
           client: { select: { name: true, surname: true, deletedAt: true } },
           quote: { select: { guidedRequest: { select: { category: { select: { label: true } } } } } },
@@ -320,7 +329,7 @@ export class CourtesyCopyService {
       const label = doc.receiptNumber ? summary.label : `Ricevuta per ${summary.jobLabel ?? "lavoro"} del ${accountingDateLabel(courtesyDateOf(doc.booking).toISOString())}`;
       if (reason) add(doc.professionalProfileId, { label, customerName: summary.customerName, reason });
     }
-    const missing = withoutReceipt.map((booking) => ({ booking, date: courtesyDateOf(booking) })).filter(({ date }) => yearOf(date) === year);
+    const missing = withoutReceipt.filter((booking) => workedAsPrivateAt(booking.professionalProfile.fiscalProfile, jobDoneAt(booking))).map((booking) => ({ booking, date: courtesyDateOf(booking) })).filter(({ date }) => yearOf(date) === year);
     for (const { booking, date } of missing.sort((a, b) => a.date.getTime() - b.date.getTime())) {
       const job = booking.quote?.guidedRequest?.category.label ?? "Lavoro";
       const customerName = booking.client.deletedAt ? null : [booking.client.name, booking.client.surname].filter(Boolean).join(" ") || null;
@@ -360,15 +369,16 @@ export class CourtesyCopyService {
     const bookings = await this.prisma.booking.findMany({
       where: {
         status: "COMPLETED",
-        professionalProfile: { user: { deletedAt: null }, fiscalProfile: { is: { entityType: "PRIVATE_INDIVIDUAL" } } },
+        professionalProfile: { user: { deletedAt: null }, fiscalProfile: { is: EVER_PRIVATE_WHERE } },
         quote: { invoiceRequest: { is: { kind: "VAT" } } },
         OR: [{ professionalCompletedAt: range }, { professionalCompletedAt: null, scheduledAt: range }],
       },
       select: {
         professionalProfileId: true,
+        status: true,
         professionalCompletedAt: true,
         scheduledAt: true,
-        professionalProfile: { select: { userId: true } },
+        professionalProfile: { select: { userId: true, fiscalProfile: { select: ENTITY_TYPE_HISTORY_SELECT } } },
         jobPayment: { select: { ...COURTESY_BOOKING_FIELDS.jobPayment.select, balancePaidAt: true, depositPaidAt: true, directReportedAt: true } },
         courtesyDocument: { select: { withholding: true, pdfTotalEurCents: true } },
         quote: { select: { invoiceRequest: { select: { name: true, vatNumber: true, withholdingAgent: true } } } },
@@ -379,6 +389,7 @@ export class CourtesyCopyService {
     for (const booking of bookings) {
       const request = booking.quote?.invoiceRequest;
       if (!request || yearOf(courtesyDateOf(booking)) !== year) continue;
+      if (!workedAsPrivateAt(booking.professionalProfile.fiscalProfile, jobDoneAt(booking))) continue;
       if (!(booking.courtesyDocument?.withholding ?? request.withholdingAgent !== false)) continue;
       // L'importo della ricevuta data al cliente, o quanto risulta dal pagamento; senza, la riga resta senza cifra.
       const total = booking.courtesyDocument?.pdfTotalEurCents ?? (booking.jobPayment?.grossAmountEurCents || null);
@@ -487,7 +498,7 @@ export class CourtesyCopyService {
         client: { select: { name: true, surname: true } },
         jobPayment: true,
         finalItems: { select: { name: true, priceEurCents: true }, orderBy: { position: "asc" } },
-        professionalProfile: { select: { businessName: true, fiscalProfile: true } },
+        professionalProfile: { select: { businessName: true, fiscalProfile: { include: { entityPeriods: true } } } },
         quote: { select: { invoiceRequest: true, guidedRequest: { select: { description: true, category: { select: { label: true } } } } } },
       },
     });
@@ -508,8 +519,9 @@ export class CourtesyCopyService {
     const professionalProfileId = booking.professionalProfileId;
     const saved = await this.prisma.courtesyDocument.findUnique({ where: { bookingId } });
 
-    const fiscal = booking.professionalProfile.fiscalProfile;
-    const issuerSnapshot = recipientFromFiscal(fiscal, booking.professionalProfile.businessName);
+    // Chi ha fatto il lavoro, com'era allora: aperta la partita IVA dopo, la
+    // vecchia ricevuta la mostrava accanto a "senza partita IVA".
+    const issuerSnapshot = issuerAt(booking.professionalProfile.fiscalProfile, booking.professionalProfile.businessName, jobDoneAt(booking));
 
     // Il cliente: i dati che ha dato per la ricevuta, altrimenti quelli che
     // scrive il professionista, partendo dal nome della prenotazione (C-05, G-07).
