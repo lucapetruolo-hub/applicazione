@@ -40,6 +40,18 @@ export function displayBusinessName(name: string): string {
 }
 
 /**
+ * Stesso nome dell'attività a parte maiuscole e spazi: "ROSSI IMPIANTI" e
+ * "Rossi Impianti" sono lo stesso nome. Dal 16/12 `displayBusinessName`
+ * riscrive i nomi tutti in maiuscolo al salvataggio, e chi salvava il profilo
+ * senza toccare il nome perdeva il bollino Verificato come se l'avesse cambiato
+ * (docs/changelog/2026-12-22-bollino-tolto-nome-maiuscole.md).
+ */
+export function sameBusinessName(before: string, after: string): boolean {
+  const key = (name: string) => name.trim().replace(/\s+/g, " ").toLocaleLowerCase("it-IT");
+  return key(before) === key(after);
+}
+
+/**
  * Articolo davanti a una data: "il 9 ottobre", ma "l'8 ottobre", "l'11
  * ottobre" e "l'1 ottobre" (controllo della comprensione delle pagine,
  * docs/changelog/2026-12-17-pagine-che-si-capiscono.md: "ultimo il 8 ottobre").
