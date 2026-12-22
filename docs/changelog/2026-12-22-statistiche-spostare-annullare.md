@@ -87,3 +87,15 @@ che senza accesso la riga vecchia non ci sia). Prova alla cieca con due
 lettori nuovi: tutti e due capiscono che la pagina la vede chiunque, cosa c'è
 e cosa mai, e che l'accesso si chiede all'invio. Foto in
 `anteprime/richiesta-chi-vede-cosa/riepilogo-lavori-cercati-pubblica.png`.
+
+## "Non il cognome" e "in automatico" (Luca "1-2 si", 22/12 15:51)
+
+- "vedono solo il tuo nome (non il cognome), la città e il lavoro: email,
+  telefono e via restano nascosti" (anche nella richiesta diretta).
+- Lavori cercati: "riscritto in automatico senza dati personali" (lo scrive
+  l'IA, `RequestBoardService.rewrite`).
+
+**Verifica**: e2e `richiesta-urgente` (4 verdi). Prova alla cieca con due
+lettori nuovi: tutti e due capiscono che il cognome non si vede e che il testo
+lo riscrive il sito in automatico. Foto
+`anteprime/richiesta-chi-vede-cosa/riepilogo-nome-senza-cognome.png`.
