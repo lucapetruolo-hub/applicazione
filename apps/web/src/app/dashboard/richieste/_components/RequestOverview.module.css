@@ -4,7 +4,7 @@
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -79,6 +79,7 @@
 
 @media (max-width: 660px) {
   .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
   }
   .tile {
@@ -99,6 +100,21 @@
   .tileDetail,
   .long {
     display: none;
+  }
+  /* "Tutte" su una riga sua sopra gli altri quattro: in cinque affiancati i nomi non ci stanno. */
+  .tileAll {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .tileAll .tileLabel {
+    font-size: 16px;
+  }
+  .tileAll .tileDetail {
+    display: block;
+    margin-left: auto;
   }
   .short {
     display: inline;

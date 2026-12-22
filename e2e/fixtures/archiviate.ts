@@ -53,5 +53,5 @@ export async function checkSingleRequestArchiveAndRestore(prisma: PrismaClient, 
   await page.context().close();
 }
 
-// Le schede di stato hanno il numero nel nome ("Tutte 1"): così non si confondono con "Tutte" di A domicilio/Online.
+// Le schede di stato hanno il numero nel nome ("Tutte 1").
 export const stateTab = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}( \\d+)?$`) }).and(page.locator("[aria-pressed]"));

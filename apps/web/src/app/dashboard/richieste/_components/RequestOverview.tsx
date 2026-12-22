@@ -111,8 +111,23 @@ export function StatusTiles({
   active: string;
   onSelect: (key: TileKey | "tutte") => void;
 }) {
+  // Annullate e chiuse non hanno un riquadro loro: lo si dice qui, o la somma degli altri quattro non torna.
+  const closed = (counts.annullata ?? 0) + (counts.scaduta ?? 0);
   return (
     <div className={styles.tiles} role="group" aria-label="Lavori per stato">
+      {/* "Tutte" di nuovo in vista (Luca, 22/12/2026, docs/changelog/2026-12-22-riquadro-tutte.md):
+          ritoccare il riquadro scelto per tornare indietro non lo capiva nessuno. */}
+      <button
+        type="button"
+        className={`${styles.tile} ${styles.tileAll}${active === "tutte" ? ` ${styles.tileActive}` : ""}`}
+        style={{ "--tile-color": "var(--c-cianografiaPieno, #1e6b6e)" } as CSSProperties}
+        aria-pressed={active === "tutte"}
+        onClick={() => onSelect("tutte")}
+      >
+        <span className={styles.tileNumber}>{counts.tutte ?? 0}</span>
+        <span className={styles.tileLabel}>Tutte</span>
+        {closed ? <span className={styles.tileDetail}>{`anche ${plural(closed, "annullata o chiusa", "annullate o chiuse")}`}</span> : null}
+      </button>
       {TILES.map((tile) => {
         const count = counts[tile.key] ?? 0;
         const pressed = active === tile.key;
@@ -124,7 +139,7 @@ export function StatusTiles({
             className={`${styles.tile}${pressed ? ` ${styles.tileActive}` : ""}`}
             style={{ "--tile-color": tile.color } as CSSProperties}
             aria-pressed={pressed}
-            // Toccare di nuovo il riquadro scelto torna a tutte le richieste.
+            // Anche toccare di nuovo il riquadro scelto torna a tutte le richieste.
             onClick={() => onSelect(pressed ? "tutte" : tile.key)}
           >
             {/* Rosso solo dove tocca al professionista, come il pallino delle pillole di prima (§349). */}
