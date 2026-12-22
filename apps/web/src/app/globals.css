@@ -6793,6 +6793,26 @@ body:has([aria-modal="true"]) .toast-stack {
 .guided-option.is-on .guided-option-track {
   background: #1e6b6e;
 }
+/* Interruttore con la "i" nel testo: tocca solo la levetta (Luca "accorcia", 22/12). */
+.guided-option-split {
+  cursor: default;
+}
+.guided-option-switch {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.guided-option-switch:focus-visible {
+  outline: 2px solid #247c7c;
+  outline-offset: 2px;
+  border-radius: 999px;
+}
 /* Scelta dei tempi "Quando ti serve?" (§344): tre pillole, Oggi in rosso. */
 .guided-timing {
   margin: 0;

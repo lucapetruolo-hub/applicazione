@@ -84,12 +84,24 @@ test("richiesta generale: a quanti arriva, annuncio al lettore di schermo, acces
   await timing(page, "In settimana").check();
   await goToSummary(page);
   await expect(page.getByText("Arriva subito a 12 professionisti della categoria Idraulico nella tua zona")).toBeVisible();
-  // Iscritti e Lavori cercati vedono cose diverse, detto per nome (Luca sì il 22/12).
-  await expect(page.getByText(/i professionisti iscritti vedono solo il tuo nome \(non il cognome\), la città e il lavoro: email, telefono e indirizzo di casa restano nascosti/)).toBeVisible();
-  // Lavori cercati è aperta a tutti: lo dice, con cosa si vede (Luca sì il 22/12).
-  await expect(page.getByText(/nella pagina Lavori cercati, che vede chiunque, anche chi non è iscritto: lì c'è solo il lavoro, riscritto in automatico senza dati personali, e la città \(per i paesi piccoli solo la provincia\)\. Mai nome, foto, indirizzo di casa, telefono o email\. Sparisce quando accetti un preventivo o la richiesta si chiude/)).toBeVisible();
+  // Tre livelli (Luca "accorcia", 22/12): in vista la riga corta sui dati, il dettaglio nella "i".
+  await expect(page.getByText("Prima che accetti un preventivo vedono solo nome, città e lavoro: mai cognome, telefono, email o indirizzo.")).toBeVisible();
+  await page.getByTestId("info-dati-nascosti").click();
+  await expect(page.getByRole("dialog", { name: "I tuoi dati" })).toContainText("Il cognome, l'email, il telefono e l'indirizzo di casa restano nascosti. Li vede solo il professionista di cui accetti il preventivo.");
+  await page.getByRole("button", { name: "Chiudi" }).click();
+  await expect(page.getByText("Se nessuno ti manda un preventivo entro 2 giorni, la mettiamo anche in una pagina che vede chiunque, senza nome né contatti.")).toBeVisible();
+  // La "i" sta fuori dalla levetta: toccarla non spegne l'interruttore.
+  const board = page.getByRole("switch", { name: "Mostra in Lavori cercati" });
+  await expect(board).toHaveAttribute("aria-checked", "true");
+  await page.getByTestId("info-lavori-cercati").click();
+  await expect(page.getByRole("dialog", { name: "Lavori cercati" })).toContainText("vede chiunque, anche chi non è iscritto. Lì c'è solo il lavoro, riscritto in automatico senza dati personali, e la città (per i paesi piccoli solo la provincia). Mai nome, foto, indirizzo di casa, telefono o email. Sparisce quando accetti un preventivo o la richiesta si chiude.");
+  await page.getByRole("button", { name: "Chiudi" }).click();
+  await expect(board).toHaveAttribute("aria-checked", "true");
+  await board.click();
+  await expect(board).toHaveAttribute("aria-checked", "false");
+  await board.click();
   // Senza accesso l'email si chiede all'invio: la riga non dà per scontata un'email che non c'è ancora.
-  await expect(page.getByText("Quando la invii ti chiediamo di accedere o di iscriverti: poi ti avvisiamo per email a ogni preventivo, li confronti e scegli tu.")).toBeVisible();
+  await expect(page.getByText("Accedi o iscriviti quando la invii: poi ti avvisiamo per email a ogni preventivo.")).toBeVisible();
   await expect(page.getByText("Ti avvisiamo per email a ogni preventivo: li confronti e scegli tu.")).toHaveCount(0);
 
   await backToFirstStep(page);

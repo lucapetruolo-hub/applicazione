@@ -110,3 +110,29 @@ lo riscrive il sito in automatico. Foto
 
 **Verifica**: e2e `richiesta-urgente` (4 verdi). La prova alla cieca si fa
 sulla versione accorciata che segue (Luca: "ci sono molte spiegazioni").
+
+## Riepilogo accorciato con la "i" (Luca "accorcia", 22/12 18:18)
+
+Regola dei tre livelli (docs/changelog/2026-12-17-spiegazioni-dietro-la-i.md):
+in vista solo la riga corta sui dati, il dettaglio nella "i".
+- "Prima che accetti un preventivo vedono solo nome, città e lavoro: mai
+  cognome, telefono, email o indirizzo." + "i" "I tuoi dati" (li vede solo il
+  professionista di cui accetti il preventivo).
+- Senza accesso: "Accedi o iscriviti quando la invii: poi ti avvisiamo per
+  email a ogni preventivo."
+- Interruttore: "Se nessuno ti manda un preventivo entro 2 giorni, la mettiamo
+  anche in una pagina che vede chiunque, senza nome né contatti." + "i" "Lavori
+  cercati" (chi la vede, cosa c'è, cosa mai, quando sparisce). Con la "i" la
+  parte che si tocca per accendere o spegnere è solo la levetta
+  (`SendOptionSwitch` con `info`, 44 px), perché una "i" dentro un pulsante non
+  si può toccare.
+
+**Verifica**: e2e `richiesta-urgente` (apre le due "i", controlla che toccare
+la "i" non spenga l'interruttore e che la levetta sì) e
+`spiegazioni-dietro-la-i` (10 verdi). Prova alla cieca: un primo giro con due
+lettori nuovi ha detto che, con tutto nella "i", cognome e telefono nascosti e
+"chiunque" non si vedevano più. Per questo quelle parole sono tornate nella
+riga visibile. Al secondo giro, con altri due lettori nuovi, entrambi capiscono
+nome sì e cognome, telefono, email e indirizzo mai, e che la pagina la vede
+chiunque senza nome. Tutti e due trovano la lunghezza giusta. Foto in
+`anteprime/richiesta-chi-vede-cosa/riep-corto2*.png`.

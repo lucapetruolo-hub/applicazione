@@ -2664,7 +2664,18 @@ function RequestSummary({
   const multiple = categoryLabels.length > 1;
   const emailLine = signedIn
     ? "Ti avvisiamo per email a ogni preventivo: li confronti e scegli tu."
-    : "Quando la invii ti chiediamo di accedere o di iscriverti: poi ti avvisiamo per email a ogni preventivo, li confronti e scegli tu.";
+    : "Accedi o iscriviti quando la invii: poi ti avvisiamo per email a ogni preventivo.";
+  // Tre livelli (docs/changelog/2026-12-17-spiegazioni-dietro-la-i.md): in vista la riga corta sui dati, il dettaglio nella "i" (Luca "accorcia", 22/12).
+  const hiddenInfo = (
+    <InfoTip label="cosa resta nascosto" title="I tuoi dati" testId="info-dati-nascosti">
+      Il cognome, l'email, il telefono e l'indirizzo di casa restano nascosti. Li vede solo il professionista di cui accetti il preventivo.
+    </InfoTip>
+  );
+  const boardInfo = (
+    <InfoTip label="la pagina Lavori cercati" title="Lavori cercati" testId="info-lavori-cercati">
+      Lavori cercati è una pagina del sito che vede chiunque, anche chi non è iscritto. Lì c'è solo il lavoro, riscritto in automatico senza dati personali, e la città (per i paesi piccoli solo la provincia). Mai nome, foto, indirizzo di casa, telefono o email. Sparisce quando accetti un preventivo o la richiesta si chiude.
+    </InfoTip>
+  );
   // "professionisti di Idraulico" suonava male alla prova alla cieca (Luca sì il 22/12,
   // docs/changelog/2026-12-22-statistiche-spostare-annullare.md).
   const categoryGroup = `${multiple ? "delle categorie" : "della categoria"} ${categoriesText}`;
@@ -2698,7 +2709,7 @@ function RequestSummary({
             ) : null}
             <li>{emailLine}</li>
             {/* Iscritti e "Lavori cercati" vedono cose diverse: detto per nome (prova alla cieca, Luca sì il 22/12). Cognome ed email nascosti come in clientNameForProfessional e §5.9. */}
-            <li>Finché non accetti un preventivo, i professionisti iscritti vedono solo il tuo nome (non il cognome), la città e il lavoro: email, telefono e indirizzo di casa restano nascosti.</li>
+            <li>Prima che accetti un preventivo vedono solo nome, città e lavoro: mai cognome, telefono, email o indirizzo. {hiddenInfo}</li>
           </ul>
         ) : professionalName ? (
           <ul>
@@ -2706,7 +2717,7 @@ function RequestSummary({
               La richiesta arriva solo a {professionalName}
               {isUrgent ? " (segnata come urgente)" : ""}, che ti risponde con un preventivo.
             </li>
-            <li>Finché non accetti un preventivo vede solo il tuo nome (non il cognome), la città e il lavoro: email, telefono e indirizzo di casa restano nascosti.</li>
+            <li>Prima che accetti un preventivo vede solo nome, città e lavoro: mai cognome, telefono, email o indirizzo. {hiddenInfo}</li>
           </ul>
         ) : (
           <ul>
@@ -2734,7 +2745,7 @@ function RequestSummary({
             )}
             <li>{emailLine}</li>
             {/* Iscritti e "Lavori cercati" vedono cose diverse: detto per nome (prova alla cieca, Luca sì il 22/12). Cognome ed email nascosti come in clientNameForProfessional e §5.9. */}
-            <li>Finché non accetti un preventivo, i professionisti iscritti vedono solo il tuo nome (non il cognome), la città e il lavoro: email, telefono e indirizzo di casa restano nascosti.</li>
+            <li>Prima che accetti un preventivo vedono solo nome, città e lavoro: mai cognome, telefono, email o indirizzo. {hiddenInfo}</li>
           </ul>
         )}
       </div>
@@ -2759,7 +2770,8 @@ function RequestSummary({
             checked={boardAllowed}
             onToggle={onToggleBoard}
             title="Poi in Lavori cercati"
-            description="Se nessuno ti manda un preventivo neanche dopo l'inoltro, dopo 2 giorni la mostriamo anche nella pagina Lavori cercati, che vede chiunque, anche chi non è iscritto: lì c'è solo il lavoro, riscritto in automatico senza dati personali, e la città (per i paesi piccoli solo la provincia). Mai nome, foto, indirizzo di casa, telefono o email. Sparisce quando accetti un preventivo o la richiesta si chiude."
+            description="Senza preventivi neanche dopo l'inoltro, dopo 2 giorni la mettiamo in una pagina che vede chiunque, senza nome né contatti."
+            info={boardInfo}
           />
         ) : null}
         {!professionalName && !chosen && !isUrgent ? (
@@ -2770,9 +2782,10 @@ function RequestSummary({
             title="Mostra in Lavori cercati"
             description={
               waiting
-                ? "La mostriamo subito anche nella pagina Lavori cercati, così chi fa questo lavoro ti trova prima. La vede chiunque, anche chi non è iscritto: lì c'è solo il lavoro, riscritto in automatico senza dati personali, e la città (per i paesi piccoli solo la provincia). Mai nome, foto, indirizzo di casa, telefono o email. Sparisce quando accetti un preventivo o la richiesta si chiude."
-                : "Se in 2 giorni nessuno ti manda un preventivo, la mostriamo anche nella pagina Lavori cercati, che vede chiunque, anche chi non è iscritto: lì c'è solo il lavoro, riscritto in automatico senza dati personali, e la città (per i paesi piccoli solo la provincia). Mai nome, foto, indirizzo di casa, telefono o email. Sparisce quando accetti un preventivo o la richiesta si chiude."
+                ? "La mettiamo subito anche in una pagina che vede chiunque, senza nome né contatti: chi fa questo lavoro ti trova prima."
+                : "Se nessuno ti manda un preventivo entro 2 giorni, la mettiamo anche in una pagina che vede chiunque, senza nome né contatti."
             }
+            info={boardInfo}
           />
         ) : null}
       </div>
@@ -2856,13 +2869,43 @@ function SendOptionSwitch({
   onToggle,
   title,
   description,
+  info,
 }: {
   id: string;
   checked: boolean;
   onToggle: () => void;
   title: string;
   description: string | null;
+  /** Spiegazione dietro la "i": l'interruttore diventa solo la levetta, perché una "i" dentro un pulsante non si può toccare. */
+  info?: ReactNode;
 }) {
+  if (info) {
+    return (
+      <div className={`guided-option guided-option-split${checked ? " is-on" : ""}`}>
+        <span className="guided-option-text">
+          <strong id={`${id}-title`}>{title}</strong>
+          {description ? (
+            <small id={`${id}-desc`} data-riga-breve="">
+              {description} {info}
+            </small>
+          ) : null}
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={checked}
+          aria-labelledby={`${id}-title`}
+          aria-describedby={description ? `${id}-desc` : undefined}
+          className="guided-option-switch"
+          onClick={onToggle}
+        >
+          <span className="guided-option-track" aria-hidden>
+            <span />
+          </span>
+        </button>
+      </div>
+    );
+  }
   return (
     <button
       type="button"
