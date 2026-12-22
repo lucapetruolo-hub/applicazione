@@ -235,6 +235,8 @@ const issueVariant = (file: string, type: string, to: Entry["to"], payload: Reco
 };
 issueVariant("job_issue_escalated-account-chiuso", "JOB_ISSUE_ESCALATED", "Professionista", { evidenceDueAt: inThreeDays, accountClosed: true });
 // Dopo una segnalazione il saldo riparte tra 24 ore (`BALANCE_AFTER_ISSUE_HOURS`), non tra 3 giorni.
+// Prezzo finale sopra il più basso e sotto il massimo: le 48 ore prima di prendere il resto (docs/changelog/2026-12-22-scritte-pagamenti-meno-parole.md).
+issueVariant("job_balance_due-48-ore", "JOB_BALANCE_DUE", "Cliente", { guidedRequestId: "esempio", bookingId: "esempio", amountEurCents: 11400, autoChargeAt: "2026-12-24T22:00:00.000Z", finalAmountEurCents: 15000, paidEurCents: 3600, quoteMinEurCents: 12000, quoteMaxEurCents: 16000 });
 issueVariant("job_balance_due-dopo-segnalazione", "JOB_BALANCE_DUE", "Cliente", { amountEurCents: 14400, autoChargeAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(), finalAmountEurCents: 18000, paidEurCents: 3600, afterIssue: true, issueOutcome: "REJECTED" });
 issueVariant("job_balance_due-dopo-segnalazione-risolta", "JOB_BALANCE_DUE", "Cliente", { amountEurCents: 14400, autoChargeAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(), finalAmountEurCents: 18000, paidEurCents: 3600, afterIssue: true, issueOutcome: "RESOLVED" });
 // Segnalazione chiusa con il prezzo sopra il massimo: il resto non lo prendiamo da soli (docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md).

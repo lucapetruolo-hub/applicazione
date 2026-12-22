@@ -35,11 +35,11 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const section = page.locator("#pagamento-online");
     // 46: il resto si addebita da solo sulla stessa carta, se resta dentro il preventivo.
     await expect(section).toContainText(
-      'Il resto, a lavoro finito: Se hai scelto "Con la carta, sul sito", quando accetti paghi l\'acconto scritto nel preventivo. A lavoro finito il resto lo prendiamo dalla stessa carta, se il prezzo finale non supera il massimo del preventivo che hai accettato e non ci sono voci che nel preventivo non c\'erano. Un esempio, con un preventivo da 120 a 160 €: se il prezzo finale è 120 €, prendiamo subito il resto; se è più alto, per esempio 150 €, prima ti scriviamo il prezzo e aspettiamo 48 ore. Se ti va bene non devi fare nulla e dopo le 48 ore prendiamo il resto; se non ti va bene, entro le 48 ore scegli "C\'è un problema" e non prendiamo nulla finché la segnalazione è aperta.',
+      'Come si paga: Se hai scelto "Con la carta, sul sito", quando accetti paghi l\'acconto scritto nel preventivo. A lavoro finito il resto lo prendiamo dalla stessa carta, in uno di questi tre modi.',
     );
     // 47: i 7 giorni per segnalare partono dallo stesso momento dei 7 giorni dello sblocco, con le stesse parole.
     await expect(section).toContainText("7 giorni dopo che il professionista ha segnato il lavoro come terminato i soldi passano a lui");
-    await expect(section).toContainText("Finché non hai confermato, hai gli stessi 7 giorni dopo che il professionista ha segnato il lavoro come terminato, o dalla fine dell'appuntamento se non si è presentato, per aprire la scheda del lavoro");
+    await expect(section).toContainText("Finché non hai confermato, hai 7 giorni dopo che il professionista ha segnato il lavoro come terminato, o dalla fine dell'appuntamento se non si è presentato.");
     await expect(section).not.toContainText("giorni dalla fine del lavoro");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await section.getByText("Cosa succede ai soldi", { exact: false }).first().scrollIntoViewIfNeeded();

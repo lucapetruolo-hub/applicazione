@@ -160,7 +160,7 @@ test("Problemi e rimborsi: il resto lo prendiamo dalla stessa carta, e cosa succ
     // 82: parole di tutti i giorni al posto di "si addebita".
     await expect(main).toContainText("A lavoro finito il resto lo prendiamo dalla stessa carta");
     await expect(main).not.toContainText(/si paga da sol|pagamento parte/);
-    await expect(main).toContainText("non prendiamo nulla da soli dalla tua carta");
+    await expect(main).toContainText("Non prendiamo nulla da soli dalla tua carta");
     await expect(main).not.toContainText(/addebit/i);
     // 78: non finisce più su "il resto rimane da pagare": dice cosa succede dopo, come nei Termini.
     const rest = page.getByText("e il resto rimane da pagare: te lo ricordiamo per email e ti scrive il nostro team.", { exact: false }).first();

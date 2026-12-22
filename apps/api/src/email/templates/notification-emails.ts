@@ -12,6 +12,7 @@ import {
   ONLINE_LONG_HOLD_ALERT_DAYS,
   ONLINE_APP_FEE_PERCENT,
   ONLINE_RELEASE_DAYS,
+  ONLINE_PAYMENT_HOW_HREF,
   ONLINE_RELEASE_RULE,
   PAYOUT_BANK_DAYS,
   REFUND_CARD_WHEN,
@@ -200,8 +201,10 @@ function quoteTotalDetail(payload: Record<string, unknown>): { label: string; va
 // lettori sapeva dirlo (Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
 // "Non devi pagare nulla": una fattura in arrivo sembrava un conto da pagare, come in "Come vieni pagato"
 // (Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
-const FEE_NOTICE_LINE =
-  "Con il pulsante qui sotto apri l'avviso di trattenuta in PDF: è il conto di quanto abbiamo trattenuto su questo lavoro, non è una fattura. La fattura delle trattenute arriva a inizio mese nel tuo cassetto fiscale, la tua area sul sito dell'Agenzia delle Entrate: le trattenute sono già tolte da quello che ricevi, non devi pagare nulla.";
+// Corta, sotto il pulsante: che la fattura delle trattenute arriva ogni mese e i giorni del bonifico li dice
+// "Come vieni pagato", a un tocco; il cassetto fiscale qui non è più nominato (scelta 106 di Luca del
+// 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-meno-parole.md).
+const FEE_NOTICE_LINE = "L'avviso di trattenuta non è una fattura: le trattenute sono già tolte da quello che ricevi, non devi pagare nulla.";
 /** Apre il lavoro con i documenti già aperti, dove c'è "Avviso di trattenuta" (docs/changelog/2026-11-26-avviso-trattenuta.md). */
 const proFeeNoticeLink = (payload: Payload) => ({
   label: "Scarica l'avviso di trattenuta",
@@ -214,7 +217,13 @@ const proFeeNoticeLink = (payload: Payload) => ({
  */
 // "Lo ricevi in banca quando conferma" non era esatto: alla conferma si sblocca, poi il bonifico ci mette
 // `PAYOUT_BANK_DAYS` (Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
-const PRO_RELEASE_LINE = `Si sblocca quando il cliente conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi. Poi il bonifico arriva sulla tua banca in ${PAYOUT_BANK_DAYS}.`;
+const PRO_RELEASE_LINE = `Si sblocca quando il cliente conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi.`;
+// Su una riga sua: tolta dall'email, due lettori su due non sapevano più quando i soldi arrivano in banca
+// (prova alla cieca del 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-meno-parole.md).
+const PRO_BANK_LINE = `Poi il bonifico arriva sulla tua banca in ${PAYOUT_BANK_DAYS}.`;
+/** Nelle email la "i" non esiste: il dettaglio sta nella pagina (Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-meno-parole.md). */
+const clientHowLink = () => ({ label: "Come funziona il pagamento online", url: `${frontendUrl()}${ONLINE_PAYMENT_HOW_HREF}` });
+const proHowLink = () => ({ label: "Come vieni pagato", url: `${frontendUrl()}/per-professionisti/pagamenti` });
 /** Saldo che non parte da solo: prezzo finale sopra il massimo del preventivo, o voci che nel preventivo non c'erano. */
 function balanceNeedsCheck(payload: Payload): boolean {
   return payload.aboveQuote === true || payload.newItems === true;
@@ -226,7 +235,7 @@ function balanceNeedsCheck(payload: Payload): boolean {
  */
 function issueClosedLine(payload: Payload, ctx: NotificationEmailContext): string {
   const about = `sul lavoro per **${job(ctx)}** con **${pro(ctx)}**`;
-  if (payload.issueOutcome === "REJECTED") return `La tua segnalazione ${about} non è stata accolta: il motivo è nell'email "Decisione sulla segnalazione" che ti abbiamo mandato.`;
+  if (payload.issueOutcome === "REJECTED") return `La tua segnalazione ${about} non è stata accolta: il motivo è nell'email "Decisione sulla segnalazione".`;
   if (payload.issueOutcome === "RESOLVED") return `Hai chiuso la segnalazione ${about}: ci hai detto che avete risolto.`;
   return `La segnalazione ${about} è chiusa.`;
 }
@@ -241,11 +250,9 @@ function balanceLeftAfterIssue(payload: Payload): string {
     payload.newItems === true
       ? "Nel prezzo finale ci sono voci che nel preventivo non c'erano"
       : payload.aboveQuote === true
-        ? "Il prezzo finale supera il massimo del preventivo che hai accettato"
+        ? "Il prezzo finale supera il massimo del preventivo"
         : null;
-  return why
-    ? `${why}: per questo il resto non lo prendiamo noi dalla tua carta, lo paghi tu con il pulsante qui sotto.`
-    : "Il resto lo paghi tu con il pulsante qui sotto: non lo prendiamo noi dalla tua carta.";
+  return why ? `${why}: il resto non lo prendiamo noi dalla carta, lo paghi tu qui sotto.` : "Il resto lo paghi tu qui sotto: non lo prendiamo noi dalla carta.";
 }
 /**
  * Entro quando, e cosa succede quel giorno (`releaseIfDue`): il già pagato passa al professionista comunque, pagato o
@@ -254,30 +261,35 @@ function balanceLeftAfterIssue(payload: Payload): string {
 function paidGoesIfUnpaid(payload: Payload): string {
   const day = str(payload.releaseDueAt) ? formatDayTime(str(payload.releaseDueAt)!) : null;
   const paid = typeof payload.paidEurCents === "number" && payload.paidEurCents > 0 ? formatEur(payload.paidEurCents) : null;
-  const unpaid = "Se non lo paghi, te lo ricordiamo per email e ti scrive il nostro team.";
-  if (!day) return unpaid;
-  return `Pagalo entro **${day}**. ${paid ? `Quel giorno i **${paid}** che hai già pagato passano al professionista, anche se il resto non è pagato. ` : ""}${unpaid}`;
+  // "Te lo ricordiamo e ti scrive il nostro team" sta nella pagina che il link in fondo apre: nell'email era
+  // letto come un sollecito anche con "ti scrive" (prova alla cieca del 22/12/2026).
+  if (!day) return "Se non lo paghi, te lo ricordiamo per email.";
+  return `Pagalo entro **${day}**.${paid ? ` Quel giorno i **${paid}** che hai già pagato passano al professionista, anche se il resto non è pagato.` : ""}`;
 }
-function paidStaysRule(payload: Payload): string {
-  const day = str(payload.releaseDueAt) ? formatDayTime(str(payload.releaseDueAt)!) : `${ONLINE_RELEASE_DAYS} giorni da quando il professionista ha segnato il lavoro come terminato`;
-  if (typeof payload.paidEurCents !== "number" || payload.paidEurCents <= 0) return `Per segnalare un problema hai tempo fino a ${day}.`;
-  // La domanda davanti: senza, "se non fai nulla non prendiamo niente" e "se non segnali nulla passano al professionista"
-  // sembravano contraddirsi (parlano di soldi diversi, prova alla cieca del 22/12/2026).
-  return `E i **${formatEur(payload.paidEurCents)}** che hai già pagato? Se segnali un problema restano fermi: il professionista non li riceve finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi. Se non segnali nulla entro ${day}, passano al professionista.`;
-}
-/** Al cliente, perché il saldo non parte da solo dalla carta (`autoChargeBalance` in BookingsService). */
+/**
+ * Saldo che non parte da solo dalla carta (`autoChargeBalance` in BookingsService): il perché, poi le tre strade,
+ * una riga l'una. Prima erano due paragrafi fitti e i lettori della prova alla cieca chiedevano proprio
+ * "sei d'accordo / non sei d'accordo / non fai nulla" su tre righe (Luca, 22/12/2026,
+ * docs/changelog/2026-12-22-scritte-pagamenti-meno-parole.md). Il resto ("restano fermi finché…") sta nella pagina.
+ */
 function balanceDueReason(payload: Payload): string[] {
-  // Un solo pulsante, che apre il lavoro: da lì si paga o si segnala (alla prova alla cieca "dalla pagina del lavoro" non si sapeva dov'era).
-  // E se non faccio nulla? Niente parte dalla carta e il saldo resta da pagare (`balanceUnpaidAt`): prima non era
-  // scritto (prova alla cieca e Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
-  const choice = `Il pulsante qui sotto apre il lavoro: se sei d'accordo paghi il saldo, se non lo sei scegli "${CLIENT_TO_DO_WORDS.problem}". Se non fai nulla non prendiamo niente da soli dalla tua carta: il saldo resta da pagare e te lo ricordiamo.`;
-  // Di quanto è salito, quando le cifre ci sono: alla prova alla cieca il conto "180 meno 160" si faceva a mano (scelta 60 di Luca del 20/12/2026).
   const over = typeof payload.finalAmountEurCents === "number" && typeof payload.quoteMaxEurCents === "number" ? payload.finalAmountEurCents - payload.quoteMaxEurCents : 0;
-  if (payload.aboveQuote === true)
-    return [`Il prezzo finale supera ${over > 0 && payload.quoteMaxEurCents ? `di **${formatEur(over)}** il massimo del` : "il"} preventivo che hai accettato: per questo non lo prendiamo noi dalla tua carta. ${choice}`];
-  if (payload.newItems === true) return [`Nel prezzo finale ci sono voci che nel preventivo non c'erano: per questo non lo prendiamo noi dalla tua carta. ${choice}`];
-  if (payload.autoChargeFailed === true) return ["Non siamo riusciti a prendere il saldo dalla carta che hai usato per l'acconto: per questo ti chiediamo di pagarlo con il pulsante qui sotto."];
-  return ["Paga il saldo online per completare il pagamento."];
+  if (payload.autoChargeFailed === true && !balanceNeedsCheck(payload)) return ["Non siamo riusciti a prendere il saldo dalla carta dell'acconto: pagalo con il pulsante qui sotto."];
+  if (!balanceNeedsCheck(payload)) return ["Resta da pagare il saldo: lo paghi con il pulsante qui sotto."];
+  const why =
+    payload.aboveQuote === true
+      ? `Il prezzo finale supera ${over > 0 && payload.quoteMaxEurCents ? `di **${formatEur(over)}** il massimo del` : "il"} preventivo`
+      : "Nel prezzo finale ci sono voci che nel preventivo non c'erano";
+  const day = str(payload.releaseDueAt) ? formatDayTime(str(payload.releaseDueAt)!) : null;
+  const paid = typeof payload.paidEurCents === "number" && payload.paidEurCents > 0 ? formatEur(payload.paidEurCents) : null;
+  return [
+    `${why}: il saldo non lo prendiamo noi dalla carta.`,
+    "Se sei d'accordo, apri il lavoro e paga il saldo con la carta.",
+    `Se non lo sei, apri il lavoro e scegli "${CLIENT_TO_DO_WORDS.problem}"${day ? ` entro **${day}**` : ""}.`,
+    day && paid
+      ? `Se non fai nulla, quel giorno i **${paid}** già pagati passano al professionista. Il saldo resta da pagare: te lo ricordiamo per email.`
+      : "Se non fai nulla non prendiamo niente dalla carta: il saldo resta da pagare e te lo ricordiamo.",
+  ];
 }
 /**
  * Il conto del pagamento sbloccato: quanto ha pagato il cliente, quanto abbiamo trattenuto, quanto parte in
@@ -1644,11 +1656,13 @@ const BUILDERS: Record<string, Builder> = {
     paragraphs: [
       `Il cliente ha pagato online l'acconto per il lavoro **${job(ctx)}**.`,
       PRO_RELEASE_LINE,
-      FEE_NOTICE_LINE,
+      PRO_BANK_LINE,
     ],
     details: proJobDetails(ctx, typeof payload.amountEurCents === "number" ? paidNetDetails("Acconto", payload.amountEurCents) : []),
     cta: proFeeNoticeLink(payload),
     secondaryLink: proRequests("Apri il lavoro"),
+    after: [FEE_NOTICE_LINE],
+    helpLink: proHowLink(),
   }),
   JOB_BALANCE_PAID: (payload, ctx) => ({
     kind: "notification",
@@ -1658,11 +1672,13 @@ const BUILDERS: Record<string, Builder> = {
     paragraphs: [
       `Il cliente ha pagato online il saldo per il lavoro **${job(ctx)}**.`,
       PRO_RELEASE_LINE,
-      FEE_NOTICE_LINE,
+      PRO_BANK_LINE,
     ],
     details: typeof payload.amountEurCents === "number" ? paidNetDetails("Saldo", payload.amountEurCents) : undefined,
     cta: proFeeNoticeLink(payload),
     secondaryLink: proRequests("Apri il lavoro"),
+    after: [FEE_NOTICE_LINE],
+    helpLink: proHowLink(),
   }),
   JOB_BALANCE_DUE: (payload, ctx) =>
     // Promemoria a metà dei 7 giorni, una volta sola e mai di notte (`remindUnpaidBalances`, Luca 22/12/2026,
@@ -1694,12 +1710,12 @@ const BUILDERS: Record<string, Builder> = {
             ...(payload.afterIssue === true
               ? [
                   issueClosedLine(payload, ctx),
-                  `Per questo il resto del prezzo finale torna da pagare: **${formatAutoChargeDay(payload.autoChargeAt)}** lo prendiamo dalla carta che hai usato per l'acconto. Se tocchi **${CLIENT_TO_DO_WORDS.allGood}** nella scheda del lavoro, lo prendiamo subito.`,
+                  `Per questo **${formatAutoChargeDay(payload.autoChargeAt)}** prendiamo il resto dalla carta che hai usato per l'acconto. Se tocchi **${CLIENT_TO_DO_WORDS.allGood}** nella scheda del lavoro, lo prendiamo subito.`,
                 ]
               : [
                   `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**${typeof payload.finalAmountEurCents === "number" ? `, con un prezzo finale di **${formatEur(payload.finalAmountEurCents)}**` : ""}: è dentro il preventivo che hai accettato.`,
-                  `Se il prezzo va bene non devi fare nulla: ${formatAutoChargeDay(payload.autoChargeAt)} prendiamo il resto dalla carta dell'acconto.${payload.clientConfirmed === true ? "" : ` Se tocchi **${CLIENT_TO_DO_WORDS.allGood}** nella scheda del lavoro, lo prendiamo subito.`}`,
-                  "Se non sei d'accordo, segnala un problema dalla pagina del lavoro: non prendiamo nulla dalla carta finché la segnalazione è aperta.",
+                  `Se va bene non devi fare nulla: **${formatAutoChargeDay(payload.autoChargeAt)}** prendiamo il resto dalla carta dell'acconto.${payload.clientConfirmed === true ? "" : ` Se tocchi **${CLIENT_TO_DO_WORDS.allGood}** nella scheda del lavoro, lo prendiamo subito.`}`,
+                  `Se non sei d'accordo, prima di quel momento apri il lavoro e scegli "${CLIENT_TO_DO_WORDS.problem}": non prendiamo nulla.`,
                 ]),
           ],
           // Dopo una segnalazione il conto intero: senza, "resto 144 €" su "prezzo finale 244 €" lasciava da fare la sottrazione.
@@ -1710,6 +1726,7 @@ const BUILDERS: Record<string, Builder> = {
                 ? [{ label: "Resto da pagare con la carta", value: formatEur(payload.amountEurCents) }]
                 : undefined,
           cta: { label: "Controlla il lavoro", url: `${frontendUrl()}/le-mie-richieste` },
+          helpLink: clientHowLink(),
         }
       : {
     kind: "notification",
@@ -1724,12 +1741,9 @@ const BUILDERS: Record<string, Builder> = {
     paragraphs:
       payload.afterIssue === true
         ? [issueClosedLine(payload, ctx), balanceLeftAfterIssue(payload), paidGoesIfUnpaid(payload)]
-        : [
-            `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**.`,
-            ...balanceDueReason(payload),
-            balanceNeedsCheck(payload) ? paidStaysRule(payload) : ONLINE_RELEASE_RULE,
-          ],
+        : [`**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**.`, ...balanceDueReason(payload)],
     details: balanceDueDetails(payload),
+    helpLink: clientHowLink(),
     // Apre il lavoro, non l'elenco: lì ci sono sia il pagamento sia "Segnala un problema". Con il prezzo sopra il
     // preventivo o con voci nuove il pulsante si chiama "Apri il lavoro": "Paga il saldo" come unica strada anche
     // per segnalare faceva paura (prova alla cieca e Luca, 21/12/2026).
@@ -1752,9 +1766,10 @@ const BUILDERS: Record<string, Builder> = {
       details: paymentDetails(payload, ctx, balance ? "Saldo pagato" : "Acconto pagato"),
       cta: { label: "Apri il lavoro", url: clientJobUrl(payload) },
       after: [
-        `I soldi arrivano al professionista quando confermi che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'ha segnato come terminato. Se qualcosa non va, segnalalo dal lavoro prima di confermare.`,
+        `Il professionista li riceve quando confermi che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'ha segnato come terminato, se non segnali problemi.`,
         NOT_A_RECEIPT,
       ],
+      helpLink: clientHowLink(),
     };
   },
   // Saldo addebitato da solo sulla carta dell'acconto (§267).
@@ -1764,12 +1779,18 @@ const BUILDERS: Record<string, Builder> = {
     greeting: ctx.name,
     title: "Saldo pagato",
     paragraphs: [
-      `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**: abbiamo preso il saldo dalla carta che hai usato per l'acconto, come previsto quando hai accettato il preventivo.`,
+      `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**: abbiamo preso il saldo dalla carta dell'acconto, come previsto dal preventivo che hai accettato.`,
       // La data, come nell'email del conto finale: "7 giorni dopo che l'ha segnato" lasciava da indovinare il giorno
       // (prova alla cieca e Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md).
-      str(payload.releaseDueAt)
-        ? `Il professionista riceve i soldi quando confermi che il lavoro è terminato, oppure **${formatDayTime(str(payload.releaseDueAt)!)}** se prima non segnali problemi. Se è tutto a posto tocca **${CLIENT_TO_DO_WORDS.allGood}**: confermi sul sito, l'email da sola non conferma nulla. Se qualcosa non va, entro quel momento tocca **${CLIENT_TO_DO_WORDS.problem}** qui sotto, invece di confermare.`
-        : `${ONLINE_RELEASE_RULE} Se qualcosa non va, prima di confermare apri il lavoro e scegli "${CLIENT_TO_DO_WORDS.problem}".`,
+      // Una riga per caso, come nell'email del conto finale: in un paragrafo solo erano 44 parole
+      // (scelta 106 di Luca del 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-meno-parole.md).
+      ...(str(payload.releaseDueAt)
+        ? [
+            `Se è tutto a posto tocca **${CLIENT_TO_DO_WORDS.allGood}** e confermi sul sito: leggere questa email non basta.`,
+            `Se qualcosa non va tocca **${CLIENT_TO_DO_WORDS.problem}** entro **${formatDayTime(str(payload.releaseDueAt)!)}**.`,
+            "Se non fai nulla, quel giorno i soldi passano al professionista.",
+          ]
+        : [`${ONLINE_RELEASE_RULE} Se qualcosa non va, prima di confermare apri il lavoro e scegli "${CLIENT_TO_DO_WORDS.problem}".`]),
     ],
     detailsTitle: "Il tuo pagamento",
     details: paymentDetails(payload, ctx, "Saldo pagato"),
@@ -1779,6 +1800,7 @@ const BUILDERS: Record<string, Builder> = {
     // Solo finché il cliente può ancora segnalare (stessa condizione della data).
     ...(str(payload.releaseDueAt) ? { secondaryLink: toDoLink(payload, "CONFIRM_DONE", "complete", CLIENT_TO_DO_WORDS.problem, true) } : {}),
     after: [NOT_A_RECEIPT],
+    helpLink: clientHowLink(),
   }),
   JOB_BALANCE_UNPAID: (_payload, ctx) => ({
     kind: "notification",
