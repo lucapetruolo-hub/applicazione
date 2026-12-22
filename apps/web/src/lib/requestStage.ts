@@ -90,6 +90,13 @@ export const INTERRUPTED_STAGE_STYLE: { label: string; icon: IconName | null; fg
   border: brand.filetto,
 };
 
+/** Lavoro fissato già passato e non ancora chiuso con "Lavoro terminato": scheda, Elenco (docs/changelog/2026-12-22-da-chiudere-annullato-prezzo.md). */
+export const TO_CLOSE_STYLE: { label: string; icon: IconName; fg: string; bg: string; border: string } = {
+  ...REQUEST_STAGE_STYLE.modifica_richiesta,
+  label: "Da chiudere",
+  icon: "clock",
+};
+
 /** Stile della pillola di una richiesta, con il caso "Interrotto". */
 export function stageStyleFor(
   stage: RequestStage,

@@ -308,3 +308,43 @@ test("professionista: un gruppo lungo mostra le prime righe e poi \"Mostra altri
   await expect(more).toHaveCount(0);
   await page.context().close();
 });
+
+for (const [device, size] of [
+  ["telefono", PHONE],
+  ["computer", COMPUTER],
+] as const) {
+  // docs/changelog/2026-12-22-da-chiudere-annullato-prezzo.md
+  test(`professionista: la scheda dice "Da chiudere" e un lavoro annullato non sembra un appuntamento (${device})`, async ({ browser }) => {
+    const { proUserId, toCloseLeadId, nextLeadId } = await setup();
+    const pro = await prisma.professionalProfile.findUniqueOrThrow({ where: { userId: proUserId } });
+    const paolo = await createClient(prisma, "Paolo");
+    const gone = await createRequestWithQuotes(prisma, paolo.id, [pro.id], { start: wallDay(4, "10:00"), description: "Lavastoviglie da collegare" });
+    expect((await acceptQuote(paolo.id, gone.quotes[0]!.id)).ok).toBe(true);
+    await prisma.booking.updateMany({ where: { guidedRequestId: gone.request.id }, data: { status: "CANCELED", canceledBy: "CLIENT", canceledAt: new Date() } });
+    const goneLead = await prisma.lead.findFirstOrThrow({ where: { guidedRequestId: gone.request.id } });
+
+    const page = await pageAsClient(browser, proUserId, size);
+    await page.goto("/dashboard/richieste");
+    const toClose = page.locator(`#request-${toCloseLeadId}`);
+    await expect(toClose.getByText("Da chiudere", { exact: true })).toHaveCount(1);
+    await expect(toClose.getByText("Fissato", { exact: true })).toHaveCount(0);
+    await expect(toClose).toContainText('premi "Lavoro terminato"');
+    // Quello dei prossimi giorni resta "Fissato".
+    await expect(page.locator(`#request-${nextLeadId}`).getByText("Fissato", { exact: true })).toBeVisible();
+
+    const canceled = page.locator(`#request-${goneLead.id}`);
+    await expect(canceled.getByText(/^Era fissato: /)).toBeVisible();
+    await expect(canceled.getByText(/^Era fissato: /)).toHaveCSS("font-weight", "400");
+    await expect(canceled.getByText(/^Appuntamento:/)).toHaveCount(0);
+    await canceled.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `test-results/da-chiudere-${device}-annullato.png` });
+    await tile(page, /Fissati/).click();
+    await expect(toClose).toBeVisible();
+    await page.screenshot({ path: `test-results/da-chiudere-${device}-fissati.png` });
+
+    // Quello che la frase promette: aperta la scheda, il pulsante c'è.
+    await toClose.getByRole("button", { name: "Apri la richiesta" }).click();
+    await expect(toClose.getByRole("button", { name: "Lavoro terminato", exact: true })).toBeVisible();
+    await page.context().close();
+  });
+}
