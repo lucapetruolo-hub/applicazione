@@ -191,7 +191,7 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   ADMIN_JOB_BALANCE_UNPAID: { icon: "⚠️", message: "Un cliente non ha pagato il saldo di un lavoro entro 7 giorni." },
   // Solo una parte ha chiuso il lavoro (docs/CHANGELOG.md §190).
   // Stesse parole di "Tocca a te" (docs/changelog/2026-12-02-email-e-tocca-a-te.md).
-  JOB_CONFIRM_REMINDER: { icon: "⏳", message: "Il professionista ha segnato il lavoro come terminato. Com'è andata? Tocca \"Tutto bene\" o \"C'è stato un problema\"." },
+  JOB_CONFIRM_REMINDER: { icon: "⏳", message: "Il professionista ha segnato il lavoro come terminato. Com'è andata? Tocca \"Tutto bene\" o \"C'è un problema\"." },
   BOOKING_DATE_CHANGE_UNANSWERED: { icon: "⏰", message: "La nuova data non ha ancora risposta: per ora vale l'appuntamento di adesso." },
   JOB_EARLY_DONE_ASKED: { icon: "✅", message: "Il professionista dice che il lavoro è già finito: confermalo se è così." },
   JOB_AUTO_CONFIRMED: { icon: "✅", message: "Un lavoro è stato considerato terminato: non ci hai segnalato problemi in tempo." },

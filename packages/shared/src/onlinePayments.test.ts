@@ -114,3 +114,17 @@ test("ritenuta: tutto online diventa acconto online fino all'80% e saldo di pers
   assert.deepEqual(withholdingPaymentOffer({ paymentOptions: ["ONLINE", "MIXED"], depositPercent: 30 }), { paymentOptions: ["MIXED"], depositPercent: 30 });
   assert.deepEqual(withholdingPaymentOffer({ paymentOptions: ["DIRECT"], depositPercent: 20 }), { paymentOptions: ["DIRECT"], depositPercent: 20 });
 });
+
+test("finestra di conferma: quanto hai pagato con la carta e quanto resta, come lo fa davvero la conferma", async () => {
+  const { confirmJobMoneyLine } = await import("./onlinePayments");
+  const base = { method: "ONLINE" as const, balanceDirect: false, directBalanceEurCents: null, paidEurCents: 3000, refundedEurCents: 0, finalAmountEurCents: 10000, balanceDueEurCents: 7000, balanceAutoChargeAt: null };
+  const line = (o: Partial<typeof base> | Record<string, unknown> = {}) => confirmJobMoneyLine({ ...base, ...o } as never)?.replace(/\u00a0/g, " ");
+  assert.equal(line({ balanceAutoChargeAt: "2026-12-24T10:00:00.000Z" }), "Con la carta finora hai pagato 30,00 €. Confermando paghi anche il resto, 70,00 €, con la stessa carta.");
+  assert.equal(line(), "Con la carta finora hai pagato 30,00 €. Restano 70,00 €: li paghi con “Paga il saldo” sulla scheda del lavoro.");
+  assert.equal(line({ balanceDueEurCents: 0, paidEurCents: 10000 }), "Con la carta hai pagato 100,00 €: è tutto il prezzo finale.");
+  assert.equal(line({ balanceDirect: true, directBalanceEurCents: 7000, balanceDueEurCents: 0 }), "Con la carta hai pagato 30,00 € di acconto. Il resto, 70,00 €, lo paghi direttamente al professionista.");
+  assert.equal(line({ finalAmountEurCents: null, balanceDueEurCents: 0 }), "Con la carta finora hai pagato 30,00 €. Il resto, se c'è, lo vedi quando il professionista scrive il prezzo finale.");
+  assert.equal(line({ paidEurCents: 3000, refundedEurCents: 3000 }), undefined);
+  assert.equal(confirmJobMoneyLine({ ...base, method: "DIRECT" }), null);
+  assert.equal(confirmJobMoneyLine(null), null);
+});

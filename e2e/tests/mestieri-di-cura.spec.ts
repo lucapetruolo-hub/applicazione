@@ -234,7 +234,7 @@ test("segnalazioni dalla scheda di un lavoro da babysitter: foto facoltativa per
   for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
     const page = await pageAsClient(browser, client.id, size);
     await page.goto(`/le-mie-richieste?tab=lavori&open=${request.id}`);
-    await page.getByRole("button", { name: "C'è stato un problema" }).first().click();
+    await page.getByRole("button", { name: "C'è un problema" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Segnala un problema" });
     await dialog.getByRole("radio", { name: /Il lavoro non è andato bene/ }).click();
     await expect(dialog.getByText("Foto o video (opzionale, fino a 5, senza bambini)", { exact: true })).toBeVisible();

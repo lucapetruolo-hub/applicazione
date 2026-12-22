@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
-import { refundDeadlineDay, bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, INTERRUPTED_REVIEW_LATER, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
+import { confirmJobMoneyLine, refundDeadlineDay, bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, INTERRUPTED_REVIEW_LATER, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
 import { AppointmentWhen, useAppointmentMoment } from "./AppointmentWhen";
 import { AddToCalendar } from "./AddToCalendar";
 import { WhatsAppReminderLink } from "@/components/WhatsAppReminderLink";
@@ -383,7 +383,7 @@ export function BookingSection({
   // Dai pulsanti di "Tocca a te" (docs/changelog/2026-12-01-tocca-a-te-cliente.md):
   // ?terminato=<id> apre subito "Lavoro terminato", ?recensione=<id> la recensione,
   // anche con la scheda già aperta (prima la recensione si apriva solo al primo disegno);
-  // ?problema=<id> la segnalazione, da "C'è stato un problema" di "Com'è andata?".
+  // ?problema=<id> la segnalazione, da "C'è un problema" di "Com'è andata?".
   const searchParams = useSearchParams();
   const askedDone = searchParams.get("terminato") === booking.id;
   const askedReview = searchParams.get("recensione") === booking.id;
@@ -1177,13 +1177,21 @@ export function BookingSection({
       {showClientCompleteModal ? (
         <ClientCompleteModal
           directPayment={booking.payment?.method === "DIRECT"}
-          paidOnlineEurCents={booking.payment?.method === "ONLINE" ? Math.max(0, booking.payment.paidEurCents - booking.payment.refundedEurCents) : 0}
+          moneyLine={confirmJobMoneyLine(booking.payment)}
           interrupted={interrupted}
           onReportProblem={
             onReportProblem
               ? () => {
                   setShowClientCompleteModal(false);
                   onReportProblem();
+                }
+              : null
+          }
+          onOpenChat={
+            booking.guidedRequestId
+              ? () => {
+                  setShowClientCompleteModal(false);
+                  setShowTimeline(true);
                 }
               : null
           }

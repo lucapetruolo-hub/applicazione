@@ -57,7 +57,7 @@ export type ClientToDoBooking = {
   serviceMode?: "HOME" | "ONLINE" | null;
   /** Ultimo giorno per segnalare un problema con rimborso (ora di parete), dall'API. */
   issueRefundDeadline?: string | null;
-  /** Segnalazioni ancora possibili: senza, "Com'è andata?" non offre "C'è stato un problema". */
+  /** Segnalazioni ancora possibili: senza, "Com'è andata?" non offre "C'è un problema". */
   issueTypesAllowed?: readonly string[];
   /** "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md): le voci in attesa del sì del cliente. */
   extraItems?: readonly { status: string; name: string; priceEurCents: number }[];
@@ -104,7 +104,7 @@ export const CLIENT_TODO_KIND_LABEL: Record<ClientToDoKind, string> = {
 export const CLIENT_TODO_EVENTS = ["MOSTRATA", "TOCCATA", "FATTA", "EMAIL", "EMAIL_PROBLEMA"] as const;
 /**
  * `EMAIL`: il pulsante principale di un promemoria via email (per "Com'è
- * andata?" è "Tutto bene"); `EMAIL_PROBLEMA`: "C'è stato un problema"
+ * andata?" è "Tutto bene"); `EMAIL_PROBLEMA`: "C'è un problema"
  * dall'email (docs/changelog/2026-12-02-email-e-tocca-a-te.md, sì di Luca del 9/12).
  */
 export type ClientToDoEvent = (typeof CLIENT_TODO_EVENTS)[number];
@@ -122,7 +122,7 @@ export type ClientToDo = {
   text: string;
   action: ClientToDoAction;
   actionLabel: string;
-  /** Seconda risposta di "Com'è andata?": "C'è stato un problema" apre la segnalazione. */
+  /** Seconda risposta di "Com'è andata?": "C'è un problema" apre la segnalazione. */
   problemLabel?: string;
 };
 
@@ -137,7 +137,9 @@ const ORDER: readonly ClientToDoKind[] = CLIENT_TODO_KINDS;
 export const CLIENT_TO_DO_WORDS = {
   question: "Com'è andata?",
   allGood: "Tutto bene",
-  problem: "C'è stato un problema",
+  // Stesso nome sulla scheda, nella finestra di conferma, in "Tocca a te" e nelle email (Luca 22/12/2026,
+  // docs/changelog/2026-12-22-conferma-lavoro-resto-e-chat.md): prima qui era "C'è stato un problema".
+  problem: "C'è un problema",
   review: "Lascia una recensione",
   earlyDone: "Lavoro terminato",
   answer: "Rispondi",

@@ -3,7 +3,7 @@
 import { useState, useRef } from "react";
 import { useDialogFocus } from "@/lib/useDialogFocus";
 import { Button, InfoTip, Text, XStack, YStack, brand } from "@professionisti/ui";
-import { formatEurCents } from "@professionisti/shared";
+import { CLIENT_TO_DO_WORDS } from "@professionisti/shared";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { ButtonWaitBar } from "@/components/WaitBar";
 
@@ -18,20 +18,26 @@ import { ButtonWaitBar } from "@/components/WaitBar";
  */
 export function ClientCompleteModal({
   directPayment,
-  paidOnlineEurCents = 0,
+  moneyLine = null,
   interrupted = false,
   onReportProblem = null,
+  onOpenChat = null,
   problemDeadlineDay = null,
   onClose,
   onConfirm,
 }: {
   directPayment: boolean;
-  /** Pagato finora con la carta, già tolti i rimborsi (scelta di Luca del 20/12/2026: chi conferma vede quanto ha pagato). */
-  paidOnlineEurCents?: number;
+  /**
+   * Con la carta: quanto hai pagato e quanto resta (`confirmJobMoneyLine`). Dal 20/12/2026 chi conferma vede
+   * quanto ha pagato; dal 22/12/2026 anche il resto e come lo paga (Luca, "3 migliorie").
+   */
+  moneyLine?: string | null;
   /** Chiuso con "Interrompi il lavoro": non diciamo "finito" (giro delle novità del 17/12/2026). */
   interrupted?: boolean;
   /** "C'è un problema" nella finestra, accanto al sì (come "Ho un problema" di Vinted, Luca 22/12/2026); null dove la scheda non lo offre. */
   onReportProblem?: (() => void) | null;
+  /** Prima dell'orario "C'è un problema" non c'è: al suo posto "Scrivi al professionista" apre la chat (Luca 22/12/2026). */
+  onOpenChat?: (() => void) | null;
   /** Ultimo giorno per "C'è un problema" ("lunedì 28 dicembre", `refundDeadlineDay`): i lettori volevano una data, non un calcolo. */
   problemDeadlineDay?: string | null;
   onClose: () => void;
@@ -100,8 +106,8 @@ export function ClientCompleteModal({
           <Text fontSize={16} color={brand.grafite70}>
             {directPayment
               ? "Confermando dici anche di aver pagato il professionista. Poi puoi lasciare una recensione."
-              : paidOnlineEurCents > 0
-                ? `Con la carta finora hai pagato ${formatEurCents(paidOnlineEurCents)}. Subito dopo puoi lasciare una recensione.`
+              : moneyLine
+                ? moneyLine
                 : "Subito dopo puoi lasciare una recensione, anche con foto."}
           </Text>
           <Text fontSize={16} color={brand.grafite} data-riga-breve>
@@ -117,12 +123,14 @@ export function ClientCompleteModal({
               {/* Due testi: con il pulsante qui sotto e prima dell'orario, quando la scheda non lo offre ancora
                   ("qui sotto" senza pulsante si contraddiceva, prova alla cieca del 22/12/2026). */}
               {onReportProblem
-                ? `“Non ora” chiude la finestra: il lavoro non si cancella. Se qualcosa non va, premi “C’è un problema” qui sotto${
+                ? `“Non ora” chiude la finestra: il lavoro non si cancella. Se qualcosa non va, premi “${CLIENT_TO_DO_WORDS.problem}” qui sotto${
                     problemDeadlineDay
                       ? ` entro ${problemDeadlineDay}`
                       : ", entro 7 giorni dall’orario di fine del lavoro o da quando il professionista lo segna come terminato, se succede dopo"
                   }. Se non confermi e non segnali nulla, dopo quel giorno il lavoro conta come terminato.`
-                : `“Non ora” chiude la finestra: il lavoro non si cancella. Se qualcosa non va, scrivi al professionista in chat. Dopo l’orario del lavoro sulla scheda trovi anche “C’è un problema”${
+                : `“Non ora” chiude la finestra: il lavoro non si cancella. Se qualcosa non va, ${
+                    onOpenChat ? "premi “Scrivi al professionista” qui sotto" : "scrivi al professionista in chat"
+                  }. Dopo l’orario del lavoro sulla scheda trovi anche “${CLIENT_TO_DO_WORDS.problem}”${
                     problemDeadlineDay ? `, da usare entro ${problemDeadlineDay}` : ": hai 7 giorni per usarlo"
                   }; poi il lavoro conta come terminato.`}
             </InfoTip>
@@ -142,7 +150,11 @@ export function ClientCompleteModal({
           </Button>
           {onReportProblem ? (
             <Button variant="secondary" size="3" height={44} onPress={onReportProblem} disabled={isSaving}>
-              C’è un problema
+              {CLIENT_TO_DO_WORDS.problem}
+            </Button>
+          ) : onOpenChat ? (
+            <Button variant="secondary" size="3" height={44} onPress={onOpenChat} disabled={isSaving}>
+              Scrivi al professionista
             </Button>
           ) : null}
           {/* "Non ora" e non "Annulla": sembrava annullare il lavoro (prova alla cieca del 20/12/2026). */}

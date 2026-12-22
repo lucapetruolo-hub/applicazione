@@ -976,3 +976,38 @@ export function withholdingPaymentOffer(offer: { paymentOptions: JobPaymentChoic
 /** Riga per il cliente che trattiene la ritenuta, nella scelta del pagamento. */
 export const WITHHOLDING_PAYMENT_NOTE =
   "Come azienda trattieni il 20% di ritenuta d'acconto e lo versi allo Stato con l'F24 (codice 1040) entro il 16 del mese dopo. Online paghi al massimo l'80%, il resto lo gestite di persona.";
+
+/**
+ * Riga dei soldi nella finestra "Il lavoro è finito e va bene?" (cliente, pagamento con la carta):
+ * quanto ha già pagato e quanto resta, e come lo paga (Luca, 22/12/2026,
+ * docs/changelog/2026-12-22-conferma-lavoro-resto-e-chat.md). Il resto segue quello che fa davvero
+ * la conferma (`JobPaymentsService.confirmDirect`): col saldo in attesa delle 48 ore parte subito
+ * dalla carta salvata, altrimenti resta "Paga il saldo" sulla scheda; col saldo diretto lo riceve il
+ * professionista; senza prezzo finale il resto non si sa ancora. Null col pagamento diretto o se con la
+ * carta non è passato nulla.
+ */
+export function confirmJobMoneyLine(
+  payment: Pick<JobPaymentSummary, "method" | "balanceDirect" | "directBalanceEurCents" | "paidEurCents" | "refundedEurCents" | "finalAmountEurCents" | "balanceDueEurCents" | "balanceAutoChargeAt"> | null | undefined,
+): string | null {
+  if (!payment || payment.method !== "ONLINE") return null;
+  const paid = Math.max(0, payment.paidEurCents - payment.refundedEurCents);
+  if (paid <= 0) return null;
+  const paidText = formatEurCents(paid);
+  if (payment.finalAmountEurCents === null) {
+    return `Con la carta finora hai pagato ${paidText}. Il resto, se c'è, lo vedi quando il professionista scrive il prezzo finale.`;
+  }
+  if (payment.balanceDirect) {
+    const rest = payment.directBalanceEurCents ?? 0;
+    return rest > 0
+      ? `Con la carta hai pagato ${paidText} di acconto. Il resto, ${formatEurCents(rest)}, lo paghi direttamente al professionista.`
+      : `Con la carta hai pagato ${paidText}: è tutto il prezzo finale.`;
+  }
+  const due = payment.balanceDueEurCents;
+  if (due > 0 && payment.balanceAutoChargeAt) {
+    return `Con la carta finora hai pagato ${paidText}. Confermando paghi anche il resto, ${formatEurCents(due)}, con la stessa carta.`;
+  }
+  if (due > 0) {
+    return `Con la carta finora hai pagato ${paidText}. Restano ${formatEurCents(due)}: li paghi con “Paga il saldo” sulla scheda del lavoro.`;
+  }
+  return `Con la carta hai pagato ${paidText}: è tutto il prezzo finale.`;
+}

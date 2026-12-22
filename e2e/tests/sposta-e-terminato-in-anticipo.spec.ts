@@ -156,10 +156,12 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(clientPage.locator("[data-riga-breve]", { hasText: "Confermando accetti il lavoro." })).toBeVisible();
     await expect(clientPage.getByText("non può più rimborsare", { exact: false })).toHaveCount(0);
     // Prima dell'orario la scheda non offre "C'è un problema": nella finestra solo il sì e "Non ora" (Luca 22/12/2026).
-    await expect(clientPage.getByRole("dialog", { name: "Lavoro terminato" }).getByRole("button", { name: "C’è un problema" })).toHaveCount(0);
+    await expect(clientPage.getByRole("dialog", { name: "Lavoro terminato" }).getByRole("button", { name: "C'è un problema" })).toHaveCount(0);
     await expect(clientPage.getByRole("button", { name: "Non ora" })).toBeVisible();
+    // Al suo posto "Scrivi al professionista", che apre la chat (Luca 22/12/2026, docs/changelog/2026-12-22-conferma-lavoro-resto-e-chat.md).
+    await expect(clientPage.getByRole("dialog", { name: "Lavoro terminato" }).getByRole("button", { name: "Scrivi al professionista" })).toBeVisible();
     await clientPage.getByRole("button", { name: "Più informazioni: cosa fare se qualcosa non va" }).click();
-    await expect(clientPage.getByRole("dialog", { name: "Se qualcosa non va" })).toContainText(/Dopo l’orario del lavoro sulla scheda trovi anche “C’è un problema”, da usare entro \S+ \d+ \S+; poi il lavoro conta come terminato\./);
+    await expect(clientPage.getByRole("dialog", { name: "Se qualcosa non va" })).toContainText(/premi “Scrivi al professionista” qui sotto\. Dopo l’orario del lavoro sulla scheda trovi anche “C'è un problema”, da usare entro \S+ \d+ \S+; poi il lavoro conta come terminato\./);
     await clientPage.waitForTimeout(400); // la foto dopo la breve comparsa del fumetto
     await clientPage.screenshot({ path: `test-results/conferma-lavoro-aperta-${device}.png` });
     await clientPage.keyboard.press("Escape");
@@ -288,9 +290,14 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.getByRole("button", { name: "Lavoro terminato" }).first().click();
     await expect(clientPage.locator("[data-riga-breve]", { hasText: "Confermando, il professionista riceve quello che hai pagato con la carta. Dopo, il sito non può più rimborsarti." })).toBeVisible();
     // Quanto ha pagato finora con la carta (scelta di Luca del 20/12/2026).
-    await expect(clientPage.getByRole("dialog", { name: "Lavoro terminato" })).toContainText("Con la carta finora hai pagato 30,00 €.");
+    // E quanto resta, come lo fa davvero la conferma: qui il prezzo finale non c'è ancora (Luca 22/12/2026).
+    await expect(clientPage.getByRole("dialog", { name: "Lavoro terminato" })).toContainText("Con la carta finora hai pagato 30,00 €. Il resto, se c'è, lo vedi quando il professionista scrive il prezzo finale.");
     await clientPage.waitForTimeout(400);
     await clientPage.screenshot({ path: `test-results/conferma-lavoro-online-${device}.png` });
+    // "Scrivi al professionista" chiude la finestra e apre la chat.
+    await clientPage.getByRole("dialog", { name: "Lavoro terminato" }).getByRole("button", { name: "Scrivi al professionista" }).click();
+    await expect(clientPage.getByRole("dialog", { name: "Cronologia della richiesta" })).toBeVisible();
+    await expect(clientPage.getByRole("dialog", { name: "Lavoro terminato" })).toHaveCount(0);
     await clientPage.context().close();
   });
 }
@@ -308,6 +315,9 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     });
     const clientPage = await pageAsClient(browser, client.id, size);
     await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
+    // Stesso nome sulla scheda e nella finestra (Luca 22/12/2026): prima la scheda diceva "C'è stato un problema".
+    await expect(clientPage.getByRole("button", { name: "C'è un problema", exact: true }).first()).toBeVisible();
+    await expect(clientPage.getByText("C'è stato un problema")).toHaveCount(0);
     await clientPage.getByRole("button", { name: "Tutto bene" }).first().click();
     const dialog = clientPage.getByRole("dialog", { name: "Lavoro terminato" });
     await expect(dialog.getByRole("button", { name: "Sì, è tutto a posto" })).toBeVisible();
@@ -315,15 +325,52 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.waitForTimeout(400);
     await clientPage.screenshot({ path: `test-results/conferma-con-problema-${device}.png` });
     await dialog.getByRole("button", { name: "Più informazioni: cosa fare se qualcosa non va" }).click();
-    await expect(clientPage.getByRole("dialog", { name: "Se qualcosa non va" })).toContainText(/premi “C’è un problema” qui sotto entro \S+ \d+ \S+\. Se non confermi e non segnali nulla, dopo quel giorno il lavoro conta come terminato\./);
+    await expect(clientPage.getByRole("dialog", { name: "Se qualcosa non va" })).toContainText(/premi “C'è un problema” qui sotto entro \S+ \d+ \S+\. Se non confermi e non segnali nulla, dopo quel giorno il lavoro conta come terminato\./);
     await clientPage.waitForTimeout(400);
     await clientPage.screenshot({ path: `test-results/conferma-con-problema-i-${device}.png` });
     await clientPage.keyboard.press("Escape");
-    await dialog.getByRole("button", { name: "C’è un problema" }).click();
+    await dialog.getByRole("button", { name: "C'è un problema" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(clientPage.getByRole("dialog", { name: "Segnala un problema" })).toBeVisible();
     await clientPage.waitForTimeout(600);
     await clientPage.screenshot({ path: `test-results/conferma-problema-aperto-${device}.png` });
+    await clientPage.context().close();
+  });
+}
+
+// Con la carta e il prezzo finale scritto: quanto resta e come si paga, come lo fa davvero la conferma
+// (Luca 22/12/2026, docs/changelog/2026-12-22-conferma-lavoro-resto-e-chat.md, `confirmJobMoneyLine`).
+for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
+  test(`pagamento online: la finestra di conferma dice quanto resta da pagare (${device})`, async ({ browser }) => {
+    const description = `Sostituzione dello scaldabagno (${device}).`;
+    const { client, booking } = await bookedJob(`Resto Online ${device}`, description);
+    const yesterday = new Date(Date.now() - 26 * 60 * 60 * 1000);
+    await prisma.booking.update({
+      where: { id: booking.id },
+      data: { scheduledAt: yesterday, scheduledEndAt: new Date(yesterday.getTime() + 2 * 60 * 60 * 1000), status: "COMPLETED", professionalCompletedAt: new Date(), finalAmountEurCents: 10000 },
+    });
+    await prisma.jobPayment.update({
+      where: { bookingId: booking.id },
+      data: { paymentMethod: "MANOVIA", paidEurCents: 3000, depositEurCents: 3000, grossAmountEurCents: 10000, onlineStage: "AWAITING_BALANCE", status: "CONFIRMED" },
+    });
+    const clientPage = await pageAsClient(browser, client.id, size);
+    await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
+    // "Paga il saldo" c'è davvero sulla scheda: la finestra lo nomina.
+    await expect(clientPage.getByRole("button", { name: /Paga il saldo/ }).first()).toBeVisible();
+    await clientPage.getByRole("button", { name: "Tutto bene" }).first().click();
+    const dialog = clientPage.getByRole("dialog", { name: "Lavoro terminato" });
+    await expect(dialog).toContainText("Con la carta finora hai pagato 30,00 €. Restano 70,00 €: li paghi con “Paga il saldo” sulla scheda del lavoro.");
+    await clientPage.waitForTimeout(400);
+    await clientPage.screenshot({ path: `test-results/conferma-resto-${device}.png` });
+    await clientPage.keyboard.press("Escape");
+
+    // Prezzo sopra il minimo, saldo in attesa delle 48 ore: confermando parte dalla stessa carta.
+    await prisma.jobPayment.update({ where: { bookingId: booking.id }, data: { balanceAutoChargeAt: new Date(Date.now() + 40 * 60 * 60 * 1000) } });
+    await clientPage.reload();
+    await clientPage.getByRole("button", { name: "Tutto bene" }).first().click();
+    await expect(dialog).toContainText("Con la carta finora hai pagato 30,00 €. Confermando paghi anche il resto, 70,00 €, con la stessa carta.");
+    await clientPage.waitForTimeout(400);
+    await clientPage.screenshot({ path: `test-results/conferma-resto-carta-${device}.png` });
     await clientPage.context().close();
   });
 }

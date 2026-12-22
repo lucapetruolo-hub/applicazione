@@ -102,9 +102,9 @@ for (const [device, size] of [
     await page.screenshot({ path: `test-results/tocca-a-te-${device}-terminato.png` });
     await page.keyboard.press("Escape");
 
-    // "C'è stato un problema" apre la segnalazione.
+    // "C'è un problema" apre la segnalazione.
     await page.goto("/le-mie-richieste");
-    await box(page).getByRole("link", { name: "C'è stato un problema" }).click();
+    await box(page).getByRole("link", { name: "C'è un problema" }).click();
     const report = page.getByRole("dialog", { name: "Segnala un problema" });
     await expect(report).toBeVisible();
     // La stessa data di "Com'è andata?".
