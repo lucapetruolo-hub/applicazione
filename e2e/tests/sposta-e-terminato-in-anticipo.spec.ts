@@ -274,7 +274,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
   test(`pagamento online: "il sito non può più rimborsare" resta scritto prima di confermare (${device})`, async ({ browser }) => {
     const description = `Cambio delle guarnizioni del lavello (${device}).`;
     const { owner, client, booking } = await bookedJob(`Conferma Online ${device}`, description);
-    await prisma.jobPayment.update({ where: { bookingId: booking.id }, data: { paymentMethod: "MANOVIA", paidEurCents: 3000, depositEurCents: 3000, status: "CONFIRMED" } });
+    await prisma.jobPayment.update({ where: { bookingId: booking.id }, data: { paymentMethod: "MANOVIA", paidEurCents: 3000, depositEurCents: 3000, onlineStage: "DEPOSIT_PAID", status: "CONFIRMED" } });
 
     const page = await pageAsClient(browser, owner.userId, size);
     await page.goto("/dashboard/richieste");
@@ -359,7 +359,9 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(clientPage.getByRole("button", { name: /Paga il saldo/ }).first()).toBeVisible();
     await clientPage.getByRole("button", { name: "Tutto bene" }).first().click();
     const dialog = clientPage.getByRole("dialog", { name: "Lavoro terminato" });
-    await expect(dialog).toContainText("Con la carta finora hai pagato 30,00 €. Restano 70,00 €: li paghi con “Paga il saldo” sulla scheda del lavoro.");
+    await expect(dialog).toContainText("Con la carta finora hai pagato 30,00 € su 100,00 €. Restano 70,00 €: li paghi tu con “Paga il saldo”, più in basso nella scheda, prima o dopo aver confermato.");
+    // Il professionista riceve anche il resto: "tutto quello che paghi", non solo il già pagato.
+    await expect(dialog.locator("[data-riga-breve]")).toContainText("Confermando, il professionista riceve tutto quello che paghi con la carta. Dopo, il sito non può più rimborsarti.");
     await clientPage.waitForTimeout(400);
     await clientPage.screenshot({ path: `test-results/conferma-resto-${device}.png` });
     await clientPage.keyboard.press("Escape");
@@ -368,7 +370,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await prisma.jobPayment.update({ where: { bookingId: booking.id }, data: { balanceAutoChargeAt: new Date(Date.now() + 40 * 60 * 60 * 1000) } });
     await clientPage.reload();
     await clientPage.getByRole("button", { name: "Tutto bene" }).first().click();
-    await expect(dialog).toContainText("Con la carta finora hai pagato 30,00 €. Confermando paghi anche il resto, 70,00 €, con la stessa carta.");
+    await expect(dialog).toContainText(/Con la carta finora hai pagato 30,00\s€ su 100,00\s€\. Il resto, 70,00\s€, parte dalla stessa carta: subito se confermi, se no \S+ \d+ \S+, se non segnali un problema\./);
     await clientPage.waitForTimeout(400);
     await clientPage.screenshot({ path: `test-results/conferma-resto-carta-${device}.png` });
     await clientPage.context().close();

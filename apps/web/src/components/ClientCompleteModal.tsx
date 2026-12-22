@@ -19,6 +19,7 @@ import { ButtonWaitBar } from "@/components/WaitBar";
 export function ClientCompleteModal({
   directPayment,
   moneyLine = null,
+  cardRestDue = false,
   interrupted = false,
   onReportProblem = null,
   onOpenChat = null,
@@ -32,6 +33,8 @@ export function ClientCompleteModal({
    * quanto ha pagato; dal 22/12/2026 anche il resto e come lo paga (Luca, "3 migliorie").
    */
   moneyLine?: string | null;
+  /** Resta da pagare con la carta (`confirmJobCardRestDue`): "tutto quello che paghi", non solo il già pagato. */
+  cardRestDue?: boolean;
   /** Chiuso con "Interrompi il lavoro": non diciamo "finito" (giro delle novità del 17/12/2026). */
   interrupted?: boolean;
   /** "C'è un problema" nella finestra, accanto al sì (come "Ho un problema" di Vinted, Luca 22/12/2026); null dove la scheda non lo offre. */
@@ -116,7 +119,9 @@ export function ClientCompleteModal({
             {/* Prima cosa succede ai soldi, poi il limite (Luca 22/12/2026, docs/changelog/2026-12-22-conferma-lavoro-come-vinted.md). */}
             {directPayment
               ? "Confermando accetti il lavoro."
-              : "Confermando, il professionista riceve quello che hai pagato con la carta. Dopo, il sito non può più rimborsarti."}{" "}
+              : cardRestDue
+                ? "Confermando, il professionista riceve tutto quello che paghi con la carta. Dopo, il sito non può più rimborsarti."
+                : "Confermando, il professionista riceve quello che hai pagato con la carta. Dopo, il sito non può più rimborsarti."}{" "}
             <InfoTip label="cosa fare se qualcosa non va" title="Se qualcosa non va" testId="info-conferma-lavoro">
               {/* La chat non ferma i 7 giorni dopo cui il lavoro conta come terminato: li ferma solo "C'è un problema"
                   (COMPLETION_AUTO_CLOSE_DAYS = BAD_WORK_REPORT_DAYS, completion-deadline.service.ts). */}

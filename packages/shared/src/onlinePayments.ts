@@ -1,5 +1,6 @@
 import { formatEur, formatEurCents, quotePriceTotals } from "./professionals";
 import { formatPaymentCard } from "./paymentCard";
+import { formatAppointmentDate } from "./appointmentTime";
 import { BANK_DISPUTE_OPEN_STATUSES, BANK_DISPUTE_REVIEW_STATUSES, type ProfessionalBankDispute } from "./bankDisputes";
 
 /**
@@ -996,18 +997,32 @@ export function confirmJobMoneyLine(
   if (payment.finalAmountEurCents === null) {
     return `Con la carta finora hai pagato ${paidText}. Il resto, se c'è, lo vedi quando il professionista scrive il prezzo finale.`;
   }
+  // Il totale accanto al già pagato: i lettori lo volevano, senza fare la somma (prova alla cieca del 22/12/2026).
+  const paidOf = `${paidText} su ${formatEurCents(payment.finalAmountEurCents)}`;
   if (payment.balanceDirect) {
     const rest = payment.directBalanceEurCents ?? 0;
     return rest > 0
-      ? `Con la carta hai pagato ${paidText} di acconto. Il resto, ${formatEurCents(rest)}, lo paghi direttamente al professionista.`
+      ? `Con la carta hai pagato ${paidText} di acconto, su ${formatEurCents(payment.finalAmountEurCents)}. Il resto, ${formatEurCents(rest)}, lo paghi direttamente al professionista.`
       : `Con la carta hai pagato ${paidText}: è tutto il prezzo finale.`;
   }
   const due = payment.balanceDueEurCents;
   if (due > 0 && payment.balanceAutoChargeAt) {
-    return `Con la carta finora hai pagato ${paidText}. Confermando paghi anche il resto, ${formatEurCents(due)}, con la stessa carta.`;
+    // Il giorno in cui parte da solo: "Non ora" non lo ferma, solo "C'è un problema" (prova alla cieca del 22/12/2026).
+    const day = formatAppointmentDate(new Date(payment.balanceAutoChargeAt), { weekday: "long", day: "numeric", month: "long" });
+    return `Con la carta finora hai pagato ${paidOf}. Il resto, ${formatEurCents(due)}, parte dalla stessa carta: subito se confermi, se no ${day}, se non segnali un problema.`;
   }
   if (due > 0) {
-    return `Con la carta finora hai pagato ${paidText}. Restano ${formatEurCents(due)}: li paghi con “Paga il saldo” sulla scheda del lavoro.`;
+    // Dove sta il pulsante e che si può pagare anche dopo: i lettori non lo trovavano e non sapevano se prima o dopo.
+    return `Con la carta finora hai pagato ${paidOf}. Restano ${formatEurCents(due)}: li paghi tu con “Paga il saldo”, più in basso nella scheda, prima o dopo aver confermato.`;
   }
   return `Con la carta hai pagato ${paidText}: è tutto il prezzo finale.`;
+}
+
+/**
+ * C'è ancora da pagare con la carta: la riga della conferma dice "tutto quello che paghi", non "quello che hai
+ * pagato", perché i lettori non capivano se il professionista riceveva solo l'acconto (prova alla cieca del
+ * 22/12/2026). Anche il resto pagato dopo la conferma gli arriva (`onlineCanRelease`).
+ */
+export function confirmJobCardRestDue(payment: Pick<JobPaymentSummary, "method" | "balanceDirect" | "finalAmountEurCents" | "balanceDueEurCents"> | null | undefined): boolean {
+  return !!payment && payment.method === "ONLINE" && !payment.balanceDirect && payment.finalAmountEurCents !== null && payment.balanceDueEurCents > 0;
 }
