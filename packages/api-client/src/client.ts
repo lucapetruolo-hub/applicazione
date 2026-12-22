@@ -1102,6 +1102,8 @@ export type ProfessionalFiscalProfile = {
   representative: { firstName: string; lastName: string; codiceFiscale: string | null; role: string | null } | null;
   /** Controlli all'Agenzia delle Entrate / Registro Imprese (Openapi, docs/CHANGELOG.md §253). */
   taxIdChecks?: TaxIdCheckView[];
+  /** Quello che è aperto e ferma il passaggio a privato o ad azienda (entityTypeChange.ts). */
+  typeChangeBlockers?: string[];
 };
 
 export type AuditLogEntry = {

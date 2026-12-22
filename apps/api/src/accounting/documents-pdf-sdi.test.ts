@@ -624,6 +624,8 @@ describe("documenti da sistemare a dicembre", () => {
   it("per chi fa le ricevute anche i lavori terminati senza ricevuta o con la ricevuta mai scaricata (§387)", async () => {
     const completed = (bookingId: string, at: string | null, scheduledAt: string) => ({
       professionalProfileId: "p1",
+      status: "COMPLETED",
+      professionalProfile: { fiscalProfile: { entityType: "PRIVATE_INDIVIDUAL" } },
       professionalCompletedAt: at ? new Date(at) : null,
       scheduledAt: new Date(scheduledAt),
       jobPayment: null,
@@ -650,7 +652,7 @@ describe("documenti da sistemare a dicembre", () => {
 
     expect(await service.remindDocumentsToFix(new Date("2026-12-15T08:00:00Z"))).toBe(1);
     const where = prisma.booking.findMany.mock.calls[0]![0].where;
-    expect(where).toMatchObject({ status: "COMPLETED", courtesyDocument: { is: null }, professionalProfile: { fiscalProfile: { is: { entityType: "PRIVATE_INDIVIDUAL" } } } });
+    expect(where).toMatchObject({ status: "COMPLETED", courtesyDocument: { is: null }, professionalProfile: { fiscalProfile: { is: { OR: [{ entityType: "PRIVATE_INDIVIDUAL" }, { entityPeriods: { some: { entityType: "PRIVATE_INDIVIDUAL" } } }] } } } });
     expect(where.OR[0].professionalCompletedAt).toEqual({ gte: new Date("2025-12-31T23:00:00Z"), lt: new Date("2026-12-31T23:00:00Z") });
     expect(notifications.notify.mock.calls[0]![2].documents).toEqual([
       { label: "Ricevuta n. 6/2026", customerName: "Anna Bianchi", reason: "NOT_DOWNLOADED" },
@@ -681,9 +683,10 @@ describe("documenti da sistemare a dicembre", () => {
 describe("promemoria della Certificazione Unica a gennaio", () => {
   const booking = (professionalProfileId: string, userId: string, name: string, vatNumber: string, withholdingAgent: boolean | null, withholding: boolean | null, completedAt: string) => ({
     professionalProfileId,
+    status: "COMPLETED",
     professionalCompletedAt: new Date(completedAt),
     scheduledAt: new Date(completedAt),
-    professionalProfile: { userId },
+    professionalProfile: { userId, fiscalProfile: { entityType: "PRIVATE_INDIVIDUAL" } },
     jobPayment: { paymentMethod: "DIRECT", balanceDirect: false, paidEurCents: 0, refundedEurCents: 0, grossAmountEurCents: 10000, balancePaidAt: null, depositPaidAt: null, directReportedAt: null },
     courtesyDocument: withholding === null ? null : { withholding, pdfTotalEurCents: 20000 },
     quote: { invoiceRequest: { name, vatNumber, withholdingAgent } },
@@ -708,7 +711,7 @@ describe("promemoria della Certificazione Unica a gennaio", () => {
     expect(await service.remindWithholdingCertificates(new Date("2027-01-15T08:00:00Z"))).toBe(1);
     expect(prisma.booking.findMany.mock.calls[0]![0].where).toMatchObject({
       status: "COMPLETED",
-      professionalProfile: { fiscalProfile: { is: { entityType: "PRIVATE_INDIVIDUAL" } } },
+      professionalProfile: { fiscalProfile: { is: { OR: [{ entityType: "PRIVATE_INDIVIDUAL" }, { entityPeriods: { some: { entityType: "PRIVATE_INDIVIDUAL" } } }] } } },
       quote: { invoiceRequest: { is: { kind: "VAT" } } },
     });
     // 20% di 100 € (dal pagamento) + 20% di 200 € (dalla ricevuta).

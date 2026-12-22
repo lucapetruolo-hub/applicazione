@@ -153,7 +153,7 @@ export default function EntrateUscitePage() {
   const periodLabel = month ? `${MONTHS_LONG[month - 1]} ${year}` : `tutto il ${year}`;
   const years = Array.from({ length: currentYear - FIRST_YEAR + 1 }, (_, i) => currentYear - i);
   const maxMonth = year === currentYear ? Number(today.slice(5, 7)) : 12;
-  const vatShown = data?.regime === "VAT" ? shown.filter((m) => isIncome(m.source)).reduce((s, m) => s + (m.vatEurCents ?? 0), 0) : null;
+  const vatShown = data && data.incomeVatEurCents !== null ? shown.filter((m) => isIncome(m.source)).reduce((s, m) => s + (m.vatEurCents ?? 0), 0) : null;
 
   return (
     <YStack width="100%" alignItems="center" paddingVertical="8" paddingHorizontal="4">
@@ -229,8 +229,9 @@ export default function EntrateUscitePage() {
 
         {data ? (
           <>
-            <ThresholdNotice level={data.threshold} income={data.totals.incomeEurCents} />
+            <ThresholdNotice level={data.threshold} income={data.regimeIncomeEurCents} />
             {data.regime === "OCCASIONAL" && data.year === new Date().getFullYear() ? <OccasionalNotices data={data} /> : null}
+            {data.regimeChangedOn ? <p className="cb-hint">{regimeChangeText(data, data.regimeChangedOn)}</p> : null}
 
             <div className="cb-kpis" aria-live="polite">
               <div className="cb-kpi">
@@ -402,10 +403,17 @@ function ThresholdNotice({ level, income }: { level: CashbookOverview["threshold
  * (docs/changelog/2026-12-01-segnali-lavoro-occasionale.md). Solo per lui,
  * il cliente continua a vedere "Privato".
  */
+/** Passaggio tra privato e partita IVA dentro l'anno (docs/changelog/2026-12-22-cambio-tipo-privato-partita-iva.md). */
+function regimeChangeText(data: CashbookOverview, day: string): string {
+  const since = new Date(`${day}T12:00:00Z`).toLocaleDateString("it-IT", { day: "numeric", month: "long" });
+  if (data.regime !== "OCCASIONAL") return `Dal ${since} lavori con la partita IVA. Le entrate di prima sono nel totale, ma non contano per l'IVA e per le tasse.`;
+  return `Dal ${since} lavori senza partita IVA.${data.incomeVatEurCents ? " L'IVA da versare riguarda solo le entrate di prima." : ""}`;
+}
+
 function OccasionalNotices({ data }: { data: CashbookOverview }) {
   const notices = occasionalWorkNotices({
-    incomeEurCents: data.totals.incomeEurCents,
-    monthsWithIncome: data.months.filter((m) => m.incomeEurCents > 0).length,
+    incomeEurCents: data.regimeIncomeEurCents,
+    monthsWithIncome: data.regimeMonthsWithIncome,
   });
   if (notices.length === 0) return null;
   return (

@@ -21,6 +21,12 @@ import {
   COMPANY_NAME_FOR_PRIVATE_MESSAGE,
   looksLikeCompanyName,
   displayPersonName,
+  entityTypeChangeBlockedMessage,
+  entityTypeChangeClosesVat,
+  entityTypeChangeNeedsClosure,
+  entityTypeChangeNeedsNewStripeAccount,
+  entityTypeChangeNotice,
+  STRIPE_COMPANY_CHANGE_MESSAGE,
 } from "@professionisti/shared";
 import { apiClient } from "@/lib/apiClient";
 import { LoadErrorNotice } from "@/components/LoadErrorNotice";
@@ -32,6 +38,7 @@ import { useStepFocus } from "@/lib/useStepFocus";
 import { JourneyProgress, journeyCurrent, setupJourney, useJourneySubscription } from "@/components/verification/SetupJourney";
 import { FiscoArea } from "@/components/fisco/FiscoArea";
 import { AddressAutocompleteInput } from "@/components/AddressAutocompleteInput";
+import { ConsentCheckbox } from "@/components/ConsentCheckbox";
 import { FiscalWhyModal } from "@/components/verification/FiscalWhyModal";
 import { ItalianDateInput } from "@/components/ItalianDateInput";
 import { PageLoading } from "@/components/PageLoading";
@@ -187,6 +194,25 @@ const addressInputStyle = {
   color: brand.grafite,
 };
 
+/** Perché ora non si può passare a quel tipo, e dove andare. */
+function TypeRefusal({ text, stripe }: { text: string; stripe: boolean }) {
+  return (
+    <XStack gap="2" padding="3" borderRadius={20} backgroundColor={brand.gesso} alignItems="flex-start" role="alert">
+      <XStack flexShrink={0} paddingTop="1">
+        <Icon name="info" size={18} strokeWidth={2} color={brand.grafite70} />
+      </XStack>
+      <YStack flex={1} gap="2" minWidth={0}>
+        <Text fontSize={16} color={brand.grafite}>
+          {text}
+        </Text>
+        <Link href={stripe ? "/contatti" : "/dashboard/richieste"} style={{ color: brand.cianografiaScuro, fontWeight: 700, textDecoration: "underline", alignSelf: "flex-start" }}>
+          {stripe ? "Scrivici" : "Vai a Richieste e lavori"}
+        </Link>
+      </YStack>
+    </XStack>
+  );
+}
+
 function fiscalFieldLabel(path: readonly PropertyKey[]): string {
   return FISCAL_FIELD_LABELS[path.map(String).join(".")] ?? FISCAL_FIELD_LABELS[String(path[0] ?? "")] ?? "Un campo";
 }
@@ -259,6 +285,10 @@ function DashboardFiscaleContent() {
   const [vatSaving, setVatSaving] = useState(false);
   const [vatBlurred, setVatBlurred] = useState(false);
   const [changingType, setChangingType] = useState(false);
+  // Spunta "Ho chiuso la partita IVA" di chi torna privato (docs/changelog/2026-12-22-cambio-tipo-privato-partita-iva.md).
+  const [vatClosed, setVatClosed] = useState(false);
+  // Tipo toccato ma che ora non si può scegliere: sotto ai pulsanti si dice perché.
+  const [refusedType, setRefusedType] = useState<EntityType | null>(null);
   const [additionalEuStatesText, setAdditionalEuStatesText] = useState("");
   const [repFields, setRepFields] = useState<{ firstName: string; lastName: string; codiceFiscale: string; role: string }>({
     firstName: "",
@@ -442,6 +472,17 @@ function DashboardFiscaleContent() {
     setFields((prev) => ({ ...prev, [key]: value }));
   }
 
+  // Passaggio tra privato, partita IVA e azienda da dati già salvati: le
+  // regole sono in entityTypeChange.ts, le stesse che rifà il server.
+  const savedType: EntityType | null = isEntityType(profile?.entityType) ? profile.entityType : null;
+  const typeRefusal = (type: string): string | null => {
+    if (profile?.stripeConnectAccountId && entityTypeChangeNeedsNewStripeAccount(savedType, type)) return STRIPE_COMPANY_CHANGE_MESSAGE;
+    const blockers = profile?.typeChangeBlockers ?? [];
+    return blockers.length > 0 && entityTypeChangeNeedsClosure(savedType, type) ? entityTypeChangeBlockedMessage(blockers) : null;
+  };
+  const typeNotice = profile?.fiscalDataCompleteAt ? entityTypeChangeNotice(savedType, entityType || null, chargesVat) : null;
+  const asksVatClosed = !!profile?.vatNumber && entityTypeChangeClosesVat(savedType, entityType || null);
+
   async function handleSave() {
     if (!token) return;
     // Prima "Salva" restava spento senza dire perché (collaudo L-07).
@@ -488,6 +529,7 @@ function DashboardFiscaleContent() {
       // casella non è spuntata (vedi sotto), quindi questo ramo invia
       // sempre `true` quando raggiunto.
       fiscalDeclarationAccepted: declarationAccepted || undefined,
+      vatClosedConfirmed: (asksVatClosed && vatClosed) || undefined,
       chargesVat: entityType === "SOLE_PROPRIETOR" && chargesVat !== null ? chargesVat : undefined,
       invoiceRecipient: entityType === "SOLE_PROPRIETOR" || entityType === "BUSINESS" ? invoiceRecipient.trim() : undefined,
     };
@@ -537,6 +579,9 @@ function DashboardFiscaleContent() {
     try {
       const updated = await apiClient.updateMyFiscalProfile(token, parsed?.data ?? payload);
       setProfile(updated);
+      setVatClosed(false);
+      setChangingType(false);
+      setRefusedType(null);
       // Salvati: la bozza non serve più, e quanto salvato è il nuovo punto di partenza.
       if (userId) writeFiscalDraft(userId, null);
       setLoadedDraft(JSON.stringify({ ...currentDraft, formStep: 1 }));
@@ -670,12 +715,16 @@ function DashboardFiscaleContent() {
   } else {
     step1Missing.push("Tipo");
   }
+  // Una bozza di prima può avere un tipo che ora non si può scegliere.
+  const entityTypeRefusal = typeRefusal(entityType);
+  if (asksVatClosed && !vatClosed) step1Missing.push("conferma di aver chiuso la partita IVA");
   if (abroad && !filled("taxResidenceCountry")) step1Missing.push("Paese");
   const step2Missing = ["registeredStreet", "registeredPostalCode", "registeredCity"].filter((key) => !filled(key));
   // Provincia in sigla di 2 lettere (richiesta dell'utente, docs/CHANGELOG.md §263).
   if (!abroad && !/^[A-Z]{2}$/.test(fields.registeredProvince ?? "")) step2Missing.push("registeredProvince");
 
   const companyNameConflict = entityType === "PRIVATE_INDIVIDUAL" && looksLikeCompanyName(profileName);
+  const step1Blocked = step1Missing.length > 0 || hasLiveErrors || companyNameConflict || !!entityTypeRefusal;
 
   const fiscalComplete = verification?.fiscalDataComplete ?? false;
   const toFix = verification?.taxIdState === "TO_FIX";
@@ -819,18 +868,16 @@ function DashboardFiscaleContent() {
                   <Link href="/dashboard/profilo?campo=nome" style={{ textDecoration: "none" }}>
                     <Button tabIndex={-1} variant="primary">Cambia il nome</Button>
                   </Link>
-                  {!profile?.stripeConnectAccountId ? (
-                    <Button
-                      variant="secondary"
-                      onPress={() => {
-                        setChangingType(true);
-                        setFormStep(1);
-                        setSaveError(null);
-                      }}
-                    >
-                      Ho la partita IVA
-                    </Button>
-                  ) : null}
+                  <Button
+                    variant="secondary"
+                    onPress={() => {
+                      setChangingType(true);
+                      setFormStep(1);
+                      setSaveError(null);
+                    }}
+                  >
+                    Ho la partita IVA
+                  </Button>
                 </XStack>
               </YStack>
             ) : null}
@@ -838,8 +885,7 @@ function DashboardFiscaleContent() {
             {formStep === 1 ? (
               <YStack gap="3">
                 {/* Tipo già scelto alla registrazione (o salvato): si mostra con
-                    "Cambia" (richiesta di Luca, docs/changelog/2026-11-05-registrazione-colonna-unica.md),
-                    tranne con Stripe già collegato, dove il tipo non si cambia. */}
+                    "Cambia" (richiesta di Luca, docs/changelog/2026-11-05-registrazione-colonna-unica.md). */}
                 {lockedEntityType && !changingType ? (
                   <XStack alignSelf="flex-start" gap="2" alignItems="center" paddingHorizontal="3" paddingVertical="1-5" borderRadius={999} backgroundColor={brand.gesso}>
                     {/* Stesse icone della registrazione. */}
@@ -847,11 +893,9 @@ function DashboardFiscaleContent() {
                     <Text fontSize={16} fontWeight="700" color={brand.grafite}>
                       {ENTITY_TYPE_LABELS[isEntityType(entityType) ? entityType : lockedEntityType]}
                     </Text>
-                    {!profile?.stripeConnectAccountId ? (
-                      <button type="button" className="plan-chip-change is-large" onClick={() => setChangingType(true)}>
-                        Cambia
-                      </button>
-                    ) : null}
+                    <button type="button" className="plan-chip-change is-large" onClick={() => setChangingType(true)}>
+                      Cambia
+                    </button>
                   </XStack>
                 ) : (
                   <YStack gap="2">
@@ -861,6 +905,12 @@ function DashboardFiscaleContent() {
                     <XStack gap="2" flexWrap="wrap">
                       {(Object.keys(ENTITY_TYPE_LABELS) as EntityType[]).map((type) => (
                         <Button key={type} variant={entityType === type ? "primary" : "secondary"} aria-pressed={entityType === type} onPress={() => {
+                          if (typeRefusal(type)) {
+                            setRefusedType(type);
+                            return;
+                          }
+                          setRefusedType(null);
+                          setVatClosed(false);
                           setEntityType(type);
                           setChangingType(false);
                         }}>
@@ -868,8 +918,49 @@ function DashboardFiscaleContent() {
                         </Button>
                       ))}
                     </XStack>
+                    <Text fontSize={16} color={brand.grafite70}>
+                      Ditta individuale o forfettario: &quot;Con Partita IVA&quot;. Società: &quot;Azienda&quot;.
+                    </Text>
                   </YStack>
                 )}
+
+                {entityTypeRefusal || (changingType && refusedType) ? (
+                  <TypeRefusal text={entityTypeRefusal ?? typeRefusal(refusedType ?? "") ?? ""} stripe={entityTypeRefusal === STRIPE_COMPANY_CHANGE_MESSAGE || typeRefusal(refusedType ?? "") === STRIPE_COMPANY_CHANGE_MESSAGE} />
+                ) : null}
+
+                {typeNotice && !changingType && !entityTypeRefusal ? (
+                  <YStack gap="2" padding="3" borderRadius={20} backgroundColor={brand.cianografiaVelo} role="status">
+                    <Text fontSize={16} fontWeight="700" color={brand.grafite}>
+                      Cosa cambia quando salvi
+                    </Text>
+                    <ul className="fiscal-type-changes">
+                      {typeNotice.changes.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                    <Text fontSize={16} color={brand.grafite}>
+                      {typeNotice.stays} Vale solo quando premi &quot;Salva&quot;, nella prossima schermata.
+                    </Text>
+                    <button
+                      type="button"
+                      className="fiscal-link-button"
+                      onClick={() => {
+                        setEntityType(savedType ?? "");
+                        setVatClosed(false);
+                      }}
+                    >
+                      Non cambiare
+                    </button>
+                  </YStack>
+                ) : null}
+
+                {asksVatClosed && !changingType && !entityTypeRefusal ? (
+                  <ConsentCheckbox checked={vatClosed} onToggle={() => setVatClosed((v) => !v)}>
+                    <Text fontSize={16} color={brand.grafite}>
+                      Ho chiuso la partita IVA
+                    </Text>
+                  </ConsentCheckbox>
+                ) : null}
 
                 {isPerson ? (
                   <>
@@ -960,7 +1051,7 @@ function DashboardFiscaleContent() {
                         Legale rappresentante
                       </Text>
                       <Text fontSize={16} color={brand.grafite70}>
-                        Sarà lui a fare la verifica dell&apos;identità.
+                        Questa persona farà la verifica dell&apos;identità.
                       </Text>
                     </YStack>
                     <XStack gap="3" flexWrap="wrap">
@@ -1013,7 +1104,7 @@ function DashboardFiscaleContent() {
                 ) : null}
 
                 <XStack gap="3" alignItems="center" flexWrap="wrap" marginTop="2">
-                  <Button variant="primary" disabled={step1Missing.length > 0 || hasLiveErrors || companyNameConflict} opacity={step1Missing.length > 0 || hasLiveErrors || companyNameConflict ? 0.45 : 1} onPress={() => setFormStep(2)}>
+                  <Button variant="primary" disabled={step1Blocked} opacity={step1Blocked ? 0.45 : 1} onPress={() => setFormStep(2)}>
                     Avanti
                   </Button>
                   {editing && fiscalComplete && !toFix ? (

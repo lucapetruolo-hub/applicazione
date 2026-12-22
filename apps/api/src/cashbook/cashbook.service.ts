@@ -20,6 +20,7 @@ import {
   type ExpenseInput,
   type ForfettarioCoefficientKey,
 } from "@professionisti/shared";
+import { ENTITY_TYPE_HISTORY_SELECT, chargesVatAt, entityTypeAt } from "../professional-fiscal/entity-history";
 import { PRISMA } from "../prisma/prisma.module";
 import { StatementsService } from "../accounting/statements.service";
 import { romeDayIso, romeDayStart, romeMonthOf, romeMonthRange } from "../accounting/accounting-dates";
@@ -127,29 +128,47 @@ export class CashbookService implements OnModuleInit {
     const { end } = romeMonthRange(`${year}-12`);
     const [settings, fiscal, site, expenses, toCollect, externalWithoutPrice] = await Promise.all([
       this.settingsOf(professionalProfileId),
-      this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId }, select: { entityType: true, chargesVat: true } }),
+      this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId }, select: ENTITY_TYPE_HISTORY_SELECT }),
       this.statementsService.cashMovements(professionalProfileId, start, end),
       this.expenseMovements(professionalProfileId, year),
       this.toCollect(professionalProfileId),
       this.prisma.externalJob.count({ where: { professionalProfileId, status: "COMPLETED", AND: [endsBetween(start, end), { OR: [{ priceEurCents: null }, { priceEurCents: 0 }] }] } }),
     ]);
     const external = settings.includeExternalJobs ? await this.externalMovements(professionalProfileId, start, end) : [];
-    const regime = cashbookRegimeOf(fiscal?.entityType, fiscal?.chargesVat);
+    // Ogni entrata col regime che aveva quel giorno: chi apre la partita IVA a
+    // metà anno non deve l'IVA sui soldi presi da privato
+    // (docs/changelog/2026-12-22-cambio-tipo-privato-partita-iva.md).
+    const regimeAt = (at: Date) => cashbookRegimeOf(entityTypeAt(fiscal, at), chargesVatAt(fiscal, at));
+    const regimeOn = (day: string) => regimeAt(new Date(`${day}T11:00:00Z`));
+    const lastInstant = new Date(Math.min(now.getTime(), end.getTime() - 1));
+    const regime = regimeAt(lastInstant);
+    // L'ultimo cambio dentro l'anno, per dirlo nella pagina.
+    const changedAt = (fiscal?.entityPeriods ?? [])
+      .map((period) => period.endedAt)
+      .filter((at) => at >= start && at < end && regimeAt(new Date(at.getTime() - 1)) !== regimeAt(at))
+      .sort((a, b) => b.getTime() - a.getTime())[0];
 
     let movements: CashbookMovement[] = [...site, ...external, ...expenses].sort((a, b) => a.date.localeCompare(b.date) || sourceOrder(a) - sourceOrder(b));
     let incomeVatEurCents: number | null = null;
-    if (regime === "VAT") {
+    if (regime === "VAT" || movements.some((m) => isIncome(m.source) && regimeOn(m.date) === "VAT")) {
       // Chi applica l'IVA incassa prezzi "IVA inclusa": l'IVA dentro le entrate va versata, non è un guadagno.
-      movements = movements.map((m) => (isIncome(m.source) && m.vatEurCents === null ? { ...m, vatEurCents: vatInsideGross(m.amountEurCents, settings.vatRatePercent) } : m));
+      movements = movements.map((m) =>
+        isIncome(m.source) && m.vatEurCents === null && regimeOn(m.date) === "VAT" ? { ...m, vatEurCents: vatInsideGross(m.amountEurCents, settings.vatRatePercent) } : m,
+      );
       incomeVatEurCents = movements.filter((m) => isIncome(m.source)).reduce((sum, m) => sum + (m.vatEurCents ?? 0), 0);
     }
 
     const totals = cashbookTotals(movements);
+    const months = cashbookMonths(year, movements);
+    // Le entrate del regime di oggi: stima, soglia e avvisi non contano quelle di prima del cambio.
+    const sameRegime = changedAt ? movements.filter((m) => !isIncome(m.source) || regimeOn(m.date) === regime) : movements;
+    const regimeIncomeEurCents = cashbookTotals(sameRegime).incomeEurCents;
+    const regimeMonthsWithIncome = cashbookMonths(year, sameRegime).filter((m) => m.incomeEurCents > 0).length;
     const coefficientPercent = settings.taxEstimate ? coefficientPercentOf(settings.taxEstimate.coefficient) : null;
     const taxEstimate =
       regime === "FORFETTARIO" && settings.taxEstimate && coefficientPercent !== null
         ? estimateForfettarioTax({
-            incomeEurCents: totals.incomeEurCents,
+            incomeEurCents: regimeIncomeEurCents,
             socialSecurityPaidEurCents: movements.filter((m) => m.category === "SOCIAL_SECURITY").reduce((sum, m) => sum - m.amountEurCents, 0),
             coefficientPercent,
             ratePercent: settings.taxEstimate.ratePercent,
@@ -160,13 +179,16 @@ export class CashbookService implements OnModuleInit {
       year,
       regime,
       settings,
-      months: cashbookMonths(year, movements),
+      regimeChangedOn: changedAt ? romeDayIso(changedAt) : null,
+      regimeIncomeEurCents,
+      regimeMonthsWithIncome,
+      months,
       totals,
       movements,
       toCollect,
       incomeVatEurCents,
       taxEstimate,
-      threshold: regime === "FORFETTARIO" || regime === "OTHER" ? forfettarioThresholdLevel(totals.incomeEurCents) : null,
+      threshold: regime === "FORFETTARIO" || regime === "OTHER" ? forfettarioThresholdLevel(regimeIncomeEurCents) : null,
       externalWithoutPrice,
     };
   }

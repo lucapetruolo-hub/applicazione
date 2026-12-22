@@ -30,8 +30,9 @@ export const IDENTITY_DECLINE_REASONS: { label: string; text: string }[] = [
 
 /**
  * "Cambia tipo" in /admin/verifiche (migliorie del collaudo, gruppo 8): chi si
- * è iscritto col tipo sbagliato (es. una S.R.L. come privato) non può
- * cambiarlo da sé dopo il primo salvataggio dei dati fiscali.
+ * è iscritto col tipo sbagliato (es. una S.R.L. come privato). Il
+ * professionista lo cambia anche da sé in Dati fiscali, con le regole di
+ * entityTypeChange.ts; qui l'admin corregge senza quei blocchi, tranne Stripe.
  */
 export const PROFESSIONAL_ENTITY_TYPES = professionalEntityTypes;
 /** Stesse parole della registrazione e dei dati fiscali. */

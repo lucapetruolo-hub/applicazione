@@ -14,6 +14,7 @@ aggiornano quando cambia qualcosa su Render, Vercel o nel codice.
 | [avvisi.md](avvisi.md) | Chi riceve quali avvisi, e come accorgersi che il sito è giù |
 | [variabili.md](variabili.md) | Che cosa serve su Render, Vercel e GitHub, e cosa succede se manca |
 | [protezione-account.md](protezione-account.md) | Una volta: gestore di password, verifica in due passaggi, copie di codice e documenti |
+| [cambio-tipo-azienda.md](cambio-tipo-azienda.md) | Un professionista con i pagamenti online diventa una società, o smette di esserlo |
 | [cambio-dominio.md](cambio-dominio.md) | Il giorno del dominio vero: tutti i posti da cambiare |
 
 Indirizzi:

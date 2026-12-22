@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   PROFESSIONAL_ENTITY_TYPES,
   PROFESSIONAL_ENTITY_TYPE_LABEL,
+  entityTypeChangeNeedsNewStripeAccount,
   TAX_ID_KIND_LABEL,
   IDENTITY_DECLINE_REASONS,
   type ProfessionalEntityTypeValue,
@@ -531,10 +532,11 @@ export default function AdminVerifichePage() {
               <YStack gap="2">
                 <Text fontSize={14} color={brand.grafite70}>
                   Oggi: {selected.entityType ? PROFESSIONAL_ENTITY_TYPE_LABEL[selected.entityType] : "non indicato"}. Dopo il cambio completa lui i dati fiscali che
-                  servono{selected.verified ? " e rifà la verifica dell'identità" : ""}.
+                  servono{selected.verified && newEntityType && entityTypeChangeNeedsNewStripeAccount(selected.entityType, newEntityType) ? " e rifà la verifica dell'identità" : ""}.
+                  {selected.stripeConnected ? " Ha i pagamenti online collegati: tra persona e azienda si passa solo a mano (docs/ops/cambio-tipo-azienda.md)." : ""}
                 </Text>
                 <XStack gap="2" flexWrap="wrap" role="radiogroup" aria-label="Tipo nuovo">
-                  {PROFESSIONAL_ENTITY_TYPES.filter((type) => type !== selected.entityType).map((type) => (
+                  {PROFESSIONAL_ENTITY_TYPES.filter((type) => type !== selected.entityType && !(selected.stripeConnected && entityTypeChangeNeedsNewStripeAccount(selected.entityType, type))).map((type) => (
                     <Button key={type} size="3" variant={newEntityType === type ? "primary" : "secondary"} onPress={() => setNewEntityType(type)} aria-pressed={newEntityType === type}>
                       {PROFESSIONAL_ENTITY_TYPE_LABEL[type]}
                     </Button>
@@ -625,7 +627,7 @@ export default function AdminVerifichePage() {
                   <td>
                     <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
                       <span>{row.entityType ? PROFESSIONAL_ENTITY_TYPE_LABEL[row.entityType] : "Tipo non indicato"}</span>
-                      {row.stripeConnected ? null : (
+                      {row.stripeConnected && row.entityType === "BUSINESS" ? null : (
                         <button
                           type="button"
                           onClick={() => open(row, "entityType")}
