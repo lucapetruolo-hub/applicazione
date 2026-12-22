@@ -99,3 +99,14 @@ e cosa mai, e che l'accesso si chiede all'invio. Foto in
 lettori nuovi: tutti e due capiscono che il cognome non si vede e che il testo
 lo riscrive il sito in automatico. Foto
 `anteprime/richiesta-chi-vede-cosa/riepilogo-nome-senza-cognome.png`.
+
+## "Indirizzo di casa" e quando sparisce (Luca "1-2 si", 22/12 15:55)
+
+- "email, telefono e indirizzo di casa restano nascosti" ("e via" letto come
+  "eccetera" alla prova alla cieca).
+- Lavori cercati: "Sparisce quando accetti un preventivo o la richiesta si
+  chiude" (verificato su `boardListedWhere`: fuori con un preventivo
+  accettato, richiesta chiusa, scaduta o cancellata).
+
+**Verifica**: e2e `richiesta-urgente` (4 verdi). La prova alla cieca si fa
+sulla versione accorciata che segue (Luca: "ci sono molte spiegazioni").

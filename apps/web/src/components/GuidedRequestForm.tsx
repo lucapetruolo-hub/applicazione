@@ -2698,7 +2698,7 @@ function RequestSummary({
             ) : null}
             <li>{emailLine}</li>
             {/* Iscritti e "Lavori cercati" vedono cose diverse: detto per nome (prova alla cieca, Luca sì il 22/12). Cognome ed email nascosti come in clientNameForProfessional e §5.9. */}
-            <li>Finché non accetti un preventivo, i professionisti iscritti vedono solo il tuo nome (non il cognome), la città e il lavoro: email, telefono e via restano nascosti.</li>
+            <li>Finché non accetti un preventivo, i professionisti iscritti vedono solo il tuo nome (non il cognome), la città e il lavoro: email, telefono e indirizzo di casa restano nascosti.</li>
           </ul>
         ) : professionalName ? (
           <ul>
@@ -2706,7 +2706,7 @@ function RequestSummary({
               La richiesta arriva solo a {professionalName}
               {isUrgent ? " (segnata come urgente)" : ""}, che ti risponde con un preventivo.
             </li>
-            <li>Finché non accetti un preventivo vede solo il tuo nome (non il cognome), la città e il lavoro: email, telefono e via restano nascosti.</li>
+            <li>Finché non accetti un preventivo vede solo il tuo nome (non il cognome), la città e il lavoro: email, telefono e indirizzo di casa restano nascosti.</li>
           </ul>
         ) : (
           <ul>
@@ -2734,7 +2734,7 @@ function RequestSummary({
             )}
             <li>{emailLine}</li>
             {/* Iscritti e "Lavori cercati" vedono cose diverse: detto per nome (prova alla cieca, Luca sì il 22/12). Cognome ed email nascosti come in clientNameForProfessional e §5.9. */}
-            <li>Finché non accetti un preventivo, i professionisti iscritti vedono solo il tuo nome (non il cognome), la città e il lavoro: email, telefono e via restano nascosti.</li>
+            <li>Finché non accetti un preventivo, i professionisti iscritti vedono solo il tuo nome (non il cognome), la città e il lavoro: email, telefono e indirizzo di casa restano nascosti.</li>
           </ul>
         )}
       </div>
@@ -2759,7 +2759,7 @@ function RequestSummary({
             checked={boardAllowed}
             onToggle={onToggleBoard}
             title="Poi in Lavori cercati"
-            description="Se nessuno ti manda un preventivo neanche dopo l'inoltro, dopo 2 giorni la mostriamo anche nella pagina Lavori cercati, che vede chiunque, anche chi non è iscritto: lì c'è solo il lavoro, riscritto in automatico senza dati personali, e la città (per i paesi piccoli solo la provincia). Mai nome, foto, via, telefono o email."
+            description="Se nessuno ti manda un preventivo neanche dopo l'inoltro, dopo 2 giorni la mostriamo anche nella pagina Lavori cercati, che vede chiunque, anche chi non è iscritto: lì c'è solo il lavoro, riscritto in automatico senza dati personali, e la città (per i paesi piccoli solo la provincia). Mai nome, foto, indirizzo di casa, telefono o email. Sparisce quando accetti un preventivo o la richiesta si chiude."
           />
         ) : null}
         {!professionalName && !chosen && !isUrgent ? (
@@ -2770,8 +2770,8 @@ function RequestSummary({
             title="Mostra in Lavori cercati"
             description={
               waiting
-                ? "La mostriamo subito anche nella pagina Lavori cercati, così chi fa questo lavoro ti trova prima. La vede chiunque, anche chi non è iscritto: lì c'è solo il lavoro, riscritto in automatico senza dati personali, e la città (per i paesi piccoli solo la provincia). Mai nome, foto, via, telefono o email."
-                : "Se in 2 giorni nessuno ti manda un preventivo, la mostriamo anche nella pagina Lavori cercati, che vede chiunque, anche chi non è iscritto: lì c'è solo il lavoro, riscritto in automatico senza dati personali, e la città (per i paesi piccoli solo la provincia). Mai nome, foto, via, telefono o email."
+                ? "La mostriamo subito anche nella pagina Lavori cercati, così chi fa questo lavoro ti trova prima. La vede chiunque, anche chi non è iscritto: lì c'è solo il lavoro, riscritto in automatico senza dati personali, e la città (per i paesi piccoli solo la provincia). Mai nome, foto, indirizzo di casa, telefono o email. Sparisce quando accetti un preventivo o la richiesta si chiude."
+                : "Se in 2 giorni nessuno ti manda un preventivo, la mostriamo anche nella pagina Lavori cercati, che vede chiunque, anche chi non è iscritto: lì c'è solo il lavoro, riscritto in automatico senza dati personali, e la città (per i paesi piccoli solo la provincia). Mai nome, foto, indirizzo di casa, telefono o email. Sparisce quando accetti un preventivo o la richiesta si chiude."
             }
           />
         ) : null}
