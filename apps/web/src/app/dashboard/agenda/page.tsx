@@ -2633,6 +2633,7 @@ function DashboardAgendaContent() {
             completingBooking.skippedDays,
           )}
           paidOnline={completingBooking.payment?.method === "ONLINE" && !completingBooking.payment.balanceDirect}
+          paidOnlineEurCents={completingBooking.payment?.method === "ONLINE" ? completingBooking.payment.paidEurCents : 0}
           days={{ start: completingBooking.scheduledAt, end: completingBooking.scheduledEndAt, skipped: completingBooking.skippedDays }}
           onDayDone={async (log) => {
             await apiClient.markBookingDayDone(token, completingBooking.id, log);

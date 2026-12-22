@@ -73,6 +73,12 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(dialog.getByTestId("complete-freed-days")).toContainText("si ferma oggi");
     const items = await prisma.quoteItem.findMany({ where: { quoteId: booking.quoteId! }, orderBy: { position: "asc" } });
     for (const item of items) await dialog.getByLabel(`Importo di ${item.name} in euro`).fill("50");
+    // "Torna indietro" (non "Annulla", sembrava annullare il lavoro) e "dopo non puoi più cambiarlo"
+    // (Luca sì il 22/12, docs/changelog/2026-12-22-chiusura-lavoro-chiara.md). Senza acconto online, niente riga sull'acconto.
+    await expect(dialog.getByRole("button", { name: "Torna indietro" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Annulla", exact: true })).toHaveCount(0);
+    await expect(dialog).toContainText("Dopo non puoi più cambiarlo: se il cliente non è d'accordo, può segnalare un problema.");
+    await expect(dialog.getByTestId("complete-deposit-included")).toHaveCount(0);
     // Senza motivo non parte.
     await dialog.getByRole("button", { name: /^Conferma/ }).click();
     await expect(dialog.getByRole("alert")).toContainText("perché il lavoro si ferma");
@@ -117,6 +123,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // Il preventivo sotto il totale, solo per confronto (Luca sì il 21/12, docs/changelog/2026-12-21-annulla-date-prezzo-motivo.md).
     await expect(clientPage.getByTestId("quote-price-compare")).toContainText("Per confronto, il preventivo era");
     await expect(clientPage.getByText("Prezzo del preventivo", { exact: true })).toHaveCount(0);
+    // "Lavoro interrotto" accanto all'importo (Luca sì il 22/12, docs/changelog/2026-12-22-chiusura-lavoro-chiara.md).
+    await expect(clientPage.getByTestId("final-amount-title")).toHaveText("Importo finale · lavoro interrotto prima della fine");
     // Il motivo una volta sola (Luca sì il 22/12, docs/changelog/2026-12-22-motivo-voce-aggiunta-importo.md).
     await expect(clientPage.getByText(/Perché è diverso dal preventivo/)).toHaveCount(0);
     await clientPage.getByTestId("interrupted-disagree").click();
@@ -135,3 +143,17 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.context().close();
   });
 }
+
+// Acconto già pagato online: si scrive il prezzo intero, l'acconto si toglie da solo
+// (Luca sì il 22/12, docs/changelog/2026-12-22-chiusura-lavoro-chiara.md).
+test("con l'acconto pagato online la chiusura dice di scrivere il prezzo intero", async ({ browser }) => {
+  const { owner, booking } = await runningJob("Interrompi acconto", "Tinteggiatura del corridoio (acconto).");
+  await prisma.jobPayment.update({ where: { bookingId: booking.id }, data: { paymentMethod: "MANOVIA", onlineStage: "DEPOSIT_PAID", paidEurCents: 3000, depositEurCents: 3000 } });
+  const page = await pageAsClient(browser, owner.userId, COMPUTER);
+  await page.goto(`/dashboard/agenda?booking=${booking.id}`);
+  const sheet = page.getByRole("dialog", { name: /^Appuntamento con/ });
+  await sheet.getByRole("button", { name: "Interrompi il lavoro" }).click();
+  const dialog = page.getByRole("dialog", { name: "Interrompi il lavoro" });
+  await expect(dialog.getByTestId("complete-deposit-included")).toHaveText("Scrivi il prezzo intero di ogni voce: i 30,00 € che il cliente ha già pagato online si tolgono da soli.");
+  await page.context().close();
+});

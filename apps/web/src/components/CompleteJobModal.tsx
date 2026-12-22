@@ -114,6 +114,7 @@ export function CompleteJobModal({
   jobName,
   jobSummary,
   paidOnline = false,
+  paidOnlineEurCents = 0,
   days,
   onDayDone,
   interrupt = false,
@@ -134,6 +135,12 @@ export function CompleteJobModal({
   jobSummary?: string | null;
   /** Lavoro pagato tutto online: si dice quanto arriva tolta la trattenuta (collaudo F-06). */
   paidOnline?: boolean;
+  /**
+   * Quanto il cliente ha già pagato online (acconto): l'importo da scrivere è il
+   * prezzo intero, l'acconto si toglie da solo (settima prova alla cieca, Luca sì il 22/12,
+   * docs/changelog/2026-12-22-chiusura-lavoro-chiara.md).
+   */
+  paidOnlineEurCents?: number;
   /**
    * Date del lavoro: in un giorno prima dell'ultimo di un lavoro su più giorni
    * si chiede prima se è finito tutto o solo per oggi
@@ -483,7 +490,7 @@ export function CompleteJobModal({
               </div>
             ) : null}
             <Button variant="ghost" size="3" height={44} alignSelf="flex-start" onPress={onClose} disabled={dayDoneBusy}>
-              Annulla
+              Torna indietro
             </Button>
           </>
         ) : step === "dayLog" ? (
@@ -611,6 +618,11 @@ export function CompleteJobModal({
           ) : null}
         </YStack>
 
+        {paidOnlineEurCents > 0 ? (
+          <Text fontSize={13} color={brand.grafite70} data-testid="complete-deposit-included">
+            Scrivi il prezzo intero di ogni voce: i {formatEurCents(paidOnlineEurCents)} che il cliente ha già pagato online si tolgono da soli.
+          </Text>
+        ) : null}
         <YStack gap="3">
           {quotedRows.map((row, index) => (
             <YStack key={index} gap="1">
@@ -897,7 +909,7 @@ export function CompleteJobModal({
             con data e versione; il testo completo dietro "Scopri di più". */}
         <YStack gap="2">
           <Text fontSize={13} color={brand.grafite70}>
-            Confermando dichiari che il cliente paga {formatEurCents(totalEurCents)} per questo lavoro.
+            Confermando dichiari che il cliente paga {formatEurCents(totalEurCents)} per questo lavoro. Dopo non puoi più cambiarlo: se il cliente non è d&apos;accordo, può segnalare un problema.
             {paidOnline && totalEurCents > 0
               ? ` Online ti arrivano ${formatEurCents(totalEurCents - onlineFeeWithVatEurCents(totalEurCents))}, tolta la trattenuta del ${ONLINE_APP_FEE_PERCENT}% + IVA.`
               : ""}{" "}
@@ -931,7 +943,7 @@ export function CompleteJobModal({
             {isSaving ? <ButtonWaitBar label="Salvataggio…" /> : null}
           </Button>
           <Button variant="ghost" size="3" height={44} onPress={onClose} disabled={isSaving}>
-            Annulla
+            Torna indietro
           </Button>
         </XStack>
         </>
