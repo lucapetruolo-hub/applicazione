@@ -20,6 +20,8 @@ export function ClientCompleteModal({
   directPayment,
   paidOnlineEurCents = 0,
   interrupted = false,
+  onReportProblem = null,
+  problemDeadlineDay = null,
   onClose,
   onConfirm,
 }: {
@@ -28,6 +30,10 @@ export function ClientCompleteModal({
   paidOnlineEurCents?: number;
   /** Chiuso con "Interrompi il lavoro": non diciamo "finito" (giro delle novità del 17/12/2026). */
   interrupted?: boolean;
+  /** "C'è un problema" nella finestra, accanto al sì (come "Ho un problema" di Vinted, Luca 22/12/2026); null dove la scheda non lo offre. */
+  onReportProblem?: (() => void) | null;
+  /** Ultimo giorno per "C'è un problema" ("lunedì 28 dicembre", `refundDeadlineDay`): i lettori volevano una data, non un calcolo. */
+  problemDeadlineDay?: string | null;
   onClose: () => void;
   onConfirm: () => Promise<void>;
 }) {
@@ -101,15 +107,24 @@ export function ClientCompleteModal({
           <Text fontSize={16} color={brand.grafite} data-riga-breve>
             {/* Con il pagamento diretto il sito non ha mai i soldi: "non può più rimborsare" faceva pensare il
                 contrario (prova alla cieca del 20/12/2026). */}
+            {/* Prima cosa succede ai soldi, poi il limite (Luca 22/12/2026, docs/changelog/2026-12-22-conferma-lavoro-come-vinted.md). */}
             {directPayment
-              ? "Confermando accetti il lavoro. Se qualcosa non va, non confermare."
-              : "Confermando accetti il lavoro: dopo, il sito non può più rimborsare. Se qualcosa non va, non confermare."}{" "}
+              ? "Confermando accetti il lavoro."
+              : "Confermando, il professionista riceve quello che hai pagato con la carta. Dopo, il sito non può più rimborsarti."}{" "}
             <InfoTip label="cosa fare se qualcosa non va" title="Se qualcosa non va" testId="info-conferma-lavoro">
               {/* La chat non ferma i 7 giorni dopo cui il lavoro conta come terminato: li ferma solo "C'è un problema"
                   (COMPLETION_AUTO_CLOSE_DAYS = BAD_WORK_REPORT_DAYS, completion-deadline.service.ts). */}
-              Chiudi con Annulla: il lavoro non si cancella. Poi premi “C’è un problema” sulla scheda, entro 7 giorni dall’orario di fine
-              del lavoro (o da quando il professionista lo segna come terminato, se succede dopo): se non confermi e non segnali nulla, dopo il lavoro conta come terminato. Prima dell’orario del lavoro quel
-              pulsante non c’è: scrivi al professionista in chat.
+              {/* Due testi: con il pulsante qui sotto e prima dell'orario, quando la scheda non lo offre ancora
+                  ("qui sotto" senza pulsante si contraddiceva, prova alla cieca del 22/12/2026). */}
+              {onReportProblem
+                ? `“Non ora” chiude la finestra: il lavoro non si cancella. Se qualcosa non va, premi “C’è un problema” qui sotto${
+                    problemDeadlineDay
+                      ? ` entro ${problemDeadlineDay}`
+                      : ", entro 7 giorni dall’orario di fine del lavoro o da quando il professionista lo segna come terminato, se succede dopo"
+                  }. Se non confermi e non segnali nulla, dopo quel giorno il lavoro conta come terminato.`
+                : `“Non ora” chiude la finestra: il lavoro non si cancella. Se qualcosa non va, scrivi al professionista in chat. Dopo l’orario del lavoro sulla scheda trovi anche “C’è un problema”${
+                    problemDeadlineDay ? `, da usare entro ${problemDeadlineDay}` : ": hai 7 giorni per usarlo"
+                  }; poi il lavoro conta come terminato.`}
             </InfoTip>
           </Text>
         </YStack>
@@ -122,11 +137,17 @@ export function ClientCompleteModal({
 
         <XStack gap="2" flexWrap="wrap">
           <Button variant="primary" size="3" height={44} onPress={handleSubmit} disabled={isSaving}>
-            Sì, conferma
+            Sì, è tutto a posto
             {isSaving ? <ButtonWaitBar label="Conferma in corso…" /> : null}
           </Button>
+          {onReportProblem ? (
+            <Button variant="secondary" size="3" height={44} onPress={onReportProblem} disabled={isSaving}>
+              C’è un problema
+            </Button>
+          ) : null}
+          {/* "Non ora" e non "Annulla": sembrava annullare il lavoro (prova alla cieca del 20/12/2026). */}
           <Button variant="ghost" size="3" height={44} onPress={onClose} disabled={isSaving}>
-            Annulla
+            Non ora
           </Button>
         </XStack>
       </YStack>

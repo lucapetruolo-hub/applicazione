@@ -152,15 +152,18 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.getByRole("button", { name: "Lavoro terminato" }).first().click();
     // Pagamento diretto: il sito non ha i soldi, quindi niente "non può più rimborsare" (che vale solo online,
     // docs/changelog/2026-12-20-spiegazioni-nella-i-gruppo-2.md).
-    await expect(clientPage.locator("[data-riga-breve]", { hasText: "Confermando accetti il lavoro. Se qualcosa non va, non confermare." })).toBeVisible();
+    await expect(clientPage.locator("[data-riga-breve]", { hasText: "Confermando accetti il lavoro." })).toBeVisible();
     await expect(clientPage.getByText("non può più rimborsare", { exact: false })).toHaveCount(0);
+    // Prima dell'orario la scheda non offre "C'è un problema": nella finestra solo il sì e "Non ora" (Luca 22/12/2026).
+    await expect(clientPage.getByRole("dialog", { name: "Lavoro terminato" }).getByRole("button", { name: "C’è un problema" })).toHaveCount(0);
+    await expect(clientPage.getByRole("button", { name: "Non ora" })).toBeVisible();
     await clientPage.getByRole("button", { name: "Più informazioni: cosa fare se qualcosa non va" }).click();
-    await expect(clientPage.getByRole("dialog", { name: "Se qualcosa non va" })).toContainText("premi “C’è un problema” sulla scheda, entro 7 giorni dall’orario di fine");
+    await expect(clientPage.getByRole("dialog", { name: "Se qualcosa non va" })).toContainText(/Dopo l’orario del lavoro sulla scheda trovi anche “C’è un problema”, da usare entro \S+ \d+ \S+; poi il lavoro conta come terminato\./);
     await clientPage.waitForTimeout(400); // la foto dopo la breve comparsa del fumetto
     await clientPage.screenshot({ path: `test-results/conferma-lavoro-aperta-${device}.png` });
     await clientPage.keyboard.press("Escape");
     await clientPage.screenshot({ path: `test-results/conferma-lavoro-${device}.png` });
-    await clientPage.getByRole("button", { name: "Sì, conferma" }).click();
+    await clientPage.getByRole("button", { name: "Sì, è tutto a posto" }).click();
     await expect.poll(async () => (await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).clientConfirmedCompletedAt).not.toBeNull();
     await clientPage.context().close();
 
@@ -282,11 +285,44 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const clientPage = await pageAsClient(browser, client.id, size);
     await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
     await clientPage.getByRole("button", { name: "Lavoro terminato" }).first().click();
-    await expect(clientPage.locator("[data-riga-breve]", { hasText: "Confermando accetti il lavoro: dopo, il sito non può più rimborsare. Se qualcosa non va, non confermare." })).toBeVisible();
+    await expect(clientPage.locator("[data-riga-breve]", { hasText: "Confermando, il professionista riceve quello che hai pagato con la carta. Dopo, il sito non può più rimborsarti." })).toBeVisible();
     // Quanto ha pagato finora con la carta (scelta di Luca del 20/12/2026).
     await expect(clientPage.getByRole("dialog", { name: "Lavoro terminato" })).toContainText("Con la carta finora hai pagato 30,00 €.");
     await clientPage.waitForTimeout(400);
     await clientPage.screenshot({ path: `test-results/conferma-lavoro-online-${device}.png` });
+    await clientPage.context().close();
+  });
+}
+
+// Dopo l'orario "C'è un problema" sta nella finestra accanto al sì, come "Ho un problema" di Vinted
+// (Luca 22/12/2026, docs/changelog/2026-12-22-conferma-lavoro-come-vinted.md).
+for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
+  test(`dopo l'orario: "C'è un problema" nella finestra di conferma apre la segnalazione (${device})`, async ({ browser }) => {
+    const description = `Rubinetto della cucina che perde ancora (${device}).`;
+    const { client, booking } = await bookedJob(`Problema Dopo ${device}`, description);
+    const yesterday = new Date(Date.now() - 26 * 60 * 60 * 1000);
+    await prisma.booking.update({
+      where: { id: booking.id },
+      data: { scheduledAt: yesterday, scheduledEndAt: new Date(yesterday.getTime() + 2 * 60 * 60 * 1000), status: "COMPLETED", professionalCompletedAt: new Date() },
+    });
+    const clientPage = await pageAsClient(browser, client.id, size);
+    await clientPage.goto(`/le-mie-richieste?open=${booking.guidedRequestId}`);
+    await clientPage.getByRole("button", { name: "Tutto bene" }).first().click();
+    const dialog = clientPage.getByRole("dialog", { name: "Lavoro terminato" });
+    await expect(dialog.getByRole("button", { name: "Sì, è tutto a posto" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Non ora" })).toBeVisible();
+    await clientPage.waitForTimeout(400);
+    await clientPage.screenshot({ path: `test-results/conferma-con-problema-${device}.png` });
+    await dialog.getByRole("button", { name: "Più informazioni: cosa fare se qualcosa non va" }).click();
+    await expect(clientPage.getByRole("dialog", { name: "Se qualcosa non va" })).toContainText(/premi “C’è un problema” qui sotto entro \S+ \d+ \S+\. Se non confermi e non segnali nulla, dopo quel giorno il lavoro conta come terminato\./);
+    await clientPage.waitForTimeout(400);
+    await clientPage.screenshot({ path: `test-results/conferma-con-problema-i-${device}.png` });
+    await clientPage.keyboard.press("Escape");
+    await dialog.getByRole("button", { name: "C’è un problema" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(clientPage.getByRole("dialog", { name: "Segnala un problema" })).toBeVisible();
+    await clientPage.waitForTimeout(600);
+    await clientPage.screenshot({ path: `test-results/conferma-problema-aperto-${device}.png` });
     await clientPage.context().close();
   });
 }
