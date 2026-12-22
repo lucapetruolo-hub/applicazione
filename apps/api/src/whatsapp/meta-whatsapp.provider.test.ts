@@ -291,6 +291,12 @@ describe("modelli da far approvare a Meta", () => {
     expect(BOOKING_CANCELED_TEMPLATES.refund.body).toMatch(/^Il lavoro di \{\{1\}\} è stato annullato da \{\{2\}\}\. I \{\{3\}\} che avevi pagato online ti tornano per intero sulla carta/);
     for (const template of Object.values(BOOKING_CANCELED_TEMPLATES)) expect(template.body).not.toMatch(/appuntamento/i);
   });
+  // Scelta 96 di Luca del 22/12/2026 (docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md).
+  it("la visita saltata ha il suo modello: non dice \"annullato\" e dice che le altre restano", () => {
+    expect(BOOKING_CANCELED_TEMPLATES.skip.name).toBe("visita_saltata");
+    expect(BOOKING_CANCELED_TEMPLATES.skip.body).toBe("Questa volta la visita di {{1}} non si fa: {{2}} ha avvisato che la salta. Le altre visite restano in programma, non devi fare nulla. Trovi i dettagli sul sito.");
+    expect(BOOKING_CANCELED_TEMPLATES.skip.body).not.toMatch(/annullat/i);
+  });
   it("rispettano le regole di Meta", () => {
     expect(WHATSAPP_FOOTER.length).toBeLessThanOrEqual(60);
     expect(WHATSAPP_STOP_BUTTON.length).toBeLessThanOrEqual(25);

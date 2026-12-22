@@ -219,11 +219,6 @@ function balanceNeedsCheck(payload: Payload): boolean {
   return payload.aboveQuote === true || payload.newItems === true;
 }
 /**
- * Cosa succede ai soldi già pagati, nell'email del saldo sopra il preventivo: con una segnalazione restano fermi,
- * senza passano al professionista il giorno dello sblocco (`releaseDueAt`). Prima c'era la regola generica e alla
- * prova alla cieca non si capiva "quali soldi", né entro quando decidere (Luca, 22/12/2026).
- */
-/**
  * Com'è finita la segnalazione che aveva fermato il saldo (`balanceChargeableAfterIssue`): respinta
  * (da una persona o in automatico, per questo non si dice "il nostro team"), oppure chiusa dal
  * cliente con "abbiamo risolto" senza un rimborso concordato.
@@ -234,12 +229,40 @@ function issueClosedLine(payload: Payload, ctx: NotificationEmailContext): strin
   if (payload.issueOutcome === "RESOLVED") return `Hai chiuso la segnalazione ${about}: ci hai detto che avete risolto.`;
   return `La segnalazione ${about} è chiusa.`;
 }
+/**
+ * Cosa succede ai soldi già pagati, nell'email del saldo sopra il preventivo: con una segnalazione restano fermi,
+ * senza passano al professionista il giorno dello sblocco (`releaseDueAt`). Prima c'era la regola generica e alla
+ * prova alla cieca non si capiva "quali soldi", né entro quando decidere (Luca, 22/12/2026).
+ */
+/** Dopo una segnalazione chiusa: perché il resto non lo prendiamo da soli e chi lo paga. */
+function balanceLeftAfterIssue(payload: Payload): string {
+  const why =
+    payload.newItems === true
+      ? "Nel prezzo finale ci sono voci che nel preventivo non c'erano"
+      : payload.aboveQuote === true
+        ? "Il prezzo finale supera il massimo del preventivo che hai accettato"
+        : null;
+  return why
+    ? `${why}: per questo il resto non lo prendiamo noi dalla tua carta, lo paghi tu con il pulsante qui sotto.`
+    : "Il resto lo paghi tu con il pulsante qui sotto: non lo prendiamo noi dalla tua carta.";
+}
+/**
+ * Entro quando, e cosa succede quel giorno (`releaseIfDue`): il già pagato passa al professionista comunque, pagato o
+ * no il resto. "Se non paghi… passano al professionista" sembrava una punizione (prova alla cieca del 22/12/2026).
+ */
+function paidGoesIfUnpaid(payload: Payload): string {
+  const day = str(payload.releaseDueAt) ? formatDayTime(str(payload.releaseDueAt)!) : null;
+  const paid = typeof payload.paidEurCents === "number" && payload.paidEurCents > 0 ? formatEur(payload.paidEurCents) : null;
+  const unpaid = "Se non lo paghi, te lo ricordiamo per email e ti contatta il nostro team.";
+  if (!day) return unpaid;
+  return `Pagalo entro **${day}**. ${paid ? `Quel giorno i **${paid}** che hai già pagato passano al professionista, anche se il resto non è pagato. ` : ""}${unpaid}`;
+}
 function paidStaysRule(payload: Payload): string {
   const day = str(payload.releaseDueAt) ? formatDayTime(str(payload.releaseDueAt)!) : `${ONLINE_RELEASE_DAYS} giorni da quando il professionista ha segnato il lavoro come terminato`;
   if (typeof payload.paidEurCents !== "number" || payload.paidEurCents <= 0) return `Per segnalare un problema hai tempo fino a ${day}.`;
   // La domanda davanti: senza, "se non fai nulla non prendiamo niente" e "se non segnali nulla passano al professionista"
   // sembravano contraddirsi (parlano di soldi diversi, prova alla cieca del 22/12/2026).
-  return `E i **${formatEur(payload.paidEurCents)}** che hai già pagato? Se segnali un problema restano fermi finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi. Se non segnali nulla entro ${day}, passano al professionista.`;
+  return `E i **${formatEur(payload.paidEurCents)}** che hai già pagato? Se segnali un problema restano fermi: il professionista non li riceve finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi. Se non segnali nulla entro ${day}, passano al professionista.`;
 }
 /** Al cliente, perché il saldo non parte da solo dalla carta (`autoChargeBalance` in BookingsService). */
 function balanceDueReason(payload: Payload): string[] {
@@ -1666,19 +1689,24 @@ const BUILDERS: Record<string, Builder> = {
     // Sopra il preventivo o con voci nuove "Paga il saldo" sembrava un ordine anche per chi non è d'accordo:
     // titolo "Controlla il conto finale" (prova alla cieca e Luca, 22/12/2026,
     // docs/changelog/2026-12-22-scritte-pagamenti-settimo-giro.md).
-    subject: balanceNeedsCheck(payload) ? "Controlla il conto finale del lavoro" : "Paga il saldo del lavoro",
+    // Dopo una segnalazione chiusa, con il prezzo sopra il massimo o con voci nuove: il resto non lo prendiamo da soli,
+    // lo paga il cliente (Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md).
+    subject: payload.afterIssue === true ? "Segnalazione chiusa: il resto rimane da pagare" : balanceNeedsCheck(payload) ? "Controlla il conto finale del lavoro" : "Paga il saldo del lavoro",
     greeting: ctx.name,
-    title: balanceNeedsCheck(payload) ? "Controlla il conto finale" : "Paga il saldo",
-    paragraphs: [
-      `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**.`,
-      ...balanceDueReason(payload),
-      balanceNeedsCheck(payload) ? paidStaysRule(payload) : ONLINE_RELEASE_RULE,
-    ],
+    title: payload.afterIssue === true ? "Il resto rimane da pagare" : balanceNeedsCheck(payload) ? "Controlla il conto finale" : "Paga il saldo",
+    paragraphs:
+      payload.afterIssue === true
+        ? [issueClosedLine(payload, ctx), balanceLeftAfterIssue(payload), paidGoesIfUnpaid(payload)]
+        : [
+            `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**.`,
+            ...balanceDueReason(payload),
+            balanceNeedsCheck(payload) ? paidStaysRule(payload) : ONLINE_RELEASE_RULE,
+          ],
     details: balanceDueDetails(payload),
     // Apre il lavoro, non l'elenco: lì ci sono sia il pagamento sia "Segnala un problema". Con il prezzo sopra il
     // preventivo o con voci nuove il pulsante si chiama "Apri il lavoro": "Paga il saldo" come unica strada anche
     // per segnalare faceva paura (prova alla cieca e Luca, 21/12/2026).
-    cta: { label: balanceNeedsCheck(payload) ? "Apri il lavoro" : "Paga il saldo", url: clientJobUrl(payload) },
+    cta: { label: balanceNeedsCheck(payload) && payload.afterIssue !== true ? "Apri il lavoro" : "Paga il saldo", url: clientJobUrl(payload) },
         },
   // Al cliente: acconto o saldo pagato online, con il riepilogo
   // (docs/changelog/2026-11-03-conferme-pagamento-e-abbonamento.md).
@@ -1713,12 +1741,16 @@ const BUILDERS: Record<string, Builder> = {
       // La data, come nell'email del conto finale: "7 giorni dopo che l'ha segnato" lasciava da indovinare il giorno
       // (prova alla cieca e Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md).
       str(payload.releaseDueAt)
-        ? `Il professionista riceve i soldi quando confermi che il lavoro è terminato, oppure **${formatDayTime(str(payload.releaseDueAt)!)}** se prima non segnali problemi. Se qualcosa non va, entro quel momento apri il lavoro e scegli "Segnala un problema", prima di confermare.`
+        ? `Il professionista riceve i soldi quando confermi che il lavoro è terminato, oppure **${formatDayTime(str(payload.releaseDueAt)!)}** se prima non segnali problemi. Se qualcosa non va, entro quel momento tocca **${CLIENT_TO_DO_WORDS.problem}** qui sotto, invece di confermare.`
         : `${ONLINE_RELEASE_RULE} Se qualcosa non va, prima di confermare apri il lavoro e scegli "Segnala un problema".`,
     ],
     detailsTitle: "Il tuo pagamento",
     details: paymentDetails(payload, ctx, "Saldo pagato"),
     cta: { label: "Conferma che è terminato", url: clientJobUrl(payload) },
+    // Il secondo pulsante, come in "Com'è andata?": senza, per segnalare c'era solo il pulsante di conferma
+    // (prova alla cieca e Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md).
+    // Solo finché il cliente può ancora segnalare (stessa condizione della data).
+    ...(str(payload.releaseDueAt) ? { secondaryLink: toDoLink(payload, "CONFIRM_DONE", "complete", CLIENT_TO_DO_WORDS.problem, true) } : {}),
     after: [NOT_A_RECEIPT],
   }),
   JOB_BALANCE_UNPAID: (_payload, ctx) => ({

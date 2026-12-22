@@ -166,6 +166,26 @@ soldi tornano. Aggiunto il 22/12/2026
 - Pulsante 1, "Visita il sito web", URL dinamico: testo "Vedi i dettagli", indirizzo `https://<dominio>/{{1}}`, esempio `https://<dominio>/le-mie-richieste?open=esempio`
 - Pulsante 2, risposta rapida: "Non ricevere più"
 
+## visita_saltata
+
+Stesso tipo nel codice (`BOOKING_CANCELED_TEMPLATES.skip`), per la visita
+saltata di un lavoro ricorrente: le altre visite restano, e con "il lavoro è
+stato annullato" sembravano annullate tutte. Aggiunto il 22/12/2026
+(docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md). Vale per chi
+riceve l'avviso, cliente o professionista: {{2}} è sempre chi l'ha saltata,
+come nell'email "Questa volta la visita salta";
+per una visita saltata non parte mai `appuntamento_annullato_acconto`.
+
+- Categoria: **Utility**, lingua: Italiano (it)
+- Testo:
+
+  > Questa volta la visita di {{1}} non si fa: {{2}} ha avvisato che la salta. Le altre visite restano in programma, non devi fare nulla. Trovi i dettagli sul sito.
+
+- Esempio delle variabili: {{1}} = "giovedì 5 novembre alle 10:30", {{2}} = "Rossi Idraulica"
+- Piè di pagina: "Messaggio automatico, le risposte non vengono lette"
+- Pulsante 1, "Visita il sito web", URL dinamico: testo "Vedi i dettagli", indirizzo `https://<dominio>/{{1}}`, esempio `https://<dominio>/le-mie-richieste?open=esempio`
+- Pulsante 2, risposta rapida: "Non ricevere più"
+
 ## codice_verifica_numero
 
 - Tipo nel codice: `PHONE_VERIFICATION_CODE`

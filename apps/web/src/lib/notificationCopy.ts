@@ -414,6 +414,13 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   if (type === "JOB_BALANCE_DUE" && typeof data.autoChargeAt === "string") {
     return { icon: "💳", message: `Il professionista ha segnato il lavoro come terminato${jobSuffix}: controlla il prezzo finale. Se va bene non devi fare nulla, se non sei d'accordo segnala un problema entro 48 ore.` };
   }
+  // Segnalazione chiusa con il prezzo sopra il massimo o con voci nuove: il resto lo paga il cliente
+  // (docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md).
+  if (type === "JOB_BALANCE_DUE" && data.afterIssue === true) {
+    // Com'è finita, come nell'email: "è chiusa" da solo non diceva se era stata accolta (prova alla cieca).
+    const closed = data.issueOutcome === "REJECTED" ? "La tua segnalazione non è stata accolta" : data.issueOutcome === "RESOLVED" ? "Hai chiuso la segnalazione" : "La segnalazione è chiusa";
+    return { icon: "💳", message: `${closed}${jobSuffix}: il resto rimane da pagare. Non lo prendiamo da soli dalla tua carta: pagalo dalla scheda del lavoro.` };
+  }
   // Sopra il massimo o con voci nuove il saldo non parte da solo: "paga il saldo" da solo sembrava un ordine.
   if (type === "JOB_BALANCE_DUE" && (data.aboveQuote === true || data.newItems === true)) {
     const why = data.aboveQuote === true ? "Il prezzo finale supera il preventivo che hai accettato" : "Nel prezzo finale ci sono voci che nel preventivo non c'erano";

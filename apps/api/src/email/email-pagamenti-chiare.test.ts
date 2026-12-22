@@ -145,7 +145,7 @@ describe("email dei pagamenti online", () => {
 
   it("76: sopra il preventivo dice che i soldi già pagati restano fermi se segnali, ed entro quando decidere", () => {
     const text = body("JOB_BALANCE_DUE", { amountEurCents: 5000, paidEurCents: 2400, aboveQuote: true, releaseDueAt: "2026-10-21T09:00:00.000Z" });
-    expect(text).toContain("E i **€24** che hai già pagato? Se segnali un problema restano fermi finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi. Se non segnali nulla entro mercoledì 21 ottobre alle 11:00, passano al professionista.");
+    expect(text).toContain("E i **€24** che hai già pagato? Se segnali un problema restano fermi: il professionista non li riceve finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi. Se non segnali nulla entro mercoledì 21 ottobre alle 11:00, passano al professionista.");
     // La regola generica ("riceve i soldi solo quando confermi") qui non c'è più: non diceva quali soldi né entro quando.
     expect(text).not.toContain(SEVEN_CLIENT);
     // Senza la data (notifiche vecchie) si dice comunque da quando partono i 7 giorni.
@@ -187,7 +187,7 @@ describe("email dei pagamenti online", () => {
     expect(email("JOB_BALANCE_DUE", { ...base, issueOutcome: "RESOLVED" }).paragraphs[0]).toBe("Hai chiuso la segnalazione sul lavoro per **Idraulico a Milano** con **Idraulica Rossi**: ci hai detto che avete risolto.");
     // Notifiche vecchie, senza l'esito: non se ne inventa uno.
     expect(email("JOB_BALANCE_DUE", { amountEurCents: 14400, autoChargeAt: at, afterIssue: true }).paragraphs[0]).toBe("La segnalazione sul lavoro per **Idraulico a Milano** con **Idraulica Rossi** è chiusa.");
-    // "È dentro il preventivo che hai accettato" qui può essere falso: il saldo fermo riparte anche sopra il massimo.
+    // Niente "è dentro il preventivo" né "il saldo riparte": la riga dice solo com'è finita e cosa succede.
     expect(rejected.paragraphs.join(" ")).not.toMatch(/dentro il preventivo|Il saldo riparte/);
     // Il conto intero, non solo il resto.
     expect(rejected.details).toEqual([
@@ -203,7 +203,7 @@ describe("email dei pagamenti online", () => {
 
   it("87: \"Saldo pagato\" dice il giorno entro cui segnalare, non \"7 giorni dopo\"", () => {
     const text = body("JOB_BALANCE_AUTO_CHARGED", { amountEurCents: 5000, releaseDueAt: "2026-10-21T09:00:00.000Z" });
-    expect(text).toContain('Il professionista riceve i soldi quando confermi che il lavoro è terminato, oppure **mercoledì 21 ottobre alle 11:00** se prima non segnali problemi. Se qualcosa non va, entro quel momento apri il lavoro e scegli "Segnala un problema", prima di confermare.');
+    expect(text).toContain("Il professionista riceve i soldi quando confermi che il lavoro è terminato, oppure **mercoledì 21 ottobre alle 11:00** se prima non segnali problemi. Se qualcosa non va, entro quel momento tocca **C'è un problema** qui sotto, invece di confermare.");
     expect(text).not.toContain("7 giorni dopo");
     // Senza la data (notifiche vecchie, o segnalazione già chiusa) resta la regola di sempre.
     expect(body("JOB_BALANCE_AUTO_CHARGED", { amountEurCents: 5000 })).toContain(SEVEN_CLIENT);
@@ -219,6 +219,51 @@ describe("email dei pagamenti online", () => {
     ];
     for (const text of texts) expect(text).not.toContain("non si chiarisce");
     expect(texts[2]).toContain("non prendiamo nulla dalla carta finché la segnalazione è aperta.");
+  });
+
+  // Nono giro, scelte 92-94 di Luca del 22/12/2026 (docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md).
+  it("92: segnalazione chiusa con il prezzo sopra il massimo: il resto rimane da pagare, non lo prendiamo da soli", () => {
+    const base = { guidedRequestId: "gr-1", bookingId: "bk-1", amountEurCents: 15600, afterIssue: true, issueOutcome: "REJECTED", finalAmountEurCents: 18000, paidEurCents: 2400, releaseDueAt: "2026-10-21T09:00:00.000Z" };
+    const above = email("JOB_BALANCE_DUE", { ...base, aboveQuote: true, quoteMinEurCents: 12000, quoteMaxEurCents: 16000 });
+    expect(above.subject).toBe("Segnalazione chiusa: il resto rimane da pagare");
+    expect(above.title).toBe("Il resto rimane da pagare");
+    expect(above.paragraphs).toEqual([
+      "La tua segnalazione sul lavoro per **Idraulico a Milano** con **Idraulica Rossi** non è stata accolta: il motivo è nell'email \"Decisione sulla segnalazione\" che ti abbiamo mandato.",
+      "Il prezzo finale supera il massimo del preventivo che hai accettato: per questo il resto non lo prendiamo noi dalla tua carta, lo paghi tu con il pulsante qui sotto.",
+      "Pagalo entro **mercoledì 21 ottobre alle 11:00**. Quel giorno i **€24** che hai già pagato passano al professionista, anche se il resto non è pagato. Se non lo paghi, te lo ricordiamo per email e ti contatta il nostro team.",
+    ]);
+    // Mai la promessa di un addebito: qui non c'è.
+    expect(above.paragraphs.join(" ")).not.toMatch(/lo prendiamo dalla carta|prendiamo il resto/);
+    expect(above.details).toEqual([
+      { label: "Preventivo accettato", value: "da €120 a €160" },
+      { label: "Prezzo finale", value: "€180" },
+      { label: "Già pagato online", value: "− €24" },
+      { label: "Saldo da pagare", value: "€156" },
+    ]);
+    expect(above.cta).toEqual({ label: "Paga il saldo", url: expect.stringContaining("/le-mie-richieste?tab=lavori&open=gr-1") });
+    const added = email("JOB_BALANCE_DUE", { ...base, newItems: true });
+    expect(added.paragraphs[1]).toBe("Nel prezzo finale ci sono voci che nel preventivo non c'erano: per questo il resto non lo prendiamo noi dalla tua carta, lo paghi tu con il pulsante qui sotto.");
+    // Senza il perché (notifiche senza le voci): la frase resta vera.
+    expect(email("JOB_BALANCE_DUE", base).paragraphs[1]).toBe("Il resto lo paghi tu con il pulsante qui sotto: non lo prendiamo noi dalla tua carta.");
+    // Chiusa dal cliente con "abbiamo risolto": stessa email, con la riga giusta.
+    expect(email("JOB_BALANCE_DUE", { ...base, aboveQuote: true, issueOutcome: "RESOLVED" }).paragraphs[0]).toContain("Hai chiuso la segnalazione");
+    // Senza segnalazione di mezzo l'email del conto sopra il massimo non cambia.
+    expect(email("JOB_BALANCE_DUE", { amountEurCents: 15600, aboveQuote: true }).title).toBe("Controlla il conto finale");
+  });
+
+  it("93: \"Saldo pagato\" ha un secondo pulsante per segnalare, con il nome che ha sulla scheda", () => {
+    const paid = email("JOB_BALANCE_AUTO_CHARGED", { guidedRequestId: "gr-1", bookingId: "bk-1", amountEurCents: 5000, releaseDueAt: "2026-10-21T09:00:00.000Z" });
+    expect(paid.cta?.label).toBe("Conferma che è terminato");
+    expect(paid.secondaryLink?.label).toBe("C'è un problema");
+    // Apre la finestra della segnalazione, non solo l'elenco dei lavori.
+    expect(paid.secondaryLink?.url).toContain("problema=bk-1");
+    expect(paid.paragraphs.join(" ")).toContain("tocca **C'è un problema** qui sotto");
+    // Già confermato o segnalazione già chiusa (niente data): niente secondo pulsante.
+    expect(email("JOB_BALANCE_AUTO_CHARGED", { guidedRequestId: "gr-1", bookingId: "bk-1", amountEurCents: 5000 }).secondaryLink).toBeUndefined();
+  });
+
+  it("94: \"restano fermi\" dice a chi non arrivano", () => {
+    expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, paidEurCents: 2400, aboveQuote: true, releaseDueAt: "2026-10-21T09:00:00.000Z" })).toContain("restano fermi: il professionista non li riceve finché non trovate un accordo");
   });
 
   it("90 e 91: \"segna il lavoro come terminato\" e \"lavoro annullato\", le stesse parole dei pulsanti", () => {

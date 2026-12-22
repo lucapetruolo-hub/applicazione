@@ -811,6 +811,31 @@ describe("WhatsAppService: appuntamento annullato e soldi pagati online", () => 
     expect(sent[0]).toMatchObject({ template: "appuntamento_annullato" });
   });
 
+  // Scelta 96 di Luca del 22/12/2026 (docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md).
+  it("visita saltata di un lavoro ricorrente: il messaggio dice che le altre restano, a tutti e due", async () => {
+    const toClient = withBooking();
+    await toClient.service.bookingCanceled("u1", "b1", DAY, { recurringSkip: true });
+    expect(toClient.sent).toHaveLength(1);
+    expect(toClient.sent[0]).toMatchObject({ template: "visita_saltata", bodyParams: ["giovedì 21 gennaio alle 10:30", "Rossi Idraulica"], urlButtonSuffix: "le-mie-richieste?open=r1" });
+    const toPro = withBooking();
+    await toPro.service.bookingCanceled("pro1", "b1", DAY, { recurringSkip: true });
+    expect(toPro.sent[0]).toMatchObject({ template: "visita_saltata", bodyParams: ["giovedì 21 gennaio alle 10:30", "Giulia B."] });
+    // Anche con dei soldi che tornano: una visita saltata non diventa "il lavoro è stato annullato".
+    const refunded = withBooking();
+    await refunded.service.bookingCanceled("u1", "b1", DAY, { recurringSkip: true, refundEurCents: 2400 });
+    expect(refunded.sent[0]).toMatchObject({ template: "visita_saltata" });
+    expect(refunded.sent[0]?.bodyParams).toHaveLength(2);
+  });
+
+  it("la notifica di una visita saltata passa il segno al messaggio", () => {
+    const { service } = withBooking();
+    const spy = vi.spyOn(service, "bookingCanceled").mockResolvedValue(undefined);
+    service.onNotification("u1", "BOOKING_CANCELED_BY_PROFESSIONAL", { bookingId: "b1", recurringSkip: true, scheduledAt: "2027-01-21T10:30:00.000Z" });
+    expect(spy).toHaveBeenLastCalledWith("u1", "b1", expect.any(Date), { refundEurCents: 0, recurringSkip: true });
+    service.onNotification("pro1", "BOOKING_CANCELED_BY_CLIENT", { bookingId: "b1" });
+    expect(spy).toHaveBeenLastCalledWith("pro1", "b1", expect.any(Date), { refundEurCents: 0, recurringSkip: false });
+  });
+
   it("al professionista mai: a lui i soldi non tornano", async () => {
     const { service, sent } = withBooking();
     await service.bookingCanceled("pro1", "b1", DAY, { refundEurCents: 2400 });
@@ -835,9 +860,9 @@ describe("WhatsAppService: appuntamento annullato e soldi pagati online", () => 
       onlineRefundEurCents: 2400,
     });
     expect(spy.mock.calls.map((call) => call[3])).toEqual([
-      { refundEurCents: 2400 },
-      { refundEurCents: 0 },
-      { refundEurCents: 0 },
+      { refundEurCents: 2400, recurringSkip: false },
+      { refundEurCents: 0, recurringSkip: false },
+      { refundEurCents: 0, recurringSkip: false },
     ]);
   });
 });
