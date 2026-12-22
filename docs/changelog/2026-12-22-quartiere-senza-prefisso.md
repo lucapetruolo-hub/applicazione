@@ -17,3 +17,10 @@ Google; prova alla cieca con due lettori nuovi (cliente e muratore): entrambi
 capiscono che è la zona e non l'indirizzo. Il dubbio "24 km sembrano tanti"
 riguarda la scelta già presa di tenere "dal centro di <città>" (20/12), non
 questa modifica.
+
+**Miglioria provata e NON fatta (Luca 22/12 "Effettua miglioria"):** togliere i
+km con il quartiere ("Lido di Ostia Ponente (Roma)"). Alla prova alla cieca due
+lettori nuovi (cliente e muratore) hanno preso la scheda senza km per un errore
+o un profilo incompleto, e il cliente la metteva in fondo perché le altre
+schede dicevano "a 3 km". Va peggio di prima, quindi i km restano: "Lido di
+Ostia Ponente · a 24 km dal centro di Roma".
