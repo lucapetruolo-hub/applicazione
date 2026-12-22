@@ -560,7 +560,8 @@ function RichiesteContent() {
             (scelta di Luca del 30/11/2026, docs/changelog/2026-11-30-vista-elenco-richieste.md):
             tutti e quattro in vista anche da telefono, dove le pillole
             scorrevano fuori schermo. Toccare un riquadro filtra come la
-            pillola di prima, ritoccarlo torna a tutte. */}
+            pillola di prima; "Tutte" (o ritoccarlo) torna a tutte
+            (docs/changelog/2026-12-22-riquadro-tutte.md). */}
         <StatusTiles
           counts={tabCounts}
           summary={tileDetails(leads ?? [], (lead) => stageByLeadId.get(lead.id)!, (lead) => bookingByRequestId.get(lead.guidedRequest.id) ?? null)}
@@ -610,7 +611,7 @@ function RichiesteContent() {
           <XStack display="xs:none" borderRadius={999} borderWidth={1} borderColor={brand.filetto} overflow="hidden">
             {(
               [
-                { key: "tutte", label: "Tutte", icon: null },
+                { key: "tutte", label: "A domicilio e online", icon: null },
                 { key: "HOME", label: "A domicilio", icon: "house" },
                 { key: "ONLINE", label: "Online", icon: "video" },
               ] as const

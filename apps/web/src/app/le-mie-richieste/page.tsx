@@ -782,7 +782,7 @@ function LeMieRichiesteContent() {
               <XStack display="xs:none" borderRadius={999} borderWidth={1} borderColor={brand.filetto} overflow="hidden">
                 {(
                   [
-                    { key: "tutte", label: "Tutte", icon: null },
+                    { key: "tutte", label: "A domicilio e online", icon: null },
                     { key: "HOME", label: "A domicilio", icon: "house" },
                     { key: "ONLINE", label: "Online", icon: "video" },
                   ] as const

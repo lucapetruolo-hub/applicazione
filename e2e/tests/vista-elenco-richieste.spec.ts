@@ -100,7 +100,21 @@ for (const [device, size] of [
     await expect(cardsView).toHaveAttribute("aria-pressed", "true");
     await page.screenshot({ path: `test-results/vista-elenco-${device}-schede.png` });
 
-    // Un riquadro filtra come la pillola di prima; ritoccato torna a tutte.
+    // Un riquadro filtra come la pillola di prima; "Tutte" è in vista e riporta a tutte
+    // (docs/changelog/2026-12-22-riquadro-tutte.md), e così ritoccarlo.
+    const all = tile(page, /^6 Tutte/);
+    await expect(all).toBeVisible();
+    await expect(all).toHaveAttribute("aria-pressed", "true");
+    // Una sola "Tutte": la scelta accanto ad "A domicilio" e "Online" dice "A domicilio e online", come nei Filtri da telefono.
+    await expect(page.getByRole("button", { name: /Tutte/ })).toHaveCount(1);
+    if (device === "computer") await expect(page.getByRole("button", { name: "A domicilio e online", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await tile(page, /Fissati/).click();
+    await expect(all).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator('[id^="request-"]')).toHaveCount(2);
+    await page.screenshot({ path: `test-results/vista-elenco-${device}-fissati.png` });
+    await all.click();
+    await expect(all).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[id^="request-"]')).toHaveCount(6);
     await tile(page, /Fissati/).click();
     await expect(tile(page, /Fissati/)).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator('[id^="request-"]')).toHaveCount(2);
