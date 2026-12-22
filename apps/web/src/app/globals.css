@@ -4900,6 +4900,10 @@ a.admin-kpi:hover {
   font-size: 16px;
   color: #5e5a54;
 }
+.pstats-card-head p.pstats-ratios-period {
+  font-weight: 700;
+  color: #1b1a18;
+}
 .pstats-card-head strong {
   font-size: 22px;
   color: #1b1a18;

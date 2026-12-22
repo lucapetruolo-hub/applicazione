@@ -302,7 +302,15 @@ export default function DashboardStatistichePage() {
               </details>
             </section>
 
-            <RatiosSection totals={data.totals} previous={data.previous} reviewsAllTime={data.reviewsAllTime} ratingAvgAllTime={data.ratingAvgAllTime ?? null} />
+            <RatiosSection
+              totals={data.totals}
+              previous={data.previous}
+              reviewsAllTime={data.reviewsAllTime}
+              ratingAvgAllTime={data.ratingAvgAllTime ?? null}
+              period={formatRange(data.from, data.to)}
+              previousPeriod={formatRange(data.previousFrom, data.previousTo)}
+              noticeHours={data.cancellationNoticeHours ?? null}
+            />
             <ZoneComparison token={token} />
           </>
         ) : null}
@@ -360,11 +368,17 @@ function RatiosSection({
   previous,
   reviewsAllTime,
   ratingAvgAllTime,
+  period,
+  previousPeriod,
+  noticeHours,
 }: {
   totals: ProfessionalStatsTotals;
   previous: ProfessionalStatsTotals;
   reviewsAllTime?: number;
   ratingAvgAllTime: number | null;
+  period: string;
+  previousPeriod: string;
+  noticeHours: number | null;
 }) {
   const ratios = [
     {
@@ -398,11 +412,18 @@ function RatiosSection({
     },
     // Spostamenti chiesti dentro il preavviso per annullare
     // (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md): meno sono, più i clienti si fidano.
+    // "Dentro il preavviso" non si capiva, né di chi fosse lo 0 grande (prova
+    // alla cieca, Luca sì il 22/12, docs/changelog/2026-12-22-statistiche-preavviso-periodo.md).
     {
-      label: "Spostati all'ultimo momento",
+      // Seconda prova: "Chiesti" sotto "Spostati da te", "annullare" e "oggi" confondevano; i clienti su una riga loro.
+      label: "Spostamenti chiesti da te all'ultimo momento",
       value: String(totals.lateMovesByYou ?? 0),
-      detail: `Chiesti da te dentro il preavviso. Dai clienti: ${totals.lateMovesByClients ?? 0}`,
-      before: String(previous.lateMovesByYou ?? 0),
+      // Il preavviso è quello scritto in ogni preventivo (§348): le ore del profilo sono "di solito", non sempre.
+      detail: noticeHours
+        ? `Quando mancava meno del preavviso per annullare scritto nel preventivo: di solito ${noticeHours === 1 ? "1 ora" : `${noticeHours} ore`}, come nel tuo profilo.`
+        : "Quando mancava meno del preavviso per annullare scritto nel preventivo.",
+      extra: `Chiesti dai clienti all'ultimo momento: ${totals.lateMovesByClients ?? 0}`,
+      before: `${previous.lateMovesByYou ?? 0} chiesti da te`,
     },
   ];
   return (
@@ -410,6 +431,10 @@ function RatiosSection({
       <div className="pstats-card-head">
         <div>
           <h2 id="pstats-ratios-title">Come stai lavorando</h2>
+          {/* Il periodo anche qui: in cima alla pagina era troppo lontano (stessa prova alla cieca). */}
+          <p className="pstats-ratios-period">
+            {period}, confronto con il periodo precedente ({previousPeriod})
+          </p>
           <p>Rispondere a più richieste e con preventivi chiari è ciò che fa crescere i lavori fissati.</p>
         </div>
       </div>
@@ -419,7 +444,8 @@ function RatiosSection({
             <span className="pstats-kpi-label">{r.label}</span>
             <span className={EMPTY_VALUES.has(r.value) ? "pstats-ratio-value pstats-ratio-value-empty" : "pstats-ratio-value"}>{r.value}</span>
             <span className="pstats-ratio-detail">{r.detail}</span>
-            {"extra" in r && r.extra ? <span className="pstats-ratio-detail pstats-ratio-alltime">{r.extra}</span> : null}
+            {/* In neretto solo il voto di sempre: i clienti in neretto sembravano il numero principale (prova alla cieca del 22/12). */}
+            {"extra" in r && r.extra ? <span className={r.extra.startsWith("Da sempre") ? "pstats-ratio-detail pstats-ratio-alltime" : "pstats-ratio-detail"}>{r.extra}</span> : null}
             <span className="pstats-ratio-detail">Periodo precedente: {r.before}</span>
           </div>
         ))}
