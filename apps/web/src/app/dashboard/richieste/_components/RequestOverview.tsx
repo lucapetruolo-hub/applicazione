@@ -635,7 +635,7 @@ function RowsList({
                     <span className={styles.rowNameText}>{row.title}</span>
                     <NewMark row={row} news={newsOf(row.lead)} />
                   </span>
-                  {row.price ? <span className={styles.rowPrice}>{row.price}</span> : null}
+                  {row.price ? <span className={`${styles.rowPrice}${row.stage === "annullata" ? ` ${styles.priceCanceled}` : ""}`}>{row.price}</span> : null}
                 </span>
                 <span className={styles.rowMeta} style={{ display: "block" }}>
                   {lead.map((part) => (
@@ -792,7 +792,7 @@ function Cell({
         </td>
       );
     case "prezzo":
-      return <td className={styles.cellPrice}>{row.price ?? "—"}</td>;
+      return <td className={`${styles.cellPrice}${row.stage === "annullata" ? ` ${styles.priceCanceled}` : ""}`}>{row.price ?? "—"}</td>;
   }
 }
 
