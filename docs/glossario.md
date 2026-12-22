@@ -47,6 +47,9 @@ commento `glossario: ok`.
 | I soldi pagati con la carta aspettano la conferma | **"Come funziona"** accanto ai modi con la carta e la frase "Il professionista riceve… solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo che l'ha segnato come terminato" | Pagamento protetto, acconto protetto, garanzia (Luca 17/12/2026) |
 | Il cliente dice che il lavoro è fatto | **conferma che il lavoro è terminato** | conferma il lavoro, a lavoro confermato (si leggono "accetta il preventivo") |
 | Il cliente conferma (o passano 7 giorni) | **Sbloccato**, "parte il bonifico" | liberato, accreditato, Pagato a te |
+| Il più basso dei due prezzi di un preventivo "da-a" (su cui si calcola l'acconto) | **prezzo più basso** ("20% del prezzo più basso del preventivo") | prezzo minimo, il minimo del preventivo (resta solo come nome del campo quando il professionista scrive i due prezzi) |
+| Il professionista dice che ha finito | **segna il lavoro come terminato** (pulsante "Lavoro terminato") | chiude il lavoro, chiudi il lavoro |
+| Il lavoro non si fa più | **lavoro annullato**, "annulla il lavoro", "riaprire il lavoro" (pulsante "Annulla il lavoro"; lo blocca `controlla-glossario.mjs`) | appuntamento annullato (sembrava "solo quel giorno") |
 | I soldi arrivano in banca | **In banca**, **Arrivati sul tuo conto** | payout, versamento |
 | Prima parte e resto del prezzo | **acconto** e **saldo** | anticipo, caparra (ha un altro significato legale) |
 | Acconto online e resto in contanti | **acconto online con saldo diretto** | pagamento misto |

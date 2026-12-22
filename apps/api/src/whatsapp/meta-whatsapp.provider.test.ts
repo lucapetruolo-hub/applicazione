@@ -284,6 +284,13 @@ describe("risposta con il pulsante 'Ho sbagliato'", () => {
 });
 
 describe("modelli da far approvare a Meta", () => {
+  // Scelta 91 di Luca del 22/12/2026 (docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md):
+  // email, campanella e WhatsApp usano la stessa parola, quella del pulsante "Annulla il lavoro".
+  it("l'annullamento si chiama \"lavoro annullato\", come nelle email e nel sito", () => {
+    expect(BOOKING_CANCELED_TEMPLATES.standard.body).toBe("Il lavoro di {{1}} con {{2}} è stato annullato. Trovi i dettagli sul sito.");
+    expect(BOOKING_CANCELED_TEMPLATES.refund.body).toMatch(/^Il lavoro di \{\{1\}\} è stato annullato da \{\{2\}\}\. I \{\{3\}\} che avevi pagato online ti tornano per intero sulla carta/);
+    for (const template of Object.values(BOOKING_CANCELED_TEMPLATES)) expect(template.body).not.toMatch(/appuntamento/i);
+  });
   it("rispettano le regole di Meta", () => {
     expect(WHATSAPP_FOOTER.length).toBeLessThanOrEqual(60);
     expect(WHATSAPP_STOP_BUTTON.length).toBeLessThanOrEqual(25);

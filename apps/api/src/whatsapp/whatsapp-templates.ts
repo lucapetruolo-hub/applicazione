@@ -182,7 +182,9 @@ export const BOOKING_CANCELED_TEMPLATES: Record<
   standard: {
     name: "appuntamento_annullato",
     category: "utility",
-    body: "L'appuntamento di {{1}} con {{2}} è stato annullato. Trovi i dettagli sul sito.",
+    // "Il lavoro", come email e campanella: "l'appuntamento annullato" lasciava il dubbio "solo quel giorno o tutto?"
+    // (prova alla cieca e Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md).
+    body: "Il lavoro di {{1}} con {{2}} è stato annullato. Trovi i dettagli sul sito.",
     example: ["giovedì 5 novembre alle 10:30", "Rossi Idraulica"],
     urlButton: CANCELED_BUTTON,
     stopButton: true,
@@ -193,7 +195,7 @@ export const BOOKING_CANCELED_TEMPLATES: Record<
     category: "utility",
     // Chi ha annullato e la cifra: senza, alla prova alla cieca "è stato annullato" lasciava il dubbio
     // "da me per sbaglio?" e un messaggio sui soldi senza cifra sembrava una truffa.
-    body: "L'appuntamento di {{1}} è stato annullato da {{2}}. I {{3}} che avevi pagato online ti tornano per intero sulla carta: non devi fare nulla. Trovi i dettagli sul sito.",
+    body: "Il lavoro di {{1}} è stato annullato da {{2}}. I {{3}} che avevi pagato online ti tornano per intero sulla carta: non devi fare nulla. Trovi i dettagli sul sito.",
     example: ["giovedì 5 novembre alle 10:30", "Rossi Idraulica", "24 €"],
     urlButton: CANCELED_BUTTON,
     stopButton: true,

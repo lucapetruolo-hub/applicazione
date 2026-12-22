@@ -35,7 +35,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const section = page.locator("#pagamento-online");
     // 46: il resto si addebita da solo sulla stessa carta, se resta dentro il preventivo.
     await expect(section).toContainText(
-      'Il resto, a lavoro finito: Se hai scelto "Con la carta, sul sito", quando accetti paghi l\'acconto scritto nel preventivo. A lavoro finito il resto lo prendiamo dalla stessa carta, se il prezzo finale non supera il massimo del preventivo che hai accettato e non ci sono voci che nel preventivo non c\'erano. Se il prezzo finale è sopra il minimo del preventivo, prima ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e dopo le 48 ore lo prendiamo, se segnali un problema non prendiamo nulla.',
+      'Il resto, a lavoro finito: Se hai scelto "Con la carta, sul sito", quando accetti paghi l\'acconto scritto nel preventivo. A lavoro finito il resto lo prendiamo dalla stessa carta, se il prezzo finale non supera il massimo del preventivo che hai accettato e non ci sono voci che nel preventivo non c\'erano. Un esempio, con un preventivo da 120 a 160 €: se il prezzo finale è 120 €, prendiamo subito il resto; se è più alto, per esempio 150 €, prima ti scriviamo il prezzo e aspettiamo 48 ore. Se ti va bene non devi fare nulla e dopo le 48 ore prendiamo il resto; se non ti va bene, entro le 48 ore scegli "Segnala un problema" e non prendiamo nulla finché la segnalazione è aperta.',
     );
     // 47: i 7 giorni per segnalare partono dallo stesso momento dei 7 giorni dello sblocco, con le stesse parole.
     await expect(section).toContainText("7 giorni dopo che il professionista ha segnato il lavoro come terminato i soldi passano a lui");

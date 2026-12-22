@@ -110,7 +110,7 @@ export function QuoteAcceptSummary({
                 "Paghi ora, con la carta",
                 // "Tutto online" con la forbice: adesso il minimo (docs/changelog/2026-11-13-tutto-online-forbice.md).
                 split.nowIsMinimum
-                  ? "Il prezzo minimo"
+                  ? "Il prezzo più basso"
                   : split.restMaxEurCents > 0
                     ? "Acconto"
                     : split.restIsRange

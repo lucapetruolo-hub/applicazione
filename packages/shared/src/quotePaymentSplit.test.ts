@@ -25,11 +25,11 @@ test("tutto ora con il 100%", () => {
 
 // "Tutto online" con la forbice: il minimo adesso, il resto a fine lavoro solo
 // se serve (decisione di Luca, docs/changelog/2026-11-13-tutto-online-forbice.md).
-test("tutto online con la forbice: il prezzo minimo adesso, il resto solo se serve", () => {
+test("tutto online con la forbice: il prezzo più basso adesso, il resto solo se serve", () => {
   const totals = { totalMinEurCents: 25000, totalMaxEurCents: 115000 };
   assert.equal(
     quotePaymentSplitLine("ONLINE", totals, 100, true).replace(/\u00a0/g, " "),
-    "250,00 € adesso con la carta, il prezzo minimo. Il resto (fino a 900,00 €) a lavoro finito con la stessa carta, solo se il prezzo finale è più alto",
+    "250,00 € adesso con la carta, il prezzo più basso. Il resto (fino a 900,00 €) a lavoro finito con la stessa carta, solo se il prezzo finale è più alto",
   );
   assert.deepEqual(quotePaymentSplit("ONLINE", totals, 100), {
     nowEurCents: 25000,

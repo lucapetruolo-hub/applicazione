@@ -62,3 +62,12 @@ describe("domande in Contatti", () => {
     assert.deepEqual(contactFaqOrDefault("professionista", null), [...CONTACT_FAQ_DEFAULT.professionista]);
   });
 });
+
+// Scelte 89 e 91 di Luca del 22/12/2026 (docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md):
+// le stesse parole di pagine ed email, "prezzo più basso" e "annullare un lavoro".
+it("domande frequenti: mai \"prezzo minimo\" né \"annullare un appuntamento\"", () => {
+  const text = FAQ.map((item) => `${item.question} ${item.answer}`).join(" ");
+  assert.doesNotMatch(text, /prezzo minimo|annullare un appuntamento|appuntamento annullato/);
+  assert.match(text, /è una percentuale del prezzo più basso del preventivo/);
+  assert.ok(FAQ.some((item) => item.question === "Posso annullare un lavoro?"));
+});

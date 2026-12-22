@@ -152,7 +152,7 @@ function professionalView(payment: JobPaymentSummary): View {
       tone: "blocked",
       icon: "clock",
       title: "In attesa del saldo",
-      body: `Il prezzo finale è sopra il minimo del preventivo: il cliente ha 48 ore per controllarlo. Se non segnala un problema, prendiamo il saldo dalla sua carta ${formatIssueDeadline(payment.balanceAutoChargeAt)}.`,
+      body: `Il prezzo finale è sopra il prezzo più basso del preventivo: il cliente ha 48 ore per controllarlo. Se non segnala un problema, prendiamo il saldo dalla sua carta ${formatIssueDeadline(payment.balanceAutoChargeAt)}.`,
       step: 1,
     };
   }

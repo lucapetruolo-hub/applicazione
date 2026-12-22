@@ -138,7 +138,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // Due elenchi: cosa succede ai soldi e i limiti. Dice in chiaro cosa succede al settimo giorno.
     await expect(section.getByText("Cosa succede ai soldi", { exact: true })).toBeVisible();
     // La riga in cima dice la regola intera: "solo quando confermi" da solo era smentito due righe sotto.
-    await expect(section).toContainText("In una riga: paghi con la carta sul sito. Il professionista riceve i soldi solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo che l'ha segnato come terminato, se non segnali problemi. Al sito non paghi nulla.");
+    await expect(section).toContainText("In una riga: paghi con la carta sul sito. Il professionista riceve i soldi solo quando confermi che il lavoro è terminato, oppure 7 giorni dopo che l'ha segnato come terminato, se non segnali problemi. Il sito a te non costa nulla.");
     await expect(section.getByText("I limiti", { exact: true })).toBeVisible();
     await expect(section.getByText("7 giorni dopo che il professionista ha segnato il lavoro come terminato i soldi passano a lui, se nel frattempo non hai segnalato un problema.", { exact: false })).toBeVisible();
     // "confermi il lavoro" si leggeva anche come "accetti il preventivo": sempre "che il lavoro è terminato".
@@ -150,7 +150,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // Sopra il massimo del preventivo niente addebito automatico: sta qui dentro, non nella finestra "Accetta" (Luca, 20/12/2026).
     // Quale differenza, e cosa succede se dico no o se non faccio nulla (Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
     await expect(section).toContainText(
-      `Se il prezzo finale supera il preventivo: Sopra il prezzo massimo del preventivo che hai accettato, o con voci che nel preventivo non c'erano, non prendiamo nulla da soli dalla tua carta. Ti scriviamo il conto: il prezzo finale meno quello che hai già pagato. Se sei d'accordo, paghi tu il resto dalla scheda del lavoro. Se non lo sei, scegli "Segnala un problema": non prendiamo nulla e i soldi già pagati restano fermi finché non si chiarisce. Se non paghi e non segnali nulla, 7 giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai già pagato passano a lui, e il resto rimane da pagare: te lo ricordiamo per email e ti contatta il nostro team.`,
+      `Se il prezzo finale supera il preventivo: Sopra il prezzo massimo del preventivo che hai accettato, o con voci che nel preventivo non c'erano, non prendiamo nulla da soli dalla tua carta. Ti scriviamo il conto: il prezzo finale meno quello che hai già pagato. Se sei d'accordo, paghi tu il resto dalla scheda del lavoro. Se non lo sei, scegli "Segnala un problema": non prendiamo nulla e i soldi già pagati restano fermi finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi. Se non paghi e non segnali nulla, 7 giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai già pagato passano a lui, e il resto rimane da pagare: te lo ricordiamo per email e ti contatta il nostro team.`,
     );
     await expect(section).not.toContainText("decidi tu se pagare la differenza");
     await explain.screenshot({ path: testInfo.outputPath(`come-funziona-spiegazione-${device}.png`) });

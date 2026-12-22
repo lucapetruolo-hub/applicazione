@@ -34,6 +34,9 @@ const PHRASES = [
   // Il nome "Pagamento protetto" è stato tolto da tutto il sito (Luca, 17/12/2026: "dobbiamo essere
   // inattaccabili", docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
   [/\b(pagament[oi]|acconto)( online)? protett[oi]\b/i, '"Come funziona" e la frase su chi riceve i soldi e quando'],
+  // Una parola sola, quella del pulsante "Annulla il lavoro": "appuntamento annullato" lasciava il dubbio
+  // "solo quel giorno o tutto?" (Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md).
+  [/\bappuntamento annullato\b|\bannullat[oa] l['’]appuntamento\b|\briaprire (l['’]|un )appuntamento\b/i, "lavoro annullato, riaprire il lavoro"],
 ];
 
 const files = [];

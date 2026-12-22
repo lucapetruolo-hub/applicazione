@@ -577,6 +577,26 @@ describe("saldo addebitato sulla carta dell'acconto (§267)", () => {
     expect(notificationsService.notify).toHaveBeenCalledWith("client-1", "JOB_BALANCE_AUTO_CHARGED", expect.objectContaining({ amountEurCents: 8000 }));
   });
 
+  // docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md (scelta 87): l'email dice il giorno, non "7 giorni dopo".
+  it("il saldo preso da solo porta il giorno in cui i soldi passano al professionista, solo se il cliente può ancora segnalare", async () => {
+    const due = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+    const charged = async (overrides: Record<string, unknown>) => {
+      const { service, prisma, stripe, notificationsService } = buildService();
+      prisma.jobPayment.findUniqueOrThrow.mockResolvedValue(closedJob(overrides));
+      prisma.jobPayment.findUnique.mockResolvedValue(closedJob(overrides));
+      stripe.paymentIntents.create = vi.fn().mockResolvedValue({ id: "pi_bal", status: "succeeded", amount: 8000 });
+      stripe.paymentIntents.retrieve.mockResolvedValue({ transfer_data: { destination: "acct_1" }, latest_charge: { id: "ch_2", application_fee_amount: 0, balance_transaction: { fee: 0 } } });
+      await service.afterCompletion("jp-1", 10000, 500, { autoCharge: true });
+      return notificationsService.notify.mock.calls.find((call) => call[1] === "JOB_BALANCE_AUTO_CHARGED")![2] as Record<string, unknown>;
+    };
+    const booking = closedJob().booking;
+    expect((await charged({ releaseDueAt: due })).releaseDueAt).toBe(due.toISOString());
+    // Segnalazione già fatta, lavoro già confermato o data passata: nessuna data da rispettare.
+    expect(await charged({ releaseDueAt: due, booking: { ...booking, issue: { id: "is-1" } } })).not.toHaveProperty("releaseDueAt");
+    expect(await charged({ releaseDueAt: due, booking: { ...booking, clientConfirmedCompletedAt: new Date() } })).not.toHaveProperty("releaseDueAt");
+    expect(await charged({ releaseDueAt: new Date(Date.now() - 1000) })).not.toHaveProperty("releaseDueAt");
+  });
+
   it("se la banca rifiuta, il cliente paga con il link come prima", async () => {
     const { service, prisma, stripe } = buildService();
     prisma.jobPayment.findUniqueOrThrow.mockResolvedValue(closedJob());

@@ -2133,8 +2133,8 @@ export function RequestCard({
             {booking?.status === "CANCELED" && booking.reopenRequestedBy ? (
               <Text fontSize={13} color={brand.grafite70}>
                 {booking.reopenRequestedBy === "CLIENT"
-                  ? "Il cliente chiede di riaprire l'appuntamento annullato: se accetti torna valido e in agenda."
-                  : "Hai chiesto al cliente di riaprire l'appuntamento: aspetta la sua risposta."}
+                  ? "Il cliente chiede di riaprire il lavoro annullato: se accetti torna valido e in agenda."
+                  : "Hai chiesto al cliente di riaprire il lavoro: aspetta la sua risposta."}
               </Text>
             ) : null}
             {reopenError ? (
@@ -2621,7 +2621,7 @@ export function RequestCard({
                     {/* "Tutto online" con la forbice: il minimo subito (decisione di Luca, docs/changelog/2026-11-13-tutto-online-forbice.md). */}
                     {paymentOptions.some(paymentChoiceIsOnline) && Number(depositPercentDraft) >= 100 && draftTotals.totalMaxEurCents <= 0 ? (
                       <Text fontSize={13} color={brand.grafite70}>
-                        Con una forbice di prezzo il cliente paga subito il minimo e il resto, se serve, a lavoro finito con la stessa carta.
+                        Con un prezzo da-a il cliente paga subito il prezzo più basso e il resto, se serve, a lavoro finito con la stessa carta.
                       </Text>
                     ) : null}
                         {/* Quando riceve i soldi, acconto compreso: "Acconto online" faceva pensare di incassarlo prima

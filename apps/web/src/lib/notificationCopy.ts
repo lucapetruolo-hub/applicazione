@@ -59,8 +59,8 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   BOOKING_CLIENT_CANT_COME_UNDONE: { icon: "👍", message: "Il cliente aveva premuto «Non posso più» per errore: ci sarà." },
   BOOKING_REOPENED_BY_PROFESSIONAL: { icon: "🔄", message: "Il professionista ha rimesso in agenda un lavoro annullato." },
   // Riapertura su richiesta (collaudo F-08).
-  BOOKING_REOPEN_REQUESTED: { icon: "🔄", message: "Ti hanno chiesto di riaprire un appuntamento annullato: accetta o rifiuta dalla scheda." },
-  BOOKING_REOPEN_DECLINED: { icon: "🔄", message: "La tua richiesta di riaprire l'appuntamento non è stata accettata." },
+  BOOKING_REOPEN_REQUESTED: { icon: "🔄", message: "Ti hanno chiesto di riaprire un lavoro annullato: accetta o rifiuta dalla scheda." },
+  BOOKING_REOPEN_DECLINED: { icon: "🔄", message: "La tua richiesta di riaprire il lavoro non è stata accettata." },
   // Recensione del cliente (docs/CHANGELOG.md §185): pubblica subito (§215).
   NEW_REVIEW: { icon: "⭐", message: "Un cliente ha recensito un tuo lavoro: la sua recensione è ora visibile." },
   REVIEW_REPLIED: { icon: "💬", message: "Il professionista ha risposto alla tua recensione." },
@@ -383,7 +383,7 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     const late = text(data.lateNotice) ? `, con meno di ${text(data.lateNotice)} di preavviso` : "";
     const kept = typeof data.keptDepositEurCents === "number" && data.keptDepositEurCents > 0 ? `: l'acconto di ${formatEur(data.keptDepositEurCents)} resta a te` : "";
     if (data.clientAccountClosed === true) return { icon: "⚠️", message: `Il cliente ha chiuso il suo account: l'appuntamento${jobSuffix} è annullato.` };
-    return { icon: "⚠️", message: `${who ?? "Il cliente"} ha annullato l'appuntamento${jobSuffix}${late}${kept}.` };
+    return { icon: "⚠️", message: `${who ?? "Il cliente"} ha annullato il lavoro${jobSuffix}${late}${kept}.` };
   }
   // Lavoro riaperto con l'acconto rimborsato: torna da pagare (docs/changelog/2026-12-10-tralasciate-email.md).
   if (type === "BOOKING_REOPENED_BY_PROFESSIONAL" && typeof data.depositDueEurCents === "number") {
@@ -396,7 +396,7 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     if (data.accountClosed === true) return { icon: "⚠️", message: `${who ?? "Il professionista"} ha chiuso il suo account: l'appuntamento${jobSuffix} è annullato.` };
     // I soldi prima di tutto: con un acconto pagato online chi legge si chiede subito che fine fa.
     const refund = typeof data.onlineRefundEurCents === "number" && data.onlineRefundEurCents > 0 ? `: l'acconto di ${formatEur(data.onlineRefundEurCents)} ti torna per intero sulla carta` : "";
-    return { icon: "⚠️", message: `${who ?? "Il professionista"} ha annullato l'appuntamento${jobSuffix}${refund}.` };
+    return { icon: "⚠️", message: `${who ?? "Il professionista"} ha annullato il lavoro${jobSuffix}${refund}.` };
   }
   if (type === "NEW_REVIEW" && data.updated !== true && (who || typeof data.rating === "number")) {
     const stars = typeof data.rating === "number" ? ` ${data.rating} ${data.rating === 1 ? "stella" : "stelle"}` : "";

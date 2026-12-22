@@ -38,14 +38,14 @@ test("un rimborso prima della chiusura abbassa il prezzo, non si ripaga a fine l
 
 test("depositPreviewLine: percentuale sul minimo, al centesimo", async () => {
   const { depositPreviewLine } = await import("./onlinePayments");
-  assert.equal(depositPreviewLine({ totalMinEurCents: 15000, totalMaxEurCents: 25000 }, 20)?.text, "Il cliente paga subito 30,00 € con la carta (20% di 150 €, il prezzo minimo).");
+  assert.equal(depositPreviewLine({ totalMinEurCents: 15000, totalMaxEurCents: 25000 }, 20)?.text, "Il cliente paga subito 30,00 € con la carta (20% di 150 €, il prezzo più basso).");
   assert.equal(depositPreviewLine({ totalMinEurCents: 15500, totalMaxEurCents: 15500 }, 33)?.text, "Il cliente paga subito 51,15 € con la carta (33% di 155 €).");
   assert.equal(depositPreviewLine({ totalMinEurCents: 8000, totalMaxEurCents: 8000 }, 30, { perVisit: true })?.text, "Il cliente paga subito 24,00 € a visita con la carta (30% di 80 €).");
 });
 
 test("depositPreviewLine: 100% con forbice = minimo; casi limite", async () => {
   const { depositPreviewLine } = await import("./onlinePayments");
-  assert.match(depositPreviewLine({ totalMinEurCents: 15000, totalMaxEurCents: 25000 }, 100)!.text, /150,00 € con la carta, il prezzo minimo/);
+  assert.match(depositPreviewLine({ totalMinEurCents: 15000, totalMaxEurCents: 25000 }, 100)!.text, /150,00 € con la carta, il prezzo più basso/);
   assert.match(depositPreviewLine({ totalMinEurCents: 20000, totalMaxEurCents: 20000 }, 100)!.text, /tutto con la carta: 200,00/);
   assert.match(depositPreviewLine({ totalMinEurCents: 0, totalMaxEurCents: 0 }, 20)!.text, /Scrivi i prezzi/);
   assert.equal(depositPreviewLine({ totalMinEurCents: 200, totalMaxEurCents: 200 }, 10)?.tooLow, true);
@@ -95,7 +95,7 @@ test("acceptedPaymentForPro: il tipo di pagamento per il professionista, mai la 
   });
   assert.equal(acceptedPaymentForPro("MIXED", range, 20).long, "Acconto di 30,00 € già pagato online con la carta. Il resto (da 120,00 € a 170,00 €) direttamente a te a lavoro finito");
   assert.equal(acceptedPaymentForPro("ONLINE", one, 100).short, "Ha già pagato tutto online con la carta");
-  assert.match(acceptedPaymentForPro("ONLINE", range, 100).long, /^150,00 € già pagati online con la carta, il prezzo minimo/);
+  assert.match(acceptedPaymentForPro("ONLINE", range, 100).long, /^150,00 € già pagati online con la carta, il prezzo più basso/);
 });
 
 // Ritenuta del cliente azienda (docs/changelog/2026-11-26-ritenuta-cliente-azienda.md).

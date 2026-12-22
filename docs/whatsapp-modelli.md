@@ -142,7 +142,7 @@ cliente. Dice "domani": parte solo la sera prima e dopo mezzanotte no.
 - Categoria: **Utility**, lingua: Italiano (it)
 - Testo:
 
-  > L'appuntamento di {{1}} con {{2}} è stato annullato. Trovi i dettagli sul sito.
+  > Il lavoro di {{1}} con {{2}} è stato annullato. Trovi i dettagli sul sito.
 
 - Esempio delle variabili: {{1}} = "giovedì 5 novembre alle 10:30", {{2}} = "Rossi Idraulica"
 - Piè di pagina: "Messaggio automatico, le risposte non vengono lette"
@@ -159,7 +159,7 @@ soldi tornano. Aggiunto il 22/12/2026
 - Categoria: **Utility**, lingua: Italiano (it)
 - Testo:
 
-  > L'appuntamento di {{1}} è stato annullato da {{2}}. I {{3}} che avevi pagato online ti tornano per intero sulla carta: non devi fare nulla. Trovi i dettagli sul sito.
+  > Il lavoro di {{1}} è stato annullato da {{2}}. I {{3}} che avevi pagato online ti tornano per intero sulla carta: non devi fare nulla. Trovi i dettagli sul sito.
 
 - Esempio delle variabili: {{1}} = "giovedì 5 novembre alle 10:30", {{2}} = "Rossi Idraulica", {{3}} = "24 €"
 - Piè di pagina: "Messaggio automatico, le risposte non vengono lette"

@@ -223,12 +223,23 @@ function balanceNeedsCheck(payload: Payload): boolean {
  * senza passano al professionista il giorno dello sblocco (`releaseDueAt`). Prima c'era la regola generica e alla
  * prova alla cieca non si capiva "quali soldi", né entro quando decidere (Luca, 22/12/2026).
  */
+/**
+ * Com'è finita la segnalazione che aveva fermato il saldo (`balanceChargeableAfterIssue`): respinta
+ * (da una persona o in automatico, per questo non si dice "il nostro team"), oppure chiusa dal
+ * cliente con "abbiamo risolto" senza un rimborso concordato.
+ */
+function issueClosedLine(payload: Payload, ctx: NotificationEmailContext): string {
+  const about = `sul lavoro per **${job(ctx)}** con **${pro(ctx)}**`;
+  if (payload.issueOutcome === "REJECTED") return `La tua segnalazione ${about} non è stata accolta: il motivo è nell'email "Decisione sulla segnalazione" che ti abbiamo mandato.`;
+  if (payload.issueOutcome === "RESOLVED") return `Hai chiuso la segnalazione ${about}: ci hai detto che avete risolto.`;
+  return `La segnalazione ${about} è chiusa.`;
+}
 function paidStaysRule(payload: Payload): string {
   const day = str(payload.releaseDueAt) ? formatDayTime(str(payload.releaseDueAt)!) : `${ONLINE_RELEASE_DAYS} giorni da quando il professionista ha segnato il lavoro come terminato`;
   if (typeof payload.paidEurCents !== "number" || payload.paidEurCents <= 0) return `Per segnalare un problema hai tempo fino a ${day}.`;
   // La domanda davanti: senza, "se non fai nulla non prendiamo niente" e "se non segnali nulla passano al professionista"
   // sembravano contraddirsi (parlano di soldi diversi, prova alla cieca del 22/12/2026).
-  return `E i **${formatEur(payload.paidEurCents)}** che hai già pagato? Se segnali un problema restano fermi finché non si chiarisce. Se non segnali nulla entro ${day}, passano al professionista.`;
+  return `E i **${formatEur(payload.paidEurCents)}** che hai già pagato? Se segnali un problema restano fermi finché non trovate un accordo o non decide il nostro team, dopo aver sentito entrambi. Se non segnali nulla entro ${day}, passano al professionista.`;
 }
 /** Al cliente, perché il saldo non parte da solo dalla carta (`autoChargeBalance` in BookingsService). */
 function balanceDueReason(payload: Payload): string[] {
@@ -1250,13 +1261,13 @@ const BUILDERS: Record<string, Builder> = {
   // Riapertura su richiesta (collaudo F-08): risponde chi non ha annullato.
   BOOKING_REOPEN_REQUESTED: (payload, ctx) => ({
     kind: "notification",
-    subject: payload.audience === "PROFESSIONAL" ? "Il cliente vuole riaprire un appuntamento" : `${pro(ctx)} vuole riaprire l'appuntamento`,
+    subject: payload.audience === "PROFESSIONAL" ? "Il cliente vuole riaprire un lavoro annullato" : `${pro(ctx)} vuole riaprire il lavoro annullato`,
     greeting: ctx.name,
-    title: "Riaprire l'appuntamento?",
+    title: "Riaprire il lavoro?",
     paragraphs: [
       payload.audience === "PROFESSIONAL"
-        ? `Il cliente aveva annullato l'appuntamento per **${job(ctx)}** e ora chiede di riaprirlo.`
-        : `**${pro(ctx)}** aveva annullato l'appuntamento per **${job(ctx)}** e ora chiede di riaprirlo.`,
+        ? `Il cliente aveva annullato il lavoro per **${job(ctx)}** e ora chiede di riaprirlo.`
+        : `**${pro(ctx)}** aveva annullato il lavoro per **${job(ctx)}** e ora chiede di riaprirlo.`,
       "Accetta o rifiuta dalla scheda del lavoro: finché non rispondi resta annullato.",
     ],
     details: payload.audience === "PROFESSIONAL" ? proJobDetails(ctx) : jobDetails(ctx),
@@ -1264,13 +1275,13 @@ const BUILDERS: Record<string, Builder> = {
   }),
   BOOKING_REOPEN_DECLINED: (payload, ctx) => ({
     kind: "notification",
-    subject: "Appuntamento non riaperto",
+    subject: "Lavoro non riaperto",
     greeting: ctx.name,
-    title: "Appuntamento non riaperto",
+    title: "Lavoro non riaperto",
     paragraphs: [
       payload.audience === "PROFESSIONAL"
-        ? `Il cliente non ha accettato di riaprire l'appuntamento per **${job(ctx)}**: resta annullato.`
-        : `**${pro(ctx)}** non ha accettato di riaprire l'appuntamento per **${job(ctx)}**: resta annullato. Puoi ripetere la richiesta ad altri professionisti.`,
+        ? `Il cliente non ha accettato di riaprire il lavoro per **${job(ctx)}**: resta annullato.`
+        : `**${pro(ctx)}** non ha accettato di riaprire il lavoro per **${job(ctx)}**: resta annullato. Puoi ripetere la richiesta ad altri professionisti.`,
     ],
     cta: payload.audience === "PROFESSIONAL" ? proRequests("Apri il lavoro") : clientRequests(),
   }),
@@ -1624,19 +1635,30 @@ const BUILDERS: Record<string, Builder> = {
     typeof payload.autoChargeAt === "string"
       ? {
           kind: "notification",
-          subject: payload.afterIssue === true ? "Segnalazione chiusa: il saldo del lavoro" : "Controlla il prezzo finale del lavoro",
+          // Dopo una segnalazione chiusa: "Il saldo riparte" non diceva né cosa succede né com'è finita la segnalazione
+          // (prova alla cieca e Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md).
+          subject: payload.afterIssue === true ? "Segnalazione chiusa: prendiamo il resto dalla carta" : "Controlla il prezzo finale del lavoro",
           greeting: ctx.name,
-          title: payload.afterIssue === true ? "Il saldo riparte" : "Controlla il prezzo finale",
+          title: payload.afterIssue === true ? "Prendiamo il resto dalla carta" : "Controlla il prezzo finale",
           paragraphs: [
-            `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**${typeof payload.finalAmountEurCents === "number" ? `, con un prezzo finale di **${formatEur(payload.finalAmountEurCents)}**` : ""}: è dentro il preventivo che hai accettato.`,
             ...(payload.afterIssue === true
-              ? [`La segnalazione su questo lavoro è chiusa: ${formatDayTime(payload.autoChargeAt)} prendiamo il resto dalla carta dell'acconto. Se confermi "Lavoro terminato" lo prendiamo subito.`]
+              ? [
+                  issueClosedLine(payload, ctx),
+                  `Per questo il resto del prezzo finale torna da pagare: **${formatDayTime(payload.autoChargeAt)}** lo prendiamo dalla carta che hai usato per l'acconto. Se confermi "Lavoro terminato" lo prendiamo subito.`,
+                ]
               : [
+                  `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**${typeof payload.finalAmountEurCents === "number" ? `, con un prezzo finale di **${formatEur(payload.finalAmountEurCents)}**` : ""}: è dentro il preventivo che hai accettato.`,
                   `Se il prezzo va bene non devi fare nulla: ${formatDayTime(payload.autoChargeAt)} prendiamo il resto dalla carta dell'acconto.${payload.clientConfirmed === true ? "" : ' Se confermi "Lavoro terminato" lo prendiamo subito.'}`,
-                  "Se non sei d'accordo, segnala un problema dalla pagina del lavoro: non prendiamo nulla dalla carta finché non si chiarisce.",
+                  "Se non sei d'accordo, segnala un problema dalla pagina del lavoro: non prendiamo nulla dalla carta finché la segnalazione è aperta.",
                 ]),
           ],
-          details: typeof payload.amountEurCents === "number" ? [{ label: "Resto da pagare con la carta", value: formatEur(payload.amountEurCents) }] : undefined,
+          // Dopo una segnalazione il conto intero: senza, "resto 144 €" su "prezzo finale 244 €" lasciava da fare la sottrazione.
+          details:
+            payload.afterIssue === true && typeof payload.paidEurCents === "number"
+              ? balanceDueDetails(payload)?.map((row) => (row.label === "Saldo da pagare" ? { ...row, label: "Resto da pagare con la carta" } : row))
+              : typeof payload.amountEurCents === "number"
+                ? [{ label: "Resto da pagare con la carta", value: formatEur(payload.amountEurCents) }]
+                : undefined,
           cta: { label: "Controlla il lavoro", url: `${frontendUrl()}/le-mie-richieste` },
         }
       : {
@@ -1688,7 +1710,11 @@ const BUILDERS: Record<string, Builder> = {
     title: "Saldo pagato",
     paragraphs: [
       `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**: abbiamo preso il saldo dalla carta che hai usato per l'acconto, come previsto quando hai accettato il preventivo.`,
-      `${ONLINE_RELEASE_RULE} Se qualcosa non va, prima di confermare apri il lavoro e scegli "Segnala un problema".`,
+      // La data, come nell'email del conto finale: "7 giorni dopo che l'ha segnato" lasciava da indovinare il giorno
+      // (prova alla cieca e Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md).
+      str(payload.releaseDueAt)
+        ? `Il professionista riceve i soldi quando confermi che il lavoro è terminato, oppure **${formatDayTime(str(payload.releaseDueAt)!)}** se prima non segnali problemi. Se qualcosa non va, entro quel momento apri il lavoro e scegli "Segnala un problema", prima di confermare.`
+        : `${ONLINE_RELEASE_RULE} Se qualcosa non va, prima di confermare apri il lavoro e scegli "Segnala un problema".`,
     ],
     detailsTitle: "Il tuo pagamento",
     details: paymentDetails(payload, ctx, "Saldo pagato"),
@@ -2269,7 +2295,7 @@ const BUILDERS: Record<string, Builder> = {
           ? `Prima del riepilogo${year} c'è un documento dato a un cliente da sistemare.`
           : `Prima del riepilogo${year} ci sono ${rows.length > 0 ? `${rows.length} ` : ""}documenti dati ai clienti da sistemare.`,
         ...(rows.length === 0 || has("AMOUNT_CHANGED") ? ["Se l'importo è cambiato, per esempio dopo un rimborso, scarica di nuovo il PDF dal lavoro e ridallo al cliente."] : []),
-        ...(rows.length === 0 || has("MISSING_AMOUNT") ? ["Se manca l'importo, chiudi il lavoro con il prezzo finale."] : []),
+        ...(rows.length === 0 || has("MISSING_AMOUNT") ? ['Se manca l\'importo, apri il lavoro da Richieste, tocca "Lavoro terminato" e scrivi il prezzo finale.'] : []),
         ...(has("NO_RECEIPT", "NOT_DOWNLOADED")
           ? ["Se manca la ricevuta, preparala dal lavoro, scarica il PDF e dalla al cliente. Se l'hai fatta a mano, dillo al tuo commercialista: nel riepilogo non c'è."]
           : []),

@@ -676,7 +676,7 @@ export function BookingSection({
                 Vuoi interrompere il lavoro?
               </Text>
               <Text fontSize={13} color={brand.grafite70}>
-                Lo chiediamo al professionista: se è d&apos;accordo, chiude il lavoro e scrive quanto vale quello fatto finora. Se l&apos;importo non ti torna, potrai segnalarlo.
+                Lo chiediamo al professionista: se è d&apos;accordo, lo interrompe e scrive quanto vale il lavoro fatto finora. Se l&apos;importo non ti torna, potrai segnalarlo.
               </Text>
               <textarea
                 value={interruptNote}
@@ -944,7 +944,7 @@ export function BookingSection({
       {/* Chi ha annullato chiede di riaprire, l'altro accetta (collaudo F-08). */}
       {booking.status === "CANCELED" && booking.canceledBy === "CLIENT" && booking.reopenRequestedBy === "CLIENT" ? (
         <Text fontSize={16} color={brand.grafite70}>
-          Hai chiesto di riaprire l&apos;appuntamento: aspetta la risposta di {booking.businessName}.
+          Hai chiesto di riaprire il lavoro: aspetta la risposta di {booking.businessName}.
         </Text>
       ) : booking.status === "CANCELED" && booking.canceledBy === "CLIENT" ? (
         <XStack gap="2" alignItems="center" flexWrap="wrap">
@@ -955,7 +955,7 @@ export function BookingSection({
       ) : booking.status === "CANCELED" && booking.reopenRequestedBy === "PROFESSIONAL" ? (
         <YStack gap="2">
           <Text fontSize={16} color={brand.grafite}>
-            {booking.businessName} chiede di riaprire l&apos;appuntamento annullato. Se accetti torna valido.
+            {booking.businessName} chiede di riaprire il lavoro annullato. Se accetti torna valido.
           </Text>
           <XStack gap="2" alignItems="center" flexWrap="wrap">
             <CardButton onPress={() => handleAnswerReopen(true)} disabled={isReopening}>

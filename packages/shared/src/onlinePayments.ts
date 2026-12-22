@@ -367,8 +367,8 @@ export function jobPaymentChoiceCopy(
       body:
         depositPercent >= 100
           ? // Con una forbice di prezzo si paga il minimo (docs/changelog/2026-11-13-tutto-online-forbice.md).
-            "Paghi ora con la carta. Se il prezzo va da un minimo a un massimo, ora paghi il minimo e il resto solo se serve, a lavoro finito. Il professionista riceve i soldi quando confermi che il lavoro è terminato; se qualcosa va storto ti assistiamo noi."
-          : `Paghi ora un acconto del ${depositPercent}% del prezzo minimo. Il resto lo paghi a lavoro finito, in automatico con la stessa carta. Il professionista riceve i soldi quando confermi che il lavoro è terminato; se qualcosa va storto ti assistiamo noi.`,
+            "Paghi ora con la carta. Se il preventivo ha due prezzi, ora paghi il più basso e il resto solo se serve, a lavoro finito. Il professionista riceve i soldi quando confermi che il lavoro è terminato; se qualcosa va storto ti assistiamo noi."
+          : `Paghi ora un acconto del ${depositPercent}% del prezzo più basso. Il resto lo paghi a lavoro finito, in automatico con la stessa carta. Il professionista riceve i soldi quando confermi che il lavoro è terminato; se qualcosa va storto ti assistiamo noi.`,
     };
   }
   if (choice === "MIXED") {
@@ -377,8 +377,8 @@ export function jobPaymentChoiceCopy(
       body:
         depositPercent >= 100
           ? // Al 100% con la forbice: il minimo con la carta, il resto solo se serve (Luca, 18/11/2026, docs/changelog/2026-11-18-importo-acconto.md).
-            "Paghi ora con la carta il prezzo minimo. Se il prezzo finale è più alto, la differenza la paghi direttamente al professionista a lavoro finito."
-          : `Paghi ora un acconto del ${depositPercent}% del prezzo minimo, il resto direttamente al professionista a lavoro finito.`,
+            "Paghi ora con la carta il prezzo più basso. Se il prezzo finale è più alto, la differenza la paghi direttamente al professionista a lavoro finito."
+          : `Paghi ora un acconto del ${depositPercent}% del prezzo più basso, il resto direttamente al professionista a lavoro finito.`,
     };
   }
   // Una riga sola, senza spiegazioni (richiesta esplicita dell'utente, §228).
@@ -454,10 +454,10 @@ export function depositPreviewLine(
   const range = totals.totalMinEurCents > 0 && totals.totalMinEurCents < totals.totalMaxEurCents;
   if (depositPercentIsFull(depositPercent)) {
     return range
-      ? { text: `Il cliente paga subito ${formatEurCents(amount)}${visit} con la carta, il prezzo minimo. Il resto, se serve, a lavoro finito.`, tooLow: false }
+      ? { text: `Il cliente paga subito ${formatEurCents(amount)}${visit} con la carta, il prezzo più basso. Il resto, se serve, a lavoro finito.`, tooLow: false }
       : { text: `Il cliente paga subito tutto con la carta: ${formatEurCents(amount)}${visit}.`, tooLow: false };
   }
-  const basis = range ? `${depositPercent}% di ${formatEur(totals.totalMinEurCents)}, il prezzo minimo` : `${depositPercent}% di ${formatEur(totals.totalMinEurCents)}`;
+  const basis = range ? `${depositPercent}% di ${formatEur(totals.totalMinEurCents)}, il prezzo più basso` : `${depositPercent}% di ${formatEur(totals.totalMinEurCents)}`;
   return { text: `Il cliente paga subito ${formatEurCents(amount)}${visit} con la carta (${basis}).`, tooLow: false };
 }
 
@@ -521,7 +521,7 @@ export function quoteAutoBalanceHint(split: { restIsRange: boolean; nowIsMinimum
   if (!split.restIsRange) return "Quando il professionista segna il lavoro come terminato, in automatico con la stessa carta.";
   // Seconda lettura a freddo: "Sopra 80 €" non diceva 80 di che cosa, né che fino al minimo l'addebito
   // parte subito e che sopra arriva un avviso (email JOB_BALANCE_DUE con `autoChargeAt`).
-  const min = `${formatEurCents(totals.totalMinEurCents)} (il minimo del preventivo)`;
+  const min = `${formatEurCents(totals.totalMinEurCents)} (il prezzo più basso del preventivo)`;
   // Terza lettura a freddo: "l'addebito parte subito" si leggeva "mi addebitano adesso", e non si
   // capiva cosa succede dicendo di no. Le 48 ore e la segnalazione che ferma l'addebito sono quelle di
   // `afterCompletion` e `reportIssue` (docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
@@ -549,7 +549,7 @@ export function quotePaymentSplitLine(choice: JobPaymentChoice, totals: { totalM
       : `${formatEurCents(split.nowEurCents)} adesso con la carta, tutto il prezzo`;
   }
   if (split.nowIsMinimum) {
-    return `${formatEurCents(split.nowEurCents)} adesso con la carta, il prezzo minimo. Il resto (${quotePaymentRestText(split)}) a lavoro finito ${split.restOnline ? "con la stessa carta" : "direttamente al professionista"}, solo se il prezzo finale è più alto`;
+    return `${formatEurCents(split.nowEurCents)} adesso con la carta, il prezzo più basso. Il resto (${quotePaymentRestText(split)}) a lavoro finito ${split.restOnline ? "con la stessa carta" : "direttamente al professionista"}, solo se il prezzo finale è più alto`;
   }
   return `${formatEurCents(split.nowEurCents)} adesso con la carta, il resto (${quotePaymentRestText(split)}) a lavoro finito ${split.restOnline ? "con la stessa carta" : "direttamente al professionista"}`;
 }
@@ -601,7 +601,7 @@ export function acceptedPaymentForPro(
     };
   }
   if (split.nowIsMinimum) {
-    return { short, long: `${now} già pagati online con la carta, il prezzo minimo. Il resto (${quotePaymentRestText(split)}) ${restWay} a lavoro finito, solo se il prezzo finale è più alto` };
+    return { short, long: `${now} già pagati online con la carta, il prezzo più basso. Il resto (${quotePaymentRestText(split)}) ${restWay} a lavoro finito, solo se il prezzo finale è più alto` };
   }
   return { short, long: `Acconto di ${now} già pagato online con la carta. Il resto (${quotePaymentRestText(split)}) ${restWay} a lavoro finito` };
 }
