@@ -176,14 +176,14 @@ function sortRows(rows: Row[], group: GroupKey, sort: ColumnSort): Row[] {
 }
 
 const COLUMNS: { key: "richiesta" | "chi" | "dove" | "quando" | "stato" | "aggiornato" | "documenti" | "prezzo"; label: string; weight: number; sort: SortColumn | null; right?: boolean }[] = [
-  { key: "richiesta", label: "Richiesta", weight: 25, sort: "richiesta" },
+  { key: "richiesta", label: "Richiesta", weight: 23, sort: "richiesta" },
   { key: "chi", label: "Professionista", weight: 18, sort: null },
   { key: "dove", label: "Dove", weight: 13, sort: null },
   { key: "quando", label: "Quando", weight: 18, sort: "quando" },
   { key: "stato", label: "Stato", weight: 19, sort: "stato" },
   { key: "aggiornato", label: "Ultimo aggiornamento", weight: 21, sort: "aggiornato" },
   { key: "documenti", label: "Documenti", weight: 16, sort: null },
-  { key: "prezzo", label: "Prezzo", weight: 12, sort: "prezzo", right: true },
+  { key: "prezzo", label: "Prezzo", weight: 15, sort: "prezzo", right: true },
 ];
 
 export function ClientRequestList({
@@ -412,7 +412,7 @@ function RowsTable({
                 <span className={styles.cellSub}>{row.online ? "Online" : "A domicilio"}</span>
               </td>
               <td>
-                <span className={styles.cellWork} title={row.when}>
+                <span className={styles.cellClamp} title={row.when}>
                   {row.when}
                 </span>
               </td>

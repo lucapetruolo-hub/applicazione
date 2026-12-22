@@ -60,6 +60,7 @@ import {
   type CancellationNoticeHours,
   type MySubscription,
   wallClockToday,
+  bookingToClose,
   wallClockNow,
   jobDayOf,
   pickWorkDates,
@@ -111,7 +112,7 @@ import { JobPaymentStatus } from "@/components/JobPaymentStatus";
 import { BankDisputeNotePanel } from "@/components/BankDisputeNotePanel";
 import { CancelBookingModal } from "@/components/CancelBookingModal";
 import { professionalNews } from "@/lib/requestNewsLabel";
-import { closedStageLabel, describeClosedReason, professionalStageLabel, type RequestStage } from "@/lib/requestStage";
+import { TO_CLOSE_STYLE, closedStageLabel, describeClosedReason, professionalStageLabel, type RequestStage } from "@/lib/requestStage";
 import { UnreadDot } from "@/components/UnreadDot";
 import { useDismissableUnreadCount } from "@/lib/useDismissableUnreadCount";
 import { CardActionsMenu, type CardAction } from "@/components/CardActionsMenu";
@@ -516,7 +517,7 @@ export function RequestCard({
   // non solo finché la notifica è da leggere
   // (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
   const issueOpen = booking?.issue?.status === "CHAT" || booking?.issue?.status === "OPEN";
-  const cardBadge = news ?? (issueOpen ? { text: "Problema segnalato", needsAction: true } : null);
+  const cardBadge = (news?.text === TO_CLOSE_STYLE.label ? null : news) ?? (issueOpen ? { text: "Problema segnalato", needsAction: true } : null);
   // Apre subito la chat quando arriva da un deep link di notifica
   // (richiesta esplicita dell'utente: "quando c'è un nuovo messaggio, porta
   // direttamente nella chat aperta") — mirror lato professionista dello
@@ -603,8 +604,13 @@ export function RequestCard({
   // stesso campo già mostrato in /le-mie-richieste).
   // Appuntamento scritto nei "Dettagli cliente" (allora in alto solo a scheda chiusa).
   const appointmentInDetails = Boolean(booking?.scheduledAt) && (stage === "accettata" || stage === "completata" || stage === "annullata");
+  // Un lavoro annullato non ha più un appuntamento: "Era fissato", in grigio, o di fretta
+  // ci si andava lo stesso (Luca sì, docs/changelog/2026-12-22-da-chiudere-annullato-prezzo.md).
+  const jobCanceled = stage === "annullata";
+  // Già passato e non ancora chiuso: stessa regola del riquadro Fissati, di Elenco e di Oggi.
+  const toClose = stage === "accettata" && !!booking && bookingToClose(booking, wallClockNow(now));
   const collapsedDateTime = booking?.scheduledAt
-    ? { label: "Appuntamento", text: formatSlotRange(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays) }
+    ? { label: jobCanceled ? "Era fissato" : "Appuntamento", text: formatSlotRange(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays) }
     : lead.quote?.estimatedStartDate
       ? { label: "Preventivo per", text: `${formatSlotRange(lead.quote.estimatedStartDate, lead.quote.estimatedEndDate, lead.quote.skippedDays)}${lead.quote.arrivalTime ? `, ${isOnline ? "contatto" : "arrivo"} ${arrivalWindowText(lead.quote.arrivalTime, lead.quote.estimatedStartDate, lead.quote.estimatedEndDate)}` : ""}` }
       : gr.preferredDate && gr.preferredTimeSlot
@@ -1220,7 +1226,7 @@ export function RequestCard({
   const severalItems = (lead.quote?.items.length ?? 0) > 1;
 
   return (
-    <Surface borderLeftWidth={4} borderLeftColor={s.border} gap="0" padding={0} overflow="hidden">
+    <Surface borderLeftWidth={4} borderLeftColor={toClose ? TO_CLOSE_STYLE.border : s.border} gap="0" padding={0} overflow="hidden">
       {/* Tutta l'intestazione si apre con un clic; per tastiera e lettore di
           schermo il comando è la freccia in fondo: un pulsante che contiene
           altri pulsanti (il menu delle azioni) non si legge e non si usa
@@ -1245,7 +1251,7 @@ export function RequestCard({
             {/* Chi ha annullato, quando e perché, al passaggio del mouse o con un tocco
                 (docs/changelog/2026-11-24-chi-ha-annullato-e-quando.md). */}
             <CanceledInfo info={canceledInfo}>
-              <StagePill stage={stage} label={stage === "chiusa" ? closedStageLabel(lead) : stage === "completata" ? professionalStageLabel(stage, booking) : undefined} moreInfo={canceledInfo !== null} interrupted={Boolean(booking?.interruptedAt)} />
+              <StagePill stage={stage} label={stage === "chiusa" ? closedStageLabel(lead) : stage === "completata" ? professionalStageLabel(stage, booking) : undefined} moreInfo={canceledInfo !== null} interrupted={Boolean(booking?.interruptedAt)} toClose={toClose} />
             </CanceledInfo>
             <ServiceBadge online={isOnline} />
             {/* Quando serve, scelto dal cliente (§344), solo finché la richiesta aspetta
@@ -1347,10 +1353,16 @@ export function RequestCard({
         {collapsedDateTime && !(isOpen && appointmentInDetails) ? (
           <XStack alignItems="center" gap="1">
             <Icon name="calendar" size={14} color={brand.grafite70} />
-            <Text fontSize={16} fontWeight="700" color={brand.grafite}>
+            <Text fontSize={16} fontWeight={jobCanceled ? "400" : "700"} color={jobCanceled ? brand.grafite70 : brand.grafite}>
               {collapsedDateTime.label}: {collapsedDateTime.text}
             </Text>
           </XStack>
+        ) : null}
+        {/* "Da chiudere" da solo non diceva come (prova alla cieca del 22/12/2026). */}
+        {toClose && !isOpen ? (
+          <Text fontSize={16} color={TO_CLOSE_STYLE.fg}>
+            L&apos;orario è passato. Hai finito? Apri la scheda e premi &quot;Lavoro terminato&quot;.
+          </Text>
         ) : null}
         <XStack alignItems="center" gap="1">
           <Icon name="wrench" size={15} color={brand.grafite70} />
@@ -1573,7 +1585,7 @@ export function RequestCard({
                     ) : null}
                   </YStack>
                   {appointmentInDetails && booking?.scheduledAt ? (
-                    <ClientDetailRow icon="calendar">{formatSlotRange(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays)}</ClientDetailRow>
+                    <ClientDetailRow icon="calendar">{jobCanceled ? "Era fissato: " : ""}{formatSlotRange(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays)}</ClientDetailRow>
                   ) : null}
                   {isOnline ? (
                     // Online non c'è un indirizzo da nascondere: solo la zona, se il cliente l'ha scritta.
@@ -1719,6 +1731,21 @@ export function RequestCard({
                 {priceRange && priceRange.totalMaxEurCents > 0 && (priceRange.totalMinEurCents !== booking.finalAmountEurCents || priceRange.totalMaxEurCents !== booking.finalAmountEurCents) ? (
                   <Text fontSize={13} color={brand.grafite70} data-testid="quote-price-compare">
                     Per confronto, il preventivo era {formatEurRange(priceRange.totalMinEurCents, priceRange.totalMaxEurCents)}.
+                  </Text>
+                ) : null}
+                {/* L'importo confermato non si cambia più: se è sbagliato, la strada è dirlo al cliente
+                    (Luca sì il 22/12, docs/changelog/2026-12-22-importo-sbagliato.md). */}
+                {myProfileId ? (
+                  <Text fontSize={13} color={brand.grafite70} data-testid="final-amount-mistake">
+                    Hai sbagliato l&apos;importo? Non si cambia più:{" "}
+                    <button
+                      type="button"
+                      onClick={openTimeline}
+                      style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: brand.cianografiaScuro, fontWeight: 700, fontSize: "inherit", fontFamily: "inherit", textDecoration: "underline", textUnderlineOffset: 2 }}
+                    >
+                      scrivilo al cliente in Messaggi
+                    </button>
+                    .
                   </Text>
                 ) : null}
                 </YStack>

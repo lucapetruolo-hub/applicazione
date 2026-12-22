@@ -1,5 +1,5 @@
 import { csvCell, requestRowTitle, bookingToClose, formatAppointmentDate, formatAppointmentTimeRange, formatJobDays, formatEur, formatEurRange, quotePriceTotals, type ProfessionalBooking, type ProfessionalLead } from "@professionisti/shared";
-import { REQUEST_STAGE_STYLE, closedStageLabel, stageStyleFor, professionalStageLabel, leadTabBucket, type RequestStage } from "@/lib/requestStage";
+import { REQUEST_STAGE_STYLE, TO_CLOSE_STYLE, closedStageLabel, stageStyleFor, professionalStageLabel, leadTabBucket, type RequestStage } from "@/lib/requestStage";
 import { leadDeadlines } from "@/lib/leadDeadline";
 import { professionalPaymentLabel } from "@/components/JobPaymentStatus";
 import { formatDateTime } from "./requestHelpers";
@@ -121,8 +121,7 @@ export function listRow(lead: ProfessionalLead, stage: RequestStage, booking: Pr
   if (stage === "da_quotare" && gr.isUrgent) tag = { ...URGENT_TAG, plain: false };
   else if (stage === "modifica_richiesta") tag = { ...tag, plain: false };
   else if (stage === "accettata" && isToClose(booking, wallNow)) {
-    const s = REQUEST_STAGE_STYLE.modifica_richiesta;
-    tag = { label: "Da chiudere", fg: s.fg, bg: s.bg, plain: false };
+    tag = { label: TO_CLOSE_STYLE.label, fg: TO_CLOSE_STYLE.fg, bg: TO_CLOSE_STYLE.bg, plain: false };
   } else if (stage === "chiusa") tag = { ...tag, label: closedStageLabel(lead), plain: false };
   else if (group === "altre") tag = { ...tag, plain: false };
 
