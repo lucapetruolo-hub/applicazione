@@ -18,7 +18,9 @@ cliente ha sempre avuto la pillola "Tutte".
 
 Da computer la parola "Tutte" compariva due volte (riquadro e scelta "Tutte /
 A domicilio / Online") e i due lettori della prova alla cieca si confondevano:
-la seconda ora dice "Entrambi", in Richieste e lavori e in Le mie richieste.
+la seconda ora dice "A domicilio e online", come già nei Filtri da telefono, in
+Richieste e lavori e in Le mie richieste ("Entrambi", provato prima, faceva
+chiedere "entrambi cosa?").
 
 **Verifica**: `e2e/tests/vista-elenco-richieste.spec.ts` (telefono e computer)
 cerca il riquadro, filtra su Fissati e torna a tutte da lì; senza il riquadro

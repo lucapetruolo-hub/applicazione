@@ -105,9 +105,9 @@ for (const [device, size] of [
     const all = tile(page, /^6 Tutte/);
     await expect(all).toBeVisible();
     await expect(all).toHaveAttribute("aria-pressed", "true");
-    // Una sola "Tutte": la scelta accanto ad "A domicilio" e "Online" dice "Entrambi".
+    // Una sola "Tutte": la scelta accanto ad "A domicilio" e "Online" dice "A domicilio e online", come nei Filtri da telefono.
     await expect(page.getByRole("button", { name: /Tutte/ })).toHaveCount(1);
-    if (device === "computer") await expect(page.getByRole("button", { name: "Entrambi", exact: true })).toHaveAttribute("aria-pressed", "true");
+    if (device === "computer") await expect(page.getByRole("button", { name: "A domicilio e online", exact: true })).toHaveAttribute("aria-pressed", "true");
     await tile(page, /Fissati/).click();
     await expect(all).toHaveAttribute("aria-pressed", "false");
     await expect(page.locator('[id^="request-"]')).toHaveCount(2);
