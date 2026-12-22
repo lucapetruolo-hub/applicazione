@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { capitalizeFirst, displayBusinessName, greetingFirstName, ilGiorno, requestRowTitle } from "./displayText";
+import { capitalizeFirst, displayBusinessName, greetingFirstName, ilGiorno, requestRowTitle, sameBusinessName } from "./displayText";
 
 test("solo la prima lettera maiuscola", () => {
   assert.equal(capitalizeFirst("mercoledì 16 dicembre"), "Mercoledì 16 dicembre");
@@ -42,4 +42,11 @@ test("l'8 e l'11 davanti a una data, il per le altre", () => {
   assert.equal(ilGiorno("18 ottobre"), "il 18 ottobre");
   assert.equal(ilGiorno("13 settembre 2026"), "il 13 settembre 2026");
   assert.equal(ilGiorno("10 dicembre"), "il 10 dicembre");
+});
+
+// Bollino tolto a chi salvava il profilo con il nome in maiuscolo (22/12).
+test("stesso nome dell'attività a parte maiuscole e spazi", () => {
+  assert.equal(sameBusinessName("ROSSI IMPIANTI SRL", displayBusinessName("ROSSI IMPIANTI SRL")), true);
+  assert.equal(sameBusinessName("Rossi  Impianti ", "rossi impianti"), true);
+  assert.equal(sameBusinessName("Rossi Impianti", "Bianchi Impianti"), false);
 });

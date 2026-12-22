@@ -374,8 +374,15 @@ export class IdentityVerificationService {
     return {
       isBusiness: fiscal?.entityType === "BUSINESS",
       representativeName: representative ? displayPersonName(`${representative.firstName} ${representative.lastName}`) || null : null,
+      // Un link già usato per una verifica approvata non si rimostra: dopo il
+      // bollino tolto restava "Link creato il 15 dicembre" invece di uno nuovo
+      // (docs/changelog/2026-12-22-bollino-tolto-nome-maiuscole.md).
       representativeLink:
-        representative?.linkCreatedAt && representative.linkExpiresAt && representative.linkExpiresAt.getTime() > Date.now() && !profile.verified
+        representative?.linkCreatedAt &&
+        representative.linkExpiresAt &&
+        representative.linkExpiresAt.getTime() > Date.now() &&
+        !profile.verified &&
+        !(latest?.status === "APPROVED" && latest.createdAt >= representative.linkCreatedAt)
           ? {
               url: this.representativeLinkUrl(representativeLinkTokenUntil(profile.id, representative, representative.linkExpiresAt)),
               createdAt: representative.linkCreatedAt.toISOString(),
