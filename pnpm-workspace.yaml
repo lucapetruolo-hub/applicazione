@@ -59,6 +59,9 @@ overrides:
   "ws@>=8 <8.23.0": "8.23.0"
   multer: "^2.3.0"
   "postcss@<8.5.23": "^8.5.31"
+  # plist: GHSA-rwwr-mcmf-whxp (ricorsione senza limite nel lettore dei plist binari) corretto dalla 5.0.1
+  # (sei settimane, solo correzione). Arriva da simple-plist -> xcode, strumenti di Expo per l'app iOS (ferma).
+  "plist@<5.0.1": "5.0.1"
   proxy-addr: "^2.0.8"
   react: "19.3.0"
   react-dom: "19.3.0"
