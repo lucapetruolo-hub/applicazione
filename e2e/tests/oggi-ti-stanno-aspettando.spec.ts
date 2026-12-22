@@ -135,6 +135,11 @@ test("Ti stanno aspettando: problema, chat e fattura in cima, lavori da chiudere
   await expect(modal.getByText(/^Ornella .* · Idraulico · /)).toBeVisible();
   await expect(modal.getByText("Scrivi quanto ti paga il cliente per ogni voce. Dopo gli chiediamo una recensione.")).toBeVisible();
   // Una voce con forbice: casella vuota; l'importo scritto compare sul pulsante.
+  // Finché una casella è vuota, nessuna cifra a metà sul pulsante (prova alla cieca del 22/12,
+  // docs/changelog/2026-12-22-importo-sbagliato.md).
+  await expect(modal.getByRole("button", { name: "Conferma", exact: true })).toBeVisible();
+  await expect(modal.getByText(/^Scrivi tutti gli importi: confermando dichiari quanto ti paga il cliente/)).toBeVisible();
+  await expect(modal.getByTestId("complete-total")).toHaveText(/ finora$/);
   await modal.getByRole("textbox", { name: "Importo di Sostituzione sifone in euro" }).fill("100");
   await expect(modal.getByRole("button", { name: "Conferma 100,00 €" })).toBeVisible();
   // Una seconda voce: riepilogo voce per voce sopra il totale.
