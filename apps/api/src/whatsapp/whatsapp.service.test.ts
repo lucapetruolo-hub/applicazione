@@ -769,6 +769,79 @@ describe("WhatsAppService: 'Ci sarò' e 'Non posso più'", () => {
   });
 });
 
+// Settimo giro delle scritte dei pagamenti (Luca, 22/12/2026,
+// docs/changelog/2026-12-22-scritte-pagamenti-settimo-giro.md): chi aveva
+// pagato online legge subito che i soldi tornano.
+describe("WhatsAppService: appuntamento annullato e soldi pagati online", () => {
+  const canceled = () => ({
+    clientId: "u1",
+    scheduledAt: new Date("2027-01-21T10:30:00Z"),
+    client: { name: "Giulia", surname: "Bianchi" },
+    professionalProfile: { businessName: "Rossi Idraulica", userId: "pro1" },
+    quote: { guidedRequestId: "r1" },
+  });
+  const pro = () =>
+    verifiedUser({
+      id: "pro1",
+      phone: "+39 3330000000",
+      phoneVerifiedNumber: "+39 3330000000",
+    });
+
+  function withBooking() {
+    const ctx = setup([verifiedUser(), pro()]);
+    ctx.prisma.booking.findUnique.mockResolvedValue(canceled());
+    return ctx;
+  }
+
+  it("al cliente rimborsato parte il modello che dice che i soldi tornano", async () => {
+    const { service, sent } = withBooking();
+    await service.bookingCanceled("u1", "b1", DAY, { refundEurCents: 2400 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      template: "appuntamento_annullato_acconto",
+      // Chi ha annullato e la cifra, come nell'email.
+      bodyParams: ["giovedì 21 gennaio alle 10:30", "Rossi Idraulica", "24\u00a0€"],
+      urlButtonSuffix: "le-mie-richieste?open=r1",
+    });
+  });
+
+  it("senza soldi da rimborsare resta il messaggio di prima", async () => {
+    const { service, sent } = withBooking();
+    await service.bookingCanceled("u1", "b1", DAY);
+    expect(sent[0]).toMatchObject({ template: "appuntamento_annullato" });
+  });
+
+  it("al professionista mai: a lui i soldi non tornano", async () => {
+    const { service, sent } = withBooking();
+    await service.bookingCanceled("pro1", "b1", DAY, { refundEurCents: 2400 });
+    expect(sent[0]).toMatchObject({ template: "appuntamento_annullato" });
+  });
+
+  it("vale solo se annulla il professionista e la notifica porta il rimborso", () => {
+    const { service } = withBooking();
+    const spy = vi
+      .spyOn(service, "bookingCanceled")
+      .mockResolvedValue(undefined);
+    service.onNotification("u1", "BOOKING_CANCELED_BY_PROFESSIONAL", {
+      bookingId: "b1",
+      onlineRefundEurCents: 2400,
+    });
+    service.onNotification("u1", "BOOKING_CANCELED_BY_PROFESSIONAL", {
+      bookingId: "b1",
+    });
+    // Annullato dal cliente: l'acconto può restare al professionista, niente promessa.
+    service.onNotification("pro1", "BOOKING_CANCELED_BY_CLIENT", {
+      bookingId: "b1",
+      onlineRefundEurCents: 2400,
+    });
+    expect(spy.mock.calls.map((call) => call[3])).toEqual([
+      { refundEurCents: 2400 },
+      { refundEurCents: 0 },
+      { refundEurCents: 0 },
+    ]);
+  });
+});
+
 describe("WhatsAppService: promemoria prima del preavviso con l'acconto", () => {
   // Sabato 16 gennaio alle 10:30, preavviso di 48 ore: si annulla fino a
   // giovedì 14 alle 10:30, il promemoria parte da giovedì alle 4:30, cioè

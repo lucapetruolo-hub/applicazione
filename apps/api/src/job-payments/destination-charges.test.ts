@@ -582,7 +582,7 @@ describe("saldo addebitato sulla carta dell'acconto (§267)", () => {
     prisma.jobPayment.findUniqueOrThrow.mockResolvedValue(closedJob());
     stripe.paymentIntents.create = vi.fn().mockRejectedValue(Object.assign(new Error("Your card was declined."), { code: "card_declined" }));
 
-    await expect(service.afterCompletion("jp-1", 10000, 500, { autoCharge: true })).resolves.toEqual({ balanceDueEurCents: 8000, autoChargedEurCents: 0, paidEurCents: 2000 });
+    await expect(service.afterCompletion("jp-1", 10000, 500, { autoCharge: true })).resolves.toEqual({ balanceDueEurCents: 8000, autoChargedEurCents: 0, paidEurCents: 2000, releaseDueAt: expect.any(Date) });
     expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { balanceAutoChargeFailedAt: expect.any(Date) } });
   });
 
@@ -591,7 +591,7 @@ describe("saldo addebitato sulla carta dell'acconto (§267)", () => {
     prisma.jobPayment.findUniqueOrThrow.mockResolvedValue(closedJob());
     stripe.paymentIntents.create = vi.fn();
 
-    await expect(service.afterCompletion("jp-1", 10000, 500)).resolves.toEqual({ balanceDueEurCents: 8000, autoChargedEurCents: 0, paidEurCents: 2000 });
+    await expect(service.afterCompletion("jp-1", 10000, 500)).resolves.toEqual({ balanceDueEurCents: 8000, autoChargedEurCents: 0, paidEurCents: 2000, releaseDueAt: expect.any(Date) });
     expect(stripe.paymentIntents.create).not.toHaveBeenCalled();
   });
 });

@@ -28,7 +28,7 @@ export default function ProblemiERimborsiPage() {
   return (
     <LegalPage
       title="Problemi e rimborsi"
-      updatedAt="21 dicembre 2026"
+      updatedAt="22 dicembre 2026"
       intro={
         <LegalSummary
           points={[
@@ -69,7 +69,7 @@ export default function ProblemiERimborsiPage() {
                     // da quando e cosa succede stando zitti, con le parole di `quoteAutoBalanceHint`.
                     [
                       "Il resto, a lavoro finito",
-                      `Se hai scelto "${PAYMENT_MODE_NAME.ONLINE}", quando accetti paghi l'acconto scritto nel preventivo. A lavoro finito il resto si addebita da solo sulla stessa carta, se il prezzo finale non supera il massimo del preventivo che hai accettato e non ci sono voci che nel preventivo non c'erano. Se il prezzo finale è sopra il minimo del preventivo, prima ti avvisiamo e da quel momento hai ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore: se va bene non devi fare nulla e l'addebito parte, se segnali un problema non parte.`,
+                      `Se hai scelto "${PAYMENT_MODE_NAME.ONLINE}", quando accetti paghi l'acconto scritto nel preventivo. A lavoro finito il resto lo prendiamo dalla stessa carta, se il prezzo finale non supera il massimo del preventivo che hai accettato e non ci sono voci che nel preventivo non c'erano. Se il prezzo finale è sopra il minimo del preventivo, prima ti avvisiamo e da quel momento hai ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore: se va bene non devi fare nulla e dopo le ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore lo prendiamo, se segnali un problema non prendiamo nulla.`,
                     ],
                     // Sopra il massimo niente addebito automatico (`autoChargeBalance` in BookingsService):
                     // Luca, 20/12/2026, lo vuole qui dentro e non nella finestra "Accetta", già lunga
@@ -81,7 +81,7 @@ export default function ProblemiERimborsiPage() {
                     // il già pagato e il saldo resta dovuto (`balanceUnpaidAt`, Termini punto 5).
                     [
                       "Se il prezzo finale supera il preventivo",
-                      `Sopra il prezzo massimo del preventivo che hai accettato, o con voci che nel preventivo non c'erano, non addebitiamo nulla da soli sulla tua carta. Ti scriviamo il conto: il prezzo finale meno quello che hai già pagato. Se sei d'accordo, paghi tu il resto dalla scheda del lavoro. Se non lo sei, scegli "Segnala un problema": non parte nessun addebito e i soldi già pagati restano fermi finché non si chiarisce. Se non paghi e non segnali nulla, ${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai già pagato passano a lui, e il resto rimane da pagare.`,
+                      `Sopra il prezzo massimo del preventivo che hai accettato, o con voci che nel preventivo non c'erano, non prendiamo nulla da soli dalla tua carta. Ti scriviamo il conto: il prezzo finale meno quello che hai già pagato. Se sei d'accordo, paghi tu il resto dalla scheda del lavoro. Se non lo sei, scegli "Segnala un problema": non prendiamo nulla e i soldi già pagati restano fermi finché non si chiarisce. Se non paghi e non segnali nulla, ${ONLINE_RELEASE_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai già pagato passano a lui, e il resto rimane da pagare: te lo ricordiamo per email e ti contatta il nostro team.`,
                     ],
                     [
                       "Se qualcosa va storto",

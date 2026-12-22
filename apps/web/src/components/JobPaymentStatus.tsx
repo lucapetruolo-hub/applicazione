@@ -53,7 +53,7 @@ const PROFESSIONAL_STEPS = ["Pagato", "In attesa", "Sbloccato", "In banca"];
 
 function clientView(payment: JobPaymentSummary): View {
   // Acconto e saldo online: la carta dell'acconto basta, il saldo arriva da solo a lavoro finito (§267).
-  const savedCard = payment.autoChargeCard ? ` Il saldo lo addebitiamo sulla stessa carta a lavoro finito.` : "";
+  const savedCard = payment.autoChargeCard ? ` Il saldo lo prendiamo dalla stessa carta a lavoro finito.` : "";
   const stage = payment.stage;
   // Rimborso in attesa di fondi sul conto del professionista (§270): è la cosa che il cliente aspetta.
   if (payment.refundWaitingEurCents > 0) {
@@ -79,7 +79,7 @@ function clientView(payment: JobPaymentSummary): View {
       tone: "action",
       icon: "credit-card",
       title: "Controlla il prezzo finale",
-      body: `Se va bene non devi fare nulla: ${formatIssueDeadline(payment.balanceAutoChargeAt)} addebitiamo ${eur(payment.balanceDueEurCents)} sulla carta dell'acconto${payment.autoChargeCard ? `: ${payment.autoChargeCard}` : ""}. Se non sei d'accordo, segnala un problema: non addebitiamo nulla.`,
+      body: `Se va bene non devi fare nulla: ${formatIssueDeadline(payment.balanceAutoChargeAt)} prendiamo ${eur(payment.balanceDueEurCents)} dalla carta dell'acconto${payment.autoChargeCard ? `: ${payment.autoChargeCard}` : ""}. Se non sei d'accordo, segnala un problema: non prendiamo nulla.`,
       step: 1,
     };
   }
@@ -136,7 +136,9 @@ function professionalView(payment: JobPaymentSummary): View {
     return {
       tone: "blocked",
       icon: "lock",
-      title: "Acconto ricevuto",
+      // "Acconto ricevuto" si leggeva "già incassato" (tre lettori alla prova alla cieca; Luca, 22/12/2026,
+      // docs/changelog/2026-12-22-scritte-pagamenti-settimo-giro.md).
+      title: "Acconto pagato dal cliente",
       // "Lo ricevi in banca quando conferma" non era esatto: alla conferma si sblocca, poi il bonifico ci mette
       // `PAYOUT_BANK_DAYS`, come nelle email (Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
       // Con la regola dei 7 giorni, come nell'email "Acconto pagato": senza, alla prova alla cieca sembrava
@@ -150,7 +152,7 @@ function professionalView(payment: JobPaymentSummary): View {
       tone: "blocked",
       icon: "clock",
       title: "In attesa del saldo",
-      body: `Il prezzo finale è sopra il minimo del preventivo: il cliente ha 48 ore per controllarlo. Se non segnala un problema, il saldo si addebita da solo sulla sua carta ${formatIssueDeadline(payment.balanceAutoChargeAt)}.`,
+      body: `Il prezzo finale è sopra il minimo del preventivo: il cliente ha 48 ore per controllarlo. Se non segnala un problema, prendiamo il saldo dalla sua carta ${formatIssueDeadline(payment.balanceAutoChargeAt)}.`,
       step: 1,
     };
   }
@@ -366,7 +368,7 @@ export function JobPaymentStatus({
         body: disputed
           ? "Contestazione in banca aperta: i soldi restano fermi finché la banca non decide."
           : audience === "client"
-            ? "Finché la segnalazione è aperta i soldi non arrivano al professionista e non addebitiamo il saldo."
+            ? "Finché la segnalazione è aperta i soldi non arrivano al professionista e non prendiamo il saldo dalla carta."
             : "C'è un problema aperto su questo lavoro: i soldi restano fermi finché non si chiude.",
       }
     : baseView;

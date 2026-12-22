@@ -185,6 +185,15 @@ export const ONLINE_PAYMENT_HOW_HREF = "/problemi-e-rimborsi#pagamento-online";
  * (prima "1-4 giorni lavorativi" nel sito e "pochi giorni lavorativi" nell'email).
  */
 export const PAYOUT_BANK_DAYS = "1-4 giorni lavorativi";
+/**
+ * In quanto un rimborso si rivede sulla carta, una volta partito: prima "in pochi giorni", e alla prova
+ * alla cieca si chiedeva quanti. Stripe: "approximately 5-10 business days later, depending upon the bank"
+ * (docs.stripe.com/refunds, letto il 22/12/2026; Luca, 22/12/2026,
+ * docs/changelog/2026-12-22-scritte-pagamenti-settimo-giro.md).
+ */
+export const REFUND_CARD_DAYS = "5-10 giorni lavorativi";
+/** "lo rivedi sulla carta di solito in 5-10 giorni lavorativi": la frase intera, uguale dappertutto. */
+export const REFUND_CARD_WHEN = `di solito in ${REFUND_CARD_DAYS}`;
 
 /**
  * Dietro la "i" accanto alla riga qui sotto: dove stanno i soldi nel
@@ -386,11 +395,14 @@ export const QUOTE_PAYMENT_OPTION_LABEL: Record<JobPaymentChoice, string> = {
  * Riga piccola sotto "Con la carta, sul sito" nel modulo del preventivo: il
  * nome da solo non diceva che c'è un acconto e poi il resto (prova alla cieca
  * e Luca, 20/12/2026, docs/changelog/2026-12-20-scritte-pagamenti-quinto-giro.md).
- * "Si addebita da solo": "il resto a lavoro finito con la stessa carta" lasciava il dubbio su chi lo fa partire.
+ * "Lo prendiamo dalla stessa carta" (prima "si addebita da solo", parola da banca: Luca, 22/12/2026,
+ * docs/changelog/2026-12-22-scritte-pagamenti-settimo-giro.md; "si paga da solo" alla prova alla cieca si
+ * leggeva anche "non lo pago io"): "il resto a lavoro finito con la stessa carta" lasciava il dubbio su chi
+ * lo fa partire.
  * Solo dentro il preventivo (`autoChargeBalance` in BookingsService): sopra il massimo o con voci nuove decide
  * il cliente (Luca, 21/12/2026, docs/changelog/2026-12-21-scritte-pagamenti-sesto-giro.md).
  */
-export const QUOTE_ONLINE_OPTION_HINT = "Acconto quando accetta; a lavoro finito il resto si addebita da solo sulla stessa carta, se resti dentro il preventivo.";
+export const QUOTE_ONLINE_OPTION_HINT = "Acconto quando accetta; a lavoro finito il resto lo prendiamo dalla stessa carta del cliente, se resti dentro il preventivo.";
 
 export const JOB_PAYMENT_STAGE_LABEL: Record<JobPaymentOnlineStage, string> = {
   AWAITING_DEPOSIT: "Acconto da pagare",
@@ -505,17 +517,18 @@ export function quotePaymentRestText(split: { restMinEurCents: number; restMaxEu
  * massimo del preventivo non parte nessun addebito da solo (§267).
  */
 export function quoteAutoBalanceHint(split: { restIsRange: boolean; nowIsMinimum: boolean }, totals: { totalMinEurCents: number }): string {
-  if (!split.restIsRange) return "Quando il professionista chiude il lavoro, in automatico sulla stessa carta.";
+  if (!split.restIsRange) return "Quando il professionista segna il lavoro come terminato, in automatico con la stessa carta.";
   // Seconda lettura a freddo: "Sopra 80 €" non diceva 80 di che cosa, né che fino al minimo l'addebito
   // parte subito e che sopra arriva un avviso (email JOB_BALANCE_DUE con `autoChargeAt`).
   const min = `${formatEurCents(totals.totalMinEurCents)} (il minimo del preventivo)`;
   // Terza lettura a freddo: "l'addebito parte subito" si leggeva "mi addebitano adesso", e non si
   // capiva cosa succede dicendo di no. Le 48 ore e la segnalazione che ferma l'addebito sono quelle di
   // `afterCompletion` e `reportIssue` (docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
-  const disagree = "se non sei d'accordo segnali un problema e l'addebito non parte finché la segnalazione è aperta";
+  // "Il pagamento parte" si confondeva con "rimborso partito", che va nel verso opposto (prova alla cieca, 22/12/2026).
+  const disagree = "se non sei d'accordo segnali un problema e non prendiamo nulla finché la segnalazione è aperta";
   return split.nowIsMinimum
-    ? `Solo se il prezzo finale, scritto dal professionista a lavoro finito, supera ${min}. In quel caso ti avvisiamo e da quel momento hai ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore: se va bene non devi fare nulla e la differenza si addebita sulla stessa carta, ${disagree}.`
-    : `Il prezzo finale lo scrive il professionista a lavoro finito. Solo allora, se non supera ${min}, il resto si addebita sulla stessa carta. Se lo supera ti avvisiamo e da quel momento hai ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore: se va bene non devi fare nulla e l'addebito parte, ${disagree}.`;
+    ? `Solo se il prezzo finale, scritto dal professionista a lavoro finito, supera ${min}. In quel caso ti avvisiamo e da quel momento hai ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore: se va bene non devi fare nulla e dopo le ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore prendiamo la differenza dalla stessa carta, ${disagree}.`
+    : `Il prezzo finale lo scrive il professionista a lavoro finito. Solo allora, se non supera ${min}, il resto lo prendiamo dalla stessa carta. Se lo supera ti avvisiamo e da quel momento hai ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore: se va bene non devi fare nulla e dopo le ${BALANCE_AUTO_CHARGE_WAIT_HOURS} ore lo prendiamo, ${disagree}.`;
 }
 
 /**

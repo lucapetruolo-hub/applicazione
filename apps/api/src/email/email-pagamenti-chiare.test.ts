@@ -31,9 +31,9 @@ describe("email dei pagamenti online", () => {
   });
 
   it("40: \"Paga il saldo\" dice perché il saldo non parte da solo", () => {
-    expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, aboveQuote: true })).toContain('Il prezzo finale supera il preventivo che hai accettato: per questo non lo addebitiamo noi sulla tua carta. Il pulsante qui sotto apre il lavoro: se sei d\'accordo paghi il saldo, se non lo sei scegli "Segnala un problema". Se non fai nulla');
-    expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, newItems: true })).toContain("ci sono voci che nel preventivo non c'erano: per questo non lo addebitiamo noi");
-    expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, autoChargeFailed: true })).toContain("L'addebito sulla carta dell'acconto non è riuscito");
+    expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, aboveQuote: true })).toContain('Il prezzo finale supera il preventivo che hai accettato: per questo non lo prendiamo noi dalla tua carta. Il pulsante qui sotto apre il lavoro: se sei d\'accordo paghi il saldo, se non lo sei scegli "Segnala un problema". Se non fai nulla');
+    expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, newItems: true })).toContain("ci sono voci che nel preventivo non c'erano: per questo non lo prendiamo noi");
+    expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, autoChargeFailed: true })).toContain("Non siamo riusciti a prendere il saldo dalla carta che hai usato per l'acconto");
     // Il pulsante apre proprio quel lavoro, dove si paga o si segnala.
     expect(email("JOB_BALANCE_DUE", { amountEurCents: 5000, aboveQuote: true, guidedRequestId: "gr-1" }).cta!.url).toContain("open=gr-1");
     // Senza un motivo noto non se ne inventa uno.
@@ -45,7 +45,7 @@ describe("email dei pagamenti online", () => {
     const refunded = body("BOOKING_CANCELED_BY_PROFESSIONAL", { onlineRefundEurCents: 2400 });
     expect(refunded).toMatch(/L'acconto di \*\*€24\*\* che avevi pagato online ti torna per intero sulla carta/);
     // Chi ha pagato direttamente non legge di un rimborso che non c'è.
-    expect(refunded).toContain("Non devi fare nulla: ti scriviamo quando il rimborso parte, poi lo rivedi sulla carta in pochi giorni.");
+    expect(refunded).toContain("Non devi fare nulla: ti scriviamo quando il rimborso parte, poi lo rivedi sulla carta di solito in 5-10 giorni lavorativi.");
     expect(body("BOOKING_CANCELED_BY_PROFESSIONAL", {})).not.toMatch(/ti torna/);
     // Account chiuso: una frase sola sull'acconto, non due.
     const closed = body("BOOKING_CANCELED_BY_PROFESSIONAL", { accountClosed: true, onlineRefundEurCents: 2400 });
@@ -81,7 +81,7 @@ describe("email dei pagamenti online", () => {
     const mail = email("JOB_BALANCE_DUE", { amountEurCents: 14400, aboveQuote: true, finalAmountEurCents: 18000, paidEurCents: 3600, quoteMinEurCents: 12000, quoteMaxEurCents: 16000 });
     expect(mail.details!.map((row) => `${row.label}: ${row.value.replace(/\s/g, " ")}`)).toEqual(["Preventivo accettato: da €120 a €160", "Prezzo finale: €180", "Già pagato online: − €36", "Saldo da pagare: €144"]);
     // E lo dice anche la frase: di quanto supera il massimo.
-    expect(mail.paragraphs.join(" ")).toContain("Il prezzo finale supera di **€20** il massimo del preventivo che hai accettato: per questo non lo addebitiamo noi sulla tua carta.");
+    expect(mail.paragraphs.join(" ")).toContain("Il prezzo finale supera di **€20** il massimo del preventivo che hai accettato: per questo non lo prendiamo noi dalla tua carta.");
     // Prezzo unico nel preventivo: una cifra sola.
     expect(email("JOB_BALANCE_DUE", { amountEurCents: 6400, finalAmountEurCents: 10000, paidEurCents: 3600, quoteMinEurCents: 8000, quoteMaxEurCents: 8000 }).details![0]).toEqual({ label: "Preventivo accettato", value: expect.stringMatching(/^€80$/) });
     // Se le cifre non tornano al centesimo, o mancano, resta solo il saldo: mai un conto sbagliato.
@@ -108,7 +108,7 @@ describe("email dei pagamenti online", () => {
     for (const reason of [{ aboveQuote: true }, { newItems: true }]) {
       const mail = email("JOB_BALANCE_DUE", { amountEurCents: 5000, guidedRequestId: "gr-1", ...reason });
       expect(mail.cta).toEqual({ label: "Apri il lavoro", url: expect.stringContaining("open=gr-1") });
-      expect(mail.paragraphs.join(" ")).toContain("Se non fai nulla non addebitiamo niente da soli: il saldo resta da pagare e te lo ricordiamo.");
+      expect(mail.paragraphs.join(" ")).toContain("Se non fai nulla non prendiamo niente da soli dalla tua carta: il saldo resta da pagare e te lo ricordiamo.");
     }
     // Quando c'è solo da pagare, il pulsante dice ancora cosa fa.
     expect(email("JOB_BALANCE_DUE", { amountEurCents: 5000 }).cta!.label).toBe("Paga il saldo");
@@ -129,5 +129,60 @@ describe("email dei pagamenti online", () => {
     expect(email("BOOKING_CANCELED_BY_PROFESSIONAL", { guidedRequestId: "gr-1" }).secondaryLink).toBeUndefined();
     // Visita saltata di un lavoro ricorrente: resta il suo pulsante, niente chat in più.
     expect(email("BOOKING_CANCELED_BY_PROFESSIONAL", { guidedRequestId: "gr-1", chatProfessionalProfileId: "pro-9", recurringSkip: true }).secondaryLink).toBeUndefined();
+  });
+  // Settimo giro, scelte 75-77, 82 e 83 di Luca del 22/12/2026
+  // (docs/changelog/2026-12-22-scritte-pagamenti-settimo-giro.md).
+  it("75: sopra il preventivo il titolo è \"Controlla il conto finale\", non \"Paga il saldo\"", () => {
+    for (const extra of [{ aboveQuote: true }, { newItems: true }]) {
+      const mail = email("JOB_BALANCE_DUE", { amountEurCents: 5000, ...extra });
+      expect(mail.title).toBe("Controlla il conto finale");
+      expect(mail.subject).toBe("Controlla il conto finale del lavoro");
+    }
+    // Quando c'è solo da pagare resta "Paga il saldo".
+    expect(email("JOB_BALANCE_DUE", { amountEurCents: 5000 }).title).toBe("Paga il saldo");
+    expect(email("JOB_BALANCE_DUE", { amountEurCents: 5000, autoChargeFailed: true }).subject).toBe("Paga il saldo del lavoro");
+  });
+
+  it("76: sopra il preventivo dice che i soldi già pagati restano fermi se segnali, ed entro quando decidere", () => {
+    const text = body("JOB_BALANCE_DUE", { amountEurCents: 5000, paidEurCents: 2400, aboveQuote: true, releaseDueAt: "2026-10-21T09:00:00.000Z" });
+    expect(text).toContain("E i **€24** che hai già pagato? Se segnali un problema restano fermi finché non si chiarisce. Se non segnali nulla entro mercoledì 21 ottobre alle 11:00, passano al professionista.");
+    // La regola generica ("riceve i soldi solo quando confermi") qui non c'è più: non diceva quali soldi né entro quando.
+    expect(text).not.toContain(SEVEN_CLIENT);
+    // Senza la data (notifiche vecchie) si dice comunque da quando partono i 7 giorni.
+    expect(body("JOB_BALANCE_DUE", { amountEurCents: 5000, paidEurCents: 2400, newItems: true })).toContain("entro 7 giorni da quando il professionista ha segnato il lavoro come terminato, passano al professionista.");
+  });
+
+  it("77 e 82: \"ha segnato come terminato\", mai \"ha chiuso il lavoro\" né \"addebito\" nelle email del saldo", () => {
+    const at = "2026-10-16T09:00:00.000Z";
+    const mails = [
+      body("JOB_BALANCE_DUE", { amountEurCents: 5000 }),
+      body("JOB_BALANCE_DUE", { amountEurCents: 5000, aboveQuote: true, quoteMaxEurCents: 10000, finalAmountEurCents: 12000 }),
+      body("JOB_BALANCE_DUE", { amountEurCents: 5000, newItems: true }),
+      body("JOB_BALANCE_DUE", { amountEurCents: 5000, autoChargeFailed: true }),
+      body("JOB_BALANCE_DUE", { amountEurCents: 5000, autoChargeAt: at, finalAmountEurCents: 9000 }),
+      body("JOB_BALANCE_DUE", { amountEurCents: 5000, autoChargeAt: at, afterIssue: true }),
+      body("JOB_BALANCE_AUTO_CHARGED", { amountEurCents: 5000 }),
+    ];
+    for (const text of mails) expect(text).not.toMatch(/addebit|ha chiuso il lavoro/i);
+    expect(mails[0]).toContain("ha segnato come terminato il lavoro per");
+    expect(mails[4]).toContain("prendiamo il resto dalla carta dell'acconto");
+    // "Hai pagato il saldo" spaventava: "io non ho fatto niente" (prova alla cieca).
+    expect(mails[6]).toContain("abbiamo preso il saldo dalla carta che hai usato per l'acconto, come previsto quando hai accettato il preventivo.");
+    expect(mails[6]).not.toContain("hai pagato il saldo");
+    const waiting = email("JOB_BALANCE_DUE", { amountEurCents: 5000, autoChargeAt: at, finalAmountEurCents: 9000 });
+    expect(waiting.details?.[0]?.label).toBe("Resto da pagare con la carta");
+  });
+
+  it("83: i rimborsi dicono i giorni di Stripe, non \"pochi giorni\"", () => {
+    const texts = [
+      body("JOB_REFUND_COMPLETED", { amountEurCents: 2400 }),
+      body("JOB_REFUND_COMPLETED", { amountEurCents: 2400, duplicate: true }),
+      body("BOOKING_CANCELED_BY_PROFESSIONAL", { onlineRefundEurCents: 2400 }),
+      body("QUOTE_DEPOSIT_REFUNDED", { amountEurCents: 2400 }),
+    ];
+    for (const text of texts) {
+      expect(text).toContain("di solito in 5-10 giorni lavorativi");
+      expect(text).not.toContain("pochi giorni");
+    }
   });
 });

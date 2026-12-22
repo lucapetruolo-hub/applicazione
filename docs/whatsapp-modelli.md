@@ -149,6 +149,23 @@ cliente. Dice "domani": parte solo la sera prima e dopo mezzanotte no.
 - Pulsante 1, "Visita il sito web", URL dinamico: testo "Vedi i dettagli", indirizzo `https://<dominio>/{{1}}`, esempio `https://<dominio>/le-mie-richieste?open=esempio`
 - Pulsante 2, risposta rapida: "Non ricevere più"
 
+## appuntamento_annullato_acconto
+
+Stesso tipo nel codice (`BOOKING_CANCELED_TEMPLATES.refund`), al cliente che
+aveva pagato online quando ad annullare è il professionista: dice subito che i
+soldi tornano. Aggiunto il 22/12/2026
+(docs/changelog/2026-12-22-scritte-pagamenti-settimo-giro.md).
+
+- Categoria: **Utility**, lingua: Italiano (it)
+- Testo:
+
+  > L'appuntamento di {{1}} è stato annullato da {{2}}. I {{3}} che avevi pagato online ti tornano per intero sulla carta: non devi fare nulla. Trovi i dettagli sul sito.
+
+- Esempio delle variabili: {{1}} = "giovedì 5 novembre alle 10:30", {{2}} = "Rossi Idraulica", {{3}} = "24 €"
+- Piè di pagina: "Messaggio automatico, le risposte non vengono lette"
+- Pulsante 1, "Visita il sito web", URL dinamico: testo "Vedi i dettagli", indirizzo `https://<dominio>/{{1}}`, esempio `https://<dominio>/le-mie-richieste?open=esempio`
+- Pulsante 2, risposta rapida: "Non ricevere più"
+
 ## codice_verifica_numero
 
 - Tipo nel codice: `PHONE_VERIFICATION_CODE`

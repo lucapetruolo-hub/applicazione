@@ -1,4 +1,7 @@
-import { asScheduleChange, ilGiorno, requestEditPartsText, requestSlotText, type RequestEditPart, formatAppointmentDate, formatClockDeadline, formatEur, formatAppointmentTimeRange, jobPlaceLabel, scheduleChangeAlternative, scheduleChangeObject } from "@professionisti/shared";
+import { ONLINE_RELEASE_DAYS, PAYOUT_BANK_DAYS, REFUND_CARD_WHEN, asScheduleChange, ilGiorno, requestEditPartsText, requestSlotText, type RequestEditPart, formatAppointmentDate, formatClockDeadline, formatEur, formatAppointmentTimeRange, jobPlaceLabel, scheduleChangeAlternative, scheduleChangeObject } from "@professionisti/shared";
+
+/** Al professionista, quando si sbloccano i soldi pagati online: la regola intera, come nelle email. */
+const PRO_UNLOCK = `Si sblocca quando conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi.`;
 
 /**
  * Testo simpatico per il popup "toast" quando arriva una nuova notifica
@@ -144,19 +147,22 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   JOB_ISSUE_APPEAL_DECIDED: { icon: "⚖️", message: "C'è una decisione sul ricorso contro una segnalazione: tocca per leggerla." },
   JOB_ISSUE_UNRESOLVED: { icon: "🤝", message: "Il cliente ha indicato che non avete trovato un accordo sulla segnalazione (pagamento diretto)." },
   // Pagamenti online dei lavori (docs/CHANGELOG.md §168).
-  JOB_DEPOSIT_PAID: { icon: "💳", message: "Il cliente ha pagato l'acconto online per un lavoro." },
-  JOB_BALANCE_PAID: { icon: "💳", message: "Il cliente ha pagato il saldo online: riceverai l'accredito alla sua conferma o entro 7 giorni." },
-  JOB_BALANCE_DUE: { icon: "💳", message: "Il lavoro è chiuso: paga il saldo online per completare il pagamento." },
-  JOB_BALANCE_AUTO_CHARGED: { icon: "💳", message: "Il lavoro è chiuso: il saldo è stato addebitato sulla carta dell'acconto." },
+  // Stesse parole delle pagine e delle email: "riceverai l'accredito alla sua conferma o entro 7 giorni" non
+  // diceva da quando, "il lavoro è chiuso" era un'altra parola per "segnato come terminato" (Luca, 22/12/2026,
+  // docs/changelog/2026-12-22-scritte-pagamenti-settimo-giro.md).
+  JOB_DEPOSIT_PAID: { icon: "💳", message: `Il cliente ha pagato l'acconto online. ${PRO_UNLOCK}` },
+  JOB_BALANCE_PAID: { icon: "💳", message: `Il cliente ha pagato il saldo online. ${PRO_UNLOCK}` },
+  JOB_BALANCE_DUE: { icon: "💳", message: "Il professionista ha segnato il lavoro come terminato: paga il saldo online dalla scheda del lavoro." },
+  JOB_BALANCE_AUTO_CHARGED: { icon: "💳", message: "Il professionista ha segnato il lavoro come terminato: abbiamo preso il saldo dalla carta che hai usato per l'acconto." },
   JOB_PAYMENT_CONFIRMED: { icon: "💳", message: "Pagamento confermato: ti abbiamo mandato il riepilogo per email." },
   JOB_BALANCE_UNPAID: { icon: "⚠️", message: "Il saldo di un lavoro non risulta pagato: pagalo ora o contattaci." },
-  JOB_PAYOUT_SENT: { icon: "✅", message: "Pagamento sbloccato: il bonifico è in arrivo." },
+  JOB_PAYOUT_SENT: { icon: "✅", message: `Pagamento sbloccato: il bonifico arriva sulla tua banca in ${PAYOUT_BANK_DAYS}.` },
   JOB_PAYOUT_FAILED: { icon: "🏦", message: "Un bonifico non è arrivato alla tua banca: controlla i dati bancari." },
   JOB_PAYOUT_ACCOUNT_NEEDED: { icon: "🏦", message: "Hai un pagamento online da ricevere: attiva i pagamenti in Fisco e pagamenti." },
   JOB_STRIPE_DISPUTE: { icon: "⚠️", message: "Un cliente ha contestato in banca un pagamento online: scrivi come è andato il lavoro nella scheda, sotto il pagamento." },
   // Rimborso in attesa di fondi sul conto Stripe del professionista (§269).
   JOB_REFUND_PENDING: { icon: "↩️", message: "Il tuo rimborso è in arrivo: ti avvisiamo appena parte verso la carta." },
-  JOB_REFUND_COMPLETED: { icon: "↩️", message: "Rimborso partito: lo rivedi sulla carta in pochi giorni." },
+  JOB_REFUND_COMPLETED: { icon: "↩️", message: `Rimborso partito: lo rivedi sulla carta ${REFUND_CARD_WHEN}.` },
   JOB_REFUND_REJECTED: { icon: "↩️", message: "La richiesta di rimborso non è stata accolta: trovi il motivo nell'email." },
   JOB_REFUND_WAITING_FUNDS: { icon: "💳", message: "Un rimborso al cliente aspetta fondi sul tuo conto Stripe: parte appena arrivano." },
   ADMIN_JOB_REFUND_FAILED: { icon: "⚠️", message: "Un rimborso al cliente non è riuscito: controllalo dalla Dashboard Stripe." },
@@ -209,7 +215,7 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   SUBSCRIPTION_RENEWED: { icon: "✅", message: "Abbonamento rinnovato, grazie. La fattura è in Fatture e documenti." },
   SUBSCRIPTION_PAID: { icon: "✅", message: "Pagamento dell'abbonamento ricevuto, grazie. La fattura è in Fatture e documenti." },
   SUBSCRIPTION_WITHDRAWAL_RECEIVED: { icon: "📩", message: "Recesso ricevuto: l'abbonamento è chiuso e il rimborso arriva entro 14 giorni." },
-  SUBSCRIPTION_WITHDRAWAL_DONE: { icon: "✅", message: "Rimborso del recesso approvato: arriva sulla carta in pochi giorni." },
+  SUBSCRIPTION_WITHDRAWAL_DONE: { icon: "✅", message: `Rimborso del recesso approvato: arriva sulla carta ${REFUND_CARD_WHEN}.` },
   SUBSCRIPTION_WITHDRAWAL_REJECTED: { icon: "ℹ️", message: "La tua richiesta di recesso non è stata accolta: trovi il motivo nell'email." },
   SUBSCRIPTION_ENDING: { icon: "⏳", message: "Il tuo abbonamento annullato finisce tra pochi giorni: puoi riattivarlo quando vuoi." },
   SUBSCRIPTION_PAYMENT_FAILED: { icon: "⚠️", message: "Pagamento dell'abbonamento non riuscito: controlla il metodo di pagamento." },
@@ -388,7 +394,9 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   }
   if (type === "BOOKING_CANCELED_BY_PROFESSIONAL") {
     if (data.accountClosed === true) return { icon: "⚠️", message: `${who ?? "Il professionista"} ha chiuso il suo account: l'appuntamento${jobSuffix} è annullato.` };
-    return { icon: "⚠️", message: `${who ?? "Il professionista"} ha annullato l'appuntamento${jobSuffix}.` };
+    // I soldi prima di tutto: con un acconto pagato online chi legge si chiede subito che fine fa.
+    const refund = typeof data.onlineRefundEurCents === "number" && data.onlineRefundEurCents > 0 ? `: l'acconto di ${formatEur(data.onlineRefundEurCents)} ti torna per intero sulla carta` : "";
+    return { icon: "⚠️", message: `${who ?? "Il professionista"} ha annullato l'appuntamento${jobSuffix}${refund}.` };
   }
   if (type === "NEW_REVIEW" && data.updated !== true && (who || typeof data.rating === "number")) {
     const stars = typeof data.rating === "number" ? ` ${data.rating} ${data.rating === 1 ? "stella" : "stelle"}` : "";
@@ -401,13 +409,21 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     return { icon: "⚖️", message: "Il cliente ha chiuso l'account: la segnalazione è passata al nostro team. Invia la tua versione entro 72 ore." };
   }
   if (type === "JOB_BALANCE_DUE" && typeof data.autoChargeAt === "string" && data.afterIssue === true) {
-    return { icon: "💳", message: `La segnalazione è chiusa${jobSuffix}: domani addebitiamo il saldo sulla carta dell'acconto.` };
+    return { icon: "💳", message: `La segnalazione è chiusa${jobSuffix}: domani prendiamo il saldo dalla carta che hai usato per l'acconto.` };
   }
   if (type === "JOB_BALANCE_DUE" && typeof data.autoChargeAt === "string") {
-    return { icon: "💳", message: `Il lavoro è chiuso${jobSuffix}: controlla il prezzo finale. Se va bene non devi fare nulla, se non sei d'accordo segnala un problema entro 48 ore.` };
+    return { icon: "💳", message: `Il professionista ha segnato il lavoro come terminato${jobSuffix}: controlla il prezzo finale. Se va bene non devi fare nulla, se non sei d'accordo segnala un problema entro 48 ore.` };
+  }
+  // Sopra il massimo o con voci nuove il saldo non parte da solo: "paga il saldo" da solo sembrava un ordine.
+  if (type === "JOB_BALANCE_DUE" && (data.aboveQuote === true || data.newItems === true)) {
+    const why = data.aboveQuote === true ? "Il prezzo finale supera il preventivo che hai accettato" : "Nel prezzo finale ci sono voci che nel preventivo non c'erano";
+    return { icon: "💳", message: `${why}${jobSuffix}: apri il lavoro e controlla il conto. Non prendiamo nulla da soli dalla tua carta.` };
+  }
+  if (type === "JOB_BALANCE_DUE" && data.autoChargeFailed === true) {
+    return { icon: "💳", message: `Non siamo riusciti a prendere il saldo dalla carta che hai usato per l'acconto${jobSuffix}: pagalo dalla scheda del lavoro.` };
   }
   if (type === "JOB_BALANCE_AUTO_CHARGED" && typeof data.amountEurCents === "number") {
-    return { icon: "💳", message: `Il lavoro è chiuso${jobSuffix}: abbiamo addebitato il saldo di ${formatEur(data.amountEurCents)} sulla carta dell'acconto.` };
+    return { icon: "💳", message: `Il professionista ha segnato il lavoro come terminato${jobSuffix}: abbiamo preso il saldo di ${formatEur(data.amountEurCents)} dalla carta che hai usato per l'acconto.` };
   }
   // "No, solo per oggi" in un lavoro su più giorni (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
   if (type === "JOB_DAY_DONE" && text(data.nextTime)) {
@@ -564,7 +580,7 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     const amount = formatEur(data.amountEurCents);
     const what = data.duplicate === true ? `Avevi pagato due volte: ti rimborsiamo il secondo pagamento di ${amount}` : `Rimborso di ${amount}`;
     return type === "JOB_REFUND_COMPLETED"
-      ? { icon: "↩️", message: `${what}${data.duplicate === true ? "" : " partito"}: lo rivedi sulla carta in pochi giorni.` }
+      ? { icon: "↩️", message: `${what}${data.duplicate === true ? "" : " partito"}: lo rivedi sulla carta ${REFUND_CARD_WHEN}.` }
       : { icon: "↩️", message: `${what}: è in arrivo, ti avvisiamo appena parte verso la carta.` };
   }
   if (type === "AGENDA_TOMORROW_SUMMARY" && Array.isArray(data.items)) {

@@ -7,6 +7,7 @@ import {
 } from "./meta-whatsapp.provider";
 import { WhatsAppProviderError } from "./whatsapp-provider";
 import {
+  BOOKING_CANCELED_TEMPLATES,
   CLIENT_REMINDER_TEMPLATES,
   WHATSAPP_FOOTER,
   WHATSAPP_REPLY_FOOTER,
@@ -290,6 +291,7 @@ describe("modelli da far approvare a Meta", () => {
     for (const template of [
       ...Object.values(WHATSAPP_TEMPLATES),
       ...Object.values(CLIENT_REMINDER_TEMPLATES),
+      ...Object.values(BOOKING_CANCELED_TEMPLATES),
       ...PROFESSIONAL_DAY_TEMPLATES,
     ]) {
       expect(template.name).toMatch(/^[a-z0-9_]{1,512}$/);

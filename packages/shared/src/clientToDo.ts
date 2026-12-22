@@ -367,7 +367,7 @@ export function clientBookingToDos(request: ClientToDoRequest, booking: ClientTo
       list.push({ ...base, kind: "DEPOSIT", tag: "Acconto da pagare", tone: "danger", text: "Il lavoro si conferma quando paghi l'acconto online.", action: "pay-deposit", actionLabel: `Paga ${eur(payment.depositEurCents ?? 0)}` });
     }
     if (payment.balanceDueEurCents > 0 && !payment.balanceDirect && !payment.balanceAutoChargeAt && !issueOpen) {
-      list.push({ ...base, kind: "BALANCE", tag: "Saldo da pagare", tone: "danger", text: `Il lavoro è chiuso: restano ${eur(payment.balanceDueEurCents)} da pagare online.`, action: "pay-balance", actionLabel: `Paga ${eur(payment.balanceDueEurCents)}` });
+      list.push({ ...base, kind: "BALANCE", tag: "Saldo da pagare", tone: "danger", text: `Il professionista ha segnato il lavoro come terminato: restano ${eur(payment.balanceDueEurCents)} da pagare online.`, action: "pay-balance", actionLabel: `Paga ${eur(payment.balanceDueEurCents)}` });
     }
   }
 

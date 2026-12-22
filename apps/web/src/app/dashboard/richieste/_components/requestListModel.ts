@@ -51,7 +51,7 @@ export type ListRow = {
   priceSort: number;
   /** "Rispondi entro …" sulle richieste da rispondere, come nella scheda; rosso se urgente. */
   deadline: { label: string; urgent: boolean } | null;
-  /** Stato del pagamento del lavoro ("Diretto", "Acconto ricevuto", …), solo con un lavoro. */
+  /** Stato del pagamento del lavoro ("Diretto", "Acconto pagato dal cliente", …), solo con un lavoro. */
   payment: string | null;
   /** Il pagamento online, che da telefono si mostra nella riga (il diretto no: è la norma). */
   paymentOnline: boolean;

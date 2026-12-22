@@ -23,6 +23,7 @@ import {
   ONLINE_PAYMENT_PRO_NOTE,
 } from "./onlinePayments";
 import { categoryMayHaveTaxBonus } from "./accounting";
+import { REFUND_CARD_DAYS, REFUND_CARD_WHEN, QUOTE_ONLINE_OPTION_HINT } from "./onlinePayments";
 import { FAQ } from "./faq";
 
 // docs/changelog/2026-12-17-pagamento-protetto.md, docs/changelog/2026-12-17-pagamento-protetto-limiti.md
@@ -81,19 +82,19 @@ test("la trattenuta è il 7% + IVA, cioè l'8,54% di quanto pagato online", () =
 test("\"A lavoro finito\": dice chi scrive il prezzo finale e quando parte l'addebito", () => {
   // Prezzo unico 100 €, acconto 20%: il resto parte quando il professionista chiude il lavoro.
   const fixed = quotePaymentSplit("ONLINE", { totalMinEurCents: 10000, totalMaxEurCents: 10000 }, 20)!;
-  assert.equal(quoteAutoBalanceHint(fixed, { totalMinEurCents: 10000 }), "Quando il professionista chiude il lavoro, in automatico sulla stessa carta.");
+  assert.equal(quoteAutoBalanceHint(fixed, { totalMinEurCents: 10000 }), "Quando il professionista segna il lavoro come terminato, in automatico con la stessa carta.");
   // Forbice 80-120 €, acconto 20%: sopra il minimo il cliente ha 48 ore.
   const range = quotePaymentSplit("ONLINE", { totalMinEurCents: 8000, totalMaxEurCents: 12000 }, 20)!;
   assert.equal(
     quoteAutoBalanceHint(range, { totalMinEurCents: 8000 }),
     // Mai "l'addebito parte subito" (si leggeva "adesso"), e dice cosa succede se non sei d'accordo
     // (docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
-    "Il prezzo finale lo scrive il professionista a lavoro finito. Solo allora, se non supera 80,00\u00a0€ (il minimo del preventivo), il resto si addebita sulla stessa carta. Se lo supera ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e l'addebito parte, se non sei d'accordo segnali un problema e l'addebito non parte finché la segnalazione è aperta.",
+    "Il prezzo finale lo scrive il professionista a lavoro finito. Solo allora, se non supera 80,00\u00a0€ (il minimo del preventivo), il resto lo prendiamo dalla stessa carta. Se lo supera ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e dopo le 48 ore lo prendiamo, se non sei d'accordo segnali un problema e non prendiamo nulla finché la segnalazione è aperta.",
   );
   // Tutto online con la forbice: adesso il minimo, il resto solo se il prezzo finale è più alto.
   const minimumNow = quotePaymentSplit("ONLINE", { totalMinEurCents: 8000, totalMaxEurCents: 12000 }, 100)!;
   assert.equal(minimumNow.nowIsMinimum, true);
-  assert.match(quoteAutoBalanceHint(minimumNow, { totalMinEurCents: 8000 }), /^Solo se il prezzo finale, scritto dal professionista a lavoro finito, supera 80,00\s€ \(il minimo del preventivo\)\. In quel caso ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e la differenza si addebita sulla stessa carta, se non sei d'accordo segnali un problema e l'addebito non parte finché la segnalazione è aperta\.$/);
+  assert.match(quoteAutoBalanceHint(minimumNow, { totalMinEurCents: 8000 }), /^Solo se il prezzo finale, scritto dal professionista a lavoro finito, supera 80,00\s€ \(il minimo del preventivo\)\. In quel caso ti avvisiamo e da quel momento hai 48 ore: se va bene non devi fare nulla e dopo le 48 ore prendiamo la differenza dalla stessa carta, se non sei d'accordo segnali un problema e non prendiamo nulla finché la segnalazione è aperta\.$/);
 });
 
 test("il modulo del preventivo dice quanto costa farsi pagare online", () => {
@@ -148,4 +149,24 @@ test("i giorni del bonifico sono gli stessi dietro la \"i\" del professionista e
   assert.ok(ONLINE_PAYMENT_PRO_HOW.includes("un conto a tuo nome presso Stripe, la società che gestisce i pagamenti con carta"));
   // Le domande frequenti usano i nomi dei modi, non "online con carta".
   assert.equal(FAQ.filter((item) => /online con carta/i.test(item.answer)).length, 0);
+});
+
+// Settimo giro (Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-settimo-giro.md).
+test("82: le frasi del saldo che parte da solo non usano più \"addebito\"", () => {
+  const fixed = quotePaymentSplit("ONLINE", { totalMinEurCents: 10000, totalMaxEurCents: 10000 }, 20)!;
+  const range = quotePaymentSplit("ONLINE", { totalMinEurCents: 8000, totalMaxEurCents: 12000 }, 20)!;
+  for (const text of [QUOTE_ONLINE_OPTION_HINT, quoteAutoBalanceHint(fixed, { totalMinEurCents: 10000 }), quoteAutoBalanceHint(range, { totalMinEurCents: 8000 })]) {
+    assert.doesNotMatch(text, /addebit/i, text);
+  }
+  assert.match(QUOTE_ONLINE_OPTION_HINT, /il resto lo prendiamo dalla stessa carta del cliente/);
+    // "Si paga da solo" si leggeva anche "non lo pago io", "il pagamento parte" si confondeva con "rimborso partito".
+    for (const text of [QUOTE_ONLINE_OPTION_HINT, quoteAutoBalanceHint(range, { totalMinEurCents: 8000 })]) assert.doesNotMatch(text, /si paga da sol|pagamento (non )?parte/, text);
+  // 77: stesse parole di tutto il sito, mai "chiude il lavoro".
+  assert.match(quoteAutoBalanceHint(fixed, { totalMinEurCents: 10000 }), /segna il lavoro come terminato/);
+});
+
+test("83: il rimborso sulla carta dice i giorni che dà Stripe, non \"pochi giorni\"", () => {
+  // docs.stripe.com/refunds, letta il 22/12/2026: "approximately 5-10 business days later, depending upon the bank".
+  assert.equal(REFUND_CARD_DAYS, "5-10 giorni lavorativi");
+  assert.equal(REFUND_CARD_WHEN, "di solito in 5-10 giorni lavorativi");
 });

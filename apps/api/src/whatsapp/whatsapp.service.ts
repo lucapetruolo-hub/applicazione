@@ -17,6 +17,7 @@ import {
   notificationJobLabel,
   NOTIFICATION_DIGEST_HOUR,
   notificationDigestHour,
+  formatEur,
   resolveNotificationPreferences,
   WHATSAPP_MESSAGE_TYPES,
   wallClockNow,
@@ -43,6 +44,7 @@ import {
   type WhatsAppProvider,
 } from "./whatsapp-provider";
 import {
+  BOOKING_CANCELED_TEMPLATES,
   CLIENT_REMINDER_TEMPLATES,
   WHATSAPP_LANGUAGE,
   WHATSAPP_TEMPLATES,
@@ -673,8 +675,23 @@ export class WhatsAppService {
     else if (
       type === "BOOKING_CANCELED_BY_PROFESSIONAL" ||
       type === "BOOKING_CANCELED_BY_CLIENT"
-    )
-      this.fireAndForget(this.bookingCanceled(userId, bookingId), type);
+    ) {
+      // Annullato dal professionista con soldi pagati online: tornano tutti al cliente
+      // (`refundOnCancel`, lo stesso `onlineRefundEurCents` dell'email) e il messaggio lo dice.
+      const refund = (payload as Record<string, unknown>).onlineRefundEurCents;
+      const refundEurCents =
+        type === "BOOKING_CANCELED_BY_PROFESSIONAL" &&
+        typeof refund === "number" &&
+        refund > 0
+          ? refund
+          : 0;
+      this.fireAndForget(
+        this.bookingCanceled(userId, bookingId, new Date(), {
+          refundEurCents,
+        }),
+        type,
+      );
+    }
   }
 
   async onTheWay(
@@ -725,6 +742,7 @@ export class WhatsAppService {
     userId: string,
     bookingId: string,
     now: Date = new Date(),
+    opts: { refundEurCents?: number } = {},
   ): Promise<void> {
     const booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
@@ -752,13 +770,17 @@ export class WhatsAppService {
           .filter(Boolean)
           .join(" ") || "il cliente";
     const appointment = wallClockToInstant(booking.scheduledAt, now);
+    const refunded = toClient && (opts.refundEurCents ?? 0) > 0;
     await this.enqueue({
       userId,
       type: "BOOKING_CANCELED",
+      // Solo al cliente: al professionista i soldi non tornano.
+      ...(refunded ? { template: BOOKING_CANCELED_TEMPLATES.refund } : {}),
       params: {
         bodyParams: [
           whatsappDayTime(booking.scheduledAt),
           whatsappName(otherParty),
+          ...(refunded ? [formatEur(opts.refundEurCents ?? 0)] : []),
         ],
         urlButtonSuffix: toClient
           ? clientRequestPath(booking.quote?.guidedRequestId ?? null)

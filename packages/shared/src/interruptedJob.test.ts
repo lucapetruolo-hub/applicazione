@@ -32,11 +32,11 @@ test("Interrotto: come e quando si paga, e se l'acconto è compreso", () => {
   assert.equal(n(interruptedPaymentText(null, "Ricci S.r.l.")), "Non paghi nulla sul sito: lo paghi direttamente a Ricci S.r.l.");
   assert.equal(
     n(interruptedPaymentText({ ...online, balanceAutoChargeAt: "2026-12-19T15:00:00.000Z" }, "Ricci")),
-    "L'acconto di 300 € che hai già pagato online è compreso in questa cifra. Il resto, 580 €, lo addebitiamo sulla stessa carta quando confermi, o da solo sabato 19 dicembre alle 16:00 se non segnali un problema prima.",
+    "L'acconto di 300 € che hai già pagato online è compreso in questa cifra. Il resto, 580 €, lo prendiamo dalla stessa carta quando confermi, o da solo sabato 19 dicembre alle 16:00 se non segnali un problema prima.",
   );
   assert.match(
     n(interruptedPaymentText({ ...online, balanceAutoChargeAt: "2026-12-19T15:00:00.000Z" }, "Ricci", true)) ?? "",
-    /Il resto, 580 €, lo addebitiamo sulla stessa carta sabato 19 dicembre alle 16:00, se non segnali un problema prima\.$/,
+    /Il resto, 580 €, lo prendiamo dalla stessa carta sabato 19 dicembre alle 16:00, se non segnali un problema prima\.$/,
   );
   assert.equal(
     n(interruptedPaymentText(online, "Ricci")),
