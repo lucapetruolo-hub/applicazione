@@ -48,6 +48,7 @@ import {
   type ClientToDoKind,
   ilGiorno,
   rescheduleFreeCancelText,
+  formatAutoChargeDay,
 } from "@professionisti/shared";
 import { EMAIL_BRAND, frontendUrl } from "../email-brand";
 import type { EmailContent, EmailDetail } from "../email-layout";
@@ -1667,11 +1668,11 @@ const BUILDERS: Record<string, Builder> = {
             ...(payload.afterIssue === true
               ? [
                   issueClosedLine(payload, ctx),
-                  `Per questo il resto del prezzo finale torna da pagare: **${formatDayTime(payload.autoChargeAt)}** lo prendiamo dalla carta che hai usato per l'acconto. Se confermi "Lavoro terminato" lo prendiamo subito.`,
+                  `Per questo il resto del prezzo finale torna da pagare: **${formatAutoChargeDay(payload.autoChargeAt)}** lo prendiamo dalla carta che hai usato per l'acconto. Se confermi "Lavoro terminato" lo prendiamo subito.`,
                 ]
               : [
                   `**${pro(ctx)}** ha segnato come terminato il lavoro per **${job(ctx)}**${typeof payload.finalAmountEurCents === "number" ? `, con un prezzo finale di **${formatEur(payload.finalAmountEurCents)}**` : ""}: è dentro il preventivo che hai accettato.`,
-                  `Se il prezzo va bene non devi fare nulla: ${formatDayTime(payload.autoChargeAt)} prendiamo il resto dalla carta dell'acconto.${payload.clientConfirmed === true ? "" : ' Se confermi "Lavoro terminato" lo prendiamo subito.'}`,
+                  `Se il prezzo va bene non devi fare nulla: ${formatAutoChargeDay(payload.autoChargeAt)} prendiamo il resto dalla carta dell'acconto.${payload.clientConfirmed === true ? "" : ' Se confermi "Lavoro terminato" lo prendiamo subito.'}`,
                   "Se non sei d'accordo, segnala un problema dalla pagina del lavoro: non prendiamo nulla dalla carta finché la segnalazione è aperta.",
                 ]),
           ],

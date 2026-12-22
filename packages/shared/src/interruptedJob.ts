@@ -1,5 +1,6 @@
 import { trimEndChars } from "./trimEnd";
 import { formatEur, formatEurRange } from "./professionals";
+import { formatAutoChargeDay } from "./appointmentTime";
 
 /**
  * Riga sotto "Interrotto" per il cliente: chi l'ha interrotto, quando, perché
@@ -45,8 +46,6 @@ export function interruptedJobText(input: {
  * - online con saldo da pagare: con il pulsante "Paga il saldo";
  * - pagato più dell'importo: la differenza torna sulla carta.
  */
-const ROME_TIME = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
-const romeDayTime = (iso: string) => `${ROME_DAY.format(new Date(iso))} alle ${ROME_TIME.format(new Date(iso))}`;
 
 export type InterruptedPayment = {
   method: "ONLINE" | "DIRECT";
@@ -84,8 +83,8 @@ export function interruptedPaymentText(payment: InterruptedPayment | null, busin
   if (payment.balanceAutoChargeAt) {
     // Già confermato: la carta aspetta solo la scadenza (`chargeHeldBalance`).
     return clientConfirmed
-      ? `${included}. Il resto, ${rest}, lo prendiamo dalla stessa carta ${romeDayTime(payment.balanceAutoChargeAt)}, se non segnali un problema prima.`
-      : `${included}. Il resto, ${rest}, lo prendiamo dalla stessa carta quando confermi, o da solo ${romeDayTime(payment.balanceAutoChargeAt)} se non segnali un problema prima.`;
+      ? `${included}. Il resto, ${rest}, lo prendiamo dalla stessa carta ${formatAutoChargeDay(payment.balanceAutoChargeAt)}, se non segnali un problema prima.`
+      : `${included}. Il resto, ${rest}, lo prendiamo dalla stessa carta quando confermi, o da solo ${formatAutoChargeDay(payment.balanceAutoChargeAt)} se non segnali un problema prima.`;
   }
   return `${included}. Il resto, ${rest}, lo paghi online con il pulsante "Paga il saldo" qui sotto.`;
 }

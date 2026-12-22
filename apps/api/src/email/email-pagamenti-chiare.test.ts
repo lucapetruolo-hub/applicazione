@@ -182,7 +182,7 @@ describe("email dei pagamenti online", () => {
     expect(rejected.title).toBe("Prendiamo il resto dalla carta");
     expect(rejected.subject).toBe("Segnalazione chiusa: prendiamo il resto dalla carta");
     expect(rejected.paragraphs[0]).toBe("La tua segnalazione sul lavoro per **Idraulico a Milano** con **Idraulica Rossi** non è stata accolta: il motivo è nell'email \"Decisione sulla segnalazione\" che ti abbiamo mandato.");
-    expect(rejected.paragraphs[1]).toBe('Per questo il resto del prezzo finale torna da pagare: **venerdì 16 ottobre alle 11:00** lo prendiamo dalla carta che hai usato per l\'acconto. Se confermi "Lavoro terminato" lo prendiamo subito.');
+    expect(rejected.paragraphs[1]).toBe('Per questo il resto del prezzo finale torna da pagare: **venerdì 16 ottobre alle 11** lo prendiamo dalla carta che hai usato per l\'acconto. Se confermi "Lavoro terminato" lo prendiamo subito.');
     // Chiusa dal cliente con "abbiamo risolto": nessuno l'ha respinta.
     expect(email("JOB_BALANCE_DUE", { ...base, issueOutcome: "RESOLVED" }).paragraphs[0]).toBe("Hai chiuso la segnalazione sul lavoro per **Idraulico a Milano** con **Idraulica Rossi**: ci hai detto che avete risolto.");
     // Notifiche vecchie, senza l'esito: non se ne inventa uno.

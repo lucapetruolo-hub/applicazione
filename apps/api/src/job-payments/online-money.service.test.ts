@@ -210,8 +210,9 @@ describe("saldo e rimborsi dopo una segnalazione", () => {
       }),
     );
     const at = await service.resumeHeldBalanceAfterIssue("bk-1", now);
-    expect(at).toEqual(new Date("2026-12-11T10:00:00Z"));
-    expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { balanceAutoChargeAt: at, releaseDueAt: new Date("2026-12-11T12:00:00Z") } });
+    // Almeno 24 ore, fino alle 23:00 italiane di quel giorno (Luca 22/12/2026).
+    expect(at).toEqual(new Date("2026-12-11T22:00:00Z"));
+    expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { balanceAutoChargeAt: at, releaseDueAt: new Date("2026-12-12T00:00:00Z") } });
     // L'email dice com'è finita la segnalazione e il conto intero (docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md).
     expect(notificationsService.notify).toHaveBeenCalledWith("client-1", "JOB_BALANCE_DUE", expect.objectContaining({ amountEurCents: 30000, afterIssue: true, issueOutcome: "REJECTED", paidEurCents: 10000, finalAmountEurCents: 40000 }));
   });
@@ -244,12 +245,12 @@ describe("saldo e rimborsi dopo una segnalazione", () => {
       }),
     );
     expect(await service.resumeHeldBalanceAfterIssue("bk-1", now)).toBeNull();
-    // Nessun addebito programmato; solo un giorno in più prima che il già pagato passi al professionista.
+    // Nessun addebito programmato; solo un giorno in più (fino alle 23 italiane) prima che il già pagato passi al professionista.
     expect(prisma.jobPayment.update).toHaveBeenCalledTimes(1);
-    expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { releaseDueAt: new Date("2026-12-11T12:00:00Z") } });
+    expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { releaseDueAt: new Date("2026-12-11T22:00:00Z") } });
     const [, type, payload] = notificationsService.notify.mock.calls[0] ?? [];
     expect(type).toBe("JOB_BALANCE_DUE");
-    expect(payload).toMatchObject({ amountEurCents: finalAmountEurCents - 10000, afterIssue: true, issueOutcome: "REJECTED", paidEurCents: 10000, releaseDueAt: "2026-12-11T12:00:00.000Z", quoteMaxEurCents: 45000, ...flag });
+    expect(payload).toMatchObject({ amountEurCents: finalAmountEurCents - 10000, afterIssue: true, issueOutcome: "REJECTED", paidEurCents: 10000, releaseDueAt: "2026-12-11T22:00:00.000Z", quoteMaxEurCents: 45000, ...flag });
     expect(payload).not.toHaveProperty("autoChargeAt");
   });
   it("una voce aggiunta durante il lavoro e accettata dal cliente vale come preventivata: il saldo riparte", async () => {
@@ -272,7 +273,7 @@ describe("saldo e rimborsi dopo una segnalazione", () => {
         },
       }),
     );
-    expect(await service.resumeHeldBalanceAfterIssue("bk-1", new Date("2026-12-10T10:00:00Z"))).toEqual(new Date("2026-12-11T10:00:00Z"));
+    expect(await service.resumeHeldBalanceAfterIssue("bk-1", new Date("2026-12-10T10:00:00Z"))).toEqual(new Date("2026-12-11T22:00:00Z"));
   });
   it("segnalazione ancora aperta o accolta: il saldo resta fermo", async () => {
     const { service, prisma } = buildService();

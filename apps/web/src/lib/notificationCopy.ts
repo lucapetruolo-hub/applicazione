@@ -1,4 +1,4 @@
-import { ONLINE_RELEASE_DAYS, PAYOUT_BANK_DAYS, REFUND_CARD_WHEN, asScheduleChange, ilGiorno, requestEditPartsText, requestSlotText, type RequestEditPart, formatAppointmentDate, formatClockDeadline, formatEur, formatAppointmentTimeRange, jobPlaceLabel, scheduleChangeAlternative, scheduleChangeObject } from "@professionisti/shared";
+import { formatAutoChargeDay, ONLINE_RELEASE_DAYS, PAYOUT_BANK_DAYS, REFUND_CARD_WHEN, asScheduleChange, ilGiorno, requestEditPartsText, requestSlotText, type RequestEditPart, formatAppointmentDate, formatClockDeadline, formatEur, formatAppointmentTimeRange, jobPlaceLabel, scheduleChangeAlternative, scheduleChangeObject } from "@professionisti/shared";
 
 /** Al professionista, quando si sbloccano i soldi pagati online: la regola intera, come nelle email. */
 const PRO_UNLOCK = `Si sblocca quando conferma che il lavoro è terminato, o ${ONLINE_RELEASE_DAYS} giorni dopo che l'hai segnato come terminato, se non segnala problemi.`;
@@ -409,10 +409,10 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     return { icon: "⚖️", message: "Il cliente ha chiuso l'account: la segnalazione è passata al nostro team. Invia la tua versione entro 72 ore." };
   }
   if (type === "JOB_BALANCE_DUE" && typeof data.autoChargeAt === "string" && data.afterIssue === true) {
-    return { icon: "💳", message: `La segnalazione è chiusa${jobSuffix}: domani prendiamo il saldo dalla carta che hai usato per l'acconto.` };
+    return { icon: "💳", message: `La segnalazione è chiusa${jobSuffix}: ${formatAutoChargeDay(data.autoChargeAt)} prendiamo il saldo dalla carta che hai usato per l'acconto.` };
   }
   if (type === "JOB_BALANCE_DUE" && typeof data.autoChargeAt === "string") {
-    return { icon: "💳", message: `Il professionista ha segnato il lavoro come terminato${jobSuffix}: controlla il prezzo finale. Se va bene non devi fare nulla, se non sei d'accordo segnala un problema entro 48 ore.` };
+    return { icon: "💳", message: `Il professionista ha segnato il lavoro come terminato${jobSuffix}: controlla il prezzo finale. Se va bene non devi fare nulla, se non sei d'accordo segnala un problema entro ${formatAutoChargeDay(data.autoChargeAt)}.` };
   }
   // Segnalazione chiusa con il prezzo sopra il massimo o con voci nuove: il resto lo paga il cliente
   // (docs/changelog/2026-12-22-scritte-pagamenti-nono-giro.md).

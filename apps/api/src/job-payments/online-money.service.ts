@@ -16,6 +16,7 @@ import {
   balanceAutoChargeAllowed,
   completionDeviation,
   quotedWithAcceptedExtras,
+  endOfItalianDayFrom,
   onlineBalanceDueEurCents,
   onlineTargetEurCents,
   onlineCanRelease,
@@ -1150,7 +1151,9 @@ export class OnlineMoneyService {
     // Prezzo finale sopra il minimo (decisione di Luca del 13/11): prima 48 ore
     // al cliente per dire "Va bene" o "Non sono d'accordo", poi la carta.
     if (due > 0 && opts.autoCharge && opts.waitForClient && jp.savedPaymentMethodId && !jp.balanceDirect) {
-      const autoChargeAt = new Date((opts.now ?? new Date()).getTime() + BALANCE_AUTO_CHARGE_WAIT_HOURS * 60 * 60 * 1000);
+      // Almeno 48 ore, fino alla fine di quel giorno: si scrive solo il giorno (Luca 22/12/2026,
+      // docs/changelog/2026-12-22-addebito-a-fine-giornata.md).
+      const autoChargeAt = endOfItalianDayFrom(new Date((opts.now ?? new Date()).getTime() + BALANCE_AUTO_CHARGE_WAIT_HOURS * 60 * 60 * 1000));
       await this.prisma.jobPayment.update({ where: { id: jp.id }, data: { balanceAutoChargeAt: autoChargeAt } });
       return { balanceDueEurCents: due, autoChargedEurCents: 0, autoChargeAt };
     }
@@ -1231,15 +1234,17 @@ export class OnlineMoneyService {
     if (jp.balanceDirect || jp.booking.finalAmountEurCents === null || !balanceChargeableAfterIssue(jp.booking.issue)) return null;
     const due = onlineBalanceDueEurCents(onlineTargetEurCents(jp.booking.finalAmountEurCents, jp), jp.paidEurCents);
     if (due <= 0) return null;
-    const autoChargeAt = new Date(now.getTime() + BALANCE_AFTER_ISSUE_HOURS * 60 * 60 * 1000);
+    // Come sopra: almeno 24 ore, fino alla fine di quel giorno.
+    const autoChargeAt = endOfItalianDayFrom(new Date(now.getTime() + BALANCE_AFTER_ISSUE_HOURS * 60 * 60 * 1000));
     const releaseAfter = new Date(autoChargeAt.getTime() + 2 * 60 * 60 * 1000);
     const deviation = completionDeviation(quotedWithAcceptedExtras(jp.booking.quote?.items ?? [], jp.booking.extraItems ?? []), jp.booking.finalItems ?? []);
     // Il totale salvato vale anche se le voci finali mancassero: sopra il massimo non si prende nulla da soli.
     const overMax = !!deviation && deviation.quoteMaxEurCents !== null && jp.booking.finalAmountEurCents > deviation.quoteMaxEurCents;
     if (!balanceAutoChargeAllowed(deviation) || overMax) {
-      // Sopra il massimo o con voci nuove: nessun addebito da soli. Lo stesso giorno in più prima dello sblocco,
-      // così il cliente ha il tempo di pagare prima che il già pagato passi al professionista.
-      const releaseDueAt = !jp.releaseDueAt || jp.releaseDueAt < releaseAfter ? releaseAfter : jp.releaseDueAt;
+      // Sopra il massimo o con voci nuove: nessun addebito da soli. Lo sblocco aspetta lo stesso giorno
+      // dell'addebito automatico (almeno 24 ore, fino alle 23 italiane), così il cliente ha il tempo di pagare
+      // prima che il già pagato passi al professionista. Qui non c'è un addebito da far passare prima.
+      const releaseDueAt = !jp.releaseDueAt || jp.releaseDueAt < autoChargeAt ? autoChargeAt : jp.releaseDueAt;
       if (releaseDueAt !== jp.releaseDueAt) await this.prisma.jobPayment.update({ where: { id: jp.id }, data: { releaseDueAt } });
       await this.notificationsService.notify(jp.booking.clientId, "JOB_BALANCE_DUE", {
         bookingId,

@@ -32,9 +32,10 @@ Luca il 22/12 alle 15:49 ha scritto "92-93-94 96 98 si".
   - Campanella: "La tua segnalazione non è stata accolta: il resto rimane da
     pagare. Non lo prendiamo da soli dalla tua carta: pagalo dalla scheda del
     lavoro." ("Hai chiuso la segnalazione" se l'ha chiusa il cliente).
-  - Lo sblocco di quanto già pagato aspetta almeno 26 ore dalla chiusura della
-    segnalazione, come nel caso dell'addebito automatico: il cliente ha un
-    giorno per pagare prima del percorso "saldo non pagato".
+  - Lo sblocco di quanto già pagato aspetta almeno 24 ore dalla chiusura della
+    segnalazione, fino alle 23 italiane di quel giorno (lo stesso momento
+    dell'addebito automatico, docs/changelog/2026-12-22-addebito-a-fine-giornata.md):
+    il cliente ha un giorno per pagare prima del percorso "saldo non pagato".
   - Termini, punto 6: "si addebita 24 ore dopo la chiusura della segnalazione,
     se resta da pagare" diventa "se resta da pagare, 24 ore dopo la chiusura
     della segnalazione si addebita alle condizioni del punto 5 (importo finale
