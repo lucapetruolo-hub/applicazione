@@ -100,6 +100,7 @@ import {
   REVIEW_SCORE_PRIOR_COUNT,
   REVIEW_SCORE_PRIOR_STARS,
   careMeetingMode,
+  sameBusinessName,
 } from "@professionisti/shared";
 import { COUNTED_USER, countingFrom, daySinceLaunch, sinceLaunch } from "../site-counts/counted";
 import { recurringVisitInfo } from "../bookings/recurring-jobs.service";
@@ -1823,8 +1824,9 @@ export class ProfessionalsService {
     const savedServices = await this.prisma.professionalService.findMany({ where: { professionalProfileId: profile.id } });
 
     // Badge "Verificato" (docs/CHANGELOG.md §200): il controllo valeva per il
-    // nome dell'attività di prima, quindi si toglie se il nome cambia.
-    if (existingProfile && existingProfile.businessName.trim() !== profile.businessName.trim()) {
+    // nome dell'attività di prima, quindi si toglie se il nome cambia davvero;
+    // maiuscole e spazi non contano (docs/changelog/2026-12-22-bollino-tolto-nome-maiuscole.md).
+    if (existingProfile && !sameBusinessName(existingProfile.businessName, profile.businessName)) {
       await this.professionalVerificationService.revokeAfterOwnChange(
         profile.id,
         userId,
