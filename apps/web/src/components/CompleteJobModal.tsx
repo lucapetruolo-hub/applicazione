@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import {
   completionDeclaration,
   completionDeviation,
+  finalFarBelowQuote,
   completionDeviationText,
   quotedWithAcceptedExtras,
   formatAppointmentDate,
@@ -319,6 +320,12 @@ export function CompleteJobModal({
   const needsReason = Boolean(deviation?.needsReason);
   // Interrotto: il motivo serve sempre, anche dentro il preventivo.
   const reasonRequired = interrupt || needsReason;
+  // "Sei sicuro?" sotto la metà del minimo del preventivo: al primo "Conferma" si chiede,
+  // al secondo si invia. Se l'importo cambia si richiede (Luca sì il 22/12,
+  // docs/changelog/2026-12-22-motivo-voce-aggiunta-importo.md).
+  const farBelow = Boolean(deviation) && finalFarBelowQuote(totalEurCents, deviation?.quoteMinEurCents);
+  const [lowAskedFor, setLowAskedFor] = useState<number | null>(null);
+  const lowAsked = farBelow && lowAskedFor === totalEurCents;
 
   async function handleSubmit() {
     setError(null);
@@ -357,6 +364,10 @@ export function CompleteJobModal({
       return;
     }
     if (!declaration) return;
+    if (farBelow && !lowAsked) {
+      setLowAskedFor(totalEurCents);
+      return;
+    }
 
     setIsSaving(true);
     try {
@@ -900,6 +911,13 @@ export function CompleteJobModal({
             </YStack>
           ) : null}
         </YStack>
+        {lowAsked && deviation ? (
+          <YStack padding="3" borderRadius="3" backgroundColor={brand.ottoneVelo} data-testid="complete-far-below" role="alert">
+            <Text fontSize={16} fontWeight="600" color={brand.ottoneScuro}>
+              Sei sicuro? {formatEurCents(totalEurCents)} è meno della metà del preventivo ({formatServicePriceRange(deviation.quoteMinEurCents, deviation.quoteMaxEurCents)}). Controlla di non aver scritto un numero sbagliato.
+            </Text>
+          </YStack>
+        ) : null}
         <XStack gap="2" flexWrap="wrap">
           <Button
             variant="primary"
@@ -909,7 +927,7 @@ export function CompleteJobModal({
             onPress={handleSubmit}
             disabled={isSaving || isUploadingPhoto || !declaration}
           >
-            {totalEurCents > 0 ? `Conferma ${formatEurCents(totalEurCents)}` : "Conferma"}
+            {lowAsked ? `Sì, conferma ${formatEurCents(totalEurCents)}` : totalEurCents > 0 ? `Conferma ${formatEurCents(totalEurCents)}` : "Conferma"}
             {isSaving ? <ButtonWaitBar label="Salvataggio…" /> : null}
           </Button>
           <Button variant="ghost" size="3" height={44} onPress={onClose} disabled={isSaving}>

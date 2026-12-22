@@ -51,6 +51,15 @@ export function completionDeviation(quotedItems: QuotedItemRange[], finalItems: 
   };
 }
 
+/**
+ * Importo finale molto sotto il preventivo (meno della metà del minimo): prima
+ * di inviare si chiede "Sei sicuro?", per un numero scritto male (sesta prova
+ * alla cieca, Luca sì il 22/12, docs/changelog/2026-12-22-motivo-voce-aggiunta-importo.md).
+ */
+export function finalFarBelowQuote(totalEurCents: number, quoteMinEurCents: number | null | undefined): boolean {
+  return !!quoteMinEurCents && quoteMinEurCents > 0 && totalEurCents > 0 && totalEurCents * 2 < quoteMinEurCents;
+}
+
 /** Frase breve che spiega cosa va motivato, es. "Hai aggiunto 1 voce e il totale è più alto del preventivo". */
 export function completionDeviationText(deviation: CompletionDeviation): string {
   const parts: string[] = [];
@@ -79,4 +88,26 @@ export function quotedWithAcceptedExtras(
     .filter((item) => item.status === "ACCEPTED")
     .map((item) => ({ name: item.name, priceMinEurCents: item.priceEurCents, priceMaxEurCents: item.priceEurCents }));
   return [...quotedItems, ...accepted];
+}
+
+/**
+ * Voci dell'importo finale con `added` (non erano nel preventivo né aggiunte
+ * col sì del cliente durante il lavoro) e `acceptedDuringJob` (aggiunte con
+ * "Aggiungi al lavoro" e accettate dal cliente). Il cliente lo legge accanto
+ * alla voce (Luca sì il 22/12,
+ * docs/changelog/2026-12-22-motivo-voce-aggiunta-importo.md).
+ */
+export function finalItemsWithAdded<T extends FinalItemAmount>(
+  quotedItems: QuotedItemRange[],
+  extraItems: { name: string; priceEurCents: number; status: string }[],
+  finalItems: T[],
+): (T & { added: boolean; acceptedDuringJob: boolean })[] {
+  const added = new Set(completionDeviation(quotedWithAcceptedExtras(quotedItems, extraItems), finalItems)?.addedItemNames ?? []);
+  const quoted = new Set(quotedItems.map((item) => normalizeName(item.name)));
+  const accepted = new Set(extraItems.filter((item) => item.status === "ACCEPTED").map((item) => normalizeName(item.name)));
+  return finalItems.map((item) => ({
+    ...item,
+    added: added.has(item.name.trim()),
+    acceptedDuringJob: quotedItems.length > 0 && !quoted.has(normalizeName(item.name)) && accepted.has(normalizeName(item.name)),
+  }));
 }

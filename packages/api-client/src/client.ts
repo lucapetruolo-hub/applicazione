@@ -227,7 +227,8 @@ export type ClientBooking = {
   quoteNotes: string | null;
   /** Importo finale esatto (voci del preventivo + eventuali extra), valorizzato solo a lavoro terminato. */
   finalAmountEurCents: number | null;
-  finalItems: { id: string; name: string; priceEurCents: number }[];
+  /** `added`: voce non preventivata né accettata durante il lavoro; `acceptedDuringJob`: accettata con "Aggiungi al lavoro". */
+  finalItems: { id: string; name: string; priceEurCents: number; added?: boolean; acceptedDuringJob?: boolean }[];
   /** "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md): voci proposte durante il lavoro, senza le ritirate. */
   extraItems?: BookingExtraItem[];
   /** Diario del giorno, dal più vecchio (docs/changelog/2026-12-10-lavori-diario-del-giorno.md). */

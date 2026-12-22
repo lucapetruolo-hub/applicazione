@@ -2906,6 +2906,10 @@ export function RequestCard({
                   Chiudi senza inviare
                 </CardButton>
               </XStack>
+              {/* Riaprendo il modulo si riparte da vuoto (Luca sì il 22/12, docs/changelog/2026-12-22-motivo-voce-aggiunta-importo.md). */}
+              <Text fontSize={13} color={brand.grafite70} data-testid="counter-close-hint">
+                Con &ldquo;Chiudi senza inviare&rdquo; non parte niente e quello che hai scritto non si salva.
+              </Text>
             </YStack>
           ) : null}
 

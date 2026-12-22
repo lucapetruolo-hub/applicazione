@@ -117,6 +117,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // Il preventivo sotto il totale, solo per confronto (Luca sì il 21/12, docs/changelog/2026-12-21-annulla-date-prezzo-motivo.md).
     await expect(clientPage.getByTestId("quote-price-compare")).toContainText("Per confronto, il preventivo era");
     await expect(clientPage.getByText("Prezzo del preventivo", { exact: true })).toHaveCount(0);
+    // Il motivo una volta sola (Luca sì il 22/12, docs/changelog/2026-12-22-motivo-voce-aggiunta-importo.md).
+    await expect(clientPage.getByText(/Perché è diverso dal preventivo/)).toHaveCount(0);
     await clientPage.getByTestId("interrupted-disagree").click();
     await expect(clientPage.getByRole("dialog", { name: "Segnala un problema" })).toBeVisible();
     await clientPage.keyboard.press("Escape");

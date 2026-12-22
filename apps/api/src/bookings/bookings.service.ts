@@ -11,6 +11,7 @@ import {
   JOB_ISSUE_LABEL,
   completionDeviation,
   completionDeviationText,
+  finalItemsWithAdded,
   clientCanReview,
   BAD_WORK_REPORT_DAYS,
   jobIssueTypesAllowed,
@@ -2866,7 +2867,10 @@ export class BookingsService implements OnModuleInit {
       // valorizzato solo dopo che il professionista ha segnalato il lavoro
       // come terminato — richiesta esplicita dell'utente.
       finalAmountEurCents: booking.finalAmountEurCents,
-      finalItems: booking.finalItems.map((item) => ({ id: item.id, name: item.name, priceEurCents: item.priceEurCents })),
+      // `added`: voce che non era nel preventivo né aggiunta col sì del cliente durante il lavoro,
+      // detto accanto alla voce (sesta prova alla cieca, Luca sì il 22/12,
+      // docs/changelog/2026-12-22-motivo-voce-aggiunta-importo.md).
+      finalItems: finalItemsWithAdded(booking.quote?.items ?? [], booking.extraItems, booking.finalItems).map((item) => ({ id: item.id, name: item.name, priceEurCents: item.priceEurCents, added: item.added, acceptedDuringJob: item.acceptedDuringJob })),
       // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md): le voci ritirate non si mostrano.
       extraItems: booking.extraItems.filter((item) => item.status !== "WITHDRAWN").map(serializeExtraItem),
       // Diario del giorno (docs/changelog/2026-12-10-lavori-diario-del-giorno.md).

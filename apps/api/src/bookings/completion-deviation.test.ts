@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completionDeviation } from "@professionisti/shared";
+import { completionDeviation, finalFarBelowQuote, finalItemsWithAdded } from "@professionisti/shared";
 
 const quote = [
   { name: "Manodopera", priceMinEurCents: 5000, priceMaxEurCents: 8000 },
@@ -37,5 +37,32 @@ describe("differenze tra preventivo e importo finale (§163)", () => {
   });
   it("senza preventivo (prenotazione dall'agenda): niente da confrontare", () => {
     expect(completionDeviation([], [{ name: "Intervento", priceEurCents: 5000 }])).toBeNull();
+  });
+});
+
+// Sesta prova alla cieca, Luca sì il 22/12 (docs/changelog/2026-12-22-motivo-voce-aggiunta-importo.md).
+describe("importo molto sotto il preventivo: Sei sicuro?", () => {
+  it("solo sotto la metà del minimo", () => {
+    expect(finalFarBelowQuote(30000, 135000)).toBe(true);
+    expect(finalFarBelowQuote(88000, 135000)).toBe(false);
+    expect(finalFarBelowQuote(67400, 135000)).toBe(true);
+    expect(finalFarBelowQuote(67500, 135000)).toBe(false);
+    expect(finalFarBelowQuote(0, 135000)).toBe(false);
+    expect(finalFarBelowQuote(10000, 0)).toBe(false);
+    expect(finalFarBelowQuote(10000, null)).toBe(false);
+  });
+});
+
+describe("voci aggiunte a fine lavoro, per il cliente", () => {
+  it("segna solo le voci fuori dal preventivo e da Aggiungi al lavoro", () => {
+    const final = [
+      { name: "Manodopera", priceEurCents: 6000 },
+      { name: "Tubo extra", priceEurCents: 1500 },
+      { name: " Stuccatura bagno ", priceEurCents: 8000 },
+    ];
+    const extras = [{ name: "Tubo extra", priceEurCents: 1500, status: "ACCEPTED" }];
+    expect(finalItemsWithAdded(quote, extras, final).map((item) => item.added)).toEqual([false, false, true]);
+    expect(finalItemsWithAdded(quote, extras, final).map((item) => item.acceptedDuringJob)).toEqual([false, true, false]);
+    expect(finalItemsWithAdded([], [], final).every((item) => !item.added)).toBe(true);
   });
 });

@@ -43,6 +43,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // Avviso in vista prima di inviare (Luca sì il 20/12, docs/changelog/2026-12-20-meno-di-48-ore-e-recensione.md).
     // "Chiudi senza inviare", non "Annulla" (Luca sì il 21/12, docs/changelog/2026-12-21-annulla-date-prezzo-motivo.md).
     await expect(page.getByRole("button", { name: "Chiudi senza inviare" })).toBeVisible();
+    await expect(page.getByTestId("counter-close-hint")).toContainText("quello che hai scritto non si salva");
     await expect(page.getByTestId("pro-reschedule-warning")).toContainText("Prima di inviare: se al cliente non va bene né la data di adesso né la nuova, finché non risponde può annullare");
     if (await page.getByText("Inserisci data e orario manualmente").count()) await page.getByText("Inserisci data e orario manualmente").click();
     const day = wallDay(6, "15:00").toISOString().slice(0, 10);

@@ -1037,6 +1037,16 @@ export function BookingSection({
             <XStack key={item.id} justifyContent="space-between" gap="2">
               <Text fontSize={16} color={brand.grafite70}>
                 {item.name}
+                {/* Voce che non era nel preventivo (Luca sì il 22/12, docs/changelog/2026-12-22-motivo-voce-aggiunta-importo.md). */}
+                {item.added ? (
+                  <Text fontSize={13} color={brand.ottoneScuro} fontWeight="600" data-testid="final-item-added">
+                    {" "}· aggiunta a fine lavoro
+                  </Text>
+                ) : item.acceptedDuringJob ? (
+                  <Text fontSize={13} color={brand.grafite70} data-testid="final-item-accepted">
+                    {" "}· aggiunta durante il lavoro, l&apos;hai accettata tu
+                  </Text>
+                ) : null}
               </Text>
               <Text fontSize={16} color={brand.grafite}>
                 {formatEurCents(item.priceEurCents)}
@@ -1058,7 +1068,8 @@ export function BookingSection({
               Per confronto, il preventivo era {priceText}.
             </Text>
           ) : null}
-          {booking.completionChangeReason ? (
+          {/* Lavoro interrotto: il motivo c'è già in alto, una volta sola (Luca sì il 22/12). */}
+          {booking.completionChangeReason && !interrupted ? (
             <Text fontSize={13} color={brand.grafite70}>
               Perché è diverso dal preventivo: {booking.completionChangeReason}
             </Text>
