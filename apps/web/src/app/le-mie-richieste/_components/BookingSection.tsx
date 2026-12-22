@@ -1030,8 +1030,10 @@ export function BookingSection({
       {booking.status === "COMPLETED" && booking.finalAmountEurCents !== null ? (
         // A 16 px come il resto della scheda: a 13 era la tabella meno leggibile (docs/CHANGELOG.md §349).
         <YStack gap="1" paddingTop="1" borderTopWidth={1} borderTopColor={brand.filetto}>
-          <Text fontSize={16} fontWeight="600" color={brand.grafite}>
-            Importo finale
+          {/* "Lavoro interrotto" accanto all'importo: senza, sembrava un lavoro finito a metà prezzo
+              (settima prova alla cieca, Luca sì il 22/12, docs/changelog/2026-12-22-chiusura-lavoro-chiara.md). */}
+          <Text fontSize={16} fontWeight="600" color={brand.grafite} data-testid="final-amount-title">
+            {interrupted ? "Importo finale · lavoro interrotto prima della fine" : "Importo finale"}
           </Text>
           {booking.finalItems.map((item) => (
             <XStack key={item.id} justifyContent="space-between" gap="2">

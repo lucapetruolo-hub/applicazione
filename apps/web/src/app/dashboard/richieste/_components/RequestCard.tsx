@@ -2952,6 +2952,7 @@ export function RequestCard({
           jobName={gr.categoryLabel}
           jobSummary={completeJobSummary(clientName, gr.categoryLabel, booking.scheduledAt, booking.scheduledEndAt, undefined, booking.skippedDays)}
           paidOnline={booking.payment?.method === "ONLINE" && !booking.payment.balanceDirect}
+          paidOnlineEurCents={booking.payment?.method === "ONLINE" ? booking.payment.paidEurCents : 0}
           days={{ start: booking.scheduledAt, end: booking.scheduledEndAt, skipped: booking.skippedDays }}
           onDayDone={async (log) => {
             await apiClient.markBookingDayDone(token, booking.id, log);
