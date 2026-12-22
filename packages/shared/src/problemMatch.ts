@@ -203,8 +203,17 @@ export const TRADE_NAMES: readonly { words: readonly string[]; categories: reado
   { words: ["tecnico elettrodomestic", "tecnico di elettrodomestic", "tecnico per elettrodomestic", "tecnico lavatric", "tecnico della lavatric", "tecnico frigorifer", "tecnico del frigorifer", "tecnico lavastovigli", "tecnico della lavastovigli", "riparatore", "riparatori", "tecnico per la lavatric", "tecnico per il frigo", "tecnico per la lavastovigli", "tecnico per l asciugatric", "tecnico per il forno", "assistenza elettrodomestic", "centro assistenza", "assistenza tecnica"], categories: ["elettrodomestici"] },
 ];
 
-/** Lavori che il dizionario non decide mai da solo (vedi `confident`). */
-const ALWAYS_ASK_WORDS = ["amianto", "eternit"];
+/**
+ * Lavori che il dizionario non decide mai da solo (vedi `confident`): amianto
+ * ed eternit (ditte iscritte all'Albo gestori ambientali), la toelettatura e
+ * il veterinario (mestieri che il sito non ha). Portare il cane dal
+ * veterinario resta del Dogsitter
+ * (docs/changelog/2026-12-22-confini-mestieri-di-cura.md).
+ */
+const ALWAYS_ASK_WORDS = ["amianto", "eternit", "toelett"];
+const ALWAYS_ASK_UNLESS: readonly { words: readonly string[]; unless: readonly string[] }[] = [
+  { words: ["veterinari"], unless: ["accompagn", "portar", "porti ", "porta il", "porta la"] },
+];
 
 type OutRule = { words: readonly string[]; kind: ProblemOutOfService };
 
@@ -464,10 +473,11 @@ export function matchProblem(description: string): ProblemMatch {
 
   // Sicuro solo se un mestiere stacca nettamente gli altri e non c'è niente
   // che lo contraddica: ogni altro caso passa all'intelligenza artificiale.
-  // Amianto ed eternit li decide sempre l'IA: servono ditte iscritte all'Albo
-  // gestori ambientali, nessun mestiere del sito
-  // (docs/changelog/2026-12-20-confini-tra-mestieri.md).
-  const alwaysAsk = ALWAYS_ASK_WORDS.some((word) => containsWord(text, word));
+  // Amianto, eternit, toelettatura e veterinario li decide sempre l'IA
+  // (ALWAYS_ASK_WORDS, docs/changelog/2026-12-20-confini-tra-mestieri.md).
+  const alwaysAsk =
+    ALWAYS_ASK_WORDS.some((word) => containsWord(text, word)) ||
+    ALWAYS_ASK_UNLESS.some((rule) => rule.words.some((word) => containsWord(text, word)) && !rule.unless.some((word) => containsWord(text, word)));
   const confident =
     !alwaysAsk &&
     ((trade !== undefined && outOfService === null) ||
