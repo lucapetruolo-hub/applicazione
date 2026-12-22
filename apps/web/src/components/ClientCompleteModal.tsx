@@ -18,6 +18,7 @@ import { ButtonWaitBar } from "@/components/WaitBar";
  */
 export function ClientCompleteModal({
   directPayment,
+  directLine = null,
   moneyLine = null,
   cardRestDue = false,
   interrupted = false,
@@ -28,6 +29,8 @@ export function ClientCompleteModal({
   onConfirm,
 }: {
   directPayment: boolean;
+  /** Pagamento diretto: "…di aver pagato 120,00 € al professionista" (`confirmJobDirectLine`, Luca 22/12/2026). */
+  directLine?: string | null;
   /**
    * Con la carta: quanto hai pagato e quanto resta (`confirmJobMoneyLine`). Dal 20/12/2026 chi conferma vede
    * quanto ha pagato; dal 22/12/2026 anche il resto e come lo paga (Luca, "3 migliorie").
@@ -108,7 +111,7 @@ export function ClientCompleteModal({
               sono soldi, non va dietro "Scopri di più" né nella "i". */}
           <Text fontSize={16} color={brand.grafite70}>
             {directPayment
-              ? "Confermando dici anche di aver pagato il professionista. Poi puoi lasciare una recensione."
+              ? (directLine ?? "Confermando dici anche di aver pagato il professionista. Poi puoi lasciare una recensione.")
               : moneyLine
                 ? moneyLine
                 : "Subito dopo puoi lasciare una recensione, anche con foto."}
