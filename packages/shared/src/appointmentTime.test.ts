@@ -20,3 +20,21 @@ describe("bookingMoment", () => {
     assert.equal(bookingMoment({ status: "CANCELED", ...today }, NOW), null);
   });
 });
+
+it("addebito da solo: a fine giornata italiana (23:00), mai prima del momento dato", async () => {
+  const { endOfItalianDayFrom, formatItalianDay } = await import("./appointmentTime");
+  // Inverno (UTC+1): 24/12 07:01 italiane -> 24/12 23:00 italiane = 22:00 UTC.
+  assert.equal(endOfItalianDayFrom(new Date("2026-12-24T06:01:00.000Z")).toISOString(), "2026-12-24T22:00:00.000Z");
+  // Già dopo le 23:00: il giorno dopo.
+  assert.equal(endOfItalianDayFrom(new Date("2026-12-24T22:30:00.000Z")).toISOString(), "2026-12-25T22:00:00.000Z");
+  // Dopo mezzanotte italiana ma prima in UTC: è già il giorno dopo in Italia.
+  assert.equal(endOfItalianDayFrom(new Date("2026-12-24T23:30:00.000Z")).toISOString(), "2026-12-25T22:00:00.000Z");
+  // Estate (UTC+2).
+  assert.equal(endOfItalianDayFrom(new Date("2026-07-10T08:00:00.000Z")).toISOString(), "2026-07-10T21:00:00.000Z");
+  // Giorno del cambio d'ora (29/03/2026, ora legale dalle 02:00): 23:00 italiane = 21:00 UTC.
+  assert.equal(endOfItalianDayFrom(new Date("2026-03-29T00:30:00.000Z")).toISOString(), "2026-03-29T21:00:00.000Z");
+  assert.equal(formatItalianDay("2026-12-24T22:00:00.000Z"), "giovedì 24 dicembre");
+  const { formatAutoChargeDay } = await import("./appointmentTime");
+  assert.equal(formatAutoChargeDay("2026-12-24T22:00:00.000Z"), "giovedì 24 dicembre alle 23");
+  assert.equal(formatAutoChargeDay("2026-07-10T21:00:00.000Z"), "venerdì 10 luglio alle 23");
+});

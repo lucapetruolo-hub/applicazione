@@ -635,16 +635,17 @@ describe("prezzo finale sopra il minimo: 48 ore per dire di no (13/11)", () => {
     };
   }
 
-  it("alla chiusura non addebita: fissa l'addebito fra 48 ore", async () => {
+  // Almeno 48 ore, fino alle 23:00 italiane di quel giorno: si scrive solo il giorno (Luca 22/12/2026).
+  it("alla chiusura non addebita: fissa l'addebito fra 48 ore, a fine giornata", async () => {
     const { service, prisma, stripe } = buildService();
     prisma.jobPayment.findUniqueOrThrow.mockResolvedValue({ ...heldJob({ onlineStage: "DEPOSIT_PAID", balanceAutoChargeAt: null }), refundedEurCents: 0, stripeFeeEurCents: 0, releasedAt: null });
     stripe.paymentIntents.create = vi.fn();
 
     const result = await service.afterCompletion("jp-1", 10000, 500, { autoCharge: true, waitForClient: true, now: NOW });
 
-    expect(result).toEqual({ balanceDueEurCents: 8000, autoChargedEurCents: 0, autoChargeAt: new Date("2026-11-22T15:00:00Z") });
+    expect(result).toEqual({ balanceDueEurCents: 8000, autoChargedEurCents: 0, autoChargeAt: new Date("2026-11-22T22:00:00Z") });
     expect(stripe.paymentIntents.create).not.toHaveBeenCalled();
-    expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { balanceAutoChargeAt: new Date("2026-11-22T15:00:00Z") } });
+    expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { balanceAutoChargeAt: new Date("2026-11-22T22:00:00Z") } });
   });
 
   it("allo scadere addebita il resto sulla carta salvata", async () => {

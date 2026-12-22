@@ -11,6 +11,7 @@ import {
   type JobPaymentSummary,
   formatEurCents,
   formatServicePriceRange,
+  formatAutoChargeDay,
 } from "@professionisti/shared";
 import { Icon, Text, XStack, YStack, brand, type IconName } from "@professionisti/ui";
 import { CardButton } from "@/components/CardButton";
@@ -79,7 +80,7 @@ function clientView(payment: JobPaymentSummary): View {
       tone: "action",
       icon: "credit-card",
       title: "Controlla il prezzo finale",
-      body: `Se va bene non devi fare nulla: ${formatIssueDeadline(payment.balanceAutoChargeAt)} prendiamo ${eur(payment.balanceDueEurCents)} dalla carta dell'acconto${payment.autoChargeCard ? `: ${payment.autoChargeCard}` : ""}. Se non sei d'accordo, segnala un problema: non prendiamo nulla.`,
+      body: `Se va bene non devi fare nulla: ${formatAutoChargeDay(payment.balanceAutoChargeAt)} prendiamo ${eur(payment.balanceDueEurCents)} dalla carta dell'acconto${payment.autoChargeCard ? `: ${payment.autoChargeCard}` : ""}. Se non sei d'accordo, segnala un problema: non prendiamo nulla.`,
       step: 1,
     };
   }
@@ -152,7 +153,7 @@ function professionalView(payment: JobPaymentSummary): View {
       tone: "blocked",
       icon: "clock",
       title: "In attesa del saldo",
-      body: `Il prezzo finale è sopra il prezzo più basso del preventivo: il cliente ha 48 ore per controllarlo. Se non segnala un problema, prendiamo il saldo dalla sua carta ${formatIssueDeadline(payment.balanceAutoChargeAt)}.`,
+      body: `Il prezzo finale è sopra il prezzo più basso del preventivo: il cliente può controllarlo fino a ${formatAutoChargeDay(payment.balanceAutoChargeAt)}: se non segnala un problema, a quell'ora prendiamo il saldo dalla sua carta.`,
       step: 1,
     };
   }

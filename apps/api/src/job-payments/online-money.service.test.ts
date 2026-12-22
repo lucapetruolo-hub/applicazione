@@ -203,8 +203,9 @@ describe("saldo e rimborsi dopo una segnalazione", () => {
       }),
     );
     const at = await service.resumeHeldBalanceAfterIssue("bk-1", now);
-    expect(at).toEqual(new Date("2026-12-11T10:00:00Z"));
-    expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { balanceAutoChargeAt: at, releaseDueAt: new Date("2026-12-11T12:00:00Z") } });
+    // Almeno 24 ore, fino alle 23:00 italiane di quel giorno (Luca 22/12/2026).
+    expect(at).toEqual(new Date("2026-12-11T22:00:00Z"));
+    expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: { balanceAutoChargeAt: at, releaseDueAt: new Date("2026-12-12T00:00:00Z") } });
     // L'email dice com'è finita la segnalazione e il conto intero (docs/changelog/2026-12-22-scritte-pagamenti-ottavo-giro.md).
     expect(notificationsService.notify).toHaveBeenCalledWith("client-1", "JOB_BALANCE_DUE", expect.objectContaining({ amountEurCents: 30000, afterIssue: true, issueOutcome: "REJECTED", paidEurCents: 10000, finalAmountEurCents: 40000 }));
   });
