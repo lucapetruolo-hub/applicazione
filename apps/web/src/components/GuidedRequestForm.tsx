@@ -2690,7 +2690,8 @@ function RequestSummary({
               </li>
             ) : null}
             <li>Ti avvisiamo per email a ogni preventivo: li confronti e scegli tu.</li>
-            <li>Finché non accetti un preventivo vedono solo nome, città e lavoro: telefono e via restano nascosti.</li>
+            {/* Iscritti e "Lavori cercati" vedono cose diverse: detto per nome (prova alla cieca, Luca sì il 22/12). Cognome ed email nascosti come in clientNameForProfessional e §5.9. */}
+            <li>Finché non accetti un preventivo, i professionisti iscritti vedono solo il tuo nome, la città e il lavoro: cognome, email, telefono e via restano nascosti.</li>
           </ul>
         ) : professionalName ? (
           <ul>
@@ -2698,7 +2699,7 @@ function RequestSummary({
               La richiesta arriva solo a {professionalName}
               {isUrgent ? " (segnata come urgente)" : ""}, che ti risponde con un preventivo.
             </li>
-            <li>Finché non accetti un preventivo vede solo il tuo nome, la città e il lavoro: cognome, telefono e via restano nascosti.</li>
+            <li>Finché non accetti un preventivo vede solo il tuo nome, la città e il lavoro: cognome, email, telefono e via restano nascosti.</li>
           </ul>
         ) : (
           <ul>
@@ -2725,7 +2726,8 @@ function RequestSummary({
               </li>
             )}
             <li>Ti avvisiamo per email a ogni preventivo: li confronti e scegli tu.</li>
-            <li>Finché non accetti un preventivo vedono solo nome, città e lavoro: telefono e via restano nascosti.</li>
+            {/* Iscritti e "Lavori cercati" vedono cose diverse: detto per nome (prova alla cieca, Luca sì il 22/12). Cognome ed email nascosti come in clientNameForProfessional e §5.9. */}
+            <li>Finché non accetti un preventivo, i professionisti iscritti vedono solo il tuo nome, la città e il lavoro: cognome, email, telefono e via restano nascosti.</li>
           </ul>
         )}
       </div>
@@ -2750,7 +2752,7 @@ function RequestSummary({
             checked={boardAllowed}
             onToggle={onToggleBoard}
             title="Poi in Lavori cercati"
-            description="Se nessuno ti manda un preventivo neanche dopo l'inoltro, dopo 2 giorni la mostriamo anche ai professionisti non ancora iscritti. Senza nome, foto e indirizzo."
+            description="Se nessuno ti manda un preventivo neanche dopo l'inoltro, dopo 2 giorni la mostriamo anche ai professionisti non ancora iscritti, nella pagina Lavori cercati: lì senza nome, foto e indirizzo."
           />
         ) : null}
         {!professionalName && !chosen && !isUrgent ? (
@@ -2761,8 +2763,8 @@ function RequestSummary({
             title="Mostra in Lavori cercati"
             description={
               waiting
-                ? "La mostriamo subito anche ai professionisti non ancora iscritti, così chi fa questo lavoro ti trova prima. Senza nome, foto e indirizzo."
-                : "Se in 2 giorni nessuno ti manda un preventivo, la mostriamo anche ai professionisti non ancora iscritti. Senza nome, foto e indirizzo."
+                ? "La mostriamo subito anche ai professionisti non ancora iscritti, nella pagina Lavori cercati, così chi fa questo lavoro ti trova prima: lì senza nome, foto e indirizzo."
+                : "Se in 2 giorni nessuno ti manda un preventivo, la mostriamo anche ai professionisti non ancora iscritti, nella pagina Lavori cercati: lì senza nome, foto e indirizzo."
             }
           />
         ) : null}

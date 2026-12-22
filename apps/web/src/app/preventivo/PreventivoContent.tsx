@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { GuidedRequestForm, GuidedRequestHeading } from "@/components/GuidedRequestForm";
 
 const TITLE = "Richiedi un preventivo gratuito";
-const SUBTITLE = "Descrivi il lavoro: lo inviamo subito a tutti i professionisti della categoria che lavorano nella tua zona.";
+const SUBTITLE = "Descrivi il lavoro: lo inviamo subito ai professionisti della categoria che lavorano nella tua zona.";
 
 export function PreventivoContent() {
   return (

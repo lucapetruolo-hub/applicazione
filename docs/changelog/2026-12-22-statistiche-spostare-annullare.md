@@ -50,3 +50,19 @@ si confrontano; "quando ce ne sono" suonava male (corretto).
 Prova alla cieca con due lettori nuovi: capiscono a chi arriva la richiesta
 (12 idraulici della zona) e che nella zona non c'è nessun altro. Foto in
 `anteprime/zona-e-categoria/`.
+
+## Richiesta: chi vede cosa (Luca "Effettua le 3 migliorie", 22/12 14:51)
+
+1. "Finché non accetti un preventivo, i professionisti iscritti vedono solo il
+   tuo nome, la città e il lavoro: cognome, email, telefono e via restano
+   nascosti" (verificato su `clientNameForProfessional` e §5.9: prima
+   dell'accettazione solo il nome).
+2. "Lavori cercati": "…nella pagina Lavori cercati: lì senza nome, foto e
+   indirizzo", così non sembra contraddire la riga sopra.
+3. Sottotitolo della richiesta: "ai professionisti della categoria" (non più
+   "a tutti", accanto a "Arriva subito a 12").
+
+**Verifica**: e2e `richiesta-urgente` e `prova-alla-cieca-pagine` (8 verdi).
+Prova alla cieca con due lettori nuovi: capiscono a quanti arriva, che
+cognome, email, telefono e via restano nascosti e che in Lavori cercati non c'è
+il nome. Foto in `anteprime/richiesta-chi-vede-cosa/`.

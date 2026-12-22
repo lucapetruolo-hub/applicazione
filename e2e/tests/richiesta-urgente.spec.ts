@@ -84,6 +84,9 @@ test("richiesta generale: a quanti arriva, annuncio al lettore di schermo, acces
   await timing(page, "In settimana").check();
   await goToSummary(page);
   await expect(page.getByText("Arriva subito a 12 professionisti della categoria Idraulico nella tua zona")).toBeVisible();
+  // Iscritti e Lavori cercati vedono cose diverse, detto per nome (Luca sì il 22/12).
+  await expect(page.getByText(/i professionisti iscritti vedono solo il tuo nome, la città e il lavoro: cognome, email, telefono e via restano nascosti/)).toBeVisible();
+  await expect(page.getByText(/nella pagina Lavori cercati: lì senza nome, foto e indirizzo/)).toBeVisible();
 
   await backToFirstStep(page);
   await timing(page, "Oggi").check();
