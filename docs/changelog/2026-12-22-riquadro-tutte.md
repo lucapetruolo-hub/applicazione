@@ -25,3 +25,9 @@ chiedere "entrambi cosa?").
 **Verifica**: `e2e/tests/vista-elenco-richieste.spec.ts` (telefono e computer)
 cerca il riquadro, filtra su Fissati e torna a tutte da lì; senza il riquadro
 fallisce. Controlla anche che da computer "Tutte" sia una sola.
+
+**Prova corretta strada facendo**: `voci-prezzo-colonna.spec.ts` è caduta nella
+CI di questa PR. Misurava le righe una alla volta mentre la pagina, aperta con
+`?open=`, stava ancora scorrendo verso la scheda (fino a 59 px tra un
+fotogramma e l'altro, misurato). Ora le misura tutte nello stesso istante, con
+gli stessi controlli di prima.

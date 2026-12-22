@@ -36,15 +36,22 @@ test("ogni voce del prezzo sta su una riga sua, con l'importo a destra", async (
   // Niente più la fila con il puntino.
   await expect(quote.getByText(/Manodopera.*·/)).toHaveCount(0);
 
-  const rows = await Promise.all(names.map(async (name) => (await quote.getByText(name, { exact: true }).boundingBox())!));
+  // Tutte le misure nello stesso istante: con ?open= la pagina sta ancora scorrendo verso la scheda, e misure
+  // prese una alla volta davano righe "sovrapposte" (docs/changelog/2026-12-22-riquadro-tutte.md).
+  const { rows, amounts, card } = await quote.evaluate((el, texts) => {
+    const box = (node: Element) => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    const leaf = (text: string) => box([...el.querySelectorAll("*")].find((node) => node.childElementCount === 0 && node.textContent?.replace(/\s+/g, " ").trim() === text)!);
+    return { rows: texts.names.map(leaf), amounts: texts.amounts.map(leaf), card: box(el) };
+  }, { names, amounts: ["50 €", "100 €"] });
   // Una sotto l'altra, nello stesso ordine del preventivo.
   expect(rows[1].y).toBeGreaterThan(rows[0].y + rows[0].height - 1);
   expect(rows[2].y).toBeGreaterThan(rows[1].y + rows[1].height - 1);
   // Gli importi allineati a destra sulla stessa colonna.
-  const amounts = await Promise.all(["50 €", "100 €"].map(async (text) => (await quote.getByText(text, { exact: true }).boundingBox())!));
   expect(Math.abs(amounts[0].x + amounts[0].width - (amounts[1].x + amounts[1].width))).toBeLessThanOrEqual(1);
   // La voce lunga va a capo senza spingere l'importo fuori dalla scheda.
-  const card = (await quote.boundingBox())!;
   expect(amounts[1].x + amounts[1].width).toBeLessThanOrEqual(card.x + card.width + 1);
   expect(rows[2].x + rows[2].width).toBeLessThanOrEqual(amounts[1].x);
 
