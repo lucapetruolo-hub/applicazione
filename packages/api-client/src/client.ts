@@ -174,6 +174,8 @@ export type ClientBooking = {
   issueLate: boolean;
   /** Ultimo giorno per segnalare un problema con rimborso (ora di parete); null se non serve. Facoltativo solo per un'API non ancora aggiornata. */
   issueRefundDeadline?: string | null;
+  /** Ultimo giorno per "C'è un problema", con rimborso o no (pagamento diretto compreso); null se non serve. Facoltativo per un'API non ancora aggiornata. */
+  issueDeadline?: string | null;
   /** Pagamento del lavoro (§168): online con acconto e saldo, o diretto. Null per prenotazioni senza scelta. */
   payment: JobPaymentSummary | null;
   /** Può lasciare la recensione (anche dopo la decisione su una segnalazione). */

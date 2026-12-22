@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
-import { bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, INTERRUPTED_REVIEW_LATER, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
+import { refundDeadlineDay, bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, INTERRUPTED_REVIEW_LATER, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
 import { AppointmentWhen, useAppointmentMoment } from "./AppointmentWhen";
 import { AddToCalendar } from "./AddToCalendar";
 import { WhatsAppReminderLink } from "@/components/WhatsAppReminderLink";
@@ -1179,6 +1179,15 @@ export function BookingSection({
           directPayment={booking.payment?.method === "DIRECT"}
           paidOnlineEurCents={booking.payment?.method === "ONLINE" ? Math.max(0, booking.payment.paidEurCents - booking.payment.refundedEurCents) : 0}
           interrupted={interrupted}
+          onReportProblem={
+            onReportProblem
+              ? () => {
+                  setShowClientCompleteModal(false);
+                  onReportProblem();
+                }
+              : null
+          }
+          problemDeadlineDay={refundDeadlineDay(booking.issueDeadline)}
           onClose={() => setShowClientCompleteModal(false)}
           onConfirm={handleClientConfirmComplete}
         />

@@ -2804,6 +2804,9 @@ export class BookingsService implements OnModuleInit {
       // Dopo il termine si segnala ancora un lavoro non andato bene, senza rimborso.
       // Solo con il pagamento online: con quello diretto il sito non rimborsa (§168).
       issueRefundDeadline: jobIssueAssisted(booking.jobPayment?.paymentMethod, false) ? (jobIssueRefundDeadline({ ...booking, hasIssue: booking.issue !== null })?.toISOString() ?? null) : null,
+      // Ultimo giorno per "C'è un problema" con qualunque pagamento (stesso termine di BAD_WORK): la finestra
+      // "Il lavoro è finito e va bene?" lo scrive come data (docs/changelog/2026-12-22-conferma-lavoro-come-vinted.md).
+      issueDeadline: jobIssueRefundDeadline({ ...booking, hasIssue: booking.issue !== null })?.toISOString() ?? null,
       issueLate: jobIssueLateAllowed({ ...booking, hasIssue: booking.issue !== null, balanceAwaitingClient: !!booking.jobPayment?.balanceAutoChargeAt }, wallClockNow(now)),
       canReview:
         !(booking.recurringJobId && reviewedSeries.has(booking.recurringJobId) && !booking.review) &&
