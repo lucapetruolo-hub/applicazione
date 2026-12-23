@@ -89,6 +89,6 @@ test("nel profilo la casella compare con un indirizzo e cambia la riga sotto", a
   await page.screenshot({ path: testInfo.outputPath("sede-casella-spuntata.png") });
   await box.click();
   await expect(box).toHaveAttribute("aria-checked", "false");
-  await expect(page.getByText("nel profilo pubblico e sulla mappa compare solo la zona")).toBeVisible();
+  await expect(page.getByText("Nessuno vede l'indirizzo: sulla mappa compari a circa 1 km da lì.")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("sede-casella-vuota.png") });
 });
