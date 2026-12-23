@@ -785,10 +785,10 @@ Città, pagine vuote fuori da Google.
     §394, decisione di Luca): dall'11/11/2026 su Render c'è già
     `ANTHROPIC_API_KEY` (Claude Haiku) con l'account di Luca e OpenRouter è
     stato tolto. Resta solo il passaggio all'account della società, al
-    punto 50. Controllare comunque che su Render non siano rimaste
-    `OPENROUTER_API_KEY` e `OPENROUTER_MODEL`: OpenRouter usava un modello
-    gratuito che può tenere i testi
-    (docs/changelog/2026-10-28-ia-gratuita-fino-al-lancio.md).
+    punto 50. Dal 23/12/2026 il codice non usa più OpenRouter
+    (docs/changelog/2026-12-23-via-ia-gratuita.md): se su Render sono rimaste
+    `OPENROUTER_API_KEY` e `OPENROUTER_MODEL` si possono cancellare, non fanno
+    più nulla.
 43. **Dopo il collaudo con gli agenti** (docs/changelog/2026-10-29-collaudo-tempo.md,
     prompt in `/mnt/project-files/analisi/collaudo-completo-prompt.md`): se per
     il collaudo si sono messe le chiavi di prova di Turnstile (quelle che

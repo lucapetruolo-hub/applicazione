@@ -28,7 +28,7 @@ for (const file of [...files(join(root, "apps/api/src")), ...files(join(root, "p
   // Nomi in costanti usati con process.env[...] o new DailyBudget(..., "NOME").
   if (/process\.env\[/.test(text)) {
     for (const m of text.matchAll(/"([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)"/g)) {
-      if (/^(STRIPE|GOOGLE|PROBLEM|OPENAPI|WHATSAPP|RESEND|DIDIT|CLOUDINARY|OPENROUTER|ANTHROPIC|SENTRY|TURNSTILE|FISCAL|LAUNCH)_/.test(m[1])) used.add(m[1]);
+      if (/^(STRIPE|GOOGLE|PROBLEM|OPENAPI|WHATSAPP|RESEND|DIDIT|CLOUDINARY|ANTHROPIC|SENTRY|TURNSTILE|FISCAL|LAUNCH)_/.test(m[1])) used.add(m[1]);
     }
   }
 }

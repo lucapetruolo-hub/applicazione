@@ -68,7 +68,7 @@ servizi. Le note tecniche per cartella stanno nei `CLAUDE.md` di `apps/web`,
 | Errori, statistiche, uptime | **Sentry** (solo API), **Vercel Web Analytics**, `uptime.yml` + **UptimeRobot** |
 | Hosting | Sito **Vercel** (`fra1`), API e Postgres **Render** Francoforte, mobile EAS |
 | Mappa | **Google Maps** solo in `apps/web`, unico ingresso `GoogleMapGate` (consenso cookie, immagine fissa `GET /maps/static` senza consenso) |
-| Dal problema ai mestieri | Dizionario `packages/shared/src/problemMatch.ts` + **Claude Haiku** nei dubbi (`apps/api/src/problem-match/`), OpenRouter fino al lancio |
+| Dal problema ai mestieri | Dizionario `packages/shared/src/problemMatch.ts` + **Claude Haiku** nei dubbi (`apps/api/src/problem-match/`) |
 | Agenda | **Open-Meteo**, **Google Routes API**, feed iCalendar (`apps/api/src/agenda/`) |
 | Immagini | **Cloudinary** (`apps/api/src/cloudinary/`) |
 | Indirizzi | **Google Places API (New)** e **Geocoding API** dal nostro server (`GOOGLE_MAPS_API_KEY`); mai bloccare il salvataggio del profilo |

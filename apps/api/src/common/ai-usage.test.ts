@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MemoryAiUsageStore, aiBudgetOpen, aiMonthlyBudgetEur, costMicroUsd, priceFor, recordAiUsage, romeDay, setAiUsageStore } from "./ai-usage";
+import { MemoryAiUsageStore, aiBudgetOpen, aiMonthlyBudgetEur, costMicroUsd, recordAiUsage, romeDay, setAiUsageStore } from "./ai-usage";
 
 /** Spesa dell'IA e tetto del mese (docs/changelog/2026-11-30-costi-ia-admin.md). */
 describe("costo di una chiamata", () => {
@@ -10,11 +10,6 @@ describe("costo di una chiamata", () => {
   it("la cache costa un decimo in lettura e un quarto in più in scrittura", () => {
     expect(costMicroUsd("claude-haiku-5-5", { cache_read_input_tokens: 10_000 })).toBe(100);
     expect(costMicroUsd("claude-haiku-5-5", { cache_creation_input_tokens: 10_000 })).toBe(1250);
-  });
-
-  it("i modelli gratuiti di OpenRouter non costano, Haiku attraverso OpenRouter sì", () => {
-    expect(priceFor("google/gemma-4-31b-it:free").output).toBe(0);
-    expect(priceFor("anthropic/claude-haiku-5-5").output).toBe(0.5);
   });
 });
 

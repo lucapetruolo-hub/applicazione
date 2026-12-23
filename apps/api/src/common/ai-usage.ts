@@ -15,7 +15,6 @@ import type { AiFeature } from "@professionisti/shared";
 /** Prezzi in dollari per milione di token (listino Anthropic al 3/11/2026). */
 type Price = { input: number; output: number; cacheRead: number; cacheWrite: number };
 const HAIKU_5_5: Price = { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 };
-const FREE: Price = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
 /** Cambio usato solo per mostrare il conto in euro: è un "circa", Anthropic fattura in dollari. */
 export const USD_TO_EUR = 0.92;
@@ -27,7 +26,6 @@ const logger = new Logger("CostiIA");
 const warnedModels = new Set<string>();
 
 export function priceFor(model: string): Price {
-  if (model.endsWith(":free")) return FREE;
   if (model.includes("claude-haiku-5-5")) return HAIKU_5_5;
   if (!warnedModels.has(model)) {
     warnedModels.add(model);
