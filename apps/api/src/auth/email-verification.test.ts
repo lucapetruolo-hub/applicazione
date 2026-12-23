@@ -146,7 +146,7 @@ describe("conferma email", () => {
   describe("codice di 6 cifre (§243)", () => {
     function codeFromEmail(emailService: { send: ReturnType<typeof vi.fn> }): string {
       const text: string = emailService.send.mock.calls[0]![0].text;
-      return /codice sul sito: (\d{6})/.exec(text)![1]!;
+      return /«Usa il codice» e scrivi: (\d{6})/.exec(text)![1]!;
     }
 
     async function registered() {
