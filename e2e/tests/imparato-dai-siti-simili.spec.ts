@@ -132,7 +132,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const occasional = await electrician(`Marco Luce ${device}`, "PRIVATE_INDIVIDUAL");
     const page = await pageAsClient(browser, client.id, size);
     await page.goto(`/professionista/${occasional.id}`);
-    await expect(page.getByTestId("privato-impianti")).toHaveText("Piccole riparazioni e manutenzione. Per impianti nuovi o modifiche serve un'impresa abilitata.");
+    await expect(page.getByTestId("privato-impianti")).toHaveText("Solo piccola manutenzione. Per installare, modificare o riparare in modo importante un impianto la legge vuole un'impresa abilitata.");
     // La lettera A salvata prima di diventare "Lavoro occasionale" non si mostra.
     await expect(page.getByText("Abilitazioni impianti (DM 37/08)", { exact: false })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);

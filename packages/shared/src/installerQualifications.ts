@@ -149,7 +149,7 @@ export const PRIVATE_NO_QUALIFICATIONS_NOTE =
  * manutenzione straordinaria. Non è un obbligo di legge per il sito: è
  * un'informazione (domanda A44 per l'avvocato).
  */
-export const PRIVATE_INSTALLER_CLIENT_NOTE = "Piccole riparazioni e manutenzione. Per impianti nuovi o modifiche serve un'impresa abilitata.";
+export const PRIVATE_INSTALLER_CLIENT_NOTE = "Solo piccola manutenzione. Per installare, modificare o riparare in modo importante un impianto la legge vuole un'impresa abilitata.";
 
 /** La riga qui sopra, solo per un privato con almeno un mestiere di impianti. */
 export function privateInstallerClientNote(isPrivate: boolean, categorySlugs: readonly ProfessionalCategorySlug[]): string | null {

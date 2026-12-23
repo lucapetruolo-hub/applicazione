@@ -368,8 +368,8 @@ export function jobPaymentChoiceCopy(
       body:
         depositPercent >= 100
           ? // Con una forbice di prezzo si paga il minimo (docs/changelog/2026-11-13-tutto-online-forbice.md).
-            "Paghi ora con la carta. Se il preventivo ha due prezzi, ora paghi il più basso e il resto solo se serve, a lavoro finito. Il professionista riceve i soldi quando confermi che il lavoro è terminato; se qualcosa va storto ti assistiamo noi."
-          : `Paghi ora un acconto del ${depositPercent}% del prezzo più basso. Il resto lo paghi a lavoro finito, in automatico con la stessa carta. Il professionista riceve i soldi quando confermi che il lavoro è terminato; se qualcosa va storto ti assistiamo noi.`,
+            "Paghi ora con la carta. Se il preventivo ha due prezzi, ora paghi il più basso e il resto solo se serve, a lavoro finito. Il professionista riceve i soldi quando confermi che il lavoro è terminato. Se prima segnali un problema, esaminiamo il caso e possiamo farti rimborsare."
+          : `Paghi ora un acconto del ${depositPercent}% del prezzo più basso. Il resto lo paghi a lavoro finito, in automatico con la stessa carta. Il professionista riceve i soldi quando confermi che il lavoro è terminato. Se prima segnali un problema, esaminiamo il caso e possiamo farti rimborsare.`,
     };
   }
   if (choice === "MIXED") {

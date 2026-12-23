@@ -38,7 +38,7 @@ export default function ProblemiERimborsiPage() {
             `Con chi ha il bollino "Privato", o passati i 14 giorni, se avvisi troppo tardi il professionista può tenerne una parte.`,
             `Se il professionista non si presenta o il lavoro non va bene, segnalalo entro ${BAD_WORK_REPORT_DAYS} giorni e prima di confermare che è terminato.`,
             `Se hai pagato online e non vi accordate decide il nostro team e, se hai ragione, ti rimborsa il professionista.`,
-            "Dopo i 7 giorni puoi ancora scrivere al professionista: niente rimborso dal sito, ma resta la garanzia di legge.",
+            "Dopo i 7 giorni puoi ancora scrivere al professionista: niente rimborso dal sito, ma restano i tuoi diritti di legge. Avvisalo per iscritto appena scopri il difetto.",
           ]}
         />
       }
@@ -166,7 +166,7 @@ export default function ProblemiERimborsiPage() {
         {
           id: "lavoro-fatto-male",
           heading: `Nei ${BAD_WORK_REPORT_DAYS} giorni: il lavoro non va bene`,
-          body: `Hai ${BAD_WORK_REPORT_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato per segnalarlo, con almeno una foto, finché non confermi anche tu che è terminato: la conferma vale come accettazione del lavoro.`,
+          body: `Hai ${BAD_WORK_REPORT_DAYS} giorni dopo che il professionista ha segnato il lavoro come terminato per segnalarlo, con almeno una foto, finché non confermi anche tu che è terminato: la conferma vale come accettazione del lavoro. Quindi controllalo prima.`,
           after: (
             <LegalList
               items={[
@@ -203,7 +203,8 @@ export default function ProblemiERimborsiPage() {
                   title: "Cosa puoi fare ancora",
                   rows: [
                     ["Segnalare un difetto", 'Per 2 anni, da "Segnala un problema", nel menu della scheda del lavoro: descrivi il problema con le foto e il professionista lo riceve in chat.'],
-                    ["Cosa dice la legge", "Il professionista risponde comunque dei difetti del suo lavoro. Conviene segnalarli appena li scopri, perché la legge fissa termini brevi: il messaggio in chat resta scritto, con la data."],
+                    ["Cosa dice la legge", "I 7 giorni valgono solo per chiedere il rimborso al sito. Il professionista risponde comunque dei difetti nascosti, quelli che non potevi vedere quando hai confermato."],
+                    ["Quando avvisarlo", "Appena scopri il difetto, e per iscritto: la legge può darti solo 8 giorni. Il messaggio in chat resta scritto, con la data."],
                     ["Se non vi accordate", "Chiudi la segnalazione dalla scheda del lavoro: puoi lasciare la recensione o, se l'avevi già lasciata, aggiornarla una volta."],
                     ["Fuori dal sito", "Resta sempre possibile rivolgersi a un organismo di mediazione, a un'associazione dei consumatori o al giudice."],
                   ],
@@ -215,12 +216,12 @@ export default function ProblemiERimborsiPage() {
         {
           id: "pagamento-diretto",
           heading: "Se hai pagato direttamente il professionista",
-          body: "Con il pagamento diretto non teniamo soldi e non decidiamo: ti mettiamo in contatto con il professionista in chat per trovare un accordo, e puoi sempre lasciare la recensione. Per avere la nostra assistenza e il rimborso scegli il pagamento online quando accetti il preventivo.",
+          body: "Con il pagamento diretto non teniamo soldi e non decidiamo: ti mettiamo in contatto con il professionista in chat per trovare un accordo, e puoi sempre lasciare la recensione. Se vuoi che esaminiamo noi un problema e possiamo farti rimborsare, scegli il pagamento online quando accetti il preventivo.",
         },
         {
           id: "banca",
           heading: "Contestare il pagamento con la tua banca",
-          body: "Puoi sempre contestare un pagamento con carta presso la tua banca, ma ti conviene prima segnalare il problema qui: la segnalazione è più veloce e la banca chiede comunque le prove. Durante una contestazione i soldi restano fermi finché la banca non decide.",
+          body: "Puoi sempre contestare un pagamento con carta presso la tua banca, ma ti conviene prima segnalare il problema qui: la segnalazione è più veloce e la banca chiede comunque le prove. Se contesti il pagamento con la banca, sospendiamo la nostra decisione finché la banca non decide. Intanto i soldi restano fermi.",
         },
         {
           id: "regole",
