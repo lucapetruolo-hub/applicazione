@@ -25,6 +25,7 @@ import {
   type WhatsAppMessageType,
   type WhatsAppAdminSummary,
   type WhatsAppStatus,
+  withdrawalCoversStart,
 } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { anonymizeProblemText } from "../problem-match/problem-match.service";
@@ -479,6 +480,7 @@ export class WhatsAppService {
         clientId: true,
         scheduledAt: true,
         cancellationNoticeHours: true,
+        withdrawalUntil: true,
         professionalProfile: { select: { businessName: true } },
         quote: { select: { guidedRequestId: true } },
         jobPayment: { select: { paidEurCents: true, refundedEurCents: true } },
@@ -492,7 +494,11 @@ export class WhatsAppService {
       const { sendFrom, deadline } = depositReminderTimes(
         booking.scheduledAt,
         booking.cancellationNoticeHours ?? 24,
+        booking.withdrawalUntil,
       );
+      // Nel ripensamento di 14 giorni l'acconto torna comunque.
+      if (withdrawalCoversStart(booking.scheduledAt, booking.withdrawalUntil))
+        continue;
       // Troppo vicino alla fine del preavviso (lavoro preso tardi, server
       // fermo): vale il promemoria del giorno prima.
       if (

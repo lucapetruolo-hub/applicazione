@@ -43,7 +43,8 @@ export function BookedDateChangeAnswer({
     start: dateChange.start,
     end: dateChange.end,
     hours: booking.cancellationNoticeHours,
-    money: bookingCancellationMoney(booking.payment, booking.lateCancelKeepsDeposit, quotePriceTotals(booking.quoteItems).totalMaxEurCents),
+    withdrawalUntil: booking.withdrawalUntil,
+    money: bookingCancellationMoney(booking.payment, booking.lateCancelKeepsDeposit, quotePriceTotals(booking.quoteItems)),
     audience: "client",
     now,
   });

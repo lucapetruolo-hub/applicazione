@@ -1501,6 +1501,11 @@ model Booking {
   // valgono 24 ore. canceledLate: il cliente ha annullato dentro il preavviso.
   cancellationNoticeHours   Int?
   canceledLate              Boolean       @default(false)
+  // Fine del ripensamento di 14 giorni (recesso), ora "di parete" italiana come
+  // scheduledAt (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md):
+  // fino ad allora il cliente annulla e riprende sempre l'acconto. null se non
+  // c'è (chi lavora da privato, babysitter, trasporti) e nei lavori di prima.
+  withdrawalUntil           DateTime?
   // Chi ha annullato chiede di riaprire, l'altro accetta (collaudo F-08, docs/changelog/2026-10-30-collaudo-soldi-online.md).
   reopenRequestedAt         DateTime?
   reopenRequestedBy         String?

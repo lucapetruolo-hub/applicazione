@@ -29,7 +29,9 @@ import {
   type MyProfessionalProfile,
   type MyProfilePreview,
   type MyVerificationStatus,
-  type ProfessionalCategorySlug, professionalPath, validInstallerQualifications, certificationsExample, isCareCategory, qualificationServicesFor, hasFgasCategory, isMovingService, movingServiceBlocked, MOVING_CATEGORY, validFgasNumber, validWasteRegisterNumber, FGAS_NUMBER_MAX_LENGTH, parseSubscriptionTier, subscriptionTierInfo, type SubscriptionTier, profileTextContactMessage, DEFAULT_ENGAGEMENT_RADIUS_KM, DEFAULT_URGENT_ENGAGEMENT_RADIUS_KM
+  type ProfessionalCategorySlug, professionalPath, validInstallerQualifications, certificationsExample, isCareCategory, qualificationServicesFor, hasFgasCategory, isMovingService, movingServiceBlocked, MOVING_CATEGORY, validFgasNumber, validWasteRegisterNumber, FGAS_NUMBER_MAX_LENGTH, parseSubscriptionTier, subscriptionTierInfo, type SubscriptionTier, profileTextContactMessage, DEFAULT_ENGAGEMENT_RADIUS_KM, DEFAULT_URGENT_ENGAGEMENT_RADIUS_KM,
+  MAX_KEPT_DEPOSIT_PERCENT,
+  WITHDRAWAL_KEEP_DEPOSIT_NOTE,
 } from "@professionisti/shared";
 import { Autocomplete, Button, Chip, Icon, InfoTip, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -1918,7 +1920,7 @@ export default function DashboardProfiloPage() {
             </Text>
             {[
               { keep: false, label: "Torna sempre al cliente" },
-              { keep: true, label: "Resta a me, non è rimborsabile" },
+              { keep: true, label: `Resta a me, al massimo il ${MAX_KEPT_DEPOSIT_PERCENT}% del prezzo` },
             ].map((option) => (
               <label key={String(option.keep)} style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontSize: 16, color: brand.grafite, minHeight: 32 }}>
                 <input
@@ -1933,6 +1935,7 @@ export default function DashboardProfiloPage() {
             ))}
             <Text fontSize={13} color={brand.grafite70}>
               Vale solo quando il cliente paga l&apos;acconto online. Il cliente lo legge prima di accettare.
+              {!isPrivateWorker ? ` ${WITHDRAWAL_KEEP_DEPOSIT_NOTE}` : ""}
             </Text>
           </YStack>
         </Surface>

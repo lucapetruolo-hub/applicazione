@@ -57,6 +57,14 @@ export async function createProfessional(prisma: PrismaClient, businessName: str
   });
 }
 
+/**
+ * Lavora da privato: niente ripensamento di 14 giorni, valgono subito preavviso
+ * e acconto del preventivo (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md).
+ */
+export async function worksAs(prisma: PrismaClient, professionalProfileId: string, entityType: "PRIVATE_INDIVIDUAL" | "SOLE_PROPRIETOR") {
+  await prisma.professionalFiscalProfile.create({ data: { professionalProfileId, entityType, stripePayoutsEnabled: true } });
+}
+
 /** Una richiesta del cliente con un preventivo per ogni professionista, tutti da accettare e con il solo pagamento diretto. */
 export async function createRequestWithQuotes(
   prisma: PrismaClient,

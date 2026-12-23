@@ -383,7 +383,7 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
   }
   if (type === "BOOKING_CANCELED_BY_CLIENT") {
     const late = text(data.lateNotice) ? `, con meno di ${text(data.lateNotice)} di preavviso` : "";
-    const kept = typeof data.keptDepositEurCents === "number" && data.keptDepositEurCents > 0 ? `: l'acconto di ${formatEur(data.keptDepositEurCents)} resta a te` : "";
+    const kept = typeof data.keptDepositEurCents === "number" && data.keptDepositEurCents > 0 ? `: ${formatEur(data.keptDepositEurCents)} di quello che ha pagato restano a te` : "";
     if (data.clientAccountClosed === true) return { icon: "⚠️", message: `Il cliente ha chiuso il suo account: l'appuntamento${jobSuffix} è annullato.` };
     return { icon: "⚠️", message: `${who ?? "Il cliente"} ha annullato il lavoro${jobSuffix}${late}${kept}.` };
   }

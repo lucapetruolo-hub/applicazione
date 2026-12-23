@@ -3,7 +3,7 @@
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { useEffect, useRef, useState } from "react";
 import type { ClientGuidedRequest } from "@professionisti/api-client";
-import { cancellationPhase, cancellationTerms, formatEurRange, paymentChoiceIsOnline, ONLINE_PAYMENT_NOTE, quoteComparisonHighlights, quotePaymentShortLine, quotePriceTotals, type JobPaymentChoice } from "@professionisti/shared";
+import { cancellationPhase, cancellationTerms, formatEurRange, paymentChoiceIsOnline, ONLINE_PAYMENT_NOTE, quoteComparisonHighlights, quotePaymentShortLine, quotePriceTotals, type JobPaymentChoice, withdrawalEnd, offerCancellationMoney } from "@professionisti/shared";
 import { Avatar, Badge, BADGE_INFO, Icon, InfoTip, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { COMPARE_PAYMENT_TITLE, selectablePaymentChoices } from "@/components/PaymentChoice";
@@ -212,11 +212,14 @@ export function QuoteCompareModal({
                   const onlineOffered = selectablePaymentChoices(q.paymentOptions, onlineAvailable).some(paymentChoiceIsOnline);
                   const start = q.status === "MODIFICATION_REQUESTED" && q.clientProposedDate ? q.clientProposedDate : q.estimatedStartDate;
                   const end = q.status === "MODIFICATION_REQUESTED" && q.clientProposedDate ? q.clientProposedEndDate : q.estimatedEndDate;
+                  const withdrawalUntil = q.withdrawalApplies ? withdrawalEnd(now) : null;
                   const terms = cancellationTerms({
-                    phase: cancellationPhase(start, end, q.cancellationNoticeHours, now),
+                    phase: cancellationPhase(start, end, q.cancellationNoticeHours, now, withdrawalUntil),
                     start,
                     hours: q.cancellationNoticeHours,
-                    money: !onlineOffered ? { kind: "none" } : q.lateCancelKeepsDeposit ? { kind: "kept" } : { kind: "refunded" },
+                    money: offerCancellationMoney({ online: onlineOffered, keepsDeposit: q.lateCancelKeepsDeposit, priceMinEurCents: quotePriceTotals(q.items).totalMinEurCents, depositPercent: q.depositPercent }),
+                    withdrawalUntil,
+                    now,
                     stage: "offer",
                     audience: "client",
                     onlineIsOption: onlineOffered,

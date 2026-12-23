@@ -1323,10 +1323,12 @@ export function ChangeLinks({ booking, onReschedule, onMessage, onCancel }: { bo
         // il riquadro della proposta (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
         <CancellationTermsLines
           terms={cancellationTerms({
-            phase: cancellationPhase(booking.scheduledAt, booking.scheduledEndAt, booking.cancellationNoticeHours, now),
+            phase: cancellationPhase(booking.scheduledAt, booking.scheduledEndAt, booking.cancellationNoticeHours, now, booking.withdrawalUntil),
             start: booking.scheduledAt,
             hours: booking.cancellationNoticeHours,
-            money: bookingCancellationMoney(booking.payment, booking.lateCancelKeepsDeposit, quotePriceTotals(booking.quoteItems).totalMaxEurCents),
+            money: bookingCancellationMoney(booking.payment, booking.lateCancelKeepsDeposit, quotePriceTotals(booking.quoteItems)),
+            withdrawalUntil: booking.withdrawalUntil,
+            now,
             stage: "booked",
             audience: "client",
           })}

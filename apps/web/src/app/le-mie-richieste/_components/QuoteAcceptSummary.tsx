@@ -23,6 +23,8 @@ import {
   ONLINE_PAYMENT_NOTE,
   UPFRONT_PAYMENT_LEAD,
   type JobPaymentChoice,
+  withdrawalEnd,
+  offerCancellationMoney,
 } from "@professionisti/shared";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 
@@ -67,13 +69,23 @@ export function QuoteAcceptSummary({
   const stageAmounts = payment === "ONLINE" && split ? stageAmountsEurCents(priceTotals.totalMinEurCents, quote.stagePercents ?? []) : [];
   const stagesTotal = stageAmounts.reduce((sum, cents) => sum + cents, 0);
   const restSplit = split ? { ...split, restMinEurCents: Math.max(0, split.restMinEurCents - stagesTotal), restMaxEurCents: Math.max(0, split.restMaxEurCents - stagesTotal) } : null;
+  // Con il ripensamento di 14 giorni, che parte da "Accetta", l'acconto torna sempre
+  // (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md).
+  const withdrawalUntil = quote.withdrawalApplies ? withdrawalEnd(now) : null;
   const cancelTerms = cancellationTerms({
-    phase: cancellationPhase(quote.estimatedStartDate, quote.estimatedEndDate, quote.cancellationNoticeHours, now),
+    phase: cancellationPhase(quote.estimatedStartDate, quote.estimatedEndDate, quote.cancellationNoticeHours, now, withdrawalUntil),
     start: quote.estimatedStartDate,
     hours: quote.cancellationNoticeHours,
-    money: !online
-      ? { kind: "none" }
-      : { kind: quote.lateCancelKeepsDeposit ? "kept" : "refunded", eurCents: split.nowEurCents, full: split.restMaxEurCents === 0 },
+    money: offerCancellationMoney({
+      online,
+      keepsDeposit: quote.lateCancelKeepsDeposit,
+      nowEurCents: split?.nowEurCents,
+      full: split?.restMaxEurCents === 0,
+      priceMinEurCents: priceTotals.totalMinEurCents,
+      depositPercent: quote.depositPercent,
+    }),
+    withdrawalUntil,
+    now,
     stage: "offer",
     audience: "client",
   });

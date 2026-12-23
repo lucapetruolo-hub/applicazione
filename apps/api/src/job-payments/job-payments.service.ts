@@ -366,18 +366,21 @@ export class JobPaymentsService {
     return toRefund;
   }
 
-  /** Annullamento dentro il preavviso con l'acconto trattenuto (docs/CHANGELOG.md §348): quanto resta al professionista, 0 se nulla. */
-  async keepDepositOnLateCancel(bookingId: string): Promise<number> {
+  /** Annullamento dentro il preavviso con l'acconto trattenuto (docs/CHANGELOG.md §348): quanto resta al professionista, 0 se nulla. Al massimo il 30% del prezzo, il resto torna al cliente. */
+  async keepDepositOnLateCancel(bookingId: string, priceMinEurCents: number | null, byUserId: string): Promise<number> {
     await this.cancelOpenStages(bookingId);
     const jp = await this.prisma.jobPayment.findUnique({ where: { bookingId } });
     if (!jp || jp.paymentMethod !== "MANOVIA") return 0;
-    return this.onlineMoneyService.keepDeposit(jp.id);
+    return this.onlineMoneyService.keepDeposit(jp.id, priceMinEurCents, byUserId);
   }
 
   /** Lavoro riaperto dal cliente: l'acconto trattenuto torna acconto, se non è già passato al professionista. */
-  async undoKeptDeposit(bookingId: string): Promise<void> {
+  async undoKeptDeposit(bookingId: string, byUserId: string | null = null): Promise<void> {
     const jp = await this.prisma.jobPayment.findUnique({ where: { bookingId } });
-    if (jp?.depositKeptAt) await this.onlineMoneyService.undoKeepDeposit(jp.id);
+    if (!jp?.depositKeptAt) return;
+    await this.onlineMoneyService.undoKeepDeposit(jp.id);
+    // Una parte era già tornata al cliente (oltre il 30% del prezzo): torna anche il resto e l'acconto si ripaga da capo.
+    if (jp.refundedEurCents > 0) await this.onlineMoneyService.refundOnline(jp.id, "ALL", "Lavoro riaperto: l'acconto torna e si paga di nuovo.", byUserId);
   }
 
   async listAll() {

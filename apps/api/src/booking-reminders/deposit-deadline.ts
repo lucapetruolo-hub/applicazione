@@ -1,10 +1,11 @@
-import { isLateCancellation } from "@professionisti/shared";
+import { isLateCancellation, withdrawalCoversStart } from "@professionisti/shared";
 import { depositReminderTimes } from "../whatsapp/whatsapp-rules";
 
 /** Quello che serve sapere del lavoro per dire se c'è un acconto da riavere. */
 export type DepositDeadlineBooking = {
   scheduledAt: Date;
   cancellationNoticeHours: number | null;
+  withdrawalUntil: Date | null;
   quote: { lateCancelKeepsDeposit: boolean } | null;
   jobPayment: {
     paymentMethod: string;
@@ -18,6 +19,7 @@ export type DepositDeadlineBooking = {
 export const DEPOSIT_DEADLINE_SELECT = {
   scheduledAt: true,
   cancellationNoticeHours: true,
+  withdrawalUntil: true,
   quote: { select: { lateCancelKeepsDeposit: true } },
   jobPayment: {
     select: {
@@ -44,15 +46,19 @@ export function depositDeadline(
     payment?.paymentMethod === "MANOVIA" &&
     !payment.depositKeptAt &&
     payment.paidEurCents - payment.refundedEurCents > 0 &&
+    // Nel ripensamento di 14 giorni l'acconto torna comunque: niente scadenza da ricordare.
+    !withdrawalCoversStart(booking.scheduledAt, booking.withdrawalUntil) &&
     !isLateCancellation(
       booking.scheduledAt,
       booking.cancellationNoticeHours,
       now,
+      booking.withdrawalUntil,
     );
   return atStake
     ? depositReminderTimes(
         booking.scheduledAt,
         booking.cancellationNoticeHours ?? 24,
+        booking.withdrawalUntil,
       ).deadline
     : null;
 }

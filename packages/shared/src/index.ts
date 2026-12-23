@@ -88,6 +88,7 @@ export * from "./accountRetention";
 export * from "./requestWithdrawSchemas";
 export * from "./timelineText";
 export * from "./cancellationNotice";
+export * from "./withdrawal";
 export * from "./acceptedTerms";
 export * from "./professionalStats";
 export * from "./accounting";

@@ -32,10 +32,12 @@ export function BookingConfirmed({ booking, address, token, onDone }: { booking:
   const direct = booking.payment?.method === "DIRECT";
   // Annullare e acconto, da una sola fonte (docs/changelog/2026-11-13-annullare-una-fonte.md).
   const cancelTerms = cancellationTerms({
-    phase: cancellationPhase(booking.scheduledAt, booking.scheduledEndAt, booking.cancellationNoticeHours, now),
+    phase: cancellationPhase(booking.scheduledAt, booking.scheduledEndAt, booking.cancellationNoticeHours, now, booking.withdrawalUntil),
     start: booking.scheduledAt,
     hours: booking.cancellationNoticeHours,
-    money: bookingCancellationMoney(booking.payment, booking.lateCancelKeepsDeposit, totals.totalMaxEurCents),
+    money: bookingCancellationMoney(booking.payment, booking.lateCancelKeepsDeposit, totals),
+    withdrawalUntil: booking.withdrawalUntil,
+    now,
     stage: "booked",
     audience: "client",
   });

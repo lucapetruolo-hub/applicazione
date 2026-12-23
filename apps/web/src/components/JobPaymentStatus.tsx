@@ -105,7 +105,7 @@ function clientView(payment: JobPaymentSummary): View {
       : { tone: "action", icon: "credit-card", title: "Saldo da pagare", body: until ? `Pagalo entro ${until}.` : "Pagalo per chiudere il lavoro.", step: 1 };
   }
   if (stage === "PAID" && payment.depositKept) {
-    return { tone: "neutral", icon: "lock", title: "Acconto trattenuto", body: "Hai annullato dentro il preavviso: l'acconto resta al professionista, come diceva il preventivo.", step: null };
+    return { tone: "neutral", icon: "lock", title: "Acconto trattenuto", body: `Hai annullato dentro il preavviso: ${formatEurCents(payment.paidEurCents - payment.refundedEurCents)} restano al professionista, come diceva il preventivo.`, step: null };
   }
   if (stage === "PAID") {
     return {
@@ -185,7 +185,7 @@ function professionalView(payment: JobPaymentSummary): View {
       tone: "blocked",
       icon: "lock",
       title: "Acconto trattenuto",
-      body: `Il cliente ha annullato dentro il preavviso: l'acconto resta a te. Si sblocca${until ? ` il ${until}` : " dopo i giorni di blocco"}.`,
+      body: `Il cliente ha annullato dentro il preavviso: ${formatEurCents(payment.paidEurCents - payment.refundedEurCents)} restano a te. Si sbloccano${until ? ` il ${until}` : " dopo i giorni di blocco"}.`,
       info: BANK_AFTER,
       step: 1,
     };

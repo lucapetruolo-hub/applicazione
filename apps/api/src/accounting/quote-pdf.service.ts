@@ -24,6 +24,9 @@ import {
   quotePriceTotals,
   TRADER_STATUS_COPY,
   UPFRONT_PAYMENT_NOTE,
+  withdrawalUntilFor,
+  publicTraderStatusOf,
+  offerCancellationMoney,
 } from "@professionisti/shared";
 import { chargesVatAt, entityTypeAt, issuerSnapshotAt } from "../professional-fiscal/entity-history";
 import { PRISMA } from "../prisma/prisma.module";
@@ -56,7 +59,7 @@ function whenLabel(start: Date, end: Date | null, skipped?: readonly string[] | 
 /** Cosa serve per il PDF del preventivo: lo usa anche la copia salvata all'accettazione. */
 export const QUOTE_PDF_INCLUDE = {
     items: { orderBy: { position: "asc" } },
-    guidedRequest: { select: { clientId: true, description: true, city: true, serviceMode: true, category: { select: { label: true } } } },
+    guidedRequest: { select: { clientId: true, description: true, city: true, serviceMode: true, category: { select: { label: true, slug: true } } } },
     professionalProfile: {
       select: {
         userId: true,
@@ -79,7 +82,7 @@ export const QUOTE_PDF_INCLUDE = {
         },
       },
     },
-    booking: { select: { id: true, createdAt: true, jobPayment: { select: { paymentMethod: true, balanceDirect: true } } } },
+    booking: { select: { id: true, createdAt: true, withdrawalUntil: true, jobPayment: { select: { paymentMethod: true, balanceDirect: true } } } },
 } as const;
 
 type QuoteFiscal = QuoteForPdf["professionalProfile"]["fiscalProfile"];
@@ -209,11 +212,17 @@ export function quotePdfModel(quote: QuoteForPdf): PdfDocumentModel {
   // Annullare e acconto: stesse frasi della scheda del preventivo, da una sola fonte,
   // anche dentro il preavviso e a fascia iniziata (docs/changelog/2026-11-13-annullare-una-fonte.md).
   const deposit = relevant.map((choice) => quotePaymentSplit(choice, totals, offer.depositPercent)?.nowEurCents ?? 0).find((cents) => cents > 0);
+  // Ripensamento di 14 giorni: sul lavoro accettato la data vera, altrimenti quella di chi accetta adesso
+  // (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md).
+  const withdrawalUntil = quote.booking
+    ? quote.booking.withdrawalUntil
+    : withdrawalUntilFor({ traderStatus: publicTraderStatusOf(fiscal?.entityType, pro.businessName), categorySlug: request.category.slug, description: request.description });
   const cancel = cancellationTerms({
-    phase: cancellationPhase(quote.estimatedStartDate, quote.estimatedEndDate, notice),
+    phase: cancellationPhase(quote.estimatedStartDate, quote.estimatedEndDate, notice, undefined, withdrawalUntil),
     start: quote.estimatedStartDate,
     hours: notice,
-    money: !anyOnline ? { kind: "none" } : { kind: quote.lateCancelKeepsDeposit ? "kept" : "refunded", eurCents: deposit ?? null },
+    money: offerCancellationMoney({ online: anyOnline, keepsDeposit: quote.lateCancelKeepsDeposit, nowEurCents: deposit ?? null, priceMinEurCents: totals.totalMinEurCents, depositPercent: offer.depositPercent }),
+    withdrawalUntil,
     stage: "offer",
     audience: "client",
     onlineIsOption: !chosen,

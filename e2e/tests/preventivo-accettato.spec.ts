@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
 import { API_URL, WEB_URL } from "../fixtures/env";
-import { acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, PHONE, testToken, wallDay, wallFromNow } from "../fixtures/preventivi";
+import { acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, PHONE, testToken, wallDay, wallFromNow, worksAs } from "../fixtures/preventivi";
 
 /**
  * Dal preventivo accettato al biglietto dell'appuntamento (docs/CHANGELOG.md
@@ -126,7 +126,8 @@ test("percorso completo: Accetta, Appuntamento prenotato, biglietto con calendar
 
 test("preavviso per annullare scelto dal professionista: detto prima di Accetta, fissato sul lavoro, annullamento tardivo segnato", async ({ browser }) => {
   const client = await createClient(prisma);
-  const pro = await createProfessional(prisma, "Marco Rossi Idraulica");
+  const pro = await createProfessional(prisma, "Marco Rossi");
+  await worksAs(prisma, pro.id, "PRIVATE_INDIVIDUAL");
   await prisma.professionalProfile.update({ where: { id: pro.id }, data: { cancellationNoticeHours: 48 } });
   // Tra circa 30 ore: dentro le 48 ore di preavviso.
   const { request, quotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallFromNow(30 * 60) });
@@ -191,7 +192,8 @@ test("annullare: fascia già iniziata e data proposta dal cliente", async ({ bro
 test("annullare con la pagina aperta: la frase cambia da sola e il server chiede di rileggere", async ({ browser }) => {
   // docs/changelog/2026-11-13-annullare-pagina-aperta.md: appuntamento tra 24 ore e 2 minuti.
   const client = await createClient(prisma);
-  const pro = await createProfessional(prisma, "Paola Verdi Elettricista");
+  const pro = await createProfessional(prisma, "Paola Verdi");
+  await worksAs(prisma, pro.id, "PRIVATE_INDIVIDUAL");
   const { request, quotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallFromNow(24 * 60 + 2) });
   await prisma.quote.update({ where: { id: quotes[0].id }, data: { cancellationNoticeHours: 24 } });
   const page = await pageAsClient(browser, client.id, PHONE);

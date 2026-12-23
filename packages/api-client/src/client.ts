@@ -265,6 +265,8 @@ export type ClientBooking = {
   cancellationNoticeHours: number;
   /** Annullando dentro il preavviso l'acconto online resta al professionista (docs/CHANGELOG.md §348). */
   lateCancelKeepsDeposit: boolean;
+  /** Fine del ripensamento di 14 giorni (ora "di parete"), null se non c'è (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md). */
+  withdrawalUntil: string | null;
   /** Altra data proposta per l'appuntamento, in attesa di risposta. */
   dateChange: BookingDateChange | null;
   /** Visita di un lavoro ricorrente (docs/changelog/2026-11-09-lavori-ricorrenti.md), null per un lavoro di una volta. */
@@ -445,6 +447,8 @@ export type ClientGuidedRequest = {
     cancellationNoticeHours: number;
     /** Annullando dentro il preavviso l'acconto online resta al professionista (docs/CHANGELOG.md §348). */
     lateCancelKeepsDeposit: boolean;
+    /** Accettandolo il cliente ha 14 giorni per ripensarci (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md). */
+    withdrawalApplies: boolean;
     /** Lavoro ricorrente proposto, prezzo a visita (docs/changelog/2026-11-09-lavori-ricorrenti.md); null = una volta sola. */
     repeatEvery: RecurringFrequency | null;
     /** Quando il professionista ha inviato un nuovo preventivo dopo un rifiuto, null se mai. */

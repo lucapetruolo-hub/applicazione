@@ -85,7 +85,11 @@ import {
   type AcceptedTerms,
   acceptedPaymentForPro,
   chatContactKind,
-  cancelNoteContactMessage, QUOTE_ACCEPTED_EVENT_START, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday, clientBookingToDos, type ClientToDo, type ClientToDoRequest, jobIssuePhotoRequired, JOB_ISSUE_PHOTO_MISSING, isCareCategory, CARE_NO_ARRIVAL_ERROR } from "@professionisti/shared";
+  cancelNoteContactMessage, QUOTE_ACCEPTED_EVENT_START, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday, clientBookingToDos, type ClientToDo, type ClientToDoRequest, jobIssuePhotoRequired, JOB_ISSUE_PHOTO_MISSING, isCareCategory, CARE_NO_ARRIVAL_ERROR,
+  withdrawalUntilFor,
+  withdrawalEnd,
+  offerCancellationMoney,
+} from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { serializeExtraItem, serializeJobStage } from "./extra-items";
 import { BOOKING_CALENDAR_INCLUDE, bookingCalendar } from "../email/booking-calendar";
@@ -141,17 +145,33 @@ export function lateCancelDepositNotice(
   cancellationNoticeHours: number | null,
   now: Date = new Date(),
   scheduledEndAt: Date | null = null,
+  withdrawalUntil: Date | null = null,
+  terms: { priceMinEurCents: number; depositPercent: number } = { priceMinEurCents: 0, depositPercent: 0 },
 ): string | null {
   const paidOnline = !!split && split.nowEurCents > 0;
   return cancellationTermsText(
     cancellationTerms({
-      phase: cancellationPhase(scheduledAt, scheduledEndAt, cancellationNoticeHours, now),
+      phase: cancellationPhase(scheduledAt, scheduledEndAt, cancellationNoticeHours, now, withdrawalUntil),
       start: scheduledAt,
       hours: cancellationNoticeHours,
-      money: paidOnline ? { kind: keepsDeposit ? "kept" : "refunded", eurCents: split.nowEurCents, full: split.restMaxEurCents === 0 } : { kind: "none" },
+      money: offerCancellationMoney({ online: paidOnline, keepsDeposit, nowEurCents: split?.nowEurCents, full: split?.restMaxEurCents === 0, ...terms }),
+      withdrawalUntil,
+      now,
       stage: "booked",
       audience: "client",
     }),
+  );
+}
+
+/** Fine del ripensamento di 14 giorni accettando questo preventivo adesso, o null se non c'è (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md). */
+function quoteWithdrawalUntil(quote: AcceptableQuote, now: Date): Date | null {
+  return withdrawalUntilFor(
+    {
+      traderStatus: publicTraderStatusOf(quote.professionalProfile.fiscalProfile?.entityType, quote.professionalProfile.businessName),
+      categorySlug: quote.guidedRequest.category.slug,
+      description: quote.guidedRequest.description,
+    },
+    now,
   );
 }
 
@@ -404,7 +424,8 @@ export class BookingsService implements OnModuleInit {
     // chiede di rileggere invece di far nascere un lavoro con regole diverse.
     if (seen.phase) {
       const hours = quote.cancellationNoticeHours ?? (await cancellationNoticeFor(this.prisma, quote.professionalProfileId));
-      const changed = cancellationTermsChangedMessage(seen.phase, cancellationPhase(quote.estimatedStartDate, quote.estimatedEndDate, hours));
+      const now = new Date();
+      const changed = cancellationTermsChangedMessage(seen.phase, cancellationPhase(quote.estimatedStartDate, quote.estimatedEndDate, hours, now, quoteWithdrawalUntil(quote, now)));
       if (changed) throw new ConflictException({ statusCode: 409, message: changed, code: CANCELLATION_TERMS_CHANGED_CODE });
     }
     // Fattura chiesta al professionista (docs/CHANGELOG.md §378): salvata ora,
@@ -465,7 +486,7 @@ export class BookingsService implements OnModuleInit {
     const loaded = await this.prisma.quote.findUnique({
       where: { id: quoteId },
       include: {
-        guidedRequest: { include: { client: { select: { name: true, surname: true, phone: true } }, category: { select: { label: true } } } },
+        guidedRequest: { include: { client: { select: { name: true, surname: true, phone: true } }, category: { select: { label: true, slug: true } } } },
         booking: true,
         professionalProfile: { include: { fiscalProfile: { select: { entityType: true } } } },
         items: { orderBy: { position: "asc" } },
@@ -716,6 +737,7 @@ export class BookingsService implements OnModuleInit {
     cancellationNoticeHours: number | null,
     scheduledAt: Date,
     acceptedTerms: unknown = null,
+    withdrawalUntil: Date | null = null,
   ): Promise<{ price: string | null; priceNote: string; payment: string; executor: string | null; notice: string; depositNotice: string | null }> {
     const fiscal = await this.prisma.professionalFiscalProfile.findUnique({
       where: { professionalProfileId: quote.professionalProfileId },
@@ -735,7 +757,7 @@ export class BookingsService implements OnModuleInit {
       payment: quotePaymentSplitLine(paymentMethod, totals, depositPercent, true),
       executor: executorText,
       notice: cancellationNoticeLabel(cancellationNoticeHours),
-      depositNotice: lateCancelDepositNotice(depositKeptOnLateCancel(quote.lateCancelKeepsDeposit, acceptedTerms), quotePaymentSplit(paymentMethod, totals, depositPercent), scheduledAt, cancellationNoticeHours, new Date(), quote.estimatedEndDate),
+      depositNotice: lateCancelDepositNotice(depositKeptOnLateCancel(quote.lateCancelKeepsDeposit, acceptedTerms), quotePaymentSplit(paymentMethod, totals, depositPercent), scheduledAt, cancellationNoticeHours, new Date(), quote.estimatedEndDate, withdrawalUntil, { priceMinEurCents: totals.totalMinEurCents, depositPercent }),
     };
   }
 
@@ -759,7 +781,11 @@ export class BookingsService implements OnModuleInit {
       await this.assertProfessionalFree(tx, quote);
       const cancellationNoticeHours = quote.cancellationNoticeHours ?? (await cancellationNoticeFor(tx, quote.professionalProfileId));
       // Testo letto dal cliente, salvato sul lavoro (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
+      const acceptedAt = new Date();
+      const withdrawalUntil = quoteWithdrawalUntil(quote, acceptedAt);
       const acceptedTerms: AcceptedTerms = buildAcceptedTerms({
+        now: acceptedAt,
+        withdrawalUntil,
         start: quote.estimatedStartDate,
         end: quote.estimatedEndDate,
         hours: cancellationNoticeHours ?? DEFAULT_CANCELLATION_NOTICE_HOURS,
@@ -782,6 +808,7 @@ export class BookingsService implements OnModuleInit {
         professionalProfileId: quote.professionalProfileId,
         scheduledAt: quote.estimatedStartDate,
         cancellationNoticeHours,
+        withdrawalUntil,
         scheduledEndAt: quote.estimatedEndDate,
         skippedDays: quote.skippedDays,
         arrivalTime: quote.arrivalTime,
@@ -879,7 +906,7 @@ export class BookingsService implements OnModuleInit {
     // Con le stesse righe del riquadro "Prima di accettare": è la conferma del
     // contratto su supporto durevole (Codice del consumo art. 51 c. 7,
     // controllo pre-lancio 08/11, E4-04).
-    const contract = await this.bookingContractSummary(quote, paymentMethod, offer.depositPercent, booking.cancellationNoticeHours, booking.scheduledAt, booking.acceptedTerms);
+    const contract = await this.bookingContractSummary(quote, paymentMethod, offer.depositPercent, booking.cancellationNoticeHours, booking.scheduledAt, booking.acceptedTerms, booking.withdrawalUntil);
     this.notificationsService.emailOnly(clientId, "BOOKING_CONFIRMED", { bookingId: booking.id, guidedRequestId: quote.guidedRequestId, ...contract });
 
     // Metriche di affidabilità (CLAUDE.md §15, evento 3): il preventivo è
@@ -1980,7 +2007,7 @@ export class BookingsService implements OnModuleInit {
    * alcun modo di disdire — solo il professionista poteva farlo.
    */
   async cancelForClient(clientId: string, bookingId: string, opts: { accountClosed?: boolean } = {}) {
-    const job = await this.prisma.booking.findUnique({ where: { id: bookingId }, include: { quote: true, recurringJob: { select: { quote: true, stoppedAt: true } } } });
+    const job = await this.prisma.booking.findUnique({ where: { id: bookingId }, include: { quote: { include: { items: { select: { priceMinEurCents: true, priceMaxEurCents: true } } } }, recurringJob: { select: { quote: true, stoppedAt: true } } } });
     if (!job || job.clientId !== clientId) {
       throw new ForbiddenException("Questo lavoro non è tuo.");
     }
@@ -1996,12 +2023,15 @@ export class BookingsService implements OnModuleInit {
       throw new ForbiddenException(CLIENT_CANCEL_TOO_LATE);
     }
 
+    // Nei 14 giorni del ripensamento annullare è un diritto: non conta come
+    // annullamento all'ultimo e l'acconto torna sempre (Luca, 23/12/2026,
+    // docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md).
     // Dentro il preavviso scelto dal professionista (§347) si può ancora
     // annullare, ma resta segnato: lo vede il professionista. L'acconto
     // online resta a lui solo se l'aveva scritto nel preventivo (§348).
     // Spostamento chiesto dal professionista e ancora senza risposta: annullare
     // non costa nulla al cliente (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
-    const late = isLateCancellation(booking.scheduledAt, booking.cancellationNoticeHours) && !proposedByProfessionalFirst(booking);
+    const late = isLateCancellation(booking.scheduledAt, booking.cancellationNoticeHours, new Date(), booking.withdrawalUntil) && !proposedByProfessionalFirst(booking);
     await this.prisma.booking.update({
       where: { id: bookingId },
       data: {
@@ -2017,7 +2047,7 @@ export class BookingsService implements OnModuleInit {
       },
     });
     // Tranne se il cliente non ha mai avuto il tempo di annullare gratis (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
-    const keptEurCents = late && depositKeptOnLateCancel(job.quote?.lateCancelKeepsDeposit, job.acceptedTerms) ? await this.jobPaymentsService.keepDepositOnLateCancel(bookingId) : 0;
+    const keptEurCents = late && depositKeptOnLateCancel(job.quote?.lateCancelKeepsDeposit, job.acceptedTerms) ? await this.jobPaymentsService.keepDepositOnLateCancel(bookingId, quotePriceTotals(job.quote?.items ?? []).totalMinEurCents, clientId) : 0;
     // Lavoro pagato online (§168): altrimenti l'acconto torna al cliente.
     if (keptEurCents === 0) await this.jobPaymentsService.refundOnCancel(bookingId, clientId);
     // Prima il professionista non veniva avvisato; l'email toglie anche
@@ -2037,7 +2067,7 @@ export class BookingsService implements OnModuleInit {
       await this.timelineService.log(booking.quote.guidedRequestId, booking.professionalProfileId, "CLIENT", "Il cliente ha chiuso l'account: l'appuntamento è annullato.");
     } else if (booking.quote) {
       const note = late
-        ? ` con meno di ${cancellationNoticeLabel(booking.cancellationNoticeHours)} di preavviso${keptEurCents > 0 ? `: l'acconto di ${formatEurCents(keptEurCents)} resta al professionista` : ""}`
+        ? ` con meno di ${cancellationNoticeLabel(booking.cancellationNoticeHours)} di preavviso${keptEurCents > 0 ? `: ${formatEurCents(keptEurCents)} di quanto pagato online restano al professionista` : ""}`
         : "";
       await this.timelineService.log(
         booking.quote.guidedRequestId,
@@ -2135,7 +2165,9 @@ export class BookingsService implements OnModuleInit {
           await this.assertSlotFree(tx, booking.professionalProfileId, booking.scheduledAt, booking.scheduledEndAt, booking.serviceMode);
           await tx.booking.update({
             where: { id: bookingId },
-            data: { status: "CONFIRMED", canceledBy: null, canceledAt: null, cancellationNote: null, canceledLate: false, reopenRequestedAt: null, reopenRequestedBy: null },
+            data: { status: "CONFIRMED", canceledBy: null, canceledAt: null, cancellationNote: null, canceledLate: false, reopenRequestedAt: null, reopenRequestedBy: null,
+              // Riaperto di comune accordo è un impegno nuovo: i 14 giorni ripartono.
+              ...(booking.withdrawalUntil ? { withdrawalUntil: withdrawalEnd() } : {}) },
           });
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -2149,7 +2181,7 @@ export class BookingsService implements OnModuleInit {
     }
 
     // Acconto trattenuto per l'annullamento tardivo (§348): torna acconto.
-    await this.jobPaymentsService.undoKeptDeposit(bookingId);
+    await this.jobPaymentsService.undoKeptDeposit(bookingId, userId);
     // Lavoro online con acconto già rimborsato all'annullamento: si riparte dall'acconto.
     const depositAgain = await this.prisma.jobPayment.updateMany({
       where: { bookingId, paymentMethod: "MANOVIA", onlineStage: "REFUNDED" },
@@ -2936,6 +2968,7 @@ export class BookingsService implements OnModuleInit {
       cancellationNoticeHours: booking.cancellationNoticeHours ?? DEFAULT_CANCELLATION_NOTICE_HOURS,
       // Solo la prima visita di un lavoro ricorrente ha un acconto e una data da cambiare sul preventivo.
       // Tolto se il cliente non ha mai avuto il tempo di annullare gratis (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
+      withdrawalUntil: booking.withdrawalUntil?.toISOString() ?? null,
       lateCancelKeepsDeposit: depositKeptOnLateCancel(booking.ownQuote?.lateCancelKeepsDeposit, booking.acceptedTerms),
       // Altra data proposta sul preventivo accettato, in attesa del professionista.
       dateChange: bookingDateChange(booking, booking.ownQuote ?? (booking.recurringJobId ? booking.quote : null)),

@@ -40,6 +40,8 @@ import {
   careMeetingLine,
   CARE_MEETING_QUOTE_NOTE,
   type CareMeetingMode,
+  withdrawalEnd,
+  offerCancellationMoney,
 } from "@professionisti/shared";
 import { PaymentChoice, PaymentOffer, paymentSplit, selectablePaymentChoices } from "@/components/PaymentChoice";
 import { useOnlinePayments } from "@/lib/onlinePayments";
@@ -151,7 +153,8 @@ export function QuoteCard({
   // Ora aggiornata ogni minuto: le frasi su annullare cambiano da sole (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
   const now = useMinuteClock();
   // Il momento che il riepilogo prima di "Accetta" mostra adesso, e da quando: va al server con "Accetta".
-  const acceptPhase = cancellationPhase(quote.estimatedStartDate, quote.estimatedEndDate, quote.cancellationNoticeHours, now);
+  const withdrawalUntil = quote.withdrawalApplies ? withdrawalEnd(now) : null;
+  const acceptPhase = cancellationPhase(quote.estimatedStartDate, quote.estimatedEndDate, quote.cancellationNoticeHours, now, withdrawalUntil);
   const seenTermsRef = useRef<{ phase: CancellationPhase; at: Date }>({ phase: acceptPhase, at: now });
   useEffect(() => {
     if (seenTermsRef.current.phase !== acceptPhase) seenTermsRef.current = { phase: acceptPhase, at: new Date() };
@@ -326,10 +329,12 @@ export function QuoteCard({
       : { start: quote.estimatedStartDate, end: quote.estimatedEndDate };
   const onlineOffered = onlinePayments && quote.paymentOptions.some(paymentChoiceIsOnline);
   const cancelTerms = cancellationTerms({
-    phase: cancellationPhase(cancelSlot.start, cancelSlot.end, quote.cancellationNoticeHours, now),
+    phase: cancellationPhase(cancelSlot.start, cancelSlot.end, quote.cancellationNoticeHours, now, withdrawalUntil),
     start: cancelSlot.start,
     hours: quote.cancellationNoticeHours,
-    money: !onlineOffered ? { kind: "none" } : quote.lateCancelKeepsDeposit ? { kind: "kept" } : { kind: "refunded" },
+    money: offerCancellationMoney({ online: onlineOffered, keepsDeposit: quote.lateCancelKeepsDeposit, priceMinEurCents: quotePriceTotals(quote.items).totalMinEurCents, depositPercent: quote.depositPercent }),
+    withdrawalUntil,
+    now,
     stage: "offer",
     audience: "client",
     onlineIsOption: onlineOffered,
