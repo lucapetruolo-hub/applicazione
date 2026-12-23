@@ -23,19 +23,41 @@ test.afterAll(async () => {
  * Stesso calcolo di `addWorkDays` (packages/shared): giorni in più dopo l'ultimo,
  * saltando sabato e domenica solo se finora non si è lavorato nel fine settimana.
  */
+/** Feste nazionali italiane (Pasquetta compresa), come le salta il sito. */
+function italianHoliday(iso: string): boolean {
+  if (["01-01", "01-06", "04-25", "05-01", "06-02", "08-15", "11-01", "12-08", "12-25", "12-26"].includes(iso.slice(5))) return true;
+  const y = Number(iso.slice(0, 4));
+  // Pasqua (calcolo gregoriano anonimo), poi il giorno dopo.
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  const pasquetta = new Date(Date.UTC(y, month - 1, day + 1)).toISOString().slice(0, 10);
+  return iso === pasquetta;
+}
+
+/**
+ * Come calcola il sito: sabato, domenica e feste si saltano ognuno per conto
+ * suo, solo se finora non si è lavorato in un giorno così (a Natale il test
+ * falliva perché qui le feste non c'erano).
+ */
 function addWorkDays(start: Date, end: Date, extra: number): { lastDate: string; skipped: string[] } {
   const day = (iso: string) => new Date(`${iso}T12:00:00.000Z`).getUTCDay();
   const next = (iso: string) => new Date(Date.parse(`${iso}T12:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10);
-  const weekend = (iso: string) => day(iso) === 0 || day(iso) === 6;
   let current = start.toISOString().slice(0, 10);
   const last = new Date(end.getTime() - 1).toISOString().slice(0, 10);
-  let worksWeekend = false;
-  for (; current <= last; current = next(current)) if (weekend(current)) worksWeekend = true;
+  let saturday = false, sunday = false, holiday = false;
+  for (; current <= last; current = next(current)) {
+    if (day(current) === 6) saturday = true;
+    if (day(current) === 0) sunday = true;
+    if (italianHoliday(current)) holiday = true;
+  }
+  const skip = (iso: string) => (day(iso) === 6 && !saturday) || (day(iso) === 0 && !sunday) || (italianHoliday(iso) && !holiday);
   const skipped: string[] = [];
   let lastDate = last;
   let added = 0;
   for (let date = next(last); added < extra; date = next(date)) {
-    if (!worksWeekend && weekend(date)) skipped.push(date);
+    if (skip(date)) skipped.push(date);
     else {
       lastDate = date;
       added++;
@@ -161,7 +183,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.waitForTimeout(600); // finestre e schede finiscono di comparire
     await clientPage.screenshot({ path: `test-results/giorno-in-piu-cliente-${device}.png` });
     await clientPage.getByRole("button", { name: "Accetta i giorni in più" }).click();
-    // Come calcola il sito: sabato e domenica si saltano solo se finora non si è lavorato nel fine settimana.
+    // Come calcola il sito: sabato, domenica e feste si saltano solo se finora non si è lavorato in un giorno così.
     const longer = addWorkDays(booking.scheduledAt, booking.scheduledEndAt!, 2);
     await expect
       .poll(async () => (await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).scheduledEndAt?.toISOString())
