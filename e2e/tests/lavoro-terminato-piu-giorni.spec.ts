@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
+import { addWorkDays } from "@professionisti/shared";
 import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, wallDay } from "../fixtures/preventivi";
 
 /**
@@ -18,31 +19,6 @@ test.beforeEach(({}, testInfo) => {
 test.afterAll(async () => {
   await prisma.$disconnect();
 });
-
-/**
- * Stesso calcolo di `addWorkDays` (packages/shared): giorni in più dopo l'ultimo,
- * saltando sabato e domenica solo se finora non si è lavorato nel fine settimana.
- */
-function addWorkDays(start: Date, end: Date, extra: number): { lastDate: string; skipped: string[] } {
-  const day = (iso: string) => new Date(`${iso}T12:00:00.000Z`).getUTCDay();
-  const next = (iso: string) => new Date(Date.parse(`${iso}T12:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10);
-  const weekend = (iso: string) => day(iso) === 0 || day(iso) === 6;
-  let current = start.toISOString().slice(0, 10);
-  const last = new Date(end.getTime() - 1).toISOString().slice(0, 10);
-  let worksWeekend = false;
-  for (; current <= last; current = next(current)) if (weekend(current)) worksWeekend = true;
-  const skipped: string[] = [];
-  let lastDate = last;
-  let added = 0;
-  for (let date = next(last); added < extra; date = next(date)) {
-    if (!worksWeekend && weekend(date)) skipped.push(date);
-    else {
-      lastDate = date;
-      added++;
-    }
-  }
-  return { lastDate, skipped };
-}
 
 /** Lavoro di 4 giorni: da `firstDay` (giorni da oggi) per 4 giorni, 08:00-17:00. */
 async function multiDayJob(name: string, description: string, firstDay: number) {
@@ -161,8 +137,10 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.waitForTimeout(600); // finestre e schede finiscono di comparire
     await clientPage.screenshot({ path: `test-results/giorno-in-piu-cliente-${device}.png` });
     await clientPage.getByRole("button", { name: "Accetta i giorni in più" }).click();
-    // Come calcola il sito: sabato e domenica si saltano solo se finora non si è lavorato nel fine settimana.
-    const longer = addWorkDays(booking.scheduledAt, booking.scheduledEndAt!, 2);
+    // Il calcolo vero (sabato, domenica e feste, provato a date fisse in
+    // agendaTools.test.ts): una copia qui non sapeva delle feste e il 23/12/2026
+    // la prova falliva (docs/changelog/2026-12-23-prove-che-scadono.md).
+    const longer = addWorkDays(booking.scheduledAt, booking.scheduledEndAt!, [], 2);
     await expect
       .poll(async () => (await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).scheduledEndAt?.toISOString())
       .toBe(`${longer.lastDate}T${booking.scheduledEndAt!.toISOString().slice(11)}`);
