@@ -84,7 +84,7 @@ describe("recupero password con il codice di 6 cifre (§245)", () => {
 
     const sent = emailService.send.mock.calls[0]![0];
     expect(sent.subject).toBe("Reimposta la tua password");
-    const code = /codice sul sito: (\d{6})/.exec(sent.text)![1]!;
+    const code = /«Usa il codice» e scrivi: (\d{6})/.exec(sent.text)![1]!;
     expect(sent.subject).not.toContain(code);
     expect(sent.text.indexOf("Scegli una nuova password")).toBeLessThan(sent.text.indexOf(code));
     const stored = prisma.user.update.mock.calls[0]![0].data;
