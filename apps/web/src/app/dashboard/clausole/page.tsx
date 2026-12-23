@@ -88,7 +88,7 @@ export default function ClausolePage() {
   const nextRequired = next && !next.optional && next.action ? next.action : null;
 
   return (
-    <Section title="Clausole da approvare" pageTitle maxWidth={760}>
+    <Section title={approved ? "Clausole dei Termini" : "Clausole da approvare"} pageTitle maxWidth={760}>
       <YStack gap="5">
         {journey.steps ? <JourneyProgress steps={journey.steps} here="clauses" /> : null}
 
@@ -102,7 +102,7 @@ export default function ClausolePage() {
             </XStack>
             <Text fontSize={16} color={brand.grafite70}>
               Le hai approvate il{" "}
-              {new Date(status.approvedAt!).toLocaleString("it-IT", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })}. Qui sotto puoi rileggerle quando vuoi.
+              {new Date(status.approvedAt!).toLocaleString("it-IT", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })}.{journey.status?.canSendQuotes ? " Ora puoi mandare preventivi nuovi." : ""} Qui sotto puoi rileggerle quando vuoi.
             </Text>
             <Link href={nextRequired?.href ?? "/dashboard/richieste"} style={{ textDecoration: "none", alignSelf: "flex-start" }}>
               <Button tabIndex={-1} variant="primary">{nextRequired?.label ?? "Vai alle richieste"}</Button>
@@ -123,9 +123,11 @@ export default function ClausolePage() {
                 <Text fontWeight="800" color={brand.grafite}>
                   {clause.title}
                 </Text>
-                <Text fontSize={16} color={brand.grafite70}>
-                  {clause.text}
-                </Text>
+                {clause.lines.map((line) => (
+                  <Text key={line} fontSize={16} color={brand.grafite70}>
+                    {line}
+                  </Text>
+                ))}
                 <Text fontSize={13} color={brand.grafite70}>
                   Punto {clause.point} dei Termini
                 </Text>
@@ -154,9 +156,9 @@ export default function ClausolePage() {
                   window.scrollTo({ top: 0 });
                 }}
                 onRequestNewCode={() => void sendCode()}
-                intro="Per approvare scrivi il codice di"
+                intro="Per approvare le clausole scrivi il codice qui sotto. Abbiamo mandato"
                 doneLabel="Clausole approvate"
-                tip="Non trovi l'email? Guarda anche in Spam o Promozioni."
+                tip="Appena scrivi l'ultima cifra le clausole sono approvate. Non trovi l'email? Guarda anche in Spam o Promozioni."
               />
             ) : (
               <>

@@ -42,7 +42,8 @@ export default defineConfig({
       env: {
         PORT: "3001",
         JWT_SECRET: process.env.JWT_SECRET ?? "e2e-secret",
-        EMAIL_VERIFICATION_REQUIRED: "false",
+        // Accende anche le clausole da approvare (clausole-da-approvare.spec.ts).
+        EMAIL_VERIFICATION_REQUIRED: "true",
         FRONTEND_URL: WEB_URL,
         DATABASE_URL: process.env.DATABASE_URL ?? "",
         RATE_LIMIT_PER_MINUTE: "1000",

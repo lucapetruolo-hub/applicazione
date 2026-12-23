@@ -507,6 +507,9 @@ prima del lancio"):
     5bis) e provato che il link arriva a un indirizzo qualunque, impostare
     `EMAIL_VERIFICATION_REQUIRED=true` su Render. Prima di allora nessuno
     tranne il titolare dell'account Resend riceverebbe il link.
+    La stessa variabile accende le clausole da approvare a parte per chi ha la
+    partita IVA (`docs/changelog/2026-12-23-clausole-da-approvare.md`): **prima
+    del lancio va accesa**, e si prova una volta il codice da `/dashboard/clausole`.
     Dal 28/10/2026 (`docs/changelog/2026-10-28-verifica-email-con-link.md`)
     la cosa da fare è il **pulsante** dell'email; il codice di 6 cifre resta
     in piccolo sotto, di riserva. Provare da telefono con una casella Gmail e

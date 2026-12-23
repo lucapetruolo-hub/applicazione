@@ -6,7 +6,7 @@ describe("clausole da approvare a parte", () => {
   it("elenca i punti dei Termini uno per uno, con i 20 € scritti", () => {
     assert.equal(HEAVY_CLAUSE_POINTS, "2, 4, 5, 6, 9 e 10");
     assert.match(CLAUSES_APPROVAL_TEXT, /in modo specifico i punti 2, 4, 5, 6, 9 e 10/);
-    assert.match(HEAVY_CLAUSES.find((c) => c.point === 5)!.text, /20 €/);
+    assert.match(HEAVY_CLAUSES.find((c) => c.point === 5)!.lines.join(" "), /20 €/);
   });
 
   it("vale con partita IVA e per le aziende, non per chi lavora come privato", () => {

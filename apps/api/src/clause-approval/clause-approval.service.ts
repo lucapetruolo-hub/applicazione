@@ -10,7 +10,7 @@ import { clauseApprovalNeeded } from "./clause-approval-needed";
 
 /** Il testo letto sulla pagina, salvato come prova: una riga per clausola e la frase della casella. */
 export function clausesTextForRecord(): string {
-  return [...HEAVY_CLAUSES.map((c) => `Punto ${c.point} dei Termini, ${c.title}: ${c.text}`), CLAUSES_APPROVAL_TEXT].join("\n");
+  return [...HEAVY_CLAUSES.map((c) => `Punto ${c.point} dei Termini, ${c.title}: ${c.lines.join(" ")}`), CLAUSES_APPROVAL_TEXT].join("\n");
 }
 
 /**

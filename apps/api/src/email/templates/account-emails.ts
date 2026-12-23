@@ -111,12 +111,14 @@ export function clauseApprovalCodeEmail(name: string | null, input: { code: stri
     preheader: "Scrivilo nella pagina Clausole da approvare.",
     greeting: name,
     title: "Codice per approvare le clausole",
-    paragraphs: ["Scrivendo questo codice nella pagina **Clausole da approvare** approvi in modo specifico questi punti dei nostri Termini:", ...HEAVY_CLAUSES.map((clause) => `**Punto ${clause.point}. ${clause.title}.** ${clause.text}`)],
-    code: { label: "Il tuo codice:", value: input.code },
+    paragraphs: ["Scrivendo questo codice nella pagina **Clausole da approvare** approvi in modo specifico i punti dei nostri Termini elencati più sotto."],
+    code: { label: "Il tuo codice", value: input.code },
     after: [
       `Vale ${input.minutes} minuti. Non darlo a nessuno: non te lo chiederemo mai al telefono.`,
       `Hai chiuso la pagina? La ritrovi qui: ${frontendUrl()}/dashboard/clausole`,
       "Se non hai chiesto tu il codice, ignora questa email: non approvi nulla.",
+      "**Cosa approvi:**",
+      ...HEAVY_CLAUSES.map((clause) => `**Punto ${clause.point}. ${clause.title}.** ${clause.lines.join(" ")}`),
     ],
   });
 }

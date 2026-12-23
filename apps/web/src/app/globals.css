@@ -13669,7 +13669,7 @@ textarea[id^="contatti-"][aria-invalid="true"] {
 }
 .clause-list > li {
   display: grid;
-  gap: 4px;
+  gap: 8px;
 }
 .clause-list > li + li {
   padding-top: 20px;

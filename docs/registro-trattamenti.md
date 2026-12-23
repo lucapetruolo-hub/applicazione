@@ -28,7 +28,10 @@
   in chiaro), telefono (facoltativo), data di nascita (facoltativa),
   identificativo Google (solo per chi usa "Accedi con Google"), indirizzo
   IP e user agent nei log applicativi standard, data/versione del consenso
-  a Termini/Privacy (`User.legalConsentAt`/`legalConsentVersion`).
+  a Termini/Privacy (`User.legalConsentAt`/`legalConsentVersion`); per i
+  professionisti con partita IVA o azienda, approvazione a parte delle
+  clausole dei Termini (`clause_approvals`: testo letto, versione, data e ora,
+  impronta del codice mandato per email, cancellata dopo l'uso).
 - **Origine**: fornita direttamente dall'interessato al momento della
   registrazione (`apps/api/src/auth/`).
 - **Destinatari esterni**: Google (solo per il flusso "Accedi con

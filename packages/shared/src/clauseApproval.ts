@@ -1,3 +1,5 @@
+import { subscriptionPriceLabel, subscriptionTierInfo } from "./plans";
+
 /**
  * Clausole che pesano di più sul professionista, da approvare a parte
  * (art. 1341 c. 2 e 1342 c.c.; decisione di Luca del 23/12/2026,
@@ -8,42 +10,67 @@
  * una seconda firma non cambierebbe nulla.
  *
  * Le frasi riassumono i punti dei Termini: se cambia una regola qui dentro
- * si cambia anche `CLAUSES_VERSION`, e chi le aveva approvate le riapprova.
+ * (o il prezzo di Base) si cambia anche `CLAUSES_VERSION`, e chi le aveva approvate le riapprova.
  */
 export const CLAUSES_VERSION = "2026-12-23";
 
-export type HeavyClause = { point: number; title: string; text: string };
+export type HeavyClause = { point: number; title: string; lines: readonly string[] };
 
 export const HEAVY_CLAUSES: readonly HeavyClause[] = [
   {
     point: 2,
     title: "Sospensione dell'account",
-    text: "Possiamo sospendere il tuo account se violi i Termini, dai dati falsi o abusi del servizio. Ti scriviamo il motivo e come contestarlo.",
+    lines: [
+      "Possiamo sospendere il tuo account se violi i Termini, dai dati falsi o abusi del servizio.",
+      "Ti scriviamo il motivo e come contestarlo.",
+    ],
   },
   {
     point: 4,
     title: "Rinnovo automatico",
-    text: "L'abbonamento si rinnova da solo ogni mese finché non lo annulli. Finiti i mesi gratis parte da solo il livello Base, a pagamento. Senza un livello attivo il tuo profilo non compare nelle ricerche.",
+    lines: [
+      "L'abbonamento si rinnova da solo ogni mese finché non lo annulli. Annulli dalla pagina Abbonamento, dove c'è anche la data in cui finiscono i mesi gratis.",
+      `Finiti i mesi gratis parte da solo il livello Base, a pagamento: ${subscriptionPriceLabel(subscriptionTierInfo("BASE").priceEurCents, false)} al mese.`,
+      "Senza un livello attivo il tuo profilo non compare nelle ricerche.",
+    ],
   },
   {
     point: 5,
     title: "Soldi dei pagamenti online",
-    text: "Quello che il cliente paga con la carta resta bloccato sul tuo conto Stripe finché conferma il lavoro, o fino a 7 giorni dopo la chiusura del lavoro. Con una segnalazione aperta resta bloccato finché non si chiude. I rimborsi al cliente li paghi tu: Stripe li prende dal tuo conto Stripe e, se non basta, dal tuo conto bancario. Se il cliente contesta il pagamento con la sua banca, Stripe ti trattiene 20 €, anche se la banca ti dà ragione. Possiamo prelevare dal tuo conto Stripe quello che ci devi per i lavori, più l'1,4% che chiede Stripe.",
+    lines: [
+      "Riguarda solo chi attiva i pagamenti online, cioè con la carta. Li gestisce Stripe, una società di pagamenti.",
+      "Quello che il cliente paga con la carta resta bloccato sul tuo conto Stripe finché il cliente non conferma che il lavoro è terminato, o fino a 7 giorni dopo che l'hai segnato come terminato. Con una segnalazione aperta resta bloccato finché non si chiude.",
+      "I rimborsi al cliente li paghi tu: Stripe li prende dal tuo conto Stripe e, se non basta, dal tuo conto bancario.",
+      "Se il cliente contesta il pagamento con la sua banca, Stripe ti trattiene 20 €, anche se la banca ti dà ragione.",
+      "La nostra trattenuta (7% + IVA) si prende da ogni pagamento online. Se poi ci devi altro per quei lavori, possiamo prelevarlo dal tuo conto Stripe.",
+      "Per ogni prelievo di questo tipo paghi anche l'1,4% della somma prelevata, che chiede Stripe: circa 14 centesimi su 10 €.",
+    ],
   },
   {
     point: 6,
     title: "Tempi per rispondere alle segnalazioni",
-    text: "Se un cliente segnala un problema hai 48 ore per rispondere in chat. Se il lavoro è pagato online e decidiamo noi, hai 72 ore per mandare la tua versione: se non la mandi, la segnalazione è accolta. Una segnalazione accolta può portarti un avvertimento, un profilo più in basso nella ricerca o 14 giorni senza richieste nuove. Per il ricorso hai 30 giorni.",
+    lines: [
+      "Se un cliente segnala un problema hai 48 ore per rispondere in chat.",
+      "Se il lavoro è pagato online e la segnalazione passa a noi, hai 72 ore per mandare la tua versione. Se non la mandi, diamo ragione al cliente (segnalazione accolta).",
+      "Una segnalazione accolta può portarti un avvertimento, 14 giorni più in basso nella ricerca o 14 giorni senza richieste nuove. Lo decide una persona.",
+      "Se non sei d'accordo con la nostra decisione puoi fare ricorso entro 30 giorni.",
+    ],
   },
   {
     point: 9,
     title: "Di cosa non rispondiamo",
-    text: "Non rispondiamo di danni, ritardi o lavori fatti male: ne rispondi tu verso il cliente. Non garantiamo che il sito funzioni sempre.",
+    lines: [
+      "Non rispondiamo di danni, ritardi o lavori fatti male: ne rispondi tu verso il cliente.",
+      "Non garantiamo che il sito funzioni sempre.",
+    ],
   },
   {
     point: 10,
     title: "Chiusura dell'account",
-    text: "Possiamo chiudere il tuo account con 30 giorni di preavviso e il motivo scritto. Senza preavviso solo per un obbligo di legge, se violi più volte i Termini o se c'è un rischio per i clienti.",
+    lines: [
+      "Possiamo chiudere il tuo account con 30 giorni di preavviso, scrivendoti il motivo.",
+      "Senza preavviso solo per un obbligo di legge, se violi più volte i Termini o se c'è un rischio per i clienti.",
+    ],
   },
 ];
 
