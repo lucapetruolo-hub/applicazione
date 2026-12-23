@@ -1113,7 +1113,7 @@ const BUILDERS: Record<string, Builder> = {
         title: "La parte di lavoro già fatta",
         paragraphs: [
           `Ci hai ripensato e il lavoro per **${job(ctx)}** si è fermato. **${pro(ctx)}** ha scritto quanto vale la parte già fatta: paghi solo quella.`,
-          "Apri la richiesta: se la cifra è giusta confermala, se non sei d'accordo segnala un problema. Lì trovi anche come si paga.",
+          "Apri la richiesta: se la cifra è giusta confermala, se non sei d'accordo segnala un problema. Dal conto togliamo quello che hai già pagato online: lì vedi se resta qualcosa da pagare o se ti torna la differenza.",
         ],
         details: details.map((row) => (row.label === "Motivo" ? { ...row, label: "Cosa ha fatto" } : row)),
         cta: { label: "Apri la richiesta", url: clientJobUrl(payload) },
