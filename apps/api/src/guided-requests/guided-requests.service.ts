@@ -4,8 +4,9 @@ import { takenInSlot } from "../agenda/commitments";
 import { CronExpression } from "@nestjs/schedule";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient, type ProfessionalProfile } from "@professionisti/database";
-import { requestPhotosAllowed, NO_REQUEST_PHOTOS_ERROR, requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeCategory, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, scheduleWithin, isCareCategory, PET_DECLARATION_CATEGORY_SLUG, careMeetingMode, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf, requestCloseLimits, requestOpenUntil, type RequestOpenInput, URGENT_REQUEST_OPEN_DAYS, requestChoiceReminderAt, choiceReminderCreatedBefore, noWithdrawalReason, publicTraderStatusOf } from "@professionisti/shared";
+import { requestPhotosAllowed, NO_REQUEST_PHOTOS_ERROR, requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeCategory, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REPORTED_REQUEST_RETENTION_MONTHS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, scheduleWithin, isCareCategory, PET_DECLARATION_CATEGORY_SLUG, careMeetingMode, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf, requestCloseLimits, requestOpenUntil, type RequestOpenInput, URGENT_REQUEST_OPEN_DAYS, requestChoiceReminderAt, choiceReminderCreatedBefore, noWithdrawalReason, publicTraderStatusOf } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
+import { OPEN_REPORT } from "../job-content-retention/job-content-retention.service";
 import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summary";
 import { movingEligibleIds } from "./moving-worker";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
@@ -1443,9 +1444,11 @@ export class GuidedRequestsService {
   /**
    * Cancellazione vera delle richieste eliminate dai clienti (§343), una
    * volta al giorno: dopo CLIENT_DELETED_REQUEST_RETENTION_DAYS, con Lead,
-   * preventivi, chat e notifiche in cascata. Mai se un professionista l'ha
-   * segnalata (prove per la moderazione e le sue conseguenze, decisione
-   * dell'utente) né se ha un lavoro (non si può eliminare comunque).
+   * preventivi, chat e notifiche in cascata. Se un professionista l'ha
+   * segnalata resta come prova fino a REPORTED_REQUEST_RETENTION_MONTHS mesi
+   * dall'ultima decisione, mai con la segnalazione o il ricorso aperti (prima
+   * per sempre, docs/changelog/2026-12-23-scadenze-chat-foto.md). Mai se ha un
+   * lavoro (non si può eliminare comunque).
    */
   @ScheduledJob(CronExpression.EVERY_DAY_AT_4AM)
   async purgeClientDeletedRequests(now = new Date()): Promise<number> {
@@ -1456,8 +1459,20 @@ export class GuidedRequestsService {
       take: 500,
     });
     if (candidates.length === 0) return 0;
+    const reportCutoff = new Date(now);
+    reportCutoff.setUTCMonth(reportCutoff.getUTCMonth() - REPORTED_REQUEST_RETENTION_MONTHS);
     const reported = await this.prisma.contentReport.findMany({
-      where: { targetType: "GUIDED_REQUEST", targetId: { in: candidates.map((c) => c.id) } },
+      where: {
+        targetType: "GUIDED_REQUEST",
+        targetId: { in: candidates.map((c) => c.id) },
+        OR: [
+          ...OPEN_REPORT.OR,
+          { resolvedAt: null },
+          { resolvedAt: { gte: reportCutoff } },
+          { appealRejectedAt: { gte: reportCutoff } },
+          { revertedAt: { gte: reportCutoff } },
+        ],
+      },
       select: { targetId: true },
     });
     const keep = new Set(reported.map((r) => r.targetId));

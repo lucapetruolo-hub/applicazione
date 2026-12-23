@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { PrismaClient } from "@professionisti/database";
-import { CLIENT_CONTACT_RETENTION_MONTHS, CONTACT_MESSAGE_RETENTION_MONTHS, DELETED_EMAIL_HASH_RETENTION_YEARS, EMERGENCY_INFO_RETENTION_DAYS } from "@professionisti/shared";
+import { CLIENT_CONTACT_RETENTION_MONTHS, CONTACT_MESSAGE_RETENTION_MONTHS, DELETED_EMAIL_HASH_RETENTION_YEARS, DELETED_EMAIL_HASH_UNUSED_RETENTION_MONTHS, EMERGENCY_INFO_RETENTION_DAYS } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { NotificationsService } from "../notifications/notifications.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
@@ -12,7 +12,9 @@ import { ScheduledJob } from "../common/scheduled-job";
  *   (E4-03, Termini punto 10, Reg. UE 2019/1150 art. 4 c. 2): l'account si
  *   blocca come una sospensione e la persona riceve l'email "Account chiuso";
  * - cancella l'impronta dell'email degli account chiusi da più di
- *   DELETED_EMAIL_HASH_RETENTION_YEARS anni (E4-06, Privacy punto 5);
+ *   DELETED_EMAIL_HASH_RETENTION_YEARS anni (E4-06, Privacy punto 5), o da
+ *   DELETED_EMAIL_HASH_UNUSED_RETENTION_MONTHS mesi se non ha mai avuto
+ *   lavori né pagamenti (docs/changelog/2026-12-23-scadenze-chat-foto.md);
  * - toglie indirizzo esatto, telefono e nome di chi apre la porta dai lavori
  *   finiti e dalle richieste ferme da più di CLIENT_CONTACT_RETENTION_MONTHS
  *   mesi, e cancella i messaggi di Contatti dopo
@@ -63,7 +65,18 @@ export class AccountClosuresService {
     const limit = new Date(now);
     limit.setUTCFullYear(limit.getUTCFullYear() - DELETED_EMAIL_HASH_RETENTION_YEARS);
     const result = await this.prisma.user.updateMany({ where: { deletedEmailHash: { not: null }, deletedAt: { lt: limit } }, data: { deletedEmailHash: null } });
-    return result.count;
+    const unusedLimit = new Date(now);
+    unusedLimit.setUTCMonth(unusedLimit.getUTCMonth() - DELETED_EMAIL_HASH_UNUSED_RETENTION_MONTHS);
+    const unused = await this.prisma.user.updateMany({
+      where: {
+        deletedEmailHash: { not: null },
+        deletedAt: { lt: unusedLimit },
+        bookingsAsClient: { none: {} },
+        OR: [{ professionalProfile: null }, { professionalProfile: { bookings: { none: {} }, payments: { none: {} }, revenueEntries: { none: {} }, dac7Records: { none: {} } } }],
+      },
+      data: { deletedEmailHash: null },
+    });
+    return result.count + unused.count;
   }
 
   /**

@@ -212,6 +212,17 @@ export class CloudinaryService {
    * Non blocca mai chi la chiama: se Cloudinary non risponde resta il file,
    * non il collegamento.
    */
+  /** Quanti di questi file `deleteOwnMedia` può cancellare: se ne cancella meno, Cloudinary non ha risposto. */
+  countOwnMedia(ownerId: string, urls: readonly (string | null | undefined)[]): number {
+    if (!this.isConfigured) return 0;
+    const ids = new Set<string>();
+    for (const url of urls) {
+      const media = ownCloudinaryMedia(url, process.env.CLOUDINARY_CLOUD_NAME);
+      if (media && isMediaOwnedBy(media.publicId, ownerId)) ids.add(`${media.resourceType}:${media.type}:${media.publicId}`);
+    }
+    return ids.size;
+  }
+
   /**
    * Cancella da Cloudinary foto e video caricati da noi, per la chiusura di un
    * account (GDPR art. 17, docs/changelog/2026-11-26-foto-cancellate-alla-chiusura.md).

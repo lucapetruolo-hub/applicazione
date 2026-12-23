@@ -8,6 +8,9 @@ import {
   COMPANY,
   CONTACT_MESSAGE_RETENTION_MONTHS,
   DELETED_EMAIL_HASH_RETENTION_YEARS,
+  DELETED_EMAIL_HASH_UNUSED_RETENTION_MONTHS,
+  JOB_CONTENT_RETENTION_MONTHS,
+  REPORTED_REQUEST_RETENTION_MONTHS,
 } from "@professionisti/shared";
 
 export const metadata: Metadata = {
@@ -83,15 +86,26 @@ export default function PrivacyPage() {
                   rows: [
                     [
                       "Per quanto",
-                      `${DELETED_EMAIL_HASH_RETENTION_YEARS} anni dalla chiusura. È un codice ricavato dall'email da cui non si può risalire all'email: serve solo a ritrovare l'account chiuso se chi conosce l'email esatta ci scrive per una contestazione o lo chiede un'autorità (legittimo interesse e obblighi di legge)`,
+                      `${DELETED_EMAIL_HASH_RETENTION_YEARS} anni dalla chiusura se hai avuto lavori o pagamenti, altrimenti ${DELETED_EMAIL_HASH_UNUSED_RETENTION_MONTHS} mesi. È un codice ricavato dall'email da cui non si può risalire all'email: serve solo a ritrovare l'account chiuso se chi conosce l'email esatta ci scrive per una contestazione o lo chiede un'autorità (legittimo interesse e obblighi di legge)`,
                     ],
                   ],
                 },
                 {
-                  title: "Richieste, preventivi, lavori, chat e recensioni",
+                  title: "Richieste, preventivi, lavori e recensioni",
                   rows: [
                     ["Per quanto", "finché l'account è aperto; dopo la chiusura restano senza il tuo nome (\"Account eliminato\"), perché all'altra parte servono per il lavoro, per le garanzie e per eventuali segnalazioni"],
-                    ["Richiesta eliminata da te", `cancellata dopo ${CLIENT_DELETED_REQUEST_RETENTION_DAYS} giorni, salvo una segnalazione aperta`],
+                    ["Richiesta eliminata da te", `cancellata dopo ${CLIENT_DELETED_REQUEST_RETENTION_DAYS} giorni. Se un professionista l'ha segnalata, ${REPORTED_REQUEST_RETENTION_MONTHS} mesi dopo la decisione`],
+                  ],
+                },
+                {
+                  // docs/changelog/2026-12-23-scadenze-chat-foto.md: JobContentRetentionService
+                  title: "Chat, foto e video di richieste e lavori",
+                  rows: [
+                    [
+                      "Per quanto",
+                      `${JOB_CONTENT_RETENTION_MONTHS} mesi dalla fine del lavoro, o dall'ultimo messaggio se la richiesta non è diventata un lavoro. Poi si cancellano anche con l'account aperto. Con una segnalazione o una contestazione aperta restano finché non si chiude`,
+                    ],
+                    ["Foto delle recensioni", "finché la recensione è pubblicata"],
                   ],
                 },
                 {

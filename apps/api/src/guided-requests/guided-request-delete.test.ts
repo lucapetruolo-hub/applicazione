@@ -123,5 +123,9 @@ describe("GuidedRequestsService.purgeClientDeletedRequests", () => {
     expect(prisma.guidedRequest.delete).toHaveBeenCalledWith({ where: { id: "gr-a" } });
     const where = prisma.guidedRequest.findMany.mock.calls[0]?.[0].where;
     expect(where?.deletedByClientAt.lt.toISOString()).toBe("2026-12-01T00:00:00.000Z");
+    // Segnalata: si tiene solo con la segnalazione aperta o decisa da meno di 12 mesi (docs/changelog/2026-12-23-scadenze-chat-foto.md).
+    const reportedWhere = prisma.contentReport.findMany.mock.calls[0]?.[0].where;
+    expect(reportedWhere?.OR).toContainEqual({ status: "OPEN" });
+    expect(reportedWhere?.OR).toContainEqual({ resolvedAt: { gte: new Date("2026-03-01T00:00:00Z") } });
   });
 });

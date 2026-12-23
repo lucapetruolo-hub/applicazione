@@ -6,6 +6,7 @@ import {
   BALANCE_AUTO_CHARGE_WAIT_HOURS,
   BRAND,
   CLIENT_TO_DO_WORDS,
+  JOB_CONTENT_RETENTION_MONTHS,
   JOB_ISSUE_PRO_REPLY_HOURS,
   NO_SHOW_REPORT_DAYS,
   ONLINE_RELEASE_DAYS,
@@ -190,7 +191,7 @@ export default function ProblemiERimborsiPage() {
           // docs/changelog/2026-12-22-dopo-la-conferma-quattro-migliorie.md). L'email della decisione porta qui.
           id: "se-non-sei-d-accordo",
           heading: "Se non sei d'accordo con la nostra decisione",
-          body: "Sul sito la segnalazione è chiusa, ma la nostra decisione non toglie nessun tuo diritto. Fuori dal sito puoi cercare un accordo con il professionista, chiedere una mediazione (un mediatore vi aiuta ad accordarvi), farti aiutare da un'associazione dei consumatori o andare dal giudice. Foto e chat restano nella scheda del lavoro: servono come prova.",
+          body: `Sul sito la segnalazione è chiusa, ma la nostra decisione non toglie nessun tuo diritto. Fuori dal sito puoi cercare un accordo con il professionista, chiedere una mediazione (un mediatore vi aiuta ad accordarvi), farti aiutare da un'associazione dei consumatori o andare dal giudice. Foto e chat restano nella scheda del lavoro per ${JOB_CONTENT_RETENTION_MONTHS} mesi: servono come prova.`,
         },
         {
           id: "dopo-i-7-giorni",

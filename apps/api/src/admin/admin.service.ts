@@ -1629,7 +1629,8 @@ export class AdminService {
    * Richieste eliminate dai clienti (docs/CHANGELOG.md §343): spariscono per
    * il cliente ma restano qui, con chat e preventivi, fino alla
    * cancellazione vera dopo CLIENT_DELETED_REQUEST_RETENTION_DAYS. Quelle
-   * segnalate da un professionista restano sempre (prove della moderazione).
+   * segnalate da un professionista restano fino a REPORTED_REQUEST_RETENTION_MONTHS
+   * mesi dalla decisione (prove della moderazione).
    * Mai telefono, email o indirizzo del cliente.
    */
   async listClientDeletedRequests(): Promise<AdminClientDeletedRequestRow[]> {
@@ -1677,7 +1678,7 @@ export class AdminService {
         openReports: reportStatuses.filter((status) => status === "OPEN").length,
         requestCreatedAt: request.createdAt.toISOString(),
         deletedAt: deletedAt.toISOString(),
-        // Segnalata: resta sempre (decisione dell'utente).
+        // Segnalata: resta 12 mesi dalla decisione (docs/changelog/2026-12-23-scadenze-chat-foto.md).
         purgeAt: reportStatuses.length > 0 ? null : new Date(deletedAt.getTime() + CLIENT_DELETED_REQUEST_RETENTION_DAYS * 24 * 60 * 60_000).toISOString(),
       };
     });

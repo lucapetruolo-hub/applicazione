@@ -43,6 +43,15 @@ describe("AccountClosuresService", () => {
     });
   });
 
+  // docs/changelog/2026-12-23-scadenze-chat-foto.md
+  it("senza lavori né pagamenti l'impronta si cancella dopo 24 mesi", async () => {
+    const { service, prisma } = build([]);
+    await service.clearOldEmailHashes(new Date("2028-12-23T00:00:00Z"));
+    const where = prisma.user.updateMany.mock.calls[1]?.[0].where;
+    expect(where.deletedAt).toEqual({ lt: new Date("2026-12-23T00:00:00Z") });
+    expect(where.bookingsAsClient).toEqual({ none: {} });
+  });
+
   // docs/changelog/2026-12-09-contatti-bloccati-ovunque.md
   it("toglie indirizzo e telefono dai lavori finiti da 26 mesi, mai con una segnalazione aperta", async () => {
     const { service, prisma } = build([]);
