@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { AdminJobIssue } from "@professionisti/api-client";
 import { JOB_ISSUE_ESCALATION_LABEL, JOB_ISSUE_LABEL, JOB_ISSUE_SANCTION_LABEL, JOB_ISSUE_STATUS_LABEL, adminPersonName, formatEurCents } from "@professionisti/shared";
-import { AppealForm, DecisionForm, PhaseDeadline } from "./JobIssueForms";
+import { AppealForm, DecisionForm, PhaseDeadline, SanctionForm } from "./JobIssueForms";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { adminApiClient } from "@/lib/adminApiClient";
 import { useAuth } from "@/lib/AuthContext";
@@ -15,7 +15,7 @@ import { AdminCard, AdminPageHeader, AdminPill, AdminTabs, errorMessage, formatA
 import { MediaPreview } from "@/components/MediaPreview";
 import { SkeletonTableRows } from "@/components/Skeleton";
 
-type View = "open" | "chat" | "appeals" | "closed";
+type View = "open" | "sanctions" | "chat" | "appeals" | "closed";
 
 function Photos({ urls }: { urls: string[] }) {
   if (urls.length === 0) return null;
@@ -57,7 +57,7 @@ export default function AdminProblemiPage() {
   );
 }
 
-const VIEWS: View[] = ["open", "chat", "appeals", "closed"];
+const VIEWS: View[] = ["open", "sanctions", "chat", "appeals", "closed"];
 
 function ProblemiContent() {
   const { token } = useAuth();
@@ -114,11 +114,12 @@ function ProblemiContent() {
     <YStack>
       <AdminPageHeader
         title="Problemi segnalati"
-        description="Mancate presentazioni e lavori non andati bene non risolti in chat. Il professionista ha 72 ore per rispondere. Poi la segnalazione è accolta da sola; con le prove complete decidi entro 2 giorni lavorativi."
+        description="Mancate presentazioni e lavori non andati bene non risolti in chat. Il professionista ha 72 ore per rispondere. Poi la segnalazione è accolta da sola, ma la conseguenza la confermi tu; con le prove complete decidi entro 2 giorni lavorativi."
       />
       <AdminTabs
         tabs={[
           { key: "open", label: "Da decidere" },
+          { key: "sanctions", label: "Conseguenze da confermare" },
           { key: "chat", label: "In chat tra le parti" },
           { key: "appeals", label: "Da rivedere" },
           { key: "closed", label: "Chiuse" },
@@ -151,7 +152,9 @@ function ProblemiContent() {
             ? "Nessuna segnalazione trovata."
             : view === "open"
             ? "Nessuna segnalazione da decidere."
-            : view === "chat"
+            : view === "sanctions"
+              ? "Nessuna conseguenza da confermare."
+              : view === "chat"
               ? "Nessuna segnalazione in chat tra le parti."
               : view === "appeals"
                 ? "Nessuna decisione da rivedere."
@@ -176,7 +179,7 @@ function ProblemiContent() {
                     {row.client.accountDeleted ? "account eliminato" : <Link href={`/admin/utenti/${row.client.userId}`}>{row.client.name ?? "cliente"}</Link>}
                   </Text>
                   <Text fontSize={13} color={row.professional.upheldLast30Days > 0 ? brand.urgenza : brand.grafite70}>
-                    Segnalazioni accolte al professionista negli ultimi 30 giorni: {row.professional.upheldLast30Days}
+                    Segnalazioni accolte con conseguenza negli ultimi 30 giorni: {row.professional.upheldLast30Days}
                     {row.professional.blocked ? " · non riceve nuove richieste" : row.professional.demoted ? " · profilo abbassato" : ""}
                   </Text>
                   {row.professional.lateUnresolvedLastYear > 0 ? (
@@ -228,7 +231,7 @@ function ProblemiContent() {
                     <Text color={brand.grafite}>“{row.issue.professionalResponse}”</Text>
                   ) : (
                     <Text fontSize={13} color={brand.grafite70}>
-                      {row.issue.appealedAt ? "Non ha risposto prima della decisione. La sua risposta è più sotto, nella richiesta di rivedere la decisione." : "Non ha ancora risposto."}
+                      {row.issue.appealedAt ? "Non ha risposto prima della decisione. La sua risposta è più sotto, nella richiesta di rivedere la decisione." : row.issue.status === "UPHELD" ? "Non ha risposto." : "Non ha ancora risposto."}
                     </Text>
                   )}
                   {row.issue.infoRequestText ? (
@@ -265,7 +268,7 @@ function ProblemiContent() {
                   <Text fontWeight="700" color={brand.grafite}>
                     Decisa il {formatAdminDate(row.issue.resolvedAt, true)}
                     {row.issue.autoDecision ? " automaticamente" : ""}
-                    {row.issue.sanction ? ` · conseguenza: ${JOB_ISSUE_SANCTION_LABEL[row.issue.sanction].toLowerCase()}` : ""}
+                    {row.issue.sanction ? ` · conseguenza: ${JOB_ISSUE_SANCTION_LABEL[row.issue.sanction].toLowerCase()}` : row.issue.status === "UPHELD" ? " · nessuna conseguenza applicata" : ""}
                   </Text>
                   {row.issue.resolutionNote ? <Text color={brand.grafite}>“{row.issue.resolutionNote}”</Text> : null}
                   <Text fontWeight="700" color={brand.grafite}>
@@ -274,6 +277,8 @@ function ProblemiContent() {
                   <Text color={brand.grafite}>“{row.issue.appealText}”</Text>
                   <AppealForm row={row} token={token} advice={advice.get("JOB_ISSUE_APPEAL", row.issue.id)} onDone={() => { setReload((n) => n + 1); advice.reload(); }} />
                 </YStack>
+              ) : row.issue.sanctionPending ? (
+                <SanctionForm row={row} token={token} onDone={() => setReload((n) => n + 1)} />
               ) : row.issue.status === "OPEN" ? (
                 <DecisionForm row={row} token={token} advice={advice.get("JOB_ISSUE", row.issue.id)} onDone={() => { setReload((n) => n + 1); advice.reload(); }} />
               ) : row.issue.status === "CHAT" ? (
@@ -289,7 +294,7 @@ function ProblemiContent() {
                   <Text fontWeight="700" color={brand.grafite}>
                     Decisa il {formatAdminDate(row.issue.resolvedAt, true)}
                     {row.issue.autoDecision ? " automaticamente" : ""}
-                    {row.issue.sanction ? ` · conseguenza: ${JOB_ISSUE_SANCTION_LABEL[row.issue.sanction].toLowerCase()}` : ""}
+                    {row.issue.sanction ? ` · conseguenza: ${JOB_ISSUE_SANCTION_LABEL[row.issue.sanction].toLowerCase()}` : row.issue.status === "UPHELD" ? " · nessuna conseguenza applicata" : ""}
                   </Text>
                   {row.issue.resolutionNote ? <Text color={brand.grafite}>“{row.issue.resolutionNote}”</Text> : null}
                   {row.issue.appealDecision ? (

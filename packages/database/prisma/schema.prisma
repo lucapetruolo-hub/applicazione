@@ -3759,6 +3759,13 @@ model JobIssue {
   // Misura applicata al professionista con la decisione "accolta":
   // WARNING, DEMOTED o BLOCKED (vedi ProfessionalProfile.demotedUntil).
   sanction                    String?
+  // La misura la conferma sempre una persona (decisione di Luca del 23/12/2026,
+  // docs/changelog/2026-12-23-misure-confermate-da-una-persona.md): accolta da
+  // sola perché il professionista non ha risposto, resta in attesa da
+  // `sanctionPendingAt`. `sanctionReviewedAt` con `sanction` vuota = non applicata.
+  sanctionPendingAt           DateTime?
+  sanctionReviewedAt          DateTime?
+  sanctionReviewedByUserId    String?
   // Percentuale di quanto pagato online rimborsata al cliente quando la
   // segnalazione è accolta: 100, 50 o 20 (docs/CHANGELOG.md §267).
   refundPercent               Int?

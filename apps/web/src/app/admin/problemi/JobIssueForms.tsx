@@ -6,6 +6,7 @@ import {
   JOB_ISSUE_DECISION_TEMPLATES,
   JOB_ISSUE_REFUND_LABEL,
   JOB_ISSUE_REFUND_PERCENTS,
+  JOB_ISSUE_SANCTION_CHOICE_REQUIRED,
   JOB_ISSUE_SANCTION_LABEL,
   adminPersonName,
   formatEurCents,
@@ -66,6 +67,91 @@ export function PhaseDeadline({ row }: { row: AdminJobIssue }) {
   );
 }
 
+/** Applicare o no la conseguenza: sceglie sempre una persona, niente è già scelto. */
+function SanctionChoice({ value, onChange, count }: { value: boolean | null; onChange: (value: boolean) => void; count: number }) {
+  return (
+    <YStack gap="1">
+      <Text fontSize={14} fontWeight="700" color={brand.grafite}>
+        {`Conseguenza prevista: «${JOB_ISSUE_SANCTION_LABEL[jobIssueSanctionFor(count)]}»`}
+      </Text>
+      <Text fontSize={13} color={brand.grafite70}>
+        {count === 1 ? "È la prima in 30 giorni." : `È la ${count}ª in 30 giorni.`} Se la applichi, parte quando salvi e avvisiamo il professionista. La segnalazione resta accolta in ogni caso.
+      </Text>
+      <XStack gap="2" flexWrap="wrap" role="radiogroup" aria-label="Conseguenza al professionista">
+        {([true, false] as const).map((option) => (
+          <Button
+            key={String(option)}
+            role="radio"
+            aria-checked={value === option}
+            variant={value === option ? "primary" : "secondary"}
+            size="2"
+            height={32}
+            onPress={() => onChange(option)}
+          >
+            {option ? "Applica" : "Non applicare"}
+          </Button>
+        ))}
+      </XStack>
+    </YStack>
+  );
+}
+
+/**
+ * Segnalazione accolta da sola perché il professionista non ha risposto: una
+ * persona decide se applicare la conseguenza
+ * (docs/changelog/2026-12-23-misure-confermate-da-una-persona.md).
+ */
+export function SanctionForm({ row, token, onDone }: { row: AdminJobIssue; token: string; onDone: () => void }) {
+  const [apply, setApply] = useState<boolean | null>(null);
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setError(null);
+    if (apply === null) {
+      setError(JOB_ISSUE_SANCTION_CHOICE_REQUIRED);
+      return;
+    }
+    if (note.trim().length < 3) {
+      setError("Scrivi il perché.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await adminApiClient.adminReviewJobIssueSanction(token, row.issue.id, { apply, note: note.trim() });
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <YStack gap="2" paddingTop="2" borderTopWidth={1} borderTopColor={brand.filetto}>
+      <Text fontSize={13} color={brand.grafite}>
+        Il professionista non ha risposto in tempo e la segnalazione è stata accolta da sola. Finché non decidi, il suo profilo resta com&apos;è.
+      </Text>
+      <SanctionChoice value={apply} onChange={setApply} count={row.professional.upheldLast30Days + 1} />
+      <Text fontSize={13} color={brand.grafite70}>
+        Perché decidi così? Lo leggiamo solo noi. Nei casi uguali decidi allo stesso modo.
+      </Text>
+      <textarea
+        value={note}
+        onChange={(e) => setNote(e.target.value.slice(0, 1000))}
+        placeholder="Es. foto chiare, nessuna risposta"
+        aria-label="Perché decidi così"
+        style={textareaStyle}
+      />
+      {error ? <Text color={brand.urgenza}>{error}</Text> : null}
+      <Button variant="primary" size="3" height={40} alignSelf="flex-start" disabled={saving} opacity={saving ? 0.6 : 1} onPress={save}>
+        {saving ? "Salvataggio..." : "Salva la decisione"}
+      </Button>
+    </YStack>
+  );
+}
+
 /**
  * Decisione su una segnalazione (§167): esiti standard già scritti da
  * scegliere e ritoccare, così casi uguali ricevono la stessa decisione; la
@@ -85,6 +171,8 @@ export function DecisionForm({ row, token, onDone, advice }: { row: AdminJobIssu
   const choosesRefund = row.issue.paidOnline && row.issue.type !== "NO_SHOW";
   const nextCount = row.professional.upheldLast30Days + 1;
   const nextSanction = jobIssueSanctionFor(nextCount);
+  // La conseguenza la conferma sempre una persona: nella finestra, senza una scelta già fatta.
+  const [applySanction, setApplySanction] = useState<boolean | null>(null);
   // Decisione in attesa di conferma nella finestra: cosa succede, a chi, quanto.
   const [confirming, setConfirming] = useState<"UPHELD" | "REJECTED" | null>(null);
   const percent = choosesRefund ? refundPercent : 100;
@@ -119,10 +207,12 @@ export function DecisionForm({ row, token, onDone, advice }: { row: AdminJobIssu
   }
 
   async function decide(decision: "UPHELD" | "REJECTED") {
+    if (decision === "UPHELD" && applySanction === null) throw new Error(JOB_ISSUE_SANCTION_CHOICE_REQUIRED);
     await adminApiClient.adminResolveJobIssue(token, row.issue.id, {
       decision,
       note: note.trim(),
       ...(decision === "UPHELD" && choosesRefund ? { refundPercent } : {}),
+      ...(decision === "UPHELD" ? { applySanction: applySanction === true } : {}),
     });
     setConfirming(null);
     onDone();
@@ -186,8 +276,8 @@ export function DecisionForm({ row, token, onDone, advice }: { row: AdminJobIssu
         style={textareaStyle}
       />
       <Text fontSize={13} color={brand.grafite70}>
-        {`Se la accogli, il professionista riceve meno richieste. Conseguenza: «${JOB_ISSUE_SANCTION_LABEL[nextSanction]}» (${
-          nextCount === 1 ? "prima segnalazione accolta in 30 giorni" : `${nextCount}ª segnalazione accolta in 30 giorni`
+        {`Se la accogli, scegli se applicare al professionista la conseguenza «${JOB_ISSUE_SANCTION_LABEL[nextSanction]}» (${
+          nextCount === 1 ? "prima in 30 giorni" : `${nextCount}ª in 30 giorni`
         }).${row.issue.paidOnline ? ` Pagato sul sito: il cliente riavrà il ${percent}%${refundEur(percent) ? ` (${refundEur(percent)})` : ""}. Paga il professionista.` : ""}`}
       </Text>
       {choosesRefund ? (
@@ -237,7 +327,7 @@ export function DecisionForm({ row, token, onDone, advice }: { row: AdminJobIssu
           title={confirming === "UPHELD" ? "Accogliere la segnalazione?" : "Respingere la segnalazione?"}
           description={
             confirming === "UPHELD"
-              ? `${proName} riceve la conseguenza «${JOB_ISSUE_SANCTION_LABEL[nextSanction]}».${
+              ? `Scegli se applicare la conseguenza a ${proName}.${
                   row.issue.paidOnline ? ` ${client} riceve subito il rimborso del ${percent}%${refundEur(percent) ? `, ${refundEur(percent)},` : ""} preso dal conto del professionista.` : ""
                 } Cliente e professionista leggono la tua motivazione. Non si torna indietro. Il professionista può solo chiedere di rivederla.`
               : `Nessuna conseguenza per ${proName} e nessun rimborso a ${client}. Cliente e professionista leggono la tua motivazione.`
@@ -248,6 +338,7 @@ export function DecisionForm({ row, token, onDone, advice }: { row: AdminJobIssu
           confirmVariant={confirming === "UPHELD" ? "urgent" : "primary"}
         >
           <Text fontSize={14} color={brand.grafite}>{`Motivazione: ${note.trim()}`}</Text>
+          {confirming === "UPHELD" ? <SanctionChoice value={applySanction} onChange={setApplySanction} count={nextCount} /> : null}
         </CancelBookingModal>
       ) : null}
       {asking ? (

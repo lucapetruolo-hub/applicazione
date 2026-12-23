@@ -2184,6 +2184,18 @@ const BUILDERS: Record<string, Builder> = {
   ADMIN_JOB_ISSUE_TO_REVIEW: (payload) =>
     payload.stage === "DUE_SOON"
       ? adminIssueDueSoon("una segnalazione", "Ai clienti diciamo che decidiamo entro 2 giorni lavorativi.", payload)
+      : payload.stage === "SANCTION"
+      ? {
+          kind: "notification",
+          tone: "urgent",
+          subject: "Conseguenza da confermare",
+          title: "Conseguenza da confermare",
+          paragraphs: [
+            "Un professionista non ha risposto in tempo e la segnalazione del cliente è stata accolta da sola.",
+            "Decidi tu se applicare la conseguenza prevista dai Termini. Finché non decidi, il suo profilo resta com'è.",
+          ],
+          cta: { label: "Apri Problemi segnalati", url: `${frontendUrl()}/admin/problemi?vista=sanctions` },
+        }
       : {
     kind: "notification",
     tone: "urgent",

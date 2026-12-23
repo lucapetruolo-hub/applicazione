@@ -1,6 +1,6 @@
 import { z } from "zod";
 import "./zod";
-import { JOB_ISSUE_REFUND_PERCENTS, PROFESSIONAL_JOB_PROBLEM_REASONS, ProfessionalJobProblemReason, jobIssueTypes } from "./jobIssues";
+import { JOB_ISSUE_REFUND_PERCENTS, JOB_ISSUE_SANCTION_CHOICE_REQUIRED, PROFESSIONAL_JOB_PROBLEM_REASONS, ProfessionalJobProblemReason, jobIssueTypes } from "./jobIssues";
 
 /**
  * Controlli dei moduli (zod) di `jobIssues.ts`, in un file loro: le pagine che
@@ -47,8 +47,21 @@ export const resolveJobIssueSchema = z.object({
     .int()
     .refine((v) => (JOB_ISSUE_REFUND_PERCENTS as readonly number[]).includes(v), "Il rimborso è del 100, 50 o 20%.")
     .optional(),
+  /** Obbligatoria se accolta: chi decide applica o no la conseguenza prevista dai Termini. */
+  applySanction: z.boolean().optional(),
+}).refine((v) => v.decision !== "UPHELD" || v.applySanction !== undefined, {
+  message: JOB_ISSUE_SANCTION_CHOICE_REQUIRED,
+  path: ["applySanction"],
 });
 export type ResolveJobIssueInput = z.infer<typeof resolveJobIssueSchema>;
+
+/** Conferma di una persona sulla conseguenza di una segnalazione accolta da sola. */
+export const reviewJobIssueSanctionSchema = z.object({
+  apply: z.boolean(),
+  /** Perché: resta nel registro, e serve a trattare allo stesso modo casi uguali. */
+  note: z.string().trim().min(3, "Scrivi il perché.").max(1000),
+});
+export type ReviewJobIssueSanctionInput = z.infer<typeof reviewJobIssueSanctionSchema>;
 
 export const jobIssueInfoRequestSchema = z.object({
   text: z.string().trim().min(5, "Scrivi quali informazioni servono.").max(1000),

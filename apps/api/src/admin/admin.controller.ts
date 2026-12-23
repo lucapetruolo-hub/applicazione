@@ -14,6 +14,8 @@ import {
   type SiteAdviceUndoInput,
   type SiteNoteInput,
   resolveJobIssueSchema,
+  reviewJobIssueSanctionSchema,
+  type ReviewJobIssueSanctionInput,
   resolveJobIssueAppealSchema,
   jobIssueInfoRequestSchema,
   type ResolveJobIssueAppealInput,
@@ -470,13 +472,20 @@ export class AdminController {
   @RequireAdminScope("ANY")
   @Get("job-issues")
   listJobIssues(@Req() req: AuthenticatedRequest, @Query("view") view?: string, @Query("q") q?: string) {
-    return this.adminService.listJobIssues(view === "closed" || view === "chat" || view === "appeals" ? view : "open", req.user.userId, q ?? "");
+    return this.adminService.listJobIssues(view === "closed" || view === "chat" || view === "appeals" || view === "sanctions" ? view : "open", req.user.userId, q ?? "");
   }
 
   @RequireAdminScope("ANY")
   @Patch("job-issues/:id")
   resolveJobIssue(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(resolveJobIssueSchema)) body: ResolveJobIssueInput) {
     return this.adminService.resolveJobIssue(req.user.userId, id, body);
+  }
+
+  /** Conferma di una persona sulla conseguenza di una segnalazione accolta da sola. */
+  @RequireAdminScope("ANY")
+  @Patch("job-issues/:id/sanction")
+  reviewJobIssueSanction(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(reviewJobIssueSanctionSchema)) body: ReviewJobIssueSanctionInput) {
+    return this.jobIssueOutcomeService.reviewSanction(req.user.userId, id, { apply: body.apply, note: body.note.trim() });
   }
 
   /** Richiesta di informazioni al professionista o al cliente: 72 ore per rispondere (§167). */

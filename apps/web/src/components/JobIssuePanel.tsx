@@ -131,6 +131,11 @@ export function JobIssuePanel({
               Misura: {JOB_ISSUE_SANCTION_LABEL[issue.sanction]}
             </Text>
           ) : null}
+          {issue.sanctionPending ? (
+            <Text fontSize={13} color={brand.grafite}>
+              Per ora sul tuo profilo non cambia nulla. Una persona del nostro team decide se applicare la conseguenza prevista dai Termini: un avvertimento la prima volta in 30 giorni, il profilo più in basso per 14 giorni la seconda, nessuna nuova richiesta per 14 giorni dalla terza. Se la applica, ti scriviamo.
+            </Text>
+          ) : null}
           {issue.appealedAt && !issue.appealDecision ? (
             <Text fontSize={13} color={brand.grafite70}>
               Hai fatto ricorso: lo esamina una persona del nostro team diversa da chi ha deciso.

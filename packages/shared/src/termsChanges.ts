@@ -236,6 +236,17 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,
   },
+  {
+    // docs/changelog/2026-12-23-misure-confermate-da-una-persona.md
+    version: "2026-12-23",
+    publishedAt: "2026-12-23",
+    effectiveAt: "2026-12-23",
+    summary: [
+      "Punto 6: le conseguenze di una segnalazione accolta (avvertimento, profilo più in basso, niente nuove richieste) non scattano più da sole. Le conferma una persona del nostro team, che può non applicarle.",
+    ],
+    // Prima del lancio: nessun avviso agli account di prova.
+    notify: false,
+  },
 ];
 
 export function findTermsChange(version: string): TermsChange | undefined {

@@ -104,6 +104,8 @@ export function jobPaidOnline(jobPayment: { paymentMethod: string } | null | und
 }
 
 /** Misure progressive: 1ª accolta avvertimento, 2ª in 30 giorni più in basso, 3ª niente nuove richieste. */
+/** Chi accoglie una segnalazione deve scegliere se applicare la conseguenza prevista. */
+export const JOB_ISSUE_SANCTION_CHOICE_REQUIRED = "Scegli se applicare la conseguenza al professionista.";
 export type JobIssueSanction = "WARNING" | "DEMOTED" | "BLOCKED";
 export const JOB_ISSUE_SANCTION_LABEL: Record<JobIssueSanction, string> = {
   WARNING: "Avvertimento",
@@ -451,7 +453,7 @@ export function jobIssueSanctionNotice(input: {
   const what = input.issueType ? ` ("${JOB_ISSUE_LABEL[input.issueType].toLowerCase()}")` : "";
   const why =
     `Abbiamo accolto una segnalazione su un tuo lavoro${what}. È la ${ordinal} segnalazione accolta negli ultimi ${JOB_ISSUE_SANCTION_WINDOW_DAYS} giorni: ` +
-    "la conseguenza scatta in automatico da questo numero, come dice il punto 6 dei Termini.";
+    "la conseguenza dipende da questo numero, come dice il punto 6 dei Termini, e l'ha confermata una persona del nostro team.";
   const next =
     input.sanction === "WARNING"
       ? `Se entro ${JOB_ISSUE_SANCTION_WINDOW_DAYS} giorni ne viene accolta un'altra, il profilo scende nella ricerca per ${JOB_ISSUE_SANCTION_DAYS} giorni; alla terza non ricevi nuove richieste per ${JOB_ISSUE_SANCTION_DAYS} giorni.`
@@ -690,6 +692,8 @@ export type JobIssueSummary = {
   /** Rimborso concordato e partito: la segnalazione si è chiusa così. */
   agreedRefundEurCents: number | null;
   sanction: JobIssueSanction | null;
+  /** Accolta da sola: una persona deve ancora decidere se applicare la conseguenza. */
+  sanctionPending: boolean;
   appealedAt: string | null;
   appealText: string | null;
   appealDecision: JobIssueAppealDecision | null;
@@ -838,6 +842,8 @@ type IssueRow = {
   clientInfoPhotoUrls?: string[];
   autoDecision: string | null;
   sanction: string | null;
+  /** Assente nelle letture che non lo selezionano. */
+  sanctionPendingAt?: Date | null;
   /** Assente nelle letture che non lo selezionano: vale 100%. */
   refundPercent?: number | null;
   /** Assenti nelle letture che non li selezionano (collaudo F-03). */
@@ -910,6 +916,7 @@ export function toJobIssueSummary(
     refundOfferEurCents: issue.status === "CHAT" ? (issue.refundOfferEurCents ?? null) : null,
     agreedRefundEurCents: issue.agreedRefundEurCents ?? null,
     sanction: (issue.sanction as JobIssueSanction | null) ?? null,
+    sanctionPending: issue.status === "UPHELD" && !issue.sanction && !!issue.sanctionPendingAt,
     appealedAt: issue.appealedAt?.toISOString() ?? null,
     appealText: issue.appealText,
     appealDecision: (issue.appealDecision as JobIssueAppealDecision | null) ?? null,

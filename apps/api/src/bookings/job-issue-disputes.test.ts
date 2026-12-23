@@ -194,7 +194,7 @@ describe("avviso della misura e riconteggio dopo un ricorso (docs/changelog/2026
     const warning = jobIssueSanctionNotice({ sanction: "WARNING", count: 1, issueType: "NO_SHOW" });
     expect(warning.why).toContain("1ª segnalazione accolta negli ultimi 30 giorni");
     expect(warning.why).toContain("non si è presentato");
-    expect(warning.why).toContain("in automatico");
+    expect(warning.why).toContain("confermata una persona");
     expect(warning.why).toContain("punto 6 dei Termini");
     expect(warning.next).toContain("scende nella ricerca");
     expect(warning.appeal).toContain("entro 30 giorni");
