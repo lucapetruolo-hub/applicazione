@@ -27,6 +27,10 @@ annullamento all'ultimo momento.
 - Aggiornati Termini (punto 11), Problemi e rimborsi, Pagamenti per i
   professionisti e registro dei trattamenti.
 
+- **Mentre si aspetta la cifra** lo stato è "Fermo", non "Fissato" o "Confermato",
+  e al professionista non si propongono più "Naviga" e "Sto arrivando" (prova alla
+  cieca: facevano credere che il lavoro andasse avanti).
+
 **Dove sta nel codice**: regole e frasi in `packages/shared/src/withdrawal.ts`,
 `BookingsService.withdrawForClient`, campo `Booking.withdrawnAt`.
 
