@@ -117,6 +117,7 @@ import { PRISMA } from "../prisma/prisma.module";
 import { invoiceRequestView } from "../client-invoice-requests/client-invoice-requests.service";
 import { COURTESY_DOCUMENT_FIELDS, courtesyDocumentSummary } from "../accounting/courtesy-documents";
 import { lastConversationEvents } from "../timeline/last-update";
+import { clauseApprovalNeeded } from "../clause-approval/clause-approval-needed";
 import { identityVerificationNeeded, identityVerificationRequired } from "../identity-verification/identity-provider-env";
 import { onlinePaymentsEnabled } from "../job-payments/online-payments-enabled";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
@@ -1579,7 +1580,7 @@ export class ProfessionalsService {
   async getMyProfile(userId: string): Promise<MyProfessionalProfile | null> {
     const profile = await this.prisma.professionalProfile.findUnique({
       where: { userId },
-      include: { category: true, extraCategories: true, services: true, fiscalProfile: { select: { stripePayoutsEnabled: true } } },
+      include: { category: true, extraCategories: true, services: true, fiscalProfile: { select: { stripePayoutsEnabled: true, entityType: true } } },
     });
     if (!profile) return null;
 
@@ -1624,6 +1625,7 @@ export class ProfessionalsService {
       defaultPaymentOffer: quotePaymentOffer({ paymentOptions: profile.defaultPaymentOptions, depositPercent: profile.defaultDepositPercent }),
       stripeVerified: stripeVerified(profile.fiscalProfile),
       identityVerificationNeeded: identityVerificationNeeded(profile),
+      clauseApprovalNeeded: clauseApprovalNeeded(profile, profile.fiscalProfile?.entityType),
     };
   }
 
@@ -1909,6 +1911,7 @@ export class ProfessionalsService {
       await this.guidedRequestsService.matchProfileToWaitingTrades(profile.id);
     }
 
+    const savedFiscal = await this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId: profile.id }, select: { stripePayoutsEnabled: true, entityType: true } });
     return {
       id: profile.id,
       businessName: profile.businessName,
@@ -1944,8 +1947,9 @@ export class ProfessionalsService {
       hasLiabilityInsurance: profile.hasLiabilityInsurance,
       profileDeclarationAccepted: profile.profileDeclarationVersion === PROFILE_DECLARATION_VERSION,
       defaultPaymentOffer: quotePaymentOffer({ paymentOptions: profile.defaultPaymentOptions, depositPercent: profile.defaultDepositPercent }),
-      stripeVerified: stripeVerified(await this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId: profile.id }, select: { stripePayoutsEnabled: true } })),
+      stripeVerified: stripeVerified(savedFiscal),
       identityVerificationNeeded: identityVerificationNeeded(profile),
+      clauseApprovalNeeded: clauseApprovalNeeded(profile, savedFiscal?.entityType),
     };
   }
 

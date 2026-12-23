@@ -164,6 +164,7 @@ export function RequestCard({
   defaultCancellationNoticeHours,
   defaultLateCancelKeepsDeposit = false,
   stripeVerified = true,
+  clauseApprovalNeeded = false,
   identityVerificationNeeded = false,
   subscription = null,
   onSubscriptionChanged,
@@ -199,6 +200,7 @@ export function RequestCard({
   /** Verifica su Stripe completata: senza, l'acconto online non si può offrire (docs/CHANGELOG.md §241). */
   stripeVerified?: boolean;
   /** Documento e selfie ancora da fare: il primo preventivo è bloccato (docs/CHANGELOG.md §253). */
+  clauseApprovalNeeded?: boolean;
   identityVerificationNeeded?: boolean;
   /** Abbonamento: con i lavori esauriti un preventivo nuovo apre la finestra del livello superiore (docs/CHANGELOG.md §362). */
   subscription?: MySubscription | null;
@@ -587,9 +589,12 @@ export function RequestCard({
   // Un preventivo nuovo (o rimandato) è fermo per la verifica dell'identità
   // (§253) o per i lavori esauriti (§362); quello già inviato resta modificabile.
   const newQuote = !lead.quote || canResendQuote;
-  const identityBlocked = identityVerificationNeeded && newQuote;
+  // Prima le clausole, poi l'identità: lo stesso ordine di "Completa il profilo"
+  // (docs/changelog/2026-12-23-clausole-da-approvare.md).
+  const clausesBlocked = clauseApprovalNeeded && newQuote;
+  const identityBlocked = !clausesBlocked && identityVerificationNeeded && newQuote;
   // Un cliente del tuo link non conta nei lavori: a lui rispondi sempre.
-  const limitBlocked = !identityBlocked && !!subscription?.limitReached && newQuote && !gr.fromProfessionalLink;
+  const limitBlocked = !clausesBlocked && !identityBlocked && !!subscription?.limitReached && newQuote && !gr.fromProfessionalLink;
   // "Elimina" su ogni richiesta scaduta o chiusa (docs/CHANGELOG.md §143):
   // la nasconde solo al professionista, resta visibile agli admin.
   const canDelete = stage === "scaduta" || stage === "chiusa";
@@ -2227,6 +2232,25 @@ export function RequestCard({
           {/* Prima del primo preventivo serve la verifica dell'identità
               (docs/CHANGELOG.md §253): al posto del modulo, cosa fare. Un
               preventivo già inviato resta modificabile. */}
+          {showQuoteForm && clausesBlocked ? (
+            <YStack gap="2-5" padding="3" borderRadius={radiusDoc} backgroundColor={brand.ottoneVelo} borderWidth={1} borderColor={brand.ottone}>
+              <XStack gap="2" alignItems="center">
+                <Icon name="file-text" size={20} color={brand.grafite} strokeWidth={1.8} />
+                <Text fontWeight="700" color={brand.grafite} flex={1}>
+                  Approva le clausole per inviare il preventivo
+                </Text>
+              </XStack>
+              <Text fontSize={16} color={brand.grafite70}>
+                Serve una sola volta: leggi sei punti dei Termini e confermi con un codice via email, circa 2 minuti. Poi torni qui e invii il preventivo.
+              </Text>
+              <XStack gap="2" flexWrap="wrap">
+                <CardButton tone="primary" onPress={() => router.push("/dashboard/clausole")}>
+                  Leggi le clausole
+                </CardButton>
+                <CardButton onPress={() => setShowQuoteForm(false)}>Più tardi</CardButton>
+              </XStack>
+            </YStack>
+          ) : null}
           {showQuoteForm && identityBlocked ? (
             <YStack gap="2-5" padding="3" borderRadius={radiusDoc} backgroundColor={brand.ottoneVelo} borderWidth={1} borderColor={brand.ottone}>
               <XStack gap="2" alignItems="center">
@@ -2255,7 +2279,7 @@ export function RequestCard({
             />
           ) : null}
           {/* Form invio/modifica preventivo */}
-          {showQuoteForm && !identityBlocked && !limitBlocked ? (
+          {showQuoteForm && !clausesBlocked && !identityBlocked && !limitBlocked ? (
             <YStack gap="3" padding="3" borderRadius={radiusDoc} backgroundColor={brand.gesso} borderWidth={1} borderColor={brand.filetto}>
               {slotChangedWhileOpen ? (
                 <XStack gap="2" alignItems="flex-start" padding="2" borderRadius={10} backgroundColor={brand.ottoneVelo} role="status">

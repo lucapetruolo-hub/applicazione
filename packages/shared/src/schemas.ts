@@ -342,6 +342,13 @@ export const verifyEmailCodeSchema = z.object({
 });
 export type VerifyEmailCodeInput = z.infer<typeof verifyEmailCodeSchema>;
 
+/** Clausole da approvare a parte: casella, versione letta e codice dell'email (docs/changelog/2026-12-23-clausole-da-approvare.md). */
+export const approveClausesSchema = verifyEmailCodeSchema.extend({
+  accepted: z.literal(true, { error: "Spunta la casella per approvare le clausole." }),
+  version: z.string().max(20),
+});
+export type ApproveClausesInput = z.infer<typeof approveClausesSchema>;
+
 /** Recupero password (docs/CHANGELOG.md §185): richiesta del link. */
 export const passwordResetRequestSchema = z.object({
   email: accountEmailSchema,

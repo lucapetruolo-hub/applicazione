@@ -10,6 +10,7 @@ import {
   type IdentityDocumentCheck,
   type MyVerificationStatus,
   type RepresentativeVerificationView,
+  CLAUSES_VERSION,
   displayPersonName,
 } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
@@ -20,6 +21,7 @@ import { publicVisibilityMissing } from "../professional-fiscal/public-visibilit
 import { onlinePaymentsEnabled } from "../job-payments/online-payments-enabled";
 import { toTaxIdCheckView } from "../tax-id-check/tax-id-check.service";
 import { IdentityProviderError, type IdentityDecision, type IdentityProvider } from "./identity-provider";
+import { clauseApprovalNeeded } from "../clause-approval/clause-approval-needed";
 import { identityProviderFromEnv, identityVerificationNeeded } from "./identity-provider-env";
 import { matchDocumentToFiscal, type ExpectedPerson } from "./identity-match";
 import { buildDocumentCheck, documentFingerprint } from "./document-check";
@@ -182,6 +184,8 @@ const PROFILE_SELECT = {
   isDemo: true,
   verified: true,
   identityExpiredAt: true,
+  clausesApprovedVersion: true,
+  clausesApprovedAt: true,
   deletedAt: true,
   fiscalProfile: { include: FISCAL_INCLUDE },
 } satisfies Prisma.ProfessionalProfileSelect;
@@ -202,6 +206,8 @@ const SETUP_PROFILE_SELECT = {
   isDemo: true,
   verified: true,
   identityExpiredAt: true,
+  clausesApprovedVersion: true,
+  clausesApprovedAt: true,
   fiscalProfile: { include: FISCAL_INCLUDE },
   subscription: { select: { status: true, stripeSubscriptionId: true } },
 } satisfies Prisma.ProfessionalProfileSelect;
@@ -340,7 +346,15 @@ export class IdentityVerificationService {
   }
 
   private buildStatus(
-    profile: { id: string; isDemo: boolean; verified: boolean; identityExpiredAt: Date | null; fiscalProfile: FiscalWithChecks | null },
+    profile: {
+      id: string;
+      isDemo: boolean;
+      verified: boolean;
+      identityExpiredAt: Date | null;
+      clausesApprovedVersion: string | null;
+      clausesApprovedAt: Date | null;
+      fiscalProfile: FiscalWithChecks | null;
+    },
     latest: IdentityVerification | null,
   ): MyVerificationStatus {
     const representative = profile.fiscalProfile?.entityType === "BUSINESS" ? profile.fiscalProfile.representative : null;
@@ -411,6 +425,11 @@ export class IdentityVerificationService {
         fiscalProfile: fiscal ? { fiscalDataCompleteAt: fiscal.fiscalDataCompleteAt, taxIdChecks: checks.filter((c) => c.status === "INVALID") } : null,
       }),
       canSendQuotes: !identityVerificationNeeded(profile),
+      // Clausole pesanti dei Termini (docs/changelog/2026-12-23-clausole-da-approvare.md).
+      clauses: {
+        needed: clauseApprovalNeeded(profile, fiscal?.entityType),
+        approvedAt: profile.clausesApprovedVersion === CLAUSES_VERSION ? (profile.clausesApprovedAt?.toISOString() ?? null) : null,
+      },
     };
   }
 

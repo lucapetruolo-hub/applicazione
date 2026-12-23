@@ -243,6 +243,9 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
     effectiveAt: "2026-12-23",
     summary: [
       "Punto 6: le conseguenze di una segnalazione accolta (avvertimento, profilo più in basso, niente nuove richieste) non scattano più da sole. Le conferma una persona del nostro team, che può non applicarle.",
+      // docs/changelog/2026-12-23-clausole-da-approvare.md
+      "Punto 4: chi lavora con partita IVA o come azienda approva a parte i punti 2, 4, 5, 6, 9 e 10, con un codice ricevuto per email, prima di mandare un preventivo nuovo.",
+      "Punto 5: scritto l'importo della commissione che Stripe applica al professionista su ogni contestazione bancaria, oggi 20 €.",
     ],
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,

@@ -9,6 +9,8 @@ import {
   ownClientRequest,
   formatServicePriceRange,
   describePaymentOffer,
+  CLAUSES_REQUIRED_FOR_QUOTES_MESSAGE,
+  CLAUSES_VERSION,
   IDENTITY_REQUIRED_FOR_QUOTES_MESSAGE,
   MAX_JOB_DAYS,
   MAX_JOB_SPAN_DAYS,
@@ -68,6 +70,7 @@ import { quoteResendWindow } from "./quote-resend";
 import { onlinePaymentsEnabled } from "../job-payments/online-payments-enabled";
 import { jobStagesEnabled } from "../job-payments/job-stages-enabled";
 import { stripeVerified } from "../professional-fiscal/public-visibility";
+import { clauseApprovalNeeded } from "../clause-approval/clause-approval-needed";
 import { identityVerificationNeeded } from "../identity-verification/identity-provider-env";
 import { countBookingsInSlot, countOverlapping, loadCommitments, lockProfessionalAgenda } from "../agenda/commitments";
 import { hasOtherJob } from "../bookings/one-job-per-request";
@@ -212,6 +215,12 @@ export class QuotesService {
     // modificabile.
     if ((!existingQuote || isResend) && identityVerificationNeeded(professionalProfile)) {
       throw new ForbiddenException(IDENTITY_REQUIRED_FOR_QUOTES_MESSAGE);
+    }
+    // Clausole pesanti dei Termini approvate a parte, con partita IVA o azienda
+    // (docs/changelog/2026-12-23-clausole-da-approvare.md).
+    if ((!existingQuote || isResend) && professionalProfile.clausesApprovedVersion !== CLAUSES_VERSION) {
+      const fiscal = await this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId: professionalProfile.id }, select: { entityType: true } });
+      if (clauseApprovalNeeded(professionalProfile, fiscal?.entityType)) throw new ForbiddenException(CLAUSES_REQUIRED_FOR_QUOTES_MESSAGE);
     }
 
     // Traslochi e sgomberi: da privato niente trasporti, sgomberi solo con l'Albo

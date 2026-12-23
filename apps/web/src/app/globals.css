@@ -13658,3 +13658,20 @@ textarea[id^="contatti-"][aria-invalid="true"] {
     display: none !important;
   }
 }
+
+/* Clausole dei Termini da approvare a parte (docs/changelog/2026-12-23-clausole-da-approvare.md). */
+.clause-list {
+  display: grid;
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clause-list > li {
+  display: grid;
+  gap: 4px;
+}
+.clause-list > li + li {
+  padding-top: 20px;
+  border-top: 1px solid rgba(15, 59, 59, 0.12);
+}

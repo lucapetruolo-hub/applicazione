@@ -292,6 +292,30 @@ model Category {
 // Profilo professionista
 // ---------------------------------------------------------------------------
 
+/// Prova dell'approvazione delle clausole pesanti dei Termini (artt. 1341-1342
+/// c.c., docs/changelog/2026-12-23-clausole-da-approvare.md): una riga per
+/// versione, con il testo letto, il codice mandato per email (solo l'impronta)
+/// e quando è stato scritto. Dopo `approvedAt` la riga non cambia più.
+model ClauseApproval {
+  id                    String              @id @default(uuid())
+  professionalProfileId String
+  professionalProfile   ProfessionalProfile @relation(fields: [professionalProfileId], references: [id], onDelete: Cascade)
+  version               String
+  /// Le clausole come erano scritte sulla pagina, casella compresa.
+  text                  String
+  /// Partita IVA o azienda, al momento dell'approvazione.
+  entityType            ProfessionalEntityType
+  codeHash              String?
+  codeExpiresAt         DateTime?
+  codeAttempts          Int                 @default(0)
+  codeSentAt            DateTime?
+  approvedAt            DateTime?
+  createdAt             DateTime            @default(now())
+
+  @@unique([professionalProfileId, version])
+  @@map("clause_approvals")
+}
+
 model ProfessionalProfile {
   id                           String    @id @default(uuid())
   userId                       String    @unique
@@ -446,6 +470,12 @@ model ProfessionalProfile {
   // (PROFILE_DECLARATION_VERSION in packages/shared).
   profileDeclarationAcceptedAt DateTime?
   profileDeclarationVersion    String?
+  // Clausole pesanti dei Termini approvate a parte (art. 1341 c.c.,
+  // docs/changelog/2026-12-23-clausole-da-approvare.md): l'ultima versione
+  // approvata (CLAUSES_VERSION). La prova completa sta in ClauseApproval.
+  clausesApprovedVersion       String?
+  clausesApprovedAt            DateTime?
+  clauseApprovals              ClauseApproval[]
   createdAt                    DateTime  @default(now())
   updatedAt                    DateTime  @updatedAt
 

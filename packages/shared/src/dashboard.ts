@@ -28,6 +28,8 @@ export type MyProfessionalProfile = {
   stripeVerified: boolean;
   /** Deve ancora verificare l'identità (documento e selfie) prima di inviare preventivi (docs/CHANGELOG.md §253). */
   identityVerificationNeeded: boolean;
+  /** Deve ancora approvare le clausole dei Termini prima di inviare preventivi (docs/changelog/2026-12-23-clausole-da-approvare.md). */
+  clauseApprovalNeeded?: boolean;
   businessName: string;
   /** Categoria principale (la prima di `categorySlugs`). */
   categorySlug: string;

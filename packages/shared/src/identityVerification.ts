@@ -96,6 +96,12 @@ export type MyVerificationStatus = {
   publicVisible: boolean;
   /** Può inviare preventivi (per quanto riguarda la verifica). */
   canSendQuotes: boolean;
+  /**
+   * Clausole pesanti da approvare a parte prima dei preventivi, solo con
+   * partita IVA o azienda (docs/changelog/2026-12-23-clausole-da-approvare.md).
+   * Facoltativa per un'API non ancora aggiornata.
+   */
+  clauses?: { needed: boolean; approvedAt: string | null };
 };
 
 /** Cosa vede il legale rappresentante aprendo il link dell'azienda (collaudo E-03, M-07). */
