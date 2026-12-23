@@ -53,6 +53,8 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.screenshot({ path: `test-results/aggiungi-voce-cliente-${device}.png` });
     // Anche in "Tocca a te" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro-migliorie.md).
     await expect(clientPage.getByText("Voce in più").first()).toBeVisible();
+    // Dentro i 14 giorni la voce nuova chiede la casella (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+    await card.getByRole("checkbox").check();
     await card.getByRole("button", { name: "Accetta" }).click();
     await expect(clientPage.getByTestId("client-extra-accepted")).toContainText("Sostituzione del rubinetto");
     await expect(card).toHaveCount(0);
