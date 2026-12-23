@@ -24,6 +24,7 @@ import { ReviewsModule } from "./reviews/reviews.module";
 import { BillingModule } from "./billing/billing.module";
 import { SavedProfessionalsModule } from "./saved-professionals/saved-professionals.module";
 import { AdminModule } from "./admin/admin.module";
+import { JobContentRetentionModule } from "./job-content-retention/job-content-retention.module";
 import { SiteCountsModule } from "./site-counts/site-counts.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { StatsModule } from "./stats/stats.module";
@@ -108,6 +109,7 @@ import { RequestBoardModule } from "./request-board/request-board.module";
     BillingModule,
     SavedProfessionalsModule,
     AdminModule,
+    JobContentRetentionModule,
     SiteCountsModule,
     NotificationsModule,
     StatsModule,

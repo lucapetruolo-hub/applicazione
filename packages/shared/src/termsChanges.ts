@@ -253,6 +253,9 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
       "Punto 11: se il lavoro inizia prima dei 14 giorni, il cliente lo chiede con una casella. Prima di accettare vede i contatti di chi esegue il lavoro. Aggiunto il modulo per ripensarci.",
       // docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md
       "Punto 11: per ripensarci c'è il pulsante \"Recedi dal contratto qui\", con la ricevuta per email. Vale anche a lavoro iniziato: si paga solo la parte già fatta.",
+      // docs/changelog/2026-12-23-testi-chiesti-dal-legale.md
+      "Punto 6: confermando accetti il lavoro come lo vedi, e restano i diritti per i difetti nascosti. I difetti si segnalano al professionista per iscritto appena si scoprono. Con una contestazione in banca aperta sospendiamo la nostra decisione.",
+      "Punto 10: scritto quali lavori di traslochi e sgomberi può offrire chi lavora senza partita IVA, e che per sgomberi e smaltimento serve il numero dell'Albo gestori ambientali.",
     ],
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,

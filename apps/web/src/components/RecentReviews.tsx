@@ -165,6 +165,11 @@ export function RecentReviews({
       }
       maxWidth={1160}
     >
+      {/* Mostrare solo le migliori si può se è scritto accanto (linee guida AGCM, delibera 32067 del 13/10/2026,
+          docs/changelog/2026-12-23-testi-chiesti-dal-legale.md). La media qui sopra le conta tutte. */}
+      <p className="rr-note" data-testid="recensioni-scelte">
+        Qui vedi le recensioni da 4 stelle in su. Le trovi tutte sui profili.
+      </p>
       <div
         ref={rootRef}
         role="group"
@@ -302,6 +307,11 @@ export function RecentReviews({
       {lightbox ? <PhotoLightbox photos={lightbox.photos} initialIndex={lightbox.index} onClose={() => setLightbox(null)} /> : null}
 
       <style jsx>{`
+        .rr-note {
+          margin: 0;
+          font-size: 16px;
+          color: ${brand.grafite70};
+        }
         .rr-b {
           display: grid;
           grid-template-columns: minmax(0, 1fr);

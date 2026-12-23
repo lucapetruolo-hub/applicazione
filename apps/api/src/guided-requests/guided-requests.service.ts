@@ -1,4 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from "@nestjs/common";
+import { CloudinaryService } from "../cloudinary/cloudinary.service";
+import { deleteExpiredMedia, requestPhotosNotShared } from "../cloudinary/delete-expired-media";
 import { GeocodingService } from "../geocoding/geocoding.service";
 import { takenInSlot } from "../agenda/commitments";
 import { CronExpression } from "@nestjs/schedule";
@@ -173,6 +175,7 @@ export class GuidedRequestsService {
     private readonly generalRequestsService: GeneralRequestsService,
     // Facoltativo solo per i test che costruiscono il servizio a mano.
     @Optional() private readonly geocodingService?: GeocodingService,
+    @Optional() private readonly cloudinary?: CloudinaryService,
   ) {}
 
   /**
@@ -1443,8 +1446,9 @@ export class GuidedRequestsService {
   /**
    * Cancellazione vera delle richieste eliminate dai clienti (§343), una
    * volta al giorno: dopo CLIENT_DELETED_REQUEST_RETENTION_DAYS, con Lead,
-   * preventivi, chat e notifiche in cascata. Mai se un professionista l'ha
-   * segnalata (prove per la moderazione e le sue conseguenze, decisione
+   * preventivi, chat e notifiche in cascata, e foto e video da Cloudinary
+   * (docs/changelog/2026-12-23-scadenze-chat-foto.md). Mai se un professionista
+   * l'ha segnalata (prove per la moderazione e le sue conseguenze, decisione
    * dell'utente) né se ha un lavoro (non si può eliminare comunque).
    */
   @ScheduledJob(CronExpression.EVERY_DAY_AT_4AM)
@@ -1452,7 +1456,12 @@ export class GuidedRequestsService {
     const cutoff = new Date(now.getTime() - CLIENT_DELETED_REQUEST_RETENTION_DAYS * 24 * 60 * 60_000);
     const candidates = await this.prisma.guidedRequest.findMany({
       where: { deletedByClientAt: { lt: cutoff }, quotes: { none: { booking: { isNot: null } } } },
-      select: { id: true },
+      select: {
+        id: true,
+        clientId: true,
+        photoUrls: true,
+        timelineEvents: { select: { mediaUrls: true, professionalProfile: { select: { userId: true } } } },
+      },
       take: 500,
     });
     if (candidates.length === 0) return 0;
@@ -1461,15 +1470,24 @@ export class GuidedRequestsService {
       select: { targetId: true },
     });
     const keep = new Set(reported.map((r) => r.targetId));
-    const ids = candidates.map((c) => c.id).filter((requestId) => !keep.has(requestId));
-    for (const requestId of ids) {
+    let purged = 0;
+    for (const request of candidates) {
+      if (keep.has(request.id)) continue;
+      const requestId = request.id;
+      // Prima i file e poi la riga: senza la riga nessuno saprebbe più che il file c'è ancora.
+      if (this.cloudinary) {
+        const urls = [...(await requestPhotosNotShared(this.prisma, requestId, request.photoUrls)), ...request.timelineEvents.flatMap((event) => event.mediaUrls)];
+        const owners = [request.clientId, ...request.timelineEvents.map((event) => event.professionalProfile.userId)];
+        if (!(await deleteExpiredMedia(this.cloudinary, owners, urls))) continue;
+      }
       await this.prisma.$transaction([
         this.prisma.notification.deleteMany({ where: { payload: { path: ["guidedRequestId"], equals: requestId } } }),
         this.prisma.guidedRequest.delete({ where: { id: requestId } }),
       ]);
+      purged += 1;
     }
-    if (ids.length > 0) this.logger.log(`Richieste eliminate dai clienti cancellate: ${ids.length}`);
-    return ids.length;
+    if (purged > 0) this.logger.log(`Richieste eliminate dai clienti cancellate: ${purged}`);
+    return purged;
   }
 
   /**

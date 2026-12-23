@@ -7,6 +7,9 @@ import { CLIENT_TO_DO_WORDS } from "@professionisti/shared";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { ButtonWaitBar } from "@/components/WaitBar";
 
+/** Nella "i": confermare non toglie i diritti sui difetti che non si vedevano (art. 1667 c.c., docs/changelog/2026-12-23-testi-chiesti-dal-legale.md). */
+const HIDDEN_DEFECTS = "Per i difetti nascosti, che scopri dopo, restano i tuoi diritti di legge verso il professionista.";
+
 /**
  * Conferma del cliente che il lavoro è davvero terminato dal suo lato
  * (richiesta esplicita dell'utente: "servono i completed da entrambi"). Solo
@@ -109,6 +112,11 @@ export function ClientCompleteModal({
               "C'è un problema" sta già accanto a "Lavoro terminato" sulla scheda. Dal 20/12/2026 (scelta di Luca,
               docs/changelog/2026-12-20-spiegazioni-nella-i-gruppo-2.md) il rimborso che non c'è più è sempre scritto:
               sono soldi, non va dietro "Scopri di più" né nella "i". */}
+          {/* Dopo l'accettazione i difetti che si vedevano non si possono più contestare (art. 1667 c.c.,
+              docs/changelog/2026-12-23-testi-chiesti-dal-legale.md). */}
+          <Text fontSize={16} fontWeight="600" color={brand.grafite} data-testid="controlla-prima">
+            Controlla il lavoro prima di confermare.
+          </Text>
           <Text fontSize={16} color={brand.grafite70}>
             {directPayment
               ? (directLine ?? "Confermando dici anche di aver pagato il professionista. Poi puoi lasciare una recensione.")
@@ -121,7 +129,7 @@ export function ClientCompleteModal({
                 contrario (prova alla cieca del 20/12/2026). */}
             {/* Prima cosa succede ai soldi, poi il limite (Luca 22/12/2026, docs/changelog/2026-12-22-conferma-lavoro-come-vinted.md). */}
             {directPayment
-              ? "Confermando accetti il lavoro."
+              ? "Confermando accetti il lavoro come lo vedi."
               : cardRestDue
                 ? "Confermando, il professionista riceve tutto quello che paghi con la carta. Dopo, il sito non può più rimborsarti."
                 : "Confermando, il professionista riceve quello che hai pagato con la carta. Dopo, il sito non può più rimborsarti."}{" "}
@@ -135,12 +143,12 @@ export function ClientCompleteModal({
                     problemDeadlineDay
                       ? ` entro ${problemDeadlineDay}`
                       : ", entro 7 giorni dall’orario di fine del lavoro o da quando il professionista lo segna come terminato, se succede dopo"
-                  }. Se non confermi e non segnali nulla, dopo quel giorno il lavoro conta come terminato.`
+                  }. Se non confermi e non segnali nulla, dopo quel giorno il lavoro conta come terminato. ${HIDDEN_DEFECTS}`
                 : `“Non ora” chiude la finestra: il lavoro non si cancella. Se qualcosa non va, ${
                     onOpenChat ? "premi “Scrivi al professionista” qui sotto" : "scrivi al professionista in chat"
                   }. Dopo l’orario del lavoro sulla scheda trovi anche “${CLIENT_TO_DO_WORDS.problem}”${
                     problemDeadlineDay ? `, da usare entro ${problemDeadlineDay}` : ": hai 7 giorni per usarlo"
-                  }; poi il lavoro conta come terminato.`}
+                  }; poi il lavoro conta come terminato. ${HIDDEN_DEFECTS}`}
             </InfoTip>
           </Text>
         </YStack>

@@ -157,7 +157,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await clientPage.getByRole("button", { name: "Lavoro terminato" }).first().click();
     // Pagamento diretto: il sito non ha i soldi, quindi niente "non può più rimborsare" (che vale solo online,
     // docs/changelog/2026-12-20-spiegazioni-nella-i-gruppo-2.md).
-    await expect(clientPage.locator("[data-riga-breve]", { hasText: "Confermando accetti il lavoro." })).toBeVisible();
+    await expect(clientPage.locator("[data-riga-breve]", { hasText: "Confermando accetti il lavoro come lo vedi." })).toBeVisible();
     await expect(clientPage.getByText("non può più rimborsare", { exact: false })).toHaveCount(0);
     // Prima dell'orario la scheda non offre "C'è un problema": nella finestra solo il sì e "Non ora" (Luca 22/12/2026).
     await expect(clientPage.getByRole("dialog", { name: "Lavoro terminato" }).getByRole("button", { name: "C'è un problema" })).toHaveCount(0);

@@ -120,7 +120,10 @@
   database anche dopo la chiusura (scadenza, annullamento, completamento)
   per la cronologia condivisa cliente↔professionista (`ConversationEvent`,
   CLAUDE.md §21) e per le metriche di affidabilità del professionista
-  (§15) — nessuna cancellazione automatica programmata oggi.
+  (§15). Foto e chat: 26 mesi dalla fine del lavoro o dall'ultimo messaggio
+  (`JOB_CONTENT_RETENTION_MONTHS`, `JobContentRetentionService`). Richiesta
+  eliminata dal cliente: 90 giorni, con foto e video; se segnalata resta come prova
+  (scadenza di 12 mesi proposta a Luca il 23/12/2026).
 
 ## 4. Prenotazione e completamento del lavoro
 
@@ -142,9 +145,10 @@
   (spariscono se il lavoro è annullato).
 - **Destinatari esterni**: **Cloudinary** per le foto/video del lavoro
   completato.
-- **Conservazione**: nessuna cancellazione automatica — lo storico resta
-  per la cronologia condivisa e per l'eventuale contestazione tra le
-  parti. Contatto di emergenza e veterinario: cancellati 30 giorni dopo la
+- **Conservazione**: lo storico (date, voci, importi) resta per la cronologia
+  condivisa e i documenti. Foto e video del lavoro: 26 mesi dalla fine, poi
+  cancellati anche da Cloudinary; con una segnalazione o una contestazione in
+  banca aperta restano finché non si chiude. Contatto di emergenza e veterinario: cancellati 30 giorni dopo la
   fine del lavoro o l'annullamento (`EMERGENCY_INFO_RETENTION_DAYS`,
   `AccountClosuresService.clearOldClientContacts`) e subito alla chiusura
   dell'account del cliente.
@@ -299,9 +303,10 @@
 - **Dati**: testo dei messaggi, foto e video allegati.
 - **Destinatari esterni**: Cloudinary per gli allegati; Anthropic solo per
   gli ultimi messaggi di un caso in Admin, già senza contatti (§9-ter).
-- **Conservazione**: finché l'account è aperto; dopo la chiusura restano
-  senza nome ("Account eliminato") per l'altra parte. Durata dopo la fine del
-  lavoro: domanda A40 per l'avvocato.
+- **Conservazione**: 26 mesi dalla fine del lavoro o dall'ultimo messaggio
+  (`JOB_CONTENT_RETENTION_MONTHS`), anche con l'account aperto; più a lungo solo
+  con una segnalazione, un reclamo o una contestazione in banca ancora aperti.
+  Se l'account si chiude prima, restano senza nome ("Account eliminato").
 
 ## 9-quinquies. Pagamenti online, contestazioni e rimborsi (Stripe)
 
