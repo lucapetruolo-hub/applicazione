@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildServiceCatalog } from "@professionisti/shared";
 import { aiSpeedOf, choiceSwitchesOf } from "./problem-match-admin.service";
-import { AiHealth, ProblemMatchService, PromptCacheWatch, anonymizeProblemText, cleanReason, missingTradeOf, openRouterBody } from "./problem-match.service";
+import { AiHealth, ProblemMatchService, PromptCacheWatch, anonymizeProblemText, cleanReason, missingTradeOf, systemPrompt } from "./problem-match.service";
 
 function fakePrisma(words: { word: string; categorySlug: string | null; outOfService: string | null }[] = []) {
   return {
@@ -302,7 +302,7 @@ describe("anonymizeProblemText", () => {
 describe("istruzioni con il catalogo", () => {
   it("mandano all'IA le prestazioni suggerite e quelle scritte a mano, come semplice elenco", () => {
     const catalog = buildServiceCatalog({ standard: { muratore: ["Rifacimento tetto"] }, handWritten: { idraulico: ["Riparazione autoclave"] } });
-    const prompt = openRouterBody("perde il rubinetto", catalog).messages[0]!.content;
+    const prompt = systemPrompt(catalog);
     expect(prompt).toContain("Sostituzione rubinetteria");
     expect(prompt).toContain("Rifacimento tetto");
     expect(prompt).toContain("Riparazione autoclave");
@@ -310,76 +310,21 @@ describe("istruzioni con il catalogo", () => {
   });
 });
 
-// OpenRouter fino al lancio, al posto della chiave di Anthropic (docs/CHANGELOG.md §394).
-describe("ProblemMatchService con OpenRouter", () => {
+// L'IA gratuita di riserva è tolta (docs/changelog/2026-12-23-via-ia-gratuita.md).
+describe("ProblemMatchService senza chiave di Anthropic", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 
-  const reply = (content: unknown, status = 200) =>
-    vi.fn().mockResolvedValue({ ok: status === 200, status, text: () => Promise.resolve(""), json: () => Promise.resolve({ choices: [{ message: { content: JSON.stringify(content) } }] }) });
-
-  it("senza chiave Anthropic usa OpenRouter, con Haiku solo i server di Anthropic", async () => {
+  it("risponde il dizionario e il testo non parte per nessun servizio, anche se è rimasta la chiave di OpenRouter", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "");
-    vi.stubEnv("OPENROUTER_API_KEY", "or-test");
-    vi.stubEnv("OPENROUTER_MODEL", "anthropic/claude-haiku-5.5");
-    const fetchMock = reply({ categories: ["idraulico", "muratore", "imbianchino", "falegname"], outOfService: null, notAJob: false, reason: "Lo sistema l'idraulico." });
-    vi.stubGlobal("fetch", fetchMock);
-    const service = newService();
-    const result = await service.match("c'è una macchia strana sul soffitto del bagno");
-    expect(result.source).toBe("ia");
-    expect(result.categories).toEqual(["idraulico", "muratore", "imbianchino"]);
-    const [url, init] = fetchMock.mock.calls[0]! as [string, { headers: Record<string, string>; body: string }];
-    expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
-    expect(init.headers.Authorization).toBe("Bearer or-test");
-    const body = JSON.parse(init.body);
-    expect(body.model).toBe("anthropic/claude-haiku-5.5");
-    expect(body.provider).toMatchObject({ only: ["anthropic"], allow_fallbacks: false, data_collection: "deny" });
-  });
-
-  // Senza credito su OpenRouter (docs/changelog/2026-10-28-ia-gratuita-fino-al-lancio.md).
-  it("di base usa il modello gratuito, senza i vincoli di Anthropic, e accetta il JSON tra ```", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
-    vi.stubEnv("OPENROUTER_API_KEY", "or-test");
-    vi.stubEnv("OPENROUTER_MODEL", "");
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: () =>
-        Promise.resolve({
-          choices: [{ message: { content: '```json\n{"categories":["idraulico"],"outOfService":null,"notAJob":false,"reason":"Lo sistema l\'idraulico."}\n```' } }],
-        }),
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    const result = await newService().match("c'è una macchia strana sul soffitto del bagno");
-    expect(result.source).toBe("ia");
-    expect(result.categories).toEqual(["idraulico"]);
-    const body = JSON.parse((fetchMock.mock.calls[0]! as [string, { body: string }])[1].body);
-    expect(body.model).toBe("google/gemma-4-31b-it:free");
-    expect(body.models).toEqual(["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-super-vl:free"]);
-    expect(body.provider).toBeUndefined();
-  });
-
-  it("con entrambe le chiavi vince Anthropic", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "test");
     vi.stubEnv("OPENROUTER_API_KEY", "or-test");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const service = newService();
-    const callClaude = vi.spyOn(service as unknown as { callClaude: (text: string) => Promise<unknown> }, "callClaude").mockResolvedValue(aiAnswer());
-    await service.match("c'è una macchia strana sul soffitto del bagno");
-    expect(callClaude).toHaveBeenCalled();
+    const result = await newService().match("c'è una macchia strana sul soffitto del bagno");
+    expect(result.source).toBe("dizionario");
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("una risposta sbagliata o una chiave rifiutata lasciano il dizionario", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
-    vi.stubEnv("OPENROUTER_API_KEY", "or-test");
-    vi.stubGlobal("fetch", reply({}, 401));
-    expect((await newService().match("c'è una macchia strana sul soffitto del bagno")).source).toBe("dizionario");
-    vi.stubGlobal("fetch", reply({ categories: ["astronauta"], outOfService: null, notAJob: false, reason: "" }));
-    expect((await newService().match("c'è una macchia strana sul soffitto del bagno")).source).toBe("dizionario");
   });
 });
 

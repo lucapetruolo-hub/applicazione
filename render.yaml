@@ -188,10 +188,6 @@ services:
       # senza valore 20; 0 spegne l'IA. Avviso ai super admin all'80% e al tetto.
       - key: AI_MONTHLY_BUDGET_EUR
         sync: false
-      # Solo fino al lancio (docs/CHANGELOG.md §394): senza ANTHROPIC_API_KEY
-      # lo stesso modello attraverso OpenRouter. Da togliere al lancio.
-      - key: OPENROUTER_API_KEY
-        sync: false
       # Error tracking (apps/api/src/instrument.ts): DSN del progetto Sentry,
       # senza il quale gli errori restano solo nei log di Render.
       - key: SENTRY_DSN
@@ -273,8 +269,7 @@ services:
       # Logo delle email (di serie l'icona del sito).
       - key: EMAIL_LOGO_URL
         sync: false
-      # Intelligenza artificiale: tetto di dubbi al giorno (3000) e modello di
-      # OpenRouter (solo fino al lancio, poi via insieme a OPENROUTER_API_KEY).
+      # Intelligenza artificiale: tetto di dubbi al giorno (3000).
       - key: PROBLEM_MATCH_AI_DAILY_LIMIT
         sync: false
       # Ricerca con foto: tetto di tutto il sito (1000 al giorno) e foto al
@@ -292,8 +287,6 @@ services:
       - key: VIDEO_UPLOAD_USER_DAILY_LIMIT
         sync: false
       - key: VIDEO_UPLOAD_DAILY_LIMIT
-        sync: false
-      - key: OPENROUTER_MODEL
         sync: false
       # WhatsApp: versione delle API di Meta e prezzi per il registro dei costi
       # (vuote = valori di serie, apps/api/src/whatsapp/whatsapp-env.ts).
