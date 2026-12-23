@@ -55,7 +55,10 @@ describe("istruzioni", () => {
       expect(adviceInstructions({ kind, caseId: "x", text: "", allowed: CASE_ADVICE_DECISIONS[kind] })).toContain(MONEY_RULES);
     }
     expect(MONEY_RULES).toContain("100%");
-    expect(MONEY_RULES).toContain("le decide il sito da solo");
+    expect(MONEY_RULES).toContain("le conferma una persona del team");
+    // Ripensamento di 14 giorni e tetto del 30% (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md).
+    expect(MONEY_RULES).toContain("entro 14 giorni");
+    expect(MONEY_RULES).toContain("al massimo il 30% del prezzo");
   });
 });
 

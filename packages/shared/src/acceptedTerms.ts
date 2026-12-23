@@ -2,6 +2,7 @@ import {
   cancellationPhase,
   cancellationTerms,
   freeCancellationDeadline,
+  offerCancellationMoney,
   type CancellationPhase,
   type CancellationTerms,
 } from "./cancellationNotice";
@@ -61,6 +62,8 @@ export type AcceptedTerms = {
   cancellationNoticeHours: number;
   /** Fine dell'annullamento gratuito, ora "di parete" come scheduledAt. */
   freeCancellationUntil: string;
+  /** Fine del ripensamento di 14 giorni; null se non c'era, assente nei lavori accettati prima del 23/12/2026. */
+  withdrawalUntil?: string | null;
   /**
    * Il cliente ha letto "gratuito fino a…" e il lavoro è nato dopo quella
    * scadenza (pagamento finito su Stripe oltre l'ora): non ha mai potuto
@@ -93,12 +96,14 @@ export function buildAcceptedTerms(input: {
   phaseSeen?: AcceptableCancellationPhase | null;
   seenAt?: Date | string | null;
   now?: Date;
+  /** Fine del ripensamento di 14 giorni, se c'è (withdrawal.ts). */
+  withdrawalUntil?: Date | null;
   items?: { name: string; priceMinEurCents: number | null; priceMaxEurCents: number | null }[];
   /** Lavora da privato: il cliente ha letto che i diritti del consumatore non valgono. */
   privateSeller?: boolean;
 }): AcceptedTerms {
   const now = input.now ?? new Date();
-  const phaseAtAcceptance = cancellationPhase(input.start, input.end, input.hours, now);
+  const phaseAtAcceptance = cancellationPhase(input.start, input.end, input.hours, now, input.withdrawalUntil);
   const phaseSeen = input.phaseSeen ?? null;
   const split = quotePaymentSplit(input.paymentMethod, input.totals, input.depositPercent);
   const online = paymentChoiceIsOnline(input.paymentMethod) && !!split && split.nowEurCents > 0;
@@ -106,9 +111,16 @@ export function buildAcceptedTerms(input: {
     phase: phaseSeen ?? phaseAtAcceptance,
     start: input.start,
     hours: input.hours,
-    money: !online || !split
-      ? { kind: "none" }
-      : { kind: input.lateCancelKeepsDeposit ? "kept" : "refunded", eurCents: split.nowEurCents, full: split.restMaxEurCents === 0 },
+    money: offerCancellationMoney({
+      online,
+      keepsDeposit: input.lateCancelKeepsDeposit === true,
+      nowEurCents: split?.nowEurCents,
+      full: split?.restMaxEurCents === 0,
+      priceMinEurCents: input.totals.totalMinEurCents,
+      depositPercent: input.depositPercent,
+    }),
+    withdrawalUntil: input.withdrawalUntil,
+    now,
     stage: "offer",
     audience: "client",
   });
@@ -123,7 +135,8 @@ export function buildAcceptedTerms(input: {
     nowEurCents: online && split ? split.nowEurCents : 0,
     lateCancelKeepsDeposit: input.lateCancelKeepsDeposit === true,
     cancellationNoticeHours: input.hours,
-    freeCancellationUntil: freeCancellationDeadline(input.start, input.hours).toISOString(),
+    freeCancellationUntil: freeCancellationDeadline(input.start, input.hours, input.withdrawalUntil).toISOString(),
+    withdrawalUntil: input.withdrawalUntil?.toISOString() ?? null,
     depositRefundedIfLate: input.lateCancelKeepsDeposit === true && phaseSeen === "free" && phaseAtAcceptance !== "free",
     seenAt: input.seenAt ? new Date(input.seenAt).toISOString() : null,
     acceptedAt: now.toISOString(),

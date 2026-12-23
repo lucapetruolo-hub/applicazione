@@ -4,7 +4,7 @@ import { takenInSlot } from "../agenda/commitments";
 import { CronExpression } from "@nestjs/schedule";
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient, type ProfessionalProfile } from "@professionisti/database";
-import { requestPhotosAllowed, NO_REQUEST_PHOTOS_ERROR, requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeCategory, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, scheduleWithin, isCareCategory, PET_DECLARATION_CATEGORY_SLUG, careMeetingMode, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf, requestCloseLimits, requestOpenUntil, type RequestOpenInput, URGENT_REQUEST_OPEN_DAYS, requestChoiceReminderAt, choiceReminderCreatedBefore } from "@professionisti/shared";
+import { requestPhotosAllowed, NO_REQUEST_PHOTOS_ERROR, requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeCategory, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, scheduleWithin, isCareCategory, PET_DECLARATION_CATEGORY_SLUG, careMeetingMode, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf, requestCloseLimits, requestOpenUntil, type RequestOpenInput, URGENT_REQUEST_OPEN_DAYS, requestChoiceReminderAt, choiceReminderCreatedBefore, noWithdrawalReason, publicTraderStatusOf } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summary";
 import { movingEligibleIds } from "./moving-worker";
@@ -1093,6 +1093,13 @@ export class GuidedRequestsService {
           // Preavviso per annullare scelto nel preventivo (docs/CHANGELOG.md §347, §348), detto prima di Accetta.
           cancellationNoticeHours: quote.cancellationNoticeHours ?? quote.professionalProfile.cancellationNoticeHours,
           lateCancelKeepsDeposit: quote.lateCancelKeepsDeposit,
+          // Accettandolo ha 14 giorni per ripensarci (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md).
+          withdrawalApplies:
+            noWithdrawalReason({
+              traderStatus: publicTraderStatusOf(quote.professionalProfile.fiscalProfile?.entityType, quote.professionalProfile.businessName),
+              categorySlug: request.category.slug,
+              description: request.description,
+            }) === null,
           repeatEvery: isRecurringFrequency(quote.repeatEvery) ? quote.repeatEvery : null,
           resentAt: quote.resentAt?.toISOString() ?? null,
           notes: quote.notes,

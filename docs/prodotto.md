@@ -142,6 +142,12 @@ prezzi Stripe nelle variabili `STRIPE_PRICE_<LIVELLO>` e
   oppure **diretto** (nessun rimborso né decisione nostra: le segnalazioni
   restano tra le parti, il cliente può comunque recensire). Il pagamento
   diretto non paga commissione.
+  **Se il cliente annulla** (decisione di Luca del 23/12/2026,
+  docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md): entro 14 giorni
+  dall'accettazione, con un professionista con partita IVA, l'acconto torna
+  tutto (non con chi lavora da privato, le babysitter e i traslochi); dopo, se
+  annulla tardi e il preventivo lo prevede, al professionista resta al massimo
+  il 30% del prezzo. Non alzare il tetto senza discuterne con Luca.
   **Nessun tetto online** (decisione di Luca del 23/11/2026,
   docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md): i conti Stripe
   nuovi nascono con le perdite a carico di Stripe ("Managed Risk"), quindi il

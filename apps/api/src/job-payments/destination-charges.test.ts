@@ -22,7 +22,7 @@ function buildService() {
       findMany: vi.fn().mockResolvedValue([]),
       count: vi.fn().mockResolvedValue(0),
     },
-    refund: { count: vi.fn().mockResolvedValue(0) },
+    refund: { count: vi.fn().mockResolvedValue(0), create: vi.fn() },
     professionalFiscalProfile: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     booking: { findUnique: vi.fn(), findFirst: vi.fn().mockResolvedValue({ professionalProfileId: "pro-1" }) },
     manoviaRevenue: { create: vi.fn() },
@@ -781,12 +781,35 @@ describe("OnlineMoneyService: acconto trattenuto per un annullamento dentro il p
 
   it("keepDeposit fissa l'acconto come importo, con la trattenuta del 7% + IVA, e lo sblocca dopo 7 giorni", async () => {
     const { service, prisma } = buildService();
-    prisma.jobPayment.findUniqueOrThrow.mockResolvedValue({ id: "jp-1", paymentMethod: "MANOVIA", releasedAt: null, paidEurCents: 2400, refundedEurCents: 0, stripeFeeEurCents: 60 });
-    await expect(service.keepDeposit("jp-1")).resolves.toBe(2400);
+    prisma.jobPayment.findUniqueOrThrow.mockResolvedValue({ id: "jp-1", paymentMethod: "MANOVIA", releasedAt: null, paidEurCents: 2400, refundedEurCents: 0, stripeFeeEurCents: 60, booking: { clientId: "client-1" } });
+    const refund = vi.spyOn(service, "refundOnline").mockResolvedValue(0);
+    // 20% di 120 €: sotto il 30%, resta tutto.
+    await expect(service.keepDeposit("jp-1", 12000)).resolves.toBe(2400);
+    expect(refund).not.toHaveBeenCalled();
     expect(prisma.jobPayment.update).toHaveBeenCalledWith({
       where: { id: "jp-1" },
       data: expect.objectContaining({ grossAmountEurCents: 2400, platformFeeEurCents: 205, netAmountEurCents: 2400 - 205 - 60, onlineStage: "PAID", depositKeptAt: expect.any(Date), releaseDueAt: expect.any(Date) }),
     });
+  });
+
+  it("oltre il 30% del prezzo il resto torna subito al cliente (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md)", async () => {
+    const { service, prisma } = buildService();
+    prisma.jobPayment.findUniqueOrThrow.mockResolvedValue({ id: "jp-1", paymentMethod: "MANOVIA", releasedAt: null, paidEurCents: 10000, refundedEurCents: 0, stripeFeeEurCents: 0, booking: { clientId: "client-1" } });
+    const refund = vi.spyOn(service, "refundOnline").mockResolvedValue(7000);
+    await expect(service.keepDeposit("jp-1", 10000, "client-1")).resolves.toBe(3000);
+    expect(refund).toHaveBeenCalledWith("jp-1", 7000, expect.any(String), "client-1");
+    expect(prisma.jobPayment.update).toHaveBeenCalledWith({ where: { id: "jp-1" }, data: expect.objectContaining({ grossAmountEurCents: 3000 }) });
+  });
+
+  it("se il resto non torna subito va alla Finanza e i soldi non passano al professionista prima", async () => {
+    const { service, prisma } = buildService();
+    prisma.jobPayment.findUniqueOrThrow.mockResolvedValue({ id: "jp-1", paymentMethod: "MANOVIA", releasedAt: null, paidEurCents: 10000, refundedEurCents: 0, stripeFeeEurCents: 0, booking: { clientId: "client-1" } });
+    vi.spyOn(service, "refundOnline").mockRejectedValue(new Error("Stripe non risponde"));
+    await expect(service.keepDeposit("jp-1", 10000, "client-1")).resolves.toBe(3000);
+    expect(prisma.refund.create).toHaveBeenCalledWith({ data: expect.objectContaining({ jobPaymentId: "jp-1", amountEurCents: 7000, requestedById: "client-1" }) });
+    prisma.jobPayment.findUnique.mockResolvedValue(keptJob());
+    prisma.refund.count.mockResolvedValue(1);
+    await expect(service.releaseIfDue("jp-1", new Date("2026-10-09T10:00:00Z"))).resolves.toBe(false);
   });
 
   it("prima della scadenza resta bloccato, dopo passa al professionista senza rimborsi al cliente", async () => {

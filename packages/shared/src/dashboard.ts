@@ -245,6 +245,8 @@ export type ProfessionalLead = {
     otherProfessionalChosen: boolean;
   } | null;
   guidedRequest: {
+    /** Accettando il preventivo il cliente ha 14 giorni per ripensarci (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md). */
+    withdrawalApplies: boolean;
     id: string;
     categoryLabel: string;
     categorySlug: string;
@@ -370,6 +372,8 @@ export type ProfessionalBooking = {
    * gratis (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
    */
   depositKeptOnLateCancel: boolean;
+  /** Fine del ripensamento di 14 giorni del cliente (ora "di parete"), null se non c'è (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md). */
+  withdrawalUntil: string | null;
   /** Per l'ordinamento "per data di ricezione"/"per ultimo aggiornamento" nelle liste. */
   createdAt: string;
   updatedAt: string;

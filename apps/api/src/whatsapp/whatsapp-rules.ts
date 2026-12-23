@@ -138,9 +138,14 @@ export const DEPOSIT_REMINDER_HOURS_BEFORE = 6;
 export function depositReminderTimes(
   scheduledAt: Date,
   noticeHours: number,
+  withdrawalUntil?: Date | null,
 ): { sendFrom: Date; deadline: Date } {
   // Stessa scadenza delle frasi sul sito (docs/changelog/2026-11-13-annullare-una-fonte.md).
-  const deadline = freeCancellationDeadline(scheduledAt, noticeHours);
+  const deadline = freeCancellationDeadline(
+    scheduledAt,
+    noticeHours,
+    withdrawalUntil,
+  );
   const sendFrom = new Date(
     deadline.getTime() - DEPOSIT_REMINDER_HOURS_BEFORE * 3_600_000,
   );

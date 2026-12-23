@@ -377,7 +377,9 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     // Cosa succede all'acconto se il lavoro salta.
     const canceled = page.locator("#annullato");
     await expect(canceled).toContainText("6. Se il lavoro viene annullato");
-    await expect(canceled).toContainText("Se annulla il cliente, quello che ha pagato online gli torna per intero. L'acconto resta a te in un solo caso: nel preventivo hai scelto di tenerlo e il cliente annulla con meno preavviso di quello scritto lì. Il cliente lo legge prima di accettare. Se annulli tu, gli torna sempre tutto.");
+    await expect(canceled).toContainText("Se annulla il cliente, quello che ha pagato online gli torna per intero. L'acconto resta a te solo se nel preventivo hai scelto di tenerlo e il cliente annulla tardi, con meno preavviso di quello scritto lì. Puoi tenere al massimo il 30% del prezzo. Se annulli tu, gli torna sempre tutto.");
+    // Ripensamento per legge (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md).
+    await expect(page.locator("main")).toContainText("Se hai la partita IVA, per legge il cliente ha 14 giorni da quando accetta per ripensarci.");
     await expect(page.getByText("arriva subito sul tuo conto Stripe", { exact: false })).toHaveCount(0);
     // Stripe spiegato la prima volta che compare.
     await expect(page.getByText("su un conto a tuo nome presso Stripe, la società che gestisce i pagamenti con carta.", { exact: false })).toBeVisible();

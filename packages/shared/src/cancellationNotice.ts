@@ -1,5 +1,6 @@
 import { formatEur, formatEurCents } from "./professionals";
 import { wallClockNow } from "./appointmentTime";
+import { keptDepositEurCents, MAX_KEPT_DEPOSIT_PERCENT } from "./withdrawal";
 
 /**
  * Preavviso per annullare scelto dal professionista (docs/CHANGELOG.md §347,
@@ -24,8 +25,8 @@ export function cancellationNoticeLabel(hours: number | null | undefined): strin
 }
 
 /** Vero se l'annullamento cade dentro il preavviso (orari "di parete" italiani, come scheduledAt). */
-export function isLateCancellation(scheduledAt: Date | string, hours: number | null | undefined, now: Date = new Date()): boolean {
-  return wallClockNow(now).getTime() > freeCancellationDeadline(scheduledAt, hours).getTime();
+export function isLateCancellation(scheduledAt: Date | string, hours: number | null | undefined, now: Date = new Date(), withdrawalUntil?: Date | string | null): boolean {
+  return wallClockNow(now).getTime() > freeCancellationDeadline(scheduledAt, hours, withdrawalUntil).getTime();
 }
 
 /**
@@ -35,8 +36,8 @@ export function isLateCancellation(scheduledAt: Date | string, hours: number | n
  * docs/changelog/2026-11-11-rosso-solo-errori.md). Orari "di parete"
  * italiani, come scheduledAt: si formatta in UTC.
  */
-export function freeCancellationUntilLabel(scheduledAt: Date | string, hours: number | null | undefined): string {
-  const until = freeCancellationDeadline(scheduledAt, hours);
+export function freeCancellationUntilLabel(scheduledAt: Date | string, hours: number | null | undefined, withdrawalUntil?: Date | string | null): string {
+  const until = freeCancellationDeadline(scheduledAt, hours, withdrawalUntil);
   const day = until.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const time = until.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
   return `${day} alle ${time}`;
@@ -46,9 +47,20 @@ export function freeCancellationUntilLabel(scheduledAt: Date | string, hours: nu
  * Fine dell'annullamento gratuito: l'inizio meno il preavviso, in orario "di
  * parete" italiano come scheduledAt. Una sola fonte per frasi, promemoria e
  * controlli (docs/changelog/2026-11-13-annullare-una-fonte.md).
+ *
+ * Con il ripensamento di 14 giorni (`withdrawalUntil`, anche lui "di parete")
+ * si annulla gratis almeno fino a quel momento, e comunque non oltre l'inizio
+ * del lavoro (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md).
  */
-export function freeCancellationDeadline(scheduledAt: Date | string, hours: number | null | undefined): Date {
-  return new Date(new Date(scheduledAt).getTime() - (hours ?? DEFAULT_CANCELLATION_NOTICE_HOURS) * 60 * 60_000);
+export function freeCancellationDeadline(scheduledAt: Date | string, hours: number | null | undefined, withdrawalUntil?: Date | string | null): Date {
+  const start = new Date(scheduledAt).getTime();
+  const byNotice = start - (hours ?? DEFAULT_CANCELLATION_NOTICE_HOURS) * 60 * 60_000;
+  return new Date(withdrawalUntil ? Math.max(byNotice, Math.min(new Date(withdrawalUntil).getTime(), start)) : byNotice);
+}
+
+/** Il ripensamento vale fino all'inizio del lavoro: quello pagato online torna sempre. */
+export function withdrawalCoversStart(scheduledAt: Date | string, withdrawalUntil: Date | string | null | undefined): boolean {
+  return !!withdrawalUntil && new Date(withdrawalUntil).getTime() >= new Date(scheduledAt).getTime();
 }
 
 /**
@@ -67,6 +79,7 @@ export function cancellationPhase(
   end: Date | string | null | undefined,
   hours: number | null | undefined,
   now: Date = new Date(),
+  withdrawalUntil?: Date | string | null,
 ): CancellationPhase {
   const wall = wallClockNow(now).getTime();
   const startMs = new Date(start).getTime();
@@ -74,7 +87,7 @@ export function cancellationPhase(
   // Senza fine nota (o fine uguale all'inizio) vale l'inizio, come appointmentStillAhead.
   if (wall >= endMs) return "over";
   if (wall >= startMs) return "started";
-  return wall > freeCancellationDeadline(start, hours).getTime() ? "late" : "free";
+  return wall > freeCancellationDeadline(start, hours, withdrawalUntil).getTime() ? "late" : "free";
 }
 
 /**
@@ -82,9 +95,10 @@ export function cancellationPhase(
  * - `none`: niente pagato online (pagamento diretto o online non offerto);
  * - `kept`: l'acconto resta al professionista (`full`: si è pagato tutto);
  * - `refunded`: l'acconto torna sempre.
- * `eurCents` è l'importo, se si conosce.
+ * `eurCents` è l'importo pagato, se si conosce. `capped`: supera il 30% del
+ * prezzo, quindi al professionista ne resta solo una parte (`keptEurCents`).
  */
-export type CancellationMoney = { kind: "none" } | { kind: "kept"; eurCents?: number | null; full?: boolean } | { kind: "refunded"; eurCents?: number | null; full?: boolean };
+export type CancellationMoney = { kind: "none" } | { kind: "kept"; eurCents?: number | null; full?: boolean; capped?: boolean; keptEurCents?: number | null } | { kind: "refunded"; eurCents?: number | null; full?: boolean };
 
 /** `plain` testo normale, `muted` grigio, `warning` ocra scuro (decisioni di Luca dell'11/11). */
 export type CancellationTone = "plain" | "muted" | "warning";
@@ -98,6 +112,10 @@ export type CancellationTermsInput = {
   /** `offer`: preventivo non ancora accettato; `booked`: lavoro fissato. */
   stage: "offer" | "booked";
   audience: "client" | "professional";
+  /** Fine del ripensamento di 14 giorni, se c'è: `phase` va calcolata con lo stesso valore. */
+  withdrawalUntil?: Date | string | null;
+  /** Adesso: serve solo a sapere se il preavviso chiesto è già passato. */
+  now?: Date;
   /** Il pagamento online è uno dei modi offerti: le frasi sui soldi iniziano con "Pagando online". */
   onlineIsOption?: boolean;
   /** Importi già formattati altrove (es. con spazi normali): di serie formatEurCents. */
@@ -121,6 +139,47 @@ function depositPhrase(money: Exclude<CancellationMoney, { kind: "none" }>, form
   return money.full ? `${paid} (${amount})` : `l'acconto di ${amount}`;
 }
 
+type KeptMoney = Extract<CancellationMoney, { kind: "kept" }>;
+
+/** Si è pagato più del 30% del prezzo: al professionista ne resta solo una parte. */
+function isCapped(money: KeptMoney): boolean {
+  return money.capped === true;
+}
+
+function cappedForClientText(money: KeptMoney, format: (eurCents: number) => string): string {
+  return money.keptEurCents
+    ? `al professionista restano ${format(money.keptEurCents)}, il ${MAX_KEPT_DEPOSIT_PERCENT}% del prezzo: il resto ti torna sulla carta.`
+    : `al professionista resta al massimo il ${MAX_KEPT_DEPOSIT_PERCENT}% del prezzo: il resto ti torna sulla carta.`;
+}
+
+function keptForProText(money: KeptMoney, format: (eurCents: number) => string): string {
+  if (isCapped(money)) return money.keptEurCents ? `a te restano ${format(money.keptEurCents)}, il ${MAX_KEPT_DEPOSIT_PERCENT}% del prezzo` : `a te resta al massimo il ${MAX_KEPT_DEPOSIT_PERCENT}% del prezzo`;
+  return `${depositPhrase(money, format, false).replace("quello che hai pagato online", "quello che ha pagato online")} resta a te`;
+}
+
+/**
+ * I soldi in gioco accettando un preventivo: quanto si paga ora e, se resta al
+ * professionista, solo fino al 30% del prezzo più basso.
+ */
+export function offerCancellationMoney(input: {
+  online: boolean;
+  keepsDeposit: boolean;
+  nowEurCents?: number | null;
+  full?: boolean;
+  priceMinEurCents: number;
+  depositPercent: number;
+}): CancellationMoney {
+  if (!input.online) return { kind: "none" };
+  if (!input.keepsDeposit) return { kind: "refunded", eurCents: input.nowEurCents, full: input.full };
+  const capped = input.depositPercent > MAX_KEPT_DEPOSIT_PERCENT;
+  return {
+    kind: "kept",
+    eurCents: input.nowEurCents,
+    full: input.full,
+    ...(capped ? { capped, keptEurCents: input.nowEurCents ? keptDepositEurCents(input.nowEurCents, input.priceMinEurCents) : null } : {}),
+  };
+}
+
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -132,10 +191,15 @@ function capitalize(text: string): string {
  * Luca l'11/11, docs/changelog/2026-11-11-rosso-solo-errori.md).
  */
 export function cancellationTerms(input: CancellationTermsInput): CancellationTerms {
-  const { phase, start, hours, money, stage, audience } = input;
+  const { phase, start, hours, stage, audience, withdrawalUntil } = input;
+  // Fino all'inizio del lavoro il cliente può ripensarci: quello che ha pagato gli torna sempre.
+  const covered = withdrawalCoversStart(start, withdrawalUntil);
+  const money: CancellationMoney = covered && input.money.kind === "kept" ? { kind: "refunded", eurCents: input.money.eurCents, full: input.money.full } : input.money;
+  // Il preavviso chiesto è già passato, ma annullare è ancora un diritto.
+  const pastNotice = !!withdrawalUntil && phase === "free" && isLateCancellation(start, hours, input.now);
   const format = input.formatAmount ?? formatEurCents;
   const notice = cancellationNoticeLabel(hours);
-  const until = freeCancellationUntilLabel(start, hours);
+  const until = freeCancellationUntilLabel(start, hours, withdrawalUntil);
   const prefix = input.onlineIsOption ? "Pagando online, " : "";
 
   if (phase === "over") return { notice: null, money: null };
@@ -148,15 +212,19 @@ export function cancellationTerms(input: CancellationTermsInput): CancellationTe
         notice: null,
         money:
           money.kind === "kept"
-            ? { text: `Il preavviso è iniziato: se il cliente annulla ora, ${depositPhrase(money, format, false).replace("quello che hai pagato online", "quello che ha pagato online")} resta a te.`, tone: "muted" }
+            ? { text: `Il preavviso è iniziato: se il cliente annulla ora, ${keptForProText(money, format)}.`, tone: "muted" }
             : null,
       };
+    }
+    if (covered) {
+      const back = money.kind === "refunded" ? ` e quello che ha pagato online gli torna` : "";
+      return { notice: null, money: { text: `Il cliente può annullare fino all'inizio del lavoro${back}: nei primi 14 giorni è un suo diritto.`, tone: "muted" } };
     }
     return {
       notice: null,
       money:
         money.kind === "kept"
-          ? { text: `Il cliente può annullare gratis fino a ${until}. Dopo, l'acconto resta a te.`, tone: "muted" }
+          ? { text: `Il cliente può annullare gratis fino a ${until}. Dopo, ${keptForProText({ ...money, eurCents: null, full: false }, format)}.`, tone: "muted" }
           : { text: `Se annulla, il cliente deve avvisarti entro ${until}.`, tone: "muted" },
     };
   }
@@ -176,6 +244,7 @@ export function cancellationTerms(input: CancellationTermsInput): CancellationTe
     const noticeLine: CancellationLine = { text: `Mancano meno di ${notice} all'appuntamento.`, tone: stage === "offer" ? "plain" : "muted" };
     if (money.kind === "kept") {
       const what = depositPhrase(money, format, !!input.onlineIsOption, stage);
+      if (isCapped(money)) return { notice: noticeLine, money: { text: `${prefix}${input.onlineIsOption ? "se" : "Se"} annulli, ${cappedForClientText(money, format)}`, tone: "warning" } };
       return { notice: noticeLine, money: { text: `${prefix}${input.onlineIsOption ? what : capitalize(what)} non è rimborsabile, anche se annulli.`, tone: "warning" } };
     }
     if (money.kind === "refunded") {
@@ -197,6 +266,20 @@ export function cancellationTerms(input: CancellationTermsInput): CancellationTe
     };
   }
 
+  // Preavviso passato ma ripensamento ancora valido: "avvisa almeno 24 ore prima" non si può più fare.
+  if (pastNotice) {
+    const what = money.kind === "none" ? null : depositPhrase(money, format, !!input.onlineIsOption, stage);
+    return {
+      notice: { text: "Se devi annullare, avvisa il professionista appena puoi.", tone: stage === "offer" ? "plain" : "muted" },
+      money: {
+        text: what
+          ? `${input.onlineIsOption ? "Pagando online, se" : "Se"} annulli ${covered ? "prima dell'appuntamento" : `entro ${until}`} ${what} ti torna sulla carta.`
+          : `Se annulli prima dell'appuntamento non paghi niente.`,
+        tone: "muted",
+      },
+    };
+  }
+
   // Prima del preavviso.
   const noticeLine: CancellationLine = {
     // Sempre con "Se devi annullare": da solo "Avvisa almeno 48 ore prima." non diceva di cosa
@@ -209,7 +292,7 @@ export function cancellationTerms(input: CancellationTermsInput): CancellationTe
     return {
       // A lavoro fissato la data esatta basta, "avvisa almeno 24 ore prima" la ripeterebbe.
       notice: stage === "booked" ? null : noticeLine,
-      money: { text: `${input.onlineIsOption ? "Pagando online: annullamento" : "Annullamento"} gratuito fino a ${until}. Dopo, ${what} non è rimborsabile.`, tone: "warning" },
+      money: { text: `${input.onlineIsOption ? "Pagando online: annullamento" : "Annullamento"} gratuito fino a ${until}. ${isCapped(money) ? `Dopo, ${cappedForClientText(money, format)}` : `Dopo, ${what} non è rimborsabile.`}`, tone: "warning" },
     };
   }
   if (money.kind === "refunded") {
@@ -240,19 +323,21 @@ export function cancellationTermsText(terms: CancellationTerms): string | null {
 
 /**
  * I soldi in gioco annullando un lavoro fissato: quanto è stato pagato online
- * e non ancora rimborsato, e se resta al professionista (§348). `totalMaxEurCents`
- * dice se si è pagato tutto (acconto al 100%).
+ * e non ancora rimborsato, e se resta al professionista (§348). `totals`
+ * dice se si è pagato tutto (acconto al 100%) e quanto può restare a lui.
  */
 export function bookingCancellationMoney(
   payment: { method: "ONLINE" | "DIRECT"; paidEurCents: number; refundedEurCents: number } | null | undefined,
   lateCancelKeepsDeposit: boolean,
-  totalMaxEurCents?: number,
+  totals?: { totalMinEurCents: number; totalMaxEurCents: number },
 ): CancellationMoney {
   if (!payment || payment.method !== "ONLINE") return { kind: "none" };
   const paid = Math.max(0, payment.paidEurCents - payment.refundedEurCents);
   if (paid <= 0) return { kind: "none" };
-  const full = totalMaxEurCents !== undefined && totalMaxEurCents > 0 && paid >= totalMaxEurCents;
-  return { kind: lateCancelKeepsDeposit ? "kept" : "refunded", eurCents: paid, full };
+  const full = !!totals && totals.totalMaxEurCents > 0 && paid >= totals.totalMaxEurCents;
+  if (!lateCancelKeepsDeposit) return { kind: "refunded", eurCents: paid, full };
+  const kept = keptDepositEurCents(paid, totals?.totalMinEurCents);
+  return { kind: "kept", eurCents: paid, full, ...(kept < paid ? { capped: true, keptEurCents: kept } : {}) };
 }
 
 /**
@@ -267,22 +352,24 @@ export function rescheduleCancellationLine(input: {
   end?: Date | string | null;
   hours: number | null | undefined;
   money: CancellationMoney;
+  withdrawalUntil?: Date | string | null;
   /** Chi sta scegliendo: il cliente accetta o propone, il professionista accetta la data del cliente. */
   audience: "client" | "professional";
   now?: Date;
   formatAmount?: (eurCents: number) => string;
 }): CancellationLine | null {
   const format = input.formatAmount ?? formatEurCents;
-  const phase = cancellationPhase(input.start, input.end, input.hours, input.now);
+  const phase = cancellationPhase(input.start, input.end, input.hours, input.now, input.withdrawalUntil);
   if (phase === "over") return null;
   const notice = cancellationNoticeLabel(input.hours);
   const kept = input.money.kind === "kept" ? input.money : null;
   const what = kept ? depositPhrase(kept, format, false, "booked") : null;
   if (phase === "free") {
-    if (!kept) return null;
+    // Nel ripensamento di 14 giorni l'acconto torna comunque: spostare non cambia niente.
+    if (!kept || withdrawalCoversStart(input.start, input.withdrawalUntil)) return null;
     return input.audience === "client"
-      ? { text: `Con questa data puoi annullare gratis fino a ${freeCancellationUntilLabel(input.start, input.hours)}.`, tone: "muted" }
-      : { text: `Con questa data il cliente può annullare gratis fino a ${freeCancellationUntilLabel(input.start, input.hours)}.`, tone: "muted" };
+      ? { text: `Con questa data puoi annullare gratis fino a ${freeCancellationUntilLabel(input.start, input.hours, input.withdrawalUntil)}.`, tone: "muted" }
+      : { text: `Con questa data il cliente può annullare gratis fino a ${freeCancellationUntilLabel(input.start, input.hours, input.withdrawalUntil)}.`, tone: "muted" };
   }
   // Dentro il preavviso o già iniziata. Senza acconto trattenuto si dice cosa
   // cambia se poi si annulla, come nella finestra "Annulla il lavoro" (quarta
@@ -292,11 +379,12 @@ export function rescheduleCancellationLine(input: {
   // ripeterla si leggeva "30 € più altri 30 €" (quarta prova alla cieca).
   const refunded = input.money.kind === "refunded" && input.money.eurCents ? format(input.money.eurCents) : null;
   if (input.audience === "professional") {
-    if (kept) return { text: `Con questa data il preavviso è già iniziato: se il cliente annulla, ${what?.replace("quello che hai pagato online", "quello che ha pagato online")} resta a te.`, tone: "muted" };
+    if (kept) return { text: `Con questa data il preavviso è già iniziato: se il cliente annulla, ${keptForProText(kept, format)}.`, tone: "muted" };
     return refunded
       ? { text: `Con questa data mancano meno di ${notice} all'appuntamento: se il cliente annulla, i ${refunded} che ha pagato online gli tornano, ma vedi che ha annullato all'ultimo.`, tone: "muted" }
       : { text: `Con questa data mancano meno di ${notice} all'appuntamento: se il cliente annulla non ti deve nulla, ma vedi che ha annullato all'ultimo.`, tone: "muted" };
   }
+  if (kept && isCapped(kept)) return { text: `Con questa data mancano meno di ${notice}: se poi annulli, ${cappedForClientText(kept, format)}`, tone: "warning" };
   if (kept) return { text: `Con questa data mancano meno di ${notice}: ${what} non sarà più rimborsabile, anche se annulli.`, tone: "warning" };
   return refunded
     ? { text: `Con questa data mancano meno di ${notice} all'appuntamento: se poi annulli, ${input.money.kind === "refunded" && input.money.full ? "quello che hai pagato online" : "l'acconto"} ti torna comunque sulla carta, ma il professionista vede che hai annullato all'ultimo.`, tone: "muted" }

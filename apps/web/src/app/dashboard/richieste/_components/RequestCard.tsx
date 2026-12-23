@@ -95,6 +95,8 @@ import {
   careTimeLabel,
   CARE_EXACT_TIMES_ERROR,
   timeSlotLabel,
+  MAX_KEPT_DEPOSIT_PERCENT,
+  WITHDRAWAL_KEEP_DEPOSIT_NOTE,
 } from "@professionisti/shared";
 import { Avatar, Badge, Chip, Icon, Surface, Text, XStack, YStack, brand, radiusDoc, type IconName } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -1785,7 +1787,7 @@ export function RequestCard({
                     .join("; ")}
                   {lead.quote.paymentOptions.some(paymentChoiceIsOnline) ? ` (acconto online ${lead.quote.depositPercent}%)` : ""}
                   {`. Preavviso per annullare: ${cancellationNoticeLabel(lead.quote.cancellationNoticeHours)}`}
-                  {lead.quote.lateCancelKeepsDeposit ? ", poi l'acconto resta a te" : ""}
+                  {lead.quote.lateCancelKeepsDeposit ? ", poi l'acconto resta a te, al massimo il 30% del prezzo" : ""}
                 </Text>
               ) : null}
               {lead.quote.repeatEvery ? (
@@ -1836,10 +1838,12 @@ export function RequestCard({
           {booking?.status === "CONFIRMED" && lead.quote ? (
             <CancellationTermsLines
               terms={cancellationTerms({
-                phase: cancellationPhase(booking.scheduledAt, booking.scheduledEndAt, lead.quote.cancellationNoticeHours, now),
+                phase: cancellationPhase(booking.scheduledAt, booking.scheduledEndAt, lead.quote.cancellationNoticeHours, now, booking.withdrawalUntil),
                 start: booking.scheduledAt,
                 hours: lead.quote.cancellationNoticeHours,
-                money: bookingCancellationMoney(booking.payment, booking.depositKeptOnLateCancel),
+                money: bookingCancellationMoney(booking.payment, booking.depositKeptOnLateCancel, quotePriceTotals(lead.quote.items)),
+                withdrawalUntil: booking.withdrawalUntil,
+                now,
                 stage: "booked",
                 audience: "professional",
               })}
@@ -2026,7 +2030,8 @@ export function RequestCard({
                     start: lead.quote.clientProposedDate,
                     end: lead.quote.clientProposedEndDate,
                     hours: lead.quote.cancellationNoticeHours,
-                    money: bookingCancellationMoney(booking.payment, booking.depositKeptOnLateCancel),
+                    withdrawalUntil: booking.withdrawalUntil,
+                    money: bookingCancellationMoney(booking.payment, booking.depositKeptOnLateCancel, quotePriceTotals(lead.quote.items)),
                     audience: "professional",
                     now,
                   });
@@ -2816,13 +2821,20 @@ export function RequestCard({
                     </Text>
                     {[
                       { keep: false, label: "Torna sempre al cliente" },
-                      { keep: true, label: "Resta a me, non è rimborsabile" },
+                      { keep: true, label: `Resta a me, al massimo il ${MAX_KEPT_DEPOSIT_PERCENT}% del prezzo` },
                     ].map((option) => (
                       <label key={String(option.keep)} style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontSize: 16, color: brand.grafite, minHeight: 32 }}>
                         <input type="radio" name={`keep-deposit-${lead.id}`} checked={keepDeposit === option.keep} onChange={() => setKeepDeposit(option.keep)} style={QUOTE_CHECKBOX_STYLE} />
                         {option.label}
                       </label>
                     ))}
+                    {/* Nei 14 giorni del ripensamento l'acconto torna comunque: detto accanto alla scelta
+                        (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md). */}
+                    {keepDeposit && gr.withdrawalApplies ? (
+                      <Text fontSize={13} color={brand.grafite70} data-testid="keep-deposit-withdrawal">
+                        {WITHDRAWAL_KEEP_DEPOSIT_NOTE}
+                      </Text>
+                    ) : null}
                   </YStack>
                 ) : null}
                 {/* Preavviso più lungo del tempo che manca (collaudo C-08). */}
@@ -2837,9 +2849,9 @@ export function RequestCard({
                   ) : (
                     <Text fontSize={13} color={brand.grafite70}>
                       L&apos;appuntamento è tra meno di {cancellationNoticeLabel(CANCELLATION_NOTICE_OPTIONS[0])}: il preavviso per questo lavoro è già passato.
-                      {onlinePayments && paymentOptions.some(paymentChoiceIsOnline) && keepDeposit && !gr.meetingMode
+                      {onlinePayments && paymentOptions.some(paymentChoiceIsOnline) && keepDeposit && !gr.meetingMode && !gr.withdrawalApplies
                         ? " Se il cliente annulla, l'acconto online resta a te: glielo diciamo prima che accetti."
-                        : " Se il cliente annulla non paga niente: glielo diciamo prima che accetti."}
+                        : " Se il cliente annulla non perde niente: glielo diciamo prima che accetti."}
                     </Text>
                   )
                 ) : null}

@@ -152,7 +152,7 @@ export const FAQ: readonly FaqItem[] = [
     topic: "Annullare e problemi",
     question: "Posso annullare un lavoro?",
     answer:
-      "Sì, dalla scheda del lavoro fino all'orario d'inizio. Un acconto pagato online ti torna per intero, salvo che annulli dentro il preavviso scritto nel preventivo e il professionista abbia scelto di trattenerlo: lo vedi prima di accettare.",
+      "Sì, dalla scheda del lavoro fino all'orario d'inizio. Nei primi 14 giorni da quando accetti, un acconto pagato online ti torna sempre. Dopo, se annulli tardi, il professionista può tenere al massimo il 30% del prezzo: lo leggi prima di accettare. Con chi lavora da privato, le babysitter e i traslochi con una data valgono subito le regole del preventivo.",
     answerWithoutOnline: "Sì, dalla scheda del lavoro fino all'orario d'inizio. Il professionista riceve subito l'avviso.",
     more: "/problemi-e-rimborsi#prima-del-lavoro",
   },

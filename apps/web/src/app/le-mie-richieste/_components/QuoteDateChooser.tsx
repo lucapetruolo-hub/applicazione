@@ -193,7 +193,8 @@ export function QuoteDateChooser({
                   start: `${date}T${startTime}:00.000Z`,
                   end: endTime && /^\d{2}:\d{2}$/.test(endTime) ? `${date}T${endTime}:00.000Z` : null,
                   hours: booking.cancellationNoticeHours,
-                  money: bookingCancellationMoney(booking.payment, booking.lateCancelKeepsDeposit, quotePriceTotals(booking.quoteItems).totalMaxEurCents),
+    withdrawalUntil: booking.withdrawalUntil,
+                  money: bookingCancellationMoney(booking.payment, booking.lateCancelKeepsDeposit, quotePriceTotals(booking.quoteItems)),
                   audience: "client",
                   now,
                 });

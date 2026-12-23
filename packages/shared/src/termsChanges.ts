@@ -246,6 +246,9 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
       // docs/changelog/2026-12-23-clausole-da-approvare.md
       "Punto 4: chi lavora con partita IVA o come azienda approva a parte i punti 2, 4, 5, 6, 9 e 10, con un codice ricevuto per email, prima di mandare un preventivo nuovo.",
       "Punto 5: scritto l'importo della commissione che Stripe applica al professionista su ogni contestazione bancaria, oggi 20 €.",
+      // docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md
+      "Punti 5 e 11: nei 14 giorni dall'accettazione il cliente che annulla riprende sempre l'acconto. Dopo, se annulla tardi e il preventivo lo prevede, al professionista resta al massimo il 30% del prezzo.",
+      "Punto 11: il recesso vale anche per i lavori urgenti; non vale per le babysitter e per i traslochi con una data fissata.",
     ],
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,

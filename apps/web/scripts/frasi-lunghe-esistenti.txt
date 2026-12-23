@@ -31,9 +31,7 @@ apps/web/src/app/problemi-e-rimborsi/page.tsx	Hai X giorni dopo che il professio
 apps/web/src/app/problemi-e-rimborsi/page.tsx	I soldi pagati online passano al professionista X giorni dopo che ha segnato il lavoro com
 apps/web/src/app/problemi-e-rimborsi/page.tsx	Per 2 anni, da "Segnala un problema", nel menu della scheda del lavoro: descrivi il proble
 apps/web/src/app/problemi-e-rimborsi/page.tsx	Puoi sempre contestare un pagamento con carta presso la tua banca, ma ti conviene prima se
-apps/web/src/app/problemi-e-rimborsi/page.tsx	Se annulli con meno preavviso di quello scritto nel preventivo, il professionista può tene
 apps/web/src/app/problemi-e-rimborsi/page.tsx	Se hai pagato online, o se lui non risponde, decide il nostro team dopo aver sentito entra
-apps/web/src/app/problemi-e-rimborsi/page.tsx	Solo se annulli dentro il preavviso scritto nel preventivo (per esempio 24 o 48 ore prima)
 apps/web/src/app/problemi-e-rimborsi/page.tsx	X giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai gi
 apps/web/src/components/GuidedRequestForm.tsx	Oggi nessuno fa questo lavoro vicino a te: la teniamo aperta 60 giorni e la mandiamo da so
 apps/web/src/components/OnlinePaymentsTermsNote.tsx	Il pagamento online non è ancora attivo: fino alla sua attivazione tutti i lavori si pagan
@@ -52,7 +50,6 @@ packages/shared/src/faq.ts	Per poche ore l'anno, con il Libretto Famiglia dell'I
 packages/shared/src/faq.ts	Se dopo 2 giorni non ne è arrivato nessuno, la richiesta compare anche in "Lavori cercati"
 packages/shared/src/faq.ts	Se ti servono più lavori puoi passare a Plus o Pro anche durante i mesi gratis: paghi il p
 packages/shared/src/faq.ts	Sì, per email e, se lo ha acceso, su WhatsApp, circa 24 ore prima, con i pulsanti "Ci sarò
-packages/shared/src/faq.ts	Un acconto pagato online ti torna per intero, salvo che annulli dentro il preavviso scritt
 packages/shared/src/faq.ts	È la parte che paghi online quando accetti il preventivo: è una percentuale del prezzo più
 packages/shared/src/faqHome.ts	Se vuoi la detrazione fiscale per i lavori in casa, di solito serve un bonifico fatto appo
 packages/shared/src/fiscalCompleteness.ts	Per i lavori con questa persona non valgono i diritti del consumatore, come quello di ripe

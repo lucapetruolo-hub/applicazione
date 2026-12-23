@@ -1045,6 +1045,7 @@ export class QuotesService {
       where: { id: bookingId },
       select: {
         cancellationNoticeHours: true,
+        withdrawalUntil: true,
         acceptedTerms: true,
         finalAmountEurCents: true,
         jobPayment: true,
@@ -1055,10 +1056,10 @@ export class QuotesService {
     const money = bookingCancellationMoney(
       toJobPaymentSummary(row.jobPayment, row.finalAmountEurCents),
       depositKeptOnLateCancel(row.quote?.lateCancelKeepsDeposit, row.acceptedTerms),
-      quotePriceTotals(row.quote?.items ?? []).totalMaxEurCents,
+      quotePriceTotals(row.quote?.items ?? []),
     );
     return cancellationTermsText(
-      cancellationTerms({ phase: cancellationPhase(start, end, row.cancellationNoticeHours, now), start, hours: row.cancellationNoticeHours, money, stage: "booked", audience }),
+      cancellationTerms({ phase: cancellationPhase(start, end, row.cancellationNoticeHours, now, row.withdrawalUntil), start, hours: row.cancellationNoticeHours, money, withdrawalUntil: row.withdrawalUntil, now, stage: "booked", audience }),
     );
   }
 

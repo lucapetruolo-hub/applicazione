@@ -202,7 +202,7 @@ export class BookingRemindersService {
     for (const booking of bookings) {
       const deadline = depositDeadline(booking, now);
       if (!deadline) continue;
-      const { sendFrom } = depositReminderTimes(booking.scheduledAt, booking.cancellationNoticeHours ?? 24);
+      const { sendFrom } = depositReminderTimes(booking.scheduledAt, booking.cancellationNoticeHours ?? 24, booking.withdrawalUntil);
       // Troppo vicino alla fine del preavviso: vale l'email del giorno prima.
       if (wall.getTime() < sendFrom.getTime() || wall.getTime() >= deadline.getTime() - 60 * 60 * 1000) continue;
       // Segnata prima di mandare: un solo tentativo, mai un doppione.

@@ -125,6 +125,8 @@ export class RecurringJobsService {
             scheduledAt: start,
             scheduledEndAt: end,
             cancellationNoticeHours: first.cancellationNoticeHours,
+            // Un solo ripensamento per tutta la serie, dalla prima accettazione.
+            withdrawalUntil: first.withdrawalUntil,
             serviceMode: first.serviceMode,
             // Ora già occupata (per esempio un lavoro preso prima che la visita entrasse in agenda): salta da sola e lo sanno tutti e due.
             status: busy ? "CANCELED" : "CONFIRMED",

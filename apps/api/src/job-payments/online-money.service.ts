@@ -26,6 +26,8 @@ import {
   splitVatEurCents,
   vatOnEurCents,
   type JobPaymentOnlineStage,
+  keptDepositEurCents,
+  MAX_KEPT_DEPOSIT_PERCENT,
 } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { AuditLogService } from "../audit-log/audit-log.service";
@@ -1331,11 +1333,28 @@ export class OnlineMoneyService {
    * preventivo lo prevedeva (docs/CHANGELOG.md §348). L'acconto pagato vale
    * come importo del lavoro e passa al professionista dopo i soliti giorni
    * di blocco, con la stessa commissione. Restituisce quanto resta a lui.
+   *
+   * Al massimo il 30% del prezzo più basso (Luca, 23/12/2026,
+   * docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md): quello che il
+   * cliente ha pagato in più gli torna subito. Se Stripe non risponde passa
+   * alla Finanza in "Pagamenti e rimborsi", e i soldi restano bloccati finché
+   * non è partito.
    */
-  async keepDeposit(jobPaymentId: string): Promise<number> {
-    const jp = await this.prisma.jobPayment.findUniqueOrThrow({ where: { id: jobPaymentId } });
-    const kept = jp.paidEurCents - jp.refundedEurCents;
-    if (jp.paymentMethod !== "MANOVIA" || jp.releasedAt || kept <= 0) return 0;
+  async keepDeposit(jobPaymentId: string, priceMinEurCents: number | null = null, byUserId: string | null = null): Promise<number> {
+    const jp = await this.prisma.jobPayment.findUniqueOrThrow({ where: { id: jobPaymentId }, include: { booking: { select: { clientId: true } } } });
+    const paid = jp.paidEurCents - jp.refundedEurCents;
+    if (jp.paymentMethod !== "MANOVIA" || jp.releasedAt || paid <= 0) return 0;
+    const kept = keptDepositEurCents(paid, priceMinEurCents);
+    if (kept < paid) {
+      try {
+        await this.refundOnline(jp.id, paid - kept, `Lavoro annullato tardi: al professionista resta al massimo il ${MAX_KEPT_DEPOSIT_PERCENT}% del prezzo.`, byUserId);
+      } catch (err) {
+        this.logger.error(`Rimborso oltre il ${MAX_KEPT_DEPOSIT_PERCENT}% non riuscito per ${jp.id}: ${(err as Error).message}`);
+        await this.prisma.refund.create({
+          data: { jobPaymentId: jp.id, amountEurCents: paid - kept, reason: `Lavoro annullato tardi: quanto supera il ${MAX_KEPT_DEPOSIT_PERCENT}% del prezzo (automatico non riuscito).`, requestedById: jp.booking.clientId },
+        });
+      }
+    }
     const appFee = onlineFeeWithVatEurCents(kept);
     await this.prisma.jobPayment.update({
       where: { id: jp.id },
@@ -1684,6 +1703,8 @@ export class OnlineMoneyService {
     // Acconto trattenuto per un annullamento dentro il preavviso (§348): il
     // lavoro non si fa, l'importo è l'acconto e si sblocca alla scadenza.
     const keptOnCancel = !!jp.depositKeptAt && booking.status === "CANCELED";
+    // La parte da ridare al cliente non è ancora partita: niente bonifico prima.
+    if (keptOnCancel && (await this.prisma.refund.count({ where: { jobPaymentId: jp.id, status: { in: ["REQUESTED", "APPROVED"] } } })) > 0) return false;
     const can = keptOnCancel
       ? jp.onlineStage === "PAID" && !issueOpen && !!jp.releaseDueAt && now.getTime() >= jp.releaseDueAt.getTime()
       : onlineCanRelease({

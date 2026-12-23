@@ -10,6 +10,7 @@ import {
   NO_SHOW_REPORT_DAYS,
   ONLINE_RELEASE_DAYS,
   ONLINE_RELEASE_RULE,
+  MAX_KEPT_DEPOSIT_PERCENT,
   PAYMENT_MODE_NAME,
 } from "@professionisti/shared";
 
@@ -29,11 +30,12 @@ export default function ProblemiERimborsiPage() {
   return (
     <LegalPage
       title="Problemi e rimborsi"
-      updatedAt="22 dicembre 2026"
+      updatedAt="23 dicembre 2026"
       intro={
         <LegalSummary
           points={[
-            `Prima del lavoro puoi annullare: l'acconto pagato online ti torna, salvo che annulli dentro il preavviso indicato nel preventivo.`,
+            `Prima del lavoro puoi annullare. Con chi ha la partita IVA, se annulli nei primi 14 giorni l'acconto pagato online ti torna tutto, tranne che per babysitter e traslochi.`,
+            `Con chi ha il bollino "Privato", o passati i 14 giorni, se avvisi troppo tardi il professionista può tenerne una parte.`,
             `Se il professionista non si presenta o il lavoro non va bene, segnalalo entro ${BAD_WORK_REPORT_DAYS} giorni e prima di confermare che è terminato.`,
             `Se hai pagato online e non vi accordate decide il nostro team e, se hai ragione, ti rimborsa il professionista.`,
             "Dopo i 7 giorni puoi ancora scrivere al professionista: niente rimborso dal sito, ma resta la garanzia di legge.",
@@ -103,7 +105,7 @@ export default function ProblemiERimborsiPage() {
                     ["Non è una garanzia sul lavoro", "Del lavoro risponde il professionista. Il sito non paga danni e non ti rimborsa più di quello che hai pagato online."],
                     ["Non vale per i soldi dati al professionista", `Quello che paghi direttamente a lui non passa dal sito. Se scegli "acconto con la carta, il resto direttamente a lui", vale solo per l'acconto.`],
                     ["Non vale dopo", `Dopo la tua conferma, o passati i ${ONLINE_RELEASE_DAYS} giorni senza segnalazioni, i soldi sono del professionista e il sito non può più rimborsarti.`],
-                    ["Se annulli all'ultimo", "Se annulli con meno preavviso di quello scritto nel preventivo, il professionista può tenere l'acconto, ma solo se l'ha scritto nel preventivo: lo leggi prima di accettare."],
+                    ["Se annulli all'ultimo", `Se avvisi troppo tardi il professionista può tenere una parte dell'acconto: mai più del ${MAX_KEPT_DEPOSIT_PERCENT}% del prezzo. Con la partita IVA non può farlo nei primi 14 giorni, tranne che per babysitter e traslochi: vedi "Quando l'acconto ti torna".`],
                   ],
                 },
               ]}
@@ -115,12 +117,24 @@ export default function ProblemiERimborsiPage() {
           heading: "Prima del lavoro: annullare",
           body: (
             <>
-              Puoi annullare il lavoro dalla sua scheda fino all&apos;orario d&apos;inizio. Se hai pagato un acconto online ti torna per
-              intero sulla carta, ripreso dal conto del professionista. Solo se annulli dentro il preavviso scritto nel preventivo (per esempio 24 o 48
-              ore prima) e il professionista ha scelto di trattenerlo, l&apos;acconto resta a lui: lo vedi prima di accettare. Se annulla il
-              professionista, l&apos;acconto ti torna sempre. Un lavoro annullato si riapre solo se siete d&apos;accordo entrambi. Se sei un
-              consumatore hai anche il diritto di recesso (<Link href="/termini#recesso">Termini, punto 11</Link>).
+              Puoi annullare il lavoro dalla sua scheda fino all&apos;orario d&apos;inizio. Quello che hai pagato online ti torna sulla
+              carta, tranne nel caso scritto sotto. Un lavoro annullato si riapre solo se siete d&apos;accordo entrambi.
             </>
+          ),
+          after: (
+            <LegalList
+              items={[
+                {
+                  title: "Quando l'acconto ti torna",
+                  rows: [
+                    ["Con chi ha la partita IVA, nei primi 14 giorni da quando accetti", "Ti torna sempre tutto, anche se annulli un'ora prima. Per legge puoi ripensarci: si chiama diritto di recesso."],
+                    ["Dopo i 14 giorni", `Ti torna tutto se avvisi in tempo, cioè prima del preavviso scritto nel preventivo (per esempio 24 ore). Se avvisi più tardi, il professionista può tenere al massimo il ${MAX_KEPT_DEPOSIT_PERCENT}% del prezzo. Può farlo solo se l'ha scritto nel preventivo: lo leggi prima di accettare.`],
+                    ["Se annulla il professionista", "Ti torna sempre tutto."],
+                    ["Chi non ha i 14 giorni", 'Chi sceglie un professionista con il bollino "Privato", una babysitter o un trasloco con la data fissata. Lì vale da subito la regola "Dopo i 14 giorni".'],
+                  ],
+                },
+              ]}
+            />
           ),
         },
         {

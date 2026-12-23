@@ -11,6 +11,7 @@ import {
   looksLikeCompanyName,
   profileTextContactMessage,
   publicProfessionalKindOf,
+  noWithdrawalReason,
   publicTraderStatusOf,
   completedJobsByTrade,
   findComuneByName,
@@ -2321,6 +2322,8 @@ export class ProfessionalsService {
     // dell'utente): solo i numeri, mai chi sono né cosa hanno offerto. Due
     // query raggruppate per l'intera pagina, mai una per richiesta.
     const requestIds = [...new Set(leads.map((lead) => lead.guidedRequest.id))];
+    const worker = await this.prisma.professionalProfile.findUnique({ where: { id: professionalProfileId }, select: { businessName: true, fiscalProfile: { select: { entityType: true } } } });
+    const workerTraderStatus = publicTraderStatusOf(worker?.fiscalProfile?.entityType, worker?.businessName);
     const [leadCounts, quoteCounts] =
       requestIds.length > 0
         ? await Promise.all([
@@ -2485,6 +2488,7 @@ export class ProfessionalsService {
           categoryLabel: lead.guidedRequest.waitingTrade ?? lead.guidedRequest.category.label,
           // Per i mestieri a visite ripetute il preventivo offre il lavoro ricorrente (docs/changelog/2026-11-09-lavori-ricorrenti.md).
           categorySlug: lead.guidedRequest.category.slug,
+          withdrawalApplies: noWithdrawalReason({ traderStatus: workerTraderStatus, categorySlug: lead.guidedRequest.category.slug, description: lead.guidedRequest.description }) === null,
           description: lead.guidedRequest.description,
           city: lead.guidedRequest.city,
           // Solo il nome finché il preventivo non è accettato, il cognome
@@ -2812,6 +2816,7 @@ export class ProfessionalsService {
         skippedDays: booking.skippedDays,
         arrivalTime: booking.arrivalTime,
         // Con il testo letto dal cliente (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
+        withdrawalUntil: booking.withdrawalUntil?.toISOString() ?? null,
         depositKeptOnLateCancel: depositKeptOnLateCancel(booking.ownQuote?.lateCancelKeepsDeposit, booking.acceptedTerms),
         createdAt: booking.createdAt.toISOString(),
         updatedAt: booking.updatedAt.toISOString(),

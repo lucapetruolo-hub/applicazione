@@ -1227,7 +1227,7 @@ const BUILDERS: Record<string, Builder> = {
       ...(typeof payload.lateNotice === "string" ? [`Ha annullato con meno di ${payload.lateNotice} di preavviso.`] : []),
       // Acconto trattenuto come scritto nel preventivo (docs/CHANGELOG.md §348).
       ...(typeof payload.keptDepositEurCents === "number"
-        ? [`Come scritto nel tuo preventivo, l'acconto di **${formatEur(payload.keptDepositEurCents)}** resta a te: lo ricevi tra ${ONLINE_RELEASE_DAYS} giorni.`]
+        ? [`Come scritto nel tuo preventivo, di quello che ha pagato online restano a te **${formatEur(payload.keptDepositEurCents)}**: li ricevi tra ${ONLINE_RELEASE_DAYS} giorni.`]
         : []),
     ],
     details: proJobDetails(ctx),

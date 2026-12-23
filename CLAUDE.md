@@ -294,7 +294,10 @@ prima di toccare abbonamenti, pagamenti, fatture o categorie. In breve:
   da oggi (`paidUpgradeEurCents`). I
   clienti dal link personale `/p/<codice>` non contano nei lavori.
 - **Pagamento dei lavori**: diretto oppure online con Stripe (acconto e
-  saldo sul conto del professionista, trattenuta unica 7% + IVA). Dal
+  saldo sul conto del professionista, trattenuta unica 7% + IVA). Se il
+  cliente annulla: entro 14 giorni con la partita IVA l'acconto torna tutto,
+  dopo resta al massimo il 30% del prezzo
+  (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md). Dal
   3/12/2026 nessun tetto online e conti nuovi con le perdite a carico di
   Stripe (docs/changelog/2026-12-03-perdite-a-stripe-senza-tetto.md).
 - **Documenti**: fatture nostre `COM` (trattenute del mese) e `ABB`

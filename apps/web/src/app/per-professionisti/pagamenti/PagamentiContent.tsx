@@ -203,9 +203,13 @@ export function PagamentiContent() {
           {/* Cosa succede all'acconto se il lavoro salta: prima la pagina non lo diceva (Luca, 20/12/2026). Stesse regole di
               `refundOnCancel` e `keepDepositOnLateCancel` (apps/api/src/job-payments/job-payments.service.ts). */}
           <Point n={6} id="annullato" title="Se il lavoro viene annullato">
-            Se annulla il cliente, quello che ha pagato online gli torna per intero. L&apos;acconto resta a te in un solo caso: nel
-            preventivo hai scelto di tenerlo e il cliente annulla con meno preavviso di quello scritto lì. Il cliente lo legge prima di
-            accettare. Se annulli tu, gli torna sempre tutto.
+            Se annulla il cliente, quello che ha pagato online gli torna per intero. L&apos;acconto resta a te solo se nel preventivo hai
+            scelto di tenerlo e il cliente annulla tardi, con meno preavviso di quello scritto lì. Puoi tenere al massimo il 30% del
+            prezzo. Se annulli tu, gli torna sempre tutto.
+          </Point>
+          <Point n={7} id="ripensamento" title="Il cliente può ripensarci per 14 giorni">
+            Se hai la partita IVA, per legge il cliente ha 14 giorni da quando accetta per ripensarci. In quei giorni può annullare
+            fino all&apos;inizio del lavoro e l&apos;acconto gli torna sempre. Non vale per babysitter e trasporti con una data fissata.
           </Point>
           <P>
             Per offrire l&apos;acconto online attiva i pagamenti in Fisco e pagamenti, nella tua area: Stripe ti chiede i dati e

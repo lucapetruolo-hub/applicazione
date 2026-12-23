@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { BookingsService } from "./bookings.service";
-import { JOB_ISSUE_PHOTO_MISSING, wallClockNow } from "@professionisti/shared";
+import { JOB_ISSUE_PHOTO_MISSING, wallClockNow, withdrawalEnd } from "@professionisti/shared";
 
 /**
  * Flusso critico: creazione della Booking dall'accettazione di un
@@ -77,7 +77,7 @@ function baseQuote(overrides: Record<string, unknown> = {}) {
       city: "Latina",
       province: "LT",
       description: "Rubinetto che perde",
-      category: { label: "Idraulico" },
+      category: { label: "Idraulico", slug: "idraulico" },
     },
     professionalProfile: { userId: "pro-user-1" },
     ...overrides,
@@ -572,12 +572,28 @@ describe("BookingsService.cancelForClient — solo prima dell'appuntamento (§34
     const scheduledAt = new Date(wallClockNow().getTime() + 10 * 60 * 60_000);
     prisma.booking.findUnique.mockResolvedValue({
       id: "b-1", clientId: "client-1", professionalProfileId: "pro-1", status: "CONFIRMED", scheduledAt, cancellationNoticeHours: 24,
-      quote: { guidedRequestId: "gr-1", lateCancelKeepsDeposit: true },
+      quote: { guidedRequestId: "gr-1", lateCancelKeepsDeposit: true, items: [{ priceMinEurCents: 12000, priceMaxEurCents: 15000 }] },
     });
     await expect(service.cancelForClient("client-1", "b-1")).resolves.toMatchObject({ keptDepositEurCents: 2400 });
-    expect(jobPaymentsService.keepDepositOnLateCancel).toHaveBeenCalledWith("b-1");
+    // Con il prezzo più basso: al professionista resta al massimo il 30%.
+    expect(jobPaymentsService.keepDepositOnLateCancel).toHaveBeenCalledWith("b-1", 12000, "client-1");
     expect(jobPaymentsService.refundOnCancel).not.toHaveBeenCalled();
     expect(notificationsService.notify).toHaveBeenCalledWith("pro-user-1", "BOOKING_CANCELED_BY_CLIENT", expect.objectContaining({ keptDepositEurCents: 2400 }));
+  });
+
+  it("nei 14 giorni del ripensamento l'acconto torna anche a un'ora dal lavoro, e non è un annullamento all'ultimo (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md)", async () => {
+    const { service, prisma, notificationsService, jobPaymentsService } = buildService({ professionalProfile: { findUnique: vi.fn().mockResolvedValue({ userId: "pro-user-1" }) } });
+    const scheduledAt = new Date(wallClockNow().getTime() + 60 * 60_000);
+    const job = {
+      id: "b-1", clientId: "client-1", professionalProfileId: "pro-1", status: "CONFIRMED", scheduledAt, cancellationNoticeHours: 24,
+      quote: { guidedRequestId: "gr-1", lateCancelKeepsDeposit: true, items: [] },
+    };
+    prisma.booking.findUnique.mockResolvedValue({ ...job, withdrawalUntil: withdrawalEnd() });
+    await expect(service.cancelForClient("client-1", "b-1")).resolves.toMatchObject({ keptDepositEurCents: 0 });
+    expect(jobPaymentsService.keepDepositOnLateCancel).not.toHaveBeenCalled();
+    expect(jobPaymentsService.refundOnCancel).toHaveBeenCalledWith("b-1", "client-1");
+    expect(prisma.booking.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ canceledLate: false }) }));
+    expect(notificationsService.notify).toHaveBeenCalledWith("pro-user-1", "BOOKING_CANCELED_BY_CLIENT", expect.not.objectContaining({ lateNotice: expect.anything() }));
   });
 
   it("con l'acconto trattenuto nel preventivo ma annullando in tempo (§348) l'acconto torna al cliente", async () => {
@@ -791,12 +807,16 @@ describe("Accetta: controllo sul server e testo salvato (docs/changelog/2026-11-
   // annullamento gratuito fino a martedì 30/9 alle 10:00 italiane (08:00 UTC, ora legale).
   const FREE_NOW = new Date("2037-09-30T07:00:00Z");
   const LATE_NOW = new Date("2037-09-30T08:03:00Z");
+  // Con chi lavora da privato: con la partita IVA nei primi 14 giorni si annulla sempre gratis
+  // (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md).
+  const privateQuote = (overrides: Record<string, unknown>) =>
+    baseQuote({ professionalProfile: { userId: "pro-user-1", fiscalProfile: { entityType: "PRIVATE_INDIVIDUAL" } }, ...overrides });
   afterEach(() => vi.useRealTimers());
 
   it("il cliente ha letto 'gratuito fino a' e intanto il preavviso è iniziato: 409, rileggi e conferma, nessun lavoro", async () => {
     vi.useFakeTimers({ now: LATE_NOW, toFake: ["Date"] });
     const { service, prisma } = buildService();
-    prisma.quote.findUnique.mockResolvedValue(baseQuote({ cancellationNoticeHours: 24 }));
+    prisma.quote.findUnique.mockResolvedValue(privateQuote({ cancellationNoticeHours: 24 }));
     const error = await service.createFromQuote("client-1", "quote-1", "DIRECT", undefined, { phase: "free" }).catch((err: unknown) => err);
     expect(error).toBeInstanceOf(ConflictException);
     expect((error as ConflictException).getResponse()).toMatchObject({ code: "CANCELLATION_TERMS_CHANGED", message: "Il tempo per annullare gratis è appena scaduto: rileggi e conferma." });
@@ -806,14 +826,14 @@ describe("Accetta: controllo sul server e testo salvato (docs/changelog/2026-11-
   it("letto 'mancano meno di' e l'appuntamento è iniziato: chiede di rileggere", async () => {
     vi.useFakeTimers({ now: new Date("2037-10-01T08:10:00Z"), toFake: ["Date"] });
     const { service, prisma } = buildService();
-    prisma.quote.findUnique.mockResolvedValue(baseQuote({ cancellationNoticeHours: 24 }));
+    prisma.quote.findUnique.mockResolvedValue(privateQuote({ cancellationNoticeHours: 24 }));
     await expect(service.createFromQuote("client-1", "quote-1", "DIRECT", undefined, { phase: "late" })).rejects.toThrow("L'appuntamento è appena iniziato: rileggi e conferma.");
   });
 
   it("accettato in tempo: il lavoro nasce con frasi, cifre, ora di lettura e di accettazione", async () => {
     vi.useFakeTimers({ now: FREE_NOW, toFake: ["Date"] });
     const { service, prisma } = buildService();
-    prisma.quote.findUnique.mockResolvedValue(baseQuote({ cancellationNoticeHours: 24 }));
+    prisma.quote.findUnique.mockResolvedValue(privateQuote({ cancellationNoticeHours: 24 }));
     prisma.booking.create.mockImplementation(({ data }: { data: Record<string, unknown> }) => Promise.resolve({ id: "b-new", ...data }));
     await service.createFromQuote("client-1", "quote-1", "DIRECT", undefined, { phase: "free", at: "2037-09-30T06:58:00.000Z" });
     const data = (prisma.booking.create.mock.calls[0] as [{ data: Record<string, unknown> }])[0].data;
@@ -833,7 +853,7 @@ describe("Accetta: controllo sul server e testo salvato (docs/changelog/2026-11-
   it("sito vecchio che non manda cosa ha letto: nessun blocco, il testo si salva lo stesso", async () => {
     vi.useFakeTimers({ now: LATE_NOW, toFake: ["Date"] });
     const { service, prisma } = buildService();
-    prisma.quote.findUnique.mockResolvedValue(baseQuote({ cancellationNoticeHours: 24 }));
+    prisma.quote.findUnique.mockResolvedValue(privateQuote({ cancellationNoticeHours: 24 }));
     prisma.booking.create.mockImplementation(({ data }: { data: Record<string, unknown> }) => Promise.resolve({ id: "b-new", ...data }));
     await service.createFromQuote("client-1", "quote-1");
     expect((prisma.booking.create.mock.calls[0] as [{ data: Record<string, unknown> }])[0].data.acceptedTerms).toMatchObject({ phaseSeen: null, phaseAtAcceptance: "late", notice: "Mancano meno di 24 ore all'appuntamento." });
@@ -843,7 +863,7 @@ describe("Accetta: controllo sul server e testo salvato (docs/changelog/2026-11-
     process.env.STRIPE_SECRET_KEY = "sk_test";
     vi.useFakeTimers({ now: FREE_NOW, toFake: ["Date"] });
     const { service, prisma, jobPaymentsService } = buildService();
-    prisma.quote.findUnique.mockResolvedValue(baseQuote({ cancellationNoticeHours: 24, paymentOptions: ["ONLINE"], depositPercent: 20 }));
+    prisma.quote.findUnique.mockResolvedValue(privateQuote({ cancellationNoticeHours: 24, paymentOptions: ["ONLINE"], depositPercent: 20 }));
     await service.createFromQuote("client-1", "quote-1", "ONLINE", undefined, { phase: "free", at: "2037-09-30T06:58:00.000Z" });
     expect(jobPaymentsService.createQuoteDepositCheckout).toHaveBeenCalledWith(expect.objectContaining({ seenCancellationPhase: "free", seenTermsAt: "2037-09-30T06:58:00.000Z" }));
   });
@@ -853,7 +873,7 @@ describe("Accetta: controllo sul server e testo salvato (docs/changelog/2026-11-
     const { service, prisma } = buildService();
     prisma.booking.findUnique.mockResolvedValue(null);
     prisma.booking.findFirst.mockResolvedValue(null);
-    prisma.quote.findUnique.mockResolvedValue(baseQuote({ cancellationNoticeHours: 24, paymentOptions: ["ONLINE"], depositPercent: 20, lateCancelKeepsDeposit: true }));
+    prisma.quote.findUnique.mockResolvedValue(privateQuote({ cancellationNoticeHours: 24, paymentOptions: ["ONLINE"], depositPercent: 20, lateCancelKeepsDeposit: true }));
     prisma.booking.create.mockImplementation(({ data }: { data: Record<string, unknown> }) => Promise.resolve({ id: "b-new", ...data }));
     await service.confirmQuoteDeposit({
       payment_intent: "pi_1",
@@ -873,6 +893,24 @@ describe("Accetta: controllo sul server e testo salvato (docs/changelog/2026-11-
     await service.cancelForClient("client-1", "b-1");
     expect(jobPaymentsService.keepDepositOnLateCancel).not.toHaveBeenCalled();
     expect(jobPaymentsService.refundOnCancel).toHaveBeenCalledWith("b-1", "client-1");
+  });
+});
+
+describe("Ripensamento di 14 giorni salvato sul lavoro (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md)", () => {
+  async function bornWith(entityType: string) {
+    const { service, prisma } = buildService();
+    prisma.booking.findUnique.mockResolvedValue(null);
+    prisma.booking.findFirst.mockResolvedValue(null);
+    const quote = baseQuote({ cancellationNoticeHours: 24 }) as { professionalProfile: Record<string, unknown> };
+    prisma.quote.findUnique.mockResolvedValue({ ...quote, professionalProfile: { ...quote.professionalProfile, fiscalProfile: { entityType } } });
+    prisma.booking.create.mockImplementation(({ data }: { data: Record<string, unknown> }) => Promise.resolve({ id: "b-new", ...data }));
+    await service.createFromQuote("client-1", "quote-1", "DIRECT");
+    return (prisma.booking.create.mock.calls[0] as [{ data: { withdrawalUntil: Date | null } }])[0].data.withdrawalUntil;
+  }
+
+  it("con partita IVA fino alla fine dei 14 giorni, con chi lavora da privato no", async () => {
+    expect(await bornWith("SOLE_PROPRIETOR")).toEqual(withdrawalEnd());
+    expect(await bornWith("PRIVATE_INDIVIDUAL")).toBeNull();
   });
 });
 

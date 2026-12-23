@@ -2,7 +2,7 @@
 
 import { AddressAutocompleteInput, CancelBookingModal, DeleteRequestModal, JobDocumentsModal, PhoneNumberInput, PhotoLightbox, PhotoPicker, QuoteCompareModal, ReportIssueModal, SeriousIncidentModal, TimelineModal, VideoTooLongChoice } from "./lazyParts";
 import { HighlightMatch, matchesSearch, useSearchHighlight } from "@/lib/requestSearch";
-import { NO_REQUEST_PHOTOS_NOTE, seriousIncidentReportable, QUOTE_COMPARE_MIN, comparableQuotes, ilGiorno, isCareCategory, requestPhotosAllowed, requestTimingNote, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate, timeSlotLabel } from "@professionisti/shared";
+import { NO_REQUEST_PHOTOS_NOTE, seriousIncidentReportable, QUOTE_COMPARE_MIN, comparableQuotes, ilGiorno, isCareCategory, requestPhotosAllowed, requestTimingNote, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate, timeSlotLabel, keptDepositEurCents } from "@professionisti/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -69,8 +69,9 @@ function paidOnline(booking: ClientBooking | null | undefined): number {
 }
 
 function keptDeposit(booking: ClientBooking): number {
-  if (!booking.lateCancelKeepsDeposit || booking.payment?.method !== "ONLINE") return 0;
-  return Math.max(0, booking.payment.paidEurCents - booking.payment.refundedEurCents);
+  if (!booking.lateCancelKeepsDeposit) return 0;
+  // Al massimo il 30% del prezzo (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md).
+  return keptDepositEurCents(paidOnline(booking), quotePriceTotals(booking.quoteItems).totalMinEurCents);
 }
 
 export function GuidedRequestCard({
@@ -1752,10 +1753,12 @@ export function GuidedRequestCard({
           description={
             // Spostamento chiesto dal professionista e senza risposta: annullare è gratis
             // (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
-            booking && isLateCancellation(booking.scheduledAt, booking.cancellationNoticeHours) && !booking.dateChange?.clientCancelsFree
+            booking && isLateCancellation(booking.scheduledAt, booking.cancellationNoticeHours, new Date(), booking.withdrawalUntil) && !booking.dateChange?.clientCancelsFree
               ? `Il professionista verrà avvisato. Mancano meno di ${cancellationNoticeLabel(booking.cancellationNoticeHours)}, il preavviso che aveva chiesto.${
                   keptDeposit(booking) > 0
-                    ? ` Come scritto nel preventivo, l'acconto di ${formatEurCents(keptDeposit(booking))} non è rimborsabile: resta a lui.`
+                    ? keptDeposit(booking) < paidOnline(booking)
+                      ? ` Come scritto nel preventivo, a lui restano ${formatEurCents(keptDeposit(booking))}. Gli altri ${formatEurCents(paidOnline(booking) - keptDeposit(booking))} ti tornano sulla carta.`
+                      : ` Come scritto nel preventivo, l'acconto di ${formatEurCents(keptDeposit(booking))} non è rimborsabile: resta a lui.`
                     : paidOnline(booking) > 0
                       ? ` I ${formatEurCents(paidOnline(booking))} che hai pagato online ti tornano sulla carta.`
                       : // Cosa si perde, detto chiaro (collaudo A-06): con il pagamento diretto niente.

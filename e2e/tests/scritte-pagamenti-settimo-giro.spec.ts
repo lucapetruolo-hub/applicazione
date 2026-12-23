@@ -165,7 +165,7 @@ test("Problemi e rimborsi: il resto lo prendiamo dalla stessa carta, e cosa succ
     // 78: non finisce più su "il resto rimane da pagare": dice cosa succede dopo, come nei Termini.
     const rest = page.getByText("e il resto rimane da pagare: te lo ricordiamo per email e ti scrive il nostro team.", { exact: false }).first();
     await expect(rest).toBeVisible();
-    await expect(main).toContainText("22 dicembre 2026");
+    await expect(main).toContainText("23 dicembre 2026");
     await rest.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`settimo-giro-problemi-e-rimborsi-${device}.png`) });
     await context.close();
