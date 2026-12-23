@@ -43,6 +43,7 @@ describe("JobContentRetentionService", () => {
     const where = prisma.guidedRequest.findMany.mock.calls[0]?.[0].where;
     expect(where.createdAt).toEqual({ lt: CUTOFF });
     expect(where.updatedAt).toBeUndefined();
+    expect(where.deletedByClientAt).toBeNull();
     expect(where.timelineEvents).toEqual({ none: { createdAt: { gte: CUTOFF } } });
     expect(cloudinary.deleteOwnMedia).toHaveBeenCalledWith("cliente", ["foto-richiesta", "foto-chat"]);
     expect(cloudinary.deleteOwnMedia).toHaveBeenCalledWith("pro", ["fine-pro", "voce", "giorno", "problema"]);

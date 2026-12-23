@@ -12,8 +12,8 @@ correggere, tutte insieme. Le risposte sono letture di Claude, non un parere fir
   sito. Al professionista si scrive subito, perché la legge può dare solo 8 giorni.
 - **"Se qualcosa va storto ti assistiamo noi"** sembrava una garanzia: ora "Se
   prima segnali un problema, esaminiamo il caso e possiamo farti rimborsare".
-- **Pagamento diretto**: nella scheda del preventivo, prima di scegliere, "Quello
-  che paghi così il sito non può rimborsarlo". Supera la riga sola del §228.
+- **Pagamento diretto**: la riga "il sito non può rimborsarlo" (A10) NON c'è: va
+  contro la riga sola del §228, è proposta a Luca.
 - **Recensioni in home**: scritto accanto che si vedono quelle da 4 stelle in su e
   che tutte le altre sono sui profili (linee guida AGCM). La media le conta tutte.
 - **Privati e impianti**: anche una riparazione importante spetta a un'impresa

@@ -39,6 +39,3 @@ export const CONTACT_MESSAGE_RETENTION_MONTHS = 24;
  * docs/changelog/2026-12-23-scadenze-chat-foto.md). Li cancella JobContentRetentionService.
  */
 export const JOB_CONTENT_RETENTION_MONTHS = CLIENT_CONTACT_RETENTION_MONTHS;
-
-/** Mesi dalla decisione per una richiesta eliminata dal cliente ma segnalata (domanda A21): copre un ricorso e chi ci riprova. */
-export const REPORTED_REQUEST_RETENTION_MONTHS = 12;

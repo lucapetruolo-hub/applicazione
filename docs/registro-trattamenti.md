@@ -122,8 +122,8 @@
   CLAUDE.md §21) e per le metriche di affidabilità del professionista
   (§15). Foto e chat: 26 mesi dalla fine del lavoro o dall'ultimo messaggio
   (`JOB_CONTENT_RETENTION_MONTHS`, `JobContentRetentionService`). Richiesta
-  eliminata dal cliente: 90 giorni; se segnalata, 12 mesi dalla decisione
-  (`REPORTED_REQUEST_RETENTION_MONTHS`).
+  eliminata dal cliente: 90 giorni, con foto e video; se segnalata resta come prova
+  (scadenza di 12 mesi proposta a Luca il 23/12/2026).
 
 ## 4. Prenotazione e completamento del lavoro
 

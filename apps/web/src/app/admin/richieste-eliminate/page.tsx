@@ -42,7 +42,7 @@ export default function AdminRichiesteEliminatePage() {
           Dai clienti
         </Text>
         <Text fontSize={14} color={brand.grafite70}>
-          I professionisti le vedono &quot;Ritirata dal cliente&quot;. Si cancellano dopo 90 giorni, quelle segnalate 12 mesi dopo la decisione.
+          I professionisti le vedono &quot;Ritirata dal cliente&quot;. Si cancellano dopo 90 giorni, tranne quelle segnalate.
         </Text>
         {clientRows === null && !error ? (
           <SkeletonTableRows rows={3} cols={5} />

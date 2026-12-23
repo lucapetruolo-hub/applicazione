@@ -4,8 +4,7 @@ import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, createR
 
 /**
  * Frasi chieste dalle risposte legali (docs/changelog/2026-12-23-testi-chiesti-dal-legale.md):
- * il pagamento diretto dice prima che il sito non può rimborsare, la conferma
- * chiede di controllare, la home dice che le recensioni sono scelte.
+ * la conferma chiede di controllare, la home dice che le recensioni sono scelte.
  */
 const prisma = new PrismaClient();
 
@@ -18,7 +17,7 @@ test.afterAll(async () => {
 });
 
 for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
-  test(`prima di scegliere, di confermare e nelle recensioni (${device})`, async ({ browser }) => {
+  test(`prima di confermare e nelle recensioni (${device})`, async ({ browser }) => {
     const shot = async (page: import("@playwright/test").Page, name: string) => {
       if (!process.env.E2E_SHOTS_DIR) return;
       await page.waitForTimeout(600);
@@ -28,12 +27,6 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     const pro = await createProfessional(prisma, `Verdi Idraulica ${device}`);
     const { request, quotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallFromNow(60) });
     const page = await pageAsClient(browser, client.id, size);
-
-    await page.goto(`/le-mie-richieste?open=${request.id}`);
-    const direct = page.getByTestId("diretto-senza-rimborso").first();
-    await expect(direct).toHaveText("Quello che paghi così il sito non può rimborsarlo.");
-    await direct.scrollIntoViewIfNeeded();
-    await shot(page, "legale-1-preventivo");
 
     expect((await acceptQuote(client.id, quotes[0]!.id)).ok).toBe(true);
     const booking = await prisma.booking.update({ where: { quoteId: quotes[0]!.id }, data: { scheduledAt: wallFromNow(-120), scheduledEndAt: wallFromNow(-10) } });

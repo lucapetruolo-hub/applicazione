@@ -111,13 +111,6 @@ export function PaymentOffer({
                   {short}
                 </Text>
               ) : null}
-              {/* Detto prima di scegliere, con un fatto e non "nessuna assistenza": segnalazione e chat restano
-                  (docs/changelog/2026-12-23-testi-chiesti-dal-legale.md). */}
-              {option === "DIRECT" ? (
-                <Text fontSize={14} color={brand.grafite70} data-testid="diretto-senza-rimborso">
-                  Quello che paghi così il sito non può rimborsarlo.
-                </Text>
-              ) : null}
             </YStack>
           );
         })
@@ -210,13 +203,6 @@ export function PaymentChoice({
               {short ? (
                 <Text fontSize={14} color={brand.grafite70}>
                   {short}
-                </Text>
-              ) : null}
-              {/* Detto prima di scegliere, con un fatto e non "nessuna assistenza": segnalazione e chat restano
-                  (docs/changelog/2026-12-23-testi-chiesti-dal-legale.md). */}
-              {option === "DIRECT" ? (
-                <Text fontSize={14} color={brand.grafite70} data-testid="diretto-senza-rimborso">
-                  Quello che paghi così il sito non può rimborsarlo.
                 </Text>
               ) : null}
             </YStack>

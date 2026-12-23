@@ -13,9 +13,9 @@ numeri, chiede un motivo per ogni durata (GDPR art. 5.1.e). Risposte A21, A22, A
 - Se Cloudinary non risponde gli indirizzi restano e si riprova la notte dopo.
 - **Impronta dell'email** di un account chiuso senza lavori né pagamenti: 24 mesi
   invece di 10 anni. I 10 anni restano per chi ne ha avuti.
-- **Richiesta eliminata dal cliente ma segnalata**: 12 mesi dalla decisione. Prima
-  restava per sempre (decisione di prima, superata da questo sì).
-- Aggiornati Privacy (punto 5), Problemi e rimborsi, Admin "Richieste eliminate" e
+- **Richiesta eliminata dal cliente ma segnalata**: resta come prova, come deciso
+  prima. La scadenza di 12 mesi (A21) è proposta a Luca, non fatta.
+- Aggiornati Privacy (punto 5), Problemi e rimborsi e
   registro dei trattamenti.
 
 **Fatto notare**: l'età non si legge da `updatedAt`, che la pulizia dei contatti (anche

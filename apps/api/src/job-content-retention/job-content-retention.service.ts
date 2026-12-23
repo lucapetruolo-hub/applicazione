@@ -46,6 +46,8 @@ export class JobContentRetentionService {
     const requests = await this.prisma.guidedRequest.findMany({
       where: {
         createdAt: { lt: cutoff },
+        // Quelle eliminate dal cliente le cancella purgeClientDeletedRequests; se segnalate restano come prova.
+        deletedByClientAt: null,
         OR: [{ NOT: { photoUrls: { isEmpty: true } } }, { timelineEvents: { some: {} } }],
         timelineEvents: { none: { createdAt: { gte: cutoff } } },
         quotes: { none: { booking: { OR: stillNeeded(cutoff) } } },
@@ -130,7 +132,7 @@ export class JobContentRetentionService {
 }
 
 /** Reclamo ancora da decidere, o con un ricorso senza risposta. */
-export const OPEN_REPORT = {
+const OPEN_REPORT = {
   OR: [{ status: "OPEN" }, { appealedAt: { not: null }, appealRejectedAt: null, revertedAt: null }],
 } satisfies Prisma.ContentReportWhereInput;
 

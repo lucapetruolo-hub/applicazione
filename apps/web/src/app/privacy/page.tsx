@@ -10,7 +10,6 @@ import {
   DELETED_EMAIL_HASH_RETENTION_YEARS,
   DELETED_EMAIL_HASH_UNUSED_RETENTION_MONTHS,
   JOB_CONTENT_RETENTION_MONTHS,
-  REPORTED_REQUEST_RETENTION_MONTHS,
 } from "@professionisti/shared";
 
 export const metadata: Metadata = {
@@ -94,7 +93,7 @@ export default function PrivacyPage() {
                   title: "Richieste, preventivi, lavori e recensioni",
                   rows: [
                     ["Per quanto", "finché l'account è aperto; dopo la chiusura restano senza il tuo nome (\"Account eliminato\"), perché all'altra parte servono per il lavoro, per le garanzie e per eventuali segnalazioni"],
-                    ["Richiesta eliminata dal cliente", `cancellata dopo ${CLIENT_DELETED_REQUEST_RETENTION_DAYS} giorni, con la chat, le foto e i preventivi ricevuti. Se un professionista l'ha segnalata, la cancelliamo ${REPORTED_REQUEST_RETENTION_MONTHS} mesi dopo la nostra decisione sulla segnalazione`],
+                    ["Richiesta eliminata dal cliente", `cancellata dopo ${CLIENT_DELETED_REQUEST_RETENTION_DAYS} giorni, con la chat, le foto e i preventivi ricevuti. Se un professionista l'ha segnalata, non la cancelliamo: resta come prova`],
                   ],
                 },
                 {
