@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
+import { CloudinaryModule } from "../cloudinary/cloudinary.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { ProfessionalMetricsModule } from "../professional-metrics/professional-metrics.module";
 import { TimelineModule } from "../timeline/timeline.module";
@@ -9,7 +10,7 @@ import { GuidedRequestsService } from "./guided-requests.service";
 import { GuidedRequestUserStateService } from "./guided-request-user-state.service";
 
 @Module({
-  imports: [AuthModule, NotificationsModule, ProfessionalMetricsModule, TimelineModule, GeneralRequestsModule],
+  imports: [AuthModule, CloudinaryModule, NotificationsModule, ProfessionalMetricsModule, TimelineModule, GeneralRequestsModule],
   controllers: [GuidedRequestsController],
   providers: [GuidedRequestsService, GuidedRequestUserStateService],
   exports: [GuidedRequestsService],

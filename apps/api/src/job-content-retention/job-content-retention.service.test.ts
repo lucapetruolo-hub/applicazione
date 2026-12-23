@@ -5,7 +5,7 @@ import { JobContentRetentionService } from "./job-content-retention.service";
 const NOW = new Date("2029-03-10T05:45:00Z");
 const CUTOFF = new Date("2027-01-10T05:45:00Z");
 
-function build(opts: { reported?: string[]; own?: number; deleted?: number } = {}) {
+function build(opts: { reported?: string[]; own?: number; deleted?: number; shared?: string[] } = {}) {
   const request = {
     id: "gr-1",
     clientId: "cliente",
@@ -23,7 +23,7 @@ function build(opts: { reported?: string[]; own?: number; deleted?: number } = {
     issue: { photoUrls: ["problema"], clientInfoPhotoUrls: [] },
   };
   const prisma = {
-    guidedRequest: { findMany: vi.fn().mockResolvedValue([request]), update: vi.fn() },
+    guidedRequest: { findMany: vi.fn().mockResolvedValueOnce([request]).mockResolvedValue(opts.shared ? [{ photoUrls: opts.shared }] : []), update: vi.fn() },
     contentReport: { findMany: vi.fn().mockResolvedValue((opts.reported ?? []).map((targetId) => ({ targetId }))) },
     conversationEvent: { deleteMany: vi.fn() },
     booking: { findMany: vi.fn().mockResolvedValue([booking]), update: vi.fn() },
@@ -60,5 +60,12 @@ describe("JobContentRetentionService", () => {
     const { service, prisma } = build({ own: 2, deleted: 0 });
     expect(await service.nightly(NOW)).toEqual({ chats: 0, jobs: 0 });
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("una foto usata anche da un'altra richiesta (più mestieri insieme) resta finché serve all'altra", async () => {
+    const { service, prisma, cloudinary } = build({ shared: ["foto-richiesta"] });
+    expect((await service.nightly(NOW)).chats).toBe(1);
+    expect(cloudinary.deleteOwnMedia).toHaveBeenCalledWith("cliente", ["foto-chat"]);
+    expect(prisma.guidedRequest.update).toHaveBeenCalledWith({ where: { id: "gr-1" }, data: { photoUrls: [] } });
   });
 });

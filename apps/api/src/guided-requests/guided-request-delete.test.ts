@@ -9,18 +9,26 @@ import { GuidedRequestsService, WITHDRAWN_TIMELINE_MESSAGE } from "./guided-requ
  */
 type Request = { id: string; clientId: string; status: string; closedReason: string | null; deletedByClientAt: Date | null; deletedWhileOpen: boolean };
 
-function buildService({ request, bookings = 0, leads = [{ professionalProfileId: "pro-1", status: "PENDING", professionalProfile: { userId: "user-pro-1" } }], reported = [] as string[], candidates = [] as string[] }: {
+function buildService({ request, bookings = 0, leads = [{ professionalProfileId: "pro-1", status: "PENDING", professionalProfile: { userId: "user-pro-1" } }], reported = [] as string[], candidates = [] as string[], filesDeleted = 1 }: {
   request?: Partial<Request>;
   bookings?: number;
   leads?: { professionalProfileId: string; status?: string; professionalProfile?: { userId: string } }[];
   reported?: string[];
   candidates?: string[];
+  filesDeleted?: number;
 } = {}) {
   const row = { id: "gr-1", clientId: "client-1", status: "OPEN", closedReason: null, deletedByClientAt: null, deletedWhileOpen: false, categoryId: "cat-1", city: "Latina", description: "Perdita sotto il lavandino", ...request };
   const prisma = {
     guidedRequest: {
       findUnique: vi.fn().mockResolvedValue(row),
-      findMany: vi.fn((_args: { where: { deletedByClientAt: { lt: Date } } }) => Promise.resolve(candidates.map((id) => ({ id })))),
+      // La seconda ricerca sono le altre richieste con le stesse foto: qui nessuna.
+      findMany: vi.fn((args: { where: { deletedByClientAt: { lt: Date }; photoUrls?: unknown } }) =>
+        Promise.resolve(
+          args.where.photoUrls
+            ? []
+            : candidates.map((id) => ({ id, clientId: "client-1", photoUrls: [`foto-${id}`], timelineEvents: [{ mediaUrls: [`chat-${id}`], professionalProfile: { userId: "user-pro-1" } }] })),
+        ),
+      ),
       update: vi.fn((args: { where: { id: string }; data: Record<string, unknown> }) => args),
       delete: vi.fn((args: unknown) => args),
     },
@@ -34,8 +42,9 @@ function buildService({ request, bookings = 0, leads = [{ professionalProfileId:
   };
   const timeline = { log: vi.fn() };
   const notifications = { notify: vi.fn() };
-  const service = new GuidedRequestsService(prisma as never, notifications as never, {} as never, timeline as never, {} as never);
-  return { service, prisma, timeline, notifications };
+  const cloudinary = { countOwnMedia: vi.fn().mockReturnValue(1), deleteOwnMedia: vi.fn().mockResolvedValue(filesDeleted) };
+  const service = new GuidedRequestsService(prisma as never, notifications as never, {} as never, timeline as never, {} as never, undefined, cloudinary as never);
+  return { service, prisma, timeline, notifications, cloudinary };
 }
 
 describe("GuidedRequestsService.deleteByClient", () => {
@@ -127,5 +136,18 @@ describe("GuidedRequestsService.purgeClientDeletedRequests", () => {
     const reportedWhere = prisma.contentReport.findMany.mock.calls[0]?.[0].where;
     expect(reportedWhere?.OR).toContainEqual({ status: "OPEN" });
     expect(reportedWhere?.OR).toContainEqual({ resolvedAt: { gte: new Date("2026-03-01T00:00:00Z") } });
+  });
+
+  it("cancella anche foto e video da Cloudinary, del cliente e dei professionisti", async () => {
+    const { service, cloudinary } = buildService({ candidates: ["gr-a"] });
+    await service.purgeClientDeletedRequests(new Date("2027-03-01T00:00:00Z"));
+    expect(cloudinary.deleteOwnMedia).toHaveBeenCalledWith("client-1", ["foto-gr-a", "chat-gr-a"]);
+    expect(cloudinary.deleteOwnMedia).toHaveBeenCalledWith("user-pro-1", ["foto-gr-a", "chat-gr-a"]);
+  });
+
+  it("se Cloudinary non risponde la richiesta resta e si riprova la notte dopo", async () => {
+    const { service, prisma } = buildService({ candidates: ["gr-a"], filesDeleted: 0 });
+    expect(await service.purgeClientDeletedRequests(new Date("2027-03-01T00:00:00Z"))).toBe(0);
+    expect(prisma.guidedRequest.delete).not.toHaveBeenCalled();
   });
 });

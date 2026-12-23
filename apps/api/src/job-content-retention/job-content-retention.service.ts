@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@professionisti/database";
 import { BANK_DISPUTE_OPEN_STATUSES, BANK_DISPUTE_REVIEW_STATUSES, JOB_CONTENT_RETENTION_MONTHS } from "@professionisti/shared";
 import { CloudinaryService } from "../cloudinary/cloudinary.service";
+import { deleteExpiredMedia, requestPhotosNotShared } from "../cloudinary/delete-expired-media";
 import { ScheduledJob } from "../common/scheduled-job";
 import { PRISMA } from "../prisma/prisma.module";
 
@@ -68,9 +69,9 @@ export class JobContentRetentionService {
     let cleared = 0;
     for (const request of requests) {
       if (held.has(request.id) || request.timelineEvents.some((event) => held.has(event.id))) continue;
-      const urls = [...request.photoUrls, ...request.timelineEvents.flatMap((event) => event.mediaUrls)];
+      const urls = [...(await requestPhotosNotShared(this.prisma, request.id, request.photoUrls)), ...request.timelineEvents.flatMap((event) => event.mediaUrls)];
       const owners = [request.clientId, ...request.timelineEvents.map((event) => event.professionalProfile.userId)];
-      if (!(await this.deleteFiles(owners, urls))) continue;
+      if (!(await deleteExpiredMedia(this.cloudinary, owners, urls))) continue;
       await this.prisma.$transaction([
         this.prisma.conversationEvent.deleteMany({ where: { guidedRequestId: request.id } }),
         this.prisma.guidedRequest.update({ where: { id: request.id }, data: { photoUrls: [] } }),
@@ -115,7 +116,7 @@ export class JobContentRetentionService {
         ...booking.dayLogs.flatMap((log) => log.photoUrls),
         ...(booking.issue ? [...booking.issue.photoUrls, ...booking.issue.clientInfoPhotoUrls] : []),
       ];
-      if (!(await this.deleteFiles([booking.clientId, booking.professionalProfile.userId], urls))) continue;
+      if (!(await deleteExpiredMedia(this.cloudinary, [booking.clientId, booking.professionalProfile.userId], urls))) continue;
       await this.prisma.$transaction([
         this.prisma.booking.update({ where: { id: booking.id }, data: { professionalCompletionPhotoUrls: [], clientCompletionPhotoUrls: [] } }),
         this.prisma.bookingExtraItem.updateMany({ where: { bookingId: booking.id }, data: { photoUrls: [] } }),
@@ -125,20 +126,6 @@ export class JobContentRetentionService {
       cleared += 1;
     }
     return cleared;
-  }
-
-  /**
-   * `false` se Cloudinary non ha risposto: gli indirizzi restano nel database e
-   * si riprova la notte dopo, altrimenti il file resterebbe per sempre senza
-   * che nessuno lo sappia.
-   */
-  private async deleteFiles(ownerIds: readonly string[], urls: readonly string[]): Promise<boolean> {
-    if (urls.length === 0) return true;
-    for (const ownerId of new Set(ownerIds)) {
-      const expected = this.cloudinary.countOwnMedia(ownerId, urls);
-      if (expected > 0 && (await this.cloudinary.deleteOwnMedia(ownerId, urls)) < expected) return false;
-    }
-    return true;
   }
 }
 

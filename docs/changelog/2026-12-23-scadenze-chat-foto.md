@@ -21,6 +21,15 @@ numeri, chiede un motivo per ogni durata (GDPR art. 5.1.e). Risposte A21, A22, A
 **Fatto notare**: l'età non si legge da `updatedAt`, che la pulizia dei contatti (anche
 lei a 26 mesi) sposta in avanti: la chat sarebbe rimasta altri 26 mesi.
 
+**Trovato con la prova alla cieca** (due lettori sulle righe della Privacy):
+- la richiesta eliminata si cancellava dal database ma **foto e video restavano su
+  Cloudinary**: ora si cancellano anche quelli, e se Cloudinary non risponde si riprova;
+- chi sceglie più mestieri crea più richieste con **le stesse foto**: una foto si
+  cancella solo quando non serve più a nessuna (`requestPhotosNotShared`);
+- la Privacy diceva che l'impronta dell'email serve "solo" alle contestazioni, ma Admin la
+  usa anche per riconoscere chi si iscrive di nuovo: ora è scritto. "Impronta" si leggeva
+  come quella del dito: ora "Codice al posto dell'email".
+
 **Verifica**: `job-content-retention.service.test.ts`,
 `account-closures.service.test.ts`, `guided-request-delete.test.ts` e una prova sul
 database vero di prova con lavori vecchi, recenti, contestati e segnalati.

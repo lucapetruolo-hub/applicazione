@@ -82,11 +82,11 @@ export default function PrivacyPage() {
                 { title: "Dati dell'account", rows: [["Per quanto", "finché l'account è aperto; alla chiusura cancellati subito, come detto sopra"]] },
                 {
                   // Controllo pre-lancio 08/11, E4-06: `User.deletedEmailHash`, cancellata da AccountClosuresService.
-                  title: "Impronta dell'email di un account chiuso",
+                  title: "Codice al posto dell'email di un account chiuso",
                   rows: [
                     [
                       "Per quanto",
-                      `${DELETED_EMAIL_HASH_RETENTION_YEARS} anni dalla chiusura se hai avuto lavori o pagamenti, altrimenti ${DELETED_EMAIL_HASH_UNUSED_RETENTION_MONTHS} mesi. È un codice ricavato dall'email da cui non si può risalire all'email: serve solo a ritrovare l'account chiuso se chi conosce l'email esatta ci scrive per una contestazione o lo chiede un'autorità (legittimo interesse e obblighi di legge)`,
+                      `${DELETED_EMAIL_HASH_RETENTION_YEARS} anni dalla chiusura se hai avuto lavori o pagamenti, altrimenti ${DELETED_EMAIL_HASH_UNUSED_RETENTION_MONTHS} mesi. Alla chiusura l'email si cancella e resta un codice, da cui l'email non si può leggere. La stessa email dà sempre lo stesso codice. Lo usa solo il nostro team, per riconoscere chi si iscrive di nuovo con la stessa email, e per ritrovare l'account chiuso in una contestazione o se lo chiede un'autorità (legittimo interesse e obblighi di legge)`,
                     ],
                   ],
                 },
@@ -94,7 +94,7 @@ export default function PrivacyPage() {
                   title: "Richieste, preventivi, lavori e recensioni",
                   rows: [
                     ["Per quanto", "finché l'account è aperto; dopo la chiusura restano senza il tuo nome (\"Account eliminato\"), perché all'altra parte servono per il lavoro, per le garanzie e per eventuali segnalazioni"],
-                    ["Richiesta eliminata da te", `cancellata dopo ${CLIENT_DELETED_REQUEST_RETENTION_DAYS} giorni. Se un professionista l'ha segnalata, ${REPORTED_REQUEST_RETENTION_MONTHS} mesi dopo la decisione`],
+                    ["Richiesta eliminata dal cliente", `cancellata dopo ${CLIENT_DELETED_REQUEST_RETENTION_DAYS} giorni, con la chat, le foto e i preventivi ricevuti. Se un professionista l'ha segnalata, la cancelliamo ${REPORTED_REQUEST_RETENTION_MONTHS} mesi dopo la nostra decisione sulla segnalazione`],
                   ],
                 },
                 {
@@ -103,7 +103,7 @@ export default function PrivacyPage() {
                   rows: [
                     [
                       "Per quanto",
-                      `${JOB_CONTENT_RETENTION_MONTHS} mesi dalla fine del lavoro, o dall'ultimo messaggio se la richiesta non è diventata un lavoro. Poi si cancellano anche con l'account aperto. Con una segnalazione o una contestazione aperta restano finché non si chiude`,
+                      `${JOB_CONTENT_RETENTION_MONTHS} mesi (poco più di 2 anni) dal giorno del lavoro, o dall'ultimo messaggio se la richiesta non è diventata un lavoro. Poi si cancellano anche con l'account aperto, senza avviso: salva prima quello che ti serve. Preventivi, fatture e importi restano. Con una segnalazione o una contestazione aperta restano finché non si chiude`,
                     ],
                     ["Foto delle recensioni", "finché la recensione è pubblicata"],
                   ],
