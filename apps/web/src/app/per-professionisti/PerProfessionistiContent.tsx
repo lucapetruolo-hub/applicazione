@@ -439,7 +439,7 @@ function MiniLine({ children, strong }: { children: ReactNode; strong?: boolean 
 function ProBenefits() {
   return (
     <Band>
-      <SectionTitle lead="Un solo posto per trovare lavori, mandare preventivi e tenere in ordine gli appuntamenti. Tutto compreso nell'abbonamento, senza programmi a parte.">
+      <SectionTitle lead="Trovi lavori, mandi preventivi e tieni l'agenda: tutto nell'abbonamento, senza programmi a parte.">
         Tutto quello che serve al tuo lavoro
       </SectionTitle>
       <Grid>
@@ -802,9 +802,6 @@ function ProPricing({ isProfessional, founders }: { isProfessional: boolean; fou
                   </XStack>
                 </Button>
               </Link>
-              <Text fontSize={13} color={brand.grafite70} textAlign="center">
-                Nessun vincolo, annulli quando vuoi
-              </Text>
             </YStack>
           );
         })}
@@ -814,27 +811,45 @@ function ProPricing({ isProfessional, founders }: { isProfessional: boolean; fou
         {/* Due colonne da computer con una griglia semplice: con le classi di
             Tamagui restava una colonna sola e, da 13 righe, mezza pagina vuota
             (docs/changelog/2026-11-19-whatsapp-nelle-scritte.md). */}
+        {/* In vista le prime 5, le altre a un tocco (Luca 23/12/2026, "meno parole" scelta 2,
+            docs/changelog/2026-12-23-meno-parole-sul-sito.md): restano nella pagina, anche per Google. */}
         <div className="pro-features">
-          {SUBSCRIPTION_FEATURES.map((feature) => (
-            <XStack key={feature} gap="2" alignItems="flex-start">
-              {/* flexShrink 0: sul telefono, nelle righe che vanno a capo, la spunta si rimpiccioliva. */}
-              <Check size={16} strokeWidth={2} color={brand.cianografiaScuro} aria-hidden style={{ flexShrink: 0, marginTop: 3 }} />
-              <Text color={brand.grafite70} flex={1}>
-                {feature}
-              </Text>
-            </XStack>
+          {SUBSCRIPTION_FEATURES.slice(0, FEATURES_IN_VIEW).map((feature) => (
+            <FeatureLine key={feature} feature={feature} />
           ))}
         </div>
+        <details className="pro-features-more">
+          <summary>Tutte le funzioni ({SUBSCRIPTION_FEATURES.length})</summary>
+          <div className="pro-features">
+            {SUBSCRIPTION_FEATURES.slice(FEATURES_IN_VIEW).map((feature) => (
+              <FeatureLine key={feature} feature={feature} />
+            ))}
+          </div>
+        </details>
       </YStack>
       <YStack borderTopWidth={1} borderColor={LINE} padding="4" alignItems="center" gap="1">
         <Text fontSize={15} color={brand.grafite70} textAlign="center">
-          Prezzi IVA esclusa: l&apos;IVA del 22% si aggiunge in fattura.
+          Nessun vincolo, annulli quando vuoi. Prezzi IVA esclusa: l&apos;IVA del 22% si aggiunge in fattura.
         </Text>
         <Text fontSize={15} color={brand.grafite70} textAlign="center">
           {isProfessional ? "Poi confermi il livello e il pagamento." : "Ti iscrivi, poi confermi il livello e il pagamento."}
         </Text>
       </YStack>
     </Band>
+  );
+}
+
+const FEATURES_IN_VIEW = 5;
+
+function FeatureLine({ feature }: { feature: string }) {
+  return (
+    <XStack gap="2" alignItems="flex-start">
+      {/* flexShrink 0: sul telefono, nelle righe che vanno a capo, la spunta si rimpiccioliva. */}
+      <Check size={16} strokeWidth={2} color={brand.cianografiaScuro} aria-hidden style={{ flexShrink: 0, marginTop: 3 }} />
+      <Text color={brand.grafite70} flex={1}>
+        {feature}
+      </Text>
+    </XStack>
   );
 }
 
@@ -852,8 +867,7 @@ function ProFreeSpreadsheet() {
             Entrate e uscite, gratis in un Excel
           </Text>
           <Text color={brand.grafite70} fontSize="5" lineHeight="26px" maxWidth={620}>
-            Un foglio già pronto: scrivi i soldi che ricevi e le spese, lui calcola da solo i totali di ogni mese e quanto ti resta. Da dare al tuo
-            commercialista a fine anno.
+            Scrivi entrate e spese: i totali del mese e quanto ti resta li calcola lui. Utile per il commercialista.
           </Text>
           <Text color={brand.grafite70} fontSize={15} lineHeight="22px" maxWidth={620}>
             Iscritto al sito? Lo trovi già fatto in Statistiche, con i pagamenti dei lavori dentro.
@@ -915,8 +929,8 @@ function ProFaq({ offerMonths }: { offerMonths: number | null }) {
         </YStack>
         <YStack flexGrow={1} width="gtSm:50%">
           <div className="pro-faq">
-            {FAQ.filter((item) => !item.founderOffer || offerMonths).map((item, index) => (
-              <details key={item.question} className="pro-faq-item" open={index === 0}>
+            {FAQ.filter((item) => !item.founderOffer || offerMonths).map((item) => (
+              <details key={item.question} className="pro-faq-item">
                 <summary>{faqWithMonths(item.question, offerMonths)}</summary>
                 <p>
                   {faqWithMonths(item.answer, offerMonths)}
@@ -1108,17 +1122,20 @@ function ProFinalCta({ ctaHref, ctaLabel, offerMonths }: { ctaHref: string; ctaL
             </Link>
           </Text>
           {/* Una pagina per lavoro, per chi cerca "lavoro pulizie" su Google (docs/CHANGELOG.md §296). */}
-          <nav className="work-links" aria-label="Lavora con noi">
-            {/* Porta alla bacheca "Lavori cercati" del mestiere (collaudo del 19/11, voce N4). */}
-            <span>Guarda i lavori cercati nella tua zona, anche prima di iscriverti:</span>
-            {PROFESSIONAL_CATEGORIES.map((category) => (
-              <Link key={category.slug} href={`/lavora-con-noi/${category.slug}`}>
-                {category.label}
-              </Link>
-            ))}
-            {/* Tutti i mestieri, anche quelli che il sito non ha ancora (docs/changelog/2026-11-19-pagina-lavori-cercati.md). */}
-            <Link href="/lavora-con-noi">Altri lavori cercati</Link>
-          </nav>
+          {/* I mestieri a un tocco (Luca 23/12/2026, "meno parole" scelta 2): i link restano nella pagina, anche per Google. */}
+          <details className="work-links-more">
+            <summary>Guarda i lavori cercati nella tua zona, anche prima di iscriverti</summary>
+            <nav className="work-links" aria-label="Lavora con noi">
+              {/* Porta alla bacheca "Lavori cercati" del mestiere (collaudo del 19/11, voce N4). */}
+              {PROFESSIONAL_CATEGORIES.map((category) => (
+                <Link key={category.slug} href={`/lavora-con-noi/${category.slug}`}>
+                  {category.label}
+                </Link>
+              ))}
+              {/* Tutti i mestieri, anche quelli che il sito non ha ancora (docs/changelog/2026-11-19-pagina-lavori-cercati.md). */}
+              <Link href="/lavora-con-noi">Altri lavori cercati</Link>
+            </nav>
+          </details>
         </YStack>
       </Band>
     </YStack>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
+import { Icon, InfoTip, Text, XStack, YStack, brand } from "@professionisti/ui";
 
 /**
  * "Scopri di più" dell'avviso in cima alla chat (docs/CHANGELOG.md §166,
@@ -10,6 +10,10 @@ import { Icon, Text, XStack, YStack, brand } from "@professionisti/ui";
  * Subito.it): perché restare nella chat, come riconoscere una truffa, come
  * proteggersi e cosa fare. Solo cose vere per questo sito: i pagamenti dei
  * lavori oggi non passano dalla chat.
+ *
+ * 23/12/2026 (Luca, "meno parole" scelta 1, docs/changelog/2026-12-23-meno-parole-sul-sito.md):
+ * una riga per segnale e per azione, i dettagli nella "i". Prima 548 parole in
+ * 8 blocchi da 28-57 parole, con gli stessi consigli ripetuti in tre sezioni.
  */
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
@@ -31,19 +35,25 @@ function P({ children }: { children: ReactNode }) {
   );
 }
 
-function Point({ n, title, children }: { n?: number; title: string; children: ReactNode }) {
+/** Una riga corta sempre in vista; il dettaglio, se c'è, nella "i". */
+function Point({ children, more, label }: { children: ReactNode; more?: ReactNode; label?: string }) {
   return (
-    <YStack gap="1" paddingLeft="3" borderLeftWidth={3} borderLeftColor={brand.filetto}>
-      <Text fontWeight="700" color={brand.grafite}>
-        {n !== undefined ? `${n}. ` : ""}
-        {title}
+    <XStack gap="2" paddingLeft="3" borderLeftWidth={3} borderLeftColor={brand.filetto} alignItems="flex-start">
+      <Text fontSize={16} color={brand.grafite} lineHeight="24px" flex={1} data-riga-breve>
+        {children}
+        {more ? (
+          <>
+            {" "}
+            <InfoTip label={label ?? "più dettagli"}>{more}</InfoTip>
+          </>
+        ) : null}
       </Text>
-      <P>{children}</P>
-    </YStack>
+    </XStack>
   );
 }
 
 export function SicurezzaContent() {
+  const linkStyle = { color: brand.cianografiaScuro, fontWeight: 700 } as const;
   return (
     <YStack width="100%" alignItems="center" backgroundColor="transparent" paddingVertical="9" paddingHorizontal="4">
       <YStack width="100%" maxWidth={720} gap="6">
@@ -55,76 +65,69 @@ export function SicurezzaContent() {
             <YStack flexShrink={0}>
               <Icon name="shield-check" size={22} color={brand.cianografiaScuro} strokeWidth={1.75} />
             </YStack>
-            <Text fontSize={16} color={brand.grafite} flex={1} lineHeight="24px">
-              Attenzione a chi ti chiede di uscire dalla nostra chat. Qualsiasi scusa per spostarti su WhatsApp, Telegram o altre app (&quot;ti mando
-              più foto&quot;, &quot;così facciamo prima&quot;, &quot;ti giro il preventivo lì&quot;) è un segnale d&apos;allarme. Nella chat resta una traccia di
-              cosa vi siete detti, e se nasce un problema il nostro team può aiutarti.
+            <Text fontSize={16} color={brand.grafite} flex={1} lineHeight="24px" data-riga-breve>
+              Chi ti chiede di passare su WhatsApp o altre app è un segnale d&apos;allarme: in chat resta tutto scritto.{" "}
+              <InfoTip label="perché restare nella chat">
+                Qualsiasi scusa per spostarti su WhatsApp, Telegram o altre app (&quot;ti mando più foto&quot;, &quot;così facciamo prima&quot;, &quot;ti giro il
+                preventivo lì&quot;) è un segnale d&apos;allarme. Nella chat resta una traccia di cosa vi siete detti, e se nasce un problema il nostro team può
+                aiutarti.
+              </InfoTip>
             </Text>
           </XStack>
         </YStack>
 
-        <Block title="Cos'è il phishing e come funziona">
+        <Block title="Come riconoscere una truffa">
           <P>
-            Il phishing è una tecnica usata dai truffatori per ottenere informazioni personali, come password, dati di pagamento o codici di verifica. Arriva
-            con messaggi, email o SMS che sembrano provenire da noi o da un cliente o professionista, ma sono falsi: contengono link a pagine contraffatte,
-            QR code o allegati pensati per rubare i tuoi dati.
+            Messaggi falsi che sembrano nostri o di un cliente: si chiama phishing.{" "}
+            <InfoTip label="cos'è il phishing" title="Cos'è il phishing">
+              Il phishing è una tecnica usata dai truffatori per ottenere informazioni personali, come password, dati di pagamento o codici di verifica. Arriva
+              con messaggi, email o SMS che sembrano provenire da noi o da un cliente o professionista, ma sono falsi: contengono link a pagine contraffatte, QR
+              code o allegati pensati per rubare i tuoi dati.
+            </InfoTip>
           </P>
-        </Block>
-
-        <Block title="Come riconoscere un tentativo di truffa">
-          <Point n={1} title="Richieste di informazioni sensibili">
-            Non ti chiederemo mai password, dati della carta, codici ricevuti via SMS o documenti tramite chat, email, SMS o telefono. Diffida di chiunque te
-            li chieda, anche se dice di essere del nostro team.
+          <Point label="dati che non chiediamo mai" more="Non ti chiederemo mai password, dati della carta, codici ricevuti via SMS o documenti tramite chat, email, SMS o telefono. Diffida di chiunque te li chieda, anche se dice di essere del nostro team.">
+            Ti chiedono password, carta, codici o documenti. Noi non lo facciamo mai.
           </Point>
-          <Point n={2} title="Link e QR code">
-            I messaggi truffa contengono spesso link o QR code che portano a pagine false, simili alle nostre. Prima di aprire un link controlla bene
-            l&apos;indirizzo; nel dubbio non aprirlo. Non inquadrare mai un QR code ricevuto in chat.
+          <Point
+            label="link, QR code e allegati"
+            more="I messaggi truffa contengono spesso link o QR code che portano a pagine false, simili alle nostre, o un PDF che sembra una ricevuta, una fattura o una conferma di pagamento. Prima di aprire un link controlla bene l'indirizzo; nel dubbio non aprirlo. Non inquadrare mai un QR code ricevuto in chat. Non ti chiediamo mai di inserire dati di pagamento da un link ricevuto in chat."
+          >
+            Un link, un QR code o un PDF ti chiede la carta &quot;per sbloccare il pagamento&quot;.
           </Point>
-          <Point n={3} title="Fretta, pressioni e errori">
-            Richieste urgenti (&quot;paga entro un&apos;ora&quot;, &quot;conferma subito o perdi il lavoro&quot;), toni insoliti o errori di lingua sono
-            segnali tipici di una truffa.
+          <Point label="fretta e pressioni" more="Richieste urgenti, toni insoliti o errori di lingua sono segnali tipici di una truffa.">
+            Fretta e pressioni: &quot;paga entro un&apos;ora&quot;, &quot;conferma subito o perdi il lavoro&quot;.
           </Point>
-        </Block>
-
-        <Block title="Come proteggerti">
-          <Point n={1} title="Rimani nella nostra chat">
-            Diffida di chi, già dai primi messaggi, ti chiede un contatto fuori dalla chat: email alternative, WhatsApp, Telegram, Signal o Messenger. I dati
-            necessari per il lavoro (telefono, indirizzo) li mostriamo noi, solo quando il preventivo è accettato.
+          <Point
+            label="contatti fuori dalla chat"
+            more="Diffida di chi, già dai primi messaggi, ti chiede un contatto fuori dalla chat: email alternative, WhatsApp, Telegram, Signal o Messenger. I dati necessari per il lavoro (telefono, indirizzo) li mostriamo noi, solo quando il preventivo è accettato."
+          >
+            Ti chiedono un altro contatto già nei primi messaggi. Telefono e indirizzo li mostriamo noi, a preventivo accettato.
           </Point>
-          <Point n={2} title="Non aprire link o allegati sospetti">
-            Un finto cliente o un finto professionista può mandare un link o un PDF che sembra una ricevuta, una fattura o una conferma di pagamento, e
-            chiederti di inserire i dati della carta per &quot;sbloccare&quot; o &quot;verificare&quot; il pagamento. È una truffa: non ti chiediamo mai di
-            inserire dati di pagamento da un link ricevuto in chat.
+          <Point label="false telefonate" more="Qualcuno potrebbe telefonarti fingendo di essere del nostro team, o chiederti di dettargli un codice arrivato via SMS: serve a rubarti l'account. Non comunicare mai codici o password, a nessuno.">
+            Ti telefona &quot;il nostro team&quot; e ti chiede un codice arrivato per SMS.
           </Point>
-          <Point n={3} title="Non condividere dati personali o della carta">
-            Non inviare in chat numeri di carta, codici, documenti d&apos;identità o password. Se ti chiedono un anticipo tramite link, bonifico verso
-            persone sconosciute o ricariche, fermati e segnalacelo.
-          </Point>
-          <Point n={4} title="Attenzione alle false telefonate e ai codici via SMS">
-            Qualcuno potrebbe telefonarti fingendo di essere del nostro team, o chiederti di dettargli un codice arrivato via SMS: serve a rubarti
-            l&apos;account. Non comunicare mai codici o password, a nessuno.
-          </Point>
+          <Point>Ti chiedono un anticipo con un link, un bonifico a sconosciuti o una ricarica.</Point>
         </Block>
 
         <Block title="Cosa fare se sospetti una truffa">
-          <Point title="Non cliccare sul link">È la precauzione più importante.</Point>
-          <Point title="Non aprire allegati sospetti">Specialmente se ti chiedono di inserire dati per ricevere o fare un pagamento.</Point>
-          <Point title="Non condividere informazioni sensibili">Mai dati personali o finanziari in risposta a richieste in chat, email o SMS.</Point>
-          <Point title="Segnala l'utente">
-            Usa &quot;Segnala&quot; sul profilo del professionista o, se sei un professionista, nel menu della richiesta. Oppure scrivici dalla pagina{" "}
-            <Link href="/contatti" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
+          <Point>Non aprire il link o l&apos;allegato e non mandare dati personali, della carta o codici.</Point>
+          <Point>
+            Segnala l&apos;utente con &quot;Segnala&quot; sul profilo o nel menu della richiesta, oppure scrivici da{" "}
+            <Link href="/contatti" style={linkStyle}>
               Contatti
             </Link>
             .
           </Point>
-          <Point title="Se hai già inserito dei dati">
-            Cambia subito la password dalle{" "}
-            <Link href="/account" style={{ color: brand.cianografiaScuro, fontWeight: 700 }}>
+          <Point>
+            Hai già inserito dei dati? Cambia la password dalle{" "}
+            <Link href="/account" style={linkStyle}>
               impostazioni dell&apos;account
             </Link>{" "}
-            e, se hai inserito i dati della carta, chiama la tua banca per bloccarla.
+            e, per la carta, chiama la banca per bloccarla.
           </Point>
-          <Point title="Controlla le email">Guarda bene il mittente e l&apos;indirizzo dei link: nel dubbio non aprirli, entra dal sito scrivendo tu l&apos;indirizzo.</Point>
+          <Point label="email sospette" more="Guarda bene il mittente e l'indirizzo dei link: nel dubbio non aprirli.">
+            Nel dubbio non premere il link: apri tu il sito, dai preferiti o da Google.
+          </Point>
         </Block>
       </YStack>
     </YStack>

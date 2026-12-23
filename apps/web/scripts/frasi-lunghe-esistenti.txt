@@ -1,0 +1,71 @@
+apps/api/src/email/templates/account-emails.ts	Completato il profilo, la tua agenda parte già con degli orari: dal lunedì al sabato, 8–13
+apps/api/src/email/templates/account-emails.ts	Da oggi trovare un professionista vicino a te è più semplice: idraulici, elettricisti, imp
+apps/api/src/email/templates/notification-emails.ts	Apri l'appuntamento in Agenda: con **Va bene** il lavoro finisce un giorno dopo, stesso or
+apps/api/src/email/templates/notification-emails.ts	Controlla la carta o cambiala dalla pagina Abbonamento, con "Cambia la carta": se entro do
+apps/api/src/email/templates/notification-emails.ts	Dopo "Lavoro terminato" trovi la ricevuta già compilata: è un documento tuo, la controlli,
+apps/api/src/email/templates/notification-emails.ts	Il professionista che avevi scelto non ha ancora risposto alla tua richiesta per ** X ** e
+apps/api/src/email/templates/notification-emails.ts	Il rinnovo del tuo abbonamento non è stato pagato: finché il pagamento non passa il tuo pr
+apps/api/src/email/templates/notification-emails.ts	Il sito non riesce a leggere su Stripe lo stato del conto di X X : finché non si risolve, 
+apps/api/src/email/templates/notification-emails.ts	Il tuo profilo resta nella ricerca e continui a ricevere le richieste, ma per mandare un p
+apps/api/src/email/templates/notification-emails.ts	La verifica di X è andata bene, ma lo stesso documento è già su un altro account: il bolli
+apps/api/src/email/templates/notification-emails.ts	Le foto le ha guardate il computer, con un controllo automatico: se pensi che abbia sbagli
+apps/api/src/email/templates/notification-emails.ts	Se hai troppo lavoro o sei via, **mettiti in pausa** fino al giorno che scegli: non ricevi
+apps/api/src/email/templates/notification-emails.ts	Sul profilo di chi fa questi lavori non si mostrano foto con bambini, documenti, targhe o 
+apps/web/src/app/babysitter-in-regola/page.tsx	Finito il lavoro, e comunque entro il 3 del mese dopo, scrivi sul sito dell&apos;INPS chi 
+apps/web/src/app/babysitter-in-regola/page.tsx	Prima di affidare i bambini chiedi un incontro di conoscenza e, al primo incontro, guarda 
+apps/web/src/app/babysitter-in-regola/page.tsx	Se la babysitter lavora per te in modo stabile, con giorni e orari che decidi tu, o se sup
+apps/web/src/app/babysitter-in-regola/page.tsx	Ti possono aiutare un patronato (un ufficio gratuito di assistenza, per esempio quelli dei
+apps/web/src/app/babysitter-in-regola/page.tsx	Una babysitter con la partita IVA lavora in proprio: ti fa la fattura per ogni lavoro o og
+apps/web/src/app/babysitter-in-regola/page.tsx	Va assunta con il contratto collettivo del lavoro domestico: comunichi l&apos;assunzione a
+apps/web/src/app/dashboard/documenti/page.tsx	Il totale delle ricevute dell&apos;anno va nella dichiarazione dei redditi: scarica il rie
+apps/web/src/app/dashboard/profilo/_components/ServicesEditor.tsx	Il sito confronta le parole del cliente con i nomi dei tuoi lavori: se ne offri uno che co
+apps/web/src/app/dashboard/statistiche/page.tsx	Soldi arrivati in questi giorni, nel giorno in cui sono arrivati: pagamenti online e diret
+apps/web/src/app/lavora-con-noi/[categoria]/page.tsx	Iscriviti con il mestiere più vicino al tuo e scrivi " X " tra le tue prestazioni: le rich
+apps/web/src/app/per-professionisti/pagamenti/PagamentiContent.tsx	Nel preventivo scegli tu come farti pagare: con la carta sul sito, con un acconto con la c
+apps/web/src/app/per-professionisti/pagamenti/PagamentiContent.tsx	Online il cliente paga un acconto quando accetta e il saldo a lavoro terminato, su un cont
+apps/web/src/app/per-professionisti/pagamenti/PagamentiContent.tsx	Quello che il cliente paga online, anche l&apos;acconto, va sul conto Stripe a tuo nome, n
+apps/web/src/app/problemi-e-rimborsi/page.tsx	Con il pagamento diretto non teniamo soldi e non decidiamo: ti mettiamo in contatto con il
+apps/web/src/app/problemi-e-rimborsi/page.tsx	Finché non hai confermato, hai X giorni dopo che il professionista ha segnato il lavoro co
+apps/web/src/app/problemi-e-rimborsi/page.tsx	Fuori dal sito puoi cercare un accordo con il professionista, chiedere una mediazione (un 
+apps/web/src/app/problemi-e-rimborsi/page.tsx	Hai X giorni dopo che il professionista ha segnato il lavoro come terminato per segnalarlo
+apps/web/src/app/problemi-e-rimborsi/page.tsx	I soldi pagati online passano al professionista X giorni dopo che ha segnato il lavoro com
+apps/web/src/app/problemi-e-rimborsi/page.tsx	Per 2 anni, da "Segnala un problema", nel menu della scheda del lavoro: descrivi il proble
+apps/web/src/app/problemi-e-rimborsi/page.tsx	Puoi sempre contestare un pagamento con carta presso la tua banca, ma ti conviene prima se
+apps/web/src/app/problemi-e-rimborsi/page.tsx	Se annulli con meno preavviso di quello scritto nel preventivo, il professionista può tene
+apps/web/src/app/problemi-e-rimborsi/page.tsx	Se hai pagato online, o se lui non risponde, decide il nostro team dopo aver sentito entra
+apps/web/src/app/problemi-e-rimborsi/page.tsx	Solo se annulli dentro il preavviso scritto nel preventivo (per esempio 24 o 48 ore prima)
+apps/web/src/app/problemi-e-rimborsi/page.tsx	X giorni dopo che il professionista ha segnato il lavoro come terminato i soldi che hai gi
+apps/web/src/components/GuidedRequestForm.tsx	Oggi nessuno fa questo lavoro vicino a te: la teniamo aperta 60 giorni e la mandiamo da so
+apps/web/src/components/OnlinePaymentsTermsNote.tsx	Il pagamento online non è ancora attivo: fino alla sua attivazione tutti i lavori si pagan
+apps/web/src/components/ReportIssueModal.tsx	Se non risponde, la segnalazione passa da sola al nostro team; se risponde ma non vi accor
+apps/web/src/components/ReviewsHowItWorks.tsx	Le scrive solo il cliente di un lavoro fatto tramite il sito, dopo la fine del lavoro: gli
+packages/shared/src/accounting.ts	Per i bonus su ristrutturazioni e risparmio energetico di solito serve un bonifico fatto a
+packages/shared/src/accounting.ts	X pagati online, arrivano sul tuo conto quando il cliente conferma che il lavoro è fatto, 
+packages/shared/src/cancellationNotice.ts	Con questa data mancano meno di X all'appuntamento: se il cliente annulla, i X che ha paga
+packages/shared/src/dac7.ts	Dichiaro sotto la mia esclusiva responsabilità che l'importo indicato corrisponde a quanto
+packages/shared/src/faq.ts	Hai X giorni dopo che il professionista ha segnato il lavoro come terminato per segnalarlo
+packages/shared/src/faq.ts	Il professionista ha X ore per proporti una soluzione; se hai pagato online e non vi accor
+packages/shared/src/faq.ts	Leggi recensioni e profilo e, al primo incontro, guarda il documento e il certificato del 
+packages/shared/src/faq.ts	Online i soldi restano fermi finché non confermi che il lavoro è terminato, o fino a X gio
+packages/shared/src/faq.ts	Per attivarli aggiungi la carta: oggi non paghi nulla e alla fine parte Base a X + IVA al 
+packages/shared/src/faq.ts	Per poche ore l'anno, con il Libretto Famiglia dell'INPS; se lavora per te in modo stabile
+packages/shared/src/faq.ts	Se dopo 2 giorni non ne è arrivato nessuno, la richiesta compare anche in "Lavori cercati"
+packages/shared/src/faq.ts	Se ti servono più lavori puoi passare a Plus o Pro anche durante i mesi gratis: paghi il p
+packages/shared/src/faq.ts	Sì, per email e, se lo ha acceso, su WhatsApp, circa 24 ore prima, con i pulsanti "Ci sarò
+packages/shared/src/faq.ts	Un acconto pagato online ti torna per intero, salvo che annulli dentro il preavviso scritt
+packages/shared/src/faq.ts	È la parte che paghi online quando accetti il preventivo: è una percentuale del prezzo più
+packages/shared/src/faqHome.ts	Se vuoi la detrazione fiscale per i lavori in casa, di solito serve un bonifico fatto appo
+packages/shared/src/fiscalCompleteness.ts	Per i lavori con questa persona non valgono i diritti del consumatore, come quello di ripe
+packages/shared/src/fiscalCompleteness.ts	Si può pagare online con carta: il professionista riceve i soldi solo quando il cliente co
+packages/shared/src/fiscalValidation.ts	AG AL AN AO AP AQ AR AT AV BA BG BI BL BN BO BR BS BT BZ CA CB CE CH CL CN CO CR CS CT CZ 
+packages/shared/src/fiscalValidation.ts	IM IS KR LC LE LI LO LT LU MB MC ME MI MN MO MS MT NA NO NU OR PA PC PD PE PG PI PN PO PR 
+packages/shared/src/fiscalValidation.ts	RO SA SI SO SP SR SS SU SV TA TE TN TO TP TR TS TV UD VA VB VC VE VI VR VT VV
+packages/shared/src/jobIssues.ts	La nostra decisione non toglie nessun tuo diritto: fuori dal sito puoi cercare un accordo 
+packages/shared/src/jobIssues.ts	Puoi chiedere di rivedere la decisione entro X giorni dalla pagina del lavoro: la guarderà
+packages/shared/src/limits.ts	Dichiaro che i dati del mio profilo (qualifiche, certificazioni, assicurazione RC, prezzi)
+packages/shared/src/onlinePayments.ts	Al cliente lo diciamo prima che paghi: ricevi i soldi, anche l'acconto, solo quando confer
+packages/shared/src/onlinePayments.ts	Il professionista riceve i soldi solo quando confermi che il lavoro è terminato, oppure X 
+packages/shared/src/onlinePayments.ts	Il professionista riceve quello che paghi online solo quando confermi che il lavoro è term
+packages/shared/src/onlinePayments.ts	In quel caso ti avvisiamo e da quel momento hai X ore: se va bene non devi fare nulla e do
+packages/shared/src/onlinePayments.ts	Quello che il cliente paga con la carta va su un conto a tuo nome presso Stripe, la societ
+packages/shared/src/onlinePayments.ts	Se lo supera ti avvisiamo e da quel momento hai X ore: se va bene non devi fare nulla e do
