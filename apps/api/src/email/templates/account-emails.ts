@@ -43,9 +43,20 @@ const COMPLETE_PROFILE_TEXT =
 // Orari di partenza dell'agenda (docs/CHANGELOG.md §365), gli stessi di `starterWeekTemplate`.
 const STARTER_HOURS_TEXT = "Completato il profilo, la tua agenda parte già con degli orari: dal lunedì al sabato, 8–13 e 14–20 (per babysitter e dogsitter tutti i giorni, anche la sera). Li cambi quando vuoi da Agenda.";
 
-function backupCode(verify: EmailVerification) {
-  return { label: "Il pulsante non si apre? Scrivi questo codice sul sito:", value: verify.code, backup: true };
+// Dice dove si scrive il codice (docs/changelog/2026-12-23-dove-scrivere-il-codice.md).
+// Per la conferma c'è una pagina fissa, che si ritrova anche dopo aver chiuso il
+// sito; per la password le caselle stanno solo nella pagina rimasta aperta.
+function backupCode(code: string, where: string) {
+  return { label: `Il pulsante non si apre? ${where}, premi «Usa il codice» e scrivi:`, value: code, backup: true };
 }
+
+function verifyCode(verify: EmailVerification) {
+  const url = `${frontendUrl()}/conferma-email`;
+  const text = url.replace(/^https?:\/\//, "");
+  return { ...backupCode(verify.code, `Vai su ${text}`), link: { text, url } };
+}
+
+const NEW_VERIFY_EMAIL_TEXT = "Pulsante o codice scaduti? Dalla stessa pagina puoi farti mandare una nuova email.";
 
 function verifyValidity(verify: EmailVerification): string {
   return `Il pulsante vale ${verify.hours} ore, il codice ${verify.codeMinutes} minuti. Non dare il codice a nessuno: non te lo chiederemo mai al telefono.`;
@@ -64,10 +75,10 @@ export function welcomeProfessionalEmail(name: string | null, verify: EmailVerif
       // Con la conferma il pulsante segue subito l'invito; il resto va dopo.
       ...(verify ? ["**Prima di tutto conferma il tuo indirizzo email** con il pulsante qui sotto."] : [COMPLETE_PROFILE_TEXT, STARTER_HOURS_TEXT]),
     ],
-    ...(verify ? { code: backupCode(verify) } : {}),
+    ...(verify ? { code: verifyCode(verify) } : {}),
     cta: verify ? { label: "Conferma la mia email", url: verify.link } : { label: "Completa il profilo", url: `${site}/dashboard/profilo` },
     after: verify
-      ? [verifyValidity(verify), COMPLETE_PROFILE_TEXT, STARTER_HOURS_TEXT, "Se non ti sei iscritto tu, ignora questo messaggio."]
+      ? [verifyValidity(verify), NEW_VERIFY_EMAIL_TEXT, COMPLETE_PROFILE_TEXT, STARTER_HOURS_TEXT, "Se non ti sei iscritto tu, ignora questo messaggio."]
       : ["Se non ti sei iscritto tu, scrivici e chiuderemo l'account."],
   });
 }
@@ -81,9 +92,9 @@ export function verifyEmailEmail(name: string | null, verify: EmailVerification)
     greeting: name,
     title: "Conferma il tuo indirizzo email",
     paragraphs: ["Premi il pulsante qui sotto per confermare che questo indirizzo è tuo."],
-    code: backupCode(verify),
+    code: verifyCode(verify),
     cta: { label: "Conferma la mia email", url: verify.link },
-    after: [verifyValidity(verify), "Se non hai chiesto tu questa email, ignorala: il tuo account non cambia."],
+    after: [verifyValidity(verify), NEW_VERIFY_EMAIL_TEXT, "Se non hai chiesto tu questa email, ignorala: il tuo account non cambia."],
   });
 }
 
@@ -103,9 +114,10 @@ export function passwordResetEmail(name: string | null, reset: PasswordResetEmai
     title: "Reimposta la tua password",
     paragraphs: ["Abbiamo ricevuto una richiesta per reimpostare la password del tuo account. Premi il pulsante qui sotto per sceglierne una nuova."],
     cta: { label: "Scegli una nuova password", url: reset.link },
-    code: { label: "Il pulsante non si apre? Scrivi questo codice sul sito:", value: reset.code, backup: true },
+    code: backupCode(reset.code, "Torna alla pagina del sito dove hai chiesto questa email"),
     after: [
       `Il pulsante vale ${reset.minutes} minuti, il codice ${reset.codeMinutes} minuti. Non dare il codice a nessuno: non te lo chiederemo mai al telefono.`,
+      "Hai chiuso la pagina del sito? Usa il pulsante, oppure chiedi una nuova email con «Hai dimenticato la password?» nella pagina Accedi.",
       "Se non l'hai chiesto tu, ignora questa email: la tua password resta quella di prima.",
     ],
   });
