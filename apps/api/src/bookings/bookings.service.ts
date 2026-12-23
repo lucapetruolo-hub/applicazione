@@ -88,6 +88,8 @@ import {
   chatContactKind,
   cancelNoteContactMessage, QUOTE_ACCEPTED_EVENT_START, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday, clientBookingToDos, type ClientToDo, type ClientToDoRequest, jobIssuePhotoRequired, JOB_ISSUE_PHOTO_MISSING, isCareCategory, CARE_NO_ARRIVAL_ERROR,
   withdrawalUntilFor,
+  canWithdraw,
+  withdrawalRefundBy,
   needsEarlyStartRequest,
   EARLY_START_REQUIRED_MESSAGE,
   EXTRA_ITEM_EARLY_START_REQUIRED_MESSAGE,
@@ -119,6 +121,10 @@ import { slotCapacity } from "../common/availability.util";
 import { arrivalTimeProblem } from "../quotes/arrival-time";
 
 /** Il cliente ha già un lavoro per questa richiesta (docs/CHANGELOG.md §346). */
+const WITHDRAW_NOT_POSSIBLE = "Non puoi più recedere da questo lavoro: i 14 giorni sono passati o il lavoro è già finito.";
+const WITHDRAWN_ALREADY = "Hai già receduto da questo lavoro: aspetta che il professionista scriva quanto vale la parte fatta.";
+/** Dopo il ripensamento si paga solo la parte fatta (art. 57 c. 3): mai più del preventivo, mai voci nuove. */
+const WITHDRAWN_ABOVE_QUOTE = "Il cliente ci ha ripensato: puoi chiedere solo la parte già fatta, mai più del preventivo e senza voci nuove.";
 const CLIENT_CANCEL_TOO_LATE = "L'appuntamento è già cominciato e non si può più annullare. Se qualcosa non va, usa \"C'è un problema\".";
 const OTHER_JOB_MESSAGE = "Hai già accettato un altro preventivo per questa richiesta. Per cambiare professionista annulla prima l'appuntamento.";
 
@@ -1699,7 +1705,7 @@ export class BookingsService implements OnModuleInit {
     // la conferma sì, e la data del lavoro diventa quella vera
     // (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
     const early = startsAfterToday(booking.scheduledAt);
-    if (early && !booking.clientConfirmedCompletedAt) {
+    if (early && !booking.clientConfirmedCompletedAt && !booking.withdrawnAt) {
       throw new BadRequestException(EARLY_COMPLETION_NEEDS_CLIENT);
     }
     // Finito prima dell'ultimo giorno di un lavoro su più giorni: i giorni
@@ -1707,8 +1713,11 @@ export class BookingsService implements OnModuleInit {
     const later = early ? null : laterJobDays(booking.scheduledAt, booking.scheduledEndAt, undefined, booking.skippedDays);
     // "Interrompi il lavoro" (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md):
     // solo un lavoro su più giorni già cominciato, sempre con il motivo.
-    const interrupted = input.interrupted === true;
-    if (interrupted && (early || !jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10), booking.skippedDays))) {
+    // Dopo il ripensamento del cliente si chiude sempre così, anche un lavoro di
+    // un giorno solo (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md).
+    const withdrawn = !!booking.withdrawnAt;
+    const interrupted = input.interrupted === true || withdrawn;
+    if (interrupted && !withdrawn && (early || !jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10), booking.skippedDays))) {
       throw new BadRequestException(INTERRUPT_ONLY_STARTED);
     }
 
@@ -1730,7 +1739,10 @@ export class BookingsService implements OnModuleInit {
     const deviation = completionDeviation(quotedWithAcceptedExtras(booking.quote?.items ?? [], extraItems), input.items);
     const changeReason = input.changeReason?.trim() || null;
     if (interrupted && !changeReason) {
-      throw new BadRequestException("Scrivi perché il lavoro si ferma: lo legge il cliente.");
+      throw new BadRequestException(withdrawn ? "Scrivi cosa hai fatto finora: lo legge il cliente." : "Scrivi perché il lavoro si ferma: lo legge il cliente.");
+    }
+    if (withdrawn && deviation && (deviation.direction === "ABOVE" || deviation.addedItemNames.length > 0)) {
+      throw new BadRequestException(WITHDRAWN_ABOVE_QUOTE);
     }
     if (deviation?.needsReason && !changeReason) {
       throw new BadRequestException(`${completionDeviationText(deviation)}: spiega il motivo prima di confermare.`);
@@ -1800,6 +1812,7 @@ export class BookingsService implements OnModuleInit {
       ...(clientReason ? { changeReason: clientReason } : {}),
       ...(later ? { freedDays: jobDaysText(later.days) } : {}),
       ...(interrupted ? { interrupted: true } : {}),
+      ...(withdrawn ? { withdrawal: true } : {}),
     });
 
     if (booking.quote && early) {
@@ -1943,6 +1956,8 @@ export class BookingsService implements OnModuleInit {
     if (booking.clientConfirmedCompletedAt) {
       throw new ForbiddenException("Hai già confermato il completamento di questo lavoro.");
     }
+    // Ci ha ripensato a lavoro iniziato: prima la cifra del professionista, poi la conferma.
+    if (booking.status === "CONFIRMED" && booking.withdrawnAt) throw new BadRequestException(WITHDRAWN_ALREADY);
     // Prima del giorno fissato solo se il professionista ha chiesto la conferma
     // (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md): la conferma
     // del cliente apre la recensione, e senza questo controllo bastava
@@ -2086,14 +2101,18 @@ export class BookingsService implements OnModuleInit {
    * direttamente una fascia dall'agenda pubblica (bookAgendaSlot) non aveva
    * alcun modo di disdire — solo il professionista poteva farlo.
    */
-  async cancelForClient(clientId: string, bookingId: string, opts: { accountClosed?: boolean } = {}) {
+  async cancelForClient(clientId: string, bookingId: string, opts: { accountClosed?: boolean; withdraw?: boolean } = {}) {
     const job = await this.prisma.booking.findUnique({ where: { id: bookingId }, include: { quote: { include: { items: { select: { priceMinEurCents: true, priceMaxEurCents: true } } } }, recurringJob: { select: { quote: true, stoppedAt: true } } } });
     if (!job || job.clientId !== clientId) {
       throw new ForbiddenException("Questo lavoro non è tuo.");
     }
     // Visita di un lavoro ricorrente dopo la prima: niente preventivo suo, vale quello della serie.
     const booking = { ...job, quote: job.quote ?? job.recurringJob?.quote ?? null };
-    const recurringSkip = job.recurringJobId !== null && !job.recurringJob?.stoppedAt && !opts.accountClosed;
+    const recurringSkip = job.recurringJobId !== null && !job.recurringJob?.stoppedAt && !opts.accountClosed && !opts.withdraw;
+    // Annullare nei 14 giorni è il ripensamento di legge, qualunque pulsante si prema
+    // (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md). Saltare una visita no: il lavoro continua.
+    const now = new Date();
+    const withdrawal = !opts.accountClosed && !recurringSkip && canWithdraw(booking, now);
     if (booking.status !== "PENDING" && booking.status !== "CONFIRMED") {
       throw new ForbiddenException("Questo lavoro non si può più annullare.");
     }
@@ -2117,8 +2136,9 @@ export class BookingsService implements OnModuleInit {
       data: {
         status: "CANCELED",
         canceledBy: "CLIENT",
-        canceledAt: new Date(),
+        canceledAt: now,
         canceledLate: late,
+        ...(withdrawal ? { withdrawnAt: now } : {}),
         ...(recurringSkip ? { skippedAt: new Date() } : {}),
         // Account chiuso: niente più indirizzo né telefono per il professionista (collaudo B-01).
         ...(opts.accountClosed
@@ -2129,7 +2149,10 @@ export class BookingsService implements OnModuleInit {
     // Tranne se il cliente non ha mai avuto il tempo di annullare gratis (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
     const keptEurCents = late && depositKeptOnLateCancel(job.quote?.lateCancelKeepsDeposit, job.acceptedTerms) ? await this.jobPaymentsService.keepDepositOnLateCancel(bookingId, quotePriceTotals(job.quote?.items ?? []).totalMinEurCents, clientId) : 0;
     // Lavoro pagato online (§168): altrimenti l'acconto torna al cliente.
-    if (keptEurCents === 0) await this.jobPaymentsService.refundOnCancel(bookingId, clientId);
+    const refundEurCents = keptEurCents === 0 ? (await this.jobPaymentsService.refundOnCancel(bookingId, clientId)) || 0 : 0;
+    if (withdrawal) {
+      await this.sendWithdrawalReceipt(clientId, bookingId, booking.quote?.guidedRequestId ?? null, now, { started: false, refundEurCents });
+    }
     // Prima il professionista non veniva avvisato; l'email toglie anche
     // l'evento dal calendario (docs/CHANGELOG.md §235).
     const professional = await this.prisma.professionalProfile.findUnique({ where: { id: booking.professionalProfileId }, select: { userId: true } });
@@ -2140,6 +2163,7 @@ export class BookingsService implements OnModuleInit {
         ...(late ? { lateNotice: cancellationNoticeLabel(booking.cancellationNoticeHours) } : {}),
         ...(keptEurCents > 0 ? { keptDepositEurCents: keptEurCents } : {}),
         ...(opts.accountClosed ? { clientAccountClosed: true } : {}),
+        ...(withdrawal ? { withdrawal: true, withdrawnAt: now.toISOString(), refundBy: withdrawalRefundBy(now).toISOString() } : {}),
         ...(recurringSkip ? { recurringSkip: true, scheduledAt: booking.scheduledAt.toISOString() } : {}),
       });
     }
@@ -2153,10 +2177,78 @@ export class BookingsService implements OnModuleInit {
         booking.quote.guidedRequestId,
         booking.professionalProfileId,
         "CLIENT",
-        recurringSkip ? `Il cliente ha saltato la visita del ${formatSlotForTimeline(booking.scheduledAt, booking.scheduledEndAt)}${note}: le altre restano.` : `Il cliente ha annullato il lavoro${note}.`,
+        recurringSkip ? `Il cliente ha saltato la visita del ${formatSlotForTimeline(booking.scheduledAt, booking.scheduledEndAt)}${note}: le altre restano.` : withdrawal ? "Il cliente ci ha ripensato entro i 14 giorni (recesso): il lavoro è annullato." : `Il cliente ha annullato il lavoro${note}.`,
       );
     }
     return { bookingId, status: "CANCELED" as const, keptDepositEurCents: keptEurCents };
+  }
+
+  /**
+   * "Recedi dal contratto qui" (art. 54-bis,
+   * docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md). Prima
+   * dell'inizio è un annullamento con tutto rimborsato. A lavoro iniziato vale
+   * subito, ma il lavoro resta aperto: il professionista scrive quanto vale la
+   * parte fatta e il resto torna al cliente. Un lavoro ricorrente si ferma tutto.
+   */
+  async withdrawForClient(clientId: string, bookingId: string, now: Date = new Date()): Promise<{ bookingId: string; status: string; withdrawnAt: string }> {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        quote: { select: { guidedRequestId: true } },
+        recurringJob: { select: { id: true, stoppedAt: true, quote: { select: { guidedRequestId: true } } } },
+        professionalProfile: { select: { userId: true } },
+      },
+    });
+    if (!booking || booking.clientId !== clientId) throw new ForbiddenException("Questo lavoro non è tuo.");
+    // Doppio tocco: la prima volta è già valsa.
+    if (booking.withdrawnAt) return { bookingId, status: booking.status, withdrawnAt: booking.withdrawnAt.toISOString() };
+    if (!canWithdraw(booking, now)) throw new BadRequestException(WITHDRAW_NOT_POSSIBLE);
+
+    if (booking.recurringJob && !booking.recurringJob.stoppedAt) await this.recurringJobsService?.stopSeries(booking.recurringJob.id, "CLIENT", bookingId);
+    // "Il lavoro è già finito?" chiesto prima della data: qualcosa è già stato fatto, si paga quella parte.
+    if (booking.scheduledAt.getTime() > wallClockNow(now).getTime() && !booking.earlyCompletionAskedAt) {
+      const canceled = await this.cancelForClient(clientId, bookingId, { withdraw: true });
+      return { bookingId, status: canceled.status, withdrawnAt: now.toISOString() };
+    }
+
+    const claimed = await this.prisma.booking.updateMany({
+      where: { id: bookingId, status: { in: ["CONFIRMED", "PENDING"] }, withdrawnAt: null, clientConfirmedCompletedAt: null },
+      data: { withdrawnAt: now, interruptRequestedAt: booking.interruptRequestedAt ?? now, interruptReminderAt: null },
+    });
+    if (claimed.count === 0) throw new BadRequestException(WITHDRAW_NOT_POSSIBLE);
+    const guidedRequestId = booking.quote?.guidedRequestId ?? booking.recurringJob?.quote.guidedRequestId ?? null;
+    await this.notificationsService.notify(booking.professionalProfile.userId, "JOB_INTERRUPT_REQUESTED", {
+      bookingId,
+      guidedRequestId,
+      withdrawal: true,
+      withdrawnAt: now.toISOString(),
+      refundBy: withdrawalRefundBy(now).toISOString(),
+    });
+    await this.sendWithdrawalReceipt(clientId, bookingId, guidedRequestId, now, { started: true, refundEurCents: 0 });
+    if (guidedRequestId) {
+      await this.timelineService.log(
+        guidedRequestId,
+        booking.professionalProfileId,
+        "CLIENT",
+        "Il cliente ci ha ripensato entro i 14 giorni (recesso): il lavoro si ferma e paga solo la parte già fatta.",
+      );
+    }
+    return { bookingId, status: "CONFIRMED", withdrawnAt: now.toISOString() };
+  }
+
+  /** Ricevuta del recesso con contenuto, data e ora (art. 54-bis c. 6): email che non si spegne. */
+  private async sendWithdrawalReceipt(clientId: string, bookingId: string, guidedRequestId: string | null, at: Date, info: { started: boolean; refundEurCents: number }): Promise<void> {
+    const payment = await this.prisma.jobPayment.findUnique({ where: { bookingId }, select: { paymentMethod: true, paidEurCents: true } });
+    await this.notificationsService.notify(clientId, "JOB_WITHDRAWAL_RECEIVED", {
+      bookingId,
+      guidedRequestId,
+      audience: "CLIENT",
+      sentAt: at.toISOString(),
+      refundBy: withdrawalRefundBy(at).toISOString(),
+      started: info.started,
+      paidOnline: payment?.paymentMethod === "MANOVIA" && payment.paidEurCents > 0,
+      refundEurCents: info.refundEurCents,
+    });
   }
 
   /** Evento del calendario per il cliente: link di Google Calendar e file .ics, con lo stesso UID delle email. */
@@ -2245,7 +2337,7 @@ export class BookingsService implements OnModuleInit {
           await this.assertSlotFree(tx, booking.professionalProfileId, booking.scheduledAt, booking.scheduledEndAt, booking.serviceMode);
           await tx.booking.update({
             where: { id: bookingId },
-            data: { status: "CONFIRMED", canceledBy: null, canceledAt: null, cancellationNote: null, canceledLate: false, reopenRequestedAt: null, reopenRequestedBy: null,
+            data: { status: "CONFIRMED", canceledBy: null, canceledAt: null, cancellationNote: null, canceledLate: false, withdrawnAt: null, reopenRequestedAt: null, reopenRequestedBy: null,
               // Riaperto di comune accordo è un impegno nuovo: i 14 giorni ripartono.
               ...(booking.withdrawalUntil ? { withdrawalUntil: withdrawalEnd() } : {}) },
           });
@@ -3050,6 +3142,7 @@ export class BookingsService implements OnModuleInit {
       // Tolto se il cliente non ha mai avuto il tempo di annullare gratis (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
       withdrawalUntil: booking.withdrawalUntil?.toISOString() ?? null,
       earlyStartRequested: !!booking.earlyStartRequestedAt,
+      withdrawnAt: booking.withdrawnAt?.toISOString() ?? null,
       lateCancelKeepsDeposit: depositKeptOnLateCancel(booking.ownQuote?.lateCancelKeepsDeposit, booking.acceptedTerms),
       // Altra data proposta sul preventivo accettato, in attesa del professionista.
       dateChange: bookingDateChange(booking, booking.ownQuote ?? (booking.recurringJobId ? booking.quote : null)),

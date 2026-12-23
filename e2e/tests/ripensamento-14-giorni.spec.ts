@@ -42,7 +42,9 @@ async function paidDeposit(clientId: string, quoteId: string) {
 }
 
 async function shot(page: import("@playwright/test").Page, name: string) {
-  if (process.env.E2E_SHOTS_DIR) await page.screenshot({ path: `${process.env.E2E_SHOTS_DIR}/${name}.png` });
+  if (!process.env.E2E_SHOTS_DIR) return;
+  await page.waitForTimeout(600); // la finestra finisce di comparire
+  await page.screenshot({ path: `${process.env.E2E_SHOTS_DIR}/${name}.png` });
 }
 
 for (const isPrivate of [false, true]) {
@@ -61,16 +63,17 @@ for (const isPrivate of [false, true]) {
     const booking = await paidDeposit(client.id, quote.id);
     expect(booking.withdrawalUntil === null).toBe(isPrivate);
     await page.reload();
-    const line = page.getByTestId("booking-cancel-money").first();
+    const line = page.getByTestId(isPrivate ? "booking-cancel-money" : "withdraw-note").first();
     await line.scrollIntoViewIfNeeded();
-    await expect(line).toContainText(isPrivate ? /al professionista restano 24,00\s€, il 30% del prezzo: il resto ti torna sulla carta/ : /Se annulli prima dell'appuntamento l'acconto di 40,00\s€ ti torna sulla carta\./);
+    await expect(line).toContainText(isPrivate ? /al professionista restano 24,00\s€, il 30% del prezzo: il resto ti torna sulla carta/ : /Prima che il lavoro inizi lo annulli senza spese e ti torna quello che hai pagato/);
     await shot(page, `lavoro-${isPrivate ? "privato" : "iva"}`);
 
-    await page.getByRole("button", { name: "Annulla il lavoro" }).first().click();
+    // Con la partita IVA il pulsante è quello di legge (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md).
+    await page.getByRole("button", { name: isPrivate ? "Annulla il lavoro" : "Recedi dal contratto qui" }).first().click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText(isPrivate ? /a lui restano 24,00\s€\. Gli altri 16,00\s€ ti tornano sulla carta/ : /I 40,00\s€ che hai pagato online ti tornano sulla carta/);
+    await expect(dialog).toContainText(isPrivate ? /a lui restano 24,00\s€\. Gli altri 16,00\s€ ti tornano sulla carta/ : /I 40,00\s€ che hai pagato online ti tornano tutti sulla carta entro 14 giorni/);
     await shot(page, `annulla-${isPrivate ? "privato" : "iva"}`);
-    await dialog.getByRole("button", { name: "Sì, annulla il lavoro" }).click();
+    await dialog.getByRole("button", { name: isPrivate ? "Sì, annulla il lavoro" : "Conferma recesso" }).click();
     await expect.poll(async () => (await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe("CANCELED");
 
     // Senza Stripe il rimborso passa alla Finanza: la cifra è quella che torna al cliente.
@@ -80,6 +83,8 @@ for (const isPrivate of [false, true]) {
       prisma.jobPayment.findUniqueOrThrow({ where: { bookingId: booking.id } }),
     ]);
     expect(after.canceledLate).toBe(isPrivate);
+    expect(after.withdrawnAt === null).toBe(isPrivate);
+    expect(await prisma.notification.count({ where: { userId: client.id, type: "JOB_WITHDRAWAL_RECEIVED" } })).toBe(isPrivate ? 0 : 1);
     expect(payment.depositKeptAt !== null).toBe(isPrivate);
     if (isPrivate) expect(payment.grossAmountEurCents).toBe(2400);
     await page.context().close();

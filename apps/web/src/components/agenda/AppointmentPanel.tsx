@@ -172,7 +172,7 @@ export function AppointmentPanel({
   const startsLater = new Date(booking.scheduledAt).toISOString().slice(0, 10) > wallClockToday().toISOString().slice(0, 10);
   const isToday = jobOccurrenceOn(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10), booking.skippedDays) !== null;
   // Chiuso con "Interrompi il lavoro" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
-  const pill = booking.status === "COMPLETED" && booking.interruptedAt ? { label: "Interrotto", tone: "" } : STATUS_PILL[booking.status];
+  const pill = booking.status === "CONFIRMED" && booking.withdrawnAt ? { label: "Fermo", tone: "" } : booking.status === "COMPLETED" && booking.interruptedAt ? { label: "Interrotto", tone: "" } : STATUS_PILL[booking.status];
   const payment = agendaPayment(booking);
   const kindLabel = [online ? "Online" : booking.serviceMode === "HOME" ? "A domicilio" : null, booking.categoryLabel].filter(Boolean).join(" · ");
 
@@ -195,14 +195,16 @@ export function AppointmentPanel({
   const lastJobDay = new Date(new Date(booking.scheduledEndAt ?? booking.scheduledAt).getTime() - (booking.scheduledEndAt ? 1 : 0)).toISOString().slice(0, 10);
   const extraDayPending = booking.dateChange?.extraDay === true;
   // Dal primo giorno all'ultimo escluso si può interrompere; dal secondo non si annulla più.
-  const canInterrupt = Boolean(onInterrupt) && !!jobDay && !jobDay.isLast;
-  const canCancel = !(jobDay && jobDay.day > 1);
+  // Ci ha ripensato (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md): resta solo da scrivere la parte fatta.
+  const withdrawn = booking.status === "CONFIRMED" && !!booking.withdrawnAt;
+  const canInterrupt = Boolean(onInterrupt) && !withdrawn && !!jobDay && !jobDay.isLast;
+  const canCancel = !withdrawn && !(jobDay && jobDay.day > 1);
   const interruptAsked = booking.status === "CONFIRMED" && !!booking.interruptRequestedAt;
   // "Servono altri giorni" in un giorno qualsiasi del lavoro, da 1 a 5
   // (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
   const jobDates = multiDayDates(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays);
   const canAskExtraDay =
-    Boolean(onExtraDay) && booking.status === "CONFIRMED" && !booking.recurring && !!booking.guidedRequestId && todayIso >= jobDates[0]! && todayIso <= lastJobDay && !booking.dateChange;
+    Boolean(onExtraDay) && !withdrawn && booking.status === "CONFIRMED" && !booking.recurring && !!booking.guidedRequestId && todayIso >= jobDates[0]! && todayIso <= lastJobDay && !booking.dateChange;
   const [extraDays, setExtraDays] = useState(1);
   const tooManyDays = jobDates.length + extraDays > MAX_JOB_DAYS;
   const longer = booking.scheduledEndAt ? addWorkDays(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays, extraDays) : null;
@@ -217,7 +219,7 @@ export function AppointmentPanel({
   const dayLong = (date: string) => formatAppointmentDate(`${date}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" });
   // "Aggiungi al lavoro" dal giorno del lavoro (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
   const extraItems = booking.extraItems ?? [];
-  const canAddExtra = Boolean(onProposeExtraItem) && booking.status === "CONFIRMED" && !startsLater;
+  const canAddExtra = Boolean(onProposeExtraItem) && booking.status === "CONFIRMED" && !withdrawn && !startsLater;
   const pendingExtras = extraItems.filter((item) => item.status === "PROPOSED").length;
   const canceledInfo = booking.status === "CANCELED" ? canceledInfoForProfessional(booking, "Annullato") : null;
   // Tappe del pagamento: "Tappa finita" dal primo giorno, una alla volta, in ordine.
@@ -286,12 +288,12 @@ export function AppointmentPanel({
                   <Video size={16} aria-hidden /> Videochiamata
                 </a>
               ) : null
-            ) : navigateTo ? (
+            ) : navigateTo && !withdrawn ? (
               <a className="ag-btn sm primary" href={navigateUrl(navigateTo)} target="_blank" rel="noreferrer">
                 <Navigation size={16} aria-hidden /> Naviga
               </a>
             ) : null}
-            {booking.status === "CONFIRMED" && isToday && !online ? (
+            {booking.status === "CONFIRMED" && isToday && !online && !withdrawn ? (
               onTheWaySentToday(booking.onTheWayAt) ? (
                 <span className="ag-btn sm done" aria-live="polite">
                   <Check size={16} aria-hidden /> Avvisato alle {formatAppointmentTime(wallClockNow(new Date(booking.onTheWayAt!)))}
@@ -307,6 +309,15 @@ export function AppointmentPanel({
                 <Phone size={16} aria-hidden /> Chiama
               </a>
             ) : null}
+          </div>
+        ) : null}
+
+        {withdrawn ? (
+          <div className="ag-sec" data-testid="withdrawn">
+            <h3>Il cliente ci ha ripensato</h3>
+            <p className="ag-muted" style={{ fontSize: 14 }}>
+              Il lavoro si ferma: per legge può ripensarci nei primi 14 giorni. Premi &quot;Scrivi la parte fatta&quot; e indica quanto vale: ti paga quella.
+            </p>
           </div>
         ) : null}
 
@@ -390,7 +401,7 @@ export function AppointmentPanel({
           </div>
         ) : null}
 
-        {interruptAsked ? (
+        {!withdrawn && interruptAsked ? (
           <div className="ag-sec" data-testid="interrupt-requested">
             <h3>Il cliente chiede di interrompere</h3>
             {booking.interruptRequestNote ? <p style={{ fontSize: 14, marginBottom: 6 }}>«{booking.interruptRequestNote}»</p> : null}
@@ -660,9 +671,9 @@ export function AppointmentPanel({
               <button type="button" className="ag-btn primary" disabled={isBusy} onClick={onConfirm}>
                 Conferma
               </button>
-            ) : startsLater ? null : (
+            ) : startsLater && !withdrawn ? null : (
               <button type="button" className="ag-btn primary" disabled={isBusy} onClick={onComplete}>
-                Lavoro terminato
+                {withdrawn ? "Scrivi la parte fatta" : "Lavoro terminato"}
               </button>
             )}
             {canInterrupt && !interruptAsked ? (

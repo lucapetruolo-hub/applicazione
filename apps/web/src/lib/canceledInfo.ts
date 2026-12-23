@@ -10,6 +10,8 @@ export type CanceledInfoInput = {
   cancellationNote: string | null;
   /** Il cliente ha annullato dentro il preavviso (docs/CHANGELOG.md §347). */
   canceledLate: boolean;
+  /** Annullato con il ripensamento dei 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md). */
+  withdrawnAt?: string | null;
 };
 
 export type CanceledInfoLines = { who: string; when: string | null; late: string | null; note: string | null };
@@ -26,7 +28,7 @@ export function formatCanceledAt(iso: string, now: Date = new Date()): string {
 /** Visto dal professionista. Null quando non sappiamo né chi né quando: l'etichetta resta com'è. */
 export function canceledInfoForProfessional(input: CanceledInfoInput, label: "Annullata" | "Annullato"): CanceledInfoLines | null {
   if (!input.canceledBy && !input.canceledAt) return null;
-  const who = input.canceledBy === "CLIENT" ? `${label} dal cliente` : input.canceledBy === "PROFESSIONAL" ? `${label} da te` : label;
+  const who = input.canceledBy === "CLIENT" ? `${label} dal cliente${input.withdrawnAt ? ": ci ha ripensato entro 14 giorni" : ""}` : input.canceledBy === "PROFESSIONAL" ? `${label} da te` : label;
   return {
     who,
     when: input.canceledAt ? formatCanceledAt(input.canceledAt) : null,
@@ -38,6 +40,6 @@ export function canceledInfoForProfessional(input: CanceledInfoInput, label: "An
 /** Visto dal cliente in "Le mie richieste": stesse righe, dette dal suo lato. */
 export function canceledInfoForClient(input: Omit<CanceledInfoInput, "canceledLate">): CanceledInfoLines | null {
   if (!input.canceledBy && !input.canceledAt) return null;
-  const who = input.canceledBy === "PROFESSIONAL" ? "Annullata dal professionista" : input.canceledBy === "CLIENT" ? "Annullata da te" : "Annullata";
+  const who = input.canceledBy === "PROFESSIONAL" ? "Annullata dal professionista" : input.canceledBy === "CLIENT" ? `Annullata da te${input.withdrawnAt ? ": ci hai ripensato entro 14 giorni" : ""}` : "Annullata";
   return { who, when: input.canceledAt ? formatCanceledAt(input.canceledAt) : null, late: null, note: input.cancellationNote?.trim() || null };
 }

@@ -20,12 +20,16 @@ export function interruptedJobText(input: {
   finalAmountEurCents: number | null;
   quoteMinEurCents: number;
   quoteMaxEurCents: number;
+  /** Il cliente ci ha ripensato nei 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md). */
+  withdrawn?: boolean;
 }): string {
-  const who = `${input.businessName} ha interrotto il lavoro ${ROME_DAY.format(new Date(input.interruptedAt))}${input.askedByClient ? ", come avevi chiesto" : ""}.`;
+  const who = input.withdrawn
+    ? "Ci hai ripensato e il lavoro si è fermato."
+    : `${input.businessName} ha interrotto il lavoro ${ROME_DAY.format(new Date(input.interruptedAt))}${input.askedByClient ? ", come avevi chiesto" : ""}.`;
   // "con le sue parole": il motivo lo scrive il professionista, e il cliente si leggeva
   // in terza persona ("La cliente deve…", quinta prova alla cieca, Luca sì il 21/12,
   // docs/changelog/2026-12-21-annulla-date-prezzo-motivo.md).
-  const reason = input.reason?.trim() ? ` Il motivo, con le sue parole: "${trimEndChars(input.reason.trim(), ". ")}".` : "";
+  const reason = input.reason?.trim() ? ` ${input.withdrawn ? `${input.businessName} scrive cosa ha fatto` : "Il motivo, con le sue parole"}: "${trimEndChars(input.reason.trim(), ". ")}".` : "";
   const quote = input.quoteMinEurCents > 0 || input.quoteMaxEurCents > 0 ? formatEurRange(input.quoteMinEurCents, input.quoteMaxEurCents) : null;
   const money =
     input.finalAmountEurCents != null
@@ -64,10 +68,12 @@ export type InterruptedPayment = {
 const toName = (businessName: string) => (businessName.endsWith(".") ? businessName : `${businessName}.`);
 
 export function interruptedPaymentText(payment: InterruptedPayment | null, businessName: string, clientConfirmed = false): string | null {
+  if (payment?.method === "DIRECT" && payment.finalAmountEurCents === 0) return "Non devi pagare niente.";
   if (!payment || payment.method === "DIRECT") return `Non paghi nulla sul sito: lo paghi direttamente a ${toName(businessName)}`;
   if (payment.finalAmountEurCents == null) return null;
   const paid = payment.paidEurCents;
   const what = payment.depositEurCents != null && payment.depositEurCents === paid ? `L'acconto di ${formatEur(paid)} che hai già pagato online` : `I ${formatEur(paid)} che hai già pagato online`;
+  if (paid > 0 && payment.finalAmountEurCents === 0) return `Non devi pagare niente: i ${formatEur(paid)} che hai già pagato online tornano sulla tua carta in 5-10 giorni lavorativi.`;
   const giveBack = paid - payment.finalAmountEurCents;
   if (giveBack > 0) {
     const covers = what.startsWith("L'") ? "copre" : "coprono";

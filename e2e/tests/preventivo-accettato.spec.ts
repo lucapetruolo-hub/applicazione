@@ -145,6 +145,8 @@ test("preavviso per annullare scelto dal professionista: detto prima di Accetta,
   // (oltre alla scheda, anche il riepilogo: due volte la stessa frase).
   await expect(card.getByText("Mancano meno di 48 ore all'appuntamento.", { exact: true })).toHaveCount(2);
   await card.getByText("Accetta con obbligo di pagare", { exact: true }).click();
+  // Con chi lavora da privato, senza i 14 giorni per ripensarci: lì il pulsante è un altro (e2e recesso-lavoro.spec.ts).
+  await prisma.booking.updateMany({ where: { guidedRequestId: request.id }, data: { withdrawalUntil: null } });
   await page.getByText("Vai all'appuntamento", { exact: true }).click();
   // Già dentro il preavviso: si dice cosa succede annullando, non "avvisa prima" (collaudo A-06).
   // Frasi da una sola fonte (docs/changelog/2026-11-13-annullare-una-fonte.md).

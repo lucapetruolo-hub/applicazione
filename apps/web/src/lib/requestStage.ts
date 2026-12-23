@@ -90,6 +90,12 @@ export const INTERRUPTED_STAGE_STYLE: { label: string; icon: IconName | null; fg
   border: brand.filetto,
 };
 
+/**
+ * Il cliente ci ha ripensato a lavoro iniziato e manca la cifra della parte fatta: "Fissato" o
+ * "Confermato" facevano credere che il lavoro andasse avanti (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md).
+ */
+export const STOPPED_STAGE_STYLE = { ...INTERRUPTED_STAGE_STYLE, label: "Fermo" };
+
 /** Lavoro fissato già passato e non ancora chiuso con "Lavoro terminato": scheda, Elenco (docs/changelog/2026-12-22-da-chiudere-annullato-prezzo.md). */
 export const TO_CLOSE_STYLE: { label: string; icon: IconName; fg: string; bg: string; border: string } = {
   ...REQUEST_STAGE_STYLE.modifica_richiesta,
@@ -100,8 +106,9 @@ export const TO_CLOSE_STYLE: { label: string; icon: IconName; fg: string; bg: st
 /** Stile della pillola di una richiesta, con il caso "Interrotto". */
 export function stageStyleFor(
   stage: RequestStage,
-  booking?: { interruptedAt?: string | null } | null,
+  booking?: { interruptedAt?: string | null; withdrawnAt?: string | null } | null,
 ): { label: string; icon: IconName | null; fg: string; bg: string; border: string } {
+  if (stage === "accettata" && booking?.withdrawnAt) return STOPPED_STAGE_STYLE;
   return stage === "completata" && booking?.interruptedAt ? INTERRUPTED_STAGE_STYLE : REQUEST_STAGE_STYLE[stage];
 }
 
@@ -187,13 +194,15 @@ export const CLIENT_STAGE_LABEL: Record<RequestStage, string> = {
  * lavoro chiuso con "Interrompi il lavoro"
  * (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
  */
-export function professionalStageLabel(stage: RequestStage, booking?: { interruptedAt?: string | null } | null): string {
+export function professionalStageLabel(stage: RequestStage, booking?: { interruptedAt?: string | null; withdrawnAt?: string | null } | null): string {
   if (stage === "completata" && booking?.interruptedAt) return "Interrotto";
+  if (stage === "accettata" && booking?.withdrawnAt) return STOPPED_STAGE_STYLE.label;
   return REQUEST_STAGE_STYLE[stage].label;
 }
 
 /** Stato di un lavoro in agenda, con "Interrotto". */
-export function bookingStatusLabel(labels: Record<string, string>, booking: { status: string; interruptedAt?: string | null }): string {
+export function bookingStatusLabel(labels: Record<string, string>, booking: { status: string; interruptedAt?: string | null; withdrawnAt?: string | null }): string {
+  if (booking.status === "CONFIRMED" && booking.withdrawnAt) return STOPPED_STAGE_STYLE.label;
   if (booking.status === "COMPLETED" && booking.interruptedAt) return "Interrotto";
   return labels[booking.status] ?? booking.status;
 }
@@ -203,8 +212,9 @@ export function bookingStatusLabel(labels: Record<string, string>, booking: { st
  * "Interrompi il lavoro" dice "Interrotto", non "Terminato"
  * (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
  */
-export function clientStageLabel(stage: RequestStage, booking?: { interruptedAt?: string | null } | null): string {
+export function clientStageLabel(stage: RequestStage, booking?: { interruptedAt?: string | null; withdrawnAt?: string | null } | null): string {
   if (stage === "completata" && booking?.interruptedAt) return "Interrotto";
+  if (stage === "accettata" && booking?.withdrawnAt) return STOPPED_STAGE_STYLE.label;
   return CLIENT_STAGE_LABEL[stage];
 }
 

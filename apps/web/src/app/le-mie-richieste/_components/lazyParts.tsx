@@ -23,3 +23,4 @@ export const AddressAutocompleteInput = dynamic(() => import("@/components/Addre
 export const PhoneNumberInput = dynamic(() => import("@/components/PhoneNumberInput").then((m) => m.PhoneNumberInput), { ssr: false });
 export const PhotoPicker = dynamic(() => import("@/components/PhotoPicker").then((m) => m.PhotoPicker), { ssr: false });
 export const VideoTooLongChoice = dynamic(() => import("@/components/VideoTooLongChoice").then((m) => m.VideoTooLongChoice), { ssr: false });
+export const WithdrawJobModal = dynamic(() => import("./WithdrawJobModal").then((m) => m.WithdrawJobModal), { ssr: false });

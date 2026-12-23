@@ -137,6 +137,13 @@ export class BookingsController {
     return this.bookingsService.cancelForClient(req.user.userId, id);
   }
 
+  /** "Recedi dal contratto qui": il cliente ci ripensa entro 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md). */
+  @UseGuards(JwtAuthGuard)
+  @Post(":id/withdraw")
+  withdraw(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.bookingsService.withdrawForClient(req.user.userId, id);
+  }
+
   /**
    * "Interrompi" un lavoro ricorrente, da cliente o professionista: niente
    * più visite (docs/changelog/2026-11-09-lavori-ricorrenti.md). "Salta

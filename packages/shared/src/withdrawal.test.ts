@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bookingCancellationMoney, cancellationPhase, cancellationTerms, freeCancellationDeadline, offerCancellationMoney, rescheduleCancellationLine } from "./cancellationNotice";
-import { EARLY_START_REQUEST_TEXT, keptDepositEurCents, needsEarlyStartRequest, noWithdrawalReason, withdrawalEnd, withdrawalFormText, withdrawalRightLine } from "./withdrawal";
+import { EARLY_START_REQUEST_TEXT, keptDepositEurCents, needsEarlyStartRequest, noWithdrawalReason, withdrawalEnd, withdrawalFormText, withdrawalRightLine, canWithdraw, withdrawButtonNote, withdrawnAtLabel } from "./withdrawal";
 
 const clean = (text: string | undefined) => text?.replace(/\u00a0/g, " ");
 /** Alle 10:00 italiane (inverno) del giorno. */
@@ -105,4 +105,25 @@ test("la richiesta di iniziare prima serve fino all'ultimo minuto dei 14 giorni,
   assert.equal(terms.money?.text, "Se annulli più tardi, ma prima che il lavoro inizi, non paghi niente lo stesso.");
   assert.match(EARLY_START_REQUEST_TEXT, /^Chiedo di iniziare prima che finiscano i 14 giorni per ripensarci\./);
   assert.match(withdrawalFormText({ name: "Idraulica Rossi", address: null, email: "rossi@test.it" }), /^A Idraulica Rossi, rossi@test\.it: con la presente notifico il recesso/);
+});
+
+// docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md
+test("si recede nei 14 giorni finché il lavoro non è finito, una volta sola", () => {
+  const until = withdrawalEnd(at("2027-01-11"));
+  const job = { status: "CONFIRMED", withdrawalUntil: until, withdrawnAt: null, clientConfirmedCompletedAt: null };
+  assert.equal(canWithdraw(job, at("2027-01-20")), true);
+  assert.equal(canWithdraw(job, at("2027-01-26")), false);
+  assert.equal(canWithdraw({ ...job, status: "COMPLETED" }, at("2027-01-20")), false);
+  assert.equal(canWithdraw({ ...job, status: "CANCELED" }, at("2027-01-20")), false);
+  assert.equal(canWithdraw({ ...job, clientConfirmedCompletedAt: at("2027-01-19") }, at("2027-01-20")), false);
+  assert.equal(canWithdraw({ ...job, withdrawnAt: at("2027-01-19") }, at("2027-01-20")), false);
+  assert.equal(canWithdraw({ ...job, withdrawalUntil: null }, at("2027-01-20")), false);
+});
+
+test("sotto il pulsante: gratis prima dell'inizio, poi solo la parte fatta", () => {
+  const until = withdrawalEnd(at("2027-01-11"));
+  assert.equal(withdrawButtonNote(until, { started: false, paidOnline: true, start: "2027-01-15T09:00:00.000Z" }), "Prima che il lavoro inizi lo annulli senza spese e ti torna quello che hai pagato. A lavoro iniziato puoi ancora ripensarci, fino a lunedì 25 gennaio, ma paghi la parte già fatta.");
+  assert.equal(withdrawButtonNote(until, { started: false, paidOnline: false, start: "2027-02-15T09:00:00.000Z" }), "Annulla il lavoro senza spese: puoi farlo fino a lunedì 25 gennaio.");
+  assert.match(withdrawButtonNote(until, { started: true, paidOnline: true }), /Paghi solo la parte già fatta/);
+  assert.equal(withdrawnAtLabel("2026-12-23T14:42:00.000Z"), "mercoledì 23 dicembre 2026 alle 15:42");
 });

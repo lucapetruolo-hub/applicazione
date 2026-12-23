@@ -130,7 +130,7 @@ export const EXTRA_ITEM_EARLY_START_REQUIRED_MESSAGE = "Per accettare questa voc
  * professionista faceva cercare un acconto che non c'è (prova alla cieca).
  */
 export function withdrawalHowText(online: boolean): string {
-  return `Prima che il lavoro inizi premi "Annulla il lavoro" nella tua richiesta: non paghi niente${online ? " e quello che hai pagato sul sito ti torna tutto" : ""}. A lavoro iniziato scrivi al professionista in chat: paghi solo la parte già fatta. A lavoro finito non puoi più ripensarci.`;
+  return `Premi "${WITHDRAW_BUTTON}" nella tua richiesta. Prima che il lavoro inizi non paghi niente${online ? " e quello che hai pagato sul sito ti torna tutto" : ""}. A lavoro iniziato paghi solo la parte già fatta. A lavoro finito non puoi più ripensarci.`;
 }
 
 /** Modulo tipo di recesso (allegato I, parte B, del Codice del consumo), da mandare al professionista: usarlo non è obbligatorio. */
@@ -141,3 +141,52 @@ export function withdrawalFormText(seller: { name: string; address?: string | nu
 
 /** Chi esegue il lavoro, con i contatti che la legge chiede prima di accettare (art. 49 c. 1 lett. b e c). */
 export type QuoteSellerContacts = { name: string; vatNumber: string | null; /** Sede; per una ditta individuale solo la città, mai la residenza. */ address: string | null; phone: string | null; email: string | null };
+
+// ---- Il pulsante per ripensarci (art. 54-bis, docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md) ----
+
+/** Al posto di "Annulla il lavoro" finché il cliente può ripensarci: le parole della legge, le stesse dell'abbonamento. */
+export const WITHDRAW_BUTTON = "Recedi dal contratto qui";
+export const WITHDRAW_CONFIRM_BUTTON = "Conferma recesso";
+
+/** Giorni per restituire i soldi dopo il recesso (art. 56 c. 1). */
+export const WITHDRAWAL_REFUND_DAYS = 14;
+
+/** Ultimo giorno per restituire i soldi. */
+export function withdrawalRefundBy(withdrawnAt: Date | string): Date {
+  return new Date(new Date(withdrawnAt).getTime() + WITHDRAWAL_REFUND_DAYS * 24 * 60 * 60_000);
+}
+
+/**
+ * Il cliente può ancora ripensarci: nei 14 giorni, finché il lavoro non è
+ * finito (lo segna il professionista o lo conferma lui). Vale anche a lavoro iniziato.
+ */
+export function canWithdraw(
+  job: {
+    status: string;
+    withdrawalUntil: Date | string | null | undefined;
+    withdrawnAt?: Date | string | null;
+    clientConfirmedCompletedAt?: Date | string | null;
+  },
+  now: Date = new Date(),
+): boolean {
+  if (job.status !== "CONFIRMED" && job.status !== "PENDING") return false;
+  if (!job.withdrawalUntil || job.withdrawnAt || job.clientConfirmedCompletedAt) return false;
+  return wallClockNow(now).getTime() <= new Date(job.withdrawalUntil).getTime();
+}
+
+/** Sotto il pulsante, in vista: "recesso" da solo i lettori non lo capivano. */
+export function withdrawButtonNote(until: Date | string, input: { started: boolean; paidOnline: boolean; start?: Date | string }): string {
+  const day = withdrawalDayLabel(until);
+  if (input.started) return `Ci ripensi? Fino a ${day} puoi chiudere qui il lavoro, anche a metà. Paghi solo la parte già fatta.`;
+  const back = input.paidOnline ? " e ti torna quello che hai pagato" : "";
+  // Il lavoro inizia dentro i 14 giorni: "senza spese" vale solo prima dell'inizio.
+  if (input.start && new Date(input.start).getTime() <= new Date(until).getTime()) return `Prima che il lavoro inizi lo annulli senza spese${back}. A lavoro iniziato puoi ancora ripensarci, fino a ${day}, ma paghi la parte già fatta.`;
+  return `Annulla il lavoro senza spese: puoi farlo fino a ${day}${back}.`;
+}
+
+/** "mercoledì 23 dicembre 2026 alle 15:42": ora italiana della ricevuta. */
+export function withdrawnAtLabel(withdrawnAt: Date | string): string {
+  const at = new Date(withdrawnAt);
+  const day = at.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Rome" });
+  return `${day} alle ${at.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })}`;
+}

@@ -77,6 +77,7 @@ const CLIENT_NEWS: Record<string, Entry> = {
   JOB_STAGE_REJECTED: ["Tappa non ancora finita", true],
   BOOKING_ARRIVAL_TIME: ["Orario di arrivo"],
   JOB_COMPLETED: ["Lavoro terminato"],
+  JOB_WITHDRAWAL_RECEIVED: ["Recesso ricevuto"],
   JOB_EARLY_DONE_ASKED: ["Conferma richiesta", true],
   JOB_CONFIRM_REMINDER: ["Da confermare", true],
   JOB_AUTO_CONFIRMED: ["Lavoro confermato"],

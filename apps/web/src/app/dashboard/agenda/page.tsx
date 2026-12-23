@@ -1759,7 +1759,9 @@ function DashboardAgendaContent() {
               move:
                 b.status !== "CONFIRMED"
                   ? undefined
-                  : b.dateChange
+                  : b.withdrawnAt
+                    ? ("withdrawn" as const)
+                    : b.dateChange
                     ? b.dateChange.proposedBy === "CLIENT"
                       ? ("asked" as const)
                       : ("waiting" as const)
@@ -1911,7 +1913,8 @@ function DashboardAgendaContent() {
   // Prossimo appuntamento di oggi, con le azioni a portata di pollice.
   const nextBookingEntry =
     (bookings ?? [])
-      .filter((b) => b.status === "CONFIRMED")
+      // Fermo perché il cliente ci ha ripensato: niente "Naviga" né "Sto arrivando".
+      .filter((b) => b.status === "CONFIRMED" && !b.withdrawnAt)
       .flatMap((b) => {
         // Di un lavoro su più giorni conta l'orario di oggi (§310).
         const occurrence = jobOccurrenceOn(b.scheduledAt, b.scheduledEndAt, todayStr, b.skippedDays);
@@ -2641,7 +2644,8 @@ function DashboardAgendaContent() {
             const logs = (completingBooking.dayLogs ?? []).filter((entry) => entry.date !== today);
             if (log.note || log.photoUrls.length > 0) patchBooking(completingBooking.id, { dayLogs: [...logs, { date: today, note: log.note ?? null, photoUrls: log.photoUrls }] });
           }}
-          interrupt={interrupting}
+          interrupt={interrupting || !!completingBooking.withdrawnAt}
+          withdrawn={!!completingBooking.withdrawnAt}
           interruptRequestNote={completingBooking.interruptRequestNote}
           onClose={() => {
             setCompletingBooking(null);

@@ -82,7 +82,7 @@ export default function AdminLavoriPage() {
     <YStack>
       <AdminPageHeader
         title="Lavori terminati"
-        description="Lavori finiti, con note e foto. Accanto, quanto è costato davvero e quanto diceva il preventivo."
+        description="Lavori finiti o fermati da un recesso, con note e foto. Accanto, quanto è costato davvero e quanto diceva il preventivo."
       />
       <AdminTabs
         tabs={[
@@ -149,6 +149,7 @@ export default function AdminLavoriPage() {
                     <Text fontSize={13} color={brand.grafite70} textAlign="right">
                       {job.paymentLabel}
                     </Text>
+                    {job.withdrawnAt ? <AdminPill tone="warn">{`Recesso il ${formatAdminDate(job.withdrawnAt, true)}`}</AdminPill> : null}
                     {job.direction === "ABOVE" ? <AdminPill tone="danger">Più alto del preventivo</AdminPill> : null}
                     {job.direction === "BELOW" ? <AdminPill tone="warn">Più basso del preventivo</AdminPill> : null}
                   </YStack>
@@ -204,13 +205,13 @@ export default function AdminLavoriPage() {
                 <XStack gap="4" flexWrap="wrap" paddingTop="2" borderTopWidth={1} borderTopColor={brand.filetto}>
                   <Side
                     title="Professionista"
-                    done={job.professionalCompleted ? "Ha segnato il lavoro come terminato." : "Non ha ancora segnato il lavoro come terminato."}
+                    done={job.canceled ? "Lavoro annullato: non c'è niente da chiudere." : job.professionalCompleted ? "Ha segnato il lavoro come terminato." : job.withdrawnAt ? "Non ha ancora scritto quanto vale la parte fatta." : "Non ha ancora segnato il lavoro come terminato."}
                     note={job.professionalNote}
                     photos={job.professionalPhotoUrls}
                   />
                   <Side
                     title="Cliente"
-                    done={job.clientConfirmedAt ? `Ha confermato il ${formatAdminDate(job.clientConfirmedAt, true)}.` : "Non ha ancora confermato."}
+                    done={job.withdrawnAt ? `Ci ha ripensato il ${formatAdminDate(job.withdrawnAt, true)}: gli abbiamo mandato la ricevuta.` : job.clientConfirmedAt ? `Ha confermato il ${formatAdminDate(job.clientConfirmedAt, true)}.` : "Non ha ancora confermato."}
                     note={job.clientNote}
                     photos={job.clientPhotoUrls}
                   />

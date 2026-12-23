@@ -118,6 +118,7 @@ export function CompleteJobModal({
   days,
   onDayDone,
   interrupt = false,
+  withdrawn = false,
   interruptRequestNote,
   onClose,
   onComplete,
@@ -155,6 +156,8 @@ export function CompleteJobModal({
    * domanda, si scrive quanto vale il lavoro fatto e il motivo è obbligatorio.
    */
   interrupt?: boolean;
+  /** Il cliente ci ha ripensato entro 14 giorni: si scrive la parte fatta (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md). */
+  withdrawn?: boolean;
   /** Cosa ha scritto il cliente chiedendo di interrompere, se l'ha chiesto. */
   interruptRequestNote?: string | null;
   onClose: () => void;
@@ -366,7 +369,7 @@ export function CompleteJobModal({
       return;
     }
     if (interrupt && !changeReason.trim()) {
-      fail("Scrivi perché il lavoro si ferma: lo legge il cliente.", "complete-reason");
+      fail(withdrawn ? "Scrivi cosa hai fatto finora: lo legge il cliente." : "Scrivi perché il lavoro si ferma: lo legge il cliente.", "complete-reason");
       return;
     }
     if (needsReason && !changeReason.trim()) {
@@ -439,7 +442,7 @@ export function CompleteJobModal({
       <YStack
         ref={dialogRef as never} role="dialog"
         aria-modal
-        aria-label={step === "ask" ? "Hai finito tutto il lavoro?" : step === "dayDone" ? "A domani" : interrupt ? "Interrompi il lavoro" : "Segnala lavoro terminato"}
+        aria-label={step === "ask" ? "Hai finito tutto il lavoro?" : step === "dayDone" ? "A domani" : withdrawn ? "Scrivi la parte fatta" : interrupt ? "Interrompi il lavoro" : "Segnala lavoro terminato"}
         width="100%"
         maxWidth={520}
         backgroundColor={brand.calce}
@@ -597,7 +600,7 @@ export function CompleteJobModal({
             (docs/changelog/2026-11-30-lavoro-terminato-chiaro.md). */}
         <YStack gap="1">
           <Text fontFamily="heading" fontWeight="800" fontSize="6" color={brand.grafite}>
-            {interrupt ? "Interrompi il lavoro" : "Lavoro terminato"}
+            {withdrawn ? "Scrivi la parte fatta" : interrupt ? "Interrompi il lavoro" : "Lavoro terminato"}
           </Text>
           {jobSummary ? (
             <Text fontSize={16} fontWeight="600" color={brand.grafite}>
@@ -605,7 +608,9 @@ export function CompleteJobModal({
             </Text>
           ) : null}
           <Text fontSize={16} color={brand.grafite70}>
-            {interrupt
+            {withdrawn
+              ? "Il cliente ci ha ripensato e paga solo la parte già fatta, materiale già usato compreso. Scrivi quanto vale, mai più del preventivo. Se non avevi iniziato scrivi 0. Se avevi già finito scrivi il prezzo di tutto il lavoro."
+              : interrupt
               ? "Scrivi quanto vale il lavoro fatto finora, voce per voce. Anche 0 se non è dovuto nulla."
               : "Scrivi quanto ti paga il cliente per ogni voce. Dopo gli chiediamo una recensione."}
           </Text>
@@ -701,15 +706,17 @@ export function CompleteJobModal({
             </YStack>
           ) : null}
 
-          <Button
-            variant="ghost"
-            size="2"
-            height={36}
-            alignSelf="flex-start"
-            onPress={() => setExtraRows((prev) => [...prev, { name: "", price: "" }])}
-          >
-            + Aggiungi voce
-          </Button>
+          {withdrawn && quotedRows.length > 0 ? null : (
+            <Button
+              variant="ghost"
+              size="2"
+              height={36}
+              alignSelf="flex-start"
+              onPress={() => setExtraRows((prev) => [...prev, { name: "", price: "" }])}
+            >
+              + Aggiungi voce
+            </Button>
+          )}
         </YStack>
 
         {/* Voce per voce sopra il totale (richiesta di Luca del 30/11): con una
@@ -746,7 +753,7 @@ export function CompleteJobModal({
         {interrupt ? (
           <YStack gap="1">
             <Text fontSize={16} fontWeight="700" color={brand.grafite}>
-              Perché il lavoro si ferma? *
+              {withdrawn ? "Cosa hai fatto finora? *" : "Perché il lavoro si ferma? *"}
             </Text>
             <Text fontSize={13} color={brand.grafite70}>
               Lo legge il cliente, insieme all&apos;importo. Se ha pagato un acconto online, quello in più gli torna da solo.
@@ -762,8 +769,8 @@ export function CompleteJobModal({
                   setInvalidField(null);
                 }
               }}
-              placeholder="Es. d'accordo con il cliente ci fermiamo dopo la prima stanza"
-              aria-label="Perché il lavoro si ferma"
+              placeholder={withdrawn ? "Es. tolta la carta da parati e stuccate due pareti su quattro" : "Es. d'accordo con il cliente ci fermiamo dopo la prima stanza"}
+              aria-label={withdrawn ? "Cosa hai fatto finora" : "Perché il lavoro si ferma"}
               aria-invalid={invalidField === "complete-reason" || undefined}
               style={fieldStyle("complete-reason", textareaStyle)}
             />

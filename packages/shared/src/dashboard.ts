@@ -488,6 +488,8 @@ export type ProfessionalBooking = {
   interruptRequestNote?: string | null;
   /** Chiuso con "Interrompi il lavoro": si mostra "Interrotto" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md). */
   interruptedAt?: string | null;
+  /** Il cliente ci ha ripensato entro i 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md). */
+  withdrawnAt?: string | null;
   /** "Domani non ci sono": il giorno che il cliente chiede di saltare (docs/changelog/2026-12-09-lavori-piu-giorni-promemoria-ogni-giorno.md). */
   skipDayRequestedFor?: string | null;
   skipDayRequestNote?: string | null;

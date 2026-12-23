@@ -208,8 +208,8 @@ export function PagamentiContent() {
             prezzo. Se annulli tu, gli torna sempre tutto.
           </Point>
           <Point n={7} id="ripensamento" title="Il cliente può ripensarci per 14 giorni">
-            Se hai la partita IVA, per legge il cliente ha 14 giorni da quando accetta per ripensarci. In quei giorni può annullare
-            fino all&apos;inizio del lavoro e l&apos;acconto gli torna sempre. Non vale per babysitter e trasporti con una data fissata.
+            Se hai la partita IVA, per legge il cliente ha 14 giorni da quando accetta per ripensarci. Prima dell&apos;inizio
+            l&apos;acconto gli torna tutto. A lavoro iniziato ti paga la parte già fatta: scrivi tu quanto vale. Non vale per babysitter e trasporti con una data fissata.
           </Point>
           <P>
             Per offrire l&apos;acconto online attiva i pagamenti in Fisco e pagamenti, nella tua area: Stripe ti chiede i dati e
