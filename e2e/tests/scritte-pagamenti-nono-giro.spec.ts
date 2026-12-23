@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
+import { TERMS_CHANGES, formatTermsDate } from "@professionisti/shared";
 import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, wallDay } from "../fixtures/preventivi";
 
 /**
@@ -40,7 +41,7 @@ test("Problemi e rimborsi e Termini: a chi non arrivano i soldi fermi, e le paro
 
     // 98: i Termini con le parole delle altre pagine. La regola è la stessa.
     await page.goto("/termini#pagamenti");
-    await expect(page.locator("main")).toContainText("Ultimo aggiornamento: 22 dicembre 2026");
+    await expect(page.locator("main")).toContainText(`Ultimo aggiornamento: ${formatTermsDate(TERMS_CHANGES.at(-1)!.version)}`);
     // Solo il punto 5: l'elenco "cosa è cambiato" cita apposta le parole di prima.
     const terms = page.locator("#pagamenti");
     await expect(terms).toContainText("la percentuale dell'acconto online, calcolata sul prezzo più basso del preventivo");
