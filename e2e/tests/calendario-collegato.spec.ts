@@ -10,53 +10,58 @@ import { createClient, createProfessional, testToken } from "../fixtures/prevent
  * (ical.js, lo stesso di Thunderbird). Ogni appuntamento deve cadere
  * all'istante giusto: le 09:00 italiane sono le 07:00 UTC d'estate e le
  * 08:00 UTC d'inverno.
+ *
+ * Gli appuntamenti stanno attorno ai prossimi due cambi d'ora, calcolati da
+ * oggi: il file porta solo gli ultimi 60 giorni e con le date fisse di ottobre
+ * 2026 la prova è scaduta il 23/12/2026
+ * (docs/changelog/2026-12-23-prove-che-scadono.md).
  */
 test.describe.configure({ mode: "serial" });
 
 const prisma = new PrismaClient();
-test.afterAll(() => prisma.$disconnect());
+test.afterAll(async () => {
+  await prisma.$disconnect();
+});
 
-/** Ultima domenica del mese (mese da 0), come data "AAAA-MM-GG". */
-function lastSunday(year: number, month: number): string {
-  const last = new Date(Date.UTC(year, month + 1, 0));
-  last.setUTCDate(last.getUTCDate() - last.getUTCDay());
-  return last.toISOString().slice(0, 10);
+const DAY_MS = 86_400_000;
+
+/** Giorno del prossimo cambio d'ora europeo: ultima domenica di marzo (3) o di ottobre (10), almeno una settimana da oggi. */
+function nextClockChange(month: 3 | 10): Date {
+  for (let year = new Date().getUTCFullYear(); ; year++) {
+    const lastDay = new Date(Date.UTC(year, month, 0));
+    const sunday = new Date(lastDay.getTime() - lastDay.getUTCDay() * DAY_MS);
+    if (sunday.getTime() > Date.now() + 7 * DAY_MS) return sunday;
+  }
 }
-const shift = (iso: string, days: number) => new Date(Date.parse(`${iso}T12:00:00.000Z`) + days * 86_400_000).toISOString().slice(0, 10);
-/** Il prossimo cambio d'ora del mese dato, sempre nel futuro: il calendario tiene solo gli ultimi 60 giorni (prima le date erano fisse e a Natale 2026 erano già uscite). */
-function nextChange(month: number): string {
-  const year = new Date().getUTCFullYear();
-  const thisYear = lastSunday(year, month);
-  return Date.parse(`${shift(thisYear, -1)}T00:00:00Z`) > Date.now() + 86_400_000 ? thisYear : lastSunday(year + 1, month);
+
+/** Appuntamento `days` giorni dal cambio d'ora: ora italiana e differenza vera da UTC quel giorno. */
+function around(change: Date, days: number, time: string, utcOffsetHours: 1 | 2, label: string) {
+  const day = new Date(change.getTime() + days * DAY_MS).toISOString().slice(0, 10);
+  const wall = new Date(`${day}T${time}:00.000Z`);
+  return { label: `${label} (${day} ${time})`, wall, utc: new Date(wall.getTime() - utcOffsetHours * 60 * 60_000).toISOString() };
 }
 
 test("il calendario collegato porta gli appuntamenti all'istante giusto, prima e dopo il cambio d'ora", async ({ request }, testInfo) => {
   test.skip(testInfo.project.name !== "telefono-italia", "Il file è lo stesso per tutti i dispositivi: basta leggerlo una volta.");
-  const october = nextChange(9);
-  const march = nextChange(2);
-  // Ora italiana (nel database l'ora scritta sta come UTC, come in tutto il sito) → istante vero atteso (CEST = UTC+2, CET = UTC+1).
+  const autumn = nextClockChange(10);
+  const spring = nextClockChange(3);
   const cases = [
-    { label: "sabato prima del cambio d'ora di ottobre", wall: `${shift(october, -1)}T09:00`, utc: `${shift(october, -1)}T07:00:00.000Z`, minutes: 90 },
-    { label: "lunedì dopo il cambio d'ora di ottobre", wall: `${shift(october, 1)}T09:00`, utc: `${shift(october, 1)}T08:00:00.000Z`, minutes: 90 },
-    { label: "sera tardi", wall: `${shift(october, 1)}T23:30`, utc: `${shift(october, 1)}T22:30:00.000Z`, minutes: 15 },
-    { label: "venerdì prima del cambio d'ora di marzo", wall: `${shift(march, -2)}T09:00`, utc: `${shift(march, -2)}T08:00:00.000Z`, minutes: 60 },
-    { label: "lunedì dopo il cambio d'ora di marzo", wall: `${shift(march, 1)}T09:00`, utc: `${shift(march, 1)}T07:00:00.000Z`, minutes: 60 },
+    around(autumn, -1, "09:00", 2, "sabato prima del cambio d'ora di ottobre"),
+    around(autumn, 1, "09:00", 1, "lunedì dopo il cambio d'ora di ottobre"),
+    around(autumn, 1, "23:30", 1, "sera tardi"),
+    around(spring, -2, "09:00", 1, "venerdì prima del cambio d'ora di marzo"),
+    around(spring, 1, "09:00", 2, "lunedì dopo il cambio d'ora di marzo"),
   ];
-  const profile = await createProfessional(prisma, "Calendario Prova");
+  const pro = await createProfessional(prisma, "Calendario Collegato");
   const client = await createClient(prisma);
-  const category = await prisma.category.findFirstOrThrow({ where: { slug: "idraulico" } });
-  const bookings: { id: string; label: string; start: string }[] = [];
+  const bookings: { id: string; label: string; utc: string }[] = [];
   for (const item of cases) {
-    const scheduledAt = new Date(`${item.wall}:00.000Z`);
-    const guided = await prisma.guidedRequest.create({ data: { clientId: client.id, categoryId: category.id, description: "Perdita sotto il lavandino della cucina.", city: "Latina" } });
-    const quote = await prisma.quote.create({ data: { guidedRequestId: guided.id, professionalProfileId: profile.id, estimatedStartDate: scheduledAt, status: "ACCEPTED" } });
     const booking = await prisma.booking.create({
       data: {
-        quoteId: quote.id,
         clientId: client.id,
-        professionalProfileId: profile.id,
-        scheduledAt,
-        scheduledEndAt: new Date(scheduledAt.getTime() + item.minutes * 60_000),
+        professionalProfileId: pro.id,
+        scheduledAt: item.wall,
+        scheduledEndAt: new Date(item.wall.getTime() + 15 * 60_000),
         status: "CONFIRMED",
         serviceMode: "HOME",
         street: "Via Emanuele Filiberto",
@@ -66,12 +71,11 @@ test("il calendario collegato porta gli appuntamenti all'istante giusto, prima e
         province: "LT",
         recipientName: "Giulia",
         recipientSurname: "Bianchi",
-        recipientPhone: "+393334445555",
       },
     });
-    bookings.push({ id: booking.id, label: item.label, start: item.utc });
+    bookings.push({ id: booking.id, label: item.label, utc: item.utc });
   }
-  const token = testToken(profile.userId);
+  const token = testToken(pro.userId);
   const enabled = await request.post(`${API_URL}/agenda/calendar-feed`, { headers: { Authorization: `Bearer ${token}` } });
   expect(enabled.ok()).toBe(true);
   const { token: feedToken } = (await enabled.json()) as { token: string };
@@ -91,7 +95,7 @@ test("il calendario collegato porta gli appuntamenti all'istante giusto, prima e
     expect(event, booking.label).toBeTruthy();
     const start = event!.startDate;
     start.zone = timezone;
-    expect(start.toJSDate().toISOString(), booking.label).toBe(booking.start);
+    expect(start.toJSDate().toISOString(), booking.label).toBe(booking.utc);
   }
 
   // Spento il link, quello vecchio non funziona più.

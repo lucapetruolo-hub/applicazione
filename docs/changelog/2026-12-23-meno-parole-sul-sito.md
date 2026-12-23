@@ -36,11 +36,3 @@ lunghe. La 4 (home) è una scelta a parte; la 7 (pagine legali) è un no.
   - giro 2 (cliente + dogsitter nuovi): entrambi capiscono giusto quando si
     vedono telefono e indirizzo e dove si compare sulla mappa.
 
-**Due prove legate alla data, corrette qui** (rosse su ogni PR dal 23/12, non
-per queste modifiche):
-- `calendario-collegato.spec.ts`: gli appuntamenti fissi del 24/10/2026 erano
-  usciti dai 60 giorni passati che il calendario collegato tiene. Ora la prova
-  crea i suoi appuntamenti attorno ai prossimi cambi d'ora, sempre nel futuro.
-- `lavoro-terminato-piu-giorni.spec.ts`: il calcolo di controllo non saltava le
-  feste (25 e 26 dicembre), il sito sì. Ora salta sabato, domenica e feste
-  ognuno per conto suo, come il sito.

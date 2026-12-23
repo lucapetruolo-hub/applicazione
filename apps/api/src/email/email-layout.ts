@@ -46,8 +46,10 @@ export type EmailContent = {
    * prima del pulsante. Con `backup` è la riserva del pulsante (conferma
    * email, docs/changelog/2026-10-28-verifica-email-con-link.md): più
    * piccolo e dopo il pulsante, che resta la cosa da fare.
+   * `link`: un indirizzo scritto nella frase, da rendere premibile e tenere
+   * intero (docs/changelog/2026-12-23-dove-scrivere-il-codice.md).
    */
-  code?: { label: string; value: string; backup?: boolean };
+  code?: { label: string; value: string; backup?: boolean; link?: { text: string; url: string } };
   cta?: { label: string; url: string };
   /** Link semplice sotto il pulsante, per una seconda azione meno importante. */
   secondaryLink?: { label: string; url: string };
@@ -156,10 +158,22 @@ export function renderEmail(content: EmailContent): RenderedEmail {
         : "")
     : "";
 
+  const codeLink = content.code?.link;
+  const backupLabel = escapeHtml(content.code?.label ?? "").replace(
+    codeLink ? escapeHtml(codeLink.text) : "",
+    // Va a capo solo dopo una barra: spezzato su un trattino non si sa se il trattino va scritto.
+    () =>
+      codeLink
+        ? `<a href="${escapeHtml(codeLink.url)}" style="color:${c.primaryDark};">${escapeHtml(codeLink.text)
+            .split("/")
+            .map((part) => `<span style="white-space:nowrap;">${part}</span>`)
+            .join("/<wbr>")}</a>`
+        : "",
+  );
   const backupCodeHtml = content.code?.backup
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:-8px 0 20px;background:${c.primaryTint};border-radius:14px;">` +
       `<tr><td style="padding:12px 16px;">` +
-      `<p style="margin:0 0 4px;font-family:${FONT};font-size:14px;line-height:1.4;color:${c.muted};">${escapeHtml(content.code.label)}</p>` +
+      `<p style="margin:0 0 4px;font-family:${FONT};font-size:14px;line-height:1.4;color:${c.muted};">${backupLabel}</p>` +
       `<p style="margin:0;font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:20px;line-height:1.2;font-weight:800;letter-spacing:4px;color:${c.text};">${escapeHtml(content.code.value)}</p>` +
       `</td></tr></table>`
     : "";
