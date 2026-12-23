@@ -33,14 +33,16 @@ export function ModalDialog({
         inset: 0,
         backgroundColor: "rgba(20,24,30,0.55)",
         display: "flex",
-        alignItems: "center",
+        // Mai "center": una finestra più alta dello schermo perdeva l'inizio, irraggiungibile
+        // (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). A centrarla pensa margin auto.
+        alignItems: "flex-start",
         justifyContent: "center",
         zIndex: 1000,
         padding: 16,
         overflowY: "auto",
       }}
     >
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={label} style={{ width: "100%", maxWidth, margin: "24px 0", outline: "none" }}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-label={label} style={{ width: "100%", maxWidth, margin: "auto", outline: "none" }}>
         {children}
       </div>
     </div>

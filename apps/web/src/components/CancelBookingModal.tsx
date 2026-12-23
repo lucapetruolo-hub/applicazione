@@ -102,7 +102,9 @@ export function CancelBookingModal({
         bottom: 0,
         backgroundColor: "rgba(20,24,30,0.55)",
         display: "flex",
-        alignItems: "center",
+        // Mai "center": una finestra più alta dello schermo perdeva l'inizio, irraggiungibile
+        // (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). A centrarla pensa margin auto.
+        alignItems: "flex-start",
         justifyContent: "center",
         zIndex: 1000,
         padding: 16,
@@ -121,7 +123,7 @@ export function CancelBookingModal({
         borderColor={brand.urgenza}
         padding="5"
         gap="4"
-        marginVertical="6"
+        margin="auto"
       >
         <YStack gap="1">
           <Text fontFamily="heading" fontWeight="800" fontSize="6" color={brand.grafite}>

@@ -31,6 +31,11 @@ una voce aggiunta.
   partita IVA diciamo cosa vede chi riceve un preventivo. Aggiornati Termini
   (punto 11), Privacy (punto 4) e registro dei trattamenti.
 
+- **Finestra troppo alta**: con le righe nuove, da telefono, la finestra "Accetta il
+  preventivo" con pagamento online superava lo schermo e l'inizio non si raggiungeva
+  più, nemmeno scorrendo. Ora parte sempre dall'alto (`ModalDialog`,
+  `CancelBookingModal`; prova `pagamento-come-funziona.spec.ts`).
+
 **Dove sta nel codice**: frasi e regole in `packages/shared/src/withdrawal.ts`.
 
 **Verifica**: prove di `packages/shared` e dell'API (senza casella non si accetta,
