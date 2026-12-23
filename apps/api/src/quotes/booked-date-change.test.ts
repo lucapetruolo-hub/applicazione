@@ -198,7 +198,7 @@ describe("Altra data per un appuntamento già fissato, dalla proposta standard",
     const until = new Date("2099-03-20T23:59:00.000Z");
     const proposing = setup();
     proposing.booking.withdrawalUntil = until;
-    await expect(proposing.service.proposeDate("c1", "q1", PROPOSAL)).rejects.toThrow("spunta la casella");
+    await expect(proposing.service.proposeDate("c1", "q1", PROPOSAL)).rejects.toThrow(/spunta la casella/i);
     await proposing.service.proposeDate("c1", "q1", { ...PROPOSAL, earlyStartRequested: true });
     expect(proposing.booking.earlyStartRequestedAt).toBeInstanceOf(Date);
     // Il professionista accetta senza caselle.
@@ -207,7 +207,7 @@ describe("Altra data per un appuntamento già fissato, dalla proposta standard",
     const answering = setup();
     answering.booking.withdrawalUntil = until;
     await answering.service.counterProposeDate("pro1", "q1", { date: "2099-03-13", startTime: "09:00", endTime: "11:00", note: "Il 10 non riesco", isManual: true });
-    await expect(answering.service.confirmProposedDate("c1", "q1")).rejects.toThrow("spunta la casella");
+    await expect(answering.service.confirmProposedDate("c1", "q1")).rejects.toThrow(/spunta la casella/i);
     await answering.service.confirmProposedDate("c1", "q1", true);
     expect(answering.booking.earlyStartRequestedAt).toBeInstanceOf(Date);
   });

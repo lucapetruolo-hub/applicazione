@@ -49,7 +49,7 @@ import {
   type ClientToDoKind,
   ilGiorno,
   rescheduleFreeCancelText,
-  formatAutoChargeDay, formatPhoneForDisplay, withdrawalRightLine, withdrawalFormText, WITHDRAWAL_HOW_TEXT, type QuoteSellerContacts } from "@professionisti/shared";
+  formatAutoChargeDay, formatPhoneForDisplay, withdrawalRightLine, withdrawalFormText, withdrawalHowText, type QuoteSellerContacts } from "@professionisti/shared";
 import { EMAIL_BRAND, frontendUrl } from "../email-brand";
 import type { EmailContent, EmailDetail } from "../email-layout";
 import { requestPhotos } from "./job-emails";
@@ -3061,7 +3061,7 @@ const BUILDERS: Record<string, Builder> = {
         ...(price ? [{ label: "Prezzo", value: priceNote ? `${price}, ${priceNote.replace(/^Tutto/, "tutto")}` : price }] : []),
         ...(payment ? [{ label: "Pagamento", value: payment }] : []),
         ...(executor ? [{ label: "Esegue il lavoro", value: executor }] : []),
-        ...(seller?.address ? [{ label: "Sede", value: seller.address }] : []),
+        ...(seller?.address && !executor?.includes(seller.address) ? [{ label: "Sede", value: seller.address }] : []),
         ...(seller?.phone ? [{ label: "Telefono", value: formatPhoneForDisplay(seller.phone) }] : []),
         ...(seller?.email ? [{ label: "Email", value: seller.email }] : []),
         ...(depositNotice
@@ -3071,9 +3071,9 @@ const BUILDERS: Record<string, Builder> = {
             : []),
         ...(withdrawalUntil
           ? [
-              { label: "Se ci ripensi (recesso)", value: `${withdrawalRightLine(withdrawalUntil)} ${WITHDRAWAL_HOW_TEXT}`, long: true },
+              { label: "Se ci ripensi (recesso)", value: `${withdrawalRightLine(withdrawalUntil, !!earlyStartRequest)} ${withdrawalHowText(payload.paidOnline === true)}`, long: true },
               ...(earlyStartRequest ? [{ label: "Hai chiesto", value: `"${earlyStartRequest}"`, long: true }] : []),
-              ...(seller ? [{ label: "Modulo, se vuoi scrivere", value: withdrawalFormText(seller), long: true }] : []),
+              ...(seller ? [{ label: "Modulo facoltativo per ripensarci", value: withdrawalFormText(seller), long: true }] : []),
             ]
           : []),
         { label: "Recesso e annullamento", value: "Termini, punto 11", url: `${site}/termini#recesso` },

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { ClientBooking, ClientGuidedRequest } from "@professionisti/api-client";
-import { bookingCancellationMoney, jobDayCount, quotePriceTotals, rescheduleCancellationLine, EARLY_START_REQUEST_TEXT, EARLY_START_REQUIRED_MESSAGE, needsEarlyStartRequest } from "@professionisti/shared";
+import { bookingCancellationMoney, jobDayCount, quotePriceTotals, rescheduleCancellationLine, EARLY_START_NOTE, EARLY_START_REQUEST_TEXT, EARLY_START_REQUIRED_MESSAGE, needsEarlyStartRequest } from "@professionisti/shared";
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -226,6 +226,7 @@ export function QuoteDateChooser({
           ) : null}
           {earlyStartNeeded ? (
             <EarlyStartCheckbox
+              note={EARLY_START_NOTE}
               text={EARLY_START_REQUEST_TEXT}
               checked={earlyStart}
               error={error === EARLY_START_REQUIRED_MESSAGE}

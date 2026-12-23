@@ -804,7 +804,7 @@ export class BookingsService implements OnModuleInit {
     scheduledAt: Date,
     acceptedTerms: unknown = null,
     withdrawalUntil: Date | null = null,
-  ): Promise<{ price: string | null; priceNote: string; payment: string; executor: string | null; notice: string; depositNotice: string | null; seller: QuoteSellerContacts | null; withdrawalUntil: string | null; earlyStartRequest: string | null }> {
+  ): Promise<{ price: string | null; priceNote: string; payment: string; executor: string | null; notice: string; depositNotice: string | null; seller: QuoteSellerContacts | null; withdrawalUntil: string | null; earlyStartRequest: string | null; paidOnline: boolean }> {
     const fiscal = await this.prisma.professionalFiscalProfile.findUnique({
       where: { professionalProfileId: quote.professionalProfileId },
       select: { entityType: true, businessName: true, fiscalFirstName: true, fiscalLastName: true, vatNumber: true, registeredCity: true, registeredProvince: true, chargesVat: true },
@@ -829,6 +829,7 @@ export class BookingsService implements OnModuleInit {
       seller,
       withdrawalUntil: withdrawalUntil?.toISOString() ?? null,
       earlyStartRequest,
+      paidOnline: paymentMethod !== "DIRECT",
       notice: cancellationNoticeLabel(cancellationNoticeHours),
       depositNotice: lateCancelDepositNotice(depositKeptOnLateCancel(quote.lateCancelKeepsDeposit, acceptedTerms), quotePaymentSplit(paymentMethod, totals, depositPercent), scheduledAt, cancellationNoticeHours, new Date(), quote.estimatedEndDate, withdrawalUntil, { priceMinEurCents: totals.totalMinEurCents, depositPercent }),
     };

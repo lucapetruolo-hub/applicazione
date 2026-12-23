@@ -41,7 +41,7 @@ import {
   CARE_MEETING_QUOTE_NOTE,
   type CareMeetingMode,
   withdrawalEnd,
-  offerCancellationMoney, EARLY_START_REQUEST_TEXT, EARLY_START_REQUIRED_MESSAGE, needsEarlyStartRequest, type QuoteSellerContacts } from "@professionisti/shared";
+  offerCancellationMoney, EARLY_START_NOTE, EARLY_START_REQUEST_TEXT, ACCEPT_EARLY_START_REQUIRED_MESSAGE, needsEarlyStartRequest, type QuoteSellerContacts } from "@professionisti/shared";
 import { PaymentChoice, PaymentOffer, paymentSplit, selectablePaymentChoices } from "@/components/PaymentChoice";
 import { useOnlinePayments } from "@/lib/onlinePayments";
 import { Avatar, Badge, BadgeInfo, Icon, InfoTip, ProfessionalKindBadge, Text, XStack, YStack, brand } from "@professionisti/ui";
@@ -282,7 +282,7 @@ export function QuoteCard({
       invoiceRequest = parsed.data;
     }
     if (earlyStartNeeded && !earlyStart) {
-      setError(EARLY_START_REQUIRED_MESSAGE);
+      setError(ACCEPT_EARLY_START_REQUIRED_MESSAGE);
       return;
     }
     setIsAccepting(true);
@@ -732,9 +732,10 @@ export function QuoteCard({
                 ) : null}
                 {paymentMethod && earlyStartNeeded ? (
                   <EarlyStartCheckbox
+                    note={EARLY_START_NOTE}
                     text={EARLY_START_REQUEST_TEXT}
                     checked={earlyStart}
-                    error={error === EARLY_START_REQUIRED_MESSAGE}
+                    error={error === ACCEPT_EARLY_START_REQUIRED_MESSAGE}
                     onChange={(checked) => {
                       setEarlyStart(checked);
                       setError(null);

@@ -24,7 +24,7 @@ import {
   UPFRONT_PAYMENT_LEAD,
   type JobPaymentChoice,
   withdrawalEnd,
-  offerCancellationMoney, formatPhoneForDisplay, withdrawalRightLine, WITHDRAWAL_HOW_TEXT, type QuoteSellerContacts } from "@professionisti/shared";
+  offerCancellationMoney, formatPhoneForDisplay, needsEarlyStartRequest, withdrawalRightLine, withdrawalHowText, type QuoteSellerContacts } from "@professionisti/shared";
 import { InfoTip, Text, XStack, YStack, brand } from "@professionisti/ui";
 
 /**
@@ -210,9 +210,9 @@ export function QuoteAcceptSummary({
         {/* Prima di accettare, in vista: i 14 giorni per ripensarci (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). */}
         {withdrawalUntil ? (
           <Text fontSize={15} color={brand.grafite} data-testid="quote-accept-withdrawal">
-            {withdrawalRightLine(withdrawalUntil)}{" "}
+            {withdrawalRightLine(withdrawalUntil, needsEarlyStartRequest(quote.estimatedStartDate, withdrawalUntil))}{" "}
             <InfoTip label="come ripensarci" title="Se ci ripensi" moreHref="/termini#recesso" moreLabel="Regole e modulo" testId="info-ripensamento">
-              {WITHDRAWAL_HOW_TEXT}
+              {withdrawalHowText(paymentChoiceIsOnline(payment))}
             </InfoTip>
           </Text>
         ) : null}
@@ -242,7 +242,7 @@ export function QuoteAcceptSummary({
         {seller ? (
           <Text fontSize={13} color={brand.grafite70} data-testid="quote-accept-seller">
             {`Contatti di ${seller.name}: `}
-            {[seller.address ? `sede ${seller.address}` : null, seller.phone ? `telefono ${formatPhoneForDisplay(seller.phone)}` : null, seller.email ? `email ${seller.email}` : null].filter(Boolean).join(" · ")}
+            {[seller.address && seller.address !== executor?.seat ? `sede ${seller.address}` : null, seller.phone ? `telefono ${formatPhoneForDisplay(seller.phone)}` : null, seller.email ? `email ${seller.email}` : null].filter(Boolean).join(" · ")}
           </Text>
         ) : null}
       </YStack>

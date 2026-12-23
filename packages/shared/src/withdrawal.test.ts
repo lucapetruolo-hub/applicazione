@@ -98,7 +98,11 @@ test("la richiesta di iniziare prima serve fino all'ultimo minuto dei 14 giorni,
   assert.equal(needsEarlyStartRequest("2027-01-25T18:00:00.000Z", until), true);
   assert.equal(needsEarlyStartRequest("2027-01-26T08:00:00.000Z", until), false);
   assert.equal(needsEarlyStartRequest("2027-01-12T09:00:00.000Z", null), false);
-  assert.equal(withdrawalRightLine(until), "Hai 14 giorni per ripensarci: fino a lunedì 25 gennaio. Per legge si chiama recesso.");
+  assert.equal(withdrawalRightLine(until, false), "Hai 14 giorni per ripensarci, fino a lunedì 25 gennaio. Per legge si chiama recesso.");
+  assert.equal(withdrawalRightLine(until, true), "Hai 14 giorni per ripensarci, fino a lunedì 25 gennaio, ma non a lavoro finito. Per legge si chiama recesso.");
+  const terms = cancellationTerms({ phase: "free", start: "2027-01-15T09:00:00.000Z", hours: 24, money: { kind: "none" }, stage: "offer", audience: "client", withdrawalUntil: until, now: at("2027-01-11") });
+  assert.equal(terms.notice?.text, "Se devi annullare, avvisa almeno 24 ore prima.");
+  assert.equal(terms.money?.text, "Se annulli più tardi, ma prima che il lavoro inizi, non paghi niente lo stesso.");
   assert.match(EARLY_START_REQUEST_TEXT, /^Chiedo di iniziare prima che finiscano i 14 giorni per ripensarci\./);
   assert.match(withdrawalFormText({ name: "Idraulica Rossi", address: null, email: "rossi@test.it" }), /^A Idraulica Rossi, rossi@test\.it: con la presente notifico il recesso/);
 });

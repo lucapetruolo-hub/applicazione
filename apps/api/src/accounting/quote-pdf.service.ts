@@ -26,7 +26,7 @@ import {
   UPFRONT_PAYMENT_NOTE,
   withdrawalUntilFor,
   withdrawalRightLine,
-  WITHDRAWAL_HOW_TEXT,
+  withdrawalHowText,
   type AcceptedTerms,
   publicTraderStatusOf,
   offerCancellationMoney,
@@ -242,8 +242,8 @@ export function quotePdfModel(quote: QuoteForPdf): PdfDocumentModel {
       {
         type: "text",
         lines: [
-          quote.booking ? withdrawalRightLine(withdrawalUntil) : "Dopo che accetti hai 14 giorni per ripensarci. Per legge si chiama recesso.",
-          WITHDRAWAL_HOW_TEXT,
+          quote.booking ? withdrawalRightLine(withdrawalUntil, !!early) : "Dopo che accetti hai 14 giorni per ripensarci. Per legge si chiama recesso.",
+          withdrawalHowText(anyOnline),
           ...(early ? [`Il cliente ha chiesto: "${early}"`] : []),
         ],
       },

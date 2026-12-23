@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
-import { confirmJobCardRestDue, confirmJobDirectLine, confirmJobMoneyLine, refundDeadlineDay, bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, INTERRUPTED_REVIEW_LATER, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage, EXTRA_ITEM_EARLY_START_TEXT, EXTRA_ITEM_EARLY_START_REQUIRED_MESSAGE } from "@professionisti/shared";
+import { confirmJobCardRestDue, confirmJobDirectLine, confirmJobMoneyLine, refundDeadlineDay, bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, INTERRUPTED_REVIEW_LATER, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage, EXTRA_ITEM_EARLY_START_NOTE, EXTRA_ITEM_EARLY_START_TEXT, EXTRA_ITEM_EARLY_START_REQUIRED_MESSAGE } from "@professionisti/shared";
 import { AppointmentWhen, useAppointmentMoment } from "./AppointmentWhen";
 import { AddToCalendar } from "./AddToCalendar";
 import { WhatsAppReminderLink } from "@/components/WhatsAppReminderLink";
@@ -606,6 +606,7 @@ export function BookingSection({
               {booking.withdrawalUntil ? (
                 <EarlyStartCheckbox
                   testId="extra-item-early-start"
+                  note={EXTRA_ITEM_EARLY_START_NOTE}
                   text={EXTRA_ITEM_EARLY_START_TEXT}
                   checked={!!extraEarlyStart[item.id]}
                   error={extraError === EXTRA_ITEM_EARLY_START_REQUIRED_MESSAGE && !extraEarlyStart[item.id]}

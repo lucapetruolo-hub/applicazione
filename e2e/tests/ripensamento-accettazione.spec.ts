@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
-import { acceptQuote, askEarlyStart, COMPUTER, createClient, createProfessional, createRequestWithQuotes, pageAsClient, PHONE, wallDay, worksAs } from "../fixtures/preventivi";
+import { acceptQuote, askEarlyStart, COMPUTER, createClient, createProfessional, createRequestWithQuotes, pageAsClient, PHONE, wallDay, wallFromNow, worksAs } from "../fixtures/preventivi";
 
 /**
  * Prima di accettare (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md):
@@ -49,8 +49,8 @@ for (const [size, viewport] of [["telefono", PHONE], ["computer", COMPUTER]] as 
 
     await card.getByText("Accetta preventivo", { exact: true }).click();
     const withdrawal = page.getByTestId("quote-accept-withdrawal");
-    await expect(withdrawal).toContainText("Hai 14 giorni per ripensarci: fino a");
-    await expect(page.getByTestId("quote-accept-seller")).toContainText(`Contatti di Marco Rossi Idraulica: sede Latina (LT) · telefono`);
+    await expect(withdrawal).toContainText("Hai 14 giorni per ripensarci, fino a");
+    await expect(page.getByTestId("quote-accept-seller")).toContainText(`Contatti di Marco Rossi Idraulica: telefono`);
     await expect(page.getByTestId("quote-accept-seller")).toContainText(`email ${user.email}`);
     // L'indirizzo di casa di una ditta individuale non si vede.
     await expect(page.getByText("Via Roma 1", { exact: false })).toHaveCount(0);
@@ -66,7 +66,7 @@ for (const [size, viewport] of [["telefono", PHONE], ["computer", COMPUTER]] as 
 
     const accept = page.getByText("Accetta con obbligo di pagare", { exact: true });
     await accept.click();
-    await expect(page.getByText("Per iniziare prima dei 14 giorni spunta la casella", { exact: false })).toBeVisible();
+    await expect(page.getByText("Spunta la casella per confermare questa data", { exact: false })).toBeVisible();
     expect(await prisma.booking.count({ where: { quoteId: quote.id } })).toBe(0);
     await accept.scrollIntoViewIfNeeded();
     await shot(page, `accetta-2-${size}`);
@@ -95,30 +95,40 @@ test("con chi lavora da privato, o oltre i 14 giorni, niente casella", async ({ 
   }
 });
 
-test("voce aggiunta e data anticipata: anche lì si spunta la casella", async ({ browser }) => {
-  // Lavoro fra 30 giorni: accettato senza casella, poi anticipato dal professionista.
-  const { client, request, quote } = await setup(false, 30);
+test("voce aggiunta a lavoro iniziato: si accetta solo con la casella", async ({ browser }) => {
+  const { client, request, quote } = await setup(false, 1);
   expect((await acceptQuote(client.id, quote.id)).ok).toBe(true);
-  const booking = await prisma.booking.findUniqueOrThrow({ where: { quoteId: quote.id } });
-  await prisma.bookingExtraItem.create({ data: { bookingId: booking.id, name: "Sostituire il sifone", priceEurCents: 4500 } });
-  await prisma.booking.update({ where: { id: booking.id }, data: { earlyStartRequestedAt: null, rescheduleRequestedAt: new Date(), rescheduleProposedBy: "PROFESSIONAL", rescheduleRounds: 1 } });
-  await prisma.quote.update({ where: { id: quote.id }, data: { clientProposedDate: wallDay(4, "09:00"), clientProposedEndDate: wallDay(4, "10:00") } });
-
+  const booking = await prisma.booking.update({ where: { quoteId: quote.id }, data: { scheduledAt: wallFromNow(-60), scheduledEndAt: wallFromNow(120) } });
+  await prisma.bookingExtraItem.create({ data: { bookingId: booking.id, name: "Rubinetto nuovo del bagno", priceEurCents: 4500 } });
   const page = await pageAsClient(browser, client.id, PHONE);
   await page.goto(`/le-mie-richieste?open=${request.id}`);
   const extra = page.getByTestId("extra-item-early-start");
   await extra.scrollIntoViewIfNeeded();
   await shot(page, "voce-telefono");
+  const accept = page.getByRole("button", { name: "Accetta", exact: true });
+  await accept.click();
+  await expect(page.getByText("Per accettare questa voce spunta la casella.")).toBeVisible();
   await extra.getByRole("checkbox").check();
-  await extra.locator("xpath=..").getByRole("button", { name: /Accetta/ }).first().click();
+  await accept.click();
   await expect.poll(async () => (await prisma.bookingExtraItem.findFirstOrThrow({ where: { bookingId: booking.id } })).earlyStartRequestedAt).not.toBeNull();
+  await page.context().close();
+});
 
+test("data anticipata dal professionista: si accetta solo con la casella", async ({ browser }) => {
+  // Lavoro fra 30 giorni: accettato senza casella, poi anticipato dal professionista.
+  const { client, request, quote } = await setup(false, 30);
+  expect((await acceptQuote(client.id, quote.id)).ok).toBe(true);
+  const booking = await prisma.booking.findUniqueOrThrow({ where: { quoteId: quote.id } });
+  await prisma.booking.update({ where: { id: booking.id }, data: { earlyStartRequestedAt: null, rescheduleRequestedAt: new Date(), rescheduleProposedBy: "PROFESSIONAL", rescheduleRounds: 1 } });
+  await prisma.quote.update({ where: { id: quote.id }, data: { clientProposedDate: wallDay(4, "09:00"), clientProposedEndDate: wallDay(4, "10:00") } });
+
+  const page = await pageAsClient(browser, client.id, PHONE);
+  await page.goto(`/le-mie-richieste?open=${request.id}`);
   const early = page.getByTestId("early-start");
-  await early.scrollIntoViewIfNeeded();
-  await shot(page, "data-telefono");
-  if (process.env.E2E_SHOTS_DIR) await page.screenshot({ path: `${process.env.E2E_SHOTS_DIR}/lavoro-intero-telefono.png`, fullPage: true });
+  await early.evaluate((element) => element.scrollIntoView({ block: "end" }));
+  await shot(page.locator(`#request-${request.id}`), "data-telefono");
   await page.getByRole("button", { name: /Accetta (la )?nuova data/ }).first().click();
-  await expect(page.getByText("Per iniziare prima dei 14 giorni spunta la casella", { exact: false })).toBeVisible();
+  await expect(page.getByText("Spunta la casella per confermare questa data", { exact: false })).toBeVisible();
   await askEarlyStart(page);
   await page.getByRole("button", { name: /Accetta (la )?nuova data/ }).first().click();
   await expect.poll(async () => (await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).scheduledAt.toISOString()).toBe(wallDay(4, "09:00").toISOString());

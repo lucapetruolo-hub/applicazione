@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { ClientBooking } from "@professionisti/api-client";
 import { CancelRulesText } from "@/components/CancelRulesText";
-import { bookingCancellationMoney, jobDayCount, quotePriceTotals, rescheduleCancellationLine, rescheduleFreeCancelText, type BookingDateChange, EARLY_START_REQUEST_TEXT, EARLY_START_REQUIRED_MESSAGE, needsEarlyStartRequest } from "@professionisti/shared";
+import { wallClockNow, bookingCancellationMoney, jobDayCount, quotePriceTotals, rescheduleCancellationLine, rescheduleFreeCancelText, type BookingDateChange, NEW_DATE_EARLY_START_NOTE, EARLY_START_REQUEST_TEXT, EARLY_START_REQUIRED_MESSAGE, needsEarlyStartRequest } from "@professionisti/shared";
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -110,7 +110,7 @@ export function BookedDateChangeAnswer({
       {dateChange.clientCancelsFree ? (
         // Lo spostamento l'ha chiesto il professionista (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
         <Text fontSize={13} color={brand.grafite70} data-testid="reschedule-free-cancel">
-          <CancelRulesText text={rescheduleFreeCancelText("client", booking.payment?.method === "ONLINE", booking.cancellationNoticeHours, booking.payment ? booking.payment.paidEurCents - booking.payment.refundedEurCents : null)} />
+          <CancelRulesText text={rescheduleFreeCancelText("client", booking.payment?.method === "ONLINE", booking.cancellationNoticeHours, booking.payment ? booking.payment.paidEurCents - booking.payment.refundedEurCents : null, booking.withdrawalUntil && new Date(booking.withdrawalUntil) >= wallClockNow() ? booking.withdrawalUntil : null)} />
         </Text>
       ) : null}
       {cancelLine && !dateChange.extraDay ? (
@@ -125,6 +125,7 @@ export function BookedDateChangeAnswer({
       ) : null}
       {earlyStartNeeded ? (
         <EarlyStartCheckbox
+          note={NEW_DATE_EARLY_START_NOTE}
           text={EARLY_START_REQUEST_TEXT}
           checked={earlyStart}
           error={error === EARLY_START_REQUIRED_MESSAGE}

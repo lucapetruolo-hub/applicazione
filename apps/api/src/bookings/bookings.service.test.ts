@@ -99,7 +99,7 @@ describe("casella per iniziare prima dei 14 giorni", () => {
   it("domani, con partita IVA: senza casella non si accetta, con la casella resta scritto quando e cosa", async () => {
     const soon = { estimatedStartDate: tomorrow(), estimatedEndDate: null, professionalProfile: trader };
     const refused = await accept(soon);
-    await expect(refused.result).rejects.toThrow("spunta la casella");
+    await expect(refused.result).rejects.toThrow(/spunta la casella/i);
     expect(refused.prisma.booking.create).not.toHaveBeenCalled();
 
     const { prisma, result } = await accept(soon, true);

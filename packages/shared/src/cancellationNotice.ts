@@ -1,5 +1,5 @@
 import { formatEur, formatEurCents } from "./professionals";
-import { wallClockNow } from "./appointmentTime";
+import { formatAppointmentDate, wallClockNow } from "./appointmentTime";
 import { keptDepositEurCents, MAX_KEPT_DEPOSIT_PERCENT } from "./withdrawal";
 
 /**
@@ -312,7 +312,9 @@ export function cancellationTerms(input: CancellationTermsInput): CancellationTe
       money: { text: `${input.onlineIsOption ? "Pagando online, se" : "Se"} annulli prima dell'appuntamento ${what} ti torna sulla carta, anche se avvisi con meno di ${notice}.`, tone: "muted" },
     };
   }
-  return { notice: noticeLine, money: null };
+  // Nei 14 giorni il preavviso è una cortesia: senza dirlo, "24 ore prima" accanto a "14 giorni per
+  // ripensarci" sembravano due regole diverse (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+  return { notice: noticeLine, money: covered ? { text: "Se annulli più tardi, ma prima che il lavoro inizi, non paghi niente lo stesso.", tone: "muted" } : null };
 }
 
 /** Le due righe in una, per email, PDF e righe singole. */
@@ -412,6 +414,8 @@ export function rescheduleFreeCancelText(
   onlineDeposit: boolean,
   noticeHours?: number | null,
   depositPaidEurCents?: number | null,
+  /** Al cliente che può ancora ripensarci: "regole di sempre" faceva pensare a una penale (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). */
+  withdrawalUntil?: Date | string | null,
 ): string {
   // Quanto è l'acconto pagato (terza prova alla cieca, Luca sì il 20/12,
   // docs/changelog/2026-12-20-lavoro-interrotto-pagamento.md).
@@ -423,6 +427,13 @@ export function rescheduleFreeCancelText(
   // docs/changelog/2026-12-17-dubbi-prova-alla-cieca.md).
   const after = `Dopo, valgono le ${CANCEL_RULES_WORDS}.`;
   const late = `anche se mancano meno di ${cancellationNoticeLabel(noticeHours)}`;
+  if (audience === "client" && withdrawalUntil) {
+    const neither = "Se non ti va bene né la data di adesso né la nuova, puoi annullare il lavoro";
+    // Col pagamento diretto prima dell'inizio non si paga mai: nominare il 7 gennaio faceva chiedere "e dopo?".
+    if (!onlineDeposit) return `${neither}: prima che inizi non paghi niente.`;
+    const day = formatAppointmentDate(withdrawalUntil, { weekday: "long", day: "numeric", month: "long" });
+    return `${neither}. Fino a ${day}, prima che inizi, ${deposit} ti torna sulla carta. ${after}`;
+  }
   if (audience === "professional") {
     return onlineDeposit
       ? `Se al cliente non va bene né la data di adesso né la nuova, finché non risponde può annullare: ${deposit} gli torna sulla carta. ${after}`

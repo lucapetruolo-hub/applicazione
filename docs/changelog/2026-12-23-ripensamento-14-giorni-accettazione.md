@@ -38,6 +38,13 @@ con la casella resta scritto, privati e date oltre i 14 giorni esclusi, residenz
 mai mostrata); nel browser `e2e/tests/ripensamento-accettazione.spec.ts` da
 telefono e da computer.
 
+**Prova alla cieca** (4 giri, 8 lettori nuovi, telefono e computer): corretti "14
+giorni" contro "24 ore prima" (adesso si dice che annullando più tardi non si paga
+lo stesso), il ripensamento che non vale a lavoro finito, la casella obbligatoria
+detta solo dopo l'errore, dove si propone un'altra data, l'acconto nominato a chi
+paga in diretto, "regole di sempre" quando si può ancora ripensarci. Alla fine
+tutti e due i lettori capiscono giusto soldi, tempi e dati.
+
 **Limiti**: per una ditta individuale la legge chiede l'indirizzo della sede: va
 aggiunto un campo a parte, scelta di Luca. Pulsante "Recedi" e ripensamento a
 lavoro iniziato nel passo 3. L'app mobile, ferma, non manda ancora la casella.
