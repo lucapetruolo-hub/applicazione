@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
-import { confirmJobCardRestDue, confirmJobDirectLine, confirmJobMoneyLine, refundDeadlineDay, bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, INTERRUPTED_REVIEW_LATER, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage, EXTRA_ITEM_EARLY_START_NOTE, EXTRA_ITEM_EARLY_START_TEXT, EXTRA_ITEM_EARLY_START_REQUIRED_MESSAGE } from "@professionisti/shared";
+import { confirmJobCardRestDue, confirmJobDirectLine, confirmJobMoneyLine, refundDeadlineDay, bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, INTERRUPTED_REVIEW_LATER, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage, EXTRA_ITEM_EARLY_START_NOTE, EXTRA_ITEM_EARLY_START_TEXT, EXTRA_ITEM_EARLY_START_REQUIRED_MESSAGE, WITHDRAW_BUTTON, canWithdraw, withdrawButtonNote, withdrawalCoversStart } from "@professionisti/shared";
 import { AppointmentWhen, useAppointmentMoment } from "./AppointmentWhen";
 import { AddToCalendar } from "./AddToCalendar";
 import { WhatsAppReminderLink } from "@/components/WhatsAppReminderLink";
@@ -91,6 +91,7 @@ export function BookingSection({
   rebookReminder,
   careJob = false,
   onSeriousIncident = null,
+  onWithdraw = null,
   autoOpenChat = false,
 }: {
   booking: ClientBooking;
@@ -109,6 +110,8 @@ export function BookingSection({
   careJob?: boolean;
   /** "Segnala un fatto grave": in vista nella scheda per Babysitter e Dogsitter, per gli altri nel menu. */
   onSeriousIncident?: (() => void) | null;
+  /** "Recedi dal contratto qui", null quando non si può più (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md). */
+  onWithdraw?: (() => void) | null;
   /**
    * Arrivo da un link `?chat=<professionista>` (email dei messaggi, "Scrivi in chat" dell'email "Lavoro annullato"):
    * con un lavoro fissato o annullato il preventivo accettato è richiuso e la chat non si apriva
@@ -379,8 +382,10 @@ export function BookingSection({
   // il pagamento diretto vale anche come "ho pagato" (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
   const jobDay = booking.status === "CONFIRMED" ? jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10), booking.skippedDays) : null;
   const midJob = jobDay && !jobDay.isLast && moment?.kind !== "over" ? jobDay : null;
+  // Ci ha ripensato a lavoro iniziato: prima il professionista scrive la parte fatta, poi si conferma la cifra.
+  const withdrawnWaiting = booking.status === "CONFIRMED" && Boolean(booking.withdrawnAt);
   const canConfirmDone =
-    (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && (started || earlyDoneAsked) && !midJob && !booking.hasReview && !booking.canReview && !issueOpen && !booking.clientConfirmedCompletedAt;
+    !withdrawnWaiting && (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && (started || earlyDoneAsked) && !midJob && !booking.hasReview && !booking.canReview && !issueOpen && !booking.clientConfirmedCompletedAt;
   // Chiuso con "Interrompi il lavoro" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
   const interrupted = booking.status === "COMPLETED" && Boolean(booking.interruptedAt);
   const canWriteReview = (booking.status === "CONFIRMED" || booking.status === "COMPLETED") && booking.canReview && !booking.hasReview;
@@ -437,6 +442,7 @@ export function BookingSection({
               businessName: booking.businessName,
               interruptedAt: booking.interruptedAt,
               askedByClient: Boolean(booking.interruptRequestedAt),
+              withdrawn: Boolean(booking.withdrawnAt),
               reason: booking.completionChangeReason,
               finalAmountEurCents: booking.finalAmountEurCents,
               quoteMinEurCents: totals.totalMinEurCents,
@@ -673,7 +679,19 @@ export function BookingSection({
         </YStack>
       ) : null}
 
-      {midJob && live && !proGone && !issueOpen ? (
+      {/* Ci ha ripensato a lavoro iniziato (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md). */}
+      {withdrawnWaiting ? (
+        <YStack gap="1" backgroundColor={brand.cianografiaVelo} borderRadius={radiusDoc} padding="4" data-testid="client-withdrawn">
+          <Text fontFamily="heading" fontWeight="800" fontSize={20} color={brand.grafite}>
+            Ci hai ripensato: il lavoro è fermo
+          </Text>
+          <Text fontSize={16} color={brand.grafite70}>
+            {booking.businessName} deve scrivere quanto vale la parte già fatta: paghi solo quella. Ti avvisiamo appena c&apos;è la cifra.
+          </Text>
+        </YStack>
+      ) : null}
+
+      {midJob && live && !proGone && !issueOpen && !withdrawnWaiting ? (
         <YStack gap="3" backgroundColor={brand.cianografiaVelo} borderRadius={radiusDoc} padding="4" data-testid="client-mid-job">
           <YStack gap={2}>
             <Text fontFamily="heading" fontWeight="800" fontSize={20} color={brand.grafite}>
@@ -787,7 +805,8 @@ export function BookingSection({
               Un giorno non ci sei?
             </Text>
           ) : null}
-          {!booking.interruptRequestedAt && !interruptOpen && !skipOpen ? (
+          {/* Nei 14 giorni basta "Recedi dal contratto qui", senza chiedere il permesso: due strade per la stessa cosa confondono. */}
+          {!booking.interruptRequestedAt && !interruptOpen && !skipOpen && !onWithdraw ? (
             <Text
               fontSize={16}
               fontWeight="600"
@@ -809,10 +828,12 @@ export function BookingSection({
         <YStack gap="3" backgroundColor={brand.cianografiaVelo} borderRadius={radiusDoc} padding="4">
           <YStack gap={2}>
             <Text fontFamily="heading" fontWeight="800" fontSize={20} color={brand.grafite}>
-              {canConfirmDone && interrupted ? "Lavoro interrotto" : canConfirmDone && earlyDoneAsked ? "Il lavoro è già finito?" : canConfirmDone && moment?.kind === "inProgress" ? (jobDay?.isLast ? `Lavoro in corso · giorno ${jobDay.day} di ${jobDay.total}` : "Lavoro in corso") : "Com'è andata?"}
+              {canConfirmDone && booking.withdrawnAt ? "La parte già fatta" : canConfirmDone && interrupted ? "Lavoro interrotto" : canConfirmDone && earlyDoneAsked ? "Il lavoro è già finito?" : canConfirmDone && moment?.kind === "inProgress" ? (jobDay?.isLast ? `Lavoro in corso · giorno ${jobDay.day} di ${jobDay.total}` : "Lavoro in corso") : "Com'è andata?"}
             </Text>
             <Text fontSize={16} color={brand.grafite70}>
-              {canConfirmDone && interrupted
+              {canConfirmDone && booking.withdrawnAt
+                ? `${booking.businessName} ha scritto quanto vale. Se la cifra è giusta, confermala qui; se no, segnalalo.`
+                : canConfirmDone && interrupted
                 ? `${booking.businessName} ha interrotto il lavoro, come vi siete detti. Se è così, confermalo qui.`
                 : canConfirmDone && earlyDoneAsked
                 ? `${booking.businessName} dice di averlo già finito. Se è così, confermalo; se no, l'appuntamento resta com'è.`
@@ -841,6 +862,18 @@ export function BookingSection({
               </CardButton>
             ) : null}
           </XStack>
+        </YStack>
+      ) : null}
+
+      {/* A lavoro iniziato, finché non è finito: prima dell'inizio il pulsante sta in "Serve cambiare?". */}
+      {onWithdraw && booking.withdrawalUntil && live && !isUpcoming(moment) ? (
+        <YStack gap="2" paddingHorizontal="1" alignItems="flex-start" data-testid="client-withdraw-started">
+          <Text fontSize={14} color={brand.grafite70}>
+            {withdrawButtonNote(booking.withdrawalUntil, { started: true, paidOnline: false })}
+          </Text>
+          <CardButton compact tone="danger" onPress={onWithdraw}>
+            {WITHDRAW_BUTTON}
+          </CardButton>
         </YStack>
       ) : null}
 
@@ -1302,11 +1335,15 @@ function isUpcoming(moment: AppointmentMoment | null): boolean {
  * trattativa chiusa (§346): solo prima dell'appuntamento, quando il
  * professionista c'è ancora. Dopo, per qualcosa che non va c'è "C'è un problema".
  */
-export function ChangeLinks({ booking, onReschedule, onMessage, onCancel }: { booking: ClientBooking; onReschedule: (() => void) | null; onMessage: (() => void) | null; onCancel: () => void }) {
+export function ChangeLinks({ booking, onReschedule, onMessage, onCancel, onWithdraw }: { booking: ClientBooking; onReschedule: (() => void) | null; onMessage: (() => void) | null; onCancel: () => void; onWithdraw: () => void }) {
   const moment = useAppointmentMoment(booking);
   // Ora aggiornata ogni minuto: le frasi su annullare cambiano da sole (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
   const now = useMinuteClock();
-  if ((booking.status !== "CONFIRMED" && booking.status !== "PENDING") || booking.professionalAccountDeleted || !isUpcoming(moment)) return null;
+  // Ripensato con il lavoro "già finito" prima della data: aspetta solo la cifra, niente da cambiare.
+  if ((booking.status !== "CONFIRMED" && booking.status !== "PENDING") || booking.withdrawnAt || booking.professionalAccountDeleted || !isUpcoming(moment)) return null;
+  // Nei 14 giorni il pulsante è quello del ripensamento (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md).
+  const withdrawOpen = canWithdraw(booking, now);
+  const recurringSkip = Boolean(booking.recurring && !booking.recurring.stoppedAt);
   return (
     <YStack gap="2" paddingHorizontal="1" paddingTop="1">
     {/* Pulsanti come nella scheda del professionista, non più link sottolineati
@@ -1327,15 +1364,28 @@ export function ChangeLinks({ booking, onReschedule, onMessage, onCancel }: { bo
           Scrivi un messaggio
         </CardButton>
       ) : null}
-      <CardButton compact tone="danger" onPress={onCancel}>
-        {/* Visita di un lavoro ricorrente: si salta solo questa (docs/changelog/2026-11-09-lavori-ricorrenti.md). */}
-        {booking.recurring && !booking.recurring.stoppedAt ? "Salta questa volta" : "Annulla il lavoro"}
-      </CardButton>
+      {!withdrawOpen || recurringSkip ? (
+        <CardButton compact tone="danger" onPress={onCancel}>
+          {/* Visita di un lavoro ricorrente: si salta solo questa (docs/changelog/2026-11-09-lavori-ricorrenti.md). */}
+          {recurringSkip ? "Salta questa volta" : "Annulla il lavoro"}
+        </CardButton>
+      ) : null}
+      {withdrawOpen ? (
+        <CardButton compact tone="danger" onPress={onWithdraw}>
+          {WITHDRAW_BUTTON}
+        </CardButton>
+      ) : null}
     </XStack>
+      {withdrawOpen && booking.withdrawalUntil ? (
+        <Text fontSize={14} color={brand.grafite70} data-testid="withdraw-note">
+          {withdrawButtonNote(booking.withdrawalUntil, { started: false, start: booking.scheduledAt, paidOnline: Boolean(booking.payment?.method === "ONLINE" && booking.payment.paidEurCents > 0) })}
+        </Text>
+      ) : null}
       {/* Preavviso scelto dal professionista (docs/CHANGELOG.md §347); già dentro il
           preavviso si dice cosa succede, non "avvisa prima" (collaudo A-06). Frasi da una
           sola fonte (docs/changelog/2026-11-13-annullare-una-fonte.md). */}
-      {booking.dateChange?.clientCancelsFree ? null : (
+      {/* Se il lavoro inizia nei 14 giorni la riga del ripensamento dice già tutto: mai due volte la stessa cosa. */}
+      {booking.dateChange?.clientCancelsFree || (withdrawOpen && withdrawalCoversStart(booking.scheduledAt, booking.withdrawalUntil)) ? null : (
         // Spostamento chiesto dal professionista e senza risposta: annullare è gratis, lo dice
         // il riquadro della proposta (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
         <CancellationTermsLines

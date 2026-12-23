@@ -268,6 +268,8 @@ export type ClientBooking = {
   withdrawalUntil: string | null;
   /** Il cliente ha già chiesto di iniziare prima dei 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). */
   earlyStartRequested: boolean;
+  /** Quando ci ha ripensato con "Recedi dal contratto qui" (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md). */
+  withdrawnAt?: string | null;
   /** Altra data proposta per l'appuntamento, in attesa di risposta. */
   dateChange: BookingDateChange | null;
   /** Visita di un lavoro ricorrente (docs/changelog/2026-11-09-lavori-ricorrenti.md), null per un lavoro di una volta. */
@@ -827,6 +829,9 @@ export type AdminCompletedJob = {
   professional: { profileId: string; userId: string; businessName: string };
   client: { userId: string; name: string | null; accountDeleted: boolean };
   professionalCompleted: boolean;
+  /** Il cliente ci ha ripensato entro 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md). */
+  withdrawnAt: string | null;
+  canceled: boolean;
   clientConfirmedAt: string | null;
   quoteMinEurCents: number | null;
   quoteMaxEurCents: number | null;
@@ -2429,6 +2434,13 @@ export function createApiClient(config: ApiClientConfig) {
     cancelMyBooking: (token: string, bookingId: string) =>
       request<{ bookingId: string; status: string }>(`/bookings/${bookingId}/cancel`, {
         method: "PATCH",
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+
+    /** "Recedi dal contratto qui", entro i 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md). */
+    withdrawMyBooking: (token: string, bookingId: string) =>
+      request<{ bookingId: string; status: string; withdrawnAt: string }>(`/bookings/${bookingId}/withdraw`, {
+        method: "POST",
         headers: { Authorization: `Bearer ${token}` },
       }),
 

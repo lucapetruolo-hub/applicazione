@@ -207,7 +207,7 @@ export class RecurringJobsService {
   }
 
   /** Ferma la serie e annulla le visite future; usata anche alla chiusura di un account. */
-  async stopSeries(seriesId: string, by: "CLIENT" | "PROFESSIONAL" | "SYSTEM"): Promise<{ stoppedAt: Date; canceledVisits: number }> {
+  async stopSeries(seriesId: string, by: "CLIENT" | "PROFESSIONAL" | "SYSTEM", exceptBookingId?: string): Promise<{ stoppedAt: Date; canceledVisits: number }> {
     const stoppedAt = new Date();
     const claimed = await this.prisma.recurringJob.updateMany({ where: { id: seriesId, stoppedAt: null }, data: { stoppedAt, stoppedBy: by } });
     if (claimed.count === 0) return { stoppedAt, canceledVisits: 0 };
@@ -216,6 +216,8 @@ export class RecurringJobsService {
       where: {
         recurringJobId: seriesId,
         recurringNumber: { gt: 1 },
+        // La visita da cui il cliente recede ha la sua strada, con la ricevuta.
+        ...(exceptBookingId ? { id: { not: exceptBookingId } } : {}),
         status: { in: ["PENDING", "CONFIRMED"] },
         scheduledAt: { gt: wallClockNow() },
         professionalCompletedAt: null,

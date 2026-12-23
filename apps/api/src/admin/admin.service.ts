@@ -1691,7 +1691,8 @@ export class AdminService {
   async listCompletedJobs(filter: "all" | "changes" | "notes"): Promise<AdminCompletedJobRow[]> {
     const bookings = await this.prisma.booking.findMany({
       where: {
-        OR: [{ status: "COMPLETED" }, { clientConfirmedCompletedAt: { not: null } }],
+        // Anche i ripensamenti di 14 giorni, pure con il lavoro annullato (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md).
+        OR: [{ status: "COMPLETED" }, { clientConfirmedCompletedAt: { not: null } }, { withdrawnAt: { not: null } }],
         // I profili dimostrativi del seed hanno decine di lavori finti senza note.
         professionalProfile: { isDemo: false },
         ...(filter === "changes" ? { completionChangeReason: { not: null } } : {}),
@@ -1733,6 +1734,8 @@ export class AdminService {
           accountDeleted: booking.client.deletedAt !== null,
         },
         professionalCompleted: booking.status === "COMPLETED",
+        withdrawnAt: booking.withdrawnAt?.toISOString() ?? null,
+        canceled: booking.status === "CANCELED",
         clientConfirmedAt: booking.clientConfirmedCompletedAt?.toISOString() ?? null,
         quoteMinEurCents: deviation?.quoteMinEurCents ?? null,
         quoteMaxEurCents: deviation?.quoteMaxEurCents ?? null,
@@ -2167,6 +2170,9 @@ export type AdminCompletedJobRow = {
   professional: { profileId: string; userId: string; businessName: string };
   client: { userId: string; name: string | null; accountDeleted: boolean };
   professionalCompleted: boolean;
+  /** Il cliente ci ha ripensato entro 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md). */
+  withdrawnAt: string | null;
+  canceled: boolean;
   clientConfirmedAt: string | null;
   quoteMinEurCents: number | null;
   quoteMaxEurCents: number | null;

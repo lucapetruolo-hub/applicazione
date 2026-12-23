@@ -251,6 +251,8 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
       "Punto 11: il recesso vale anche per i lavori urgenti; non vale per le babysitter e per i traslochi con una data fissata.",
       // docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md
       "Punto 11: se il lavoro inizia prima dei 14 giorni, il cliente lo chiede con una casella. Prima di accettare vede i contatti di chi esegue il lavoro. Aggiunto il modulo per ripensarci.",
+      // docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md
+      "Punto 11: per ripensarci c'è il pulsante \"Recedi dal contratto qui\", con la ricevuta per email. Vale anche a lavoro iniziato: si paga solo la parte già fatta.",
     ],
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,

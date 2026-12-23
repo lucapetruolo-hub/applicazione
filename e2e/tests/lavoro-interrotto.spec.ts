@@ -26,7 +26,11 @@ async function runningJob(name: string, description: string) {
   const { quotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallDay(5, "08:00"), end: wallDay(8, "17:00"), description });
   expect((await acceptQuote(client.id, quotes[0]!.id)).status).toBe(201);
   const accepted = await prisma.booking.findFirstOrThrow({ where: { quoteId: quotes[0]!.id } });
-  const booking = await prisma.booking.update({ where: { id: accepted.id }, data: { scheduledAt: wallDay(-1, "00:01"), scheduledEndAt: wallDay(2, "23:59") } });
+  const booking = await prisma.booking.update({
+    where: { id: accepted.id },
+    // Passati i 14 giorni: prima, al posto di chiedere, c'è "Recedi dal contratto qui" (e2e recesso-lavoro.spec.ts).
+    data: { scheduledAt: wallDay(-1, "00:01"), scheduledEndAt: wallDay(2, "23:59"), withdrawalUntil: null },
+  });
   await prisma.quote.update({ where: { id: quotes[0]!.id }, data: { estimatedStartDate: booking.scheduledAt, estimatedEndDate: booking.scheduledEndAt } });
   const owner = await prisma.professionalProfile.findUniqueOrThrow({ where: { id: pro.id } });
   return { owner, client, booking };

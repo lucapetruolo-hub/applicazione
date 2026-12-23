@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { CronExpression } from "@nestjs/schedule";
 import type { PrismaClient } from "@professionisti/database";
-import { BAD_WORK_REPORT_DAYS, wallClockNow, wallClockToday } from "@professionisti/shared";
+import { BAD_WORK_REPORT_DAYS, wallClockNow, wallClockToday, withdrawalRefundBy } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { NotificationsService } from "../notifications/notifications.service";
 import { TimelineService } from "../timeline/timeline.service";
@@ -18,6 +18,8 @@ const CLOSE_REMINDER_LOOKBACK_DAYS = 3;
 export const COMPLETION_AUTO_CLOSE_DAYS = BAD_WORK_REPORT_DAYS;
 // Con 7 giorni (collaudo P-04): promemoria al 3° e al 6° giorno, l'ultimo il giorno prima.
 export const COMPLETION_REMINDER_DAYS = [3, COMPLETION_AUTO_CLOSE_DAYS - 1];
+/** Giorni dal ripensamento del cliente dopo i quali la Finanza viene avvisata: ne restano 4 sui 14 di legge. */
+export const WITHDRAWAL_ALERT_FROM_DAY = 10;
 /** Ore senza risposta a "Il lavoro è già finito?" prima del promemoria. */
 export const EARLY_DONE_REMINDER_HOURS = 24;
 
@@ -208,12 +210,41 @@ export class CompletionDeadlineService {
     }
   }
 
-  private async notifyFinanceAdmins(bookingId: string): Promise<void> {
+  /**
+   * Ripensamento entro 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md):
+   * i soldi devono tornare entro 14 giorni (art. 56). Dal 10° la Finanza riceve
+   * ogni mattina i casi fermi: il professionista non ha ancora scritto la parte
+   * fatta, o un rimborso online non è partito.
+   */
+  @ScheduledJob("0 9 * * *")
+  async remindUnsettledWithdrawals(now: Date = new Date()): Promise<number> {
+    const late = await this.prisma.booking.findMany({
+      where: {
+        withdrawnAt: { lte: new Date(now.getTime() - WITHDRAWAL_ALERT_FROM_DAY * 24 * 60 * 60_000) },
+        OR: [
+          { status: "CONFIRMED" },
+          { jobPayment: { OR: [{ refundWaitingEurCents: { gt: 0 } }, { refunds: { some: { status: { in: ["REQUESTED", "APPROVED"] } } } }] } },
+        ],
+      },
+      orderBy: { withdrawnAt: "asc" },
+      select: { id: true, status: true, withdrawnAt: true, professionalProfile: { select: { businessName: true } } },
+    });
+    for (const booking of late) {
+      await this.notifyFinanceAdmins(booking.id, "ADMIN_JOB_WITHDRAWAL_LATE", {
+        businessName: booking.professionalProfile.businessName,
+        waitingForProfessional: booking.status === "CONFIRMED",
+        refundBy: withdrawalRefundBy(booking.withdrawnAt!).toISOString(),
+      });
+    }
+    return late.length;
+  }
+
+  private async notifyFinanceAdmins(bookingId: string, type = "ADMIN_JOB_NOT_CLOSED", details: Record<string, string | boolean> = {}): Promise<void> {
     const admins = await this.prisma.user.findMany({ where: { role: "ADMIN", deletedAt: null }, select: { id: true, adminRoles: true } });
     for (const admin of admins) {
       const roles = admin.adminRoles ?? [];
       if (roles.length === 0 || roles.includes("SUPER") || roles.includes("FINANCE")) {
-        await this.notificationsService.notify(admin.id, "ADMIN_JOB_NOT_CLOSED", { bookingId });
+        await this.notificationsService.notify(admin.id, type, { bookingId, ...details });
       }
     }
   }

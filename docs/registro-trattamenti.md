@@ -307,10 +307,11 @@
 
 - **Finalità**: acconto e saldo del lavoro sul conto Stripe del
   professionista, abbonamenti, rimborsi, contestazioni bancarie, recesso
-  dall'abbonamento.
+  dall'abbonamento e dai lavori entro 14 giorni.
 - **Base giuridica**: esecuzione del contratto; obblighi di legge
   (antiriciclaggio e verifica dei conti collegati, a carico di Stripe).
-- **Dati**: importi, stato dei pagamenti, identificativi Stripe; i dati della
+- **Dati**: importi, stato dei pagamenti, data e ora del recesso
+  (`Booking.withdrawnAt`), identificativi Stripe; i dati della
   carta li tiene solo Stripe.
 - **Destinatari esterni**: Stripe (titolare autonomo per la verifica dei
   conti Connect, responsabile per il resto).

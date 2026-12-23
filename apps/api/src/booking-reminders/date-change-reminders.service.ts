@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { CronExpression } from "@nestjs/schedule";
 import type { PrismaClient } from "@professionisti/database";
-import { isExtraDayProposal, wallClockNow } from "@professionisti/shared";
+import { isExtraDayProposal, wallClockNow, withdrawalRefundBy } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { NotificationsService } from "../notifications/notifications.service";
 import { ScheduledJob } from "../common/scheduled-job";
@@ -262,6 +262,7 @@ export class DateChangeRemindersService {
       select: {
         id: true,
         interruptRequestNote: true,
+        withdrawnAt: true,
         professionalProfile: { select: { userId: true } },
         quote: { select: { guidedRequestId: true } },
       },
@@ -278,6 +279,8 @@ export class DateChangeRemindersService {
         guidedRequestId: booking.quote?.guidedRequestId ?? null,
         reminder: true,
         ...(booking.interruptRequestNote ? { note: booking.interruptRequestNote } : {}),
+        // Ci ha ripensato (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md): non chiede il permesso, manca solo la cifra.
+        ...(booking.withdrawnAt ? { withdrawal: true, withdrawnAt: booking.withdrawnAt.toISOString(), refundBy: withdrawalRefundBy(booking.withdrawnAt).toISOString() } : {}),
       });
       sent++;
     }

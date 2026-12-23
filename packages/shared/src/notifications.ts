@@ -86,6 +86,10 @@ export const NOTIFICATION_TOPIC_INFO: Record<NotificationTopic, NotificationTopi
     types: [
       // Solo email al cliente: appuntamento prenotato, con il calendario (docs/CHANGELOG.md §346).
       "BOOKING_CONFIRMED",
+      // Ricevuta del ripensamento di 14 giorni (art. 54-bis c. 6), non si spegne; alla Finanza se dopo 10 giorni non è chiuso
+      // (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md).
+      "JOB_WITHDRAWAL_RECEIVED",
+      "ADMIN_JOB_WITHDRAWAL_LATE",
       "JOB_COMPLETED",
       "BOOKING_CANCELED_BY_PROFESSIONAL",
       // Il cliente annulla: prima il professionista non riceveva nulla (docs/CHANGELOG.md §235).
@@ -493,10 +497,10 @@ export const NOTIFICATION_ITEMS: NotificationItem[] = [
     // 08/11, E4-04), quindi non si spegne.
     key: "lavori.conferma",
     topic: "lavori",
-    types: ["BOOKING_CONFIRMED"],
+    types: ["BOOKING_CONFIRMED", "JOB_WITHDRAWAL_RECEIVED"],
     channels: ["email"],
     locked: true,
-    client: { label: "Conferma dell'appuntamento", description: "L'email con il riepilogo dell'accordo con il professionista: da conservare." },
+    client: { label: "Conferma dell'appuntamento", description: "L'email con il riepilogo dell'accordo con il professionista, e la ricevuta se ci ripensi: da conservare." },
   },
   {
     key: "lavori.appuntamenti",
@@ -613,6 +617,7 @@ export const NOTIFICATION_ITEMS: NotificationItem[] = [
       "ADMIN_STRIPE_UNKNOWN_PAYMENT",
       "ADMIN_SUBSCRIPTION_DUPLICATE",
       "ADMIN_SUBSCRIPTION_WITHDRAWAL",
+      "ADMIN_JOB_WITHDRAWAL_LATE",
       "ADMIN_STRIPE_ACCOUNT_UNREADABLE",
       "ADMIN_DAC7_NEEDS_CORRECTION",
       "ADMIN_DAC7_DUE",

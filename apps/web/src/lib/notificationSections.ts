@@ -27,7 +27,7 @@ const CLIENT_RICHIESTE_TYPES = new Set([
   "REQUEST_CHOICE_REMINDER",
   "TIMELINE_MESSAGE_FROM_PROFESSIONAL",
 ]);
-const CLIENT_LAVORI_TYPES = new Set(["JOB_COMPLETED", "JOB_STAGE_DONE", "JOB_STAGE_CHARGED", "JOB_STAGE_PAYMENT_DUE", "JOB_DOCUMENT_READY", "PROFESSIONAL_ON_THE_WAY", "JOB_DAY_DONE", "JOB_DATES_UPDATED", "JOB_NEXT_DAY_REMINDER", "JOB_DAY_SKIP_ANSWERED", "JOB_EXTRA_PROPOSED", "BOOKING_ARRIVAL_TIME", "JOB_CONFIRM_REMINDER", "JOB_EARLY_DONE_ASKED", "JOB_AUTO_CONFIRMED", "REVIEW_REMINDER", "BOOKING_CANCELED_BY_PROFESSIONAL", "BOOKING_REOPENED_BY_PROFESSIONAL", "JOB_ISSUE_REFUND_OFFERED", "RECURRING_VISIT_SKIPPED", "RECURRING_JOB_STOPPED"]);
+const CLIENT_LAVORI_TYPES = new Set(["JOB_COMPLETED", "JOB_WITHDRAWAL_RECEIVED", "JOB_STAGE_DONE", "JOB_STAGE_CHARGED", "JOB_STAGE_PAYMENT_DUE", "JOB_DOCUMENT_READY", "PROFESSIONAL_ON_THE_WAY", "JOB_DAY_DONE", "JOB_DATES_UPDATED", "JOB_NEXT_DAY_REMINDER", "JOB_DAY_SKIP_ANSWERED", "JOB_EXTRA_PROPOSED", "BOOKING_ARRIVAL_TIME", "JOB_CONFIRM_REMINDER", "JOB_EARLY_DONE_ASKED", "JOB_AUTO_CONFIRMED", "REVIEW_REMINDER", "BOOKING_CANCELED_BY_PROFESSIONAL", "BOOKING_REOPENED_BY_PROFESSIONAL", "JOB_ISSUE_REFUND_OFFERED", "RECURRING_VISIT_SKIPPED", "RECURRING_JOB_STOPPED"]);
 // Messaggi di chat non letti, indipendentemente dal ruolo — un viewer
 // riceve sempre e solo il tipo pertinente al proprio lato (mai entrambi),
 // quindi sommare i due insiemi è sicuro. Usato per il pallino sulla voce
@@ -175,6 +175,7 @@ export function notificationDeepLink(type: string, payload: unknown): string | n
   // Pagamento ricevuto: porta dove c'è la fattura (collaudo E-13).
   if (type === "SUBSCRIPTION_PAID") return "/dashboard/documenti";
   if (type === "SUBSCRIPTION_WITHDRAWAL_RECEIVED" || type === "SUBSCRIPTION_WITHDRAWAL_DONE" || type === "SUBSCRIPTION_WITHDRAWAL_REJECTED") return "/dashboard/abbonamento";
+  if (type === "ADMIN_JOB_WITHDRAWAL_LATE") return (payload as { waitingForProfessional?: unknown } | null)?.waitingForProfessional === true ? "/admin/lavori" : "/admin/pagamenti";
   if (type === "ADMIN_SUBSCRIPTION_WITHDRAWAL") return "/admin/pagamenti";
   if (type.startsWith("SUBSCRIPTION_")) return "/dashboard/abbonamento";
   if (type === "TERMS_CHANGED") return "/termini#versioni";

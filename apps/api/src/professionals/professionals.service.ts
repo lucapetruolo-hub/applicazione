@@ -2912,6 +2912,7 @@ export class ProfessionalsService {
         interruptRequestedAt: booking.interruptRequestedAt?.toISOString() ?? null,
         interruptRequestNote: booking.interruptRequestNote,
         interruptedAt: booking.interruptedAt?.toISOString() ?? null,
+        withdrawnAt: booking.withdrawnAt?.toISOString() ?? null,
         skipDayRequestedFor: booking.skipDayRequestedFor,
         skipDayRequestNote: booking.skipDayRequestNote,
         clientConfirmedCompletedAt: booking.clientConfirmedCompletedAt?.toISOString() ?? null,

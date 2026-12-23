@@ -50,6 +50,8 @@ export type ClientToDoBooking = {
   earlyCompletionAskedAt?: string | null;
   /** Chiuso con "Interrompi il lavoro": "Ha interrotto il lavoro", non "terminato". */
   interruptedAt?: string | null;
+  /** Ci ha ripensato: finché il professionista non scrive la parte fatta non c'è niente da confermare. */
+  withdrawnAt?: string | null;
   reopenRequestedBy: "CLIENT" | "PROFESSIONAL" | null;
   issue: (Pick<JobIssueSummary, "status" | "refundOfferEurCents" | "proRepliedInChat"> & Partial<Pick<JobIssueSummary, "clientInfoDueAt">>) | null;
   payment: Pick<JobPaymentSummary, "method" | "stage" | "balanceDueEurCents" | "balanceAutoChargeAt" | "balanceDirect" | "depositEurCents"> | null;
@@ -358,7 +360,7 @@ export function clientBookingToDos(request: ClientToDoRequest, booking: ClientTo
   const moment = live ? appointmentMoment(booking.scheduledAt, booking.scheduledEndAt, booking.onTheWayAt, now) : null;
   const over = moment?.kind === "over" || booking.status === "COMPLETED";
   const earlyDoneAsked = booking.status === "CONFIRMED" && !over && moment?.kind !== "inProgress" && !!booking.earlyCompletionAskedAt;
-  const canConfirmDone = live && !booking.hasReview && !booking.canReview && !issueOpen && !booking.clientConfirmedCompletedAt;
+  const canConfirmDone = live && !(booking.status === "CONFIRMED" && booking.withdrawnAt) && !booking.hasReview && !booking.canReview && !issueOpen && !booking.clientConfirmedCompletedAt;
   if (earlyDoneAsked && canConfirmDone) {
     list.push({ ...base, kind: "EARLY_DONE", tag: "Lavoro finito prima", tone: "warn", text: "Dice di aver già finito il lavoro: confermalo se è così.", action: "complete", actionLabel: CLIENT_TO_DO_WORDS.earlyDone });
   }
@@ -382,7 +384,7 @@ export function clientBookingToDos(request: ClientToDoRequest, booking: ClientTo
     // Con la data vera e la conseguenza, come Vinted e Amazon (scelta di Luca del 2/12/2026).
     const day = refundDeadlineDay(booking.issueRefundDeadline, now);
     // Interrotto prima della fine (giro delle novità del 17/12/2026): mai "terminato".
-    const doneBy = booking.interruptedAt ? "Ha interrotto il lavoro prima della fine." : "Ha segnato il lavoro come terminato.";
+    const doneBy = booking.withdrawnAt ? "Ha scritto quanto vale la parte già fatta." : booking.interruptedAt ? "Ha interrotto il lavoro prima della fine." : "Ha segnato il lavoro come terminato.";
     const text =
       booking.status === "COMPLETED"
         ? day
@@ -392,7 +394,7 @@ export function clientBookingToDos(request: ClientToDoRequest, booking: ClientTo
           ? `${CLIENT_TO_DO_WORDS.question} Se è tutto a posto conferma che il lavoro è terminato; per un problema puoi chiedere un rimborso fino a ${day}.`
           : `${CLIENT_TO_DO_WORDS.question} Se è tutto a posto conferma che il lavoro è terminato.`;
     const problemLabel = (booking.issueTypesAllowed?.length ?? 0) > 0 ? CLIENT_TO_DO_WORDS.problem : undefined;
-    list.push({ ...base, kind: "CONFIRM_DONE", tag: booking.interruptedAt ? "Lavoro interrotto" : "Lavoro da confermare", tone: "plain", text, action: "complete", actionLabel: CLIENT_TO_DO_WORDS.allGood, problemLabel });
+    list.push({ ...base, kind: "CONFIRM_DONE", tag: booking.withdrawnAt ? "Parte già fatta" : booking.interruptedAt ? "Lavoro interrotto" : "Lavoro da confermare", tone: "plain", text, action: "complete", actionLabel: CLIENT_TO_DO_WORDS.allGood, problemLabel });
   }
   // Lavoro interrotto: la recensione non ha scadenza, si può aspettare che riprenda
   // (quarta prova alla cieca, Luca sì il 20/12, docs/changelog/2026-12-20-meno-di-48-ore-e-recensione.md).

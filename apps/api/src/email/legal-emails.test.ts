@@ -66,8 +66,19 @@ describe("email Appuntamento prenotato come conferma del contratto (E4-04)", () 
   it("col ripensamento porta dentro l'email il giorno, come si fa, la casella spuntata, i contatti e il modulo", () => {
     const seller = { name: "Idraulica Rossi", vatNumber: "01234567890", address: "Via Roma 1, 04100 Latina (LT)", phone: "+393331234567", email: "rossi@test.it" };
     const text = render("BOOKING_CONFIRMED", { withdrawalUntil: "2026-12-04T23:59:00.000Z", earlyStartRequest: "Chiedo di iniziare prima dei 14 giorni.", seller }).text;
-    for (const part of ["fino a venerdì 4 dicembre", "premi \"Annulla il lavoro\"", "Chiedo di iniziare prima dei 14 giorni.", "Via Roma 1, 04100 Latina (LT)", "rossi@test.it", "notifico il recesso"]) expect(text).toContain(part);
+    for (const part of ["fino a venerdì 4 dicembre", 'Premi "Recedi dal contratto qui"', "Chiedo di iniziare prima dei 14 giorni.", "Via Roma 1, 04100 Latina (LT)", "rossi@test.it", "notifico il recesso"]) expect(text).toContain(part);
     expect(render("BOOKING_CONFIRMED", { notice: "24 ore" }).text).not.toContain("Se ci ripensi");
+  });
+
+  // docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md
+  it("la ricevuta del recesso dice cosa, quando e che fine fanno i soldi", () => {
+    const receipt = { sentAt: "2026-12-23T14:42:00.000Z", refundBy: "2027-01-06T14:42:00.000Z" };
+    const before = render("JOB_WITHDRAWAL_RECEIVED", { ...receipt, started: false, paidOnline: true, refundEurCents: 4000 }).text.replace(/\u00a0/g, " ");
+    for (const part of ["mercoledì 23 dicembre 2026 alle 15:42", "Recedo dal contratto", "non paghi niente", "40,00 €", "entro il 6 gennaio 2027"]) expect(before).toContain(part);
+    const started = render("JOB_WITHDRAWAL_RECEIVED", { ...receipt, started: true, paidOnline: false, refundEurCents: 0 }).text;
+    expect(started).toContain("paghi solo quella");
+    expect(started).not.toContain("sulla carta");
+    expect(started).not.toContain("non paghi niente");
   });
 
   it("senza prezzo né dati fiscali resta valida", () => {

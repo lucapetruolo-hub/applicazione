@@ -1,8 +1,8 @@
 "use client";
 
-import { AddressAutocompleteInput, CancelBookingModal, DeleteRequestModal, JobDocumentsModal, PhoneNumberInput, PhotoLightbox, PhotoPicker, QuoteCompareModal, ReportIssueModal, SeriousIncidentModal, TimelineModal, VideoTooLongChoice } from "./lazyParts";
+import { AddressAutocompleteInput, CancelBookingModal, DeleteRequestModal, JobDocumentsModal, PhoneNumberInput, PhotoLightbox, PhotoPicker, QuoteCompareModal, ReportIssueModal, SeriousIncidentModal, TimelineModal, VideoTooLongChoice, WithdrawJobModal } from "./lazyParts";
 import { HighlightMatch, matchesSearch, useSearchHighlight } from "@/lib/requestSearch";
-import { NO_REQUEST_PHOTOS_NOTE, seriousIncidentReportable, QUOTE_COMPARE_MIN, comparableQuotes, ilGiorno, isCareCategory, requestPhotosAllowed, requestTimingNote, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate, timeSlotLabel, keptDepositEurCents } from "@professionisti/shared";
+import { NO_REQUEST_PHOTOS_NOTE, seriousIncidentReportable, QUOTE_COMPARE_MIN, comparableQuotes, ilGiorno, isCareCategory, requestPhotosAllowed, requestTimingNote, slotStillOffered, type ClientInvoiceRequestInput, type JobPaymentChoice, type RequestWithdrawReason, type SameTimeBookingCandidate, timeSlotLabel, keptDepositEurCents, WITHDRAW_BUTTON, canWithdraw } from "@professionisti/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -25,6 +25,7 @@ import {
 import { Autocomplete, Avatar, Badge, BadgeInfo, Icon, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { setChosenParams } from "@/lib/chosenParams";
 import { apiClient } from "@/lib/apiClient";
+import { useAuth } from "@/lib/AuthContext";
 import { MediaTooLongError, checkMediaFile, durationText, uploadErrorMessage, uploadMediaFile } from "@/lib/mediaUpload";
 import { useComuni } from "@/lib/comuniLazy";
 import { RequestSlotChoice, flattenFullSlots, flattenPickableSlots, pickableSlotValue, type PickableAgendaSlot } from "@/components/RequestSlotChoice";
@@ -388,6 +389,8 @@ export function GuidedRequestCard({
   // che lo apre vive nell'intestazione (unificata con quella della
   // richiesta), non dentro BookingSection.
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const { user } = useAuth();
+  const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   // "Segnala un problema" vive solo nel menu hamburger (richiesta esplicita
   // dell'utente, docs/CHANGELOG.md §329): modale e chat della prenotazione
   // stanno qui, così si aprono anche da una scheda chiusa.
@@ -643,6 +646,14 @@ export function GuidedRequestCard({
     } catch (err) {
       setError(err instanceof Error ? err.message : "Errore imprevisto, riprova.");
     }
+  }
+
+  // "Recedi dal contratto qui" (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md).
+  async function handleWithdrawBooking(): Promise<void> {
+    if (!booking) return;
+    await apiClient.withdrawMyBooking(token, booking.id);
+    setShowWithdrawModal(false);
+    onChanged();
   }
 
   async function handleCancelBooking(): Promise<void> {
@@ -1061,7 +1072,12 @@ export function GuidedRequestCard({
     menuActions.push({ icon: "shield", text: "Segnala un fatto grave", hint: "Una persona ferita, un furto, violenza o minacce", tone: "danger", onPress: () => setShowSeriousModal(true) });
   }
   // Cominciato l'appuntamento non si annulla più (§346): per un problema c'è "Segnala un problema".
-  if (booking && (booking.status === "PENDING" || booking.status === "CONFIRMED") && new Date(booking.scheduledAt) > wallClockNow()) {
+  // Nei 14 giorni al suo posto c'è "Recedi dal contratto qui", anche a lavoro iniziato
+  // (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md).
+  const withdrawOpen = Boolean(booking && !booking.professionalAccountDeleted && canWithdraw(booking));
+  if (booking && withdrawOpen) {
+    menuActions.push({ icon: "x", text: WITHDRAW_BUTTON, hint: "Ci ripensi entro 14 giorni", tone: "danger", onPress: () => setShowWithdrawModal(true) });
+  } else if (booking && (booking.status === "PENDING" || booking.status === "CONFIRMED") && new Date(booking.scheduledAt) > wallClockNow()) {
     menuActions.push({ icon: "x", text: "Annulla il lavoro", tone: "danger", onPress: () => setShowCancelModal(true) });
   } else if (booking?.status === "CANCELED") {
     // Un intervento annullato dal professionista non si riapre dal lato cliente.
@@ -1145,6 +1161,7 @@ export function GuidedRequestCard({
         rebookHref={rebookHref}
         rebookReminder={{ guidedRequestId: request.id, remindAt: request.myState.rebookRemindAt ?? null, categorySlug: request.categorySlug }}
         careJob={isCareCategory(request.categorySlug)}
+        onWithdraw={withdrawOpen ? () => setShowWithdrawModal(true) : null}
         onSeriousIncident={seriousIncidentOpen ? () => setShowSeriousModal(true) : null}
         autoOpenChat={autoOpenChatProfessionalId === booking.professionalProfileId}
         unreadCount={combineUnreadCounts(
@@ -1217,6 +1234,7 @@ export function GuidedRequestCard({
         onReschedule={acceptedQuote && !showReschedule && (booking.recurring?.number ?? 1) === 1 ? () => setShowReschedule(true) : null}
         onMessage={booking.guidedRequestId ? () => setShowBookingChat(true) : null}
         onCancel={() => setShowCancelModal(true)}
+        onWithdraw={() => setShowWithdrawModal(true)}
       />
       {/* Altra data per l'appuntamento: la stessa "Proponi un'altra data" del preventivo (docs/changelog/2026-10-28-promemoria-whatsapp.md). */}
       {acceptedQuote && dateChangeBooking.dateChange?.proposedBy === "CLIENT" && !showReschedule ? (
@@ -1745,6 +1763,18 @@ export function GuidedRequestCard({
         />
       ) : null}
       {showDeleteModal ? <DeleteRequestModal stillOpen={canDelete} onClose={() => setShowDeleteModal(false)} onConfirm={handleDeleteRequest} /> : null}
+      {showWithdrawModal && booking ? (
+        <WithdrawJobModal
+          booking={booking}
+          jobLabel={request.categoryLabel}
+          clientName={[request.recipientName, request.recipientSurname].filter(Boolean).join(" ") || user?.name || null}
+          clientEmail={user?.email ?? null}
+          started={new Date(booking.scheduledAt) <= wallClockNow() || Boolean(booking.earlyCompletionAskedAt)}
+          paidOnlineEurCents={paidOnline(booking)}
+          onClose={() => setShowWithdrawModal(false)}
+          onConfirm={handleWithdrawBooking}
+        />
+      ) : null}
       {showCancelModal ? (
         <CancelBookingModal
           // Stesso nome del pulsante, per cliente e professionista (collaudo A-06, O-03).

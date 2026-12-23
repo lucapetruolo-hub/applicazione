@@ -214,6 +214,8 @@ const NOTIFICATION_COPY: Record<string, { icon: string; message: string }> = {
   SUBSCRIPTION_RENEWING: { icon: "🔁", message: "Il tuo abbonamento si rinnova automaticamente tra pochi giorni." },
   SUBSCRIPTION_RENEWED: { icon: "✅", message: "Abbonamento rinnovato, grazie. La fattura è in Fatture e documenti." },
   SUBSCRIPTION_PAID: { icon: "✅", message: "Pagamento dell'abbonamento ricevuto, grazie. La fattura è in Fatture e documenti." },
+  JOB_WITHDRAWAL_RECEIVED: { icon: "📩", message: "Recesso ricevuto: il lavoro è annullato. La ricevuta è nella tua email." },
+  ADMIN_JOB_WITHDRAWAL_LATE: { icon: "⏳", message: "Il recesso di un cliente su un lavoro non è ancora chiuso: i soldi vanno restituiti entro 14 giorni." },
   SUBSCRIPTION_WITHDRAWAL_RECEIVED: { icon: "📩", message: "Recesso ricevuto: l'abbonamento è chiuso e il rimborso arriva entro 14 giorni." },
   SUBSCRIPTION_WITHDRAWAL_DONE: { icon: "✅", message: `Rimborso del recesso approvato: arriva sulla carta ${REFUND_CARD_WHEN}.` },
   SUBSCRIPTION_WITHDRAWAL_REJECTED: { icon: "ℹ️", message: "La tua richiesta di recesso non è stata accolta: trovi il motivo nell'email." },
@@ -380,6 +382,19 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     const ours = last4(data.ibanLast4);
     const stripe = last4(data.stripeLast4);
     if (ours && stripe) return { icon: "⚠️", message: `L'IBAN che ci hai dato finisce con ${ours}, il conto su Stripe con ${stripe}: controlla quale è giusto.` };
+  }
+  // Ripensamento entro 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md).
+  if (type === "BOOKING_CANCELED_BY_CLIENT" && data.withdrawal === true) {
+    return { icon: "↩️", message: `${who ?? "Il cliente"} ci ha ripensato entro i 14 giorni di legge: lavoro annullato${jobSuffix}.` };
+  }
+  if (type === "JOB_INTERRUPT_REQUESTED" && data.withdrawal === true) {
+    return { icon: "↩️", message: `${who ?? "Il cliente"} ci ha ripensato${jobSuffix}: il lavoro si ferma. Apri l'Agenda e scrivi quanto vale la parte fatta.` };
+  }
+  if (type === "JOB_WITHDRAWAL_RECEIVED" && data.started === true) {
+    return { icon: "📩", message: "Recesso ricevuto: il lavoro si ferma e paghi solo la parte già fatta. La ricevuta è nella tua email." };
+  }
+  if (type === "JOB_COMPLETED" && data.withdrawal === true) {
+    return { icon: "🧾", message: `${who ?? "Il professionista"} ha scritto quanto vale la parte già fatta${jobSuffix}: controlla la cifra.` };
   }
   if (type === "BOOKING_CANCELED_BY_CLIENT") {
     const late = text(data.lateNotice) ? `, con meno di ${text(data.lateNotice)} di preavviso` : "";

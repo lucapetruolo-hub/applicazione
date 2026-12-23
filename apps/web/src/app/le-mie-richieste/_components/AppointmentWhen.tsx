@@ -35,7 +35,7 @@ export function AppointmentWhen({ booking, moment }: { booking: ClientBooking; m
   const title = jobDays
     ? `${jobDays.charAt(0).toUpperCase()}${jobDays.slice(1)}`
     : formatAppointmentDate(booking.scheduledAt, { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase());
-  const momentText = moment?.kind === "days" ? `Tra ${moment.days} giorni` : moment ? MOMENT_TEXT[moment.kind] : undefined;
+  const momentText = booking.withdrawnAt ? undefined : moment?.kind === "days" ? `Tra ${moment.days} giorni` : moment ? MOMENT_TEXT[moment.kind] : undefined;
   const canceled = booking.status === "CANCELED";
 
   return (

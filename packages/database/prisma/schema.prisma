@@ -1509,6 +1509,11 @@ model Booking {
   // Quando il cliente ha spuntato "Chiedo di iniziare prima dei 14 giorni"
   // (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
   earlyStartRequestedAt     DateTime?
+  // Quando il cliente ci ha ripensato con "Recedi dal contratto qui" (recesso,
+  // docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md). A lavoro non
+  // iniziato è anche annullato; a lavoro iniziato resta CONFIRMED finché il
+  // professionista scrive quanto vale la parte fatta.
+  withdrawnAt               DateTime?
   // Chi ha annullato chiede di riaprire, l'altro accetta (collaudo F-08, docs/changelog/2026-10-30-collaudo-soldi-online.md).
   reopenRequestedAt         DateTime?
   reopenRequestedBy         String?

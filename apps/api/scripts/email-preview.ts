@@ -152,6 +152,15 @@ notification("NEW_QUOTE", "Cliente", "Preventivi e date");
 add("new_quote_nuovo_dopo_rifiuto", "Preventivi e date", "Cliente", renderEmail(notificationEmail("NEW_QUOTE", { resent: true }, forClient)!));
 notification("QUOTE_ACCEPTED", "Professionista", "Preventivi e date");
 notification("BOOKING_CONFIRMED", "Cliente", "Preventivi e date", { guidedRequestId: "esempio", price: "da 80,00 € a 120,00 €", priceNote: "IVA inclusa", payment: "24,00 € adesso con la carta, il resto (da 56,00 € a 96,00 €) a lavoro finito con la stessa carta", executor: "Idraulica Rossi Srl · P.IVA 01234567890 · sede a Milano (MI)", notice: "24 ore" });
+// Ripensamento di 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md).
+{
+  const when = { withdrawnAt: "2026-12-23T14:42:00.000Z", sentAt: "2026-12-23T14:42:00.000Z", refundBy: "2027-01-06T14:42:00.000Z", guidedRequestId: "esempio", bookingId: "esempio" };
+  notification("JOB_WITHDRAWAL_RECEIVED", "Cliente", "Lavori e appuntamenti", { ...when, started: false, paidOnline: true, refundEurCents: 4000 });
+  add("job_withdrawal_received_iniziato", "Lavori e appuntamenti", "Cliente", renderEmail(notificationEmail("JOB_WITHDRAWAL_RECEIVED", { ...when, started: true, paidOnline: true, refundEurCents: 0 }, forClient)!));
+  add("booking_canceled_by_client_recesso", "Lavori e appuntamenti", "Professionista", renderEmail(notificationEmail("BOOKING_CANCELED_BY_CLIENT", { ...when, withdrawal: true }, forPro)!));
+  add("job_interrupt_requested_recesso", "Lavori e appuntamenti", "Professionista", renderEmail(notificationEmail("JOB_INTERRUPT_REQUESTED", { ...when, withdrawal: true }, forPro)!));
+  add("job_completed_recesso", "Lavori e appuntamenti", "Cliente", renderEmail(notificationEmail("JOB_COMPLETED", { ...when, withdrawal: true, interrupted: true, finalAmountEurCents: 3000, changeReason: "Smontato il vecchio sifone, il nuovo non era ancora montato" }, forClient)!));
+}
 // Fattura chiesta dal cliente accettando (§378).
 add("quote_accepted_con_fattura", "Preventivi e date", "Professionista", renderEmail(notificationEmail("QUOTE_ACCEPTED", { clientName: "Giulia Bianchi", invoiceRequested: true, invoiceLines: ["Studio Bianchi Srl", "P.IVA 01234567890", "Via Roma 10, 20100 Milano (MI)", "Codice destinatario M5UXCR1"] }, forPro)!));
 notification("JOB_INVOICE_REQUESTED", "Professionista", "Lavori e appuntamenti", { invoiceLines: ["Giulia Bianchi", "Codice fiscale BNCGLI85M41F205X", "Via Roma 10, 20100 Milano (MI)"] });

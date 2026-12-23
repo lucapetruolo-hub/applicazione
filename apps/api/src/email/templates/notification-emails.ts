@@ -49,7 +49,7 @@ import {
   type ClientToDoKind,
   ilGiorno,
   rescheduleFreeCancelText,
-  formatAutoChargeDay, formatPhoneForDisplay, withdrawalRightLine, withdrawalFormText, withdrawalHowText, type QuoteSellerContacts } from "@professionisti/shared";
+  formatAutoChargeDay, formatPhoneForDisplay, withdrawalRightLine, withdrawalFormText, withdrawalHowText, withdrawnAtLabel, formatEurCents, type QuoteSellerContacts } from "@professionisti/shared";
 import { EMAIL_BRAND, frontendUrl } from "../email-brand";
 import type { EmailContent, EmailDetail } from "../email-layout";
 import { requestPhotos } from "./job-emails";
@@ -137,6 +137,12 @@ function last4Of(payload: Payload, key: string): string | null {
 
 function pro(ctx: NotificationEmailContext): string {
   return ctx.businessName ?? "Il professionista";
+}
+
+/** " entro il 6 gennaio 2027" per restituire i soldi dopo il ripensamento di 14 giorni (art. 56). */
+function refundByText(payload: Record<string, unknown>): string {
+  const by = str(payload.refundBy);
+  return by ? ` entro il ${formatLongDate(by)}` : " entro 14 giorni";
 }
 
 function job(ctx: NotificationEmailContext): string {
@@ -1099,6 +1105,20 @@ const BUILDERS: Record<string, Builder> = {
       ...(reason ? [{ label: interrupted ? "Motivo" : "Diverso dal preventivo perché", value: reason }] : []),
     ];
     // Lavoro su più giorni interrotto a metà (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
+    if (interrupted && payload.withdrawal === true) {
+      return {
+        kind: "notification",
+        subject: `${pro(ctx)} ha scritto quanto vale la parte fatta`,
+        greeting: ctx.name,
+        title: "La parte di lavoro già fatta",
+        paragraphs: [
+          `Ci hai ripensato e il lavoro per **${job(ctx)}** si è fermato. **${pro(ctx)}** ha scritto quanto vale la parte già fatta: paghi solo quella.`,
+          "Controlla la cifra nella richiesta. Se non sei d'accordo, segnalalo da lì.",
+        ],
+        details: details.map((row) => (row.label === "Motivo" ? { ...row, label: "Cosa ha fatto" } : row)),
+        cta: { label: "Apri la richiesta", url: clientJobUrl(payload) },
+      };
+    }
     if (interrupted) {
       return {
         kind: "notification",
@@ -1214,6 +1234,22 @@ const BUILDERS: Record<string, Builder> = {
           details: proJobDetails(ctx),
           cta: { label: "Apri l'agenda", url: `${frontendUrl()}/dashboard/agenda` },
         }
+      : payload.withdrawal === true
+        ? {
+            // Ripensamento di legge, non un annullamento all'ultimo (Luca, 23/12/2026, docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md).
+            kind: "notification",
+            tone: "urgent",
+            subject: "Il cliente ci ha ripensato: lavoro annullato",
+            greeting: ctx.name,
+            title: "Il cliente ci ha ripensato",
+            paragraphs: [
+              `Il lavoro per **${job(ctx)}** è annullato e non è più nella tua agenda.`,
+              "Per legge il cliente può ripensarci nei primi 14 giorni da quando ha accettato (recesso). Per te non conta come annullamento all'ultimo momento.",
+              `Quello che ha pagato sul sito gli torna da solo. Se ti ha già dato dei soldi di persona, restituiscili${refundByText(payload)}.`,
+            ],
+            details: proJobDetails(ctx),
+            cta: { label: "Apri l'agenda", url: `${frontendUrl()}/dashboard/agenda` },
+          }
       : ({
     kind: "notification",
     tone: "urgent",
@@ -3273,7 +3309,19 @@ const BUILDERS: Record<string, Builder> = {
     cta: { label: "Apri l'agenda", url: `${frontendUrl()}/dashboard/agenda${str(payload.bookingId) ? `?booking=${str(payload.bookingId)}` : ""}` },
   }),
   // Il cliente chiede di interrompere un lavoro su più giorni.
-  JOB_INTERRUPT_REQUESTED: (payload, ctx) => ({
+  JOB_INTERRUPT_REQUESTED: (payload, ctx) => payload.withdrawal === true ? {
+    kind: "notification",
+    tone: "urgent",
+    subject: payload.reminder === true ? "Promemoria: scrivi quanto vale la parte fatta" : "Il cliente ci ha ripensato: ferma il lavoro",
+    greeting: ctx.name,
+    title: payload.reminder === true ? "Manca la cifra della parte fatta" : "Il cliente ci ha ripensato",
+    paragraphs: [
+      `Il cliente ci ha ripensato${str(payload.withdrawnAt) ? ` (${withdrawnAtLabel(str(payload.withdrawnAt)!)})` : ""}: il lavoro per **${job(ctx)}** si ferma. Per legge può farlo nei primi 14 giorni da quando ha accettato (recesso).`,
+      "Ti paga la parte già fatta. Apri l'appuntamento in Agenda, premi **Scrivi la parte fatta** e indica quanto vale. Se non avevi iniziato scrivi 0; se avevi già finito, il prezzo intero.",
+      `Se ha pagato di più sul sito, la differenza gli torna da sola. Se te l'ha data di persona, restituiscila${refundByText(payload)}.`,
+    ],
+    cta: { label: "Apri l'agenda", url: `${frontendUrl()}/dashboard/agenda` },
+  } : ({
     kind: "notification",
     tone: "urgent",
     subject: payload.reminder === true ? "Promemoria: il cliente aspetta una risposta" : "Il cliente chiede di interrompere il lavoro",
@@ -3633,6 +3681,46 @@ const BUILDERS: Record<string, Builder> = {
       cta: subscriptionPage(),
     };
   },
+  // Ricevuta del ripensamento su un lavoro (art. 54-bis c. 6, docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md): non si spegne.
+  JOB_WITHDRAWAL_RECEIVED: (payload, ctx) => {
+    const started = payload.started === true;
+    const refund = typeof payload.refundEurCents === "number" && payload.refundEurCents > 0 ? payload.refundEurCents : 0;
+    return {
+      kind: "account",
+      subject: `Ricevuta: ci hai ripensato, ${started ? "il lavoro si ferma" : "lavoro annullato"}`,
+      greeting: ctx.name,
+      title: "Abbiamo ricevuto il tuo recesso",
+      paragraphs: [
+        started
+          ? `Il lavoro si ferma adesso. **${pro(ctx)}** scrive quanto vale la parte già fatta e paghi solo quella: ti avvisiamo appena c'è la cifra.`
+          : `Il lavoro è annullato e non paghi niente. Abbiamo avvisato **${pro(ctx)}**.`,
+        ...(refund ? [`I **${formatEurCents(refund)}** che hai pagato online ti tornano tutti sulla carta${refundByText(payload)}. Non devi fare nulla.`] : []),
+        ...(started && payload.paidOnline === true ? [`Se quello che hai pagato online è più della parte fatta, la differenza ti torna sulla carta${refundByText(payload)}.`] : []),
+        ...(started ? ["Se la cifra non ti sembra giusta, lo segnali dalla richiesta."] : []),
+        ...(payload.paidOnline === true ? [] : [`Se gli avevi già dato dei soldi di persona, ${started ? "quelli in più te li deve" : "te li deve"} restituire${refundByText(payload)}.`]),
+      ],
+      detailsTitle: "La tua ricevuta",
+      details: jobDetails(ctx, [
+        { label: "Cosa hai comunicato", value: `Recedo dal contratto con ${pro(ctx)} per ${job(ctx)}.`, long: true },
+        ...(str(payload.sentAt) ? [{ label: "Ricevuto", value: withdrawnAtLabel(str(payload.sentAt)!) }] : []),
+      ]),
+      cta: { label: "Apri la richiesta", url: clientJobUrl(payload) },
+      after: ["Conserva questa email: è la prova che ci hai ripensato in tempo."],
+    };
+  },
+  ADMIN_JOB_WITHDRAWAL_LATE: (payload) => ({
+    kind: "notification",
+    tone: "urgent",
+    subject: "Recesso di un cliente ancora da chiudere",
+    title: "Recesso di un cliente ancora da chiudere",
+    paragraphs: [
+      payload.waitingForProfessional === true
+        ? `**${str(payload.businessName) ?? "Un professionista"}** non ha ancora scritto quanto vale la parte di lavoro fatta. Sentilo: finché non lo fa, al cliente non torna niente.`
+        : `Il rimborso di un lavoro di **${str(payload.businessName) ?? "un professionista"}** non è ancora arrivato al cliente. Controllalo in Pagamenti.`,
+      `La legge vuole che i soldi tornino al cliente${refundByText(payload)}.`,
+    ],
+    cta: { label: payload.waitingForProfessional === true ? "Apri i lavori" : "Apri Pagamenti", url: `${frontendUrl()}${payload.waitingForProfessional === true ? "/admin/lavori" : "/admin/pagamenti"}` },
+  }),
   SUBSCRIPTION_WITHDRAWAL_DONE: (payload, ctx) => ({
     kind: "account",
     subject: "Rimborso del recesso approvato",

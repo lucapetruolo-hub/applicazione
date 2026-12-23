@@ -1134,9 +1134,9 @@ export function RequestCard({
   // oppure prima se il cliente ha già confermato che è finito
   // (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
   const startsLater = !!booking && new Date(booking.scheduledAt).toISOString().slice(0, 10) > wallClockToday().toISOString().slice(0, 10);
-  const canComplete = booking?.status === "CONFIRMED" && (!startsLater || !!booking.clientConfirmedCompletedAt);
+  const canComplete = booking?.status === "CONFIRMED" && (!startsLater || !!booking.clientConfirmedCompletedAt || !!booking.withdrawnAt);
   // Prima del giorno, senza la conferma del cliente: si chiede a lui, una volta.
-  const canAskEarlyDone = booking?.status === "CONFIRMED" && startsLater && !booking.clientConfirmedCompletedAt && !booking.recurring;
+  const canAskEarlyDone = booking?.status === "CONFIRMED" && startsLater && !booking.clientConfirmedCompletedAt && !booking.withdrawnAt && !booking.recurring;
   const earlyDoneAsked = canAskEarlyDone && !!booking?.earlyCompletionAskedAt;
   // Il professionista propone un'altra data anche senza una proposta del cliente,
   // con lo stesso modulo di "Modifica" (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
@@ -1157,15 +1157,18 @@ export function RequestCard({
   // giorno, e dal secondo giorno non si annulla più
   // (docs/changelog/2026-12-09-lavori-piu-giorni-interrompere.md).
   const runningDay = booking?.status === "CONFIRMED" ? jobDayOf(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10), booking.skippedDays) : null;
-  const canInterrupt = !!runningDay && !runningDay.isLast;
-  const canCancelJob = booking?.status === "CONFIRMED" && !(runningDay && runningDay.day > 1);
+  // Ci ha ripensato (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md): resta solo da scrivere la parte fatta.
+  const withdrawn = booking?.status === "CONFIRMED" && !!booking.withdrawnAt;
+  const completeLabel = withdrawn ? "Scrivi la parte fatta" : "Lavoro terminato";
+  const canInterrupt = !withdrawn && !!runningDay && !runningDay.isLast;
+  const canCancelJob = booking?.status === "CONFIRMED" && !withdrawn && !(runningDay && runningDay.day > 1);
   const interruptAsked = booking?.status === "CONFIRMED" && !!booking.interruptRequestedAt;
   const openInterrupt = () => {
     setInterruptMode(true);
     setShowCompleteModal(true);
   };
   if (canComplete) {
-    menuActions.push({ icon: "check", text: "Lavoro terminato", onPress: () => setShowCompleteModal(true) });
+    menuActions.push({ icon: "check", text: completeLabel, onPress: () => setShowCompleteModal(true) });
   } else if (canAskEarlyDone && !earlyDoneAsked) {
     menuActions.push({
       icon: "check",
@@ -2072,7 +2075,7 @@ export function RequestCard({
                         sopra, coerenza cromatica tra il bottone che porta a
                         quello stato e lo stato stesso. */}
                     <CardButton compactOnPhone fill="#0E7F7A" onPress={() => setShowCompleteModal(true)}>
-                      Lavoro terminato
+                      {completeLabel}
                     </CardButton>
                   </>
                 ) : null}
@@ -2122,7 +2125,16 @@ export function RequestCard({
             {booking?.recurring ? (
               <RecurringVisitsBox side="PROFESSIONAL" visits={seriesVisits} token={token} onChanged={onChanged} onMove={lead.quote ? openMoveVisit : undefined} />
             ) : null}
-            {interruptAsked && booking ? (
+            {withdrawn ? (
+              <YStack gap="2" padding="3" borderRadius={radiusDoc} backgroundColor={brand.gesso} borderWidth={1} borderColor={brand.filetto} data-testid="withdrawn-card">
+                <Text fontSize={16} fontWeight="700" color={brand.grafite}>
+                  Il cliente ci ha ripensato
+                </Text>
+                <Text fontSize={13} color={brand.grafite70}>
+                  Il lavoro si ferma: per legge può ripensarci nei primi 14 giorni. Premi &quot;Scrivi la parte fatta&quot; e indica quanto vale: ti paga quella.
+                </Text>
+              </YStack>
+            ) : interruptAsked && booking ? (
               <YStack gap="2" padding="3" borderRadius={radiusDoc} backgroundColor={brand.gesso} borderWidth={1} borderColor={brand.filetto} data-testid="interrupt-requested-card">
                 <Text fontSize={16} fontWeight="700" color={brand.grafite}>
                   Il cliente chiede di interrompere il lavoro
@@ -3036,7 +3048,8 @@ export function RequestCard({
             await apiClient.markBookingDayDone(token, booking.id, log);
             onChanged();
           }}
-          interrupt={interruptMode}
+          interrupt={interruptMode || withdrawn}
+          withdrawn={withdrawn}
           interruptRequestNote={booking.interruptRequestNote}
           onClose={() => {
             setShowCompleteModal(false);

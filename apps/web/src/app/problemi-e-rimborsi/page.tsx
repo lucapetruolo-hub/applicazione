@@ -127,7 +127,8 @@ export default function ProblemiERimborsiPage() {
                 {
                   title: "Quando l'acconto ti torna",
                   rows: [
-                    ["Con chi ha la partita IVA, nei primi 14 giorni da quando accetti", "Ti torna sempre tutto, anche se annulli un'ora prima. Per legge puoi ripensarci: si chiama diritto di recesso."],
+                    ["Con chi ha la partita IVA, nei primi 14 giorni da quando accetti", "Ti torna sempre tutto, anche se annulli un'ora prima. Per legge puoi ripensarci: si chiama diritto di recesso. Premi \"Recedi dal contratto qui\" nella tua richiesta."],
+                    ["Se il lavoro è già iniziato, nei 14 giorni", "Puoi fermarlo con lo stesso pulsante. Paghi solo la parte già fatta, che scrive il professionista: se hai pagato di più online, la differenza ti torna sulla carta."],
                     ["Dopo i 14 giorni", `Ti torna tutto se avvisi in tempo, cioè prima del preavviso scritto nel preventivo (per esempio 24 ore). Se avvisi più tardi, il professionista può tenere al massimo il ${MAX_KEPT_DEPOSIT_PERCENT}% del prezzo. Può farlo solo se l'ha scritto nel preventivo: lo leggi prima di accettare.`],
                     ["Se annulla il professionista", "Ti torna sempre tutto."],
                     ["Chi non ha i 14 giorni", 'Chi sceglie un professionista con il bollino "Privato", una babysitter o un trasloco con la data fissata. Lì vale da subito la regola "Dopo i 14 giorni".'],

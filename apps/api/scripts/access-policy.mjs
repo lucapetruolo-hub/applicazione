@@ -366,6 +366,7 @@ const owned = {
   // "No, solo per oggi" in un lavoro su più giorni (docs/changelog/2026-12-01-lavoro-terminato-piu-giorni.md).
   "POST /bookings/:id/day-done": booking(),
   "POST /bookings/:id/interrupt-request": booking({ owners: ["clientA"] }),
+  "POST /bookings/:id/withdraw": booking({ owners: ["clientA"] }),
   "POST /bookings/:id/skip-day-request": booking({ owners: ["clientA"], body: () => ({ date: "2026-03-05" }) }),
   "POST /bookings/:id/skip-day-answer": booking({ owners: ["proA"], body: () => ({ accept: false }) }),
   // "Aggiungi al lavoro" (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
