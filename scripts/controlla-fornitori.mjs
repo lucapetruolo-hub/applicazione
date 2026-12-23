@@ -44,7 +44,6 @@ export const FORNITORI = [
   { nome: "Didit", hosts: [/didit\.me$/], pacchetti: [] },
   { nome: "Meta", hosts: [/^graph\.facebook\.com$/], pacchetti: [] },
   { nome: "Anthropic", hosts: [/anthropic\.com$/], pacchetti: ["@anthropic-ai/sdk"] },
-  { nome: "OpenRouter", hosts: [/^openrouter\.ai$/], pacchetti: [] },
   { nome: "Cloudflare", hosts: [/^challenges\.cloudflare\.com$/], pacchetti: [] },
   { nome: "Open-Meteo", hosts: [/open-meteo\.com$/], pacchetti: [] },
   {
