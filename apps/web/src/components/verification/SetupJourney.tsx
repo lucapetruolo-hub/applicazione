@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { CardButton } from "@/components/CardButton";
 import { OPTIONAL_JOURNEY_MENU_HREF, publishJourneyHrefs } from "@/lib/journeyMenu";
 
-export type JourneyStepKey = "profile" | "fiscal" | "plan" | "identity" | "payments";
+export type JourneyStepKey = "profile" | "fiscal" | "plan" | "clauses" | "identity" | "payments";
 export type JourneyStepState = "done" | "waiting" | "current" | "locked";
 
 export type JourneyStep = {
@@ -42,6 +42,9 @@ export const PAYMENTS_AFTER = 'Con "Attiva", Stripe (la società dei pagamenti c
 // Scheda "Pagamenti online" dell'area Fisco e pagamenti (docs/changelog/2026-10-28-fisco-e-pagamenti-schede.md):
 // prima un'ancora in fondo a Dati fiscali, che resta e rimanda qui.
 export const PAYMENTS_ANCHOR = "/dashboard/fiscale/pagamenti";
+
+/** Clausole pesanti dei Termini, approvate a parte (docs/changelog/2026-12-23-clausole-da-approvare.md). */
+export const CLAUSES_HREF = "/dashboard/clausole";
 
 // Livelli della pagina Abbonamento: su Base "Attiva i mesi gratis" apre il Checkout di Stripe.
 const PLAN_HREF = "/dashboard/abbonamento#livelli";
@@ -125,6 +128,18 @@ export function setupJourney(status: MyVerificationStatus, stripeVerified: boole
   const profile: JourneyStep = { key: "profile", icon: "user-round", title: "Profilo pubblico", short: "Profilo", state: "done", text: "Salvato. Puoi cambiarlo quando vuoi." };
   const steps: JourneyStep[] = plan ? [profile, plan, fiscal] : [profile, fiscal];
 
+  // Clausole pesanti dei Termini, solo con partita IVA o azienda
+  // (docs/changelog/2026-12-23-clausole-da-approvare.md): prima dell'identità,
+  // così si leggono prima di dare documento e selfie.
+  const clauses = status.clauses;
+  const clausesReady = !clauses?.needed;
+  if (clauses && (clauses.needed || clauses.approvedAt)) {
+    const base = { key: "clauses" as const, icon: "file-text" as const, title: "Clausole da approvare", short: "Clausole" };
+    if (clausesReady) steps.push({ ...base, state: "done", text: "Approvate." });
+    else if (!fiscalReady) steps.push({ ...base, state: "locked", text: planReady ? "Dopo i dati fiscali." : "Dopo il piano." });
+    else steps.push({ ...base, state: "current", text: "Sei punti dei Termini da leggere, circa 2 minuti. Servono per mandare preventivi nuovi.", action: { href: CLAUSES_HREF, label: "Leggi le clausole" } });
+  }
+
   const identity = status.identity;
   let identityStep: JourneyStep | null = null;
   if (status.verified) identityStep = { key: "identity", icon: "id-card", title: "Verifica identità", short: "Identità", state: "done", text: "Puoi rispondere alle richieste di preventivo." };
@@ -132,6 +147,7 @@ export function setupJourney(status: MyVerificationStatus, stripeVerified: boole
     const base = { key: "identity" as const, icon: "id-card" as const, title: "Verifica identità", short: "Identità" };
     const href = "/dashboard/verifica-identita";
     if (!fiscalReady) identityStep = { ...base, state: "locked", text: planReady ? "Dopo i dati fiscali. Serve per rispondere ai preventivi." : "Dopo il piano. Serve per rispondere ai preventivi." };
+    else if (!clausesReady) identityStep = { ...base, state: "locked", text: "Dopo le clausole. Serve per rispondere ai preventivi." };
     else if (identity.standby) identityStep = { ...base, state: "waiting", text: "Il servizio di verifica non risponde: ti avvisiamo noi appena puoi continuare." };
     else if (identity.renewal && identity.status !== "PROCESSING" && identity.status !== "STARTED")
       identityStep = { ...base, state: "current", text: "Il documento è scaduto: rifai la verifica per riavere il bollino.", action: { href, label: "Rinnova la verifica" } };
@@ -151,8 +167,8 @@ export function setupJourney(status: MyVerificationStatus, stripeVerified: boole
   const base = { key: "payments" as const, icon: "credit-card" as const, title: "Pagamenti online", short: "Pagamenti", optional: true };
   const before = identityStep ?? fiscal;
   if (stripeVerified) steps.push({ ...base, state: "done", text: "Puoi ricevere acconti e saldi online." });
-  else if (before.state !== "done" || !fiscalReady)
-    steps.push({ ...base, state: "locked", text: !planReady ? "Dopo il piano." : identityStep ? "Dopo la verifica dell'identità." : "Dopo i dati fiscali." });
+  else if (before.state !== "done" || !fiscalReady || !clausesReady)
+    steps.push({ ...base, state: "locked", text: !planReady ? "Dopo il piano." : identityStep ? "Dopo la verifica dell'identità." : clausesReady ? "Dopo i dati fiscali." : "Dopo le clausole." });
   else steps.push({ ...base, state: "current", // Mai "acconto prima del lavoro": si leggeva "lo incassi prima" (docs/changelog/2026-12-17-percentuali-e-sette-giorni.md).
     // "A lavoro terminato" da solo si leggeva "appena finisco" (docs/changelog/2026-12-17-scritte-pagamenti-terzo-giro.md).
     text: "Il cliente paga l'acconto con la carta quando accetta. Tu lo ricevi quando conferma che il lavoro è terminato, o 7 giorni dopo che l'hai segnato come terminato, se non segnala problemi.", action: { href: PAYMENTS_ANCHOR, label: "Attiva i pagamenti online" }, more: PAYMENTS_MORE, after: PAYMENTS_AFTER });
@@ -543,6 +559,7 @@ const STEP_MENU_HREF: Record<JourneyStepKey, string> = {
   profile: "/dashboard/profilo",
   fiscal: "/dashboard/fiscale",
   plan: "/dashboard/abbonamento",
+  clauses: CLAUSES_HREF,
   identity: "/dashboard/verifica-identita",
   // La scheda dei pagamenti: il menu "Fisco e pagamenti" lo riconosce come sua sottopagina (`hasNavAttention`).
   payments: OPTIONAL_JOURNEY_MENU_HREF,

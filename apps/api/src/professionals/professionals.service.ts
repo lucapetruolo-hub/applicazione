@@ -80,6 +80,10 @@ import {
   qualificationsAllowedFor,
   clientPhoneConfirmed,
   validFgasNumber,
+  validWasteRegisterNumber,
+  allowedMovingServices,
+  isMovingService,
+  MOVING_CATEGORY,
   type CategoryPriceStats,
   DEFAULT_CANCELLATION_NOTICE_HOURS,
   OUT_OF_SERVICE_KEYWORDS,
@@ -113,6 +117,7 @@ import { PRISMA } from "../prisma/prisma.module";
 import { invoiceRequestView } from "../client-invoice-requests/client-invoice-requests.service";
 import { COURTESY_DOCUMENT_FIELDS, courtesyDocumentSummary } from "../accounting/courtesy-documents";
 import { lastConversationEvents } from "../timeline/last-update";
+import { clauseApprovalNeeded } from "../clause-approval/clause-approval-needed";
 import { identityVerificationNeeded, identityVerificationRequired } from "../identity-verification/identity-provider-env";
 import { onlinePaymentsEnabled } from "../job-payments/online-payments-enabled";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
@@ -1538,6 +1543,7 @@ export class ProfessionalsService {
       // di cambiare tipo di attività (docs/changelog/2026-12-16-imparato-dai-siti-simili.md).
       installerQualifications: qualificationsAllowedFor(profile.installerQualifications, profile.fiscalProfile?.entityType === "PRIVATE_INDIVIDUAL"),
       fgasRegistrationNumber: profile.fgasRegistrationNumber,
+      wasteRegisterNumber: profile.wasteRegisterNumber,
       hasLiabilityInsurance: profile.hasLiabilityInsurance,
       acceptingRequests: !profile.pausedAt && !professionalRestrictions(profile, new Date()).blocked,
       // Solo la pausa scelta da lui si dice al cliente, mai il motivo delle altre (§162, §167).
@@ -1574,7 +1580,7 @@ export class ProfessionalsService {
   async getMyProfile(userId: string): Promise<MyProfessionalProfile | null> {
     const profile = await this.prisma.professionalProfile.findUnique({
       where: { userId },
-      include: { category: true, extraCategories: true, services: true, fiscalProfile: { select: { stripePayoutsEnabled: true } } },
+      include: { category: true, extraCategories: true, services: true, fiscalProfile: { select: { stripePayoutsEnabled: true, entityType: true } } },
     });
     if (!profile) return null;
 
@@ -1609,6 +1615,7 @@ export class ProfessionalsService {
       certifications: profile.certifications,
       installerQualifications: profile.installerQualifications,
       fgasRegistrationNumber: profile.fgasRegistrationNumber,
+      wasteRegisterNumber: profile.wasteRegisterNumber,
       hasLiabilityInsurance: profile.hasLiabilityInsurance,
       profileDeclarationAccepted: profile.profileDeclarationVersion === PROFILE_DECLARATION_VERSION,
       demotedUntil: profile.demotedUntil && profile.demotedUntil > new Date() ? profile.demotedUntil.toISOString() : null,
@@ -1618,6 +1625,7 @@ export class ProfessionalsService {
       defaultPaymentOffer: quotePaymentOffer({ paymentOptions: profile.defaultPaymentOptions, depositPercent: profile.defaultDepositPercent }),
       stripeVerified: stripeVerified(profile.fiscalProfile),
       identityVerificationNeeded: identityVerificationNeeded(profile),
+      clauseApprovalNeeded: clauseApprovalNeeded(profile, profile.fiscalProfile?.entityType),
     };
   }
 
@@ -1677,6 +1685,7 @@ export class ProfessionalsService {
         extraCategories: { select: { id: true } },
         installerQualifications: true,
         fgasRegistrationNumber: true,
+        wasteRegisterNumber: true,
       },
     });
     const isFirstTimeCreation = existingProfile === null;
@@ -1700,6 +1709,15 @@ export class ProfessionalsService {
       input.fgasRegistrationNumber ?? existingProfile?.fgasRegistrationNumber,
       categorySlugs as ProfessionalCategorySlug[],
     );
+    // Traslochi e sgomberi (docs/changelog/2026-12-23-traslochi-senza-partita-iva.md):
+    // il numero dell'Albo solo con partita IVA, e solo le prestazioni che può offrire.
+    const isPrivate = declaredEntityType === "PRIVATE_INDIVIDUAL";
+    const wasteRegisterNumber = validWasteRegisterNumber(
+      input.wasteRegisterNumber ?? existingProfile?.wasteRegisterNumber,
+      categorySlugs as ProfessionalCategorySlug[],
+      isPrivate,
+    );
+    const services = allowedMovingServices(input.services, { isPrivate, wasteRegisterNumber }, (service) => isMovingService(service, categorySlugs));
     // Niente contatti nei testi del profilo: il cliente li avrebbe prima del
     // preventivo accettato (docs/changelog/2026-12-09-contatti-bloccati-ovunque.md).
     const contactProblem = profileTextContactMessage([
@@ -1764,6 +1782,7 @@ export class ProfessionalsService {
         certifications: input.certifications,
         installerQualifications,
         fgasRegistrationNumber,
+        wasteRegisterNumber,
         hasLiabilityInsurance: input.hasLiabilityInsurance,
         cancellationNoticeHours: input.cancellationNoticeHours,
         lateCancelKeepsDeposit: input.lateCancelKeepsDeposit,
@@ -1792,6 +1811,7 @@ export class ProfessionalsService {
         certifications: input.certifications,
         installerQualifications,
         fgasRegistrationNumber,
+        wasteRegisterNumber,
         hasLiabilityInsurance: input.hasLiabilityInsurance,
         cancellationNoticeHours: input.cancellationNoticeHours,
         lateCancelKeepsDeposit: input.lateCancelKeepsDeposit,
@@ -1811,7 +1831,7 @@ export class ProfessionalsService {
     await this.prisma.$transaction([
       this.prisma.professionalService.deleteMany({ where: { professionalProfileId: profile.id } }),
       this.prisma.professionalService.createMany({
-        data: input.services.map((service) => ({
+        data: services.map((service) => ({
           professionalProfileId: profile.id,
           name: service.name.trim(),
           priceMinEurCents: service.priceMinEurCents ?? null,
@@ -1869,8 +1889,11 @@ export class ProfessionalsService {
     const previousCategoryIds = existingProfile ? [existingProfile.categoryId, ...existingProfile.extraCategories.map((category) => category.id)] : [];
     const addedCategoryIds = profileCategoryIds.filter((id) => !previousCategoryIds.includes(id));
     const isActiveProfile = !!existingProfile && !existingProfile.invitePendingAt && !options.byOperator;
+    // Prestazioni o numero dell'Albo cambiati: in "Traslochi e sgomberi" può
+    // ora fare richieste che prima non riceveva. Quelle già avute non si ripetono.
+    const movingCategoryIds = [profile.category, ...profile.extraCategories].filter((category) => category.slug === MOVING_CATEGORY).map((category) => category.id);
     const matchCategoryIds =
-      (isFirstTimeCreation && !options.byOperator) || activatesInvite ? profileCategoryIds : isActiveProfile ? addedCategoryIds : [];
+      (isFirstTimeCreation && !options.byOperator) || activatesInvite ? profileCategoryIds : isActiveProfile ? [...new Set([...addedCategoryIds, ...movingCategoryIds])] : [];
     if (matchCategoryIds.length > 0) {
       await this.guidedRequestsService.matchNewProfileToOpenRequests({
         id: profile.id,
@@ -1888,6 +1911,7 @@ export class ProfessionalsService {
       await this.guidedRequestsService.matchProfileToWaitingTrades(profile.id);
     }
 
+    const savedFiscal = await this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId: profile.id }, select: { stripePayoutsEnabled: true, entityType: true } });
     return {
       id: profile.id,
       businessName: profile.businessName,
@@ -1919,11 +1943,13 @@ export class ProfessionalsService {
       certifications: profile.certifications,
       installerQualifications: profile.installerQualifications,
       fgasRegistrationNumber: profile.fgasRegistrationNumber,
+      wasteRegisterNumber: profile.wasteRegisterNumber,
       hasLiabilityInsurance: profile.hasLiabilityInsurance,
       profileDeclarationAccepted: profile.profileDeclarationVersion === PROFILE_DECLARATION_VERSION,
       defaultPaymentOffer: quotePaymentOffer({ paymentOptions: profile.defaultPaymentOptions, depositPercent: profile.defaultDepositPercent }),
-      stripeVerified: stripeVerified(await this.prisma.professionalFiscalProfile.findUnique({ where: { professionalProfileId: profile.id }, select: { stripePayoutsEnabled: true } })),
+      stripeVerified: stripeVerified(savedFiscal),
       identityVerificationNeeded: identityVerificationNeeded(profile),
+      clauseApprovalNeeded: clauseApprovalNeeded(profile, savedFiscal?.entityType),
     };
   }
 

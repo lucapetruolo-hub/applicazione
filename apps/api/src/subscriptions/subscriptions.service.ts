@@ -22,6 +22,7 @@ import {
 } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing } from "../professional-fiscal/public-visibility";
+import { clauseApprovalNeeded } from "../clause-approval/clause-approval-needed";
 import { identityVerificationNeeded } from "../identity-verification/identity-provider-env";
 import { NotificationsService } from "../notifications/notifications.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
@@ -428,6 +429,7 @@ export class SubscriptionsService {
         id: true,
         verified: true,
         identityExpiredAt: true,
+        clausesApprovedVersion: true,
         ...PUBLIC_VISIBILITY_SELECT,
         fiscalProfile: { select: { ...PUBLIC_VISIBILITY_SELECT.fiscalProfile.select, entityType: true } },
       },
@@ -480,6 +482,7 @@ export class SubscriptionsService {
       checkoutAvailable: paymentsActive(),
       fiscalDataNeeded: publicVisibilityMissing(profile),
       identityVerificationNeeded: identityVerificationNeeded(profile),
+      clauseApprovalNeeded: clauseApprovalNeeded(profile, profile.fiscalProfile?.entityType),
       // Senza partita IVA è un consumatore: prezzi IVA inclusa (docs/changelog/2026-11-26-recesso-abbonamento.md).
       pricesWithVat: profile.fiscalProfile?.entityType === "PRIVATE_INDIVIDUAL",
     };

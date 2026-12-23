@@ -7,6 +7,7 @@ import { Prisma, type PrismaClient, type ProfessionalProfile } from "@profession
 import { requestPhotosAllowed, NO_REQUEST_PHOTOS_ERROR, requestTextContactMessage, DUPLICATE_REQUEST_CODE, REQUEST_EDIT_EMAIL_GAP_MINUTES, requestEditTimelineMessage, timingForPreferredDate, type RequestEditPart, WAITING_REQUEST_HOST_CATEGORY, WAITING_REQUEST_STILL_NEEDED_DAYS, isWaitingTradeKey, textsMatchWaitingTrade, waitingTradeCategory, waitingTradeKeywords, waitingTradeName, isRecurringFrequency, CLIENT_DELETED_REQUEST_RETENTION_DAYS, REQUEST_RESTORE_WINDOW_MINUTES, type RequestWithdrawReason, findComuneByName, DEFAULT_ENGAGEMENT_RADIUS_KM, notificationJobLabel, slotStillOffered, professionalChargesVat, professionalKindOf, professionalRestrictions, clientPaymentOffer, quotePriceTotals, scheduleChangeBetween, scheduleWithin, isCareCategory, PET_DECLARATION_CATEGORY_SLUG, careMeetingMode, type GuidedRequestInput, type GuidedRequestReach, type GuidedRequestStatusSummary, type GuidedRequestUpdateInput, lastUpdateOf, requestCloseLimits, requestOpenUntil, type RequestOpenInput, URGENT_REQUEST_OPEN_DAYS, requestChoiceReminderAt, choiceReminderCreatedBefore } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { reviewSummariesFor, type ReviewSummary } from "../reviews/review-summary";
+import { movingEligibleIds } from "./moving-worker";
 import { PUBLIC_VISIBILITY_SELECT, publicVisibilityMissing, publicVisibilityWhere, publicVerified, stripeVerified } from "../professional-fiscal/public-visibility";
 import { jobStagesEnabled } from "../job-payments/job-stages-enabled";
 import { NOT_ACCEPTING_REQUESTS } from "../subscriptions/subscription-rules";
@@ -561,6 +562,15 @@ export class GuidedRequestsService {
       }
     }
 
+    // Traslochi e sgomberi: il professionista scelto deve poter fare quel lavoro.
+    const pickedForMoving = targetProfile ? [targetProfile] : chosenProfiles;
+    const canMove = await movingEligibleIds(this.prisma, category.slug, input.description, pickedForMoving.map((profile) => profile.id));
+    const cannotMove = pickedForMoving.filter((profile) => !canMove.has(profile.id));
+    if (cannotMove.length > 0) {
+      const names = new Intl.ListFormat("it-IT", { type: "conjunction" }).format(cannotMove.map((profile) => profile.businessName));
+      throw new BadRequestException(`${names} non ${cannotMove.length === 1 ? "può" : "possono"} fare questo lavoro di traslochi e sgomberi: scegli un altro professionista.`);
+    }
+
     if (!opts.excludeProfileId && !opts.checksDone) {
       await this.assertNotDuplicate(clientId, category.id, input, targetProfile ? { id: targetProfile.id, businessName: targetProfile.businessName } : null);
     }
@@ -686,6 +696,7 @@ export class GuidedRequestsService {
           remoteOnly: input.serviceMode === "ONLINE",
           tradeKeywords,
           point: matchPoint,
+          work: waitingTrade ? undefined : { categorySlug: category.slug, description: input.description },
         });
 
     // A tutti i compatibili, senza tetto né coda di riserva (docs/CHANGELOG.md §210),
@@ -1585,9 +1596,11 @@ export class GuidedRequestsService {
       tradeKeywords?: string[];
       /** Posizione dell'indirizzo della richiesta, se Google l'ha trovata (docs/changelog/2026-12-09-ricerca-migliorie.md). */
       point?: { matchLatitude: number | null; matchLongitude: number | null } | null;
+      /** Lavoro chiesto: in "Traslochi e sgomberi" non tutti possono fare tutto (`moving-worker.ts`). */
+      work?: { categorySlug: string; description: string };
     } = {},
   ): Promise<MatchedCandidate[]> {
-    const { excludeProfileId, remoteOnly, tradeKeywords, point } = opts;
+    const { excludeProfileId, remoteOnly, tradeKeywords, point, work } = opts;
     // Richiesta in attesa di un mestiere (docs/changelog/2026-11-17-richieste-in-attesa.md):
     // chi lo dichiara nelle prestazioni, nei patentini o nella descrizione, di
     // qualunque categoria, come la ricerca "Chi offre…". Senza parole, nessuno.
@@ -1598,7 +1611,7 @@ export class GuidedRequestsService {
         { OR: [{ categoryId }, { extraCategories: { some: { id: categoryId } } }] };
     // Un professionista che ha eliminato l'account (soft-delete) non entra
     // mai nel fan-out — stesso filtro già applicato a search()/getById().
-    const candidates = await this.prisma.professionalProfile.findMany({
+    const found = await this.prisma.professionalProfile.findMany({
       where: {
         deletedAt: null,
         suspendedAt: null,
@@ -1621,6 +1634,8 @@ export class GuidedRequestsService {
         ...(remoteOnly ? { remoteAvailable: true } : {}),
       },
     });
+    const eligible = work ? await movingEligibleIds(this.prisma, work.categorySlug, work.description, found.map((profile) => profile.id)) : null;
+    const candidates = eligible ? found.filter((profile) => eligible.has(profile.id)) : found;
     const trimmedCity = city.trim();
     // Città facoltativa per una richiesta "online": senza una zona il raggio
     // non si applica, il match ricade su chi offre consulenza da remoto.
@@ -1697,6 +1712,7 @@ export class GuidedRequestsService {
       // Ogni richiesta generale va a tutti i compatibili (§210): anche a chi
       // si iscrive dopo, purché non l'abbia già ricevuta.
       if (request.serviceMode === "ONLINE" && !profile.remoteAvailable) continue;
+      if (!(await movingEligibleIds(this.prisma, request.category.slug, request.description, [profile.id])).has(profile.id)) continue;
       const alreadyReceived = await this.prisma.lead.count({ where: { guidedRequestId: request.id, professionalProfileId: profile.id } });
       if (alreadyReceived > 0) continue;
       // Nessun destinatario finora: il cliente aveva inviato la richiesta
@@ -1900,7 +1916,7 @@ export class GuidedRequestsService {
       }),
       this.prisma.guidedRequest.findUnique({
         where: { id: guidedRequestId },
-        select: { id: true, clientId: true, city: true, serviceMode: true, createdAt: true, boardTrade: true, waitingTrade: true, waitingTradeKey: true },
+        select: { id: true, clientId: true, city: true, description: true, category: { select: { slug: true } }, serviceMode: true, createdAt: true, boardTrade: true, waitingTrade: true, waitingTradeKey: true },
       }),
     ]);
     if (!profile || profile.isDemo || !request?.boardTrade) return "closed";
@@ -1917,6 +1933,7 @@ export class GuidedRequestsService {
       },
     });
     if (problem) return problem;
+    if (request.boardTrade && !request.waitingTrade && !(await movingEligibleIds(this.prisma, request.category.slug, request.description, [profile.id])).has(profile.id)) return "other-trade";
 
     const isFirstRecipient = (await this.prisma.lead.count({ where: { guidedRequestId } })) === 0;
     // Un lavoro che il sito non ha prende il mestiere del primo che risponde,
@@ -2045,6 +2062,7 @@ export class GuidedRequestsService {
       remoteOnly: request.serviceMode === "ONLINE",
       // Il punto dell'indirizzo vale solo per la città della richiesta.
       point: request.city.trim() ? request : null,
+      work: { categorySlug: request.category.slug, description: request.description },
     });
     // A tutti i compatibili della zona, come una richiesta generale (§210).
     const selected = matched.map((m) => m.profile);

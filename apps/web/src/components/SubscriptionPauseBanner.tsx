@@ -93,6 +93,13 @@ export function SubscriptionPauseBanner({ sub, showAction = true, profileStepsEl
       `Il tuo profilo resta visibile e ricevi le richieste, ma fino al ${shortDate(sub.usage.periodEnd)} non puoi mandare preventivi nuovi. ` +
       (next ? `Passa a ${subscriptionTierInfo(next).label} per rispondere subito: ${upgradeCostText(sub, next).replace(/^P/, "p")}` : "");
     action = next ? `Passa a ${subscriptionTierInfo(next).label}` : "Vai all'abbonamento";
+  } else if (sub.clauseApprovalNeeded && showAction && !profileStepsElsewhere) {
+    // Clausole dei Termini approvate a parte (docs/changelog/2026-12-23-clausole-da-approvare.md).
+    tone = "warn";
+    title = "Approva le clausole per inviare preventivi";
+    body = "Sono sei punti dei Termini che la legge chiede di approvare a parte. Si leggono in 2 minuti e si confermano con un codice via email. Quello che hai già inviato resta valido.";
+    action = "Leggi le clausole";
+    href = "/dashboard/clausole";
   } else if (sub.identityVerificationNeeded && showAction && !profileStepsElsewhere) {
     // Documento e selfie prima del primo preventivo (docs/CHANGELOG.md §253).
     tone = "warn";

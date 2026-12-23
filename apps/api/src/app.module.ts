@@ -44,6 +44,7 @@ import { SubscriptionsModule } from "./subscriptions/subscriptions.module";
 import { ProfileInvitesModule } from "./profile-invites/profile-invites.module";
 import { TestAccountsModule } from "./test-accounts/test-accounts.module";
 import { TaxIdCheckModule } from "./tax-id-check/tax-id-check.module";
+import { ClauseApprovalModule } from "./clause-approval/clause-approval.module";
 import { IdentityVerificationModule } from "./identity-verification/identity-verification.module";
 import { ProfessionalVerificationModule } from "./professional-verification/professional-verification.module";
 import { ClientInvoiceRequestsModule } from "./client-invoice-requests/client-invoice-requests.module";
@@ -150,6 +151,7 @@ import { RequestBoardModule } from "./request-board/request-board.module";
     AccountingModule,
     // Verifica fiscale (Openapi) e d'identità (Didit), docs/CHANGELOG.md §253.
     TaxIdCheckModule,
+    ClauseApprovalModule,
     IdentityVerificationModule,
     GeneralRequestsAdminModule,
     AdminProposalsModule,

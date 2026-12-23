@@ -17,6 +17,7 @@ import {
   adminCodeLockedEmail,
   adminResetCodeEmail,
   adminSecurityAlertEmail,
+  clauseApprovalCodeEmail,
   passwordResetEmail,
   profileInviteEmail,
   verifyEmailEmail,
@@ -55,6 +56,7 @@ add("benvenuto-cliente", "Account", "Cliente", welcomeClientEmail("Giulia"));
 add("benvenuto-professionista", "Account", "Professionista", welcomeProfessionalEmail("Marco", verify));
 add("benvenuto-professionista-google", "Account", "Professionista", welcomeProfessionalEmail("Marco", null));
 add("conferma-email", "Account", "Tutti", verifyEmailEmail("Marco", verify));
+add("clausole-da-approvare", "Account", "Professionisti", clauseApprovalCodeEmail("Marco", { code: "482913", minutes: 15 }));
 add("password-dimenticata", "Account", "Tutti", passwordResetEmail("Giulia", { link: `${site}/reimposta-password?token=esempio`, minutes: 60, code: "731604", codeMinutes: 15 }));
 add("password-cambiata", "Account", "Tutti", passwordChangedEmail("Giulia"));
 add("accesso-bloccato", "Account", "Tutti", loginLockedEmail("Giulia", 15));

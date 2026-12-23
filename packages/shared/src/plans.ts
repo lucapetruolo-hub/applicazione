@@ -305,6 +305,8 @@ export type MySubscription = {
   fiscalDataNeeded: boolean;
   /** Deve verificare l'identità prima di inviare preventivi (docs/CHANGELOG.md §253). */
   identityVerificationNeeded: boolean;
+  /** Deve approvare le clausole dei Termini prima di inviare preventivi (docs/changelog/2026-12-23-clausole-da-approvare.md). */
+  clauseApprovalNeeded?: boolean;
   /**
    * Lavora senza partita IVA (consumatore): prezzi mostrati IVA inclusa e
    * recesso entro 14 giorni (docs/changelog/2026-11-26-recesso-abbonamento.md).

@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
-import { ConflictException } from "@nestjs/common";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ConflictException, ForbiddenException } from "@nestjs/common";
+import { CLAUSES_VERSION } from "@professionisti/shared";
 import type { PrismaClient } from "@professionisti/database";
 import { QuotesService } from "./quotes.service";
 import type { NotificationsService } from "../notifications/notifications.service";
@@ -11,9 +12,10 @@ import type { WhatsAppService } from "../whatsapp/whatsapp.service";
 // Appena il cliente accetta il preventivo di un altro professionista, la
 // richiesta si chiude per tutti gli altri: niente preventivi nuovi
 // (docs/changelog/2026-12-17-scadenze-richieste.md).
-function setup(otherJob: boolean) {
+function setup(otherJob: boolean, profile: object = {}, entityType = "PRIVATE_INDIVIDUAL") {
   const prisma = {
-    professionalProfile: { findUnique: vi.fn(async () => ({ id: "p2" })) },
+    professionalProfile: { findUnique: vi.fn(async () => ({ id: "p2", ...profile })) },
+    professionalFiscalProfile: { findUnique: vi.fn(async () => ({ entityType })) },
     lead: {
       findUnique: vi.fn(async () => ({
         id: "l2",
@@ -47,5 +49,29 @@ describe("Richiesta già affidata a un altro professionista", () => {
     const { service } = setup(false);
     // Va avanti e si ferma più in là (verifica d'identità, mock vuoti): basta che non sia il 409.
     await expect(service.createOrUpdate("pro2", { requestId: "r1" } as never)).rejects.not.toThrow("Il cliente ha già scelto un altro professionista");
+  });
+});
+
+// Clausole pesanti dei Termini approvate a parte
+// (docs/changelog/2026-12-23-clausole-da-approvare.md).
+describe("Clausole da approvare prima di un preventivo nuovo", () => {
+  afterEach(() => {
+    delete process.env.EMAIL_VERIFICATION_REQUIRED;
+  });
+  const profile = { isDemo: false, verified: true, clausesApprovedVersion: null };
+
+  it("con partita IVA il preventivo non parte finché non le approva", async () => {
+    process.env.EMAIL_VERIFICATION_REQUIRED = "true";
+    const { service } = setup(false, profile, "SOLE_PROPRIETOR");
+    await expect(service.createOrUpdate("pro2", { requestId: "r1" } as never)).rejects.toThrow(ForbiddenException);
+    await expect(service.createOrUpdate("pro2", { requestId: "r1" } as never)).rejects.toThrow("approva le clausole");
+  });
+
+  it("approvate, o da privato, non fermano nulla", async () => {
+    process.env.EMAIL_VERIFICATION_REQUIRED = "true";
+    const approved = setup(false, { ...profile, clausesApprovedVersion: CLAUSES_VERSION }, "SOLE_PROPRIETOR");
+    await expect(approved.service.createOrUpdate("pro2", { requestId: "r1" } as never)).rejects.not.toThrow("approva le clausole");
+    const individual = setup(false, profile, "PRIVATE_INDIVIDUAL");
+    await expect(individual.service.createOrUpdate("pro2", { requestId: "r1" } as never)).rejects.not.toThrow("approva le clausole");
   });
 });

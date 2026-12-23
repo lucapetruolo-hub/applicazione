@@ -21,6 +21,9 @@ import {
   entityTypeChangeClosesVat,
   entityTypeChangeNeedsClosure,
   entityTypeChangeNeedsNewStripeAccount,
+  MOVING_CATEGORY,
+  allowedMovingServices,
+  isMovingService,
 } from "@professionisti/shared";
 import { PRISMA } from "../prisma/prisma.module";
 import { AuditLogService } from "../audit-log/audit-log.service";
@@ -355,6 +358,9 @@ export class ProfessionalFiscalService {
     let fiscalProfile = existing
       ? await this.prisma.professionalFiscalProfile.update({ where: { professionalProfileId }, data })
       : await this.prisma.professionalFiscalProfile.create({ data: { professionalProfileId, ...data } });
+    // Passato a "Privato" con "Traslochi e sgomberi": restano solo le prestazioni
+    // senza trasporto (docs/changelog/2026-12-23-traslochi-senza-partita-iva.md).
+    if (becomesPrivate && typeBefore !== "PRIVATE_INDIVIDUAL") await this.dropMovingServices(professionalProfileId);
     // Dati minimi per essere pubblici (docs/CHANGELOG.md §241).
     const complete = fiscalDataMissing(fiscalProfile).length === 0;
     if (complete !== !!fiscalProfile.fiscalDataCompleteAt) {
@@ -467,6 +473,22 @@ export class ProfessionalFiscalService {
     });
 
     return this.withTypeChangeBlockers(professionalProfileId);
+  }
+
+  /** Da privato, in "Traslochi e sgomberi" restano solo le prestazioni senza trasporto. */
+  private async dropMovingServices(professionalProfileId: string): Promise<void> {
+    const profile = await this.prisma.professionalProfile.findUnique({
+      where: { id: professionalProfileId },
+      select: { category: { select: { slug: true } }, extraCategories: { select: { slug: true } }, services: { select: { id: true, name: true, categorySlug: true } } },
+    });
+    const categorySlugs = [profile?.category?.slug, ...(profile?.extraCategories ?? []).map((category) => category.slug)].filter((slug): slug is string => !!slug);
+    if (!profile || !categorySlugs.includes(MOVING_CATEGORY)) return;
+    const kept = new Set(allowedMovingServices(profile.services, { isPrivate: true, wasteRegisterNumber: null }, (service) => isMovingService(service, categorySlugs)).map((service) => service.id));
+    const dropped = profile.services.filter((service) => !kept.has(service.id)).map((service) => service.id);
+    await this.prisma.$transaction([
+      this.prisma.professionalService.deleteMany({ where: { id: { in: dropped } } }),
+      this.prisma.professionalProfile.update({ where: { id: professionalProfileId }, data: { wasteRegisterNumber: null } }),
+    ]);
   }
 
   /** Tiene il tipo e l'intestazione di prima: valgono per i lavori già fatti. */

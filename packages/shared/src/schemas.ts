@@ -6,6 +6,7 @@ import { isInviteCode } from "./personalLink";
 import { isCoverPreset } from "./coverPresets";
 import { PROFESSIONAL_CATEGORIES } from "./categories";
 import { FGAS_NUMBER_MAX_LENGTH, INSTALLER_QUALIFICATION_LETTERS } from "./installerQualifications";
+import { WASTE_REGISTER_NUMBER_MAX_LENGTH } from "./movingWork";
 import { isPlausiblePhoneNumber, normalizePhoneNumber } from "./phoneCountries";
 import { quotePaymentOfferSchema } from "./onlinePaymentsSchemas";
 import { displayBusinessName } from "./displayText";
@@ -340,6 +341,13 @@ export const verifyEmailCodeSchema = z.object({
     .refine((value) => /^\d{6}$/.test(value), `Il codice è fatto di ${EMAIL_CODE_LENGTH} cifre.`),
 });
 export type VerifyEmailCodeInput = z.infer<typeof verifyEmailCodeSchema>;
+
+/** Clausole da approvare a parte: casella, versione letta e codice dell'email (docs/changelog/2026-12-23-clausole-da-approvare.md). */
+export const approveClausesSchema = verifyEmailCodeSchema.extend({
+  accepted: z.literal(true, { error: "Spunta la casella per approvare le clausole." }),
+  version: z.string().max(20),
+});
+export type ApproveClausesInput = z.infer<typeof approveClausesSchema>;
 
 /** Recupero password (docs/CHANGELOG.md §185): richiesta del link. */
 export const passwordResetRequestSchema = z.object({
@@ -1097,6 +1105,13 @@ export const professionalProfileSchema = z.object({
     .string()
     .trim()
     .max(FGAS_NUMBER_MAX_LENGTH)
+    .regex(/^[A-Za-z0-9/.\- ]*$/, "Usa solo lettere, numeri, barre e trattini.")
+    .optional(),
+  // Numero dell'Albo gestori ambientali, dichiarato: non inviato = invariato, "" = tolto.
+  wasteRegisterNumber: z
+    .string()
+    .trim()
+    .max(WASTE_REGISTER_NUMBER_MAX_LENGTH)
     .regex(/^[A-Za-z0-9/.\- ]*$/, "Usa solo lettere, numeri, barre e trattini.")
     .optional(),
   hasLiabilityInsurance: z.boolean().default(false),

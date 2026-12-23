@@ -18,6 +18,7 @@ import type {
   BankDisputeEvidenceInput,
   AdminUnpaidBalance,
   ResolveJobIssueInput,
+  ReviewJobIssueSanctionInput,
   ResolveJobIssueAppealInput,
   OperatorProfileInviteInput,
   PendingProfileInvite,
@@ -592,7 +593,7 @@ export function createAdminApiClient(config: ApiClientConfig) {
       }),
 
     /** Con `q` cerca in tutte le segnalazioni, aperte e chiuse. */
-    adminListJobIssues: (token: string, view: "open" | "chat" | "appeals" | "closed", q = "") =>
+    adminListJobIssues: (token: string, view: "open" | "sanctions" | "chat" | "appeals" | "closed", q = "") =>
       request<AdminJobIssue[]>(`/admin/job-issues?view=${view}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
@@ -600,6 +601,14 @@ export function createAdminApiClient(config: ApiClientConfig) {
 
     adminResolveJobIssue: (token: string, id: string, input: ResolveJobIssueInput) =>
       request<{ id: string; status: string }>(`/admin/job-issues/${id}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(input),
+      }),
+
+    /** Applica o no la conseguenza di una segnalazione accolta da sola. */
+    adminReviewJobIssueSanction: (token: string, id: string, input: ReviewJobIssueSanctionInput) =>
+      request<{ id: string }>(`/admin/job-issues/${id}/sanction`, {
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify(input),

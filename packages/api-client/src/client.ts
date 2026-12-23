@@ -115,6 +115,7 @@ import type {
   LaunchOffer,
   ChurnReason,
   AccountClosureCheck,
+  ClauseApprovalStatus,
   MyVerificationStatus,
   RepresentativeVerificationView,
   AddressSuggestion,
@@ -2986,6 +2987,16 @@ export function createApiClient(config: ApiClientConfig) {
     /** Stato dei tre passi: dati fiscali, controllo Agenzia delle Entrate, documento e selfie (docs/CHANGELOG.md §253). */
     myVerificationStatus: (token: string) =>
       request<MyVerificationStatus>("/professionals/me/verification", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
+    /** Clausole pesanti dei Termini, approvate a parte con un codice via email (docs/changelog/2026-12-23-clausole-da-approvare.md). */
+    myClauseApproval: (token: string) => request<ClauseApprovalStatus>("/professionals/me/clauses", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
+    sendClauseApprovalCode: (token: string) =>
+      request<ClauseApprovalStatus>("/professionals/me/clauses/code", { method: "POST", headers: { Authorization: `Bearer ${token}` } }),
+    approveClauses: (token: string, input: { code: string; version: string }) =>
+      request<ClauseApprovalStatus>("/professionals/me/clauses/approve", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ ...input, accepted: true }),
+      }),
     /** Avvia la verifica di documento e selfie: torna il link della pagina del fornitore. */
     /** `manualReview`: controllo a mano senza confronto del volto (docs/changelog/2026-12-10-verifica-a-mano.md). */
     startIdentityVerification: (token: string, manualReview = false) =>

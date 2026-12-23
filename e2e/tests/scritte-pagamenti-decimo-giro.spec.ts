@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
+import { TERMS_CHANGES, formatTermsDate } from "@professionisti/shared";
 import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, wallDay } from "../fixtures/preventivi";
 
 /**
@@ -50,7 +51,7 @@ test("Problemi e rimborsi e Termini: il nome del pulsante, \"ti scrive il nostro
     await expect(terms).toContainText(
       "il saldo viene addebitato in automatico sulla carta usata per l'acconto: subito se l'importo finale non supera il prezzo più basso del preventivo, altrimenti non prima di 48 ore da quando l'importo finale è comunicato al cliente, che in quel tempo può segnalare un problema e fermare l'addebito; sopra il massimo, o se l'addebito non riesce, il cliente lo paga con il link che riceve.",
     );
-    await expect(page.locator("main")).toContainText("Ultimo aggiornamento: 22 dicembre 2026");
+    await expect(page.locator("main")).toContainText(`Ultimo aggiornamento: ${formatTermsDate(TERMS_CHANGES.at(-1)!.version)}`);
     // Il punto 5 è un paragrafo lungo: la foto parte dalla frase, non dall'inizio del paragrafo.
     await page.evaluate((words) => {
       const walker = document.createTreeWalker(document.querySelector("#pagamenti")!, NodeFilter.SHOW_TEXT);

@@ -1758,7 +1758,7 @@ export class AdminService {
    * decidere: descrizione e foto del cliente, versione del professionista,
    * note e foto a lavoro terminato, importi.
    */
-  async listJobIssues(view: "open" | "chat" | "appeals" | "closed", adminUserId: string, q = ""): Promise<AdminJobIssueRow[]> {
+  async listJobIssues(view: "open" | "sanctions" | "chat" | "appeals" | "closed", adminUserId: string, q = ""): Promise<AdminJobIssueRow[]> {
     // Con la ricerca si cerca in tutte le segnalazioni, aperte e chiuse (archivio,
     // docs/changelog/2026-10-28-stripe-prova.md).
     const booking = bookingSearchWhere(q);
@@ -1767,7 +1767,9 @@ export class AdminService {
         ? { OR: [{ booking }, { description: { contains: q.trim(), mode: "insensitive" } }] }
         : view === "open"
           ? { status: "OPEN" }
-          : view === "chat"
+          : view === "sanctions"
+            ? { status: "UPHELD", sanctionPendingAt: { not: null } }
+            : view === "chat"
             ? { status: "CHAT" }
             : view === "appeals"
               ? { appealedAt: { not: null }, appealDecision: null }
@@ -1789,7 +1791,7 @@ export class AdminService {
     const since = new Date(Date.now() - JOB_ISSUE_SANCTION_WINDOW_DAYS * 24 * 60 * 60 * 1000);
     const profileIds = [...new Set(issues.map((i) => i.booking.professionalProfileId))];
     const upheldCounts = await this.prisma.jobIssue.findMany({
-      where: { status: "UPHELD", resolvedAt: { gte: since }, booking: { professionalProfileId: { in: profileIds } } },
+      where: { status: "UPHELD", sanction: { not: null }, resolvedAt: { gte: since }, booking: { professionalProfileId: { in: profileIds } } },
       select: { booking: { select: { professionalProfileId: true } } },
     });
     const upheldBy = new Map<string, number>();
@@ -1872,7 +1874,7 @@ export class AdminService {
    * sono in JobIssueOutcomeService, condiviso con le decisioni automatiche.
    */
   async resolveJobIssue(adminUserId: string, issueId: string, input: ResolveJobIssueInput): Promise<{ id: string; status: string }> {
-    return this.jobIssueOutcomeService.decide(issueId, { decision: input.decision, note: input.note.trim(), byUserId: adminUserId, refundPercent: input.refundPercent });
+    return this.jobIssueOutcomeService.decide(issueId, { decision: input.decision, note: input.note.trim(), byUserId: adminUserId, refundPercent: input.refundPercent, applySanction: input.applySanction });
   }
 
   /**

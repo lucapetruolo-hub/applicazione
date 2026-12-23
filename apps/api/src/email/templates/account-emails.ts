@@ -1,3 +1,4 @@
+import { HEAVY_CLAUSES } from "@professionisti/shared";
 import { EMAIL_BRAND, frontendUrl } from "../email-brand";
 import { renderEmail, type RenderedEmail } from "../email-layout";
 
@@ -95,6 +96,30 @@ export function verifyEmailEmail(name: string | null, verify: EmailVerification)
     code: verifyCode(verify),
     cta: { label: "Conferma la mia email", url: verify.link },
     after: [verifyValidity(verify), NEW_VERIFY_EMAIL_TEXT, "Se non hai chiesto tu questa email, ignorala: il tuo account non cambia."],
+  });
+}
+
+/**
+ * Codice per approvare le clausole pesanti dei Termini
+ * (docs/changelog/2026-12-23-clausole-da-approvare.md). L'elenco sta anche
+ * qui: chi legge l'email sa cosa sta approvando e ne tiene una copia.
+ */
+export function clauseApprovalCodeEmail(name: string | null, input: { code: string; minutes: number }): RenderedEmail {
+  return renderEmail({
+    kind: "account",
+    subject: "Il codice per approvare le clausole dei Termini",
+    preheader: "Scrivilo nella pagina Clausole da approvare.",
+    greeting: name,
+    title: "Codice per approvare le clausole",
+    paragraphs: ["Scrivendo questo codice nella pagina **Clausole da approvare** approvi in modo specifico i punti dei nostri Termini elencati più sotto."],
+    code: { label: "Il tuo codice", value: input.code },
+    after: [
+      `Vale ${input.minutes} minuti. Non darlo a nessuno: non te lo chiederemo mai al telefono.`,
+      `Hai chiuso la pagina? La ritrovi qui: ${frontendUrl()}/dashboard/clausole`,
+      "Se non hai chiesto tu il codice, ignora questa email: non approvi nulla.",
+      "**Cosa approvi:**",
+      ...HEAVY_CLAUSES.map((clause) => `**Punto ${clause.point}. ${clause.title}.** ${clause.lines.join(" ")}`),
+    ],
   });
 }
 

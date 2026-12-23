@@ -18,6 +18,7 @@ function buildService(type: "BAD_WORK" | "NO_SHOW") {
     },
   };
   const prisma = {
+    user: { findMany: vi.fn().mockResolvedValue([]) },
     jobIssue: { findUnique: vi.fn().mockResolvedValue(issue), updateMany: vi.fn().mockResolvedValue({ count: 1 }), count: vi.fn().mockResolvedValue(1), update: vi.fn() },
     jobPayment: { findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "jp-1", paidEurCents: 10000, refundedEurCents: 0 }) },
     professionalProfile: { update: vi.fn() },

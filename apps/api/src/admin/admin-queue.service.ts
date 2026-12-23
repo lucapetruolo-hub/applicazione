@@ -77,7 +77,7 @@ export class AdminQueueService {
 
     const now = new Date();
     const dac7Year = now.getUTCFullYear() - 1;
-    const [bankDisputes, issues, appeals, refunds, disputes, unpaid, sdi, reports, reportAppeals, takeovers, messages, verifications, zones, chatIssues, suspicious, sdiStuck, dac7Periods, heldReviews, manualReviews] = await Promise.all([
+    const [bankDisputes, issues, appeals, refunds, disputes, unpaid, sdi, reports, reportAppeals, takeovers, messages, verifications, zones, chatIssues, suspicious, sdiStuck, dac7Periods, heldReviews, manualReviews, sanctions] = await Promise.all([
       can("BANK_DISPUTE")
         ? this.prisma.jobPayment.findMany({ where: { stripeDisputeStatus: { in: [...BANK_DISPUTE_OPEN_STATUSES] } }, include: { booking: { include: bookingInclude } } })
         : [],
@@ -128,6 +128,10 @@ export class AdminQueueService {
             where: { status: "NEEDS_REVIEW", professionalProfile: { verified: false, deletedAt: null } },
             select: { id: true, updatedAt: true, professionalProfileId: true, documentNumberHash: true, duplicateHeldAt: true, professionalProfile: { select: { businessName: true, user: { select: { name: true, surname: true } } } } },
           })
+        : [],
+      // Accolte da sole: la conseguenza aspetta una persona (docs/changelog/2026-12-23-misure-confermate-da-una-persona.md).
+      can("JOB_ISSUE_SANCTION")
+        ? this.prisma.jobIssue.findMany({ where: { status: "UPHELD", sanctionPendingAt: { not: null } }, include: { booking: { include: bookingInclude } } })
         : [],
     ]);
     // Account sospetti con qualcosa da fare (non "Nessuna azione" né "Va bene così"), con il consiglio già scritto.
@@ -210,6 +214,22 @@ export class AdminQueueService {
         dueAt: jobIssueAppealDueAt(i.appealedAt ?? i.createdAt).toISOString(),
         dueNote: null,
         createdAt: (i.appealedAt ?? i.createdAt).toISOString(),
+        status: "Da decidere",
+        danger: false,
+      });
+    }
+    for (const i of sanctions) {
+      items.push({
+        key: `JOB_ISSUE_SANCTION:${i.id}`,
+        kind: "JOB_ISSUE_SANCTION",
+        href: "/admin/problemi?vista=sanctions",
+        title: "Conseguenza da confermare: il professionista non ha risposto",
+        detail: short(i.description),
+        who: proName(i.booking.professionalProfile),
+        amountEurCents: null,
+        dueAt: null,
+        dueNote: "Finché non decidi non cambia nulla sul suo profilo",
+        createdAt: (i.sanctionPendingAt ?? i.createdAt).toISOString(),
         status: "Da decidere",
         danger: false,
       });

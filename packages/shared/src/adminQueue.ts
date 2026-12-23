@@ -11,6 +11,7 @@ import type { AdminScope } from "./adminRoles";
 export type AdminQueueKind =
   | "BANK_DISPUTE"
   | "JOB_ISSUE"
+  | "JOB_ISSUE_SANCTION"
   | "JOB_ISSUE_APPEAL"
   | "REFUND"
   | "DISPUTE"
@@ -36,6 +37,7 @@ export type AdminQueueGroup = "soldi" | "reclami" | "richieste" | "persone" | "f
 export const ADMIN_QUEUE_KINDS: Record<AdminQueueKind, { label: string; group: AdminQueueGroup; scope: AdminScope }> = {
   BANK_DISPUTE: { label: "Il cliente chiede i soldi alla sua banca", group: "soldi", scope: "FINANCE" },
   JOB_ISSUE: { label: "Problema sul lavoro", group: "reclami", scope: "ANY" },
+  JOB_ISSUE_SANCTION: { label: "Conseguenza da confermare", group: "reclami", scope: "ANY" },
   JOB_ISSUE_APPEAL: { label: "Chiede di rivedere un problema già deciso", group: "reclami", scope: "ANY" },
   REFUND: { label: "Rimborso", group: "soldi", scope: "FINANCE" },
   DISPUTE: { label: "Il cliente contesta un pagamento", group: "soldi", scope: "FINANCE" },

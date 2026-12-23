@@ -281,6 +281,10 @@ const selfProfessional = [
   "DELETE /professionals/me/availability/exceptions/:date",
   "GET /professionals/me/available-slots",
   "GET /professionals/me/bookings",
+  // Clausole pesanti dei Termini, ognuno solo le sue (docs/changelog/2026-12-23-clausole-da-approvare.md).
+  "GET /professionals/me/clauses",
+  "POST /professionals/me/clauses/approve",
+  "POST /professionals/me/clauses/code",
   "GET /professionals/me/dac7",
   "PATCH /professionals/me/engagement-radius",
   "GET /professionals/me/fiscal-profile",

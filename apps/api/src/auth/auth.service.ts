@@ -75,7 +75,7 @@ function hashEmailToken(token: string): string {
 }
 
 /** Impronta del codice legata all'account: lo stesso codice su due account dà due impronte diverse. */
-function hashEmailCode(userId: string, code: string): string {
+export function hashEmailCode(userId: string, code: string): string {
   return createHash("sha256").update(`${userId}:${code}`).digest("hex");
 }
 

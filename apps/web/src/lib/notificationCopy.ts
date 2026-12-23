@@ -570,6 +570,9 @@ export function notificationCopy(type: string, payload?: unknown): { icon: strin
     const what = type === "ADMIN_JOB_ISSUE_APPEAL" ? "un ricorso" : "una segnalazione";
     return { icon: "⏰", message: `Tra meno di 12 ore scade il tempo per decidere ${what}: apri Problemi segnalati.` };
   }
+  if (type === "ADMIN_JOB_ISSUE_TO_REVIEW" && data.stage === "SANCTION") {
+    return { icon: "⚖️", message: "Un professionista non ha risposto e la segnalazione è accolta: decidi se applicare la conseguenza, in Problemi segnalati." };
+  }
   if (type === "ADMIN_JOB_ISSUE_TO_REVIEW" && data.stage === "VERSION") {
     return { icon: "⚖️", message: "Il professionista ha mandato la sua versione: c'è una segnalazione da decidere in Problemi segnalati." };
   }

@@ -491,6 +491,8 @@ export type ProfessionalDetail = ProfessionalSearchResult & {
   installerQualifications: string[];
   /** Numero di iscrizione al Registro F-gas dichiarato (docs/changelog/2026-11-23-termoidraulico.md). */
   fgasRegistrationNumber: string | null;
+  /** Numero dell'Albo gestori ambientali dichiarato (docs/changelog/2026-12-23-traslochi-senza-partita-iva.md). */
+  wasteRegisterNumber: string | null;
   hasLiabilityInsurance: boolean;
   /**
    * Falso quando l'account è in pausa per l'abbonamento (docs/CHANGELOG.md

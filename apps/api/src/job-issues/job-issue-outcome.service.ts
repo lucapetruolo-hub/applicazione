@@ -104,7 +104,7 @@ export class JobIssueOutcomeService {
    */
   async notifyIssueAdmins(
     type: "ADMIN_JOB_ISSUE_TO_REVIEW" | "ADMIN_JOB_ISSUE_APPEAL",
-    payload: { bookingId: string; issueType: string; stage?: "ESCALATED" | "VERSION" | "DUE_SOON"; dueAt?: string },
+    payload: { bookingId: string; issueType: string; stage?: "ESCALATED" | "VERSION" | "DUE_SOON" | "SANCTION"; dueAt?: string },
   ): Promise<void> {
     const admins = await this.prisma.user.findMany({ where: { role: "ADMIN", deletedAt: null }, select: { id: true } });
     for (const admin of admins) await this.notificationsService.notify(admin.id, type, payload);
@@ -123,6 +123,8 @@ export class JobIssueOutcomeService {
       autoDecision?: JobIssueAutoDecision;
       /** Rimborso scelto dall'admin (§267); le decisioni automatiche rimborsano tutto. */
       refundPercent?: number;
+      /** Scelta di chi decide; una decisione automatica non applica mai la conseguenza da sola. */
+      applySanction?: boolean;
     },
   ): Promise<{ id: string; status: string; sanction: JobIssueSanction | null }> {
     const issue = await this.prisma.jobIssue.findUnique({ where: { id: issueId }, include: issueInclude });
@@ -139,6 +141,13 @@ export class JobIssueOutcomeService {
         resolvedByUserId: input.byUserId,
         autoDecision: input.autoDecision ?? null,
         refundPercent,
+        // La conseguenza la conferma sempre una persona: chi decide lo fa subito,
+        // una segnalazione accolta da sola resta in attesa in "Problemi segnalati".
+        ...(input.decision === "UPHELD"
+          ? input.byUserId
+            ? { sanctionReviewedAt: new Date(), sanctionReviewedByUserId: input.byUserId }
+            : { sanctionPendingAt: new Date() }
+          : {}),
       },
     });
     if (claimed.count === 0) throw new BadRequestException("La segnalazione è già stata decisa.");
@@ -146,14 +155,8 @@ export class JobIssueOutcomeService {
     const booking = issue.booking;
     let sanction: JobIssueSanction | null = null;
     if (input.decision === "UPHELD") {
-      // Mancata presentazione e lavoro fatto male abbassano entrambi
-      // l'affidabilità nello smistamento (decisione dell'utente).
-      await this.professionalMetricsService.recordNoShowConfirmed(booking.professionalProfileId, booking.status === "COMPLETED");
-      sanction = await this.applySanction(issueId, booking.professionalProfileId, booking.professionalProfile.userId, {
-        bookingId: booking.id,
-        guidedRequestId: booking.quote?.guidedRequestId ?? null,
-        issueType: issue.type,
-      });
+      if (input.byUserId && input.applySanction === true) sanction = await this.applySanction(issue, input.byUserId);
+      if (!input.byUserId) await this.notifyIssueAdmins("ADMIN_JOB_ISSUE_TO_REVIEW", { bookingId: booking.id, issueType: issue.type, stage: "SANCTION" });
       await this.requestRefundIfPaidOnline(issueId, booking, refundPercent ?? 100);
     } else {
       // Respinta: il saldo fermato dalla segnalazione riparte (docs/changelog/2026-12-10-tempi-segnalazioni-migliorie.md).
@@ -205,18 +208,30 @@ export class JobIssueOutcomeService {
    * Misure progressive (decisione dell'utente): conta le segnalazioni
    * accolte negli ultimi 30 giorni, questa inclusa. 1ª avvertimento, 2ª
    * profilo più in basso per 14 giorni, 3ª niente nuove richieste per 14
-   * giorni.
+   * giorni. Parte solo quando una persona l'ha confermata
+   * (docs/changelog/2026-12-23-misure-confermate-da-una-persona.md): può
+   * applicarla o no, non sceglierne un'altra. Contano solo le segnalazioni
+   * con la conseguenza confermata.
    */
   private async applySanction(
-    issueId: string,
-    professionalProfileId: string,
-    professionalUserId: string,
-    job: { bookingId: string; guidedRequestId: string | null; issueType: string },
+    issue: {
+      id: string;
+      type: string;
+      booking: { id: string; status: string; professionalProfileId: string; professionalProfile: { userId: string }; quote: { guidedRequestId: string } | null };
+    },
+    byUserId: string,
   ): Promise<JobIssueSanction> {
+    const { id: issueId, booking } = issue;
+    const { professionalProfileId } = booking;
+    // Mancata presentazione e lavoro fatto male abbassano entrambi
+    // l'affidabilità nello smistamento (decisione dell'utente).
+    await this.professionalMetricsService.recordNoShowConfirmed(professionalProfileId, booking.status === "COMPLETED");
     const since = new Date(Date.now() - JOB_ISSUE_SANCTION_WINDOW_DAYS * DAY_MS);
-    const count = await this.prisma.jobIssue.count({
-      where: { status: "UPHELD", resolvedAt: { gte: since }, booking: { professionalProfileId } },
-    });
+    const count =
+      1 +
+      (await this.prisma.jobIssue.count({
+        where: { id: { not: issueId }, status: "UPHELD", sanction: { not: null }, resolvedAt: { gte: since }, booking: { professionalProfileId } },
+      }));
     const sanction = jobIssueSanctionFor(count);
     const until = new Date(Date.now() + JOB_ISSUE_SANCTION_DAYS * DAY_MS);
     if (sanction === "DEMOTED") {
@@ -230,17 +245,46 @@ export class JobIssueOutcomeService {
       entityId: professionalProfileId,
       fieldName: "jobIssueSanction",
       newValue: { sanction, upheldInLast30Days: count, until: sanction === "WARNING" ? null : until.toISOString() },
+      changedByUserId: byUserId,
       reason: `Segnalazione accolta ${issueId}`,
     });
     // Con il lavoro nel payload l'avviso porta proprio a quel lavoro, dove
     // c'è il ricorso (docs/changelog/2026-12-01-avviso-misure-e-ricorso.md).
-    await this.notificationsService.notify(professionalUserId, "JOB_ISSUE_SANCTION", {
-      ...job,
+    await this.notificationsService.notify(booking.professionalProfile.userId, "JOB_ISSUE_SANCTION", {
+      bookingId: booking.id,
+      guidedRequestId: booking.quote?.guidedRequestId ?? null,
+      issueType: issue.type,
       sanction,
       count,
       until: sanction === "WARNING" ? null : until.toISOString(),
     });
     return sanction;
+  }
+
+  /**
+   * Segnalazione accolta da sola perché il professionista non ha risposto: una
+   * persona guarda il caso e decide se applicare la conseguenza prevista.
+   * Finché non lo fa, profilo e richieste restano come prima.
+   */
+  async reviewSanction(adminUserId: string, issueId: string, input: { apply: boolean; note: string }): Promise<{ id: string; sanction: JobIssueSanction | null }> {
+    const issue = await this.prisma.jobIssue.findUnique({ where: { id: issueId }, include: issueInclude });
+    if (!issue) throw new NotFoundException("Segnalazione non trovata.");
+    // Update condizionato: due admin nello stesso istante non la applicano due volte.
+    const claimed = await this.prisma.jobIssue.updateMany({
+      where: { id: issueId, status: "UPHELD", sanctionPendingAt: { not: null }, sanctionReviewedAt: null },
+      data: { sanctionPendingAt: null, sanctionReviewedAt: new Date(), sanctionReviewedByUserId: adminUserId },
+    });
+    if (claimed.count === 0) throw new BadRequestException("Su questa segnalazione non c'è una conseguenza da confermare.");
+    const sanction = input.apply ? await this.applySanction(issue, adminUserId) : null;
+    await this.auditLogService.record({
+      entityType: "JobIssue",
+      entityId: issueId,
+      fieldName: "sanctionReview",
+      newValue: { applied: input.apply, sanction },
+      changedByUserId: adminUserId,
+      reason: input.note,
+    });
+    return { id: issueId, sanction };
   }
 
   /**
@@ -391,12 +435,13 @@ export class JobIssueOutcomeService {
         appealNote: input.note,
         appealResolvedAt: new Date(),
         appealResolvedByUserId: adminUserId,
-        ...(accepted ? { status: "REJECTED" } : {}),
+        ...(accepted ? { status: "REJECTED", sanctionPendingAt: null } : {}),
       },
     });
     const booking = issue.booking;
     if (accepted) {
-      await this.professionalMetricsService.revertNoShowConfirmed(booking.professionalProfileId);
+      // L'affidabilità era scesa solo con la conseguenza confermata.
+      if (issue.sanction) await this.professionalMetricsService.revertNoShowConfirmed(booking.professionalProfileId);
       sanctionNow = await this.recountSanction(booking.professionalProfileId);
       // Un rimborso non ancora eseguito non parte più; uno già eseguito resta.
       if (booking.jobPayment) {
@@ -434,11 +479,11 @@ export class JobIssueOutcomeService {
   private async recountSanction(professionalProfileId: string): Promise<{ sanction: JobIssueSanction | null; until: Date | null }> {
     const now = new Date();
     const upheld = await this.prisma.jobIssue.findMany({
-      where: { status: "UPHELD", resolvedAt: { gte: new Date(now.getTime() - (JOB_ISSUE_SANCTION_WINDOW_DAYS + JOB_ISSUE_SANCTION_DAYS) * DAY_MS) }, booking: { professionalProfileId } },
-      select: { resolvedAt: true },
+      where: { status: "UPHELD", sanction: { not: null }, resolvedAt: { gte: new Date(now.getTime() - (JOB_ISSUE_SANCTION_WINDOW_DAYS + JOB_ISSUE_SANCTION_DAYS) * DAY_MS) }, booking: { professionalProfileId } },
+      select: { resolvedAt: true, sanctionReviewedAt: true },
     });
     const result = jobIssueSanctionAfterAppeal(
-      upheld.flatMap((i) => (i.resolvedAt ? [i.resolvedAt] : [])),
+      upheld.flatMap((i) => (i.resolvedAt ? [i.sanctionReviewedAt ?? i.resolvedAt] : [])),
       now,
     );
     const data =

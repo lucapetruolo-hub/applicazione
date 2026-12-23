@@ -29,7 +29,7 @@ import {
   type MyProfessionalProfile,
   type MyProfilePreview,
   type MyVerificationStatus,
-  type ProfessionalCategorySlug, professionalPath, validInstallerQualifications, certificationsExample, isCareCategory, qualificationServicesFor, hasFgasCategory, validFgasNumber, FGAS_NUMBER_MAX_LENGTH, parseSubscriptionTier, subscriptionTierInfo, type SubscriptionTier, profileTextContactMessage, DEFAULT_ENGAGEMENT_RADIUS_KM, DEFAULT_URGENT_ENGAGEMENT_RADIUS_KM
+  type ProfessionalCategorySlug, professionalPath, validInstallerQualifications, certificationsExample, isCareCategory, qualificationServicesFor, hasFgasCategory, isMovingService, movingServiceBlocked, MOVING_CATEGORY, validFgasNumber, validWasteRegisterNumber, FGAS_NUMBER_MAX_LENGTH, parseSubscriptionTier, subscriptionTierInfo, type SubscriptionTier, profileTextContactMessage, DEFAULT_ENGAGEMENT_RADIUS_KM, DEFAULT_URGENT_ENGAGEMENT_RADIUS_KM
 } from "@professionisti/shared";
 import { Autocomplete, Button, Chip, Icon, InfoTip, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
@@ -54,6 +54,7 @@ import { keyActivate } from "@/lib/keyActivate";
 import { ChosenPlanChip } from "@/components/ChosenPlanChip";
 import { PageLoading } from "@/components/PageLoading";
 import { ButtonWaitBar } from "@/components/WaitBar";
+import { MovingServicesNote } from "./_components/MovingServicesNote";
 import { ServicesEditor, type EditableService } from "./_components/ServicesEditor";
 import { WaitingRequestsNearby } from "@/components/WaitingRequestsNearby";
 import { moveItem, usePhotoReorder } from "@/lib/usePhotoReorder";
@@ -374,6 +375,7 @@ export default function DashboardProfiloPage() {
   // Abilitazioni DM 37/2008 (docs/changelog/2026-11-23-termoidraulico.md).
   const [installerQualifications, setInstallerQualifications] = useState<string[]>([]);
   const [fgasRegistrationNumber, setFgasRegistrationNumber] = useState("");
+  const [wasteRegisterNumber, setWasteRegisterNumber] = useState("");
   const [hasLiabilityInsurance, setHasLiabilityInsurance] = useState(false);
   // Conteggio reale di quante volte ogni lingua è già stata inserita da un
   // altro professionista sulla piattaforma (richiesta esplicita dell'utente:
@@ -592,6 +594,7 @@ export default function DashboardProfiloPage() {
     setCertifications(profile.certifications ?? "");
     setInstallerQualifications(profile.installerQualifications ?? []);
     setFgasRegistrationNumber(profile.fgasRegistrationNumber ?? "");
+    setWasteRegisterNumber(profile.wasteRegisterNumber ?? "");
     setHasLiabilityInsurance(profile.hasLiabilityInsurance);
     // 0,0 = comune non ancora geocodificato (stessa convenzione già
     // usata da ResultsMap.tsx): non ha senso mostrare la mappa del
@@ -713,6 +716,7 @@ export default function DashboardProfiloPage() {
     certifications,
     installerQualifications,
     fgasRegistrationNumber,
+    wasteRegisterNumber,
     hasLiabilityInsurance,
   });
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
@@ -889,6 +893,7 @@ export default function DashboardProfiloPage() {
         certifications: certifications.trim() || undefined,
         installerQualifications: validInstallerQualifications(installerQualifications, categorySlugs, isPrivateWorker),
         fgasRegistrationNumber: validFgasNumber(fgasRegistrationNumber, categorySlugs) ?? "",
+        wasteRegisterNumber: validWasteRegisterNumber(wasteRegisterNumber, categorySlugs, isPrivateWorker) ?? "",
         hasLiabilityInsurance,
         services: cleanedServices.map((service) => ({
           name: service.name,
@@ -1093,6 +1098,14 @@ export default function DashboardProfiloPage() {
   // (senza mestiere) quello che la suggerisce, altrimenti il principale.
   function serviceCategory(service: { name: string; categorySlug: string | null }): ProfessionalCategorySlug | undefined {
     return serviceCategoryOf(service, categorySlugs, suggestedFor);
+  }
+  // Traslochi e sgomberi (docs/changelog/2026-12-23-traslochi-senza-partita-iva.md):
+  // da privato niente trasporti, sgomberi solo con il numero dell'Albo.
+  function movingBlockedNote(name: string, slug: ProfessionalCategorySlug | null): string | null {
+    if (!isMovingService({ name, categorySlug: slug }, categorySlugs)) return null;
+    const blocked = movingServiceBlocked(name, { isPrivate: isPrivateWorker, wasteRegisterNumber });
+    if (!blocked) return null;
+    return blocked === "NEEDS_VAT" ? "Serve la partita IVA: quando salvi, questo lavoro viene tolto." : "Serve il numero dell'Albo gestori ambientali: scrivilo qui sopra, altrimenti quando salvi questo lavoro viene tolto.";
   }
   function handleImageFile(file: File) {
     setImageError(null);
@@ -1935,6 +1948,12 @@ export default function DashboardProfiloPage() {
             categorySlugs={categorySlugs}
             suggestedFor={suggestedFor}
             serviceCategory={serviceCategory}
+            blockedNote={movingBlockedNote}
+            groupNote={(slug, blockedNames) =>
+              slug === MOVING_CATEGORY ? (
+                <MovingServicesNote isPrivate={isPrivateWorker} blockedNames={blockedNames} registerNumber={wasteRegisterNumber} onRegisterNumber={setWasteRegisterNumber} />
+              ) : null
+            }
             datalistNames={[...new Set([...ALL_SUGGESTED_SERVICES, ...Object.values(standardServices).flatMap((names) => names ?? [])])]}
           />
           {/* Richieste in attesa del mestiere scritto (docs/changelog/2026-11-17-richieste-in-attesa.md). */}
