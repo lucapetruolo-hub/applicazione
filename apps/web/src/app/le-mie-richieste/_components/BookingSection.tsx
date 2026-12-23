@@ -686,7 +686,7 @@ export function BookingSection({
             Ci hai ripensato: il lavoro è fermo
           </Text>
           <Text fontSize={16} color={brand.grafite70}>
-            {booking.businessName} deve scrivere quanto vale la parte già fatta: paghi solo quella. Ti avvisiamo appena c&apos;è la cifra.
+            {booking.businessName} deve scrivere quanto vale la parte già fatta. Paghi solo quella, mai più del preventivo. Ti avvisiamo appena c&apos;è la cifra: se non sei d&apos;accordo, potrai segnalarlo.
           </Text>
         </YStack>
       ) : null}
@@ -832,7 +832,7 @@ export function BookingSection({
             </Text>
             <Text fontSize={16} color={brand.grafite70}>
               {canConfirmDone && booking.withdrawnAt
-                ? `${booking.businessName} ha scritto quanto vale. Se la cifra è giusta, confermala qui; se no, segnalalo.`
+                ? `${booking.businessName} ha scritto quanto vale${booking.finalAmountEurCents !== null ? `: ${formatEurCents(booking.finalAmountEurCents)}` : ""}. Se per te è giusto, confermalo qui; se no, segnala un problema.`
                 : canConfirmDone && interrupted
                 ? `${booking.businessName} ha interrotto il lavoro, come vi siete detti. Se è così, confermalo qui.`
                 : canConfirmDone && earlyDoneAsked
@@ -960,7 +960,7 @@ export function BookingSection({
             {priceText && booking.status !== "COMPLETED" ? (
               <XStack justifyContent="space-between" alignItems="baseline" gap="2" flexWrap="wrap">
                 <Text fontSize={16} color={brand.grafite70}>
-                  Prezzo
+                  {withdrawnWaiting ? "Il preventivo era" : "Prezzo"}
                 </Text>
                 <Text fontSize={18} fontWeight="800" color={brand.grafite}>
                   {priceText}
@@ -1189,7 +1189,7 @@ export function BookingSection({
 
       {/* Non con il saldo ancora da pagare: "Ti servirà di nuovo?" sotto un conto aperto (o una segnalazione
           appena respinta) suonava fuori posto (Luca, 22/12/2026, docs/changelog/2026-12-22-scritte-pagamenti-decimo-giro.md). */}
-      {rebookReminder && booking.status === "COMPLETED" && !booking.professionalAccountDeleted && !confirmJobCardRestDue(booking.payment) ? (
+      {rebookReminder && booking.status === "COMPLETED" && !booking.withdrawnAt && !booking.professionalAccountDeleted && !confirmJobCardRestDue(booking.payment) ? (
         <RebookReminderBox
           token={token}
           guidedRequestId={rebookReminder.guidedRequestId}

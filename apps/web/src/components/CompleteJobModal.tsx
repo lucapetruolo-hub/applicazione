@@ -609,7 +609,7 @@ export function CompleteJobModal({
           ) : null}
           <Text fontSize={16} color={brand.grafite70}>
             {withdrawn
-              ? "Il cliente ci ha ripensato e paga solo la parte già fatta. Scrivi quanto vale, voce per voce. Se non avevi iniziato scrivi 0; se avevi già finito, il prezzo intero."
+              ? "Il cliente ci ha ripensato e paga solo la parte già fatta, materiale già usato compreso. Scrivi quanto vale, mai più del preventivo. Se non avevi iniziato scrivi 0. Se avevi già finito scrivi il prezzo di tutto il lavoro."
               : interrupt
               ? "Scrivi quanto vale il lavoro fatto finora, voce per voce. Anche 0 se non è dovuto nulla."
               : "Scrivi quanto ti paga il cliente per ogni voce. Dopo gli chiediamo una recensione."}

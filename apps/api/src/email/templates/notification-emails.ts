@@ -1113,7 +1113,7 @@ const BUILDERS: Record<string, Builder> = {
         title: "La parte di lavoro già fatta",
         paragraphs: [
           `Ci hai ripensato e il lavoro per **${job(ctx)}** si è fermato. **${pro(ctx)}** ha scritto quanto vale la parte già fatta: paghi solo quella.`,
-          "Controlla la cifra nella richiesta. Se non sei d'accordo, segnalalo da lì.",
+          "Apri la richiesta: se la cifra è giusta confermala, se non sei d'accordo segnala un problema. Lì trovi anche come si paga.",
         ],
         details: details.map((row) => (row.label === "Motivo" ? { ...row, label: "Cosa ha fatto" } : row)),
         cta: { label: "Apri la richiesta", url: clientJobUrl(payload) },
@@ -1244,7 +1244,7 @@ const BUILDERS: Record<string, Builder> = {
             title: "Il cliente ci ha ripensato",
             paragraphs: [
               `Il lavoro per **${job(ctx)}** è annullato e non è più nella tua agenda.`,
-              "Per legge il cliente può ripensarci nei primi 14 giorni da quando ha accettato (recesso). Per te non conta come annullamento all'ultimo momento.",
+              "Per legge il cliente può ripensarci nei primi 14 giorni da quando ha accettato (recesso).",
               `Quello che ha pagato sul sito gli torna da solo. Se ti ha già dato dei soldi di persona, restituiscili${refundByText(payload)}.`,
             ],
             details: proJobDetails(ctx),
@@ -3312,15 +3312,16 @@ const BUILDERS: Record<string, Builder> = {
   JOB_INTERRUPT_REQUESTED: (payload, ctx) => payload.withdrawal === true ? {
     kind: "notification",
     tone: "urgent",
-    subject: payload.reminder === true ? "Promemoria: scrivi quanto vale la parte fatta" : "Il cliente ci ha ripensato: ferma il lavoro",
+    subject: payload.reminder === true ? "Promemoria: scrivi quanto vale la parte fatta" : "Fermati: il cliente ci ha ripensato, scrivi la parte fatta",
     greeting: ctx.name,
-    title: payload.reminder === true ? "Manca la cifra della parte fatta" : "Il cliente ci ha ripensato",
+    title: payload.reminder === true ? "Manca la cifra della parte fatta" : "Ferma il lavoro e scrivi la parte fatta",
     paragraphs: [
       `Il cliente ci ha ripensato${str(payload.withdrawnAt) ? ` (${withdrawnAtLabel(str(payload.withdrawnAt)!)})` : ""}: il lavoro per **${job(ctx)}** si ferma. Per legge può farlo nei primi 14 giorni da quando ha accettato (recesso).`,
-      "Ti paga la parte già fatta. Apri l'appuntamento in Agenda, premi **Scrivi la parte fatta** e indica quanto vale. Se non avevi iniziato scrivi 0; se avevi già finito, il prezzo intero.",
-      `Se ha pagato di più sul sito, la differenza gli torna da sola. Se te l'ha data di persona, restituiscila${refundByText(payload)}.`,
+      "Ti paga la parte già fatta, materiale già usato compreso. Apri l'appuntamento, premi **Scrivi la parte fatta** e indica quanto vale. La cifra la legge il cliente e dopo non si cambia.",
+      `Scrivila oggi, se puoi. Se il cliente ha già pagato di più, i soldi in più vanno restituiti${refundByText(payload)}. Quelli pagati sul sito tornano da soli, quelli dati a te li restituisci tu.`,
     ],
-    cta: { label: "Apri l'agenda", url: `${frontendUrl()}/dashboard/agenda` },
+    details: proJobDetails(ctx),
+    cta: { label: "Apri l'appuntamento", url: `${frontendUrl()}/dashboard/agenda${str(payload.bookingId) ? `?booking=${encodeURIComponent(str(payload.bookingId)!)}` : ""}` },
   } : ({
     kind: "notification",
     tone: "urgent",
@@ -3689,10 +3690,10 @@ const BUILDERS: Record<string, Builder> = {
       kind: "account",
       subject: `Ricevuta: ci hai ripensato, ${started ? "il lavoro si ferma" : "lavoro annullato"}`,
       greeting: ctx.name,
-      title: "Abbiamo ricevuto il tuo recesso",
+      title: started ? "Recesso ricevuto: il lavoro si ferma" : "Recesso ricevuto: lavoro annullato",
       paragraphs: [
         started
-          ? `Il lavoro si ferma adesso. **${pro(ctx)}** scrive quanto vale la parte già fatta e paghi solo quella: ti avvisiamo appena c'è la cifra.`
+          ? `Il lavoro si ferma adesso. **${pro(ctx)}** scrive quanto vale la parte già fatta e ti avvisiamo appena c'è la cifra. Paghi solo quella, mai più del preventivo.`
           : `Il lavoro è annullato e non paghi niente. Abbiamo avvisato **${pro(ctx)}**.`,
         ...(refund ? [`I **${formatEurCents(refund)}** che hai pagato online ti tornano tutti sulla carta${refundByText(payload)}. Non devi fare nulla.`] : []),
         ...(started && payload.paidOnline === true ? [`Se quello che hai pagato online è più della parte fatta, la differenza ti torna sulla carta${refundByText(payload)}.`] : []),

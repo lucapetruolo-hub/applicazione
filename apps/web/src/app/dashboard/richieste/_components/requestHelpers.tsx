@@ -110,7 +110,7 @@ export function leadSearchText(lead: ProfessionalLead, stage: RequestStage | und
 
 /** `label` sostituisce il nome dello stato, per esempio "Ritirata dal cliente" su una richiesta chiusa (docs/CHANGELOG.md §343). */
 export function StagePill({ stage, label, moreInfo, interrupted, toClose }: { stage: RequestStage; label?: string; moreInfo?: boolean; interrupted?: boolean; toClose?: boolean }) {
-  const s = toClose ? TO_CLOSE_STYLE : stageStyleFor(stage, interrupted ? { interruptedAt: "si" } : null);
+  const s = toClose ? TO_CLOSE_STYLE : stageStyleFor(stage, interrupted ? { interruptedAt: "si", withdrawnAt: "si" } : null);
   return (
     <XStack alignItems="center" gap={6} paddingHorizontal="3" paddingVertical={8} borderRadius={999} backgroundColor={s.bg}>
       {s.icon ? <Icon name={s.icon} size={15} strokeWidth={2} color={s.fg} /> : null}

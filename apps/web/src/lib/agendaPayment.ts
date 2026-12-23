@@ -9,7 +9,7 @@ import { formatEurCents, formatServicePriceRange, quotePriceTotals, type Profess
 export type AgendaPaymentRow = { label: string; value: string; strong?: boolean; done?: boolean };
 export type AgendaPayment = { rows: AgendaPaymentRow[]; note: string; paid: boolean };
 
-type BookingPaymentInput = Pick<ProfessionalBooking, "status" | "items" | "finalAmountEurCents" | "payment" | "jobStages">;
+type BookingPaymentInput = Pick<ProfessionalBooking, "status" | "items" | "finalAmountEurCents" | "payment" | "jobStages" | "withdrawnAt">;
 
 /**
  * Pagamento a tappe (docs/changelog/2026-12-11-lavori-tappe-migliorie.md): una riga per ogni
@@ -42,6 +42,14 @@ export function agendaPayment(booking: BookingPaymentInput): AgendaPayment {
   const online = payment?.method === "ONLINE";
   const paid = payment?.paidEurCents ?? 0;
   const rows: AgendaPaymentRow[] = [];
+
+  // Ci ha ripensato: il resto del preventivo non è più da incassare (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md).
+  if (booking.status === "CONFIRMED" && booking.withdrawnAt) {
+    const quoted = quoteRange(booking.items);
+    if (quoted) rows.push({ label: "Il preventivo era", value: quoted });
+    if (paid > 0) rows.push({ label: "Pagato online", value: formatEurCents(paid), done: true });
+    return { rows, note: `Ti paga solo la parte già fatta: la cifra la scrivi tu.${online && !payment?.balanceDirect ? "" : " Ti paga direttamente il cliente, non passa dal sito."}`, paid: false };
+  }
 
   if (online && payment?.balanceDirect && paid > 0) {
     if (booking.status === "COMPLETED" && booking.finalAmountEurCents !== null) {

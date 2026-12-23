@@ -177,10 +177,10 @@ export function canWithdraw(
 /** Sotto il pulsante, in vista: "recesso" da solo i lettori non lo capivano. */
 export function withdrawButtonNote(until: Date | string, input: { started: boolean; paidOnline: boolean; start?: Date | string }): string {
   const day = withdrawalDayLabel(until);
-  if (input.started) return `Ci ripensi? Puoi fermare il lavoro fino a ${day}: paghi solo la parte già fatta.`;
+  if (input.started) return `Ci ripensi? Fino a ${day} puoi chiudere qui il lavoro, anche a metà. Paghi solo la parte già fatta.`;
   const back = input.paidOnline ? " e ti torna quello che hai pagato" : "";
   // Il lavoro inizia dentro i 14 giorni: "senza spese" vale solo prima dell'inizio.
-  if (input.start && new Date(input.start).getTime() <= new Date(until).getTime()) return `Se lo premi prima che il lavoro inizi, lo annulli senza spese${back}. Dopo, e fino a ${day}, paghi solo la parte già fatta.`;
+  if (input.start && new Date(input.start).getTime() <= new Date(until).getTime()) return `Prima che il lavoro inizi lo annulli senza spese${back}. A lavoro iniziato puoi ancora ripensarci, fino a ${day}, ma paghi la parte già fatta.`;
   return `Annulla il lavoro senza spese: puoi farlo fino a ${day}${back}.`;
 }
 

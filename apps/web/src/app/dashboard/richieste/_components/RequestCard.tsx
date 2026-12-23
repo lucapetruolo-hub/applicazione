@@ -1270,7 +1270,7 @@ export function RequestCard({
             {/* Chi ha annullato, quando e perché, al passaggio del mouse o con un tocco
                 (docs/changelog/2026-11-24-chi-ha-annullato-e-quando.md). */}
             <CanceledInfo info={canceledInfo}>
-              <StagePill stage={stage} label={stage === "chiusa" ? closedStageLabel(lead) : stage === "completata" ? professionalStageLabel(stage, booking) : undefined} moreInfo={canceledInfo !== null} interrupted={Boolean(booking?.interruptedAt)} toClose={toClose} />
+              <StagePill stage={stage} label={stage === "chiusa" ? closedStageLabel(lead) : stage === "completata" || booking?.withdrawnAt ? professionalStageLabel(stage, booking) : undefined} moreInfo={canceledInfo !== null} interrupted={Boolean(booking?.interruptedAt || booking?.withdrawnAt)} toClose={toClose && !booking?.withdrawnAt} />
             </CanceledInfo>
             <ServiceBadge online={isOnline} />
             {/* Quando serve, scelto dal cliente (§344), solo finché la richiesta aspetta

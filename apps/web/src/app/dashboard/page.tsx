@@ -294,12 +294,12 @@ export default function DashboardTodayPage() {
               (booking.status === "PENDING" ? " · da confermare" : ""),
             job: { start: occurrence.start.toISOString(), end: occurrence.end?.toISOString() ?? null, city: booking.city, online: booking.serviceMode === "ONLINE" },
             navigateTo:
-              booking.status === "CONFIRMED" && booking.serviceMode !== "ONLINE"
+              booking.status === "CONFIRMED" && !booking.withdrawnAt && booking.serviceMode !== "ONLINE"
                 ? booking.street && booking.houseNumber
                   ? `${booking.street} ${booking.houseNumber}, ${[booking.postalCode, booking.city].filter(Boolean).join(" ")}`
                   : booking.address
                 : null,
-            onTheWay: booking.status === "CONFIRMED" && booking.serviceMode !== "ONLINE" ? { bookingId: booking.id, sentAt: onTheWaySentToday(booking.onTheWayAt) ? (booking.onTheWayAt ?? null) : null } : null,
+            onTheWay: booking.status === "CONFIRMED" && !booking.withdrawnAt && booking.serviceMode !== "ONLINE" ? { bookingId: booking.id, sentAt: onTheWaySentToday(booking.onTheWayAt) ? (booking.onTheWayAt ?? null) : null } : null,
             // Fascia già finita e lavoro non chiuso: "Lavoro terminato" al posto di Naviga e Sto arrivando
             // (docs/changelog/2026-11-18-oggi-ti-stanno-aspettando.md).
             closeBookingId: bookingToClose(booking, wallNow) ? booking.id : null,
@@ -571,7 +571,7 @@ export default function DashboardTodayPage() {
                       : `Il cliente non c'è ${formatAppointmentDate(`${booking.skipDayRequestedFor}T12:00:00.000Z`, { weekday: "long", day: "numeric", month: "long" })}: chiede di spostare quel giorno alla fine del lavoro`}
                   </span>
                 </span>
-                <span className="today-row-cta">Rispondi</span>
+                <span className="today-row-cta">{booking.withdrawnAt ? "Scrivi la parte fatta" : "Rispondi"}</span>
               </Link>
             )),
               ...datesToConfirm.map((lead) => (

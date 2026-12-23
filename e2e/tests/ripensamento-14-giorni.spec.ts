@@ -42,7 +42,9 @@ async function paidDeposit(clientId: string, quoteId: string) {
 }
 
 async function shot(page: import("@playwright/test").Page, name: string) {
-  if (process.env.E2E_SHOTS_DIR) await page.screenshot({ path: `${process.env.E2E_SHOTS_DIR}/${name}.png` });
+  if (!process.env.E2E_SHOTS_DIR) return;
+  await page.waitForTimeout(600); // la finestra finisce di comparire
+  await page.screenshot({ path: `${process.env.E2E_SHOTS_DIR}/${name}.png` });
 }
 
 for (const isPrivate of [false, true]) {
@@ -63,7 +65,7 @@ for (const isPrivate of [false, true]) {
     await page.reload();
     const line = page.getByTestId(isPrivate ? "booking-cancel-money" : "withdraw-note").first();
     await line.scrollIntoViewIfNeeded();
-    await expect(line).toContainText(isPrivate ? /al professionista restano 24,00\s€, il 30% del prezzo: il resto ti torna sulla carta/ : /prima che il lavoro inizi, lo annulli senza spese e ti torna quello che hai pagato/);
+    await expect(line).toContainText(isPrivate ? /al professionista restano 24,00\s€, il 30% del prezzo: il resto ti torna sulla carta/ : /Prima che il lavoro inizi lo annulli senza spese e ti torna quello che hai pagato/);
     await shot(page, `lavoro-${isPrivate ? "privato" : "iva"}`);
 
     // Con la partita IVA il pulsante è quello di legge (docs/changelog/2026-12-23-ripensamento-14-giorni-recedi.md).

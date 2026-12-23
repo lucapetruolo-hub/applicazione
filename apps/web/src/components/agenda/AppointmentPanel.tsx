@@ -172,7 +172,7 @@ export function AppointmentPanel({
   const startsLater = new Date(booking.scheduledAt).toISOString().slice(0, 10) > wallClockToday().toISOString().slice(0, 10);
   const isToday = jobOccurrenceOn(booking.scheduledAt, booking.scheduledEndAt, wallClockToday().toISOString().slice(0, 10), booking.skippedDays) !== null;
   // Chiuso con "Interrompi il lavoro" (docs/changelog/2026-12-09-lavori-piu-giorni-giorni-a-scelta.md).
-  const pill = booking.status === "COMPLETED" && booking.interruptedAt ? { label: "Interrotto", tone: "" } : STATUS_PILL[booking.status];
+  const pill = booking.status === "CONFIRMED" && booking.withdrawnAt ? { label: "Fermo", tone: "" } : booking.status === "COMPLETED" && booking.interruptedAt ? { label: "Interrotto", tone: "" } : STATUS_PILL[booking.status];
   const payment = agendaPayment(booking);
   const kindLabel = [online ? "Online" : booking.serviceMode === "HOME" ? "A domicilio" : null, booking.categoryLabel].filter(Boolean).join(" · ");
 
@@ -288,12 +288,12 @@ export function AppointmentPanel({
                   <Video size={16} aria-hidden /> Videochiamata
                 </a>
               ) : null
-            ) : navigateTo ? (
+            ) : navigateTo && !withdrawn ? (
               <a className="ag-btn sm primary" href={navigateUrl(navigateTo)} target="_blank" rel="noreferrer">
                 <Navigation size={16} aria-hidden /> Naviga
               </a>
             ) : null}
-            {booking.status === "CONFIRMED" && isToday && !online ? (
+            {booking.status === "CONFIRMED" && isToday && !online && !withdrawn ? (
               onTheWaySentToday(booking.onTheWayAt) ? (
                 <span className="ag-btn sm done" aria-live="polite">
                   <Check size={16} aria-hidden /> Avvisato alle {formatAppointmentTime(wallClockNow(new Date(booking.onTheWayAt!)))}
@@ -309,6 +309,15 @@ export function AppointmentPanel({
                 <Phone size={16} aria-hidden /> Chiama
               </a>
             ) : null}
+          </div>
+        ) : null}
+
+        {withdrawn ? (
+          <div className="ag-sec" data-testid="withdrawn">
+            <h3>Il cliente ci ha ripensato</h3>
+            <p className="ag-muted" style={{ fontSize: 14 }}>
+              Il lavoro si ferma: per legge può ripensarci nei primi 14 giorni. Premi &quot;Scrivi la parte fatta&quot; e indica quanto vale: ti paga quella.
+            </p>
           </div>
         ) : null}
 
@@ -392,14 +401,7 @@ export function AppointmentPanel({
           </div>
         ) : null}
 
-        {withdrawn ? (
-          <div className="ag-sec" data-testid="withdrawn">
-            <h3>Il cliente ci ha ripensato</h3>
-            <p className="ag-muted" style={{ fontSize: 14 }}>
-              Il lavoro si ferma: per legge può ripensarci nei primi 14 giorni. Premi &quot;Scrivi la parte fatta&quot; e indica quanto vale: ti paga quella.
-            </p>
-          </div>
-        ) : interruptAsked ? (
+        {!withdrawn && interruptAsked ? (
           <div className="ag-sec" data-testid="interrupt-requested">
             <h3>Il cliente chiede di interrompere</h3>
             {booking.interruptRequestNote ? <p style={{ fontSize: 14, marginBottom: 6 }}>«{booking.interruptRequestNote}»</p> : null}

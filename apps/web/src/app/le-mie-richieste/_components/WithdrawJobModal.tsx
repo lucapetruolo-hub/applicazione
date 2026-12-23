@@ -36,10 +36,13 @@ export function WithdrawJobModal({
     ...(clientName ? ([["Tu", clientName]] as [string, string][]) : []),
     ["Ricevuta", clientEmail ? `per email a ${clientEmail}` : "per email"],
   ];
+  // "Mai più del preventivo" e "se non sei d'accordo": senza, confermare senza sapere la cifra
+  // spaventava, e "se non ti torna" si leggeva come soldi che tornano (prova alla cieca).
+  const part = "Paghi solo la parte già fatta, mai più del preventivo. La cifra la scrive il professionista: se non sei d'accordo, puoi segnalarlo.";
   const money = started
     ? paidOnlineEurCents > 0
-      ? `Paghi solo la parte già fatta: la scrive il professionista e puoi segnalare se non ti torna. Se vale meno dei ${formatEurCents(paidOnlineEurCents)} che hai pagato online, la differenza ti torna sulla carta.`
-      : "Paghi solo la parte già fatta: la scrive il professionista e puoi segnalare se non ti torna."
+      ? `${part} Se vale meno dei ${formatEurCents(paidOnlineEurCents)} che hai pagato online, la differenza ti torna sulla carta entro 14 giorni.`
+      : `${part} Poi paghi direttamente lui, non sul sito.`
     : paidOnlineEurCents > 0
       ? `Non paghi niente. I ${formatEurCents(paidOnlineEurCents)} che hai pagato online ti tornano tutti sulla carta entro 14 giorni.`
       : "Non paghi niente. Se hai già dato dei soldi al professionista, te li deve restituire entro 14 giorni.";

@@ -120,7 +120,7 @@ export function listRow(lead: ProfessionalLead, stage: RequestStage, booking: Pr
   let tag: ListRow["tag"] = { label: professionalStageLabel(stage, booking), fg: style.fg, bg: style.bg, plain: true };
   if (stage === "da_quotare" && gr.isUrgent) tag = { ...URGENT_TAG, plain: false };
   else if (stage === "modifica_richiesta") tag = { ...tag, plain: false };
-  else if (stage === "accettata" && isToClose(booking, wallNow)) {
+  else if (stage === "accettata" && !booking?.withdrawnAt && isToClose(booking, wallNow)) {
     tag = { label: TO_CLOSE_STYLE.label, fg: TO_CLOSE_STYLE.fg, bg: TO_CLOSE_STYLE.bg, plain: false };
   } else if (stage === "chiusa") tag = { ...tag, label: closedStageLabel(lead), plain: false };
   else if (group === "altre") tag = { ...tag, plain: false };

@@ -1913,7 +1913,8 @@ function DashboardAgendaContent() {
   // Prossimo appuntamento di oggi, con le azioni a portata di pollice.
   const nextBookingEntry =
     (bookings ?? [])
-      .filter((b) => b.status === "CONFIRMED")
+      // Fermo perché il cliente ci ha ripensato: niente "Naviga" né "Sto arrivando".
+      .filter((b) => b.status === "CONFIRMED" && !b.withdrawnAt)
       .flatMap((b) => {
         // Di un lavoro su più giorni conta l'orario di oggi (§310).
         const occurrence = jobOccurrenceOn(b.scheduledAt, b.scheduledEndAt, todayStr, b.skippedDays);

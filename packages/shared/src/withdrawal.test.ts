@@ -122,8 +122,8 @@ test("si recede nei 14 giorni finché il lavoro non è finito, una volta sola", 
 
 test("sotto il pulsante: gratis prima dell'inizio, poi solo la parte fatta", () => {
   const until = withdrawalEnd(at("2027-01-11"));
-  assert.equal(withdrawButtonNote(until, { started: false, paidOnline: true, start: "2027-01-15T09:00:00.000Z" }), "Se lo premi prima che il lavoro inizi, lo annulli senza spese e ti torna quello che hai pagato. Dopo, e fino a lunedì 25 gennaio, paghi solo la parte già fatta.");
+  assert.equal(withdrawButtonNote(until, { started: false, paidOnline: true, start: "2027-01-15T09:00:00.000Z" }), "Prima che il lavoro inizi lo annulli senza spese e ti torna quello che hai pagato. A lavoro iniziato puoi ancora ripensarci, fino a lunedì 25 gennaio, ma paghi la parte già fatta.");
   assert.equal(withdrawButtonNote(until, { started: false, paidOnline: false, start: "2027-02-15T09:00:00.000Z" }), "Annulla il lavoro senza spese: puoi farlo fino a lunedì 25 gennaio.");
-  assert.match(withdrawButtonNote(until, { started: true, paidOnline: true }), /paghi solo la parte già fatta/);
+  assert.match(withdrawButtonNote(until, { started: true, paidOnline: true }), /Paghi solo la parte già fatta/);
   assert.equal(withdrawnAtLabel("2026-12-23T14:42:00.000Z"), "mercoledì 23 dicembre 2026 alle 15:42");
 });

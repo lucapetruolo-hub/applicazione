@@ -76,7 +76,7 @@ describe("email Appuntamento prenotato come conferma del contratto (E4-04)", () 
     const before = render("JOB_WITHDRAWAL_RECEIVED", { ...receipt, started: false, paidOnline: true, refundEurCents: 4000 }).text.replace(/\u00a0/g, " ");
     for (const part of ["mercoledì 23 dicembre 2026 alle 15:42", "Recedo dal contratto", "non paghi niente", "40,00 €", "entro il 6 gennaio 2027"]) expect(before).toContain(part);
     const started = render("JOB_WITHDRAWAL_RECEIVED", { ...receipt, started: true, paidOnline: false, refundEurCents: 0 }).text;
-    expect(started).toContain("paghi solo quella");
+    expect(started).toContain("Paghi solo quella, mai più del preventivo");
     expect(started).not.toContain("sulla carta");
     expect(started).not.toContain("non paghi niente");
   });
