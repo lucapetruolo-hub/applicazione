@@ -6,6 +6,7 @@ export * from "./mapList";
 export * from "./fiscalDeadlines";
 export * from "./categories";
 export * from "./installerQualifications";
+export * from "./movingWork";
 export * from "./careJobs";
 export * from "./cities";
 export * from "./data/comuni";

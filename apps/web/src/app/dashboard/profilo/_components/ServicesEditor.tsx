@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from "react";
+import { useEffect, useId, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction } from "react";
 import { Search, X } from "lucide-react";
 import {
   MAX_PROFESSIONAL_SERVICES,
@@ -74,6 +74,8 @@ export function ServicesEditor({
   serviceCategory,
   datalistNames,
   invalidPrice,
+  blockedNote,
+  groupNote,
 }: {
   services: EditableService[];
   setServices: Dispatch<SetStateAction<EditableService[]>>;
@@ -83,6 +85,10 @@ export function ServicesEditor({
   datalistNames: string[];
   /** Prezzo sbagliato dopo "Salva profilo": bordo rosso finché non è corretto. */
   invalidPrice?: { index: number; which: "min" | "max" } | null;
+  /** Perché una prestazione non si può offrire (Traslochi e sgomberi), o null. */
+  blockedNote?: (name: string, slug: ProfessionalCategorySlug | null) => string | null;
+  /** Spiegazione o campo in più di un mestiere, sotto i suggeriti. */
+  groupNote?: (slug: ProfessionalCategorySlug, blockedNames: string[]) => ReactNode;
 }) {
   const [showAllSuggested, setShowAllSuggested] = useState<Record<string, boolean>>({});
   const [showMore, setShowMore] = useState(false);
@@ -122,16 +128,17 @@ export function ServicesEditor({
   }
   const addedNames = new Set(services.map((service) => canonicalServiceName(service.name)));
   const indexed = services.map((service, index) => ({ service, index }));
-  const groups: { key: string; slug: ProfessionalCategorySlug | null; label: string | null; rows: typeof indexed; suggested: string[] }[] =
+  const groups: { key: string; slug: ProfessionalCategorySlug | null; label: string | null; rows: typeof indexed; suggested: string[]; blocked: string[] }[] =
     categorySlugs.length > 0
       ? categorySlugs.map((slug) => ({
           key: slug,
           slug,
           label: PROFESSIONAL_CATEGORIES.find((category) => category.slug === slug)?.label ?? null,
           rows: indexed.filter(({ service }) => serviceCategory(service) === slug),
-          suggested: suggestedFor(slug).filter((name) => !addedNames.has(name)),
+          suggested: suggestedFor(slug).filter((name) => !addedNames.has(name) && !blockedNote?.(name, slug)),
+          blocked: suggestedFor(slug).filter((name) => !!blockedNote?.(name, slug)),
         }))
-      : [{ key: "tutte", slug: null, label: null, rows: indexed, suggested: [] }];
+      : [{ key: "tutte", slug: null, label: null, rows: indexed, suggested: [], blocked: [] }];
 
   return (
     <>
@@ -253,10 +260,13 @@ export function ServicesEditor({
               </YStack>
             ) : null}
 
+            {group.slug && groupNote ? groupNote(group.slug, group.blocked) : null}
+
             {group.rows.length > 0 ? (
               <YStack>
                 {group.rows.map(({ service, index }) => {
                   const summary = priceSummary(service);
+                  const blocked = service.name.trim() ? (blockedNote?.(service.name, group.slug) ?? null) : null;
                   const editing = service.open || !service.name.trim();
                   const label = service.name.trim() || "prestazione";
                   // Avviso solo sulla seconda delle due: il professionista decide quale tenere.
@@ -354,6 +364,11 @@ export function ServicesEditor({
                           </XStack>
                         </XStack>
                       )}
+                      {blocked ? (
+                        <Text fontSize={14} color={brand.urgenza} role="alert">
+                          {blocked}
+                        </Text>
+                      ) : null}
                       {similar ? (
                         <Text fontSize={14} color={brand.grafite70}>
                           Sembra uguale a &quot;{similar.trim()}&quot;: se è lo stesso lavoro, tienine uno solo.

@@ -738,6 +738,7 @@ export function ProfessionalDetailContent({
           installerQualificationsText(professional.installerQualifications ?? []) ||
           tradeCertificationTexts(professional.installerQualifications ?? []).length > 0 ||
           professional.fgasRegistrationNumber ||
+          professional.wasteRegisterNumber ||
           professional.hasLiabilityInsurance ? (
             <div className={`is_View ${styles.facts}`}>
               {professional.yearsOfExperience !== null ? (
@@ -786,6 +787,15 @@ export function ProfessionalDetailContent({
                     <a href={FGAS_REGISTRY_SEARCH_URL} target="_blank" rel="noopener noreferrer" className={styles.inlineLink}>
                       Controlla sul registro
                     </a>
+                  </span>
+                </div>
+              ) : null}
+              {/* Albo gestori ambientali: dichiarato, come il Registro F-gas (docs/changelog/2026-12-23-traslochi-senza-partita-iva.md). */}
+              {professional.wasteRegisterNumber ? (
+                <div className={`is_View ${styles.fact} ${styles.factTop}`}>
+                  <Icon name="badge-check" size={14} strokeWidth={1.5} color={brand.grafite70} />
+                  <span className={`is_Text ${styles.small} ${styles.grow}`}>
+                    Iscritto all&apos;Albo gestori ambientali (dichiarato) · n. {professional.wasteRegisterNumber}
                   </span>
                 </div>
               ) : null}

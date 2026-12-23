@@ -426,6 +426,10 @@ model ProfessionalProfile {
   // Numero di iscrizione al Registro F-gas dichiarato, solo con Climatizzazione
   // o Elettrodomestici (FGAS_CATEGORIES in packages/shared). Mai verificato.
   fgasRegistrationNumber       String?
+  // Numero di iscrizione all'Albo gestori ambientali dichiarato: serve per sgomberi e
+  // smaltimento in "Traslochi e sgomberi", solo con partita IVA. Mai verificato
+  // (docs/changelog/2026-12-23-traslochi-senza-partita-iva.md).
+  wasteRegisterNumber          String?
   hasLiabilityInsurance        Boolean   @default(false)
   // Preavviso per annullare scelto dal professionista: 24, 48 o 72 ore
   // (docs/CHANGELOG.md §347, CANCELLATION_NOTICE_OPTIONS in packages/shared).

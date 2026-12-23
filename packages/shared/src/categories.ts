@@ -365,6 +365,7 @@ export const POPULAR_SERVICES: Record<ProfessionalCategorySlug, string[]> = {
     "Trasloco lunga distanza",
     "Smontaggio e montaggio mobili",
     "Imballaggio oggetti",
+    "Carico e scarico, senza trasporto",
     "Trasporto con montacarichi",
     "Trasporto singoli mobili",
     "Sgombero cantine e appartamenti",
