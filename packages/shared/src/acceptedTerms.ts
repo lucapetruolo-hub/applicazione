@@ -9,6 +9,7 @@ import {
 import { TRADER_STATUS_COPY } from "./fiscalCompleteness";
 import { formatServicePriceRange } from "./professionals";
 import { termsVersionInForce } from "./termsChanges";
+import { EARLY_START_REQUEST_TEXT } from "./withdrawal";
 import { paymentChoiceIsOnline, quotePaymentSplit, quotePaymentSplitLine, type JobPaymentChoice } from "./onlinePayments";
 
 /**
@@ -64,6 +65,8 @@ export type AcceptedTerms = {
   freeCancellationUntil: string;
   /** Fine del ripensamento di 14 giorni; null se non c'era, assente nei lavori accettati prima del 23/12/2026. */
   withdrawalUntil?: string | null;
+  /** Le parole della casella "Chiedo di iniziare prima…" spuntata accettando, con l'ora in `acceptedAt` (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). */
+  earlyStartRequest?: string | null;
   /**
    * Il cliente ha letto "gratuito fino a…" e il lavoro è nato dopo quella
    * scadenza (pagamento finito su Stripe oltre l'ora): non ha mai potuto
@@ -98,6 +101,8 @@ export function buildAcceptedTerms(input: {
   now?: Date;
   /** Fine del ripensamento di 14 giorni, se c'è (withdrawal.ts). */
   withdrawalUntil?: Date | null;
+  /** Il cliente ha spuntato la casella per iniziare prima dei 14 giorni. */
+  earlyStartRequested?: boolean;
   items?: { name: string; priceMinEurCents: number | null; priceMaxEurCents: number | null }[];
   /** Lavora da privato: il cliente ha letto che i diritti del consumatore non valgono. */
   privateSeller?: boolean;
@@ -137,6 +142,7 @@ export function buildAcceptedTerms(input: {
     cancellationNoticeHours: input.hours,
     freeCancellationUntil: freeCancellationDeadline(input.start, input.hours, input.withdrawalUntil).toISOString(),
     withdrawalUntil: input.withdrawalUntil?.toISOString() ?? null,
+    earlyStartRequest: input.withdrawalUntil && input.earlyStartRequested ? EARLY_START_REQUEST_TEXT : null,
     depositRefundedIfLate: input.lateCancelKeepsDeposit === true && phaseSeen === "free" && phaseAtAcceptance !== "free",
     seenAt: input.seenAt ? new Date(input.seenAt).toISOString() : null,
     acceptedAt: now.toISOString(),

@@ -714,6 +714,8 @@ export const proposeQuoteDateSchema = z.object({
    * preventivo (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
    */
   bookingId: z.guid().optional(),
+  /** Appuntamento anticipato dentro i 14 giorni: il cliente ha spuntato la casella (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). */
+  earlyStartRequested: z.boolean().optional(),
   /**
    * Richiesta esplicita dell'utente: quando il professionista usa
    * "Proponi un'altra data" (counter-propose-date) o il cliente sceglie
@@ -826,7 +828,10 @@ export const bookingExtraItemSchema = z.object({
   photoUrls: z.array(z.string().url()).max(3).default([]),
 });
 export type BookingExtraItemInput = z.infer<typeof bookingExtraItemSchema>;
-export const bookingExtraItemAnswerSchema = z.object({ accept: z.boolean() });
+export const bookingExtraItemAnswerSchema = z.object({ accept: z.boolean(), earlyStartRequested: z.boolean().optional() });
+/** "Accetta nuova data": corpo facoltativo, la casella serve solo se si anticipa dentro i 14 giorni. */
+export const confirmQuoteDateSchema = z.object({ earlyStartRequested: z.boolean().optional() }).prefault({});
+export type ConfirmQuoteDateInput = z.infer<typeof confirmQuoteDateSchema>;
 export type BookingExtraItemAnswerInput = z.infer<typeof bookingExtraItemAnswerSchema>;
 /**
  * "No, solo per oggi" con il diario del giorno (docs/changelog/2026-12-10-lavori-diario-del-giorno.md):

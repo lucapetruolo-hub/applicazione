@@ -1,6 +1,8 @@
 import { Body, Controller, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import {
+  confirmQuoteDateSchema,
+  type ConfirmQuoteDateInput,
   counterProposeQuoteDateSchema,
   extraDaysSchema,
   type ExtraDaysInput,
@@ -41,8 +43,8 @@ export class QuotesController {
 
   @UseGuards(JwtAuthGuard)
   @Post(":id/confirm-proposed-date")
-  confirmProposedDate(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
-    return this.quotesService.confirmProposedDate(req.user.userId, id);
+  confirmProposedDate(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body(new ZodValidationPipe(confirmQuoteDateSchema)) body: ConfirmQuoteDateInput) {
+    return this.quotesService.confirmProposedDate(req.user.userId, id, body.earlyStartRequested === true);
   }
 
   @UseGuards(JwtAuthGuard)

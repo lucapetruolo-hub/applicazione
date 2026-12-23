@@ -249,6 +249,8 @@ export const TERMS_CHANGES: readonly TermsChange[] = [
       // docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md
       "Punti 5 e 11: nei 14 giorni dall'accettazione il cliente che annulla riprende sempre l'acconto. Dopo, se annulla tardi e il preventivo lo prevede, al professionista resta al massimo il 30% del prezzo.",
       "Punto 11: il recesso vale anche per i lavori urgenti; non vale per le babysitter e per i traslochi con una data fissata.",
+      // docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md
+      "Punto 11: se il lavoro inizia prima dei 14 giorni, il cliente lo chiede con una casella. Prima di accettare vede i contatti di chi esegue il lavoro. Aggiunto il modulo per ripensarci.",
     ],
     // Prima del lancio: nessun avviso agli account di prova.
     notify: false,

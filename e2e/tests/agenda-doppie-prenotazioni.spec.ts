@@ -77,7 +77,7 @@ const accept = (token: string, quoteId: string) =>
   fetch(`${API_URL}/bookings/from-quote/${quoteId}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ paymentMethod: "DIRECT" }),
+    body: JSON.stringify({ paymentMethod: "DIRECT", earlyStartRequested: true }),
   });
 
 test.describe("doppie prenotazioni", () => {

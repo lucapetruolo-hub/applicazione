@@ -56,8 +56,7 @@ import {
   MOVING_NEEDS_VAT_MESSAGE,
   movingRequestAllowed,
   movingServiceBlocked,
-  movingWork,
-} from "@professionisti/shared";
+  movingWork, needsEarlyStartRequest, EARLY_START_REQUIRED_MESSAGE } from "@professionisti/shared";
 import { MOVING_WORKER_SELECT, movingWorkerOf } from "../guided-requests/moving-worker";
 import { ACTIVE_QUOTE_STATUSES } from "../request-board/board-rules";
 import { PRISMA } from "../prisma/prisma.module";
@@ -98,7 +97,7 @@ type BookedDateChange = {
     clientProposedSkippedDays: string[];
     guidedRequest: { clientId: string; serviceMode: "HOME" | "ONLINE" | null };
   };
-  booking: { id: string; status: string; scheduledAt: Date; scheduledEndAt: Date | null; skippedDays: string[]; serviceMode: "HOME" | "ONLINE" | null; quoteId: string | null };
+  booking: { id: string; status: string; scheduledAt: Date; scheduledEndAt: Date | null; skippedDays: string[]; serviceMode: "HOME" | "ONLINE" | null; quoteId: string | null; withdrawalUntil: Date | null; earlyStartRequestedAt: Date | null };
   answeredBy: "CLIENT" | "PROFESSIONAL";
   professionalUserId: string;
 };
@@ -722,6 +721,9 @@ export class QuotesService {
     if (booking) {
       if (!change) throw new BadRequestException("È la data dell'appuntamento: scegline un'altra. Per dire qualcosa al professionista scrivigli in chat.");
       if (!appointmentStillAhead(proposedDate, proposedEndDate)) throw new BadRequestException("Scegli una data che deve ancora venire.");
+      // Anticipato dentro i 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+      const earlyStart = !booking.earlyStartRequestedAt && needsEarlyStartRequest(proposedDate, booking.withdrawalUntil);
+      if (earlyStart && !input.earlyStartRequested) throw new BadRequestException(EARLY_START_REQUIRED_MESSAGE);
       const now = new Date();
       // Il preventivo resta accettato e l'appuntamento com'era finché il
       // professionista non risponde; la proposta sta dove sta sempre.
@@ -735,6 +737,7 @@ export class QuotesService {
           // Proporre un'altra data vuol dire che a quella di adesso non c'è.
           data: {
             rescheduleRequestedAt: now,
+            ...(earlyStart ? { earlyStartRequestedAt: now } : {}),
             rescheduleProposedBy: "CLIENT",
             rescheduleReminderAt: null,
             rescheduleLastCallAt: null,
@@ -865,11 +868,11 @@ export class QuotesService {
    * acconto, e la trattenuta non si applicava. La fascia si ricontrolla
    * all'accettazione del cliente, come per ogni preventivo.
    */
-  async confirmProposedDate(professionalUserId: string, quoteId: string): Promise<{ bookingId: string | null }> {
+  async confirmProposedDate(professionalUserId: string, quoteId: string, earlyStartRequested = false): Promise<{ bookingId: string | null }> {
     // Appuntamento già fissato con un'altra data proposta: si sposta. Accetta
     // chi non l'ha proposta, cliente o professionista.
     const pending = await this.bookedDateChangeToAnswer(professionalUserId, quoteId);
-    if (pending) return this.moveBookingToProposedDate(pending);
+    if (pending) return this.moveBookingToProposedDate(pending, earlyStartRequested);
 
     const professionalProfile = await this.prisma.professionalProfile.findUnique({ where: { userId: professionalUserId } });
     if (!professionalProfile) {
@@ -1068,7 +1071,7 @@ export class QuotesService {
    * l'appuntamento si sposta con acconto e pagamento com'erano, e
    * promemoria e risposte del cliente ripartono da capo per la nuova data.
    */
-  private async moveBookingToProposedDate({ quote, booking, answeredBy, professionalUserId }: BookedDateChange) {
+  private async moveBookingToProposedDate({ quote, booking, answeredBy, professionalUserId }: BookedDateChange, earlyStartRequested = false) {
     const professionalProfileId = quote.professionalProfileId;
     const now = new Date();
     const scheduledAt = quote.clientProposedDate;
@@ -1089,6 +1092,10 @@ export class QuotesService {
     if (!appointmentStillAhead(scheduledAt, scheduledEndAt, now)) {
       throw new BadRequestException("La data proposta è già passata: proponine un'altra.");
     }
+    // Anticipato dentro i 14 giorni: chi accetta è il cliente, serve la sua richiesta. Se la data
+    // l'ha proposta lui, l'ha già spuntata proponendola (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+    const earlyStart = !extraDay && !booking.earlyStartRequestedAt && needsEarlyStartRequest(scheduledAt, booking.withdrawalUntil);
+    if (answeredBy === "CLIENT" && earlyStart && !earlyStartRequested) throw new BadRequestException(EARLY_START_REQUIRED_MESSAGE);
     const mode = quote.guidedRequest.serviceMode;
     const maxBookings = await this.proposedSlotCapacity(professionalProfileId, scheduledAt, mode);
     const { dayStart, dayEnd } = utcDay(scheduledAt);
@@ -1112,6 +1119,7 @@ export class QuotesService {
                   scheduledEndAt,
                   skippedDays,
                   arrivalTime: null,
+                  ...(answeredBy === "CLIENT" && earlyStart ? { earlyStartRequestedAt: now } : {}),
                   ...NO_DATE_CHANGE,
                   // Nuova data: promemoria e risposte da capo.
                   reminderSentAt: null,

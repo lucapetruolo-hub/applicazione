@@ -130,7 +130,8 @@ export async function acceptQuote(clientId: string, quoteId: string): Promise<Re
   const response = await fetch(`${API_URL}/bookings/from-quote/${quoteId}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${testToken(clientId)}` },
-    body: JSON.stringify({ paymentMethod: "DIRECT" }),
+    // Il cliente ha spuntato "Chiedo di iniziare prima dei 14 giorni".
+    body: JSON.stringify({ paymentMethod: "DIRECT", earlyStartRequested: true }),
   });
   if (past) {
     await db.quote.update({ where: { id: quoteId }, data: { estimatedStartDate: start, estimatedEndDate: end } });
@@ -159,3 +160,8 @@ export async function pageAsClient(browser: Browser, clientId: string, device: {
 
 export const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true };
 export const COMPUTER = { viewport: { width: 1280, height: 900 }, isMobile: false };
+
+/** Spunta "Chiedo di iniziare prima dei 14 giorni" nella finestra o nel riquadro aperto. */
+export async function askEarlyStart(page: Page) {
+  await page.getByTestId("early-start").getByRole("checkbox").check();
+}

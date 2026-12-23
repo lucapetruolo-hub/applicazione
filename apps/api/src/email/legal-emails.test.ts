@@ -62,6 +62,14 @@ describe("email Appuntamento prenotato come conferma del contratto (E4-04)", () 
     expect(lateCancelDepositNotice(true, split, start, 24, new Date("2026-11-20T09:00:00.000Z"), end)).toBe("L'appuntamento è già iniziato: non si può più annullare.");
   });
 
+  // docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md
+  it("col ripensamento porta dentro l'email il giorno, come si fa, la casella spuntata, i contatti e il modulo", () => {
+    const seller = { name: "Idraulica Rossi", vatNumber: "01234567890", address: "Via Roma 1, 04100 Latina (LT)", phone: "+393331234567", email: "rossi@test.it" };
+    const text = render("BOOKING_CONFIRMED", { withdrawalUntil: "2026-12-04T23:59:00.000Z", earlyStartRequest: "Chiedo di iniziare prima dei 14 giorni.", seller }).text;
+    for (const part of ["fino a venerdì 4 dicembre", "premi \"Annulla il lavoro\"", "Chiedo di iniziare prima dei 14 giorni.", "Via Roma 1, 04100 Latina (LT)", "rossi@test.it", "notifico il recesso"]) expect(text).toContain(part);
+    expect(render("BOOKING_CONFIRMED", { notice: "24 ore" }).text).not.toContain("Se ci ripensi");
+  });
+
   it("senza prezzo né dati fiscali resta valida", () => {
     const email = render("BOOKING_CONFIRMED", { payment: "Pagamento diretto al professionista", notice: "24 ore" });
     expect(email.text).not.toContain("Prezzo:");

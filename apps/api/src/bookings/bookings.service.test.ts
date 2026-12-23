@@ -84,6 +84,62 @@ function baseQuote(overrides: Record<string, unknown> = {}) {
   };
 }
 
+// docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md
+describe("casella per iniziare prima dei 14 giorni", () => {
+  const trader = { userId: "pro-user-1", businessName: "Idraulica Rossi", fiscalProfile: { entityType: "SOLE_PROPRIETOR" } };
+  const tomorrow = () => new Date(Date.now() + 24 * 60 * 60_000);
+  const accept = async (quote: Record<string, unknown>, earlyStart?: boolean) => {
+    const context = buildService();
+    (context.prisma.quote.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(baseQuote(quote));
+    (context.prisma.booking.create as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "b1" });
+    const result = context.service.createFromQuote("client-1", "quote-1", "DIRECT", undefined, { earlyStart });
+    return { ...context, result };
+  };
+
+  it("domani, con partita IVA: senza casella non si accetta, con la casella resta scritto quando e cosa", async () => {
+    const soon = { estimatedStartDate: tomorrow(), estimatedEndDate: null, professionalProfile: trader };
+    const refused = await accept(soon);
+    await expect(refused.result).rejects.toThrow("spunta la casella");
+    expect(refused.prisma.booking.create).not.toHaveBeenCalled();
+
+    const { prisma, result } = await accept(soon, true);
+    await result;
+    const data = (prisma.booking.create as ReturnType<typeof vi.fn>).mock.calls[0]![0].data;
+    expect(data.earlyStartRequestedAt).toBeInstanceOf(Date);
+    expect(data.acceptedTerms.earlyStartRequest).toContain("Chiedo di iniziare prima che finiscano i 14 giorni");
+  });
+
+  it("dopo i 14 giorni, o con chi lavora da privato, la casella non serve", async () => {
+    await expect((await accept({ professionalProfile: trader })).result).resolves.toMatchObject({ bookingId: "b1" });
+    const isPrivate = { ...trader, fiscalProfile: { entityType: "PRIVATE_INDIVIDUAL" } };
+    const { prisma, result } = await accept({ estimatedStartDate: tomorrow(), estimatedEndDate: null, professionalProfile: isPrivate }, true);
+    await result;
+    expect((prisma.booking.create as ReturnType<typeof vi.fn>).mock.calls[0]![0].data.earlyStartRequestedAt).toBeNull();
+  });
+});
+
+describe("contatti di chi esegue il lavoro prima di accettare", () => {
+  const profile = (entityType: string) => ({
+    businessName: "Idraulica Rossi",
+    user: { email: "rossi@test.it", phone: "+393331234567" },
+    fiscalProfile: { entityType, businessName: "Idraulica Rossi", vatNumber: "01234567890", registeredStreet: "Via Roma", registeredHouseNumber: "1", registeredPostalCode: "04100", registeredCity: "Latina", registeredProvince: "LT" },
+  });
+  const ask = (entityType: string, quote: Record<string, unknown> = {}, clientId = "client-1") => {
+    const { service, prisma } = buildService({ professionalProfile: { findUnique: vi.fn().mockResolvedValue(profile(entityType)) } });
+    (prisma.quote.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(baseQuote(quote));
+    return service.sellerContacts(clientId, "quote-1");
+  };
+
+  it("li vede solo il cliente di quel preventivo, finché può accettarlo, e mai per un privato", async () => {
+    await expect(ask("BUSINESS")).resolves.toMatchObject({ seller: { address: "Via Roma 1, 04100 Latina (LT)", phone: "+393331234567", email: "rossi@test.it" } });
+    // La residenza di una ditta individuale non si mostra mai: solo la città.
+    await expect(ask("SOLE_PROPRIETOR")).resolves.toMatchObject({ seller: { address: "Latina (LT)", phone: "+393331234567" } });
+    await expect(ask("PRIVATE_INDIVIDUAL")).resolves.toEqual({ seller: null });
+    await expect(ask("SOLE_PROPRIETOR", {}, "altro")).rejects.toThrow("non trovato");
+    await expect(ask("SOLE_PROPRIETOR", { status: "REJECTED" })).rejects.toThrow("non è più disponibile");
+  });
+});
+
 describe("BookingsService.createFromQuote", () => {
   it("rifiuta se il preventivo non esiste", async () => {
     const { service, prisma } = buildService();

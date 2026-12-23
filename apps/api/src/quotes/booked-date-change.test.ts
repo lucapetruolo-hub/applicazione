@@ -193,6 +193,25 @@ describe("Altra data per un appuntamento già fissato, dalla proposta standard",
     await expect(service.confirmProposedDate("c1", "q1")).rejects.toThrow("Hai proposto tu");
   });
 
+  // docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md
+  it("anticipare dentro i 14 giorni chiede la casella a chi è il cliente, sia se propone sia se accetta", async () => {
+    const until = new Date("2099-03-20T23:59:00.000Z");
+    const proposing = setup();
+    proposing.booking.withdrawalUntil = until;
+    await expect(proposing.service.proposeDate("c1", "q1", PROPOSAL)).rejects.toThrow("spunta la casella");
+    await proposing.service.proposeDate("c1", "q1", { ...PROPOSAL, earlyStartRequested: true });
+    expect(proposing.booking.earlyStartRequestedAt).toBeInstanceOf(Date);
+    // Il professionista accetta senza caselle.
+    await proposing.service.confirmProposedDate("pro1", "q1");
+
+    const answering = setup();
+    answering.booking.withdrawalUntil = until;
+    await answering.service.counterProposeDate("pro1", "q1", { date: "2099-03-13", startTime: "09:00", endTime: "11:00", note: "Il 10 non riesco", isManual: true });
+    await expect(answering.service.confirmProposedDate("c1", "q1")).rejects.toThrow("spunta la casella");
+    await answering.service.confirmProposedDate("c1", "q1", true);
+    expect(answering.booking.earlyStartRequestedAt).toBeInstanceOf(Date);
+  });
+
   it("\"Modifica\" del professionista: il cliente accetta e l'appuntamento si sposta", async () => {
     const { service, booking, quote, notify, log } = setup();
     await service.proposeDate("c1", "q1", PROPOSAL);

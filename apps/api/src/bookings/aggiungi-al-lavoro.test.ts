@@ -86,6 +86,15 @@ describe("Aggiungi al lavoro", () => {
     await expect(service.answerExtraItem("c1", "b1", "x1", false, TUESDAY)).rejects.toThrow("cambiata");
   });
 
+  // docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md
+  it("dove vale il ripensamento la voce si accetta solo con la casella, e resta scritto quando", async () => {
+    const { service, store } = setup({ withdrawalUntil: new Date("2026-12-15T23:59:00.000Z") }, [{ id: "x1", name: "Stuccatura", priceEurCents: 12000 }]);
+    await expect(service.answerExtraItem("c1", "b1", "x1", true, TUESDAY)).rejects.toThrow("spunta la casella");
+    expect(store[0]!.status).toBe("PROPOSED");
+    await service.answerExtraItem("c1", "b1", "x1", true, TUESDAY, true);
+    expect(store[0]).toMatchObject({ status: "ACCEPTED", earlyStartRequestedAt: TUESDAY });
+  });
+
   it("il cliente rifiuta, un estraneo no, a lavoro chiuso no", async () => {
     const { service, store } = setup({}, [{ id: "x1", name: "Stuccatura", priceEurCents: 12000 }]);
     await expect(service.answerExtraItem("c2", "b1", "x1", true, TUESDAY)).rejects.toThrow("non è tuo");

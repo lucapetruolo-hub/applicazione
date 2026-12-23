@@ -41,8 +41,7 @@ import {
   CARE_MEETING_QUOTE_NOTE,
   type CareMeetingMode,
   withdrawalEnd,
-  offerCancellationMoney,
-} from "@professionisti/shared";
+  offerCancellationMoney, EARLY_START_REQUEST_TEXT, EARLY_START_REQUIRED_MESSAGE, needsEarlyStartRequest, type QuoteSellerContacts } from "@professionisti/shared";
 import { PaymentChoice, PaymentOffer, paymentSplit, selectablePaymentChoices } from "@/components/PaymentChoice";
 import { useOnlinePayments } from "@/lib/onlinePayments";
 import { Avatar, Badge, BadgeInfo, Icon, InfoTip, ProfessionalKindBadge, Text, XStack, YStack, brand } from "@professionisti/ui";
@@ -52,6 +51,7 @@ import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { ClientEmailVerificationCard } from "@/components/ClientEmailVerificationCard";
 import { CardButton } from "@/components/CardButton";
+import { EarlyStartCheckbox } from "@/components/EarlyStartCheckbox";
 import { ContactButton } from "@/components/ContactButton";
 import { ScheduleChangeBox } from "@/components/ScheduleChangeBox";
 import { useDismissableUnreadCount } from "@/lib/useDismissableUnreadCount";
@@ -134,7 +134,7 @@ export function QuoteCard({
   notChosen?: boolean;
   token: string;
   onChanged: () => void;
-  onAcceptQuote: (quoteId: string, paymentMethod: JobPaymentChoice, invoiceRequest?: ClientInvoiceRequestInput, seen?: SeenCancellationTerms) => Promise<void>;
+  onAcceptQuote: (quoteId: string, paymentMethod: JobPaymentChoice, invoiceRequest?: ClientInvoiceRequestInput, seen?: SeenCancellationTerms, earlyStartRequested?: boolean) => Promise<void>;
   /** Richiesta di origine, per i messaggi. */
   guidedRequestId: string;
   /** Modalità della richiesta originale — filtra le fasce proponibili a quelle che offrono questa modalità. */
@@ -240,6 +240,25 @@ export function QuoteCard({
     }
   }
 
+  // Lavoro dentro i 14 giorni: casella da spuntare, e contatti di chi esegue il lavoro letti
+  // solo a finestra aperta (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+  const earlyStartNeeded = quote.withdrawalApplies && needsEarlyStartRequest(quote.estimatedStartDate, withdrawalEnd(now));
+  const [earlyStart, setEarlyStart] = useState(false);
+  const [seller, setSeller] = useState<QuoteSellerContacts | null>(null);
+  useEffect(() => {
+    if (!choosingPayment || !quote.withdrawalApplies) return;
+    let active = true;
+    apiClient
+      .quoteSellerContacts(token, quote.id)
+      .then((result) => {
+        if (active) setSeller(result.seller);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [choosingPayment, quote.id, quote.withdrawalApplies, token]);
+
   /** `emailJustVerified`: appena confermata, l'utente in memoria può essere ancora quello di prima (il server controlla comunque). */
   async function handleAccept(chosen: JobPaymentChoice | null = paymentMethod, emailJustVerified = false) {
     setError(null);
@@ -262,11 +281,15 @@ export function QuoteCard({
       setInvoiceErrors({});
       invoiceRequest = parsed.data;
     }
+    if (earlyStartNeeded && !earlyStart) {
+      setError(EARLY_START_REQUIRED_MESSAGE);
+      return;
+    }
     setIsAccepting(true);
     try {
       // Cosa c'era scritto sopra "Accetta": il server controlla che valga ancora (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
       const seen = seenTermsRef.current;
-      await onAcceptQuote(quote.id, method, invoiceRequest, seen.phase === "over" ? undefined : { phase: seen.phase, at: seen.at.toISOString() });
+      await onAcceptQuote(quote.id, method, invoiceRequest, seen.phase === "over" ? undefined : { phase: seen.phase, at: seen.at.toISOString() }, earlyStartNeeded);
     } catch (err) {
       if (err instanceof ApiError && err.code === "EMAIL_NOT_VERIFIED") {
         setNeedsEmail(true);
@@ -694,7 +717,7 @@ export function QuoteCard({
                   </YStack>
                 ) : null}
                 {paymentMethod ? (
-                  <QuoteAcceptSummary quote={offerQuote} priceTotals={priceTotals} payment={paymentMethod} onlinePayments={onlinePayments} now={now}>
+                  <QuoteAcceptSummary quote={offerQuote} priceTotals={priceTotals} payment={paymentMethod} onlinePayments={onlinePayments} now={now} seller={seller}>
                     {/* Fattura chiesta al professionista, non a noi (§378): qui, quando si è deciso (05/11/2026). */}
                     <YStack gap="3">
                       <InvoiceRequestToggle professionalName={quote.businessName} checked={invoiceWanted} receipt={quote.professionalKind === "PRIVATE"} onToggle={() => void toggleInvoice()} />
@@ -706,6 +729,17 @@ export function QuoteCard({
                       ) : null}
                     </YStack>
                   </QuoteAcceptSummary>
+                ) : null}
+                {paymentMethod && earlyStartNeeded ? (
+                  <EarlyStartCheckbox
+                    text={EARLY_START_REQUEST_TEXT}
+                    checked={earlyStart}
+                    error={error === EARLY_START_REQUIRED_MESSAGE}
+                    onChange={(checked) => {
+                      setEarlyStart(checked);
+                      setError(null);
+                    }}
+                  />
                 ) : null}
                 {needsEmail ? (
                   <ClientEmailVerificationCard

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
 import { API_URL, WEB_URL } from "../fixtures/env";
-import { acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, PHONE, testToken, wallDay, wallFromNow, worksAs } from "../fixtures/preventivi";
+import { acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, PHONE, testToken, wallDay, wallFromNow, worksAs, askEarlyStart } from "../fixtures/preventivi";
 
 /**
  * Dal preventivo accettato al biglietto dell'appuntamento (docs/CHANGELOG.md
@@ -86,6 +86,7 @@ test("percorso completo: Accetta, Appuntamento prenotato, biglietto con calendar
   // Prima il riepilogo, poi l'impegno (collaudo A-07, M-02).
   await expect(card.getByRole("heading", { name: "Accetta il preventivo" })).toBeVisible();
   await expect(card.getByRole("link", { name: "Recesso e annullamento" })).toBeVisible();
+  await askEarlyStart(page);
   await card.getByText("Accetta con obbligo di pagare", { exact: true }).click();
 
   // Schermata di conferma: titolo con il cursore sopra, per chi usa il lettore di schermo.
@@ -211,7 +212,7 @@ test("annullare con la pagina aperta: la frase cambia da sola e il server chiede
   const response = await fetch(`${API_URL}/bookings/from-quote/${late.quotes[0].id}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${testToken(client.id)}` },
-    body: JSON.stringify({ paymentMethod: "DIRECT", seenCancellationPhase: "free", seenTermsAt: new Date().toISOString() }),
+    body: JSON.stringify({ paymentMethod: "DIRECT", earlyStartRequested: true, seenCancellationPhase: "free", seenTermsAt: new Date().toISOString() }),
   });
   expect(response.status, await response.clone().text()).toBe(409);
   expect(((await response.json()) as { message: string }).message).toBe("Il tempo per annullare gratis è appena scaduto: rileggi e conferma.");
@@ -221,7 +222,7 @@ test("annullare con la pagina aperta: la frase cambia da sola e il server chiede
   const ok = await fetch(`${API_URL}/bookings/from-quote/${late.quotes[0].id}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${testToken(client.id)}` },
-    body: JSON.stringify({ paymentMethod: "DIRECT", seenCancellationPhase: "late", seenTermsAt: new Date().toISOString() }),
+    body: JSON.stringify({ paymentMethod: "DIRECT", earlyStartRequested: true, seenCancellationPhase: "late", seenTermsAt: new Date().toISOString() }),
   });
   expect(ok.status, await ok.clone().text()).toBe(201);
   const { bookingId } = (await ok.json()) as { bookingId: string };

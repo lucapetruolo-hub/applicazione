@@ -104,7 +104,14 @@ export class BookingsController {
   @UseGuards(JwtAuthGuard, VerifiedEmailGuard)
   @Post("from-quote/:quoteId")
   createFromQuote(@Req() req: AuthenticatedRequest, @Param("quoteId") quoteId: string, @Body(new ZodValidationPipe(acceptQuoteSchema)) body: AcceptQuoteInput) {
-    return this.bookingsService.createFromQuote(req.user.userId, quoteId, body.paymentMethod, body.invoiceRequest, { phase: body.seenCancellationPhase, at: body.seenTermsAt });
+    return this.bookingsService.createFromQuote(req.user.userId, quoteId, body.paymentMethod, body.invoiceRequest, { phase: body.seenCancellationPhase, at: body.seenTermsAt, earlyStart: body.earlyStartRequested });
+  }
+
+  /** Contatti di chi esegue il lavoro, letti aprendo "Accetta il preventivo" (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). */
+  @UseGuards(JwtAuthGuard)
+  @Get("from-quote/:quoteId/seller")
+  sellerContacts(@Req() req: AuthenticatedRequest, @Param("quoteId") quoteId: string) {
+    return this.bookingsService.sellerContacts(req.user.userId, quoteId);
   }
 
   /** Ritorno dalla pagina dell'acconto: se Stripe dice pagato, il lavoro nasce subito (collaudo 08/11, E3-06). */
@@ -285,7 +292,7 @@ export class BookingsController {
     @Param("itemId") itemId: string,
     @Body(new ZodValidationPipe(bookingExtraItemAnswerSchema)) body: BookingExtraItemAnswerInput,
   ) {
-    return this.bookingsService.answerExtraItem(req.user.userId, id, itemId, body.accept);
+    return this.bookingsService.answerExtraItem(req.user.userId, id, itemId, body.accept, undefined, body.earlyStartRequested === true);
   }
 
   /** "Tappa finita" del professionista (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md). */

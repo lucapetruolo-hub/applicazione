@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import type { ClientBooking, ClientGuidedRequest } from "@professionisti/api-client";
-import { bookingCancellationMoney, jobDayCount, quotePriceTotals, rescheduleCancellationLine } from "@professionisti/shared";
+import { bookingCancellationMoney, jobDayCount, quotePriceTotals, rescheduleCancellationLine, EARLY_START_REQUEST_TEXT, EARLY_START_REQUIRED_MESSAGE, needsEarlyStartRequest } from "@professionisti/shared";
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { CardButton } from "@/components/CardButton";
+import { EarlyStartCheckbox } from "@/components/EarlyStartCheckbox";
 import { ItalianDateInput } from "@/components/ItalianDateInput";
 import { ItalianTimeInput } from "@/components/ItalianTimeInput";
 import { textareaStyle } from "./clientRequestHelpers";
@@ -92,6 +93,12 @@ export function QuoteDateChooser({
     };
   }, [quote.professionalProfileId, serviceMode, from.start]);
 
+  // Appuntamento fissato e anticipato dentro i 14 giorni: serve la casella (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+  const [pickedDate = "", pickedStart = ""] = useManual ? [manualDate, manualStartTime] : selectedSlotKey.split("|");
+  const picked = /^\d{4}-\d{2}-\d{2}$/.test(pickedDate) && /^\d{2}:\d{2}$/.test(pickedStart) ? `${pickedDate}T${pickedStart}:00.000Z` : null;
+  const earlyStartNeeded = !!booking && !!picked && !booking.earlyStartRequested && needsEarlyStartRequest(picked, booking.withdrawalUntil);
+  const [earlyStart, setEarlyStart] = useState(false);
+
   async function handleProposeDate() {
     let date: string;
     let startTime: string;
@@ -114,12 +121,13 @@ export function QuoteDateChooser({
       [date, startTime, endTime] = parts as [string, string, string];
       isManual = false;
     }
+    if (earlyStartNeeded && !earlyStart) return setError(EARLY_START_REQUIRED_MESSAGE);
     setError(null);
     setIsProposing(true);
     try {
       // Una sola visita di un lavoro ricorrente (docs/changelog/2026-11-18-sposta-e-terminato-in-anticipo.md).
       const bookingId = booking?.recurring ? booking.id : undefined;
-      await apiClient.proposeQuoteDate(token, quote.id, { date, startTime, endTime, note: proposeNote.trim() || undefined, isManual: isManual || undefined, bookingId });
+      await apiClient.proposeQuoteDate(token, quote.id, { date, startTime, endTime, note: proposeNote.trim() || undefined, isManual: isManual || undefined, bookingId, earlyStartRequested: earlyStartNeeded || undefined });
       setProposeNote("");
       onSent();
     } catch (err) {
@@ -193,7 +201,7 @@ export function QuoteDateChooser({
                   start: `${date}T${startTime}:00.000Z`,
                   end: endTime && /^\d{2}:\d{2}$/.test(endTime) ? `${date}T${endTime}:00.000Z` : null,
                   hours: booking.cancellationNoticeHours,
-    withdrawalUntil: booking.withdrawalUntil,
+                  withdrawalUntil: booking.withdrawalUntil,
                   money: bookingCancellationMoney(booking.payment, booking.lateCancelKeepsDeposit, quotePriceTotals(booking.quoteItems)),
                   audience: "client",
                   now,
@@ -215,6 +223,17 @@ export function QuoteDateChooser({
             <Text fontSize={12} color={brand.grafite70}>
               Il lavoro dura {jobDayCount(quote.estimatedStartDate, quote.estimatedEndDate, quote.skippedDays)} giorni: scegli il primo giorno e l&apos;orario di ogni giorno.
             </Text>
+          ) : null}
+          {earlyStartNeeded ? (
+            <EarlyStartCheckbox
+              text={EARLY_START_REQUEST_TEXT}
+              checked={earlyStart}
+              error={error === EARLY_START_REQUIRED_MESSAGE}
+              onChange={(checked) => {
+                setEarlyStart(checked);
+                setError(null);
+              }}
+            />
           ) : null}
           <textarea aria-label="Dettagli aggiuntivi" value={proposeNote} onChange={(e) => setProposeNote(e.target.value)} placeholder="Dettagli aggiuntivi (opzionale): es. posso solo dopo le 17" rows={2} style={textareaStyle} />
           <XStack gap="2" flexWrap="wrap">

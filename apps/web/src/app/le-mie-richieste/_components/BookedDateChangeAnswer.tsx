@@ -3,11 +3,12 @@
 import { useState } from "react";
 import type { ClientBooking } from "@professionisti/api-client";
 import { CancelRulesText } from "@/components/CancelRulesText";
-import { bookingCancellationMoney, jobDayCount, quotePriceTotals, rescheduleCancellationLine, rescheduleFreeCancelText, type BookingDateChange } from "@professionisti/shared";
+import { bookingCancellationMoney, jobDayCount, quotePriceTotals, rescheduleCancellationLine, rescheduleFreeCancelText, type BookingDateChange, EARLY_START_REQUEST_TEXT, EARLY_START_REQUIRED_MESSAGE, needsEarlyStartRequest } from "@professionisti/shared";
 import { useMinuteClock } from "@/lib/useMinuteClock";
 import { Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { CardButton } from "@/components/CardButton";
+import { EarlyStartCheckbox } from "@/components/EarlyStartCheckbox";
 import { ScheduleChangeBox } from "@/components/ScheduleChangeBox";
 import { DateRoundsHint } from "@/components/DateRoundsHint";
 import { formatQuoteDateRange } from "./QuoteCard";
@@ -53,11 +54,16 @@ export function BookedDateChangeAnswer({
   const extraDays = dateChange.extraDay ? Math.max(1, jobDayCount(dateChange.start, dateChange.end, dateChange.skippedDays) - jobDayCount(booking.scheduledAt, booking.scheduledEndAt, booking.skippedDays)) : 0;
   const extraLabel = extraDays > 1 ? `${extraDays} giorni in più` : "un giorno in più";
 
+  // Anticipato dentro i 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+  const earlyStartNeeded = !dateChange.extraDay && !booking.earlyStartRequested && needsEarlyStartRequest(dateChange.start, booking.withdrawalUntil);
+  const [earlyStart, setEarlyStart] = useState(false);
+
   async function run(kind: "accept" | "reject") {
+    if (kind === "accept" && earlyStartNeeded && !earlyStart) return setError(EARLY_START_REQUIRED_MESSAGE);
     setBusy(kind);
     setError(null);
     try {
-      if (kind === "accept") await apiClient.confirmProposedQuoteDate(token, quoteId);
+      if (kind === "accept") await apiClient.confirmProposedQuoteDate(token, quoteId, earlyStartNeeded);
       else await apiClient.rejectProposedQuoteDate(token, quoteId);
       onChanged();
     } catch (err) {
@@ -116,6 +122,17 @@ export function BookedDateChangeAnswer({
         >
           {cancelLine.text}
         </Text>
+      ) : null}
+      {earlyStartNeeded ? (
+        <EarlyStartCheckbox
+          text={EARLY_START_REQUEST_TEXT}
+          checked={earlyStart}
+          error={error === EARLY_START_REQUIRED_MESSAGE}
+          onChange={(checked) => {
+            setEarlyStart(checked);
+            setError(null);
+          }}
+        />
       ) : null}
       <XStack gap="2" flexWrap="wrap" flexDirection="xs:column" alignItems="xs:stretch">
         <CardButton tone="primary" height="44px xs:48px" disabled={busy !== null} onPress={() => void run("accept")}>

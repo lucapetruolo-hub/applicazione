@@ -105,6 +105,9 @@ test("richiesta, preventivo e accettazione fino alla pagina di Stripe", async ({
   // Acconto: 30% del minimo (80 €).
   await expect(dialog.getByTestId("quote-accept-amounts")).toContainText("24,00");
 
+  // Lavoro dentro i 14 giorni con chi ha la partita IVA: casella da spuntare.
+  const earlyStart = dialog.getByTestId("early-start").getByRole("checkbox");
+  if (await earlyStart.count()) await earlyStart.check();
   await dialog.getByRole("button").filter({ hasText: /Accetta|Paga|Conferma/ }).last().click();
   await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
   expect(errors, "errori del browser sul sito").toEqual([]);
@@ -118,7 +121,7 @@ test("richiesta, preventivo e accettazione fino alla pagina di Stripe", async ({
  */
 test("due schede insieme: una sola pagina di pagamento dell'acconto", async () => {
   const { quoteId } = await requestWithQuote();
-  const accept = () => api<{ checkoutUrl: string | null }>(`/bookings/from-quote/${quoteId}`, clientToken, "POST", { paymentMethod: "ONLINE" });
+  const accept = () => api<{ checkoutUrl: string | null }>(`/bookings/from-quote/${quoteId}`, clientToken, "POST", { paymentMethod: "ONLINE", earlyStartRequested: true });
   const [first, second] = await Promise.all([accept(), accept()]);
   expect(first.checkoutUrl).toMatch(/checkout\.stripe\.com/);
   expect(second.checkoutUrl, "le due schede hanno aperto due pagine di pagamento diverse").toBe(first.checkoutUrl);

@@ -79,6 +79,11 @@
   pubblicamente** (rimosso dalla resa pubblica in un giro di redesign
   precedente, CLAUDE.md §10) — resta nel database solo per la
   geolocalizzazione sulla mappa.
+- **Nota (23/12/2026)**: con partita IVA o come azienda, il cliente che apre
+  "Accetta il preventivo" vede anche telefono, email e sede di chi esegue il
+  lavoro (art. 49 c. 1 lett. b-c Codice del consumo, base: obbligo di legge). Mai
+  la residenza di una ditta individuale, solo la città o la sede aperta al
+  pubblico (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
 - **Nota (17/12/2026)**: la babysitter può spuntare "Ho il certificato del
   casellario giudiziale" e il profilo lo mostra come dichiarato. Non
   raccogliamo, non vediamo e non conserviamo il certificato (art. 10 GDPR,

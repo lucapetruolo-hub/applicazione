@@ -816,7 +816,12 @@ function DashboardFiscaleContent() {
               </Text>
               {formStep === 1 ? (
                 <Text fontSize={16} color={brand.grafite70}>
-                  Non li vede nessun cliente.{" "}
+                  {/* Con partita IVA o azienda la legge vuole che il cliente sappia chi esegue il lavoro (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). */}
+                  {entityType === "PRIVATE_INDIVIDUAL"
+                    ? "Non li vede nessun cliente."
+                    : entityType === "BUSINESS"
+                      ? "Chi riceve un tuo preventivo vede solo nome, partita IVA, sede, telefono ed email."
+                      : "Chi riceve un tuo preventivo vede solo nome, partita IVA, città, telefono ed email."}{" "}
                   <Text
                     render="button"
                     fontSize={16}

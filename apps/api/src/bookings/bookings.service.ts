@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import { Prisma, type PrismaClient } from "@professionisti/database";
 import type Stripe from "stripe";
 import {
+  publicOfficeAddress,
   careMeetingMode,
   emergencyInfoAsked,
   vetInfoAsked,
@@ -87,6 +88,10 @@ import {
   chatContactKind,
   cancelNoteContactMessage, QUOTE_ACCEPTED_EVENT_START, courtesyAmountChanged, courtesyTotalEurCents, multiDayDates, onTheWaySentToday, clientBookingToDos, type ClientToDo, type ClientToDoRequest, jobIssuePhotoRequired, JOB_ISSUE_PHOTO_MISSING, isCareCategory, CARE_NO_ARRIVAL_ERROR,
   withdrawalUntilFor,
+  needsEarlyStartRequest,
+  EARLY_START_REQUIRED_MESSAGE,
+  EXTRA_ITEM_EARLY_START_REQUIRED_MESSAGE,
+  type QuoteSellerContacts,
   withdrawalEnd,
   offerCancellationMoney,
 } from "@professionisti/shared";
@@ -120,7 +125,7 @@ const OTHER_JOB_MESSAGE = "Hai già accettato un altro preventivo per questa ric
 type AcceptableQuote = Awaited<ReturnType<BookingsService["loadAcceptableQuote"]>>;
 
 /** Cosa leggeva il cliente premendo "Accetta" (docs/changelog/2026-11-13-annullare-pagina-aperta.md). */
-type SeenCancellationTerms = { phase?: AcceptableCancellationPhase; at?: string };
+type SeenCancellationTerms = { phase?: AcceptableCancellationPhase; at?: string; earlyStart?: boolean };
 
 /** Lo stesso, tornato con l'acconto pagato: Stripe ripete i metadati della pagina di pagamento. */
 function seenFromMetadata(metadata: Stripe.Metadata | null | undefined): SeenCancellationTerms {
@@ -129,6 +134,7 @@ function seenFromMetadata(metadata: Stripe.Metadata | null | undefined): SeenCan
   return {
     phase: phase === "free" || phase === "late" || phase === "started" ? phase : undefined,
     at: at && !Number.isNaN(Date.parse(at)) ? at : undefined,
+    earlyStart: metadata?.earlyStartRequested === "yes",
   };
 }
 
@@ -428,6 +434,11 @@ export class BookingsService implements OnModuleInit {
       const changed = cancellationTermsChangedMessage(seen.phase, cancellationPhase(quote.estimatedStartDate, quote.estimatedEndDate, hours, now, quoteWithdrawalUntil(quote, now)));
       if (changed) throw new ConflictException({ statusCode: 409, message: changed, code: CANCELLATION_TERMS_CHANGED_CODE });
     }
+    // Lavoro dentro i 14 giorni: serve la richiesta espressa del cliente
+    // (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+    if (!seen.earlyStart && needsEarlyStartRequest(quote.estimatedStartDate, quoteWithdrawalUntil(quote, new Date()))) {
+      throw new BadRequestException(EARLY_START_REQUIRED_MESSAGE);
+    }
     // Fattura chiesta al professionista (docs/CHANGELOG.md §378): salvata ora,
     // anche prima dell'acconto online, e letta quando nasce il lavoro.
     await this.clientInvoiceRequestsService?.saveAtAcceptance(clientId, quote.id, invoiceRequest);
@@ -463,12 +474,67 @@ export class BookingsService implements OnModuleInit {
         // Cosa ha letto il cliente, per salvarlo sul lavoro a pagamento riuscito.
         seenCancellationPhase: seen.phase,
         seenTermsAt: seen.at,
+        earlyStartRequested: seen.earlyStart,
       });
       if (!url) throw new BadRequestException("Il pagamento online non è partito: riprova tra poco.");
       return { bookingId: null, paymentMethod, checkoutUrl: url };
     }
     const bookingId = await this.confirmAcceptedQuote(quote, clientId, paymentMethod, seen);
     return { bookingId, paymentMethod, checkoutUrl: null };
+  }
+
+  /**
+   * Nome, partita IVA, sede, telefono ed email di chi esegue il lavoro, chiesti
+   * dalla legge prima di accettare (art. 49 c. 1 lett. b-c): solo per il cliente
+   * di quel preventivo, solo se si può ancora accettare e solo quando apre la
+   * finestra "Accetta il preventivo" (Luca, 23/12/2026, scelta 2;
+   * docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). `null` per chi lavora da privato.
+   */
+  async sellerContacts(clientId: string, quoteId: string): Promise<{ seller: QuoteSellerContacts | null }> {
+    const quote = await this.prisma.quote.findUnique({
+      where: { id: quoteId },
+      select: { status: true, professionalProfileId: true, booking: { select: { id: true } }, guidedRequest: { select: { clientId: true, closedReason: true } } },
+    });
+    if (!quote || quote.guidedRequest.clientId !== clientId) throw new NotFoundException("Preventivo non trovato.");
+    if (quote.booking || !["SENT", "MODIFICATION_REQUESTED"].includes(quote.status) || quote.guidedRequest.closedReason) {
+      throw new ForbiddenException("Questo preventivo non è più disponibile.");
+    }
+    return { seller: await this.loadSellerContacts(quote.professionalProfileId) };
+  }
+
+  private async loadSellerContacts(professionalProfileId: string): Promise<QuoteSellerContacts | null> {
+    const profile = await this.prisma.professionalProfile.findUnique({
+      where: { id: professionalProfileId },
+      select: {
+        businessName: true,
+        address: true,
+        publicOffice: true,
+        user: { select: { email: true, phone: true } },
+        fiscalProfile: {
+          select: {
+            entityType: true, businessName: true, fiscalFirstName: true, fiscalLastName: true, vatNumber: true, chargesVat: true,
+            registeredStreet: true, registeredHouseNumber: true, registeredPostalCode: true, registeredCity: true, registeredProvince: true,
+          },
+        },
+      },
+    });
+    const fiscal = profile?.fiscalProfile;
+    if (!profile || publicTraderStatusOf(fiscal?.entityType, profile.businessName) !== "TRADER") return null;
+    const executor = quoteExecutor(fiscal ?? null);
+    const street = [fiscal?.registeredStreet, fiscal?.registeredHouseNumber].filter(Boolean).join(" ");
+    const town = [fiscal?.registeredPostalCode, fiscal?.registeredCity, fiscal?.registeredProvince ? `(${fiscal.registeredProvince})` : null].filter(Boolean).join(" ");
+    // Una ditta individuale qui ha scritto la sua residenza (DAC7), non la sede:
+    // l'indirizzo di casa non si mostra. Si vede la sede aperta al pubblico, se c'è, o la città.
+    const isCompany = fiscal?.entityType === "BUSINESS";
+    const office = publicOfficeAddress(profile);
+    const address = isCompany ? [street, town].filter(Boolean).join(", ") || null : (office ?? executor?.seat ?? null);
+    return {
+      name: executor?.name ?? profile.businessName,
+      vatNumber: executor?.vatNumber ?? fiscal?.vatNumber ?? null,
+      address,
+      phone: profile.user.phone,
+      email: profile.user.email,
+    };
   }
 
   private quoteDepositEurCents(quote: AcceptableQuote): number {
@@ -738,11 +804,15 @@ export class BookingsService implements OnModuleInit {
     scheduledAt: Date,
     acceptedTerms: unknown = null,
     withdrawalUntil: Date | null = null,
-  ): Promise<{ price: string | null; priceNote: string; payment: string; executor: string | null; notice: string; depositNotice: string | null }> {
+  ): Promise<{ price: string | null; priceNote: string; payment: string; executor: string | null; notice: string; depositNotice: string | null; seller: QuoteSellerContacts | null; withdrawalUntil: string | null; earlyStartRequest: string | null }> {
     const fiscal = await this.prisma.professionalFiscalProfile.findUnique({
       where: { professionalProfileId: quote.professionalProfileId },
       select: { entityType: true, businessName: true, fiscalFirstName: true, fiscalLastName: true, vatNumber: true, registeredCity: true, registeredProvince: true, chargesVat: true },
     });
+    // Conferma del contratto con dentro il testo del recesso, non un rimando (art. 51 c. 7;
+    // docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+    const seller = await this.loadSellerContacts(quote.professionalProfileId);
+    const earlyStartRequest = (acceptedTerms as AcceptedTerms | null)?.earlyStartRequest ?? null;
     const totals = quotePriceTotals(quote.items);
     const hasPrice = totals.totalMinEurCents > 0 || totals.totalMaxEurCents > 0;
     const executor = quoteExecutor(fiscal);
@@ -756,6 +826,9 @@ export class BookingsService implements OnModuleInit {
       priceNote: quotePriceTaxNote(professionalChargesVat(fiscal?.entityType, fiscal?.chargesVat)),
       payment: quotePaymentSplitLine(paymentMethod, totals, depositPercent, true),
       executor: executorText,
+      seller,
+      withdrawalUntil: withdrawalUntil?.toISOString() ?? null,
+      earlyStartRequest,
       notice: cancellationNoticeLabel(cancellationNoticeHours),
       depositNotice: lateCancelDepositNotice(depositKeptOnLateCancel(quote.lateCancelKeepsDeposit, acceptedTerms), quotePaymentSplit(paymentMethod, totals, depositPercent), scheduledAt, cancellationNoticeHours, new Date(), quote.estimatedEndDate, withdrawalUntil, { priceMinEurCents: totals.totalMinEurCents, depositPercent }),
     };
@@ -786,6 +859,7 @@ export class BookingsService implements OnModuleInit {
       const acceptedTerms: AcceptedTerms = buildAcceptedTerms({
         now: acceptedAt,
         withdrawalUntil,
+        earlyStartRequested: seen.earlyStart,
         start: quote.estimatedStartDate,
         end: quote.estimatedEndDate,
         hours: cancellationNoticeHours ?? DEFAULT_CANCELLATION_NOTICE_HOURS,
@@ -809,6 +883,7 @@ export class BookingsService implements OnModuleInit {
         scheduledAt: quote.estimatedStartDate,
         cancellationNoticeHours,
         withdrawalUntil,
+        earlyStartRequestedAt: withdrawalUntil && seen.earlyStart ? acceptedAt : null,
         scheduledEndAt: quote.estimatedEndDate,
         skippedDays: quote.skippedDays,
         arrivalTime: quote.arrivalTime,
@@ -1400,15 +1475,19 @@ export class BookingsService implements OnModuleInit {
   }
 
   /** Il cliente accetta o rifiuta una voce aggiunta al lavoro, con un tocco. */
-  async answerExtraItem(clientId: string, bookingId: string, itemId: string, accept: boolean, now: Date = new Date()) {
+  async answerExtraItem(clientId: string, bookingId: string, itemId: string, accept: boolean, now: Date = new Date(), earlyStartRequested = false) {
     const item = await this.prisma.bookingExtraItem.findUnique({
       where: { id: itemId },
-      include: { booking: { select: { clientId: true, status: true, professionalProfileId: true, professionalProfile: { select: { userId: true } }, quote: { select: { guidedRequestId: true } } } } },
+      include: { booking: { select: { clientId: true, status: true, withdrawalUntil: true, professionalProfileId: true, professionalProfile: { select: { userId: true } }, quote: { select: { guidedRequestId: true } } } } },
     });
     if (!item || item.bookingId !== bookingId || item.booking.clientId !== clientId) throw new ForbiddenException("Questo lavoro non è tuo.");
     if (item.booking.status !== "CONFIRMED") throw new BadRequestException("Il lavoro è già chiuso: se serve, scrivi al professionista in chat.");
+    // La voce è un accordo nuovo con i suoi 14 giorni: si fa subito solo se il cliente lo chiede
+    // (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+    const withdrawalApplies = !!item.booking.withdrawalUntil;
+    if (accept && withdrawalApplies && !earlyStartRequested) throw new BadRequestException(EXTRA_ITEM_EARLY_START_REQUIRED_MESSAGE);
     const status = accept ? "ACCEPTED" : "REJECTED";
-    const claimed = await this.prisma.bookingExtraItem.updateMany({ where: { id: itemId, status: "PROPOSED" }, data: { status, answeredAt: now } });
+    const claimed = await this.prisma.bookingExtraItem.updateMany({ where: { id: itemId, status: "PROPOSED" }, data: { status, answeredAt: now, ...(accept && withdrawalApplies ? { earlyStartRequestedAt: now } : {}) } });
     if (claimed.count === 0) throw new ConflictException("Questa voce è cambiata: ricarica la pagina.");
     const guidedRequestId = item.booking.quote?.guidedRequestId ?? null;
     await this.notificationsService.notify(item.booking.professionalProfile.userId, "JOB_EXTRA_ANSWERED", {
@@ -2969,6 +3048,7 @@ export class BookingsService implements OnModuleInit {
       // Solo la prima visita di un lavoro ricorrente ha un acconto e una data da cambiare sul preventivo.
       // Tolto se il cliente non ha mai avuto il tempo di annullare gratis (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
       withdrawalUntil: booking.withdrawalUntil?.toISOString() ?? null,
+      earlyStartRequested: !!booking.earlyStartRequestedAt,
       lateCancelKeepsDeposit: depositKeptOnLateCancel(booking.ownQuote?.lateCancelKeepsDeposit, booking.acceptedTerms),
       // Altra data proposta sul preventivo accettato, in attesa del professionista.
       dateChange: bookingDateChange(booking, booking.ownQuote ?? (booking.recurringJobId ? booking.quote : null)),
