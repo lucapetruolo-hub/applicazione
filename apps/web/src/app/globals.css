@@ -8991,6 +8991,28 @@ body:has([aria-modal="true"]) .toast-stack {
     grid-template-columns: 1fr 1fr;
   }
 }
+/* "Tutte le funzioni" e "Guarda i lavori cercati" a un tocco (Luca 23/12/2026,
+   docs/changelog/2026-12-23-meno-parole-sul-sito.md): il testo resta nella pagina. */
+.pro-features-more > summary,
+.work-links-more > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+  color: #186163;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pro-features-more[open] > summary {
+  margin-bottom: 8px;
+}
+.work-links-more {
+  text-align: center;
+}
+.work-links-more[open] > .work-links {
+  margin: 8px auto 0;
+}
 /* Caselle dei livelli: si tocca tutta la casella, non solo il pulsante. Il
    link del pulsante si allarga a tutta la casella con ::after; al passaggio
    del mouse un velo leggero dice che è cliccabile. */

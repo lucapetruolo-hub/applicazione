@@ -149,7 +149,7 @@ export default function NotifichePage() {
                 <SiteTile
                   icon="bell-ring"
                   label="Suono"
-                  description="Un suono leggero. Le richieste urgenti e le buone notizie hanno un suono loro. Su iPhone non si sente in modalità silenziosa."
+                  description="Un suono leggero, diverso per le urgenze e le buone notizie. Su iPhone in silenzioso non si sente."
                   checked={notificationPrefs.sound}
                   onChange={() => void save({ ...notificationPrefs, sound: !notificationPrefs.sound })}
                   extra={

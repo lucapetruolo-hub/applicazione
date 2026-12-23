@@ -31,7 +31,7 @@ import {
   type MyVerificationStatus,
   type ProfessionalCategorySlug, professionalPath, validInstallerQualifications, certificationsExample, isCareCategory, qualificationServicesFor, hasFgasCategory, validFgasNumber, FGAS_NUMBER_MAX_LENGTH, parseSubscriptionTier, subscriptionTierInfo, type SubscriptionTier, profileTextContactMessage, DEFAULT_ENGAGEMENT_RADIUS_KM, DEFAULT_URGENT_ENGAGEMENT_RADIUS_KM
 } from "@professionisti/shared";
-import { Autocomplete, Button, Chip, Icon, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
+import { Autocomplete, Button, Chip, Icon, InfoTip, Surface, Text, XStack, YStack, brand } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/lib/AuthContext";
 import { ImageCropModal } from "@/components/ImageCropModal";
@@ -1355,9 +1355,9 @@ export default function DashboardProfiloPage() {
             <Text fontWeight="700" color={brand.grafite}>
               Controlla i dati e salva il profilo
             </Text>
-            <Text color={brand.grafite70}>
-              Il tuo profilo non è ancora visibile ai clienti. Controlla i dati qui sotto, correggi quello che serve e premi
-              &quot;Salva profilo&quot; in fondo alla pagina: da quel momento compari nelle ricerche e ricevi le richieste.
+            {/* Una riga per azione (Luca 23/12/2026, "meno parole" scelta 3, docs/changelog/2026-12-23-meno-parole-sul-sito.md). */}
+            <Text color={brand.grafite70} data-riga-breve>
+              I clienti non ti vedono ancora. Controlla i dati e premi &quot;Salva profilo&quot; in fondo: da lì ricevi le richieste.
             </Text>
           </Surface>
         ) : null}
@@ -1478,10 +1478,14 @@ export default function DashboardProfiloPage() {
 
           <YStack gap="1">
             <FieldLabel>Posizione</FieldLabel>
-            <Text fontSize={13} color={brand.grafite70}>
-              La città è obbligatoria e ti fa trovare nelle ricerche per zona. Se aggiungi anche l&apos;indirizzo
-              preciso, il tuo profilo comparirà esattamente lì sulla mappa dei risultati invece che al centro della
-              città.
+            {/* Prima diceva "comparirà esattamente lì sulla mappa": non era vero, e "vicino a te" alla prova alla cieca si leggeva come "vicino a chi?"; sulla mappa la posizione è
+                spostata di circa 1 km (`publicPosition`), tranne con una sede aperta al pubblico (CLAUDE.md §5.11). */}
+            <Text fontSize={13} color={brand.grafite70} data-riga-breve>
+              La città è obbligatoria, l&apos;indirizzo è facoltativo.{" "}
+              <InfoTip label="dove compari sulla mappa" title="Dove compari sulla mappa">
+                La città ti fa trovare nelle ricerche per zona. Se aggiungi l&apos;indirizzo, sulla mappa dei risultati compari vicino a lì, a circa 1 km,
+                invece che al centro della città: nessuno vede dove abiti. L&apos;indirizzo preciso si vede solo se hai una sede aperta al pubblico.
+              </InfoTip>
             </Text>
           </YStack>
 
@@ -1583,7 +1587,7 @@ export default function DashboardProfiloPage() {
             <Text fontSize={13} color={brand.grafite70}>
               {publicOffice && address.trim()
                 ? "Si vede nel tuo profilo pubblico, con il punto esatto sulla mappa."
-                : "Serve a trovarti con precisione: nel profilo pubblico e sulla mappa compare solo la zona, mai l'indirizzo."}
+                : "Nessuno vede l'indirizzo: sulla mappa compari a circa 1 km da lì."}
             </Text>
           </YStack>
           {/* Solo chi ha un negozio, un laboratorio o un ufficio aperto ai clienti
@@ -1833,9 +1837,12 @@ export default function DashboardProfiloPage() {
               Ho un'assicurazione di responsabilità civile professionale (RC)
             </Text>
           </YStack>
-          <Text fontSize={13} color={brand.grafite70}>
-            Se la spunti, sul tuo profilo e nei risultati compare il bollino &quot;Assicurazione RC dichiarata&quot;, e i clienti che
-            filtrano per assicurazione ti trovano. Spuntala solo se la polizza è attiva.
+          <Text fontSize={13} color={brand.grafite70} data-riga-breve>
+            Spuntala solo se la polizza è attiva: compare il bollino &quot;Assicurazione RC dichiarata&quot;.{" "}
+            <InfoTip label="assicurazione RC" title="Assicurazione RC">
+              Se la spunti, sul tuo profilo e nei risultati compare il bollino &quot;Assicurazione RC dichiarata&quot;, e i clienti che filtrano per
+              assicurazione ti trovano. Non la controlliamo noi: la dichiari tu, quindi spuntala solo se la polizza è attiva.
+            </InfoTip>
           </Text>
         </Surface>
 
