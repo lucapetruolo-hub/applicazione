@@ -203,8 +203,8 @@ export default function ProblemiERimborsiPage() {
                   title: "Cosa puoi fare ancora",
                   rows: [
                     ["Segnalare un difetto", 'Per 2 anni, da "Segnala un problema", nel menu della scheda del lavoro: descrivi il problema con le foto e il professionista lo riceve in chat.'],
-                    ["Cosa dice la legge", "I 7 giorni valgono solo per chiedere il rimborso al sito. Il professionista risponde comunque dei difetti nascosti, quelli che non potevi vedere quando hai confermato."],
-                    ["Quando avvisarlo", "Appena scopri il difetto, e per iscritto: la legge può darti solo 8 giorni. Il messaggio in chat resta scritto, con la data."],
+                    ["Cosa dice la legge", "I 7 giorni valgono solo per chiedere il rimborso al sito. Il professionista risponde comunque dei difetti nascosti, quelli che non potevi vedere a lavoro finito."],
+                    ["Quando avvisarlo", "Appena scopri il difetto, e per iscritto: a volte la legge ti dà solo 8 giorni da quando lo scopri. Il messaggio in chat resta scritto, con la data."],
                     ["Se non vi accordate", "Chiudi la segnalazione dalla scheda del lavoro: puoi lasciare la recensione o, se l'avevi già lasciata, aggiornarla una volta."],
                     ["Fuori dal sito", "Resta sempre possibile rivolgersi a un organismo di mediazione, a un'associazione dei consumatori o al giudice."],
                   ],

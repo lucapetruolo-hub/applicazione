@@ -23,5 +23,8 @@ correggere, tutte insieme. Le risposte sono letture di Claude, non un parere fir
 - **Termini**: punto 6 (conferma, difetti nascosti, 8 giorni, banca) e punto 10
   (lavori di traslochi e sgomberi che un privato può offrire, numero dell'Albo).
 
+- La "i" della finestra di conferma dice che per i difetti nascosti restano i
+  diritti di legge: "accetti il lavoro come lo vedi" da solo spaventava (prova alla cieca).
+
 **Verifica**: `e2e/tests/testi-chiesti-dal-legale.spec.ts`,
 `packages/shared/src/installerQualifications.test.ts`, controllo delle frasi lunghe.

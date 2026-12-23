@@ -958,7 +958,7 @@ export function ResultsListWithMap({
                         <span className="filters-switch-knob" />
                       </span>
                     </div>
-                    <span className="filters-empty">Paghi con carta sul sito. Se segnali un problema, esaminiamo il caso e possiamo farti rimborsare.</span>
+                    <span className="filters-empty">Paghi con carta sul sito. Se segnali un problema entro 7 giorni, esaminiamo il caso e possiamo farti rimborsare.</span>
                   </div>
                 ) : null}
               </div>

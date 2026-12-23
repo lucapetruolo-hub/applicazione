@@ -7,6 +7,9 @@ import { CLIENT_TO_DO_WORDS } from "@professionisti/shared";
 import { closeOnBackdrop } from "@/lib/closeOnBackdrop";
 import { ButtonWaitBar } from "@/components/WaitBar";
 
+/** Nella "i": confermare non toglie i diritti sui difetti che non si vedevano (art. 1667 c.c., docs/changelog/2026-12-23-testi-chiesti-dal-legale.md). */
+const HIDDEN_DEFECTS = "Per i difetti nascosti, che scopri dopo, restano i tuoi diritti di legge verso il professionista.";
+
 /**
  * Conferma del cliente che il lavoro è davvero terminato dal suo lato
  * (richiesta esplicita dell'utente: "servono i completed da entrambi"). Solo
@@ -140,12 +143,12 @@ export function ClientCompleteModal({
                     problemDeadlineDay
                       ? ` entro ${problemDeadlineDay}`
                       : ", entro 7 giorni dall’orario di fine del lavoro o da quando il professionista lo segna come terminato, se succede dopo"
-                  }. Se non confermi e non segnali nulla, dopo quel giorno il lavoro conta come terminato.`
+                  }. Se non confermi e non segnali nulla, dopo quel giorno il lavoro conta come terminato. ${HIDDEN_DEFECTS}`
                 : `“Non ora” chiude la finestra: il lavoro non si cancella. Se qualcosa non va, ${
                     onOpenChat ? "premi “Scrivi al professionista” qui sotto" : "scrivi al professionista in chat"
                   }. Dopo l’orario del lavoro sulla scheda trovi anche “${CLIENT_TO_DO_WORDS.problem}”${
                     problemDeadlineDay ? `, da usare entro ${problemDeadlineDay}` : ": hai 7 giorni per usarlo"
-                  }; poi il lavoro conta come terminato.`}
+                  }; poi il lavoro conta come terminato. ${HIDDEN_DEFECTS}`}
             </InfoTip>
           </Text>
         </YStack>

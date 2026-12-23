@@ -51,7 +51,7 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await shot(page, "legale-3-home");
 
     await page.goto("/problemi-e-rimborsi#dopo-i-7-giorni");
-    await expect(page.getByText("la legge può darti solo 8 giorni", { exact: false })).toBeVisible();
+    await expect(page.getByText("a volte la legge ti dà solo 8 giorni", { exact: false })).toBeVisible();
     await shot(page, "legale-4-problemi");
     await page.context().close();
   });
