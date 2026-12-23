@@ -1,5 +1,5 @@
 import { isItalianHoliday } from "./agendaTools";
-import { wallClockNow } from "./appointmentTime";
+import { formatAppointmentDate, wallClockNow } from "./appointmentTime";
 import { MOVING_CATEGORY, movingWork } from "./movingWork";
 import type { ProfessionalTraderStatus } from "./fiscalCompleteness";
 
@@ -81,3 +81,63 @@ export function keptDepositEurCents(paidEurCents: number, priceMinEurCents: numb
   if (!priceMinEurCents || priceMinEurCents <= 0) return paid;
   return Math.min(paid, Math.round((priceMinEurCents * MAX_KEPT_DEPOSIT_PERCENT) / 100));
 }
+
+// ---- Prima di accettare (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md) ----
+
+/** "giovedì 7 gennaio": l'ultimo giorno per ripensarci. */
+export function withdrawalDayLabel(until: Date | string): string {
+  return formatAppointmentDate(until, { weekday: "long", day: "numeric", month: "long" });
+}
+
+/**
+ * In vista sopra "Accetta" (art. 49 c. 1 lett. h). `beforeEnd`: il lavoro si fa
+ * dentro i 14 giorni, quindi il ripensamento può finire prima (alla prova alla
+ * cieca il solo "fino al 7 gennaio" prometteva troppo).
+ */
+export function withdrawalRightLine(until: Date | string, beforeEnd: boolean): string {
+  const day = withdrawalDayLabel(until);
+  return `Hai 14 giorni per ripensarci, fino a ${day}${beforeEnd ? ", ma non a lavoro finito" : ""}. Per legge si chiama recesso.`;
+}
+
+/**
+ * Il lavoro inizia mentre il cliente può ancora ripensarci: serve la sua
+ * richiesta espressa (artt. 51 c. 8 e 59 lett. a), altrimenti chi lavora
+ * rischia di non essere pagato.
+ */
+export function needsEarlyStartRequest(start: Date | string, withdrawalUntil: Date | string | null | undefined): boolean {
+  return !!withdrawalUntil && new Date(start).getTime() <= new Date(withdrawalUntil).getTime();
+}
+
+/** Casella da spuntare, mai già spuntata: le parole che restano salvate sul lavoro. */
+export const EARLY_START_REQUEST_TEXT =
+  "Chiedo di iniziare prima che finiscano i 14 giorni per ripensarci. So che a lavoro finito non posso più ripensarci e che, se ci ripenso a metà, pago la parte già fatta.";
+/** La stessa per una voce aggiunta al lavoro, che è un accordo nuovo con i suoi 14 giorni. */
+export const EXTRA_ITEM_EARLY_START_TEXT =
+  "Chiedo di farla insieme al lavoro, senza aspettare i 14 giorni per ripensarci. So che, una volta fatta, non posso più ripensarci.";
+/** Sopra la casella: senza, che fosse obbligatoria si scopriva solo dall'errore (prova alla cieca del 23/12/2026). */
+export const EARLY_START_NOTE = "Per questa data serve la tua conferma:";
+/** Quando le date in pagina sono due, quella di adesso e la nuova. */
+export const NEW_DATE_EARLY_START_NOTE = "Per accettare la nuova data serve la tua conferma:";
+export const EXTRA_ITEM_EARLY_START_NOTE = "Per accettare serve la tua conferma:";
+export const EARLY_START_REQUIRED_MESSAGE = "Spunta la casella per confermare questa data. Se preferisci aspettare, proponi una data dopo i 14 giorni.";
+/** Nella finestra "Accetta il preventivo", dove il pulsante per un'altra data non si vede. */
+export const ACCEPT_EARLY_START_REQUIRED_MESSAGE = 'Spunta la casella per confermare questa data. Se preferisci aspettare che passino i 14 giorni, premi "Torna indietro" e poi "Proponi un\'altra data".';
+export const EXTRA_ITEM_EARLY_START_REQUIRED_MESSAGE = "Per accettare questa voce spunta la casella.";
+
+/**
+ * Come si fa e cosa si paga: nella "i" accanto alla riga e, per esteso, nell'email
+ * di conferma. L'acconto si nomina solo se si paga online: a chi paga il
+ * professionista faceva cercare un acconto che non c'è (prova alla cieca).
+ */
+export function withdrawalHowText(online: boolean): string {
+  return `Prima che il lavoro inizi premi "Annulla il lavoro" nella tua richiesta: non paghi niente${online ? " e quello che hai pagato sul sito ti torna tutto" : ""}. A lavoro iniziato scrivi al professionista in chat: paghi solo la parte già fatta. A lavoro finito non puoi più ripensarci.`;
+}
+
+/** Modulo tipo di recesso (allegato I, parte B, del Codice del consumo), da mandare al professionista: usarlo non è obbligatorio. */
+export function withdrawalFormText(seller: { name: string; address?: string | null; email?: string | null }): string {
+  const to = [seller.name, seller.address, seller.email].filter(Boolean).join(", ");
+  return `A ${to}: con la presente notifico il recesso dal mio contratto per il servizio (descrizione del lavoro), ordinato il (data). Nome, indirizzo, firma (solo se su carta) e data.`;
+}
+
+/** Chi esegue il lavoro, con i contatti che la legge chiede prima di accettare (art. 49 c. 1 lett. b e c). */
+export type QuoteSellerContacts = { name: string; vatNumber: string | null; /** Sede; per una ditta individuale solo la città, mai la residenza. */ address: string | null; phone: string | null; email: string | null };

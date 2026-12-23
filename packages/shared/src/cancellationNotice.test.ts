@@ -30,6 +30,15 @@ test("annullare dopo un'altra data: si dice quanto è l'acconto pagato", () => {
   assert.match(freeCancel("client", true, 24, null), /puoi annullare il lavoro: l'acconto ti torna sulla carta\./);
 });
 
+// docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md
+test("annullare dopo un'altra data, nei 14 giorni: in diretto non si paga mai, con l'acconto si dice fino a quando torna", () => {
+  assert.match(freeCancel("client", false, 24, null, "2027-01-07T23:59:00.000Z"), /puoi annullare il lavoro: prima che inizi non paghi niente\.$/);
+  assert.match(
+    freeCancel("client", true, 24, 30000, "2027-01-07T23:59:00.000Z").replace(/\u00a0/g, " "),
+    /Fino a giovedì 7 gennaio, prima che inizi, l'acconto di 300 € ti torna sulla carta\. Dopo, valgono le regole di sempre per annullare\.$/,
+  );
+});
+
 // Quinta prova alla cieca: "nessuna delle due date: quali?" (Luca sì il 21/12,
 // docs/changelog/2026-12-21-annulla-date-prezzo-motivo.md).
 test("annullare dopo un'altra data: si dice quali sono le due date", () => {

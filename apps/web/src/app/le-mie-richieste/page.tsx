@@ -537,11 +537,11 @@ function LeMieRichiesteContent() {
   // Con l'acconto online si va al checkout Stripe: il lavoro si conferma
   // solo a pagamento riuscito (docs/CHANGELOG.md §240), fino ad allora il
   // preventivo resta da accettare.
-  async function handleAcceptQuote(quoteId: string, paymentMethod: JobPaymentChoice, invoiceRequest?: ClientInvoiceRequestInput, seen?: SeenCancellationTerms) {
+  async function handleAcceptQuote(quoteId: string, paymentMethod: JobPaymentChoice, invoiceRequest?: ClientInvoiceRequestInput, seen?: SeenCancellationTerms, earlyStartRequested?: boolean) {
     if (!token) throw new Error("Devi accedere per accettare un preventivo.");
     let accepted: Awaited<ReturnType<typeof apiClient.acceptQuote>>;
     try {
-      accepted = await apiClient.acceptQuote(token, quoteId, paymentMethod, invoiceRequest, seen);
+      accepted = await apiClient.acceptQuote(token, quoteId, paymentMethod, invoiceRequest, seen, earlyStartRequested);
     } catch (err) {
       // Rete caduta: l'accettazione può essere arrivata. Si ricarica subito e
       // dopo 3 secondi, così il lavoro compare se c'è

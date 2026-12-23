@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bookingCancellationMoney, cancellationPhase, cancellationTerms, freeCancellationDeadline, offerCancellationMoney, rescheduleCancellationLine } from "./cancellationNotice";
-import { keptDepositEurCents, noWithdrawalReason, withdrawalEnd } from "./withdrawal";
+import { EARLY_START_REQUEST_TEXT, keptDepositEurCents, needsEarlyStartRequest, noWithdrawalReason, withdrawalEnd, withdrawalFormText, withdrawalRightLine } from "./withdrawal";
 
 const clean = (text: string | undefined) => text?.replace(/\u00a0/g, " ");
 /** Alle 10:00 italiane (inverno) del giorno. */
@@ -89,4 +89,20 @@ test("annullando tardi al professionista resta al massimo il 30% del prezzo più
   const offer = offerCancellationMoney({ online: true, keepsDeposit: true, priceMinEurCents: 10000, depositPercent: 50 });
   assert.match(cancellationTerms({ phase: "free", start, hours: 24, money: offer, stage: "offer", audience: "client", onlineIsOption: true }).money?.text ?? "", /Dopo, al professionista resta al massimo il 30% del prezzo: il resto ti torna sulla carta\./);
   assert.match(cancellationTerms({ phase: "free", start, hours: 24, money: offerCancellationMoney({ online: true, keepsDeposit: true, priceMinEurCents: 10000, depositPercent: 20 }), stage: "offer", audience: "client" }).money?.text ?? "", /Dopo, l'acconto non è rimborsabile\./);
+});
+
+// docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md
+test("la richiesta di iniziare prima serve fino all'ultimo minuto dei 14 giorni, mai dopo né dove il ripensamento non c'è", () => {
+  const until = withdrawalEnd(at("2027-01-11"));
+  assert.equal(needsEarlyStartRequest("2027-01-12T09:00:00.000Z", until), true);
+  assert.equal(needsEarlyStartRequest("2027-01-25T18:00:00.000Z", until), true);
+  assert.equal(needsEarlyStartRequest("2027-01-26T08:00:00.000Z", until), false);
+  assert.equal(needsEarlyStartRequest("2027-01-12T09:00:00.000Z", null), false);
+  assert.equal(withdrawalRightLine(until, false), "Hai 14 giorni per ripensarci, fino a lunedì 25 gennaio. Per legge si chiama recesso.");
+  assert.equal(withdrawalRightLine(until, true), "Hai 14 giorni per ripensarci, fino a lunedì 25 gennaio, ma non a lavoro finito. Per legge si chiama recesso.");
+  const terms = cancellationTerms({ phase: "free", start: "2027-01-15T09:00:00.000Z", hours: 24, money: { kind: "none" }, stage: "offer", audience: "client", withdrawalUntil: until, now: at("2027-01-11") });
+  assert.equal(terms.notice?.text, "Se devi annullare, avvisa almeno 24 ore prima.");
+  assert.equal(terms.money?.text, "Se annulli più tardi, ma prima che il lavoro inizi, non paghi niente lo stesso.");
+  assert.match(EARLY_START_REQUEST_TEXT, /^Chiedo di iniziare prima che finiscano i 14 giorni per ripensarci\./);
+  assert.match(withdrawalFormText({ name: "Idraulica Rossi", address: null, email: "rossi@test.it" }), /^A Idraulica Rossi, rossi@test\.it: con la presente notifico il recesso/);
 });

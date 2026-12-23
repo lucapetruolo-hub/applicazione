@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
-import { createClient, createProfessional, createRequestWithQuotes, pageAsClient, PHONE, wallDay } from "../fixtures/preventivi";
+import { createClient, createProfessional, createRequestWithQuotes, pageAsClient, PHONE, wallDay, askEarlyStart } from "../fixtures/preventivi";
 
 /**
  * "Le mie richieste" più leggera (docs/changelog/2026-11-09-le-mie-richieste-leggera.md):
@@ -55,6 +55,8 @@ test("Fattura all'accettazione: provincia dal comune e dati mancanti segnalati",
   // Comune fuori provincia di Latina: la sigla si aggiorna da sola.
   await card.getByRole("textbox", { name: "Comune", exact: true }).fill("Anzio");
   await expect(card.getByRole("textbox", { name: "Prov.", exact: true })).toHaveValue("RM");
+
+  await askEarlyStart(page);
 
   await card.getByText("Accetta con obbligo di pagare", { exact: true }).click();
   await expect(card.getByText("Controlla i dati per la fattura.")).toBeVisible();

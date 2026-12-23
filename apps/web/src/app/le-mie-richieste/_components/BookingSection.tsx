@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
 import type { ClientBooking } from "@professionisti/api-client";
 import { Icon, Text, XStack, YStack, brand, radiusDoc } from "@professionisti/ui";
 import { apiClient } from "@/lib/apiClient";
-import { confirmJobCardRestDue, confirmJobDirectLine, confirmJobMoneyLine, refundDeadlineDay, bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, INTERRUPTED_REVIEW_LATER, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage } from "@professionisti/shared";
+import { confirmJobCardRestDue, confirmJobDirectLine, confirmJobMoneyLine, refundDeadlineDay, bookingCancellationMoney, CLIENT_TO_DO_WORDS, cancellationPhase, cancellationTerms, JOB_ISSUE_LABEL, JOB_ISSUE_STATUS_LABEL, formatEurCents, interruptedJobText, interruptedPaymentText, INTERRUPTED_REVIEW_LATER, formatPhoneForDisplay, formatServicePriceRange, formatAppointmentDate, jobDayOf, quotePriceTotals, wallClockToday, type AppointmentMoment, type JobStage, EXTRA_ITEM_EARLY_START_NOTE, EXTRA_ITEM_EARLY_START_TEXT, EXTRA_ITEM_EARLY_START_REQUIRED_MESSAGE } from "@professionisti/shared";
 import { AppointmentWhen, useAppointmentMoment } from "./AppointmentWhen";
 import { AddToCalendar } from "./AddToCalendar";
 import { WhatsAppReminderLink } from "@/components/WhatsAppReminderLink";
@@ -20,6 +20,7 @@ import { ClientIssueStatus } from "./ClientIssueStatus";
 import { JobPaymentStatus } from "@/components/JobPaymentStatus";
 import { ConsentCheckbox } from "@/components/ConsentCheckbox";
 import { CardButton } from "@/components/CardButton";
+import { EarlyStartCheckbox } from "@/components/EarlyStartCheckbox";
 import { JobDayLogs } from "@/components/JobDayLogs";
 import { useDismissableUnreadCount } from "@/lib/useDismissableUnreadCount";
 import { PAYMENT_PAGE_LABEL, startExternalRedirectProgress, stopProgress } from "@/lib/navigationProgress";
@@ -312,11 +313,14 @@ export function BookingSection({
   // "Aggiungi al lavoro": il cliente accetta o rifiuta con un tocco (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro.md).
   const [extraBusy, setExtraBusy] = useState<string | null>(null);
   const [extraError, setExtraError] = useState<string | null>(null);
+  // Ogni voce è un accordo nuovo con i suoi 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+  const [extraEarlyStart, setExtraEarlyStart] = useState<Record<string, boolean>>({});
   async function answerExtra(itemId: string, accept: boolean) {
+    if (accept && booking.withdrawalUntil && !extraEarlyStart[itemId]) return setExtraError(EXTRA_ITEM_EARLY_START_REQUIRED_MESSAGE);
     setExtraError(null);
     setExtraBusy(itemId);
     try {
-      await apiClient.answerBookingExtraItem(token, booking.id, itemId, accept);
+      await apiClient.answerBookingExtraItem(token, booking.id, itemId, accept, accept && !!booking.withdrawalUntil);
       onChanged();
     } catch (err) {
       setExtraError(err instanceof Error ? err.message : "Non è andata, riprova.");
@@ -598,6 +602,19 @@ export function BookingSection({
                     </a>
                   ))}
                 </XStack>
+              ) : null}
+              {booking.withdrawalUntil ? (
+                <EarlyStartCheckbox
+                  testId="extra-item-early-start"
+                  note={EXTRA_ITEM_EARLY_START_NOTE}
+                  text={EXTRA_ITEM_EARLY_START_TEXT}
+                  checked={!!extraEarlyStart[item.id]}
+                  error={extraError === EXTRA_ITEM_EARLY_START_REQUIRED_MESSAGE && !extraEarlyStart[item.id]}
+                  onChange={(checked) => {
+                    setExtraEarlyStart((previous) => ({ ...previous, [item.id]: checked }));
+                    setExtraError(null);
+                  }}
+                />
               ) : null}
               <XStack gap="2" flexWrap="wrap">
                 <CardButton flex="xs:1" fill="#0E7F7A" onPress={() => void answerExtra(item.id, true)} disabled={extraBusy !== null}>

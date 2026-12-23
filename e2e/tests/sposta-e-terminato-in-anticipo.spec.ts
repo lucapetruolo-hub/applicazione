@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@professionisti/database";
-import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, wallDay } from "../fixtures/preventivi";
+import { COMPUTER, PHONE, acceptQuote, createClient, createProfessional, createRequestWithQuotes, pageAsClient, wallDay, worksAs } from "../fixtures/preventivi";
 
 /**
  * Spostamento chiesto dal professionista e lavoro terminato in anticipo
@@ -20,8 +20,9 @@ test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
-async function bookedJob(name: string, description: string, days = 4) {
+async function bookedJob(name: string, description: string, days = 4, isPrivate = false) {
   const pro = await createProfessional(prisma, name);
+  if (isPrivate) await worksAs(prisma, pro.id, "PRIVATE_INDIVIDUAL");
   const client = await createClient(prisma);
   const { quotes } = await createRequestWithQuotes(prisma, client.id, [pro.id], { start: wallDay(days, "10:00"), end: wallDay(days, "12:00"), description });
   expect((await acceptQuote(client.id, quotes[0]!.id)).status).toBe(201);
@@ -33,7 +34,7 @@ async function bookedJob(name: string, description: string, days = 4) {
 for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as const) {
   test(`il professionista propone un'altra data, il cliente la vede e può annullare gratis (${device})`, async ({ browser }) => {
     const description = `Perdita dal rubinetto del bagno (${device}).`;
-    const { owner, client, booking } = await bookedJob(`Sposta Data ${device}`, description);
+    const { owner, client, booking } = await bookedJob(`Sposta Data ${device}`, description, 4, device === "computer");
 
     const page = await pageAsClient(browser, owner.userId, size);
     await page.goto("/dashboard/richieste");
@@ -69,7 +70,10 @@ for (const [device, size] of [["telefono", PHONE], ["computer", COMPUTER]] as co
     await expect(clientPage.getByText("Il professionista propone un'altra data")).toBeVisible();
     await expect(clientPage.getByTestId("reschedule-free-cancel")).toBeVisible();
     // "regole di sempre per annullare" porta alle regole (Luca sì il 18/12, docs/changelog/2026-12-18-migliorie-prova-alla-cieca.md).
-    await expect(clientPage.getByTestId("reschedule-free-cancel").getByRole("link", { name: "regole di sempre per annullare" })).toHaveAttribute("href", "/problemi-e-rimborsi#prima-del-lavoro");
+    // Nei 14 giorni per ripensarci, pagando in diretto, basta dire che non si paga; con chi lavora da
+    // privato restano le regole (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+    if (device === "telefono") await expect(clientPage.getByTestId("reschedule-free-cancel")).toContainText("prima che inizi non paghi niente");
+    else await expect(clientPage.getByTestId("reschedule-free-cancel").getByRole("link", { name: "regole di sempre per annullare" })).toHaveAttribute("href", "/problemi-e-rimborsi#prima-del-lavoro");
     // Lettura a freddo del 17/12: cosa fa "Rifiuta", e un solo "Proponi un'altra data".
     await expect(clientPage.getByTestId("reject-keeps-date")).toContainText("Se rifiuti resta");
     // La data di adesso vale finché non rispondi: non barrata (Luca sì il 20/12, docs/changelog/2026-12-20-lavoro-interrotto-pagamento.md).

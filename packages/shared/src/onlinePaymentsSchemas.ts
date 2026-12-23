@@ -17,6 +17,8 @@ export const acceptQuoteSchema = z.object({
   // cambiato, il server chiede di rileggere. Facoltativi per le app vecchie.
   seenCancellationPhase: z.enum(ACCEPTABLE_CANCELLATION_PHASES).optional(),
   seenTermsAt: z.string().datetime().optional(),
+  /** Casella "Chiedo di iniziare prima dei 14 giorni" (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). */
+  earlyStartRequested: z.boolean().optional(),
 });
 
 /** Modi di pagamento scelti dal professionista nel preventivo (§237). */

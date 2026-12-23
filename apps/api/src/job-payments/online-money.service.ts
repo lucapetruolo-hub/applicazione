@@ -414,6 +414,8 @@ export class OnlineMoneyService {
     /** Cosa leggeva il cliente su annullare e acconto (docs/changelog/2026-11-13-annullare-pagina-aperta.md). */
     seenCancellationPhase?: string;
     seenTermsAt?: string;
+    /** Casella "Chiedo di iniziare prima dei 14 giorni" spuntata (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). */
+    earlyStartRequested?: boolean;
   }): Promise<{ url: string | null }> {
     const back = `${this.frontendUrl()}/le-mie-richieste?open=${params.guidedRequestId}`;
     const suffix = statementSuffix(params.businessName);
@@ -426,6 +428,7 @@ export class OnlineMoneyService {
       stripeAccount: account,
       ...(params.seenCancellationPhase ? { seenCancellationPhase: params.seenCancellationPhase } : {}),
       ...(params.seenTermsAt ? { seenTermsAt: params.seenTermsAt } : {}),
+      ...(params.earlyStartRequested ? { earlyStartRequested: "yes" } : {}),
     };
     // Due schede che premono "Accetta e paga" nello stesso istante: una alla
     // volta, così la seconda trova la pagina della prima e la riapre invece
@@ -490,7 +493,7 @@ export class OnlineMoneyService {
    * l'importo o il modo di pagare, la vecchia pagina si chiude.
    */
   private async reuseQuoteDepositCheckout(
-    params: { quoteId: string; clientUserId: string; paymentMethod: string; amountEurCents: number; seenCancellationPhase?: string },
+    params: { quoteId: string; clientUserId: string; paymentMethod: string; amountEurCents: number; seenCancellationPhase?: string; earlyStartRequested?: boolean },
     account: string | null,
   ): Promise<string | null> {
     const quote = await this.prisma.quote.findUnique({ where: { id: params.quoteId }, select: { depositCheckoutSessionId: true } });
@@ -511,7 +514,8 @@ export class OnlineMoneyService {
       previous.metadata?.paymentMethod === params.paymentMethod &&
       previous.metadata?.clientUserId === params.clientUserId &&
       // Il cliente ha riletto frasi diverse (pagina rimasta aperta): pagina di pagamento nuova.
-      (previous.metadata?.seenCancellationPhase ?? "") === (params.seenCancellationPhase ?? "");
+      (previous.metadata?.seenCancellationPhase ?? "") === (params.seenCancellationPhase ?? "") &&
+      (previous.metadata?.earlyStartRequested === "yes") === !!params.earlyStartRequested;
     if (same && previous.url) return previous.url;
     // Se intanto viene pagata, il pagamento doppio torna da solo al cliente.
     await stripe.checkout.sessions.expire(previous.id, {}, onAccount(account)).catch(() => undefined);

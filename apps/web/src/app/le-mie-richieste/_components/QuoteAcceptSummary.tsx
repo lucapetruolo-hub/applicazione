@@ -24,9 +24,8 @@ import {
   UPFRONT_PAYMENT_LEAD,
   type JobPaymentChoice,
   withdrawalEnd,
-  offerCancellationMoney,
-} from "@professionisti/shared";
-import { Text, XStack, YStack, brand } from "@professionisti/ui";
+  offerCancellationMoney, formatPhoneForDisplay, needsEarlyStartRequest, withdrawalRightLine, withdrawalHowText, type QuoteSellerContacts } from "@professionisti/shared";
+import { InfoTip, Text, XStack, YStack, brand } from "@professionisti/ui";
 
 /**
  * Riepilogo prima di accettare un preventivo (collaudo A-07, M-02, A-06,
@@ -48,6 +47,7 @@ export function QuoteAcceptSummary({
   payment,
   onlinePayments,
   now,
+  seller,
   children,
 }: {
   quote: ClientGuidedRequest["quotes"][number];
@@ -56,6 +56,8 @@ export function QuoteAcceptSummary({
   onlinePayments: boolean;
   /** Ora aggiornata ogni minuto dalla scheda (docs/changelog/2026-11-13-annullare-pagina-aperta.md). */
   now: Date;
+  /** Telefono, email e sede di chi esegue il lavoro, letti aprendo la finestra (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). */
+  seller?: QuoteSellerContacts | null;
   /** Richiesta della fattura, chiesta qui e non prima di decidere (05/11/2026). */
   children?: ReactNode;
 }) {
@@ -205,6 +207,15 @@ export function QuoteAcceptSummary({
           errori; ocra per l'acconto non rimborsabile. Frasi da una sola fonte,
           anche a fascia già iniziata (docs/changelog/2026-11-13-annullare-una-fonte.md). */}
       <YStack gap="2">
+        {/* Prima di accettare, in vista: i 14 giorni per ripensarci (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). */}
+        {withdrawalUntil ? (
+          <Text fontSize={15} color={brand.grafite} data-testid="quote-accept-withdrawal">
+            {withdrawalRightLine(withdrawalUntil, needsEarlyStartRequest(quote.estimatedStartDate, withdrawalUntil))}{" "}
+            <InfoTip label="come ripensarci" title="Se ci ripensi" moreHref="/termini#recesso" moreLabel="Regole e modulo" testId="info-ripensamento">
+              {withdrawalHowText(paymentChoiceIsOnline(payment))}
+            </InfoTip>
+          </Text>
+        ) : null}
         <CancellationTermsLines terms={cancelTerms} noticeSize={15} moneySize={15} testId="quote-accept-cancel" />
         {/* Lavoro ricorrente: le visite dopo la prima si pagano come questa (decisione di Luca del 09/11, docs/changelog/2026-11-09-lavori-ricorrenti.md). */}
         {quote.repeatEvery ? (
@@ -228,6 +239,12 @@ export function QuoteAcceptSummary({
             Recesso e annullamento
           </Link>
         </Text>
+        {seller ? (
+          <Text fontSize={13} color={brand.grafite70} data-testid="quote-accept-seller">
+            {`Contatti di ${seller.name}: `}
+            {[seller.address && seller.address !== executor?.seat ? `sede ${seller.address}` : null, seller.phone ? `telefono ${formatPhoneForDisplay(seller.phone)}` : null, seller.email ? `email ${seller.email}` : null].filter(Boolean).join(" · ")}
+          </Text>
+        ) : null}
       </YStack>
       {children}
     </YStack>

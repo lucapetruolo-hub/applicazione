@@ -25,6 +25,9 @@ import {
   TRADER_STATUS_COPY,
   UPFRONT_PAYMENT_NOTE,
   withdrawalUntilFor,
+  withdrawalRightLine,
+  withdrawalHowText,
+  type AcceptedTerms,
   publicTraderStatusOf,
   offerCancellationMoney,
 } from "@professionisti/shared";
@@ -82,7 +85,7 @@ export const QUOTE_PDF_INCLUDE = {
         },
       },
     },
-    booking: { select: { id: true, createdAt: true, withdrawalUntil: true, jobPayment: { select: { paymentMethod: true, balanceDirect: true } } } },
+    booking: { select: { id: true, createdAt: true, withdrawalUntil: true, acceptedTerms: true, jobPayment: { select: { paymentMethod: true, balanceDirect: true } } } },
 } as const;
 
 type QuoteFiscal = QuoteForPdf["professionalProfile"]["fiscalProfile"];
@@ -230,6 +233,21 @@ export function quotePdfModel(quote: QuoteForPdf): PdfDocumentModel {
   if (cancel.notice) {
     blocks.push({ type: "heading", text: "Annullare" }, { type: "text", lines: [cancel.notice.text] });
     if (cancel.money) blocks.push(cancel.money.tone === "warning" ? { type: "note", tone: "sand", lines: [cancel.money.text] } : { type: "text", muted: true, lines: [cancel.money.text] });
+  }
+  // Il ripensamento scritto per intero, non solo il rimando ai Termini (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+  if (withdrawalUntil) {
+    const early = (quote.booking?.acceptedTerms as AcceptedTerms | null | undefined)?.earlyStartRequest;
+    blocks.push(
+      { type: "heading", text: "Se ci ripensi (recesso)" },
+      {
+        type: "text",
+        lines: [
+          quote.booking ? withdrawalRightLine(withdrawalUntil, !!early) : "Dopo che accetti hai 14 giorni per ripensarci. Per legge si chiama recesso.",
+          withdrawalHowText(anyOnline),
+          ...(early ? [`Il cliente ha chiesto: "${early}"`] : []),
+        ],
+      },
+    );
   }
   if (quote.notes?.trim()) blocks.push({ type: "heading", text: "Messaggio del professionista" }, { type: "text", lines: [quote.notes.trim()] });
   blocks.push({

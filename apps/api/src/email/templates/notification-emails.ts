@@ -49,8 +49,7 @@ import {
   type ClientToDoKind,
   ilGiorno,
   rescheduleFreeCancelText,
-  formatAutoChargeDay,
-} from "@professionisti/shared";
+  formatAutoChargeDay, formatPhoneForDisplay, withdrawalRightLine, withdrawalFormText, withdrawalHowText, type QuoteSellerContacts } from "@professionisti/shared";
 import { EMAIL_BRAND, frontendUrl } from "../email-brand";
 import type { EmailContent, EmailDetail } from "../email-layout";
 import { requestPhotos } from "./job-emails";
@@ -3043,6 +3042,10 @@ const BUILDERS: Record<string, Builder> = {
     const notice = str(payload.notice);
     // Acconto non rimborsabile dopo il preavviso, con giorno e ora (docs/changelog/2026-11-11-rosso-solo-errori.md).
     const depositNotice = str(payload.depositNotice);
+    // Ripensamento di 14 giorni con tutto dentro l'email (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+    const withdrawalUntil = str(payload.withdrawalUntil);
+    const earlyStartRequest = str(payload.earlyStartRequest);
+    const seller = (payload.seller ?? null) as QuoteSellerContacts | null;
     const site = frontendUrl();
     return {
       kind: "account",
@@ -3058,11 +3061,21 @@ const BUILDERS: Record<string, Builder> = {
         ...(price ? [{ label: "Prezzo", value: priceNote ? `${price}, ${priceNote.replace(/^Tutto/, "tutto")}` : price }] : []),
         ...(payment ? [{ label: "Pagamento", value: payment }] : []),
         ...(executor ? [{ label: "Esegue il lavoro", value: executor }] : []),
+        ...(seller?.address && !executor?.includes(seller.address) ? [{ label: "Sede", value: seller.address }] : []),
+        ...(seller?.phone ? [{ label: "Telefono", value: formatPhoneForDisplay(seller.phone) }] : []),
+        ...(seller?.email ? [{ label: "Email", value: seller.email }] : []),
         ...(depositNotice
           ? [{ label: "Per annullare", value: depositNotice, long: true }]
           : notice
             ? [{ label: "Per annullare senza costi", value: `almeno ${notice} prima` }]
             : []),
+        ...(withdrawalUntil
+          ? [
+              { label: "Se ci ripensi (recesso)", value: `${withdrawalRightLine(withdrawalUntil, !!earlyStartRequest)} ${withdrawalHowText(payload.paidOnline === true)}`, long: true },
+              ...(earlyStartRequest ? [{ label: "Hai chiesto", value: `"${earlyStartRequest}"`, long: true }] : []),
+              ...(seller ? [{ label: "Modulo facoltativo per ripensarci", value: withdrawalFormText(seller), long: true }] : []),
+            ]
+          : []),
         { label: "Recesso e annullamento", value: "Termini, punto 11", url: `${site}/termini#recesso` },
       ]),
       cta: { label: "Apri l'appuntamento", url: `${site}/le-mie-richieste${str(payload.guidedRequestId) ? `?open=${str(payload.guidedRequestId)}` : ""}` },

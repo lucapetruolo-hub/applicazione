@@ -1506,6 +1506,9 @@ model Booking {
   // fino ad allora il cliente annulla e riprende sempre l'acconto. null se non
   // c'è (chi lavora da privato, babysitter, trasporti) e nei lavori di prima.
   withdrawalUntil           DateTime?
+  // Quando il cliente ha spuntato "Chiedo di iniziare prima dei 14 giorni"
+  // (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+  earlyStartRequestedAt     DateTime?
   // Chi ha annullato chiede di riaprire, l'altro accetta (collaudo F-08, docs/changelog/2026-10-30-collaudo-soldi-online.md).
   reopenRequestedAt         DateTime?
   reopenRequestedBy         String?
@@ -1848,6 +1851,9 @@ model BookingExtraItem {
   // Promemoria al cliente dopo 24 ore senza risposta, uno solo
   // (docs/changelog/2026-12-10-lavori-aggiungi-al-lavoro-migliorie.md).
   reminderAt    DateTime?
+  // La voce è un accordo nuovo: anche qui il cliente chiede di farla prima dei
+  // 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md).
+  earlyStartRequestedAt DateTime?
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 

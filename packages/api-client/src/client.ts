@@ -151,8 +151,7 @@ import type {
   ProfessionalSearchPage,
   LastUpdate,
   CareMeetingMode,
-  UpdateBookingEmergencyInput,
-} from "@professionisti/shared";
+  UpdateBookingEmergencyInput, QuoteSellerContacts } from "@professionisti/shared";
 
 export type BookingStatus = "PENDING" | "CONFIRMED" | "COMPLETED" | "CANCELED" | "NO_SHOW";
 
@@ -267,6 +266,8 @@ export type ClientBooking = {
   lateCancelKeepsDeposit: boolean;
   /** Fine del ripensamento di 14 giorni (ora "di parete"), null se non c'è (docs/changelog/2026-12-23-ripensamento-14-giorni-soldi.md). */
   withdrawalUntil: string | null;
+  /** Il cliente ha già chiesto di iniziare prima dei 14 giorni (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). */
+  earlyStartRequested: boolean;
   /** Altra data proposta per l'appuntamento, in attesa di risposta. */
   dateChange: BookingDateChange | null;
   /** Visita di un lavoro ricorrente (docs/changelog/2026-11-09-lavori-ricorrenti.md), null per un lavoro di una volta. */
@@ -2237,12 +2238,18 @@ export function createApiClient(config: ApiClientConfig) {
      * della richiesta (richiesta esplicita dell'utente). Con il metodo di
      * pagamento scelto dal cliente (§168).
      */
-    acceptQuote: (token: string, quoteId: string, paymentMethod: JobPaymentChoice, invoiceRequest?: ClientInvoiceRequestInput, seen?: SeenCancellationTerms) =>
+    acceptQuote: (token: string, quoteId: string, paymentMethod: JobPaymentChoice, invoiceRequest?: ClientInvoiceRequestInput, seen?: SeenCancellationTerms, earlyStartRequested?: boolean) =>
       requestWithNetworkMessage<{ bookingId: string | null; paymentMethod: JobPaymentChoice; checkoutUrl: string | null }>(ACCEPT_NETWORK_ERROR_MESSAGE, `/bookings/from-quote/${quoteId}`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         // Cosa leggeva il cliente su annullare e acconto (docs/changelog/2026-11-13-annullare-pagina-aperta.md).
-        body: JSON.stringify({ paymentMethod, invoiceRequest, ...(seen ? { seenCancellationPhase: seen.phase, seenTermsAt: seen.at } : {}) }),
+        body: JSON.stringify({ paymentMethod, invoiceRequest, ...(seen ? { seenCancellationPhase: seen.phase, seenTermsAt: seen.at } : {}), ...(earlyStartRequested ? { earlyStartRequested } : {}) }),
+      }),
+
+    /** Contatti di chi esegue il lavoro, letti solo aprendo la finestra "Accetta il preventivo" (docs/changelog/2026-12-23-ripensamento-14-giorni-accettazione.md). */
+    quoteSellerContacts: (token: string, quoteId: string) =>
+      request<{ seller: QuoteSellerContacts | null }>(`/bookings/from-quote/${quoteId}/seller`, {
+        headers: { Authorization: `Bearer ${token}` },
       }),
 
     /** Fattura chiesta al professionista (docs/CHANGELOG.md §378): ultimi dati usati, per precompilare. */
@@ -2340,10 +2347,11 @@ export function createApiClient(config: ApiClientConfig) {
      * già fissato lo sposta; prima dell'accettazione il preventivo torna da
      * accettare con quella data (`bookingId` null, collaudo 08/11, E1-02).
      */
-    confirmProposedQuoteDate: (token: string, quoteId: string) =>
+    confirmProposedQuoteDate: (token: string, quoteId: string, earlyStartRequested?: boolean) =>
       request<{ bookingId: string | null }>(`/quotes/${quoteId}/confirm-proposed-date`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(earlyStartRequested ? { earlyStartRequested } : {}),
       }),
 
     /** Il professionista rifiuta la data proposta dal cliente: il preventivo torna SENT con la data originale. */
@@ -2552,11 +2560,11 @@ export function createApiClient(config: ApiClientConfig) {
       }),
 
     /** Il cliente accetta o rifiuta la voce aggiunta al lavoro. */
-    answerBookingExtraItem: (token: string, bookingId: string, itemId: string, accept: boolean) =>
+    answerBookingExtraItem: (token: string, bookingId: string, itemId: string, accept: boolean, earlyStartRequested?: boolean) =>
       request<BookingExtraItem>(`/bookings/${bookingId}/extra-items/${itemId}/answer`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ accept }),
+        body: JSON.stringify({ accept, ...(earlyStartRequested ? { earlyStartRequested } : {}) }),
       }),
 
     /** Pagamento a tappe (docs/changelog/2026-12-10-lavori-pagamento-a-tappe.md): "Tappa finita" del professionista. */
