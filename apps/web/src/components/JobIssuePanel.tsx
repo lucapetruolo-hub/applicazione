@@ -133,7 +133,7 @@ export function JobIssuePanel({
           ) : null}
           {issue.sanctionPending ? (
             <Text fontSize={13} color={brand.grafite}>
-              Per ora sul tuo profilo non cambia nulla. Una persona del nostro team decide se applicare la conseguenza prevista dai Termini: un avvertimento la prima volta in 30 giorni, il profilo più in basso per 14 giorni la seconda, nessuna nuova richiesta per 14 giorni dalla terza. Se la applica, ti scriviamo.
+              Per ora sul tuo profilo non cambia nulla. Una persona del nostro team decide se applicare la conseguenza prevista dai Termini. In 30 giorni: la prima volta un avvertimento, la seconda il profilo più in basso per 14 giorni, dalla terza nessuna nuova richiesta per 14 giorni. Se la applica, ti scriviamo.
             </Text>
           ) : null}
           {issue.appealedAt && !issue.appealDecision ? (

@@ -39,7 +39,7 @@ export const HEAVY_CLAUSES: readonly HeavyClause[] = [
     title: "Soldi dei pagamenti online",
     lines: [
       "Riguarda solo chi attiva i pagamenti online, cioè con la carta. Li gestisce Stripe, una società di pagamenti.",
-      "Quello che il cliente paga con la carta resta bloccato sul tuo conto Stripe finché il cliente non conferma che il lavoro è terminato, o fino a 7 giorni dopo che l'hai segnato come terminato. Con una segnalazione aperta resta bloccato finché non si chiude.",
+      "Quello che il cliente paga con la carta resta bloccato sul tuo conto Stripe finché il cliente non conferma che il lavoro è terminato. Se non conferma, si sblocca 7 giorni dopo che l'hai segnato come terminato. Con una segnalazione aperta resta bloccato finché non si chiude.",
       "I rimborsi al cliente li paghi tu: Stripe li prende dal tuo conto Stripe e, se non basta, dal tuo conto bancario.",
       "Se il cliente contesta il pagamento con la sua banca, Stripe ti trattiene 20 €, anche se la banca ti dà ragione.",
       "La nostra trattenuta (7% + IVA) si prende da ogni pagamento online. Se poi ci devi altro per quei lavori, possiamo prelevarlo dal tuo conto Stripe.",
@@ -82,7 +82,7 @@ export const CLAUSES_APPROVAL_TEXT = `Ho letto e approvo in modo specifico i pun
 
 /** Messaggio dell'API quando mancano le clausole per inviare un preventivo nuovo. */
 export const CLAUSES_REQUIRED_FOR_QUOTES_MESSAGE =
-  "Prima di inviare un nuovo preventivo approva le clausole più importanti dei Termini: si leggono in 2 minuti e si confermano con un codice via email. Le trovi in Clausole da approvare.";
+  "Prima di inviare un nuovo preventivo approva le clausole più importanti dei Termini. Si leggono in 2 minuti e si confermano con un codice via email. Le trovi in Clausole da approvare.";
 
 /** Le clausole si approvano a parte solo se si lavora con partita IVA o come azienda. */
 export function clausesApplyTo(entityType: string | null | undefined): boolean {
