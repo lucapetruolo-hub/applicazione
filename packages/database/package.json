@@ -19,7 +19,7 @@
     "@professionisti/shared": "workspace:*",
     "@types/node": "^26.6.6",
     "prisma": "^6.19.3",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3"
   }
 }

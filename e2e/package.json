@@ -9,14 +9,14 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
-    "@playwright/test": "1.64.1",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.66.1",
     "@professionisti/database": "workspace:*",
     "@professionisti/shared": "workspace:*",
     "@types/node": "^22.20.1",
     "bcryptjs": "^3.0.3",
     "ical.js": "^2.2.1",
-    "lighthouse": "^13.6.0",
+    "lighthouse": "^13.9.1",
     "typescript": "^5.9.3"
   }
 }
