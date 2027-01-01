@@ -18,7 +18,7 @@
     "@professionisti/config": "workspace:*",
     "@professionisti/shared": "workspace:*",
     "@types/node": "^26.6.6",
-    "prisma": "^6.19.3",
+    "prisma": "^8.0.1",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3"
   }
